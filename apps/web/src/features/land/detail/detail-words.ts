@@ -92,6 +92,9 @@ export const DETAIL_COPY = {
     'No documents yet. Upload the survey plan, C of O or any paper for this land; each type keeps its versions.',
   vaultEmptyReadOnly: 'No documents on this parcel.',
   activityEmpty: 'Nothing has happened on this parcel yet.',
+  /** Under Activity when an entry says "(recorded)" or "(changed)" instead of a name or note. */
+  activityKeptOut:
+    "Names and notes aren't kept in the history. The parcel and its encumbrances show the current details.",
   activityError: "The activity couldn't load. Check your connection and try again.",
   versionsError: "Earlier versions couldn't load.",
   tooManyLinks: "You've opened a lot of documents in the last few minutes. Try again shortly.",

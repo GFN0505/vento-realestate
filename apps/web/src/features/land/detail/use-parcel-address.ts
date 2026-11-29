@@ -5,7 +5,7 @@ import type { ParcelSearch, ParcelSheet, ParcelTab } from './parcel-search'
 
 const route = getRouteApi('/_app/_shell/land/$parcelId')
 
-const NO_SHEET = { sheet: undefined, stage: undefined, doc: undefined } as const
+const NO_SHEET = { sheet: undefined, stage: undefined, doc: undefined, enc: undefined } as const
 
 /**
  * The parcel page's moves through its address: sheets, the preview, tabs and the activity page
@@ -19,7 +19,10 @@ export function useParcelAddress() {
     navigate({ search: patch, replace })
 
   return {
-    openSheet: (sheet: ParcelSheet, extra: { stage?: TitleStageType; doc?: string } = {}) =>
+    openSheet: (
+      sheet: ParcelSheet,
+      extra: { stage?: TitleStageType; doc?: string; enc?: string } = {},
+    ) =>
       overlay.opened(go((prev) => ({ ...prev, ...NO_SHEET, preview: undefined, sheet, ...extra }))),
     /** The stage sheet moving to another stage keeps one history entry. */
     switchStage: (stage: TitleStageType) =>

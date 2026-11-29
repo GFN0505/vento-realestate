@@ -33,20 +33,21 @@ export function ParcelsSkeleton({ phone }: { phone: boolean }) {
       <div className="h-10 border-b bg-muted/40" />
       {rows.map((i) => (
         <div key={i} className="flex h-[60px] items-center gap-3 border-b px-5 last:border-b-0">
-          <div className="flex w-[28%] flex-col gap-1.5">
-            <Skeleton className="h-3.5 w-44" />
+          <div className="flex w-[24%] flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-40" />
             <Skeleton className="h-3 w-14" />
           </div>
-          <div className="flex w-[24%] flex-col gap-1.5">
+          <div className="flex w-[19%] flex-col gap-1.5">
             <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-3 w-36" />
-          </div>
-          <Skeleton className="ml-auto h-3.5 w-14" />
-          <div className="ml-[4%] flex w-[22%] flex-col gap-1.5">
-            <Skeleton className="h-1 w-24" />
             <Skeleton className="h-3 w-32" />
           </div>
-          <Skeleton className="h-5 w-20 rounded-full" />
+          <Skeleton className="ml-auto h-3.5 w-14" />
+          <div className="ml-[3%] flex w-[20%] flex-col gap-1.5">
+            <Skeleton className="h-1 w-24" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+          <Skeleton className="h-3 w-[10%]" />
+          <Skeleton className="ml-[3%] h-5 w-20 rounded-full" />
         </div>
       ))}
     </div>
@@ -78,6 +79,8 @@ type EmptyProps = {
   filtered: boolean
   /** Only the Archived chip is on: its own empty state. */
   archivedOnly: boolean
+  /** Only the Encumbered or Blocking sales chip is on: good news, said plainly. */
+  encumberedOnly?: 'encumbered' | 'blocked' | null
   /** The switcher's company, when one is picked. */
   companyName: string | null
   onClear: () => void
@@ -90,12 +93,13 @@ type EmptyProps = {
 export function ParcelsEmpty({
   filtered,
   archivedOnly,
+  encumberedOnly = null,
   companyName,
   onClear,
   onAllCompanies,
   onAdd,
 }: EmptyProps) {
-  if (archivedOnly) {
+  if (archivedOnly || encumberedOnly) {
     return (
       <EmptyState
         icon={MapPinnedIcon}
@@ -105,7 +109,11 @@ export function ParcelsEmpty({
           </Button>
         }
       >
-        No archived parcels.
+        {archivedOnly
+          ? 'No archived parcels.'
+          : encumberedOnly === 'blocked'
+            ? 'No parcels have sales blocked by an encumbrance.'
+            : 'No parcels have an active encumbrance.'}
       </EmptyState>
     )
   }

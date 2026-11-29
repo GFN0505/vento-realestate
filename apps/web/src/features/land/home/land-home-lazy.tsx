@@ -1,10 +1,13 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useState } from 'react'
 import { StatCard } from '@/components/stat-card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import type { LiveKpi } from '@/features/shell/home-kpis'
+import { isExecutiveLand } from './land-home-role'
 
 /*
  * Home's door to Land & title. This file is in Home's first load, so it holds only the lazy
- * imports and their placeholders; the tile, queue, pipeline and upload come in one chunk that
+ * imports and their placeholders; the tiles, queues, panels and upload come in one chunk that
  * Home's loader starts with the page.
  */
 
@@ -20,11 +23,11 @@ export function loadLandHome(): Promise<LandHomeModule> {
   return modulePromise
 }
 
-type TileProps = { label: string; icon: ReactNode }
+type TileProps = { live: LiveKpi; label: string; icon: ReactNode }
 
 /** Couldn't download: the tile stays as it was before Land & title shipped. */
-function PlainTile(props: TileProps) {
-  return <StatCard {...props} />
+function PlainTile({ label, icon }: TileProps) {
+  return <StatCard label={label} icon={icon} />
 }
 
 function Nothing() {
@@ -67,16 +70,18 @@ function usePart<P>(next: () => ComponentType<P>): ComponentType<P> {
   return useState(next)[0]
 }
 
-const nextTile = retryingLazy<TileProps>((m) => m.TitlesInProgressTile, PlainTile)
+const nextTile = retryingLazy<TileProps>((m) => m.LandTile, PlainTile)
 const nextSection = retryingLazy<Record<string, never>>((m) => m.LandHomeSection, Nothing)
 
-export function LazyTitlesTile(props: TileProps) {
+/** A live Land & title number (Titles in progress, Encumbrances blocking sales). */
+export function LazyLandTile(props: TileProps) {
   const Tile = usePart(nextTile)
   return (
     <Suspense
       fallback={
         <StatCard
-          {...props}
+          label={props.label}
+          icon={props.icon}
           value={<Skeleton className="inline-block h-[0.8em] w-10" />}
           detail={<Skeleton className="h-3 w-32" />}
         />
@@ -87,15 +92,19 @@ export function LazyTitlesTile(props: TileProps) {
   )
 }
 
-/** The queue and pipeline's space is held while the chunk arrives, so nothing jumps. */
+/**
+ * The queue and panels' space is held while the chunk arrives, so nothing jumps: owners and
+ * admins get *Needs attention* alone, in the queue's column.
+ */
 export function LazyLandHomeSection() {
   const Section = usePart(nextSection)
+  const executive = isExecutiveLand(useEffectiveAccess().roleKey)
   return (
     <Suspense
       fallback={
         <div aria-hidden className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
           <div className="h-[244px] rounded-xl border bg-card" />
-          <div className="h-[212px] rounded-xl border bg-card max-lg:hidden" />
+          {!executive && <div className="h-[212px] rounded-xl border bg-card max-lg:hidden" />}
         </div>
       }
     >

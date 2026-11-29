@@ -20,6 +20,7 @@ import { isFiltered, nextSort, PARCELS_PAGE_SIZE, type ParcelsSearch } from './p
 import { AddParcelButton, ParcelsEmpty, ParcelsError, ParcelsSkeleton } from './parcels-states'
 import { ParcelsTable } from './parcels-table'
 import { ParcelsToolbar } from './parcels-toolbar'
+import { PickParcelHint } from './pick-hint'
 
 const route = getRouteApi('/_app/_shell/land/')
 
@@ -59,9 +60,13 @@ export function ParcelsPage() {
           )
         }
         actions={canAdd && <AddParcelButton onClick={add} />}
-        className="[&>div:last-child]:max-md:hidden"
+        // Phones add from the sticky button; without one, the last child is the title itself.
+        className={canAdd ? '[&>div:last-child]:max-md:hidden' : undefined}
       />
       <ParcelsToolbar search={search} update={update} />
+      {canAdd && search.pick === 'encumbrance' && (
+        <PickParcelHint onCancel={() => update({ pick: undefined }, { replace: true })} />
+      )}
       {scoped && (
         <p className="-mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
           <span>
@@ -91,13 +96,18 @@ export function ParcelsPage() {
           <ParcelsEmpty
             filtered={isFiltered(search)}
             archivedOnly={search.filter === 'archived' && !search.q}
+            encumberedOnly={
+              !search.q && (search.filter === 'encumbered' || search.filter === 'blocked')
+                ? search.filter
+                : null
+            }
             companyName={scoped?.name ?? null}
             onClear={() => update({ q: undefined, filter: undefined, page: undefined })}
             onAllCompanies={() => entity.select(null)}
             onAdd={canAdd ? add : null}
           />
         ) : phone ? (
-          <ParcelsCards rows={data.items} />
+          <ParcelsCards rows={data.items} search={search} />
         ) : (
           <ParcelsTable
             rows={data.items}

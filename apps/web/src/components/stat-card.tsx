@@ -2,7 +2,8 @@ import { type ReactNode, useId } from 'react'
 import { cn } from '@/lib/utils'
 
 type Props = {
-  label: string
+  /** Plain words; a module may pass a shorter phone form with the full label for screen readers. */
+  label: ReactNode
   /** A 16px glyph, e.g. `<Landmark className="size-4" strokeWidth={1.9} />`; it may load late. */
   icon: ReactNode
   /** The number. Omit until the module that owns it ships: the tile shows a quiet placeholder. */

@@ -7,9 +7,11 @@ import { cn } from '@/lib/utils'
 import { ageText } from '../approval-words'
 import { useCancelRequest } from '../use-cancel-request'
 
-/** "Waiting for approval by Owner or Admin". */
-export function waitingLine(waitingFor: string): string {
-  return `Waiting for approval by ${waitingFor}`
+/** "Waiting for approval by Owner or Admin"; "Clearing waiting for approval by Finance". */
+export function waitingLine(waitingFor: string, what?: string): string {
+  return what
+    ? `${what} waiting for approval by ${waitingFor}`
+    : `Waiting for approval by ${waitingFor}`
 }
 
 /**
@@ -19,41 +21,66 @@ export function waitingLine(waitingFor: string): string {
  */
 export function WaitingForApproval({
   pending,
+  what,
+  detail = "nothing changes until it's approved",
+  canOpen = true,
+  landmark = true,
+  inline = false,
   className,
 }: {
   pending: PendingApproval
+  /** What waits, when the record has several actions: "Clearing". */
+  what?: string
+  /** The line's end: "sales stay blocked until it's approved". */
+  detail?: string
+  /** **See the request**: off for people who can't open it (not the maker, can't approve). */
+  canOpen?: boolean
+  /**
+   * A region named "Approval". Off where several can show at once or it sits inside another
+   * region (an encumbrance card, the parcel's banner), so landmarks stay unique.
+   */
+  landmark?: boolean
+  /** No box of its own: a row inside a banner that already has the waiting tone. */
+  inline?: boolean
   className?: string
 }) {
   const online = useOnline()
   const cancel = useCancelRequest()
+  const Wrapper = landmark ? 'section' : 'div'
   return (
-    <section
-      aria-label="Approval"
+    <Wrapper
+      aria-label={landmark ? 'Approval' : undefined}
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[12px] border border-status-amber-border bg-status-amber-bg px-3.5 py-3',
+        'flex flex-wrap items-center gap-x-4 gap-y-2.5',
+        !inline &&
+          'rounded-[12px] border border-status-amber-border bg-status-amber-bg px-3.5 py-3',
         className,
       )}
     >
-      <div role="status" className="flex min-w-0 flex-1 items-start gap-2.5">
-        <Clock3Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-amber-fg" />
+      <div role="status" className="flex min-w-0 flex-1 basis-60 items-start gap-2.5">
+        {!inline && (
+          <Clock3Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-amber-fg" />
+        )}
         <p className="min-w-0 text-[13px] leading-snug">
           <span className="font-semibold text-status-amber-fg">
-            {waitingLine(pending.waitingFor)}
+            {waitingLine(pending.waitingFor, what)}
           </span>
           <br />
           <span className="text-muted-foreground text-xs">
-            Requested {ageText(pending.requestedAt)} · nothing changes until it's approved
+            Requested {ageText(pending.requestedAt)} · {detail}
           </span>
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Link
-          to="/approvals"
-          search={{ tab: pending.isOwn ? 'mine' : undefined, id: pending.requestId }}
-          className="rounded-sm px-1 font-semibold text-link text-xs underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
-        >
-          See the request
-        </Link>
+        {canOpen && (
+          <Link
+            to="/approvals"
+            search={{ tab: pending.isOwn ? 'mine' : undefined, id: pending.requestId }}
+            className="rounded-sm px-1 font-semibold text-link text-xs underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
+          >
+            See the request
+          </Link>
+        )}
         {pending.isOwn && (
           <Button
             variant="outline"
@@ -69,6 +96,6 @@ export function WaitingForApproval({
           </Button>
         )}
       </div>
-    </section>
+    </Wrapper>
   )
 }

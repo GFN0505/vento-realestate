@@ -10,10 +10,12 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 type Filter = ListParcelsInput['filter']
 type Sort = ListParcelsInput['sort']
 
-/** "All" is the bare address. Encumbered arrives with slice 2. */
+/** "All" is the bare address. */
 export const PARCEL_FILTER_VALUES = [
   'titled',
   'in_progress',
+  'encumbered',
+  'blocked',
   'archived',
 ] as const satisfies readonly Filter[]
 export const PARCEL_SORT_VALUES = [
@@ -35,6 +37,8 @@ export type ParcelsSearch = {
   page?: number
   /** Add parcel, held in the address so Back closes it. */
   sheet?: 'add'
+  /** ⌘K's *Add encumbrance…* away from a parcel: choosing a row opens its Add encumbrance. */
+  pick?: 'encumbrance'
   /** The top bar's company (the shell's `?entity`, decision 0014). */
   entity?: string
 }
@@ -50,6 +54,7 @@ export function validateParcelsSearch(search: Record<string, unknown>): ParcelsS
     dir: search.dir === 'desc' ? 'desc' : undefined,
     page: pageParam(search.page),
     sheet: search.sheet === 'add' ? 'add' : undefined,
+    pick: search.pick === 'encumbrance' ? 'encumbrance' : undefined,
   }
 }
 
@@ -80,3 +85,7 @@ export function nextSort(
   const dir = current === column && search.dir !== 'desc' ? 'desc' : undefined
   return { sort: column === 'name' ? undefined : column, dir, page: undefined }
 }
+
+/** Where a row goes: the parcel, or straight into its Add encumbrance while picking for one. */
+export const rowSearch = (search: ParcelsSearch) =>
+  search.pick === 'encumbrance' ? { sheet: 'encumbrance' as const } : {}

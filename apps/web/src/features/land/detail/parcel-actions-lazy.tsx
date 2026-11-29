@@ -27,9 +27,13 @@ export function preloadParcelActions(): void {
 const Sheets = lazy(() => loadActions().then((m) => ({ default: m.ParcelActionSheets })))
 const Remove = lazy(() => loadActions().then((m) => ({ default: m.RemoveVersionDialog })))
 
-/** Mounts nothing until a sheet is first opened, then stays mounted so it can slide out. */
+/** The sheets this chunk holds; Edit parcel and the encumbrance sheets have their own chunks. */
+const OURS = new Set<string>(['stage', 'stages', 'upload'])
+
+/** Mounts nothing until one of its sheets is first opened, then stays mounted to slide out. */
 export function LazyParcelActions(props: ParcelActionsProps) {
-  if (!props.sheet && actionsPromise === null) return null
+  const opening = props.sheet !== undefined && OURS.has(props.sheet)
+  if (!opening && actionsPromise === null) return null
   return (
     <Suspense fallback={null}>
       <Sheets {...props} />

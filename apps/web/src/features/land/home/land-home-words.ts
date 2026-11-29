@@ -1,4 +1,5 @@
-import { STALLED_AFTER_DAYS } from '@vento/shared'
+import { type EncumbranceType, STALLED_AFTER_DAYS } from '@vento/shared'
+import { formatDate, lagosParts } from '@/lib/format'
 
 /* Land & legal home copy (spec "Role homes"), beside the queue's own words in land-queue.ts. */
 
@@ -16,6 +17,20 @@ export const parcelsCount = (n: number): string => plural(n, 'parcel', 'parcels'
 export const sinceText = (days: number): string =>
   days <= 0 ? 'today' : plural(days, 'day', 'days')
 
+/** The blocking tile's line: "Oldest since 4 Nov 2026", or "Nothing blocks sales". */
+export const blockingLine = (blocked: number, oldest: string | null): string =>
+  blocked === 0 || !oldest ? 'Nothing blocks sales' : `Oldest since ${formatDate(oldest)}`
+
+/** "Sep 2026": when a claim without a next date began, on the Encumbrances panel. */
+export function monthYear(date: string): string {
+  const p = lagosParts(date)
+  return p ? `${p.m} ${p.y}` : date
+}
+
+/** A court order is served; a caveat, lien, family dispute or mortgage is lodged. */
+export const servedWord = (type: EncumbranceType): string =>
+  type === 'court_order' ? 'Served' : 'Lodged'
+
 export const LAND_HOME_COPY = {
   firstParcel: 'Add your first parcel',
   noParcels: 'No parcels yet',
@@ -24,4 +39,10 @@ export const LAND_HOME_COPY = {
   pipelineNoParcels: 'Parcels show here as their titles move, stage by stage.',
   titled: 'Titled',
   uploadDocument: 'Upload document',
+  encumbrancesEmpty: 'No claims on any parcel.',
+  /** The tile's phone label: whole words, no hyphen; the full name stays its accessible name. */
+  encumbrancesShort: 'Blocking sales',
+  needsAttention: 'Needs attention',
+  nothingNeedsYou: 'Nothing needs you right now.',
+  blockersLoadError: "Blocked parcels couldn't load. Check your connection and try again.",
 } as const

@@ -3,8 +3,9 @@ import type { ParcelRow } from '@vento/shared'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
+import { EncumbranceBadge } from './encumbrance-badge'
 import { currentStageLine, hectaresText, lgaLine, parcelBadge, placeName } from './land-words'
-import type { ParcelsSearch, ParcelsSort } from './parcels-search'
+import { type ParcelsSearch, type ParcelsSort, rowSearch } from './parcels-search'
 import { StageBar } from './stage-bar'
 
 const th =
@@ -19,7 +20,7 @@ type Props = {
 }
 
 /**
- * Parcels (board LandTitle, with the spec's slice-1 columns). A plain table: 25 rows a page. The
+ * Parcels (board LandTitle): Parcel · Location · Size · Title stage · Encumbrance · Status. A plain table: 25 rows a page. The
  * whole row opens the parcel; its name is the link (preloaded on hover) and keyboard target.
  */
 export function ParcelsTable({ rows, search, onSort }: Props) {
@@ -47,11 +48,14 @@ export function ParcelsTable({ rows, search, onSort }: Props) {
       <table className="w-full table-fixed text-[13px]">
         <caption className="sr-only">Parcels</caption>
         <colgroup>
-          <col className="w-[30%]" />
-          <col className="w-[24%]" />
-          <col className="w-[11%]" />
+          {/* Title stage and Encumbrance get the room for "C of O · Submitted 19 Oct 2026"
+              and "Mortgaged + 1" at 1280 px; names and places wrap or truncate first. */}
           <col className="w-[22%]" />
-          <col className="w-[13%]" />
+          <col className="w-[17%]" />
+          <col className="w-[9%]" />
+          <col className="w-[24%]" />
+          <col className="w-[16%]" />
+          <col className="w-[12%]" />
         </colgroup>
         <thead className="border-b bg-muted/40">
           <tr>
@@ -62,6 +66,9 @@ export function ParcelsTable({ rows, search, onSort }: Props) {
             {sortable('size', 'Size', 'right')}
             <th scope="col" className={th}>
               Title stage
+            </th>
+            <th scope="col" className={th}>
+              Encumbrance
             </th>
             <th scope="col" className={th}>
               Status
@@ -77,7 +84,11 @@ export function ParcelsTable({ rows, search, onSort }: Props) {
                 onClick={(event) => {
                   const target = event.target as Element
                   if (target.closest(INTERACTIVE)) return
-                  void navigate({ to: '/land/$parcelId', params: { parcelId: parcel.id } })
+                  void navigate({
+                    to: '/land/$parcelId',
+                    params: { parcelId: parcel.id },
+                    search: rowSearch(search),
+                  })
                 }}
                 className="cursor-pointer transition-colors hover:bg-muted/50"
               >
@@ -86,6 +97,7 @@ export function ParcelsTable({ rows, search, onSort }: Props) {
                     <Link
                       to="/land/$parcelId"
                       params={{ parcelId: parcel.id }}
+                      search={rowSearch(search)}
                       preload="intent"
                       data-parcel-row={parcel.id}
                       title={parcel.name}
@@ -121,6 +133,9 @@ export function ParcelsTable({ rows, search, onSort }: Props) {
                       {currentStageLine(parcel)}
                     </span>
                   </div>
+                </td>
+                <td className={td}>
+                  <EncumbranceBadge encumbrance={parcel.encumbrance} />
                 </td>
                 <td className={td}>
                   <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>

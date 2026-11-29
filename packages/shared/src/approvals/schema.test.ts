@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { requestOutcome } from './outcome'
-import { approvalRuleInput, decideInput, updateApprovalRuleInput } from './schema'
+import { approvalChange, approvalRuleInput, decideInput, updateApprovalRuleInput } from './schema'
 
 const ROLE_A = '01900000-0000-7000-8000-00000000000a'
 const ROLE_B = '01900000-0000-7000-8000-00000000000b'
@@ -101,5 +101,28 @@ describe('requestOutcome', () => {
     expect(
       requestOutcome.safeParse({ ran: false, requestId: REQUEST, notice: 'Sent' }).success,
     ).toBe(true)
+  })
+})
+
+describe('approvalChange link', () => {
+  const linked = (link: string) =>
+    approvalChange.safeParse({ field: 'Evidence', before: null, after: 'v2', link }).success
+
+  it('accepts an app path with a query string', () => {
+    expect(linked('/land/0190?tab=encumbrances&preview=0191')).toBe(true)
+  })
+
+  it('refuses paths that leave the site or hide characters', () => {
+    for (const link of [
+      '//evil.example',
+      '/\\evil.example',
+      '/\t/x',
+      '/a b',
+      'javascript:alert(1)',
+      'https://x.example',
+      'land/x',
+    ]) {
+      expect(linked(link), link).toBe(false)
+    }
   })
 })

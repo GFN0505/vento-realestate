@@ -20,12 +20,13 @@ export function refreshApprovals(queryClient: QueryClient) {
 }
 
 /**
- * Records that show "Waiting for approval" (the role page, Team): an approval can change them, a
- * cancel or reject clears their status.
+ * Records that show "Waiting for approval" (the role page, Team, a parcel's encumbrances): an
+ * approval can change them, a cancel or reject clears their status.
  */
 export function refreshRecords(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: orpc.roles.key() })
   void queryClient.invalidateQueries({ queryKey: orpc.team.key() })
+  void queryClient.invalidateQueries({ queryKey: orpc.land.key() })
 }
 
 /** Takes a decided request out of every cached Waiting for me page, so the list moves at once. */
@@ -73,6 +74,8 @@ export function useDecide(onDone: () => void, words: { title: string; makerName:
         toast(apiErrorMessage(error))
         dropFromWaiting(queryClient, input.requestId)
         refreshApprovals(queryClient)
+        // Whoever decided first (or the expiry) changed the record too.
+        refreshRecords(queryClient)
         onDone()
         return
       }

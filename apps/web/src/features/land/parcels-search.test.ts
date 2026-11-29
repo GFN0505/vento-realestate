@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isFiltered, nextSort, parcelsListInput, validateParcelsSearch } from './parcels-search'
+import {
+  isFiltered,
+  nextSort,
+  parcelsListInput,
+  rowSearch,
+  validateParcelsSearch,
+} from './parcels-search'
 
 const COMPANY = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
 
@@ -19,7 +25,14 @@ describe('parcels address', () => {
 
   it('ignores anything a hand-edited link gets wrong, and keeps the defaults bare', () => {
     expect(
-      validateParcelsSearch({ filter: 'encumbered', q: '  ', sort: 'name', dir: 'up', page: '0' }),
+      validateParcelsSearch({
+        filter: 'stuck',
+        q: '  ',
+        sort: 'name',
+        dir: 'up',
+        page: '0',
+        pick: 'unit',
+      }),
     ).toEqual({
       filter: undefined,
       q: undefined,
@@ -27,7 +40,15 @@ describe('parcels address', () => {
       dir: undefined,
       page: undefined,
       sheet: undefined,
+      pick: undefined,
     })
+  })
+
+  it('keeps ⌘K’s pick for an encumbrance, and sends rows into its sheet', () => {
+    const search = validateParcelsSearch({ pick: 'encumbrance' })
+    expect(search.pick).toBe('encumbrance')
+    expect(rowSearch(search)).toEqual({ sheet: 'encumbrance' })
+    expect(rowSearch({})).toEqual({})
   })
 
   it('asks for all parcels A–Z, 25 a page, in the switcher’s company', () => {
@@ -40,6 +61,16 @@ describe('parcels address', () => {
       pageSize: 25,
       entityId: COMPANY,
     })
+  })
+
+  it('keeps the Encumbered chip', () => {
+    expect(validateParcelsSearch({ filter: 'encumbered' }).filter).toBe('encumbered')
+    expect(parcelsListInput({ filter: 'encumbered' }).filter).toBe('encumbered')
+  })
+
+  it('keeps the Blocking sales chip', () => {
+    expect(validateParcelsSearch({ filter: 'blocked' }).filter).toBe('blocked')
+    expect(parcelsListInput({ filter: 'blocked' }).filter).toBe('blocked')
   })
 
   it('drops a company id that is not one', () => {

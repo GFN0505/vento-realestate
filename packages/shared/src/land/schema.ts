@@ -188,8 +188,19 @@ export const updateParcelInput = z
   .transform(canonicalLga)
 export type UpdateParcelInput = z.input<typeof updateParcelInput>
 
-/** `encumbered`: not archived, with any active encumbrance, blocking or not (owner, 28 Nov 2026). */
-export const PARCEL_FILTERS = ['all', 'titled', 'in_progress', 'encumbered', 'archived'] as const
+/**
+ * `encumbered`: not archived, with any active encumbrance, blocking or not (owner, 28 Nov 2026).
+ * `blocked`: not archived, with an active encumbrance that blocks sales (Home's "Blocking sales"
+ * tile counts the same parcels).
+ */
+export const PARCEL_FILTERS = [
+  'all',
+  'titled',
+  'in_progress',
+  'encumbered',
+  'blocked',
+  'archived',
+] as const
 export const PARCEL_SORTS = ['name', 'reference', 'size', 'updated'] as const
 
 export const listParcelsInput = paginationInput.extend({

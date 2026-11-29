@@ -1,5 +1,5 @@
 import { CircleCheckIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { StatusBadge } from '@/components/status-badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -27,6 +27,13 @@ type Props<T extends HomeQueueItem> = {
   /** The item's one action, as the module's own typed link: `<Link to=… {...props} />`. */
   renderLink: (item: T, props: QueueLinkProps) => ReactNode
   empty?: string
+} & FrameProps
+
+type FrameProps = {
+  /** "Your queue" on a role home; "Needs attention" on the executive home. */
+  title?: string
+  /** Beside the title on desktop: "Sorted by due date, then impact", "2 open". */
+  aside?: ReactNode
 }
 
 const DUE_TEXT = {
@@ -56,16 +63,18 @@ export function HomeQueue<T extends HomeQueueItem>({
   items,
   renderLink,
   empty = "You're clear for today.",
+  title = 'Your queue',
+  aside,
 }: Props<T>) {
   return (
-    <QueueFrame>
+    <QueueFrame title={title} aside={aside}>
       {items.length === 0 ? (
         <p className="flex items-center gap-3 rounded-[14px] border bg-card px-4 py-6 text-[13px] text-muted-foreground md:justify-center md:rounded-none md:border-0 md:py-9">
           <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-status-emerald" />
           {empty}
         </p>
       ) : (
-        <ul aria-label="Your queue" className="flex flex-col gap-2 md:gap-0">
+        <ul aria-label={title} className="flex flex-col gap-2 md:gap-0">
           {items.map((item) => (
             <li
               key={item.key}
@@ -121,19 +130,22 @@ function DueText({ item, className }: { item: HomeQueueItem; className?: string 
 }
 
 /** A card with a header on desktop; on phones a heading over separate cards (HomeLandMobile). */
-function QueueFrame({ children }: { children: ReactNode }) {
+function QueueFrame({
+  title = 'Your queue',
+  aside = 'Sorted by due date, then impact',
+  children,
+}: FrameProps & { children: ReactNode }) {
+  const id = useId()
   return (
     <section
-      aria-labelledby="home-queue-title"
+      aria-labelledby={id}
       className="flex min-w-0 flex-col gap-2 md:gap-0 md:overflow-hidden md:rounded-xl md:border md:bg-card"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:min-h-[52px] md:items-center md:border-b md:px-5 md:py-3">
-        <h2 id="home-queue-title" className="font-heading font-semibold text-[15px]">
-          Your queue
+        <h2 id={id} className="font-heading font-semibold text-[15px]">
+          {title}
         </h2>
-        <span className="text-muted-foreground text-xs max-md:hidden">
-          Sorted by due date, then impact
-        </span>
+        <span className="text-muted-foreground text-xs max-md:hidden">{aside}</span>
       </div>
       {children}
     </section>
@@ -141,9 +153,9 @@ function QueueFrame({ children }: { children: ReactNode }) {
 }
 
 /** Loading, in the queue's final shape. */
-export function HomeQueueSkeleton({ rows = 3 }: { rows?: number }) {
+export function HomeQueueSkeleton({ rows = 3, ...frame }: { rows?: number } & FrameProps) {
   return (
-    <QueueFrame>
+    <QueueFrame {...frame}>
       <div aria-hidden className="flex flex-col gap-2 md:gap-0">
         {Array.from({ length: rows }, (_, i) => (
           <div

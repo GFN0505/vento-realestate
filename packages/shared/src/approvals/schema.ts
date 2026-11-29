@@ -196,8 +196,13 @@ export const approvalChange = z.object({
   /**
    * An app path to what `after` names, e.g. the exact evidence version a clearing request was
    * made with (security M1). Optional: summaries stored before it existed still parse.
+   * Only a same-site path: one leading slash, never "//" or "/\\" (both leave the site in a
+   * browser), no backslashes, spaces or control characters.
    */
-  link: z.string().nullish(),
+  link: z
+    .string()
+    .regex(/^\/(?![/\\])[^\s\\\p{Cc}]*$/u, 'Use an app path')
+    .nullish(),
 })
 export type ApprovalChange = z.infer<typeof approvalChange>
 

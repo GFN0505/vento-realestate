@@ -137,7 +137,13 @@ function VaultRow({
   const label = documentLabel(doc.type, doc.name)
   const panelId = `versions-${doc.id}`
   // A named paper filed under a stage ("Query letter") says which; a stage's own document doesn't.
-  const under = doc.type === 'other' && doc.stageType ? stageLabel(doc.stageType) : null
+  // An encumbrance's evidence and clearance say so ("Encumbrance").
+  const under =
+    doc.type === 'encumbrance_evidence'
+      ? 'Encumbrance'
+      : doc.type === 'other' && doc.stageType
+        ? stageLabel(doc.stageType)
+        : null
   const facts = [under, versionFacts(latest, { size: false })].filter(Boolean).join(' · ')
 
   return (

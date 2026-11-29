@@ -9,6 +9,7 @@ describe('a parcel’s address', () => {
       sheet: 'stage',
       stage: 'c_of_o',
       doc: undefined,
+      enc: undefined,
       preview: undefined,
       page: undefined,
     })
@@ -34,10 +35,32 @@ describe('a parcel’s address', () => {
       sheet: 'edit',
       stage: undefined,
       doc: undefined,
+      enc: undefined,
       preview: undefined,
       page: undefined,
     })
     expect(validateParcelSearch({ sheet: 'stage', stage: 'deed' }).stage).toBeUndefined()
+  })
+
+  it('keeps the Encumbrances tab and the encumbrance a sheet edits or clears', () => {
+    const enc = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+    expect(validateParcelSearch({ tab: 'encumbrances', sheet: 'encumbrance' })).toMatchObject({
+      tab: 'encumbrances',
+      sheet: 'encumbrance',
+      enc: undefined,
+    })
+    expect(validateParcelSearch({ sheet: 'clear', enc }).enc).toBe(enc)
+    expect(validateParcelSearch({ sheet: 'encumbrance-edit', enc }).enc).toBe(enc)
+    expect(validateParcelSearch({ sheet: 'encumbrance', enc }).enc).toBeUndefined()
+    expect(validateParcelSearch({ sheet: 'clear', enc: 'caveat' }).enc).toBeUndefined()
+  })
+
+  it('opens a clearing request’s evidence over the Encumbrances tab', () => {
+    const version = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+    expect(validateParcelSearch({ tab: 'encumbrances', preview: version })).toMatchObject({
+      tab: 'encumbrances',
+      preview: version,
+    })
   })
 
   it('knows every stage in the catalog', () => {

@@ -11,6 +11,13 @@ import { DETAIL_COPY } from './detail-words'
 
 type Props = { parcelId: string; page: number; onPage: (page: number) => void }
 
+/** What the trail keeps instead of personal names and notes (security M3). */
+const KEPT_OUT = new Set(['(recorded)', '(changed)'])
+const keptOut = (events: readonly TimelineEvent[]) =>
+  events.some((e) =>
+    e.changes.some((c) => KEPT_OUT.has(c.before ?? '') || KEPT_OUT.has(c.after ?? '')),
+  )
+
 /** Granted stages and new files read as progress; a removal or an archive as an ending. */
 function markOf(event: TimelineEvent): TimelineMark {
   if (event.action === 'land.document.removed' || event.action === 'land.parcel.archived') {
@@ -64,6 +71,9 @@ export function ParcelActivity({ parcelId, page, onPage }: Props) {
           <ActivityItem key={event.id} event={event} last={i === data.items.length - 1} />
         ))}
       </ol>
+      {keptOut(data.items) && (
+        <p className="text-muted-foreground text-xs">{DETAIL_COPY.activityKeptOut}</p>
+      )}
       <TeamPagination
         page={page}
         pageSize={ACTIVITY_PAGE_SIZE}

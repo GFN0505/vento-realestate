@@ -1,6 +1,6 @@
 # Land and title
 
-Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stages, document vault, Land & legal home) is built behind the `land` feature at early access; encumbrances are slice 2 and the boundary and map are slice 3.
+Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stages, document vault, Land & legal home) and slice 2 (encumbrances) are built behind the `land` feature at early access; the boundary and map are slice 3.
 
 ## J-LND-01 · Register a parcel and start title perfection
 **Who / how often:** Land & legal officer (Ngozi Adeyemi), a few times a year per acquisition.
@@ -53,14 +53,37 @@ Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stag
 **Target:** 2 clicks plus the upload. **Test:** `apps/web/e2e/land/title-stage.spec.ts`, `apps/web/e2e/land/documents.spec.ts`, `apps/web/e2e/home/land-home.spec.ts` **Status:** built
 
 ## J-LND-03 · Record and clear an encumbrance
-**Who / how often:** Land & legal, rare but critical.
-**Starts from:** *Parcel detail* → Encumbrances → "Add encumbrance".
+**Who / how often:** Land & legal (Ngozi Adeyemi) records and asks to clear, rarely but urgently, often on a phone; an approver in Land & legal, Finance (Aisha Bello) or Admin, then the owner (Olumide Bankole), approve clearing a few times a year.
+**Starts from:** *Parcel detail* → ⋯ **Add encumbrance**, the Encumbrances tab's **Add encumbrance**, or ⌘K **Add encumbrance** on a parcel's page. Clearing starts from the banner's or the claim card's **Clear**. A hearing coming up brings the parcel back to the Land & legal Home.
 
-**Steps**
-1. *Add / clear encumbrance:* type (`mortgage`, `caveat`, `court_order`, `lien`, `family_dispute`), party, date, reference, evidence upload, notes.
-2. Save. The parcel gets a rose badge in the list and a banner on its page, and **its units are blocked in Sales**: a court order has to stop a sale wherever one could start.
-3. Later: "Clear encumbrance" with the clearance date and evidence (court letter, discharge). Clearing needs **two approvals**; units unblock after the second.
+**Record (3 clicks plus typing)**
+1. ⋯ → **Add encumbrance** (1, 2). *Add encumbrance* opens as a side sheet (full screen on phones), held in the address (`?sheet=encumbrance`), so Back closes it.
+2. Pick **Type** (court order, caveat, family dispute, lien, mortgage; no default, the button reads **Record** until one is picked). Type **Claimant or holder**; **Date served or lodged** starts on today; **Reference** (suit or caveat number); drop the **Evidence** (one file, required, uploads at once); **Lawyer** starts on the last one this person used on this device; **Next date** (*Hearing* for a court order); *More options* › **Notes**. **Block sales on this parcel's units** is locked on with "A court order always blocks sales." for every type but a mortgage, where it's a switch, off.
+3. **Record and block sales** (3) (**Record mortgage** for a mortgage that doesn't block). Toast "Caveat recorded. Sales on this parcel are blocked." (or "Mortgage recorded"). A rose banner appears between the header and the tracker ("Caveat CV/LAG/2026/0042 · New sales on this parcel's units are blocked until it's cleared."), the header shows *Encumbered*, the list shows the claim in its *Encumbrance* column, under the *Encumbered* and *Blocking sales* chips, and in "… · 2 blocked by encumbrances". A non-blocking mortgage is amber everywhere: "Mortgaged to Sterling Bank · sales aren't blocked", header *Mortgaged*.
 
-**Behind the scenes:** notifications to MD and sales manager; affected units can't be subscribed while the encumbrance is active; audit events.
-**Watch for:** clearing without evidence (blocked); several active encumbrances on one parcel.
-**Test:** `e2e/land/encumbrance.spec.ts` **Status:** draft
+**Edit**
+- The claim's card on the Encumbrances tab → **Edit**: the same sheet without Type, Block sales or Evidence (a better scan goes into Documents as a new version). **Save changes** → "Caveat updated"; a new hearing date shows on the banner at once.
+
+**Clear (3 clicks plus the evidence)**
+1. The banner's **Clear** (1) (or the card's; a non-blocking mortgage is cleared from its card only). *Clear encumbrance* shows what's cleared ("Caveat CV/FCT/2026/0233 · since 4 Nov 2026"), **Cleared on** (today), **Evidence of clearance** (required), **Note** with a **Recorded in error** chip that fills it, and who approves, read from the rule: "Needs approval by Land & legal, Finance or Admin, then Owner. Sales unblock once it's approved."
+2. **Send for approval** (2) opens the shared *Send for approval* sheet with **Why?** prefilled from the note → **Send for approval** (3). Toast "Sent to Aisha Bello for approval". The banner loses **Clear** and shows "Clearing waiting for approval by … · sales stay blocked until it's approved" with **Cancel request** (the maker) and **See the request** (the maker and approvers). On the Encumbrances tab the card shows it instead, without **Edit** or **Clear**.
+3. Aisha approves step 1 from *Approvals* (**Clear caveat and unblock sales**, 2 clicks): nothing changes on the parcel. Olumide approves step 2: the claim is *Cleared*, the banner and badge go, and the card moves under *Cleared* with "Cleared 14 Jan 2027 · approved by Aisha Bello, Olumide Bankole".
+
+**Home**
+- Land & legal: *Encumbrances blocking sales* (parcels blocked, "Oldest since 4 Nov 2026" or "Nothing blocks sales"; "Blocking sales" on phones) opens the *Blocking sales* list; the *Encumbrances* panel lists up to 5 active claims, blocking ones first ("Caveat · Idu family land", "Blocks sales · Okafor family", "Next date 11 Dec"); a next date within 30 days is a queue item ("Next date 11 Dec", rose *Blocker* when it blocks sales, "In 12 days") with **Open parcel**, and once passed it reads "Hearing was on 14 Jan · set the next date" until updated.
+- Owners and admins: *Needs attention* has one item per blocked parcel, "Caveat blocks sales on Idu family land", "Since 4 Nov", **Review** to the Encumbrances tab. It leaves when the parcel is unblocked.
+
+**Behind the scenes:** recording saves the claim `active` and files its evidence in the vault as an *Encumbrance evidence* document named "Caveat · CV/LAG/2026/0042", in one transaction with the parcel locked; from then on the sales-block rule answers *blocked* (decision 0027), and Projects and Sales call it before every new reservation or subscription when they ship (existing subscriptions keep collecting). Audit `land.encumbrance.recorded` / `updated` / `cleared`. After commit, owners whose companies include the parcel's are emailed "Caveat recorded on Plot 22, Folu Ayo · blocks new sales" (or "· Sales aren't blocked."), never the claimant, lawyer or notes. Asking to clear files the clearance evidence ("Clearance · Caveat · …") and creates the approval request *Clear an encumbrance* in the same transaction; with no matching rule it's refused (decision 0026), so one person can never unblock sales. The last approval clears it as the maker, in that transaction; the parcel's Activity shows "Asked for approval", "Approved step 1" and who approved. Activity and the audit trail record only that a claimant, lawyer or note was recorded or changed.
+**Done when:** a recorded claim blocks sales and shows wherever the parcel appears; a cleared one is frozen under *Cleared* with its approvers, and the parcel is unblocked unless another blocking claim remains.
+**Watch for:**
+- No evidence: "Attach the court order, caveat or other evidence." / "Attach the evidence of clearance, e.g. the withdrawal or discharge."; the sheet stays open with what was typed. Missing type or claimant are marked on their fields ("Enter who holds the claim, e.g. Ogunleye family"); a next date over ten years ahead: "Enter a date within the next 10 years"; a cleared-on date before the date served: "Enter a date on or after 4 Nov 2026, when it was served."
+- Several active claims: the banner names the most serious (court order, caveat, family dispute, lien, mortgage) with "and 2 more" to the tab; the parcel stays blocked until every blocking one is cleared.
+- While clearing waits, the claim can't be edited or cleared again; **Cancel request** brings **Clear** back. A rejected or expired request changes nothing and it still blocks.
+- The maker can't approve their own request ("This is your own request."), and nobody approves two steps.
+- No clearing rule (an owner deleted it): the sheet says "Clearing an encumbrance needs an approval rule for {company}. Ask an owner to add one in Approval rules." and **Send for approval** is off. Nobody who can take a step (e.g. only Ngozi and one owner): the request is refused with who's missing.
+- Archive is off in the ⋯ menu with "Clear the caveat first" ("Clear the mortgage first") while any claim is active; titling carries on.
+- Sales, PM and Viewer see the banner, the type, reference, dates and the block, with "Claimant, lawyer and files are shown to Land & legal and approvers.", and no **Add**, **Edit** or **Clear**. A member limited to one company never sees another company's claims.
+- Offline: **Record**, **Save changes** and **Send for approval** are off with the slice-1 line; what was typed stays.
+- An archived parcel or company is read-only: no Add or Clear.
+
+**Target:** record in 3 clicks plus typing, under a minute with the evidence; clear in 3 clicks plus the evidence; each approval 2 clicks. **Test:** `apps/web/e2e/land/encumbrance.spec.ts`, `apps/web/e2e/home/land-home.spec.ts` (not covered by e2e yet: offline disabling **Record** and **Send for approval**, and the *Blocking sales* chip) **Status:** built (slice 2)

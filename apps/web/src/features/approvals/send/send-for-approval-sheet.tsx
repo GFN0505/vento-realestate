@@ -25,6 +25,10 @@ type Props = {
   /** The last refusal, shown above the buttons; what was typed stays. */
   error: unknown
   onSend: (reason: string) => void
+  /** Above the title: the same icon tile as the sheet it was opened from. */
+  lead?: ReactNode
+  /** **Why?** starts with this (editable), e.g. the note already written on the sheet below. */
+  initialReason?: string
 }
 
 /**
@@ -47,11 +51,13 @@ function SendBody({
   error,
   onSend,
   onCancel,
+  lead,
+  initialReason = '',
 }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
   const id = useId()
   const online = useOnline()
   const box = useRef<HTMLTextAreaElement>(null)
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(initialReason)
   const [missing, setMissing] = useState(false)
   // The server's "Tell the approver why." belongs on the field, not in the banner.
   const reasonError =
@@ -74,6 +80,7 @@ function SendBody({
   return (
     <SheetFrame
       title={APPROVAL_COPY.sendTitle}
+      lead={lead}
       description="Nothing changes until it's approved."
       onOpenAutoFocus={(event) => {
         // The cursor goes in Why? on desktop only; phones keep the keyboard down.

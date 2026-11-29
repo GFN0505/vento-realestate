@@ -10,7 +10,7 @@ import { canViewModule, type NavAccess } from './nav'
  */
 
 /** A tile whose module has shipped its number; the module's own (lazy) code fills it in. */
-export type LiveKpi = 'land_titles'
+export type LiveKpi = 'land_titles' | 'land_encumbrances'
 
 export type HomeKpi = {
   label: string
@@ -32,7 +32,12 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
   viewer: EXECUTIVE,
   land_legal: [
     { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
-    { label: 'Active encumbrances', icon: 'shield-alert', module: 'land' },
+    {
+      label: 'Encumbrances blocking sales',
+      icon: 'shield-alert',
+      module: 'land',
+      live: 'land_encumbrances',
+    },
     { label: 'Contracts for legal review', icon: 'file-search', module: 'documents' },
     { label: 'Deeds to prepare', icon: 'file-pen', module: 'documents' },
   ],
@@ -102,15 +107,21 @@ export function kpiNote(kpis: readonly HomeKpi[], labelOf: (m: PermissionModule)
   return `Numbers appear as ${list} ${names.length === 1 ? 'goes' : 'go'} live.`
 }
 
-/** Land & legal's queue, pipeline and phone upload (slice 1): their role, with Land & title shown. */
-export function showsLandSection(access: NavAccess & { roleKey: SystemRoleKey | null }): boolean {
-  return access.roleKey === 'land_legal' && canViewModule(access, 'land')
+export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }
+
+/**
+ * Home's Land & title section: Land & legal's queue, panels and phone upload, or for owners and
+ * admins the blocked parcels in *Needs attention* (slice 2). Only with Land & title shown.
+ */
+export function showsLandSection(access: HomeAccess): boolean {
+  const { roleKey } = access
+  return (
+    (roleKey === 'land_legal' || roleKey === 'owner' || roleKey === 'admin') &&
+    canViewModule(access, 'land')
+  )
 }
 
-/** Whether Home needs the Land & title chunk and its read: a live tile, or the section. */
-export function needsLandHome(access: NavAccess & { roleKey: SystemRoleKey | null }): boolean {
-  return (
-    showsLandSection(access) ||
-    homeKpis(access, access.roleKey).some((k) => k.live === 'land_titles')
-  )
+/** Whether Home needs the Land & title chunk and its reads: a live tile, or the section. */
+export function needsLandHome(access: HomeAccess): boolean {
+  return showsLandSection(access) || homeKpis(access, access.roleKey).some((k) => k.live)
 }

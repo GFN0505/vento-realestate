@@ -16,8 +16,18 @@ export const STAGE_PARAM_VALUES = [
   'governors_consent',
 ] as const satisfies readonly TitleStageType[]
 
-export const PARCEL_TABS = ['documents', 'activity'] as const
-export const PARCEL_SHEETS = ['edit', 'stage', 'stages', 'upload'] as const
+export const PARCEL_TABS = ['documents', 'encumbrances', 'activity'] as const
+/** `encumbrance` is Add encumbrance; `encumbrance-edit` and `clear` name theirs in `enc`. */
+export const PARCEL_SHEETS = [
+  'edit',
+  'stage',
+  'stages',
+  'upload',
+  'encumbrance',
+  'encumbrance-edit',
+  'clear',
+] as const
+const ENCUMBRANCE_SHEETS: readonly ParcelSheet[] = ['encumbrance-edit', 'clear']
 
 export type ParcelTab = (typeof PARCEL_TABS)[number]
 export type ParcelSheet = (typeof PARCEL_SHEETS)[number]
@@ -30,6 +40,8 @@ export type ParcelSearch = {
   stage?: TitleStageType
   /** With `sheet=upload`: the vault document a new version goes to ("Upload new version"). */
   doc?: string
+  /** With `sheet=encumbrance-edit` or `sheet=clear`: the encumbrance's id. */
+  enc?: string
   /** The open preview: a document version's id (Back closes it). */
   preview?: string
   /** The activity's page (newest first); page 1 is the bare address. */
@@ -46,6 +58,7 @@ export function validateParcelSearch(search: Record<string, unknown>): ParcelSea
     // A stage only means something to the stage sheet.
     stage: sheet === 'stage' ? oneOf(search.stage, STAGE_PARAM_VALUES) : undefined,
     doc: sheet === 'upload' ? uuidParam(search.doc) : undefined,
+    enc: sheet && ENCUMBRANCE_SHEETS.includes(sheet) ? uuidParam(search.enc) : undefined,
     // A preview sits over the page, never over a sheet.
     preview: sheet ? undefined : uuidParam(search.preview),
     page: pageParam(search.page),

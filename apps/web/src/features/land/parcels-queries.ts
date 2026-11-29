@@ -69,11 +69,20 @@ export function landHomeQuery(entityId: string | undefined) {
   return orpc.land.home.queryOptions({ input: { entityId }, staleTime: LIST_STALE_MS })
 }
 
-/** Everything that lists parcels or counts them: the list, ⌘K, the name hint and Home. */
+/** Blocked parcels for the owner's and admins' *Needs attention*, within the switcher's company. */
+export function landBlockersQuery(entityId: string | undefined) {
+  return orpc.land.blockers.queryOptions({ input: { entityId }, staleTime: LIST_STALE_MS })
+}
+
+/**
+ * Everything that lists parcels or counts them: the list, ⌘K, the name hint, Home and the
+ * owner's *Needs attention* (blocked parcels).
+ */
 export function invalidateParcelLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: orpc.land.parcels.list.key() })
   void queryClient.invalidateQueries({ queryKey: orpc.land.parcels.nameTaken.key() })
   void queryClient.invalidateQueries({ queryKey: orpc.land.home.key() })
+  void queryClient.invalidateQueries({ queryKey: orpc.land.blockers.key() })
 }
 
 /**

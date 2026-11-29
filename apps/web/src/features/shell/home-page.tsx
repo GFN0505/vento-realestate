@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { canSeeChecklist } from '@/features/checklist/checklist-queries'
 import { HomeChecklist } from '@/features/checklist/home-checklist'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { LazyLandHomeSection, LazyTitlesTile } from '@/features/land/home/land-home-lazy'
+import { LazyLandHomeSection, LazyLandTile } from '@/features/land/home/land-home-lazy'
 import { TrialLine } from '@/features/plan/trial-line'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
@@ -26,7 +26,7 @@ const NoCompanyCard = lazy(() =>
 /**
  * Home (boards ExecutiveHome and the role homes): a hero greeting on the brand's navy, the setup
  * checklist for owners and admins, the role's four numbers, the role's queue and panels as their
- * modules ship (Land & legal so far), then the modules this member can open. The same shape for every role and
+ * modules ship (Land & title so far), then the modules this member can open. The same shape for every role and
  * in Preview. Honest: a number appears only when the module that owns it ships.
  */
 export function HomePage() {
@@ -48,7 +48,8 @@ export function HomePage() {
 
   const landSection = showsLandSection(access) && !entity.noCompany
   // Phones: room at the foot of the page for Land & legal's sticky Upload document.
-  const stickyRoom = landSection && can(access.permissions, 'land', 'create')
+  const stickyRoom =
+    landSection && access.roleKey === 'land_legal' && can(access.permissions, 'land', 'create')
 
   return (
     <div
@@ -77,9 +78,10 @@ export function HomePage() {
         <section aria-label="Your numbers" className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {kpis.map((kpi) =>
-              kpi.live === 'land_titles' ? (
-                <LazyTitlesTile
+              kpi.live ? (
+                <LazyLandTile
                   key={kpi.label}
+                  live={kpi.live}
                   label={kpi.label}
                   icon={<KpiIcon name={kpi.icon} />}
                 />

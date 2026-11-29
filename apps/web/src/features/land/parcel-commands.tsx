@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   FileUpIcon,
+  GavelIcon,
   ListChecksIcon,
   LoaderCircleIcon,
   MapPinIcon,
@@ -14,7 +15,7 @@ import { canViewModule } from '@/features/shell/nav'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { hectaresText, placeName } from './land-words'
-import { parcelSearchQuery } from './parcels-queries'
+import { parcelQuery, parcelSearchQuery } from './parcels-queries'
 
 /** ⌘K's server search waits for typing to pause and for at least this much text. */
 const SEARCH_DEBOUNCE_MS = 200
@@ -33,10 +34,25 @@ function useParcelPageId(): string | undefined {
 }
 
 /**
+ * On a parcel's page, what it allows (from the page's cached `parcels.get`; never fetched for
+ * ⌘K): nothing on an archived parcel or one of an archived company.
+ */
+function useParcelPageAbilities(parcelId: string | undefined) {
+  const { data } = useQuery({ ...parcelQuery(parcelId ?? ''), enabled: false })
+  const writable = data !== undefined && data.readOnly === null
+  return {
+    record: writable && data.can.record,
+    edit: writable && data.can.edit,
+  }
+}
+
+/**
  * Land & title in ⌘K (spec): **New parcel** and **Upload document** for people who can add
- * them, **Update title stage** on a parcel's page, and a Parcels group the server searches by
- * name, area, LGA or reference ("P-0012", "p12"), within the switcher's company. While the
- * next answer is on its way the old rows stay, dimmed, under "Searching parcels…".
+ * them, **Update title stage** and **Add encumbrance** on a parcel's page that allows them
+ * (elsewhere *Add encumbrance…* opens the list to choose the parcel), and a Parcels group the
+ * server searches by name, area, LGA or reference ("P-0012", "p12"), within the switcher's
+ * company. While the next answer is on its way the old rows stay, dimmed, under "Searching
+ * parcels…".
  */
 export function ParcelCommands({ search, close }: Props) {
   const access = useEffectiveAccess()
@@ -46,6 +62,7 @@ export function ParcelCommands({ search, close }: Props) {
   const canAdd = viewable && can(access.permissions, 'land', 'create')
   const canUpdate = viewable && can(access.permissions, 'land', 'edit')
   const parcelId = useParcelPageId()
+  const onParcel = useParcelPageAbilities(parcelId)
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const enabled = viewable && q.length >= MIN_SEARCH
   const entityId = entity.entity && !entity.locked ? entity.entity.id : undefined
@@ -63,7 +80,7 @@ export function ParcelCommands({ search, close }: Props) {
 
   return (
     <>
-      {(canAdd || (canUpdate && parcelId)) && (
+      {(canAdd || (canUpdate && onParcel.edit)) && (
         <CommandGroup heading="Land & title">
           {canAdd && (
             <CommandItem
@@ -98,7 +115,46 @@ export function ParcelCommands({ search, close }: Props) {
               Upload document
             </CommandItem>
           )}
-          {canUpdate && parcelId && (
+          {canAdd && parcelId && onParcel.record && (
+            <CommandItem
+              value="parcel:encumbrance"
+              keywords={[
+                'Add encumbrance',
+                'court order caveat lien mortgage family dispute claim',
+              ]}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/land/$parcelId',
+                    params: { parcelId },
+                    search: (prev) => ({ entity: entityOf(prev), sheet: 'encumbrance' }),
+                  }),
+              )}
+            >
+              <GavelIcon aria-hidden />
+              Add encumbrance
+            </CommandItem>
+          )}
+          {canAdd && !parcelId && (
+            <CommandItem
+              value="parcel:encumbrance-pick"
+              keywords={[
+                'Add encumbrance',
+                'court order caveat lien mortgage family dispute claim',
+              ]}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/land',
+                    search: (prev) => ({ entity: entityOf(prev), pick: 'encumbrance' }),
+                  }),
+              )}
+            >
+              <GavelIcon aria-hidden />
+              Add encumbrance…
+            </CommandItem>
+          )}
+          {canUpdate && parcelId && onParcel.edit && (
             <CommandItem
               value="parcel:stage"
               keywords={['Update title stage', 'granted submitted queried c of o consent status']}
