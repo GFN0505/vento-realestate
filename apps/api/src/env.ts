@@ -52,6 +52,15 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: optionalText,
   /** `true` for MinIO and most S3-compatible stores; R2 and AWS work either way. */
   S3_FORCE_PATH_STYLE: optionalText.pipe(z.enum(['true', 'false']).optional()),
+  /**
+   * Map tiles for land screens (decision 0029): raster URL templates with {z}/{x}/{y}, light and
+   * dark, and the attribution the provider requires. The browser asks the provider directly
+   * (no proxy); domain authentication means no key here. Empty: no tiles (development and CI),
+   * and the map still draws boundaries on a plain grid.
+   */
+  MAP_TILES_LIGHT_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
+  MAP_TILES_DARK_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
+  MAP_TILES_ATTRIBUTION: optionalText,
   SUPPORT_WHATSAPP: optionalText.pipe(
     z
       .string()
@@ -104,7 +113,39 @@ if (parsed.data.NODE_ENV === 'production') {
   }
 }
 
+// Tiles come as a set: a light URL without its dark twin or attribution would break the
+// provider's terms (attribution) or dark mode.
+{
+  const d = parsed.data
+  const tileKeys = ['MAP_TILES_LIGHT_URL', 'MAP_TILES_DARK_URL', 'MAP_TILES_ATTRIBUTION'] as const
+  const set = tileKeys.filter((k) => d[k])
+  if (set.length > 0 && set.length < tileKeys.length) {
+    const missing = tileKeys
+      .filter((k) => !d[k])
+      .map((k) => `  - ${k}: Required with the other MAP_TILES_* values`)
+    console.error(`Invalid environment variables (see .env.example):\n${missing.join('\n')}`)
+    process.exit(1)
+  }
+}
+
 export const env: Env = parsed.data
+
+/** The map's tiles from configuration, or null when none are set (decision 0029). */
+export function mapTilesConfig(): {
+  light: string
+  dark: string
+  attribution: string
+  maxZoom: number
+} | null {
+  const {
+    MAP_TILES_LIGHT_URL: light,
+    MAP_TILES_DARK_URL: dark,
+    MAP_TILES_ATTRIBUTION: attribution,
+  } = env
+  if (!light || !dark || !attribution) return null
+  // Raster providers serve street detail to zoom 20; beacon labels show from 17.
+  return { light, dark, attribution, maxZoom: 20 }
+}
 
 /** Where "Talk to Vento Real Estate" goes. */
 export function supportContact(): { email: string; whatsapp: string | null } {

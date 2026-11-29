@@ -43,6 +43,12 @@ export const badRequestReason = z.enum([
   'evidence_from_encumbrance',
   /** A next date more than a year before the date served or more than 10 years ahead. */
   'next_on_out_of_range',
+  /** A boundary in a coordinate system that isn't on the list, or has been withdrawn. */
+  'coordinate_system_unknown',
+  /** Beacons that land outside Nigeria in the chosen system; `swapSuggested` when swapping fixes it. */
+  'outside_nigeria',
+  /** A boundary over 10 km² or 10 km across: far bigger than a parcel (and no map sweeps). */
+  'boundary_too_large',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -190,7 +196,11 @@ export const errorMap = {
   BAD_REQUEST: {
     status: 400,
     message: 'Check the highlighted fields',
-    data: z.object({ reason: badRequestReason }),
+    data: z.object({
+      reason: badRequestReason,
+      /** `outside_nigeria`: swapping easting and northing would put the beacons in Nigeria. */
+      swapSuggested: z.boolean().optional(),
+    }),
   },
   UNAUTHORIZED: {
     status: 401,

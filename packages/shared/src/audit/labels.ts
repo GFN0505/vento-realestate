@@ -5,8 +5,9 @@ import {
   type PermissionAction,
 } from '../access/permissions'
 import { MONTHS } from '../common/nigeria'
+import { hectares } from '../land/size'
 import { AUDIT_ACTIONS, type AuditAction } from './actions'
-import { landWhat } from './land-labels'
+import { beaconCountText, landWhat } from './land-labels'
 
 // The audit log in plain words (spec: no codes, ids or JSON). Every action needs an entry here;
 // the labels test fails otherwise, so a new AUDIT_ACTIONS value can't ship unlabelled.
@@ -256,6 +257,8 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     landWhat.encumbranceUpdated,
   ),
   'land.encumbrance.cleared': s('land', 'Cleared an encumbrance', landWhat.encumbranceCleared),
+  'land.boundary.set': s('land', 'Set a boundary', landWhat.boundarySet),
+  'land.boundary.removed': s('land', 'Removed a boundary', landWhat.boundaryRemoved),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -343,6 +346,11 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   nextOn: 'Next date',
   clearedOn: 'Cleared on',
   clearanceNote: 'Clearance note',
+  // Boundaries (slice 3).
+  coordinateSystem: 'Coordinate system',
+  beacons: 'Beacons',
+  areaSqm: 'Area from the beacons',
+  surveyPlanAreaSqm: 'Area on survey plan',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -401,6 +409,9 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   }
   if (typeof value === 'number') return String(value)
   if (typeof value === 'string' && key === 'acquisitionCost') return nairaText(value)
+  if (typeof value === 'string' && AREA_KEYS.has(key)) return `${hectares(value)} ha`
+  // The full beacons are the boundary's history; the change reads as their count.
+  if (key === 'beacons' && Array.isArray(value)) return beaconCountText(value.length)
   if (typeof value === 'string' && DATE_KEYS.has(key)) return dateText(value)
   if (typeof value === 'string') {
     if (key === 'entities' && value === 'all') return 'All companies'
@@ -412,6 +423,8 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   }
   return UNREADABLE
 }
+
+const AREA_KEYS = new Set(['areaSqm', 'surveyPlanAreaSqm'])
 
 const DATE_KEYS = new Set([
   'acquiredOn',

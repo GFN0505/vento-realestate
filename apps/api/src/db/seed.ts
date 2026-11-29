@@ -33,6 +33,7 @@ import { bootstrapStartingData, SETUP_ACTOR } from '@/platform/seed-plans'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { createStorage } from '@/storage'
 import { type DbOrTx, db, pool } from './client'
+import { DRAFT_NOTICE, draftSystemsOffered } from './coordinate-systems-draft'
 import {
   accounts,
   approvalRequests,
@@ -561,6 +562,8 @@ async function seed() {
       `Super-admin ${email}: two-step is on. Add this secret to an authenticator app now; it isn't shown again:\n  ${secret}\n\n`,
     )
   }
+  // Gate G1: until 0027 brings the surveyor-confirmed list, boundaries use the draft systems.
+  if (await draftSystemsOffered(db)) process.stdout.write(`${DRAFT_NOTICE}\n\n`)
 }
 
 /**

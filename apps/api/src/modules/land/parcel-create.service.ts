@@ -1,7 +1,7 @@
 import {
+  type CreateParcelOutput,
   type createParcelInput,
   defaultStagesFor,
-  type ParcelDetail,
   plotSizeFor,
   sizeText,
   TITLE_DOCUMENTS,
@@ -15,12 +15,14 @@ import { parcels, titleStages } from '@/db/schema'
 import { nextNumber } from '@/lib/counters'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, keepUpload } from '@/modules/files/files.records'
+import { overlapsOfNew, writeBoundary } from './boundaries.service'
 import { addVersion } from './documents-write'
 import { assertNotFuture, loadActiveEntity, parcelTarget, sellerWords } from './land-access'
 import { parcelDetail } from './parcel-read'
 import { followStages, stageLabel } from './stage-write'
 
-// Add parcel (plan §3, §4): the parcel, its stages and its documents in one transaction.
+// Add parcel (plan §3, §4): the parcel, its stages, its documents and (slice 3) its boundary in
+// one transaction.
 
 type CreateInput = z.output<typeof createParcelInput>
 
@@ -45,12 +47,15 @@ export function sizeColumns(size: CreateInput['size']) {
  * the bucket copies run before the transaction, the files are attached before the number is
  * taken, and the detail is read after commit (review: a slow copy blocked every create).
  */
-export async function createParcel(ctx: ServiceContext, input: CreateInput): Promise<ParcelDetail> {
+export async function createParcel(
+  ctx: ServiceContext,
+  input: CreateInput,
+): Promise<CreateParcelOutput> {
   assertNotFuture(input.acquiredOn)
   for (const d of input.documents) assertNotFuture(d.issuedOn)
   for (const d of input.documents) await keepUpload(ctx, d.fileId, 'title_document')
   const stages = input.stages ?? defaultStagesFor(input.state)
-  const id = await ctx.db.transaction(async (tx) => {
+  const { id, boundary } = await ctx.db.transaction(async (tx) => {
     const entity = await loadActiveEntity(tx, ctx, input.entityId)
     for (const d of input.documents) {
       await attachFile(tx, ctx, d.fileId, 'title_document', { kept: true })
@@ -110,9 +115,33 @@ export async function createParcel(ctx: ServiceContext, input: CreateInput): Pro
     }
     await createStages(tx, ctx, parcel, stages, input)
     await followStages(tx, ctx, parcel)
-    return created.id
+    // After the parcel row: a bad boundary (an unknown system, beacons outside Nigeria) rolls
+    // the whole parcel back, number included.
+    const saved = input.boundary
+      ? await writeBoundary(
+          tx,
+          ctx,
+          { ...parcel, state: input.state, boundaryVersion: 0 },
+          input.boundary,
+          { expectedVersion: 0, fromAdd: true },
+        )
+      : null
+    return { id: created.id, boundary: saved }
   })
-  return parcelDetail(ctx.db, ctx, id)
+  const detail = await parcelDetail(ctx.db, ctx, id)
+  if (!boundary) return detail
+  // Worked out after commit, as on every read: a warning, never a block.
+  const overlaps = await overlapsOfNew(ctx, id, boundary)
+  return {
+    ...detail,
+    notices: {
+      boundary: {
+        ...overlaps,
+        outsideAreaOfUse: boundary.placement.outsideAreaOfUse,
+        outsideState: boundary.placement.outsideState,
+      },
+    },
+  }
 }
 
 /** A stage with its document among the uploads is granted at once, with an audited fromAdd. */

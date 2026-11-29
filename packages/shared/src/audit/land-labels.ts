@@ -11,6 +11,7 @@ import {
   type TitleStageType,
 } from '../land/catalog'
 import { ENCUMBRANCE_TYPES, ENCUMBRANCE_WORDS, type EncumbranceType } from '../land/encumbrance'
+import { hectares } from '../land/size'
 
 // Land & title audit events in plain words. With the parcel's name (the audit log) the sentence
 // ends "· Plot 22, Folu Ayo"; without it (the parcel's own Activity) it stops before.
@@ -64,6 +65,25 @@ function encumbranceWord(e: Event): string {
 }
 
 const article = (word: string): string => (/^[aeiou]/.test(word) ? 'an' : 'a')
+
+/** "5 beacons", "1 beacon". */
+export function beaconCountText(n: number): string {
+  return n === 1 ? '1 beacon' : `${n} beacons`
+}
+
+const count = (e: Event, key: string): number | null => {
+  const v = e.metadata?.[key]
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null
+}
+
+/** "5 beacons, 4.18 ha", or whichever half the event has. */
+function boundaryFacts(e: Event, beaconsKey: string, areaKey: string): string | null {
+  const n = count(e, beaconsKey)
+  const sqm = text(e, areaKey)
+  const area = sqm && /^\d+(\.\d+)?$/.test(sqm) ? `${hectares(sqm)} ha` : null
+  const parts = [n === null ? null : beaconCountText(n), area].filter((p) => p !== null)
+  return parts.length > 0 ? parts.join(', ') : null
+}
 
 export const landWhat = {
   parcelCreated: (e: Event): string =>
@@ -121,6 +141,27 @@ export const landWhat = {
     onParcel(`Changed the ${encumbranceWord(e)}'s details`, e),
 
   encumbranceCleared: (e: Event): string => onParcel(`Cleared the ${encumbranceWord(e)}`, e),
+
+  /**
+   * "Boundary set · 5 beacons · 4.18 ha (Minna / UTM zone 31N)", or on a replacement "Boundary
+   * changed · 6 beacons · 4.21 ha (was 5 beacons, 4.18 ha)".
+   */
+  boundarySet: (e: Event): string => {
+    const replaced = e.metadata?.replaced === true
+    const n = count(e, 'beaconCount')
+    const sqm = text(e, 'areaSqm')
+    const parts = [replaced ? 'Boundary changed' : 'Boundary set']
+    if (n !== null) parts.push(beaconCountText(n))
+    if (sqm && /^\d+(\.\d+)?$/.test(sqm)) parts.push(`${hectares(sqm)} ha`)
+    let words = parts.join(' · ')
+    const was = replaced ? boundaryFacts(e, 'wasBeaconCount', 'wasAreaSqm') : null
+    const system = text(e, 'systemLabel')
+    if (was) words += ` (was ${was})`
+    else if (system) words += ` (${system})`
+    return onParcel(words, e)
+  },
+
+  boundaryRemoved: (e: Event): string => onParcel('Boundary removed', e),
 
   linkIssued: (e: Event): string => {
     const doc = versionWords(e) ?? 'a title document'

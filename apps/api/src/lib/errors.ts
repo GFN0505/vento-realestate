@@ -16,8 +16,12 @@ export function notFound(
 }
 
 /** A rule zod can't check (it needs the stored row), with the reason the web maps to a field. */
-export function badRequest(reason: BadRequestReason, message: string) {
-  return new ORPCError('BAD_REQUEST', { message, data: { reason } })
+export function badRequest(
+  reason: BadRequestReason,
+  message: string,
+  extra?: { swapSuggested?: boolean },
+) {
+  return new ORPCError('BAD_REQUEST', { message, data: { reason, ...extra } })
 }
 
 export function conflict(
@@ -74,8 +78,8 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 }
 
 /**
- * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances),
- * named in CONSTRAINT.
+ * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
+ * 0026 boundaries and coordinate systems), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -98,6 +102,15 @@ export type GuardName =
   | 'parcels_not_encumbered'
   | 'encumbrances_cleared_by_approval'
   | 'title_document_versions_pinned_kept'
+  | 'parcel_boundaries_parcel_active'
+  | 'parcel_boundaries_fixed'
+  | 'coordinate_systems_kept'
+  | 'coordinate_systems_fixed'
+  | 'coordinate_systems_verified_kept'
+  | 'coordinate_system_defaults_kept'
+  | 'coordinate_system_defaults_fixed'
+  | 'coordinate_system_defaults_code_exists'
+  | 'coordinate_system_defaults_no_backdating'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

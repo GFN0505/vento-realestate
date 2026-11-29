@@ -33,5 +33,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0025](0025-private-file-storage.md) | Private file storage: one S3-compatible bucket, direct multipart uploads, short-lived signed links | accepted |
 | [0026](0026-an-approvable-action-can-require-a-rule.md) | An approvable action can require a rule | accepted (amends 0024 for actions that declare it) |
 | [0027](0027-the-sales-block-is-a-rule.md) | The sales block is a rule, not a stored status | accepted |
+| [0028](0028-boundaries-are-survey-beacons-worked-out-in-the-app.md) | Boundaries are survey beacons; geometry is worked out in the app, not PostGIS | accepted (coordinate systems await a surveyor, gate G1) |
+| [0029](0029-maps-leaflet-with-osm-raster-tiles.md) | Maps: Leaflet with OSM-based raster tiles from Stadia Maps, only on land screens | accepted (provider account and NDPA basis open, gate G2) |
 
 Template: [0000-template.md](0000-template.md)
