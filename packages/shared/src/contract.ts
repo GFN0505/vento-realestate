@@ -5,7 +5,11 @@ import {
   rolesContract,
 } from './access/contract'
 import { accountContract } from './account/contract'
+import { approvalRulesContract, approvalsContract } from './approvals/contract'
+import { auditContract } from './audit/contract'
+import { filesContract } from './files/contract'
 import { healthContract } from './health/contract'
+import { landContract } from './land/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
 import { checklistContract, teamContract } from './team/contract'
 
@@ -22,5 +26,10 @@ export const contract = {
   access: accessContract,
   team: teamContract,
   checklist: checklistContract,
+  approvals: approvalsContract,
+  approvalRules: approvalRulesContract,
+  audit: auditContract,
+  files: filesContract,
+  land: landContract,
 }
 export type Contract = typeof contract

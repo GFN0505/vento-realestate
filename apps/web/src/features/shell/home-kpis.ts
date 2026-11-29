@@ -1,32 +1,5 @@
 import type { PermissionModule, SystemRoleKey } from '@vento/shared'
-import {
-  ArrowLeftRight,
-  BadgePercent,
-  Banknote,
-  Building2,
-  CalendarCheck,
-  CalendarClock,
-  CalendarDays,
-  ClipboardCheck,
-  FilePen,
-  FileSearch,
-  Fuel,
-  Gauge,
-  HandCoins,
-  HardHat,
-  IdCard,
-  KeyRound,
-  Landmark,
-  type LucideIcon,
-  PhoneCall,
-  Plane,
-  Receipt,
-  ScrollText,
-  ShieldAlert,
-  TrendingUp,
-  TriangleAlert,
-  Wrench,
-} from 'lucide-react'
+import type { KpiGlyphName } from './kpi-glyphs'
 import { canViewModule, type NavAccess } from './nav'
 
 /*
@@ -36,13 +9,21 @@ import { canViewModule, type NavAccess } from './nav'
  * its module's entry does: the organization has it and the role can view it (decision 12).
  */
 
-export type HomeKpi = { label: string; icon: LucideIcon; module: PermissionModule }
+/** A tile whose module has shipped its number; the module's own (lazy) code fills it in. */
+export type LiveKpi = 'land_titles' | 'land_encumbrances'
+
+export type HomeKpi = {
+  label: string
+  icon: KpiGlyphName
+  module: PermissionModule
+  live?: LiveKpi
+}
 
 const EXECUTIVE: readonly HomeKpi[] = [
-  { label: 'Cash across companies', icon: Landmark, module: 'finance' },
-  { label: 'Collected this month', icon: HandCoins, module: 'finance' },
-  { label: 'Overdue', icon: CalendarClock, module: 'sales' },
-  { label: 'Units sold', icon: KeyRound, module: 'sales' },
+  { label: 'Cash across companies', icon: 'landmark', module: 'finance' },
+  { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
+  { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
+  { label: 'Units sold', icon: 'key-round', module: 'sales' },
 ]
 
 export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
@@ -50,40 +31,45 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
   admin: EXECUTIVE,
   viewer: EXECUTIVE,
   land_legal: [
-    { label: 'Titles in progress', icon: ScrollText, module: 'land' },
-    { label: 'Active encumbrances', icon: ShieldAlert, module: 'land' },
-    { label: 'Contracts for legal review', icon: FileSearch, module: 'documents' },
-    { label: 'Deeds to prepare', icon: FilePen, module: 'documents' },
+    { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
+    {
+      label: 'Encumbrances blocking sales',
+      icon: 'shield-alert',
+      module: 'land',
+      live: 'land_encumbrances',
+    },
+    { label: 'Contracts for legal review', icon: 'file-search', module: 'documents' },
+    { label: 'Deeds to prepare', icon: 'file-pen', module: 'documents' },
   ],
   project_manager: [
-    { label: 'Project progress', icon: Gauge, module: 'projects' },
-    { label: 'On site today', icon: HardHat, module: 'projects' },
-    { label: 'POs in approval', icon: ClipboardCheck, module: 'projects' },
-    { label: 'Open issues', icon: TriangleAlert, module: 'projects' },
+    { label: 'Project progress', icon: 'gauge', module: 'projects' },
+    { label: 'On site today', icon: 'hard-hat', module: 'projects' },
+    { label: 'POs in approval', icon: 'clipboard-check', module: 'projects' },
+    { label: 'Open issues', icon: 'triangle-alert', module: 'projects' },
   ],
   sales: [
-    { label: 'My sales this quarter', icon: TrendingUp, module: 'sales' },
-    { label: 'Follow-ups due today', icon: PhoneCall, module: 'sales' },
-    { label: 'Units I can sell', icon: Building2, module: 'sales' },
-    { label: 'Commission earned', icon: BadgePercent, module: 'sales' },
+    { label: 'My sales this quarter', icon: 'trending-up', module: 'sales' },
+    { label: 'Follow-ups due today', icon: 'phone-call', module: 'sales' },
+    { label: 'Units I can sell', icon: 'building-2', module: 'sales' },
+    { label: 'Commission earned', icon: 'badge-percent', module: 'sales' },
   ],
   finance: [
-    { label: 'Cash, all companies', icon: Landmark, module: 'finance' },
-    { label: 'Bank lines to match', icon: ArrowLeftRight, module: 'finance' },
-    { label: 'Receipts held for AML', icon: ShieldAlert, module: 'compliance' },
-    { label: 'Month-end close', icon: CalendarCheck, module: 'finance' },
+    { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },
+    { label: 'Bank lines to match', icon: 'arrow-left-right', module: 'finance' },
+    { label: 'Receipts held for AML', icon: 'shield-alert', module: 'compliance' },
+    { label: 'Month-end close', icon: 'calendar-check', module: 'finance' },
   ],
   hr: [
-    { label: 'Payroll this month', icon: Banknote, module: 'hr' },
-    { label: 'Leave requests', icon: Plane, module: 'hr' },
-    { label: 'Memberships expiring', icon: IdCard, module: 'hr' },
-    { label: 'On leave today', icon: CalendarDays, module: 'hr' },
+    { label: 'Payroll this month', icon: 'banknote', module: 'hr' },
+    { label: 'Leave requests', icon: 'plane', module: 'hr' },
+    { label: 'Memberships expiring', icon: 'id-card', module: 'hr' },
+    { label: 'On leave today', icon: 'calendar-days', module: 'hr' },
   ],
   facility: [
-    { label: 'Open requests', icon: Wrench, module: 'facility' },
-    { label: 'Diesel in tank', icon: Fuel, module: 'facility' },
-    { label: 'Service charge collected', icon: Receipt, module: 'facility' },
-    { label: 'PPM due this week', icon: CalendarClock, module: 'facility' },
+    { label: 'Open requests', icon: 'wrench', module: 'facility' },
+    { label: 'Diesel in tank', icon: 'fuel', module: 'facility' },
+    { label: 'Service charge collected', icon: 'receipt', module: 'facility' },
+    { label: 'PPM due this week', icon: 'calendar-clock', module: 'facility' },
   ],
 }
 
@@ -107,11 +93,35 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
   return picked
 }
 
-/** "Numbers appear as Finance and Sales go live." Module names come from the tiles shown. */
+/**
+ * "Numbers appear as Finance and Sales go live." Module names come from the tiles still waiting.
+ * A module with a live tile is live: its other tiles arrive with its next slice, unannounced.
+ */
 export function kpiNote(kpis: readonly HomeKpi[], labelOf: (m: PermissionModule) => string) {
-  const names = [...new Set(kpis.map((k) => labelOf(k.module)))]
+  const live = new Set(kpis.filter((k) => k.live).map((k) => k.module))
+  const waiting = kpis.filter((k) => !live.has(k.module))
+  const names = [...new Set(waiting.map((k) => labelOf(k.module)))]
   if (names.length === 0) return null
   const list =
     names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   return `Numbers appear as ${list} ${names.length === 1 ? 'goes' : 'go'} live.`
+}
+
+export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }
+
+/**
+ * Home's Land & title section: Land & legal's queue, panels and phone upload, or for owners and
+ * admins the blocked parcels in *Needs attention* (slice 2). Only with Land & title shown.
+ */
+export function showsLandSection(access: HomeAccess): boolean {
+  const { roleKey } = access
+  return (
+    (roleKey === 'land_legal' || roleKey === 'owner' || roleKey === 'admin') &&
+    canViewModule(access, 'land')
+  )
+}
+
+/** Whether Home needs the Land & title chunk and its reads: a live tile, or the section. */
+export function needsLandHome(access: HomeAccess): boolean {
+  return showsLandSection(access) || homeKpis(access, access.roleKey).some((k) => k.live)
 }

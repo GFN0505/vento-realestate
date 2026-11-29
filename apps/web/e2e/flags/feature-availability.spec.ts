@@ -89,13 +89,16 @@ async function expectNoModules(scope: Page | Locator, labels: readonly string[])
   }
 }
 
-/** `owner`: Settings is core (every plan), so an owner keeps it in the sidebar footer. */
+/**
+ * `owner`: Settings is core (every plan), so an owner keeps it in the sidebar footer, and owners
+ * approve, so Approvals (not a module, so no plan gates it) follows Home, as a tab on phones.
+ */
 async function expectNoModulesAnywhere(page: Page, mobile: boolean, owner = false) {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
   const shell = page.getByRole('navigation', { name: mobile ? 'Tabs' : 'Main' })
   await expect(shell.getByRole('link')).toHaveText(
-    owner && !mobile ? ['Home', 'Settings'] : ['Home'],
+    owner ? (mobile ? ['Home', 'Approvals'] : ['Home', 'Approvals', 'Settings']) : ['Home'],
   )
   await expectNoModules(page, MODULES)
   if (mobile) {
@@ -108,7 +111,7 @@ async function expectNoModulesAnywhere(page: Page, mobile: boolean, owner = fals
   await openPalette(page)
   await expect(
     page.getByRole('option', {
-      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Roles|My security)/,
+      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Roles|My security|Approval|Audit)/,
     }),
   ).toHaveCount(0)
   await page.getByPlaceholder('Type a page or action').fill('parcels')
@@ -147,11 +150,11 @@ test.describe('a standard organization on Starter', () => {
     page,
   }, testInfo) => {
     const org = createStarterOrgFixture()
-    setReleaseOverride(org.organizationId, 'land', 'on')
+    setReleaseOverride(org.organizationId, 'sales', 'on')
     await signInWithPassword(page, { email: org.sales.email, password: org.password })
 
     await expectNoModulesAnywhere(page, isMobile(testInfo))
-    await page.goto('/land')
+    await page.goto('/sales')
     await expect(page.getByRole('heading', { name: "We can't find that page" })).toBeVisible()
   })
 })
@@ -165,14 +168,16 @@ test.describe('an internal organization', () => {
     if (!owner) throw new Error('No owner in the team')
     await signInWithTotp(page, totpCredentials(owner, team.password))
 
-    await page.goto('/land')
+    await page.goto('/sales')
 
-    await expect(page.getByRole('heading', { name: 'Land & title' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Sales' })).toBeVisible()
     await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
     await expect(page.getByText("isn't available on your account")).toHaveCount(0)
     if (!isMobile(testInfo)) {
       const nav = page.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link', { name: /^Land & title/ })).toContainText('Soon')
+      await expect(nav.getByRole('link', { name: /^Sales/ })).toContainText('Soon')
+      // Land & title is built, so it has no Soon tag.
+      await expect(nav.getByRole('link', { name: /^Land & title/ })).not.toContainText('Soon')
     }
   })
 

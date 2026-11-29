@@ -31,6 +31,7 @@ const dot = {
 } as const
 
 type Tone = NonNullable<VariantProps<typeof statusVariants>['tone']>
+export type StatusTone = Tone
 
 export function StatusBadge({
   tone = 'slate',
@@ -43,7 +44,7 @@ export function StatusBadge({
 }) {
   return (
     <span className={cn(statusVariants({ tone }), className)}>
-      <span aria-hidden className={cn('size-1.5 rounded-full', dot[tone])} />
+      <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot[tone])} />
       {children}
     </span>
   )

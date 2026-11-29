@@ -83,9 +83,16 @@ describe('discarding unfinished staff accounts', () => {
       // account is none of those, and its own invitation link is cleared before the delete.
       expect(restricting.sort()).toEqual(
         [
+          'approval_decisions.user_id',
+          'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // Encumbrances, like the rest of Land & title, come only through `member` procedures.
+          'encumbrances.cleared_by_user_id',
+          'encumbrances.recorded_by_user_id',
           'entities.archived_by_user_id',
           'feature_releases.changed_by_user_id',
+          // Uploads come only through `member` procedures, which staff accounts never reach.
+          'files.uploaded_by_user_id',
           'invitations.invited_by_user_id',
           'members.removed_by_user_id',
           'members.user_id',
@@ -96,6 +103,8 @@ describe('discarding unfinished staff accounts', () => {
           'organization_trials.cancelled_by_user_id',
           'organization_trials.created_by_user_id',
           'organizations.single_company_confirmed_by_user_id',
+          // Land & title records, like uploads, are written only through `member` procedures.
+          'parcels.archived_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',
@@ -104,6 +113,10 @@ describe('discarding unfinished staff accounts', () => {
           'staff_invitations.invited_by_user_id',
           'staff_invitations.user_id',
           'staff_invitations.withdrawn_by_user_id',
+          'title_document_versions.removed_by_user_id',
+          'title_document_versions.uploaded_by_user_id',
+          'title_documents.created_by_user_id',
+          'title_stages.updated_by_user_id',
         ].sort(),
       )
     }))

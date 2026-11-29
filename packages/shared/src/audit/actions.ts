@@ -55,6 +55,41 @@ export const AUDIT_ACTIONS = [
   'plan.add_on_changed',
   /** The person's own account trail: they opened the Vento console (with the proof used). */
   'console.opened',
+  // Approvals and audit (brick 4). Approval events carry `metadata.module` and `metadata.entityId`.
+  'approval.requested',
+  'approval.step_approved',
+  'approval.approved',
+  'approval.rejected',
+  'approval.cancelled',
+  'approval.expired',
+  'approval_rule.created',
+  'approval_rule.updated',
+  'approval_rule.deleted',
+  'audit.exported',
+  // Land & title (slice 1). Every event targets the parcel; metadata carries entityId,
+  // stageType, documentType, documentId, versionId and versionNo where they apply.
+  'land.parcel.created',
+  'land.parcel.updated',
+  'land.parcel.archived',
+  'land.parcel.restored',
+  /** `metadata.status`; `metadata.fromAdd` for a stage granted by a document on Add parcel; `metadata.undo`. */
+  'land.title_stage.updated',
+  /** `metadata.added`, `metadata.removed`: stage types. */
+  'land.title_stages.changed',
+  'land.document.uploaded',
+  /** `metadata.reason`. */
+  'land.document.removed',
+  /** Undo of a remove. */
+  'land.document.restored',
+  /** A signed link was issued (decision 0025): `metadata.disposition`, never the link itself. */
+  'land.document.link_issued',
+  // Land & title (slice 2). Target the parcel too; metadata adds encumbranceId, encumbranceType
+  // and blocksSales. The engine's approval.* events for clearing target the encumbrance.
+  'land.encumbrance.recorded',
+  /** Before and after of the details changed. */
+  'land.encumbrance.updated',
+  /** `metadata.approvedBy` and `approvalRequestId` (approvalMetadata). */
+  'land.encumbrance.cleared',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

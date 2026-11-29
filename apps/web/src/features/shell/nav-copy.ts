@@ -15,8 +15,22 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
   home: {
     keywords: ['dashboard', 'start'],
   },
+  approvals: {
+    keywords: ['approve', 'reject', 'requests', 'sign off', 'waiting for me', 'maker checker'],
+  },
   land: {
-    keywords: ['parcels', 'plots', 'c of o', 'consent', 'survey', 'encumbrances'],
+    keywords: [
+      'parcels',
+      'plots',
+      'c of o',
+      'consent',
+      'survey',
+      'encumbrance',
+      'encumbrances',
+      'caveat',
+      'court order',
+      'mortgage',
+    ],
     comingSoon:
       "Track parcels from purchase to perfected title: survey plans, C of O, governor's consent and encumbrances.",
   },
@@ -62,6 +76,8 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
       'entities',
       'organization',
       'security',
+      'approval rules',
+      'audit log',
     ],
     comingSoon: 'Your team, roles and permissions, companies and your own security.',
   },

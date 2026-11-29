@@ -24,6 +24,7 @@
  *   tsx src/test/e2e-fixtures.ts companies [starter]    holding, Parkview, Lekki (two people only there), archived Ikoyi Crest; owner, Parkview-only admin, sales
  *   tsx src/test/e2e-fixtures.ts custom-role [name]     a custom role from Project manager held by one member, plus a viewer to give it to
  *   tsx src/test/e2e-fixtures.ts role-editor            an "Office manager" custom role (Settings, Sales; no Finance) with its holder, an admin and a sales member
+ *   tsx src/test/e2e-fixtures.ts approvals-team [pending]        two owners, an admin, an office manager who may edit roles, a "Site engineer" role held by one person, the two default approval rules, and a few audited changes (brick 4)
  *   tsx src/test/e2e-fixtures.ts no-company             a member limited only to an archived company
  *   tsx src/test/e2e-fixtures.ts security-team          owner, admin, finance (two-step on), sales and viewer (password only) in an internal organization (brick 3d)
  *   tsx src/test/e2e-fixtures.ts fill-passkeys <email> <total>  adds stored passkeys until the person has `total` (limit tests)
@@ -42,6 +43,7 @@
  *   tsx src/test/e2e-fixtures.ts age-passkeys <email>  makes that person's passkeys 20 minutes old (added before the aged proof, so they may open the console)
  *   tsx src/test/e2e-fixtures.ts flag-stage <flag> <off|internal|pilot|on>  sets a global release stage (releases.spec.ts only, to restore its own keys)
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
+ *   tsx src/test/e2e-fixtures.ts land                 Land & title: the six golden-thread parcels with sample files in the bucket; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
  * every organization was before feature flags. Fixtures only change per-organization data, never
@@ -50,6 +52,7 @@
  * Prints one JSON line. Emails are unique per run, so specs never share or collide with seed data.
  */
 
+import type { PermissionSet } from '@vento/shared'
 import type { PlatformActor } from '@/platform/platform-audit'
 
 // Quiet logs so stdout stays one JSON line; set before the app modules read the environment.
@@ -744,9 +747,17 @@ async function createCustomRoleFixture(name: string | undefined) {
   const owner = await passwordUser(db, 'Olumide Bankole', 'e2e.roles.owner')
   const org = await f.createOrganization(db, { name: `Vento Homes ${suffix}`, owner })
   await f.createEntity(db, org, { name: `Vento Homes ${suffix} Ltd`, type: 'holding' })
+  // Project manager's Approve ticks would make two-step mandatory (decision 0024); the roles
+  // journeys start from a role with none, so two-step is the holder's to choose.
+  const permissions = Object.fromEntries(
+    Object.entries(defaultPermissions(defaultRole('project_manager'))).map(([module, actions]) => [
+      module,
+      actions.filter((action) => action !== 'approve'),
+    ]),
+  ) as PermissionSet
   const role = await f.createCustomRole(db, org, {
     name: name ?? 'Site supervisor',
-    permissions: defaultPermissions(defaultRole('project_manager')),
+    permissions,
   })
   const bayo = await passwordUser(db, 'Bayo Ogunleye', 'e2e.roles.holder')
   await f.createMember(db, org, { role: 'viewer', roleId: role.id, user: bayo })
@@ -791,6 +802,81 @@ async function createRoleEditor() {
   }
 }
 
+/**
+ * Brick 4: "Vento Homes" where approval rules apply. Olumide and Aisha are owners, Ibrahim is an
+ * admin (all three can approve), Kunle holds a custom "Office manager" role (Settings edit, so he
+ * can ask for a role change but not approve), and Halima holds "Site engineer". The two default
+ * rules exist (role changes: Owner or Admin; making an owner: Owner), as onboarding makes them.
+ * Everyone who approves or edits has two-step on. A couple of audited changes give the log rows.
+ */
+async function createApprovalsTeam(withRequest = false) {
+  const { db } = await import('@/db/client')
+  const { defaultPermissions, defaultRole } = await import('@vento/shared')
+  const f = await import('./factories')
+  const suffix = Date.now().toString(36)
+  const olumide = await passwordUser(db, 'Olumide Bankole', 'e2e.appr.olumide')
+  const org = await f.createOrganization(db, { name: `Vento Homes ${suffix}`, owner: olumide })
+  await f.createEntity(db, org, { name: `Vento Homes ${suffix} Ltd`, type: 'holding' })
+  const parkview = await f.createEntity(db, org, { name: 'Parkview Residences SPV Ltd' })
+  const aisha = await passwordUser(db, 'Aisha Bello', 'e2e.appr.aisha')
+  await f.createMember(db, org, { role: 'owner', user: aisha })
+  const ibrahim = await passwordUser(db, 'Ibrahim Musa', 'e2e.appr.ibrahim')
+  await f.createMember(db, org, { role: 'admin', user: ibrahim })
+  const kunle = await passwordUser(db, 'Kunle Ojo', 'e2e.appr.kunle')
+  const office = await f.createOfficeManager(db, org, kunle)
+  const site = await f.createCustomRole(db, org, {
+    name: 'Site engineer',
+    // Within the Office manager's reach (Sales and what it sees), so Kunle can edit it.
+    permissions: defaultPermissions(defaultRole('sales')),
+  })
+  const halima = await passwordUser(db, 'Halima Yusuf', 'e2e.appr.halima')
+  await f.createMember(db, org, { role: 'viewer', roleId: site.id, user: halima })
+  const chidi = await passwordUser(db, 'Chidi Okafor', 'e2e.appr.chidi')
+  await f.createMember(db, org, { role: 'viewer', user: chidi })
+  await f.createApprovalRule(db, org, {
+    actionKey: 'access.role.update',
+    steps: [['owner', 'admin']],
+  })
+  await f.createApprovalRule(db, org, { actionKey: 'access.member.make_owner', steps: [['owner']] })
+
+  const people = { olumide, aisha, ibrahim, kunle } as const
+  const secrets: Record<string, string> = {}
+  for (const [key, user] of Object.entries(people)) secrets[key] = await turnOnTwoStep(user.email)
+  const person = (key: keyof typeof people) => ({
+    email: people[key].email,
+    name: people[key].name,
+    totpSecret: secrets[key] ?? '',
+  })
+  // An audited change by an owner (Chidi becomes Sales), so the log has a row to open.
+  await setRole(chidi.email, 'sales')
+  // Optionally Kunle's request is already waiting (Site engineer loses Sales & CRM edit).
+  if (withRequest) {
+    const { updateRole } = await import('@/modules/roles/roles.service')
+    const { toggleCell } = await import('@vento/shared')
+    const ctx = await f.contextFor(db, kunle, org)
+    await updateRole(ctx, {
+      id: site.id,
+      version: 1,
+      permissions: toggleCell(defaultPermissions(defaultRole('sales')), 'sales', 'edit', false),
+      reason: 'Halima signs off site POs now',
+    })
+  }
+  return {
+    organizationId: org.id,
+    organizationName: org.name,
+    password: f.TEST_PASSWORD,
+    parkview: { id: parkview.id, name: parkview.name },
+    role: { id: site.id, name: site.name },
+    officeRole: { id: office.role.id, name: office.role.name },
+    owner: person('olumide'),
+    secondOwner: person('aisha'),
+    admin: person('ibrahim'),
+    maker: person('kunle'),
+    holder: { email: halima.email, name: halima.name },
+    changed: { email: chidi.email, name: chidi.name },
+  }
+}
+
 /** Kunle can see only Ikoyi Crest, which is archived: "No company" and the Home card. */
 async function createNoCompany() {
   const { db } = await import('@/db/client')
@@ -801,7 +887,8 @@ async function createNoCompany() {
   await f.createEntity(db, org, { name: `Vento Homes ${suffix} Ltd`, type: 'holding' })
   const ikoyi = await f.archiveEntityRow(db, await f.createEntity(db, org, IKOYI), owner)
   const kunle = await passwordUser(db, 'Kunle Ojo', 'e2e.nocompany.member')
-  await f.createMember(db, org, { role: 'project_manager', user: kunle, entityIds: [ikoyi.id] })
+  // Sales needs no two-step (Project manager approves, so it does), keeping the sign-in simple.
+  await f.createMember(db, org, { role: 'sales', user: kunle, entityIds: [ikoyi.id] })
   return {
     organizationId: org.id,
     organizationName: org.name,
@@ -1226,7 +1313,118 @@ async function platformActivity(email: string | undefined) {
   return { email }
 }
 
+/**
+ * Land & title (PR 3 e2e): an internal organization with the three companies, the six
+ * golden-thread parcels from the seed (sample PDFs and PNGs in the real bucket, queue items
+ * counted from today, slice 2's encumbrances with the default clearing rule), and the people the
+ * journeys need. Prints parcel, stage and encumbrance ids.
+ */
+async function createLandFixture() {
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedLand } = await import('@/db/seed-land')
+  const { seedDefaultRules } = await import('@/modules/approval-rules/approval-rules.service')
+  const { encumbrances, titleStages } = await import('@/db/schema')
+  const { DEFAULT_ROLES } = await import('@vento/shared')
+  const { eq } = await import('drizzle-orm')
+  const {
+    createEntity,
+    createMember: addMember,
+    createOrganization,
+    TEST_PASSWORD,
+  } = await import('./factories')
+
+  const suffix = Date.now().toString(36)
+  const owner = await passwordUser(db, 'Olumide Bankole', 'e2e.land.owner')
+  const org = await createOrganization(db, { name: `Vento Homes ${suffix}`, owner })
+  const company = async (name: string, type: 'holding' | 'spv') => {
+    const e = await createEntity(db, org, { name, type })
+    return { id: e.id, name: e.name }
+  }
+  const companies = {
+    victoria: await company('Victoria Gardens Dev. Ltd', 'holding'),
+    parkview: await company('Parkview Residences SPV Ltd', 'spv'),
+    lekki: await company('Lekki Pearl Estates Ltd', 'spv'),
+  }
+  const people = [
+    { key: 'landLegal', role: 'land_legal', name: 'Ngozi Adeyemi', entityIds: undefined },
+    { key: 'sales', role: 'sales', name: 'Grace Umeh', entityIds: undefined },
+    { key: 'finance', role: 'finance', name: 'Aisha Bello', entityIds: undefined },
+    { key: 'limited', role: 'land_legal', name: 'Bola Ade', entityIds: [companies.victoria.id] },
+  ] as const
+  const members: Record<string, { email: string; name: string; totpSecret?: string }> = {
+    owner: { email: owner.email, name: owner.name, totpSecret: await turnOnTwoStep(owner.email) },
+  }
+  const users: Record<string, { id: string; name: string; email: string }> = {}
+  for (const p of people) {
+    const user = await passwordUser(db, p.name, `e2e.land.${p.key.toLowerCase()}`)
+    await addMember(db, org, {
+      role: p.role,
+      user,
+      ...(p.entityIds && { entityIds: [...p.entityIds] }),
+    })
+    users[p.key] = user
+    const needsTwoStep = DEFAULT_ROLES.find((r) => r.key === p.role)?.requiresTwoStep
+    members[p.key] = {
+      email: user.email,
+      name: p.name,
+      ...(needsTwoStep && { totpSecret: await turnOnTwoStep(user.email) }),
+    }
+  }
+  const officer = users.landLegal
+  const finance = users.finance
+  if (!officer || !finance) throw new Error('Ngozi or Aisha was not created')
+  // The clearing rule (slice 2), as sign-up writes it: the seed's cleared caveat runs through it.
+  await seedDefaultRules(db, org.id, org.ownerMemberId)
+  const seeded = await seedLand(db, {
+    organizationId: org.id,
+    companies,
+    officer,
+    approvers: { finance, owner },
+    storage: createStorage(env),
+  })
+  const parcels: Record<
+    string,
+    {
+      id: string
+      name: string
+      stages: Record<string, string>
+      encumbrances: { id: string; type: string; status: string }[]
+    }
+  > = {}
+  for (const p of seeded) {
+    const stages = await db
+      .select({ id: titleStages.id, type: titleStages.type })
+      .from(titleStages)
+      .where(eq(titleStages.parcelId, p.id))
+    // P-0012's caveat is cleared, so J-LND-03 starts with nothing active there.
+    const claims = await db
+      .select({ id: encumbrances.id, type: encumbrances.type, status: encumbrances.status })
+      .from(encumbrances)
+      .where(eq(encumbrances.parcelId, p.id))
+    parcels[`P-${String(p.reference).padStart(4, '0')}`] = {
+      id: p.id,
+      name: p.name,
+      stages: Object.fromEntries(stages.map((s) => [s.type, s.id])),
+      encumbrances: claims,
+    }
+  }
+  return {
+    organizationId: org.id,
+    organizationName: org.name,
+    password: TEST_PASSWORD,
+    entities: companies,
+    members,
+    parcels,
+  }
+}
+
 async function main() {
+  const { assertLocalOnly } = await import('@/lib/local-only')
+  const { env } = await import('@/env')
+  // Fixtures make accounts with a known password: never against a real database.
+  assertLocalOnly({ ...env, CI: process.env.CI })
   const [name, arg, arg2, arg3, arg4] = process.argv.slice(2)
   const runs: Record<string, () => Promise<unknown>> = {
     member: createMember,
@@ -1251,6 +1449,7 @@ async function main() {
     companies: () => createCompanies(arg),
     'custom-role': () => createCustomRoleFixture(arg),
     'role-editor': createRoleEditor,
+    'approvals-team': () => createApprovalsTeam(arg === 'pending'),
     'no-company': createNoCompany,
     'security-team': createSecurityTeam,
     'fill-passkeys': () => fillPasskeys(arg, arg2),
@@ -1269,6 +1468,7 @@ async function main() {
     'age-passkeys': () => agePasskeys(arg),
     'flag-stage': () => flagStage(arg, arg2),
     'platform-activity': () => platformActivity(arg),
+    land: createLandFixture,
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

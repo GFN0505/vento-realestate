@@ -1,9 +1,14 @@
 import { accessRouter } from '@/modules/access/access.router'
 import { accountRouter } from '@/modules/account/account.router'
+import { approvalRulesRouter } from '@/modules/approval-rules/approval-rules.router'
+import { approvalsRouter } from '@/modules/approvals/approvals.router'
+import { auditRouter } from '@/modules/audit/audit.router'
 import { checklistRouter } from '@/modules/checklist/checklist.router'
 import { entitiesRouter } from '@/modules/entities/entities.router'
+import { filesRouter } from '@/modules/files/files.router'
 import { healthRouter } from '@/modules/health/health.router'
 import { invitationsRouter } from '@/modules/invitations/invitations.router'
+import { landRouter } from '@/modules/land/land.router'
 import { membersRouter } from '@/modules/members/members.router'
 import { onboardingRouter } from '@/modules/onboarding/onboarding.router'
 import { organizationRouter } from '@/modules/organization/organization.router'
@@ -24,6 +29,11 @@ export const router = os.router({
   access: accessRouter,
   team: teamRouter,
   checklist: checklistRouter,
+  approvals: approvalsRouter,
+  approvalRules: approvalRulesRouter,
+  audit: auditRouter,
+  files: filesRouter,
+  land: landRouter,
   console: consoleRouter,
 })
 export type Router = typeof router

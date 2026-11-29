@@ -23,3 +23,5 @@ process.env.EMAIL_TRANSPORT = 'memory'
 process.env.POSTMARK_SERVER_TOKEN = ''
 process.env.EMAIL_ALLOWED_RECIPIENTS = ''
 process.env.AUTH_RATE_LIMIT = 'off'
+// Files stay in memory too (decision 0025); storage.s3.test.ts reaches the bucket on its own.
+process.env.STORAGE_DRIVER = 'memory'

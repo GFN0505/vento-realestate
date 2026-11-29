@@ -31,14 +31,16 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-ONB-03 | Import existing buyers and payments from Excel | Finance / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | draft |
 | J-ONB-04 | Sign in with two-factor, recover access | Everyone | [01-onboarding-and-access](01-onboarding-and-access.md) | built (passkey sign-in and new-device email: draft, brick 3d) |
 | J-ONB-05 | Find your way around the workspace | Everyone | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
-| J-ONB-06 | Change someone's access, reset their two-step, remove a leaver | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | draft |
+| J-ONB-06 | Change someone's access, reset their two-step, remove a leaver | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (make owner through approval: brick 4) |
 | J-ONB-07 | Set up the organization and its companies | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
-| J-ONB-08 | Make a role that fits the job | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
+| J-ONB-08 | Make a role that fits the job | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (send for approval: brick 4) |
 | J-ONB-09 | Secure your own account (My security, passkeys, sessions) | Every member | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
 | J-ONB-10 | Require two-step for everyone | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
-| J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | draft |
-| J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | draft |
-| J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | draft |
+| J-ONB-12 | Set approval rules | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
+| J-ONB-13 | Find out who changed something (audit log) | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
+| J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`; boundary in slice 3) |
+| J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`) |
+| J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 2, on `feat/land-encumbrances-web`) |
 | J-PRJ-01 | Create a project with phases, budget and BoQ | Project manager | [03-projects-and-site](03-projects-and-site.md) | draft |
 | J-PRJ-02 | Log a site diary entry from site | Site engineer | [03-projects-and-site](03-projects-and-site.md) | draft |
 | J-PRJ-03 | Request materials, raise and receive a PO | Site engineer, PM | [03-projects-and-site](03-projects-and-site.md) | draft |
@@ -69,7 +71,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-CMP-03 | Renew an expiring permit | Land & legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-DOC-01 | Generate, approve and e-sign a contract of sale | Sales + legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-EXE-01 | Morning check-in | MD / CEO | [09-executive](09-executive.md) | draft |
-| J-EXE-02 | Approve sensitive actions from the inbox | MD / any approver | [09-executive](09-executive.md) | draft |
+| J-EXE-02 | Approve sensitive actions from the inbox | MD / any approver | [09-executive](09-executive.md) | built (brick 4) |
 | J-EXE-03 | Build a board pack | MD / finance manager | [09-executive](09-executive.md) | draft |
 | J-BUY-01 | Buyer joins the portal and pays an instalment | Buyer | [10-buyer-and-realtor-portals](10-buyer-and-realtor-portals.md) | draft |
 | J-BUY-02 | Buyer checks progress and downloads documents | Buyer | [10-buyer-and-realtor-portals](10-buyer-and-realtor-portals.md) | draft |
@@ -89,7 +91,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 Writing these journeys meant picking defaults the product docs don't settle. The approved designs settled some of them (now written into the journeys and `docs/design/DESIGN-NOTES.md`). Each is a setting or rule, not hard-coded.
 
 **Settled by the designs**
-- An active encumbrance **blocks** its units in Sales; clearing it needs two approvals.
+- An active encumbrance **blocks** its units in Sales; clearing it needs two approvals. *(Slice 2: a mortgage blocks only if chosen; the approvals come from the default rule, Land & legal, Finance or Admin, then Owner.)*
 - Realtor duplicates aren't blocked; **a person decides ownership** (no automatic protection period).
 - Two-step is required for **finance and MD** roles; five wrong codes lock sign-in for 15 minutes.
 - Buyers sign in to the portal with a **one-time code**, no password.
@@ -171,3 +173,14 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 
 **Still need the owner's yes (admin-console slice 1b)**
 - "Gone quiet" is **14 days** without member activity; the queue shows at most 8 rows.
+
+**Still need the owner's yes (Land & title slice 1 build)**
+- Add parcel remembers the **last state and company per organization on this device**; the switcher's company, or the only one, still comes first.
+- A stage update's **Undo lasts the toast (8 seconds)** on screen; the server allows it for 2 minutes by its author.
+- Land & legal's queue, Title pipeline and phone **Upload document** show for the **Land & legal role only**; owners and admins keep their executive tiles and get land items on Home with slice 2 (the MD's blocker item).
+
+**Still need the owner's yes (Land & title slice 2 build)**
+- A list chip **Blocking sales** sits beside **Encumbered**, and the Home tile opens it (Encumbered includes non-blocking mortgages).
+- Add encumbrance's **Lawyer** is remembered **per person on this device**, cleared at sign-out.
+- Clearing's **Why?** is **prefilled from the Note**, and the send is two steps (Clear sheet, then Send for approval sheet).
+- The "waiting for approval" card shows **once per screen** (banner on Documents, card on Encumbrances).

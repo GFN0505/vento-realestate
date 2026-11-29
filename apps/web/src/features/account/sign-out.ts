@@ -15,6 +15,8 @@ export async function signOut(queryClient: QueryClient) {
   // Office PCs are shared: page titles and entity choices shouldn't outlive the session.
   if (me) clearRecentPages(me.user.id)
   removeByPrefix('vento-entity:')
+  // Land & title memory (last parcel filed into, last lawyer, Add parcel's state and company).
+  removeByPrefix('vento:land:')
   clearPreview()
   forgetTabOrganization()
   resetForNewSession(queryClient)

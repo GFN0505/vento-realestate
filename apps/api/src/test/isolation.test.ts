@@ -1,29 +1,47 @@
+import { emptyPermissionSet } from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
+  approvalDecisions,
+  approvalRequests,
+  approvalRules,
   auditEvents,
+  encumbrances,
   entities,
+  files,
   invitations,
   members,
   organizations,
+  parcels,
   passkeys,
   roles,
   sessions,
+  titleDocuments,
+  titleDocumentVersions,
+  titleStages,
   users,
 } from '@/db/schema'
+import { lagosIsoDate } from '@/lib/format'
+import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
-import { withRollback } from './db'
+import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
   archiveEntityRow,
+  contextFor,
   createCustomRole,
+  createEncumbrance,
   createEntity,
   createInvitation,
   createMember,
   createOrganization,
+  createParcel,
+  createReadyFile,
   createSession,
   createSuperAdmin,
+  createTitleDocument,
   createUser,
   setOverride,
   setStage,
@@ -501,3 +519,392 @@ describe('Vento Real Estate console isolation', () => {
       expect(json).not.toContain(b.owner.email)
     }))
 })
+
+describe('organization isolation: approvals and audit (brick 4)', () => {
+  it('answers not found for their requests, rules and audit entries, changing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      await seedDefaultRules(tx, mine.id, mine.ownerMemberId)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await seedDefaultRules(tx, theirs.id, theirs.ownerMemberId)
+      await createMember(tx, theirs, { role: 'owner', name: 'Their Second Owner' })
+      const theirMaker = await createMember(tx, theirs, { role: 'admin', name: 'Their Admin' })
+      const theirRole = await createCustomRole(tx, theirs, { permissions: { projects: ['view'] } })
+      await createMember(tx, theirs, { role: 'viewer', roleId: theirRole.id })
+      const asked = await clientAs(tx, theirMaker.user).client.roles.update({
+        id: theirRole.id,
+        version: 1,
+        permissions: { ...emptyPermissionSet(), projects: ['view', 'create'] },
+        reason: 'Theirs',
+      })
+      if (asked.outcome?.ran !== false) throw new Error('expected a request')
+      const theirRequest = asked.outcome.requestId
+      const [theirRule] = await tx
+        .select()
+        .from(approvalRules)
+        .where(eq(approvalRules.organizationId, theirs.id))
+      const [theirEvent] = await tx
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.organizationId, theirs.id))
+      const { client } = clientAs(tx, mine.owner)
+      const attempts: [string, () => Promise<unknown>][] = [
+        ['approvals.get', () => client.approvals.get({ id: theirRequest })],
+        [
+          'approvals.decide',
+          () => client.approvals.decide({ requestId: theirRequest, decision: 'approve' }),
+        ],
+        ['approvals.cancel', () => client.approvals.cancel({ id: theirRequest })],
+        [
+          'approvalRules.delete',
+          () => client.approvalRules.delete({ id: theirRule?.id ?? '', version: 1 }),
+        ],
+        [
+          'approvalRules.update',
+          () =>
+            client.approvalRules.update({
+              id: theirRule?.id ?? '',
+              version: 1,
+              actionKey: 'access.role.update',
+              when: { kind: 'any' },
+              steps: [[mine.roleIds.get('owner') ?? '']],
+              entityIds: 'all',
+            }),
+        ],
+        ['audit.get', () => client.audit.get({ id: theirEvent?.id ?? '' })],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const [request] = await tx
+        .select()
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, theirRequest))
+      expect(request?.status).toBe('pending')
+      expect(
+        await tx
+          .select()
+          .from(approvalDecisions)
+          .where(eq(approvalDecisions.requestId, theirRequest)),
+      ).toEqual([])
+      expect(
+        await tx.select().from(approvalRules).where(eq(approvalRules.organizationId, theirs.id)),
+      ).toHaveLength(3)
+    }))
+
+  it("never lists, counts or previews another organization's approvals or audit", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await seedDefaultRules(tx, theirs.id, theirs.ownerMemberId)
+      const theirRole = await createCustomRole(tx, theirs, { permissions: { projects: ['view'] } })
+      await recordAudit(tx, {
+        organizationId: theirs.id,
+        action: 'role.updated',
+        actor: { userId: theirs.owner.id, name: 'Their Owner Person' },
+        target: { type: 'role', id: theirRole.id, label: 'Their engineer' },
+      })
+      const { client } = clientAs(tx, mine.owner)
+      const me = await client.account.me()
+      expect(me).toMatchObject({ approvalsWaiting: 0 })
+      expect((await client.approvalRules.list()).items.flatMap((g) => g.rules)).toEqual([])
+      const audit = await client.audit.list({ from: '2026-01-01', to: lagosIsoDate(new Date()) })
+      expect(JSON.stringify(audit)).not.toContain('Their Owner Person')
+      expect(
+        await client.approvals.preview({
+          actionKey: 'access.role.update',
+          subject: { type: 'role', id: theirRole.id },
+        }),
+      ).toEqual({ needed: false })
+    }))
+})
+
+describe('organization isolation: files (decision 0025)', () => {
+  it('answers not found for their uploads and files, changing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client: theirClient, storage } = clientAs(tx, theirs.owner)
+      const started = await theirClient.files.startUpload({
+        purpose: 'title_document',
+        name: 'Their survey plan.pdf',
+        size: 100,
+        type: 'application/pdf',
+      })
+      const theirReady = await createReadyFile(tx, theirs, { uploadedBy: theirs.owner, storage })
+      const { client } = clientAs(tx, mine.owner, { storage })
+      const parts = [{ partNumber: 1, etag: '"x"' }]
+      const attempts: [string, () => Promise<unknown>][] = [
+        [
+          'files.signParts',
+          () => client.files.signParts({ fileId: started.fileId, partNumbers: [1] }),
+        ],
+        [
+          'files.completeUpload',
+          () => client.files.completeUpload({ fileId: started.fileId, parts }),
+        ],
+        ['files.abortUpload', () => client.files.abortUpload({ fileId: started.fileId })],
+        ['files.abortUpload (ready)', () => client.files.abortUpload({ fileId: theirReady.id })],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const ctx = await contextFor(tx, mine.owner, mine, storage)
+      await expect(
+        signDownload(ctx, theirReady.id, {
+          purpose: 'title_document',
+          disposition: 'attachment',
+          filename: 'x',
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(attachFile(tx, ctx, theirReady.id, 'title_document')).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        data: { reason: 'file_unavailable' },
+      })
+      const rows = await tx.select().from(files).where(eq(files.organizationId, theirs.id))
+      expect(rows.map((r) => [r.status, r.attachedAt])).toEqual(
+        expect.arrayContaining([
+          ['uploading', null],
+          ['ready', null],
+        ]),
+      )
+      expect(rows).toHaveLength(2)
+      expect(storage.hasObject(theirReady.objectKey)).toBe(true)
+    }))
+})
+
+describe('organization isolation: land & title (slice 1)', () => {
+  it('answers not found for their parcels, stages, documents, versions and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const myParcel = await createParcel(tx, mine, { entityId: myEntity.id })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const parcel = await createParcel(tx, theirs, {
+        entityId: theirEntity.id,
+        stages: [{ type: 'c_of_o', status: 'granted', statusOn: '2025-01-10' }, 'survey_plan'],
+      })
+      const { client, storage } = clientAs(tx, mine.owner)
+      const doc = await createTitleDocument(tx, theirs, parcel, { type: 'c_of_o', storage })
+      const extra = await createTitleDocument(tx, theirs, parcel, { type: 'c_of_o', storage })
+      const removed = await createTitleDocument(tx, theirs, parcel, {
+        type: 'survey_plan',
+        removedReason: 'Wrong parcel',
+      })
+      const stage = parcel.stageOf('survey_plan')
+      const myFile = await createReadyFile(tx, mine, { uploadedBy: mine.owner, storage })
+      const before = await landRowsOf(tx, theirs.id)
+      const attempts: [string, () => Promise<unknown>][] = [
+        ['land.parcels.get', () => client.land.parcels.get({ id: parcel.id })],
+        [
+          'land.parcels.update',
+          () => client.land.parcels.update({ id: parcel.id, expectedVersion: 1, name: 'Taken' }),
+        ],
+        [
+          'land.parcels.update (their company)',
+          () =>
+            client.land.parcels.update({
+              id: myParcel.id,
+              expectedVersion: 1,
+              entityId: theirEntity.id,
+            }),
+        ],
+        ['land.parcels.archive', () => client.land.parcels.archive({ id: parcel.id })],
+        ['land.parcels.restore', () => client.land.parcels.restore({ id: parcel.id })],
+        ['land.parcels.activity', () => client.land.parcels.activity({ id: parcel.id })],
+        [
+          'land.parcels.create (their company)',
+          () =>
+            client.land.parcels.create({
+              name: 'Taken',
+              state: 'Lagos',
+              lga: 'Epe',
+              size: { value: '1', unit: 'ha' },
+              entityId: theirEntity.id,
+              documents: [{ fileId: myFile.id, type: 'c_of_o' }],
+            }),
+        ],
+        [
+          'land.stages.update',
+          () =>
+            client.land.stages.update({
+              id: stage.id,
+              expectedVersion: 1,
+              status: 'submitted',
+              on: '2026-11-02',
+              attachments: [{ fileId: myFile.id, type: 'survey_plan' }],
+            }),
+        ],
+        ['land.stages.undo', () => client.land.stages.undo({ id: stage.id, expectedVersion: 1 })],
+        [
+          'land.stages.set',
+          () =>
+            client.land.stages.set({ parcelId: parcel.id, expectedVersion: 1, types: ['c_of_o'] }),
+        ],
+        [
+          'land.documents.upload',
+          () =>
+            client.land.documents.upload({
+              parcelId: parcel.id,
+              type: 'c_of_o',
+              fileId: myFile.id,
+            }),
+        ],
+        [
+          'land.documents.versions',
+          () => client.land.documents.versions({ documentId: doc.document.id }),
+        ],
+        [
+          'land.documents.removeVersion',
+          () =>
+            client.land.documents.removeVersion({ versionId: extra.version.id, reason: 'Taken' }),
+        ],
+        [
+          'land.documents.restoreVersion',
+          () => client.land.documents.restoreVersion({ versionId: removed.version.id }),
+        ],
+        [
+          'land.documents.link',
+          () =>
+            client.land.documents.link({ versionId: doc.version.id, disposition: 'attachment' }),
+        ],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await landRowsOf(tx, theirs.id)).toEqual(before)
+      const [file] = await tx.select().from(files).where(eq(files.id, myFile.id))
+      expect(file?.attachedAt).toBeNull()
+    }))
+
+  it('refuses their files and never lists, counts or names their parcels', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const myParcel = await createParcel(tx, mine, { entityId: myEntity.id })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      await createParcel(tx, theirs, {
+        entityId: theirEntity.id,
+        name: 'Their secret plot',
+        stages: [{ type: 'c_of_o', status: 'queried', statusOn: '2026-11-01', note: 'x' }],
+      })
+      const { client, storage } = clientAs(tx, mine.owner)
+      const theirFile = await createReadyFile(tx, theirs, { uploadedBy: theirs.owner, storage })
+      await expect(
+        client.land.documents.upload({
+          parcelId: myParcel.id,
+          type: 'c_of_o',
+          fileId: theirFile.id,
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      const list = await client.land.parcels.list({ entityId: theirEntity.id })
+      expect(list).toMatchObject({ items: [], total: 0, summary: { count: 0 } })
+      expect(await client.land.parcels.nameTaken({ name: 'Their secret plot' })).toBeNull()
+      const home = await client.land.home({ entityId: theirEntity.id })
+      expect(home).toMatchObject({ hasParcels: false, queue: [], titledCount: 0 })
+      expect(JSON.stringify(await client.land.home({}))).not.toContain('Their secret plot')
+    }))
+})
+
+describe('organization isolation: land & title encumbrances (slice 2)', () => {
+  it('answers not found for their parcels, encumbrances and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      await seedDefaultRules(tx, mine.id, mine.ownerMemberId)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      await createMember(tx, mine, { role: 'finance' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const parcel = await createParcel(tx, theirs, { entityId: theirEntity.id })
+      const theirs1 = await createEncumbrance(tx, theirs, parcel, { nextOn: '2026-12-01' })
+      const { client, storage } = clientAs(tx, mine.owner)
+      const file = async () =>
+        (await createReadyFile(tx, mine, { uploadedBy: mine.owner, storage })).id
+      const before = {
+        ...(await landRowsOf(tx, theirs.id)),
+        encumbrances: await encumbrancesOf(tx, theirs.id),
+      }
+      const attempts: [string, () => Promise<unknown>][] = [
+        [
+          'land.encumbrances.record',
+          async () =>
+            client.land.encumbrances.record({
+              parcelId: parcel.id,
+              type: 'caveat',
+              blocksSales: true,
+              claimant: 'Taken',
+              servedOn: '2026-11-04',
+              evidence: { fileId: await file() },
+            }),
+        ],
+        [
+          'land.encumbrances.update',
+          () => client.land.encumbrances.update({ id: theirs1.id, expectedVersion: 1, notes: 'x' }),
+        ],
+        [
+          'land.encumbrances.requestClear',
+          async () =>
+            client.land.encumbrances.requestClear({
+              id: theirs1.id,
+              expectedVersion: 1,
+              clearedOn: '2026-11-20',
+              evidence: { fileId: await file() },
+              reason: 'Taken',
+            }),
+        ],
+        [
+          'approvals.preview (their encumbrance)',
+          () =>
+            client.approvals.preview({
+              actionKey: 'land.encumbrance.clear',
+              subject: { type: 'encumbrance', id: theirs1.id },
+              entityId: myEntity.id,
+            }),
+        ],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect({
+        ...(await landRowsOf(tx, theirs.id)),
+        encumbrances: await encumbrancesOf(tx, theirs.id),
+      }).toEqual(before)
+      expect(await client.land.blockers({ entityId: theirEntity.id })).toEqual({
+        items: [],
+        total: 0,
+      })
+      expect(await client.land.blockers({})).toEqual({ items: [], total: 0 })
+      const home = await client.land.home({})
+      expect(home.encumbrances).toMatchObject({ blockedParcels: 0, activeCount: 0 })
+      expect(home.queue).toEqual([])
+    }))
+})
+
+async function encumbrancesOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return tx.select().from(encumbrances).where(eq(encumbrances.organizationId, organizationId))
+}
+
+/** Every land row of an organization, to prove an attempt wrote nothing. */
+async function landRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    parcels: await tx.select().from(parcels).where(eq(parcels.organizationId, organizationId)),
+    stages: await tx
+      .select()
+      .from(titleStages)
+      .where(eq(titleStages.organizationId, organizationId)),
+    documents: await tx
+      .select()
+      .from(titleDocuments)
+      .where(eq(titleDocuments.organizationId, organizationId)),
+    versions: await tx
+      .select()
+      .from(titleDocumentVersions)
+      .where(eq(titleDocumentVersions.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}

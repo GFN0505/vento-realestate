@@ -65,9 +65,11 @@ if (total > BUDGET_KB * 1000) {
   process.exit(1)
 }
 
-// Code that must never reach Home's first load (plan 3c §7, 3d §8.3, console §9.1): the shared role
-// rules, the roles screens, the Company sheet, My security, the WebAuthn code (it loads only when
-// someone starts a passkey action), and anything of the Vento console: customers never download it. A static import from the shell or Home would pull them in. Read from
+// Code that must never reach Home's first load (plan 3c §7, 3d §8.3, console §9.1, land slice 2 §7):
+// the shared role rules, the roles screens, the Company sheet, My security, the WebAuthn code (it loads only when
+// someone starts a passkey action), anything of the Vento console (customers never download it),
+// and the parcel page and Home's encumbrance parts (they ride Home's lazy land chunk). A static
+// import from the shell or Home would pull them in. Read from
 // each first-load chunk's sourcemap, so a rename or minification can't hide it.
 const FORBIDDEN = [
   'access/role-rules.ts',
@@ -80,6 +82,16 @@ const FORBIDDEN = [
   'features/console/',
   'packages/shared/src/console/',
   '@simplewebauthn/server',
+  'features/land/detail/',
+  'features/land/home/',
+]
+// Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
+// can't slip through): the parcel route's address parser is part of the route tree, which is in
+// the entry by design; Home's lazy land loader and its role check decide whether to load the rest.
+const ALLOWED = [
+  'features/land/detail/parcel-search.ts',
+  'features/land/home/land-home-lazy.tsx',
+  'features/land/home/land-home-role.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -97,7 +109,8 @@ for (const row of rows) {
   }
   for (const source of map.sources ?? []) {
     const hit = FORBIDDEN.find((part) => source.includes(part))
-    if (hit) leaks.push(`${row.file}: ${source.slice(source.indexOf(hit))}`)
+    if (hit && !ALLOWED.some((file) => source.endsWith(file)))
+      leaks.push(`${row.file}: ${source.slice(source.indexOf(hit))}`)
   }
 }
 if (leaks.length > 0) {

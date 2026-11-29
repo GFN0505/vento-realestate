@@ -17,6 +17,32 @@ export const badRequestReason = z.enum([
   'wrong_code',
   /** The console's "Confirm it's you" with a passkey that didn't verify (never counts). */
   'passkey_failed',
+  /** An action a rule sends for approval, sent without a reason ("Tell the approver why."). */
+  'reason_required',
+  /** Reject without a comment the server caught (zod catches it first in the web). */
+  'comment_required',
+  /** An upload that isn't one of the purpose's file types (declared at start, sniffed at the end). */
+  'file_type',
+  /** An upload over the purpose's size limit. */
+  'file_too_large',
+  /** Completing an upload with parts missing, mismatched or a size other than declared. */
+  'upload_incomplete',
+  /** A file id a record can't use: not this person's, not finished, or already used elsewhere. */
+  'file_unavailable',
+  /** An LGA that isn't in the parcel's state ("Pick an LGA in Lagos."). */
+  'lga_not_in_state',
+  /** A date after today in Lagos ("Enter a date on or before today."). */
+  'future_date',
+  /** Granted without a document of the stage's type in the sheet or the vault. */
+  'granted_needs_document',
+  /** *What happened* is needed: queried, rejected, or leaving granted. */
+  'note_required',
+  /** Cleared before it was served ("Enter a date on or after 4 Nov 2026."). */
+  'cleared_before_served',
+  /** Upload document with type encumbrance evidence: those come from the encumbrance sheets. */
+  'evidence_from_encumbrance',
+  /** A next date more than a year before the date served or more than 10 years ahead. */
+  'next_on_out_of_range',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -42,6 +68,14 @@ export const forbiddenReason = z.enum([
   'access_changed',
   /** A Vento Real Estate staff account can't create or join an organization (decision 0023). */
   'staff_account',
+  /** Deciding a step of your own approval request, whatever your role. */
+  'own_request',
+  /**
+   * Seeing the request but not eligible to decide its current step: the role isn't in the step,
+   * has no Approve in the module, company access doesn't cover it, decided an earlier step, or the
+   * action excludes this person. The message says which.
+   */
+  'not_eligible',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -89,6 +123,58 @@ export const conflictReason = z.enum([
   'staff_account',
   /** Staff sign-up: the invited email got a customer account after the invitation was sent. */
   'staff_customer_account',
+  /** A pending approval request for this record and action exists; `requestId` opens it. */
+  'approval_pending',
+  /** The request passed its 7 days; it now reads expired. */
+  'approval_expired',
+  /** The record changed after the request was made, so it expired instead of running. */
+  'approval_stale',
+  /** Someone decided this step a moment ago; `changedByName` says who. */
+  'approval_decided',
+  /** The request is no longer pending (approved, rejected, cancelled or expired). */
+  'approval_not_pending',
+  /** A money action with nobody else eligible to approve: refused before anything is saved. */
+  'no_approver',
+  /** Another approval rule already covers this action, amount and company scope. */
+  'approval_rule_exists',
+  /** Someone saved or deleted the rule since it was loaded; `changedByName` says who. */
+  'approval_rule_changed',
+  /** The role is named in approval rules; `count` says how many. */
+  'role_in_rule',
+  /** An export over the row cap; `count` is how many rows the filters match. */
+  'too_many_rows',
+  /** Someone saved the record since it was loaded; `changedByName` says who (land). */
+  'stale',
+  /** The parcel is archived: read-only until restored. */
+  'parcel_archived',
+  /** Edit stages: a stage that has started or has documents stays. */
+  'stage_started',
+  /** Removing the only file behind a granted stage. */
+  'evidence_for_granted',
+  /** Undo after 2 minutes, by someone else, or after a later change: it's a new update now. */
+  'undo_expired',
+  /** **Add as a separate document** with a name this type already uses on the parcel. */
+  'document_name_taken',
+  /** The parcel's vault is full (200 documents); new versions of existing ones still go in. */
+  'too_many_documents',
+  /**
+   * An action that refuses without a rule (decision 0026) found none for the record's company:
+   * "Clearing an encumbrance needs an approval rule…".
+   */
+  'no_rule',
+  /** Archiving a parcel with an active encumbrance ("Clear the caveat before archiving …"). */
+  'encumbered',
+  /** Editing an encumbrance while a request to clear it waits. */
+  'clearing_pending',
+  /** The encumbrance is cleared: frozen, nothing changes it. */
+  'encumbrance_cleared',
+  /** Removing the only kept version of an encumbrance's evidence or clearance. */
+  'evidence_for_encumbrance',
+  /**
+   * A new sale on a parcel an active encumbrance blocks (decision 0027): "Court order
+   * FHC/L/CS/1182/2026 blocks new sales on Plot 22, Folu Ayo." Raised for Projects and Sales.
+   */
+  'sales_blocked',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -152,7 +238,7 @@ export const errorMap = {
        * when it's archived. Only companies within the viewer's access are named.
        */
       entity: z.object({ id, name: z.string(), archived: z.boolean() }).optional(),
-      /** `role_changed` / `platform_stale`: who saved it last, e.g. "Aisha Bello". */
+      /** `role_changed` / `platform_stale` / `stale`: who saved it last, e.g. "Aisha Bello". */
       changedByName: z.string().optional(),
       /** `role_in_use`: active members and open invitations holding the role. */
       holders: z
@@ -166,12 +252,20 @@ export const errorMap = {
        */
       next: z.enum(['end_trial', 'change_ai_budget', 'resend_invitation']).optional(),
       invitationId: id.optional(),
+      /** `approval_pending`: the request already waiting for this record and action. */
+      requestId: id.optional(),
+      /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */
+      count: z.number().int().min(0).optional(),
     }),
   },
   TOO_MANY_REQUESTS: {
     status: 429,
     message: 'Too many attempts. Wait a minute and try again.',
-    data: z.object({ retryAfterSeconds: z.number().int().min(1) }),
+    data: z.object({
+      retryAfterSeconds: z.number().int().min(1),
+      /** `uploads_in_progress`: 20 unfinished uploads already; finish or cancel one first. */
+      reason: z.enum(['uploads_in_progress']).optional(),
+    }),
   },
   /** Anything unexpected. `reference` is in the server log line too, so support can find it. */
   INTERNAL_SERVER_ERROR: {

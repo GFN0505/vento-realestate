@@ -27,6 +27,7 @@ import { Route as ConsoleActivityRouteImport } from './routes/console/activity'
 import { Route as ConsoleSuperAdminsRouteImport } from './routes/console/super-admins'
 import { Route as AppShellIndexRouteImport } from './routes/_app/_shell/index'
 import { Route as AppShellSplatRouteImport } from './routes/_app/_shell/$'
+import { Route as AppShellApprovalsRouteImport } from './routes/_app/_shell/approvals'
 import { Route as AppShellComplianceRouteImport } from './routes/_app/_shell/compliance'
 import { Route as AppShellDocumentsRouteImport } from './routes/_app/_shell/documents'
 import { Route as AppShellEstatesRouteImport } from './routes/_app/_shell/estates'
@@ -47,7 +48,11 @@ import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.in
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
+import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
+import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
+import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
+import { Route as AppShellSettingsAuditLogRouteImport } from './routes/_app/_shell/settings/audit-log'
 import { Route as AppShellSettingsCompaniesRouteImport } from './routes/_app/_shell/settings/companies'
 import { Route as AppShellSettingsOrganizationRouteImport } from './routes/_app/_shell/settings/organization'
 import { Route as AppShellSettingsRolesRouteImport } from './routes/_app/_shell/settings/roles'
@@ -141,6 +146,11 @@ const AppShellIndexRoute = AppShellIndexRouteImport.update({
 const AppShellSplatRoute = AppShellSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AppShellRoute,
+} as any)
+const AppShellApprovalsRoute = AppShellApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
   getParentRoute: () => AppShellRoute,
 } as any)
 const AppShellComplianceRoute = AppShellComplianceRouteImport.update({
@@ -247,11 +257,33 @@ const ConsoleReleasesKeyRoute = ConsoleReleasesKeyRouteImport.update({
   path: '/releases/$key',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AppShellLandIndexRoute = AppShellLandIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellLandRoute,
+} as any)
+const AppShellLandParcelIdRoute = AppShellLandParcelIdRouteImport.update({
+  id: '/$parcelId',
+  path: '/$parcelId',
+  getParentRoute: () => AppShellLandRoute,
+} as any)
 const AppShellSettingsIndexRoute = AppShellSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellSettingsApprovalRulesRoute =
+  AppShellSettingsApprovalRulesRouteImport.update({
+    id: '/approval-rules',
+    path: '/approval-rules',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
+const AppShellSettingsAuditLogRoute =
+  AppShellSettingsAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
 const AppShellSettingsCompaniesRoute =
   AppShellSettingsCompaniesRouteImport.update({
     id: '/companies',
@@ -309,13 +341,14 @@ export interface FileRoutesByFullPath {
   '/console/super-admins': typeof ConsoleSuperAdminsRoute
   '/console/': typeof ConsoleIndexRoute
   '/$': typeof AppShellSplatRoute
+  '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
   '/finance': typeof AppShellFinanceRoute
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
-  '/land': typeof AppShellLandRoute
+  '/land': typeof AppShellLandRouteWithChildren
   '/projects': typeof AppShellProjectsRoute
   '/reports': typeof AppShellReportsRoute
   '/sales': typeof AppShellSalesRoute
@@ -329,11 +362,15 @@ export interface FileRoutesByFullPath {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
+  '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/land/': typeof AppShellLandIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
@@ -353,13 +390,13 @@ export interface FileRoutesByTo {
   '/console/super-admins': typeof ConsoleSuperAdminsRoute
   '/console': typeof ConsoleIndexRoute
   '/$': typeof AppShellSplatRoute
+  '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
   '/finance': typeof AppShellFinanceRoute
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
-  '/land': typeof AppShellLandRoute
   '/projects': typeof AppShellProjectsRoute
   '/reports': typeof AppShellReportsRoute
   '/sales': typeof AppShellSalesRoute
@@ -372,10 +409,14 @@ export interface FileRoutesByTo {
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
+  '/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
+  '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/land': typeof AppShellLandIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
@@ -399,13 +440,14 @@ export interface FileRoutesById {
   '/console/super-admins': typeof ConsoleSuperAdminsRoute
   '/console/': typeof ConsoleIndexRoute
   '/_app/_shell/$': typeof AppShellSplatRoute
+  '/_app/_shell/approvals': typeof AppShellApprovalsRoute
   '/_app/_shell/compliance': typeof AppShellComplianceRoute
   '/_app/_shell/documents': typeof AppShellDocumentsRoute
   '/_app/_shell/estates': typeof AppShellEstatesRoute
   '/_app/_shell/finance': typeof AppShellFinanceRoute
   '/_app/_shell/help': typeof AppShellHelpRoute
   '/_app/_shell/hr': typeof AppShellHrRoute
-  '/_app/_shell/land': typeof AppShellLandRoute
+  '/_app/_shell/land': typeof AppShellLandRouteWithChildren
   '/_app/_shell/projects': typeof AppShellProjectsRoute
   '/_app/_shell/reports': typeof AppShellReportsRoute
   '/_app/_shell/sales': typeof AppShellSalesRoute
@@ -420,11 +462,15 @@ export interface FileRoutesById {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
+  '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/_app/_shell/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/_app/_shell/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/_app/_shell/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/_app/_shell/settings/security': typeof AppShellSettingsSecurityRoute
   '/_app/_shell/settings/team': typeof AppShellSettingsTeamRoute
+  '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
@@ -447,6 +493,7 @@ export interface FileRouteTypes {
     | '/console/super-admins'
     | '/console/'
     | '/$'
+    | '/approvals'
     | '/compliance'
     | '/documents'
     | '/estates'
@@ -467,11 +514,15 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/land/$parcelId'
+    | '/settings/approval-rules'
+    | '/settings/audit-log'
     | '/settings/companies'
     | '/settings/organization'
     | '/settings/roles'
     | '/settings/security'
     | '/settings/team'
+    | '/land/'
     | '/settings/'
     | '/settings/roles/$roleId'
     | '/settings/roles/'
@@ -491,13 +542,13 @@ export interface FileRouteTypes {
     | '/console/super-admins'
     | '/console'
     | '/$'
+    | '/approvals'
     | '/compliance'
     | '/documents'
     | '/estates'
     | '/finance'
     | '/help'
     | '/hr'
-    | '/land'
     | '/projects'
     | '/reports'
     | '/sales'
@@ -510,10 +561,14 @@ export interface FileRouteTypes {
     | '/console/organizations'
     | '/console/plans'
     | '/console/releases'
+    | '/land/$parcelId'
+    | '/settings/approval-rules'
+    | '/settings/audit-log'
     | '/settings/companies'
     | '/settings/organization'
     | '/settings/security'
     | '/settings/team'
+    | '/land'
     | '/settings'
     | '/settings/roles/$roleId'
     | '/settings/roles'
@@ -536,6 +591,7 @@ export interface FileRouteTypes {
     | '/console/super-admins'
     | '/console/'
     | '/_app/_shell/$'
+    | '/_app/_shell/approvals'
     | '/_app/_shell/compliance'
     | '/_app/_shell/documents'
     | '/_app/_shell/estates'
@@ -557,11 +613,15 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/_app/_shell/land/$parcelId'
+    | '/_app/_shell/settings/approval-rules'
+    | '/_app/_shell/settings/audit-log'
     | '/_app/_shell/settings/companies'
     | '/_app/_shell/settings/organization'
     | '/_app/_shell/settings/roles'
     | '/_app/_shell/settings/security'
     | '/_app/_shell/settings/team'
+    | '/_app/_shell/land/'
     | '/_app/_shell/settings/'
     | '/_app/_shell/settings/roles/$roleId'
     | '/_app/_shell/settings/roles/'
@@ -700,6 +760,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AppShellSplatRouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/approvals': {
+      id: '/_app/_shell/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof AppShellApprovalsRouteImport
       parentRoute: typeof AppShellRoute
     }
     '/_app/_shell/compliance': {
@@ -842,11 +909,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleReleasesKeyRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/_app/_shell/land/': {
+      id: '/_app/_shell/land/'
+      path: '/'
+      fullPath: '/land/'
+      preLoaderRoute: typeof AppShellLandIndexRouteImport
+      parentRoute: typeof AppShellLandRoute
+    }
+    '/_app/_shell/land/$parcelId': {
+      id: '/_app/_shell/land/$parcelId'
+      path: '/$parcelId'
+      fullPath: '/land/$parcelId'
+      preLoaderRoute: typeof AppShellLandParcelIdRouteImport
+      parentRoute: typeof AppShellLandRoute
+    }
     '/_app/_shell/settings/': {
       id: '/_app/_shell/settings/'
       path: '/'
       fullPath: '/settings/'
       preLoaderRoute: typeof AppShellSettingsIndexRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
+    '/_app/_shell/settings/approval-rules': {
+      id: '/_app/_shell/settings/approval-rules'
+      path: '/approval-rules'
+      fullPath: '/settings/approval-rules'
+      preLoaderRoute: typeof AppShellSettingsApprovalRulesRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
+    '/_app/_shell/settings/audit-log': {
+      id: '/_app/_shell/settings/audit-log'
+      path: '/audit-log'
+      fullPath: '/settings/audit-log'
+      preLoaderRoute: typeof AppShellSettingsAuditLogRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
     '/_app/_shell/settings/companies': {
@@ -901,6 +996,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppShellLandRouteChildren {
+  AppShellLandParcelIdRoute: typeof AppShellLandParcelIdRoute
+  AppShellLandIndexRoute: typeof AppShellLandIndexRoute
+}
+
+const AppShellLandRouteChildren: AppShellLandRouteChildren = {
+  AppShellLandParcelIdRoute: AppShellLandParcelIdRoute,
+  AppShellLandIndexRoute: AppShellLandIndexRoute,
+}
+
+const AppShellLandRouteWithChildren = AppShellLandRoute._addFileChildren(
+  AppShellLandRouteChildren,
+)
+
 interface AppShellSettingsRolesRouteChildren {
   AppShellSettingsRolesRoleIdRoute: typeof AppShellSettingsRolesRoleIdRoute
   AppShellSettingsRolesIndexRoute: typeof AppShellSettingsRolesIndexRoute
@@ -917,6 +1026,8 @@ const AppShellSettingsRolesRouteWithChildren =
   )
 
 interface AppShellSettingsRouteChildren {
+  AppShellSettingsApprovalRulesRoute: typeof AppShellSettingsApprovalRulesRoute
+  AppShellSettingsAuditLogRoute: typeof AppShellSettingsAuditLogRoute
   AppShellSettingsCompaniesRoute: typeof AppShellSettingsCompaniesRoute
   AppShellSettingsOrganizationRoute: typeof AppShellSettingsOrganizationRoute
   AppShellSettingsRolesRoute: typeof AppShellSettingsRolesRouteWithChildren
@@ -926,6 +1037,8 @@ interface AppShellSettingsRouteChildren {
 }
 
 const AppShellSettingsRouteChildren: AppShellSettingsRouteChildren = {
+  AppShellSettingsApprovalRulesRoute: AppShellSettingsApprovalRulesRoute,
+  AppShellSettingsAuditLogRoute: AppShellSettingsAuditLogRoute,
   AppShellSettingsCompaniesRoute: AppShellSettingsCompaniesRoute,
   AppShellSettingsOrganizationRoute: AppShellSettingsOrganizationRoute,
   AppShellSettingsRolesRoute: AppShellSettingsRolesRouteWithChildren,
@@ -939,13 +1052,14 @@ const AppShellSettingsRouteWithChildren =
 
 interface AppShellRouteChildren {
   AppShellSplatRoute: typeof AppShellSplatRoute
+  AppShellApprovalsRoute: typeof AppShellApprovalsRoute
   AppShellComplianceRoute: typeof AppShellComplianceRoute
   AppShellDocumentsRoute: typeof AppShellDocumentsRoute
   AppShellEstatesRoute: typeof AppShellEstatesRoute
   AppShellFinanceRoute: typeof AppShellFinanceRoute
   AppShellHelpRoute: typeof AppShellHelpRoute
   AppShellHrRoute: typeof AppShellHrRoute
-  AppShellLandRoute: typeof AppShellLandRoute
+  AppShellLandRoute: typeof AppShellLandRouteWithChildren
   AppShellProjectsRoute: typeof AppShellProjectsRoute
   AppShellReportsRoute: typeof AppShellReportsRoute
   AppShellSalesRoute: typeof AppShellSalesRoute
@@ -955,13 +1069,14 @@ interface AppShellRouteChildren {
 
 const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSplatRoute: AppShellSplatRoute,
+  AppShellApprovalsRoute: AppShellApprovalsRoute,
   AppShellComplianceRoute: AppShellComplianceRoute,
   AppShellDocumentsRoute: AppShellDocumentsRoute,
   AppShellEstatesRoute: AppShellEstatesRoute,
   AppShellFinanceRoute: AppShellFinanceRoute,
   AppShellHelpRoute: AppShellHelpRoute,
   AppShellHrRoute: AppShellHrRoute,
-  AppShellLandRoute: AppShellLandRoute,
+  AppShellLandRoute: AppShellLandRouteWithChildren,
   AppShellProjectsRoute: AppShellProjectsRoute,
   AppShellReportsRoute: AppShellReportsRoute,
   AppShellSalesRoute: AppShellSalesRoute,

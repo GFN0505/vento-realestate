@@ -1,11 +1,19 @@
 import { PlatformError } from '../platform-error'
+import { approvalsCommand } from './approvals'
 import { announceBreakGlass } from './break-glass'
 import { type BreakGlassChange, type CommandDeps, parse } from './context'
+import { filesCommand } from './files'
 import { flagsCommand } from './flags'
 import { plansCommand } from './plans'
 import { superadminCommand } from './superadmin'
 
-const COMMANDS = { flags: flagsCommand, plans: plansCommand, superadmin: superadminCommand }
+const COMMANDS = {
+  flags: flagsCommand,
+  plans: plansCommand,
+  superadmin: superadminCommand,
+  approvals: approvalsCommand,
+  files: filesCommand,
+}
 export type CommandGroup = keyof typeof COMMANDS
 
 /** Runs one command. Returns the exit code: 0 done (or declined), 1 refused, 2 bad usage. */
@@ -16,7 +24,9 @@ export async function runCommand(
 ): Promise<number> {
   const handler = COMMANDS[group as CommandGroup]
   if (!handler) {
-    deps.io.error(`Unknown command group "${group}". Use flags, plans or superadmin.`)
+    deps.io.error(
+      `Unknown command group "${group}". Use flags, plans, superadmin, approvals or files.`,
+    )
     return 2
   }
   let parsed: ReturnType<typeof parse>

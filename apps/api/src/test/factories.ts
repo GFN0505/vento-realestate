@@ -1,20 +1,38 @@
-import type { PermissionSet, SystemRoleKey } from '@vento/shared'
+import { createHash } from 'node:crypto'
+import type {
+  ApprovalActionKey,
+  EncumbranceType,
+  NigerianState,
+  ParcelStatus,
+  PermissionSet,
+  SystemRoleKey,
+  TitleDocumentType,
+  TitleStageStatus,
+  TitleStageType,
+} from '@vento/shared'
 import {
   customRolePluralName,
   DEFAULT_ROLES,
   defaultPermissions,
+  defaultStagesFor,
   normalisePermissions,
   PERMISSION_MODULES,
 } from '@vento/shared'
 import { hashPassword } from 'better-auth/crypto'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import type { DbOrTx } from '@/db/client'
 import {
   accounts,
+  approvalRuleEntities,
+  approvalRuleStepRoles,
+  approvalRuleSteps,
+  approvalRules,
+  encumbrances,
   entities,
   featureReleases,
+  files,
   invitationEntityLimits,
   invitations,
   memberEntityLimits,
@@ -23,19 +41,26 @@ import {
   organizationOverrides,
   organizationPlans,
   organizations,
+  parcels,
   passwordHistories,
   platformAdmins,
   rolePermissions,
   roles,
   sessions,
   staffInvitations,
+  titleDocuments,
+  titleDocumentVersions,
+  titleStages,
   users,
 } from '@/db/schema'
+import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
 import { availabilityForOrganization } from '@/platform/snapshot'
+import { incomingKey, keptKey, type Storage } from '@/storage'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail } from './db'
 
 // Meets every password rule; apps/web/e2e signs up with the same literal.
@@ -256,6 +281,7 @@ export async function contextFor(
   db: DbOrTx,
   user: TestUser,
   org: Pick<TestOrg, 'id'>,
+  storage: Storage = createMemoryStorage(),
 ): Promise<ServiceContext> {
   const membership = await loadMembership(db, user.id, org.id)
   if (!membership || membership.organizationId !== org.id) throw new Error('not a member')
@@ -267,6 +293,7 @@ export async function contextFor(
     member: membership.member,
     sessionId: null,
     features: await availabilityForOrganization(db, membership.organizationId),
+    storage,
   }
 }
 
@@ -513,4 +540,363 @@ function defaultPermissionsFor(key: SystemRoleKey): PermissionSet {
   const role = DEFAULT_ROLES.find((r) => r.key === key)
   if (!role) throw new Error(`Unknown role ${key}`)
   return defaultPermissions(role)
+}
+
+/**
+ * An approval rule straight into the tables. Steps name built-in role keys or role ids; `entities`
+ * defaults to all companies. Returns the rule's id.
+ */
+export async function createApprovalRule(
+  db: DbOrTx,
+  org: TestOrg,
+  options: {
+    actionKey?: ApprovalActionKey
+    steps: string[][]
+    entityIds?: string[] | 'all'
+    minAmount?: string | null
+    createdByMemberId?: string
+  },
+): Promise<string> {
+  const entityIds = options.entityIds ?? 'all'
+  const [rule] = await db
+    .insert(approvalRules)
+    .values({
+      organizationId: org.id,
+      actionKey: options.actionKey ?? 'access.role.update',
+      minAmount: options.minAmount ?? null,
+      appliesToAll: entityIds === 'all',
+      createdByMemberId: options.createdByMemberId ?? org.ownerMemberId,
+    })
+    .returning({ id: approvalRules.id })
+  if (!rule) throw new Error('approval rule insert failed')
+  for (const [i, step] of options.steps.entries()) {
+    const [row] = await db
+      .insert(approvalRuleSteps)
+      .values({ organizationId: org.id, ruleId: rule.id, position: i + 1 })
+      .returning({ id: approvalRuleSteps.id })
+    if (!row) throw new Error('approval rule step insert failed')
+    await db.insert(approvalRuleStepRoles).values(
+      step.map((role) => ({
+        organizationId: org.id,
+        stepId: row.id,
+        roleId: org.roleIds.get(role) ?? role,
+      })),
+    )
+  }
+  if (entityIds !== 'all') {
+    await db
+      .insert(approvalRuleEntities)
+      .values(entityIds.map((entityId) => ({ organizationId: org.id, ruleId: rule.id, entityId })))
+  }
+  return rule.id
+}
+
+/** A small real PDF's first bytes, enough for the content check. */
+export const SAMPLE_PDF = new TextEncoder().encode('%PDF-1.7\n% Fictional sample\n%%EOF\n')
+
+/**
+ * A finished, checked upload (status ready, not attached), as `files.completeUpload` leaves it.
+ * Pass `storage` to put the bytes in the bucket too; `attached` marks it held by a record;
+ * `createdAt` back-dates it for the sweep.
+ */
+export async function createReadyFile(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  options: {
+    uploadedBy: Pick<TestUser, 'id'>
+    storage?: Storage
+    bytes?: Uint8Array
+    attached?: boolean
+    createdAt?: Date
+    /** Defaults to `createdAt`. */
+    completedAt?: Date
+    originalName?: string
+  },
+) {
+  const bytes = options.bytes ?? SAMPLE_PDF
+  const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
+  if (!idRow) throw new Error('uuidv7() returned nothing')
+  // An attached file lives under kept/ (as attachFile leaves it); a free one under incoming/.
+  const key = options.attached ? keptKey(org.id, idRow.id) : incomingKey(org.id, idRow.id)
+  const [row] = await db
+    .insert(files)
+    .values({
+      id: idRow.id,
+      organizationId: org.id,
+      purpose: 'title_document',
+      status: 'ready',
+      objectKey: key,
+      originalName: options.originalName ?? 'Survey plan.pdf',
+      declaredType: 'application/pdf',
+      contentType: 'application/pdf',
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      uploadedByUserId: options.uploadedBy.id,
+      completedAt: options.completedAt ?? options.createdAt ?? new Date(),
+      attachedAt: options.attached ? new Date() : null,
+      ...(options.createdAt ? { createdAt: options.createdAt } : {}),
+    })
+    .returning()
+  if (!row) throw new Error('file insert failed')
+  if (options.storage) await options.storage.putObject(key, bytes, 'application/pdf')
+  return row
+}
+
+type StageSeed =
+  | TitleStageType
+  | {
+      type: TitleStageType
+      status?: TitleStageStatus
+      statusOn?: string | null
+      note?: string | null
+      followUpOn?: string | null
+      reference?: string | null
+      issuedBy?: string | null
+      updatedBy?: Pick<TestUser, 'id'>
+    }
+
+/**
+ * A parcel with its stages, written straight to the tables (no audit), with the next reference.
+ * Defaults: Plot 22, Folu Ayo in Ibeju-Lekki, Lagos, 4.20 ha, under acquisition, under a new
+ * company, the state's default stages not started. Statuses are taken as given (no titled check).
+ */
+export async function createParcel(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  options: {
+    entityId?: string
+    name?: string
+    state?: NigerianState
+    lga?: string
+    area?: string | null
+    sizeSqm?: string
+    status?: ParcelStatus
+    acquiredOn?: string | null
+    acquisitionCost?: string | null
+    seller?: string | null
+    stages?: StageSeed[]
+    archived?: boolean
+  } = {},
+) {
+  const entityId = options.entityId ?? (await createEntity(db, org)).id
+  const state = options.state ?? 'Lagos'
+  const sizeSqm = options.sizeSqm ?? '42000.00'
+  const [parcel] = await db
+    .insert(parcels)
+    .values({
+      organizationId: org.id,
+      entityId,
+      referenceNumber: await nextNumber(db, org.id, 'parcel'),
+      name: options.name ?? 'Plot 22, Folu Ayo',
+      state,
+      lga: options.lga ?? (state === 'FCT' ? 'Abuja Municipal' : 'Ibeju-Lekki'),
+      area: options.area === undefined ? 'Ibeju-Lekki' : options.area,
+      sizeSqm,
+      sizeUnit: 'sqm',
+      sizeEntered: sizeSqm,
+      status: options.status ?? 'under_acquisition',
+      acquiredOn: options.acquiredOn ?? null,
+      acquisitionCost: options.acquisitionCost ?? null,
+      seller: options.seller ?? null,
+      archivedAt: options.archived ? new Date() : null,
+      archivedByUserId: options.archived ? org.owner.id : null,
+    })
+    .returning()
+  if (!parcel) throw new Error('parcel insert failed')
+  const seeds = (options.stages ?? defaultStagesFor(state)).map((s) =>
+    typeof s === 'string' ? { type: s } : s,
+  )
+  const stages = await db
+    .insert(titleStages)
+    .values(
+      seeds.map((s) => ({
+        organizationId: org.id,
+        parcelId: parcel.id,
+        type: s.type,
+        status: s.status ?? 'not_started',
+        statusOn: s.statusOn ?? null,
+        note: s.note ?? null,
+        followUpOn: s.followUpOn ?? null,
+        reference: s.reference ?? null,
+        issuedBy: s.issuedBy ?? null,
+        updatedByUserId: (s.updatedBy ?? org.owner).id,
+      })),
+    )
+    .returning()
+  const stageOf = (type: TitleStageType) => {
+    const found = stages.find((s) => s.type === type)
+    if (!found) throw new Error(`parcel has no ${type} stage`)
+    return found
+  }
+  return { ...parcel, stages, stageOf }
+}
+
+/**
+ * A document version in a parcel's vault, on an attached file (bytes in `storage` when given).
+ * A second call with the same type (and name) adds the next version, as an upload does.
+ */
+export async function createTitleDocument(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  parcel: { id: string },
+  options: {
+    type: TitleDocumentType
+    name?: string | null
+    uploadedBy?: Pick<TestUser, 'id'>
+    storage?: Storage
+    issuedOn?: string | null
+    /** Removed with this reason (hidden from the vault). */
+    removedReason?: string
+  },
+) {
+  const uploadedBy = options.uploadedBy ?? org.owner
+  const name = options.name ?? (options.type === 'other' ? 'Query letter' : null)
+  const file = await createReadyFile(db, org, {
+    uploadedBy,
+    attached: true,
+    ...(options.storage && { storage: options.storage }),
+  })
+  const [existing] = await db
+    .select()
+    .from(titleDocuments)
+    .where(
+      and(
+        eq(titleDocuments.parcelId, parcel.id),
+        eq(titleDocuments.type, options.type),
+        sql`lower(coalesce(${titleDocuments.name}, '')) = lower(${name ?? ''})`,
+      ),
+    )
+  const document =
+    existing ??
+    (
+      await db
+        .insert(titleDocuments)
+        .values({
+          organizationId: org.id,
+          parcelId: parcel.id,
+          type: options.type,
+          name,
+          createdByUserId: uploadedBy.id,
+        })
+        .returning()
+    )[0]
+  if (!document) throw new Error('title document insert failed')
+  const [last] = await db
+    .select({ n: sql<number>`coalesce(max(${titleDocumentVersions.versionNo}), 0)::int` })
+    .from(titleDocumentVersions)
+    .where(eq(titleDocumentVersions.documentId, document.id))
+  const [version] = await db
+    .insert(titleDocumentVersions)
+    .values({
+      organizationId: org.id,
+      documentId: document.id,
+      versionNo: (last?.n ?? 0) + 1,
+      fileId: file.id,
+      issuedOn: options.issuedOn ?? null,
+      uploadedByUserId: uploadedBy.id,
+      ...(options.removedReason && {
+        removedAt: new Date(),
+        removedByUserId: uploadedBy.id,
+        removedReason: options.removedReason,
+      }),
+    })
+    .returning()
+  if (!version) throw new Error('title document version insert failed')
+  return { document, version, file }
+}
+
+let encumbranceCount = 0
+
+/**
+ * An encumbrance straight into the tables (no audit, no email), with its evidence filed as a
+ * named `encumbrance_evidence` document. Defaults: an active caveat by the Ogunleye family,
+ * served 4 Nov 2026, blocking sales. `cleared` files a clearance document and clears it.
+ */
+export async function createEncumbrance(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  parcel: { id: string },
+  options: {
+    type?: EncumbranceType
+    blocksSales?: boolean
+    claimant?: string
+    servedOn?: string
+    reference?: string | null
+    nextOn?: string | null
+    recordedBy?: Pick<TestUser, 'id'>
+    storage?: Storage
+    cleared?: { on: string; note?: string | null; by?: Pick<TestUser, 'id'> }
+  } = {},
+) {
+  encumbranceCount += 1
+  const type = options.type ?? 'caveat'
+  const by = options.recordedBy ?? org.owner
+  const named = async (name: string) =>
+    createTitleDocument(db, org, parcel, {
+      type: 'encumbrance_evidence',
+      name,
+      uploadedBy: by,
+      ...(options.storage && { storage: options.storage }),
+    })
+  const evidence = await named(`Evidence ${encumbranceCount}`)
+  const clearance = options.cleared ? await named(`Clearance ${encumbranceCount}`) : null
+  const [row] = await db
+    .insert(encumbrances)
+    .values({
+      organizationId: org.id,
+      parcelId: parcel.id,
+      type,
+      blocksSales: options.blocksSales ?? type !== 'mortgage',
+      claimant: options.claimant ?? 'Ogunleye family',
+      servedOn: options.servedOn ?? '2026-11-04',
+      reference: options.reference === undefined ? 'CV/LAG/2026/114' : options.reference,
+      nextOn: options.nextOn ?? null,
+      evidenceDocumentId: evidence.document.id,
+      evidenceVersionId: evidence.version.id,
+      recordedByUserId: by.id,
+    })
+    .returning()
+  if (!row) throw new Error('encumbrance insert failed')
+  if (!options.cleared || !clearance) return { ...row, evidence, clearance }
+  const cleared = await clearEncumbranceRow(db, row, {
+    ...options.cleared,
+    by: options.cleared.by ?? by,
+    clearance: { documentId: clearance.document.id, versionId: clearance.version.id },
+  })
+  return { ...cleared, evidence, clearance }
+}
+
+/**
+ * Sets an encumbrance `cleared` straight in the table. Clearing needs an approved request (0023's
+ * encumbrances_cleared_by_approval); a factory skips the engine, so triggers are off for this one
+ * write, inside the test's transaction (the table's checks still hold).
+ */
+export async function clearEncumbranceRow(
+  db: DbOrTx,
+  row: { id: string; version: number },
+  options: {
+    on: string
+    note?: string | null
+    by: Pick<TestUser, 'id'>
+    clearance: { documentId: string; versionId: string }
+  },
+) {
+  await db.execute(sql`set local session_replication_role = replica`)
+  const [cleared] = await db
+    .update(encumbrances)
+    .set({
+      status: 'cleared',
+      clearedOn: options.on,
+      clearanceDocumentId: options.clearance.documentId,
+      clearanceVersionId: options.clearance.versionId,
+      clearanceNote: options.note ?? null,
+      clearedAt: new Date(),
+      clearedByUserId: options.by.id,
+      version: row.version + 1,
+    })
+    .where(eq(encumbrances.id, row.id))
+    .returning()
+  await db.execute(sql`set local session_replication_role = origin`)
+  if (!cleared) throw new Error('encumbrance clear failed')
+  return cleared
 }
