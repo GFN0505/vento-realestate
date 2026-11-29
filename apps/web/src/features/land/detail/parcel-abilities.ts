@@ -15,12 +15,23 @@ export function parcelAbilities(parcel: ParcelDetail) {
     upload: writable && parcel.can.create,
     removeVersion: writable && parcel.can.delete,
     archive: writable && parcel.can.delete,
+    /** Add encumbrance (Land & title create). */
+    recordEncumbrance: writable && parcel.can.record,
+    /** Edit an active encumbrance's details. */
+    editEncumbrance: writable && parcel.can.edit,
+    /** Clear (ask for approval): edit, and create for the evidence upload. */
+    clearEncumbrance: writable && parcel.can.clear,
     // Restoring a parcel of an archived company would leave it read-only anyway.
     restore: parcel.readOnly === 'archived' && !parcel.entity.archived && parcel.can.delete,
   }
   return {
     ...abilities,
-    menu: abilities.upload || abilities.editParcel || abilities.editStages || abilities.archive,
+    menu:
+      abilities.upload ||
+      abilities.editParcel ||
+      abilities.editStages ||
+      abilities.archive ||
+      abilities.recordEncumbrance,
   }
 }
 

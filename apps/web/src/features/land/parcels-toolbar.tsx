@@ -9,8 +9,8 @@ type Props = {
 }
 
 /**
- * Search (name, area, LGA or reference) and the All · Titled · In progress · Archived chips, both
- * in the address. Phones: the chips scroll sideways in one row, 44px tall.
+ * Search (name, area, LGA or reference) and the All · Titled · In progress · Encumbered ·
+ * Blocking sales · Archived chips, both in the address. Phones: the chips scroll sideways in one row, 44px tall.
  */
 export function ParcelsToolbar({ search, update }: Props) {
   return (

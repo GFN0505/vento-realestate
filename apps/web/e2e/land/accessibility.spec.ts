@@ -24,7 +24,8 @@ async function expectNoSeriousViolations(page: Page) {
   ).toEqual([])
 }
 
-type Screen = { name: string; open: (page: Page, ids: { parkview: string }) => Promise<void> }
+type Ids = { parkview: string; idu: string }
+type Screen = { name: string; open: (page: Page, ids: Ids) => Promise<void> }
 
 const SCREENS: Screen[] = [
   {
@@ -70,6 +71,51 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'a parcel with an encumbrance banner',
+    open: async (page, { idu }) => {
+      await page.goto(`/land/${idu}`)
+      await expect(page.getByRole('heading', { name: 'Idu family land', level: 1 })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Encumbrance' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the Encumbrances tab',
+    open: async (page, { idu }) => {
+      await page.goto(`/land/${idu}?tab=encumbrances`)
+      await expect(page.getByRole('list', { name: 'Active encumbrances' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the add encumbrance sheet',
+    open: async (page, { parkview }) => {
+      await page.goto(`/land/${parkview}?sheet=encumbrance`)
+      await expect(page.getByRole('dialog', { name: 'Add encumbrance' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the add encumbrance sheet with problems showing',
+    open: async (page, { parkview }) => {
+      await page.goto(`/land/${parkview}?sheet=encumbrance`)
+      const sheet = page.getByRole('dialog', { name: 'Add encumbrance' })
+      await sheet.getByRole('button', { name: 'Record', exact: true }).click()
+      await expect(
+        sheet.getByText('Attach the court order, caveat or other evidence.'),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'the clear encumbrance sheet',
+    open: async (page, { idu }) => {
+      await page.goto(`/land/${idu}`)
+      await page
+        .getByRole('region', { name: 'Encumbrance' })
+        .getByRole('button', { name: 'Clear', exact: true })
+        .click()
+      const sheet = page.getByRole('dialog', { name: 'Clear encumbrance' })
+      await expect(sheet.getByText("Sales unblock once it's approved.")).toBeVisible()
+    },
+  },
+  {
     name: 'Home for Land & legal',
     open: async (page) => {
       await page.goto('/')
@@ -90,7 +136,10 @@ for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark') {
         await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
       }
-      await screen.open(page, { parkview: parcelOf(land, PARCELS.parkview).id })
+      await screen.open(page, {
+        parkview: parcelOf(land, PARCELS.parkview).id,
+        idu: parcelOf(land, PARCELS.idu).id,
+      })
       await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/)
 
       await expectNoSeriousViolations(page)

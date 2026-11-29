@@ -41,6 +41,8 @@ function filterCondition(filter: ListInput['filter']): SQL | undefined {
       return and(isNull(parcels.archivedAt), inProgressCondition)
     case 'encumbered':
       return and(isNull(parcels.archivedAt), parcelEncumberedSql)
+    case 'blocked':
+      return and(isNull(parcels.archivedAt), parcelBlockedSql)
     case 'archived':
       return isNotNull(parcels.archivedAt)
     default:

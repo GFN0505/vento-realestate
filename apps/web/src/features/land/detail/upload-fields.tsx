@@ -5,7 +5,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { todayInLagos } from '@/lib/format'
-import { DOCUMENT_TYPE_OPTIONS } from '../land-words'
+import { DOCUMENT_TYPE_OPTIONS, EVIDENCE_TYPE_OPTION } from '../land-words'
 import { versionName } from './detail-words'
 import type { UploadFormValues } from './upload-values'
 
@@ -24,7 +24,11 @@ export function UploadFields({ form, parcel, target, def }: Props) {
   const { errors } = form.formState
   const separate = form.watch('separate')
   const type = form.watch('type')
-  const canSeparate = def?.multiple && type !== 'other' && (target !== undefined || separate)
+  // A new version of an encumbrance's evidence (from its row): same type and name, nothing else.
+  const evidence = form.formState.defaultValues?.type === 'encumbrance_evidence'
+  const options = evidence ? [EVIDENCE_TYPE_OPTION] : DOCUMENT_TYPE_OPTIONS
+  const canSeparate =
+    def?.multiple && type !== 'other' && !evidence && (target !== undefined || separate)
   const err = (field: keyof UploadFormValues) =>
     errors[field] ? `upload-${field}-error` : undefined
 
@@ -41,7 +45,7 @@ export function UploadFields({ form, parcel, target, def }: Props) {
           <option value="" disabled>
             Choose a type
           </option>
-          {DOCUMENT_TYPE_OPTIONS.map((option) => (
+          {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -62,6 +66,7 @@ export function UploadFields({ form, parcel, target, def }: Props) {
           </FieldLabel>
           <Input
             id="upload-name"
+            readOnly={evidence}
             autoComplete="off"
             placeholder={type === 'other' ? 'Query letter' : 'Adeyemi family'}
             aria-invalid={!!errors.name}

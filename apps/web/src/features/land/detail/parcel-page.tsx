@@ -1,26 +1,21 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { ParcelDetail } from '@vento/shared'
-import { ArrowLeftIcon, UploadIcon } from 'lucide-react'
-import { type RefObject, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { ArrowLeftIcon } from 'lucide-react'
+import { useRef } from 'react'
 import { usePageTitle } from '@/features/shell/use-page-title'
-import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { LAND_TITLE } from '../land-words'
-import { ParcelReadOnlyBanner } from '../parcel-read-only'
-import { LazyParcelSheet, preloadParcelSheet } from '../parcel-sheet-lazy'
+import { LazyParcelSheet } from '../parcel-sheet-lazy'
 import { parcelQuery } from '../parcels-queries'
-import { updateStageLabel } from './detail-words'
-import { LazyDocumentPreview, preloadPreview } from './document-preview-lazy'
+import { LazyDocumentPreview } from './document-preview-lazy'
+import { LazyEncumbranceSheets } from './encumbrance-sheet-lazy'
+import { LoadedParcel } from './loaded-parcel'
 import { type ParcelAbilities, parcelAbilities } from './parcel-abilities'
-import { LazyParcelActions, LazyRemoveVersion, preloadParcelActions } from './parcel-actions-lazy'
-import { ParcelContent } from './parcel-content'
-import { ParcelHeader } from './parcel-header'
-import { archiveParcel, restoreParcel } from './parcel-restore'
+import { LazyParcelActions } from './parcel-actions-lazy'
+import type { ParcelSearch } from './parcel-search'
 import { ParcelLoadError, ParcelSkeleton } from './parcel-states'
-import type { RemoveTarget } from './remove-version-dialog'
-import { TitleTracker } from './title-tracker'
 import { useDocumentLink } from './use-document-link'
+import { allowedEncumbranceSheets } from './use-encumbrance-actions'
 import { type ParcelAddress, useParcelAddress } from './use-parcel-address'
 import { usePreviewVersion } from './use-preview-version'
 
@@ -76,14 +71,11 @@ export function ParcelPage() {
         onClose={address.closeSheet}
       />
       {parcel && (
-        <LazyParcelActions
+        <ParcelSheets
           parcel={parcel}
-          sheet={search.sheet}
-          stage={search.stage}
-          documentId={search.doc}
-          allowed={allowedSheets(parcelAbilities(parcel))}
-          onStage={address.switchStage}
-          onClose={address.closeSheet}
+          search={search}
+          abilities={parcelAbilities(parcel)}
+          address={address}
         />
       )}
       <LazyDocumentPreview
@@ -97,105 +89,40 @@ export function ParcelPage() {
   )
 }
 
-const allowedSheets = (a: ParcelAbilities) => ({
-  stage: a.updateStage,
-  stages: a.editStages,
-  upload: a.upload,
-})
-
-type LoadedProps = {
+/** The parcel's lazy sheets: title stages and uploads, and the encumbrance ones. */
+function ParcelSheets({
+  parcel,
+  search,
+  abilities,
+  address,
+}: {
   parcel: ParcelDetail
+  search: ParcelSearch
+  abilities: ParcelAbilities
   address: ParcelAddress
-  link: ReturnType<typeof useDocumentLink>
-  previewTrigger: RefObject<HTMLElement | null>
-}
-
-function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedProps) {
-  const search = route.useSearch()
-  const queryClient = useQueryClient()
-  const phone = useMediaQuery(PHONE_QUERY)
-  const [removing, setRemoving] = useState<RemoveTarget | null>(null)
-  const [restoring, setRestoring] = useState(false)
-  const abilities = parcelAbilities(parcel)
-  const current = parcel.currentStage
-  const updateCurrent = () => address.openSheet('stage', { stage: current?.type })
-  const upload = (doc?: string) => address.openSheet('upload', { doc })
-
+}) {
   return (
     <>
-      <ParcelReadOnlyBanner parcel={parcel} />
-      <ParcelHeader
+      <LazyEncumbranceSheets
         parcel={parcel}
-        abilities={abilities}
-        onUpdateStage={updateCurrent}
-        onRestore={() => {
-          setRestoring(true)
-          void restoreParcel(queryClient, parcel.id).finally(() => setRestoring(false))
-        }}
-        restoring={restoring}
-        onIntent={preloadParcelActions}
-        menu={{
-          upload: abilities.upload ? () => upload() : null,
-          editParcel: abilities.editParcel
-            ? () => {
-                preloadParcelSheet()
-                address.openSheet('edit')
-              }
-            : null,
-          editStages: abilities.editStages ? () => address.openSheet('stages') : null,
-          archive: abilities.archive ? () => void archiveParcel(queryClient, parcel.id) : null,
-        }}
+        sheet={search.sheet}
+        encumbranceId={search.enc}
+        allowed={allowedEncumbranceSheets(abilities)}
+        onClose={address.closeSheet}
       />
-      <TitleTracker
+      <LazyParcelActions
         parcel={parcel}
-        onStage={abilities.updateStage ? (stage) => address.openSheet('stage', { stage }) : null}
-        onEditStages={abilities.editStages ? () => address.openSheet('stages') : null}
-        onIntent={preloadParcelActions}
+        sheet={search.sheet}
+        stage={search.stage}
+        documentId={search.doc}
+        allowed={{
+          stage: abilities.updateStage,
+          stages: abilities.editStages,
+          upload: abilities.upload,
+        }}
+        onStage={address.switchStage}
+        onClose={address.closeSheet}
       />
-      <ParcelContent
-        parcel={parcel}
-        abilities={abilities}
-        tab={search.tab ?? 'documents'}
-        activityPage={search.page ?? 1}
-        onTab={address.tab}
-        onActivityPage={address.activityPage}
-        handlers={{
-          preview: (versionId) => {
-            if (phone) return void link.openInTab(versionId)
-            previewTrigger.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null
-            address.openPreview(versionId)
-          },
-          download: (versionId) => void link.download(versionId),
-          busy: link.busy,
-        }}
-        onUpload={upload}
-        onRemove={(document, version) => {
-          preloadParcelActions()
-          setRemoving({ document, version })
-        }}
-        onIntent={() => {
-          preloadParcelActions()
-          if (!phone) preloadPreview()
-        }}
-      />
-      {phone && (abilities.upload || (abilities.updateStage && current)) && (
-        // Phones: the actions sit above the tabs and the home indicator (board ParcelDetailMobile).
-        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 flex gap-2 px-4 pb-2 md:hidden">
-          {abilities.upload && (
-            <Button variant="outline" onClick={() => upload()} className="h-11 flex-1 shadow-lg">
-              <UploadIcon aria-hidden />
-              Upload document
-            </Button>
-          )}
-          {abilities.updateStage && current && (
-            <Button onClick={updateCurrent} className="h-11 flex-1 shadow-lg">
-              {updateStageLabel(current)}
-            </Button>
-          )}
-        </div>
-      )}
-      <LazyRemoveVersion parcelId={parcel.id} target={removing} onClose={() => setRemoving(null)} />
     </>
   )
 }

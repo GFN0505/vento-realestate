@@ -1,4 +1,10 @@
-import type { DocumentVersion, ParcelDetail, TitleDocument, TitleStage } from '@vento/shared'
+import type {
+  DocumentVersion,
+  Encumbrance,
+  ParcelDetail,
+  TitleDocument,
+  TitleStage,
+} from '@vento/shared'
 
 /*
  * Test data for the parcel page's components: Plot 22, Folu Ayo (golden thread), with ids that
@@ -50,6 +56,36 @@ export function documentFixture(overrides: Partial<TitleDocument> = {}): TitleDo
     stageType: 'survey_plan',
     latest: versionFixture(),
     earlierCount: 0,
+    ...overrides,
+  }
+}
+
+/** An active court order on Plot 22 (golden thread), with its evidence. */
+export function encumbranceFixture(overrides: Partial<Encumbrance> = {}): Encumbrance {
+  return {
+    id: nextId(),
+    type: 'court_order',
+    status: 'active',
+    blocksSales: true,
+    detailsHidden: false,
+    claimant: 'Ogunbiyi family',
+    servedOn: '2026-11-04',
+    reference: 'FHC/L/CS/1182/2026',
+    lawyer: 'Adebanjo & Co.',
+    nextOn: '2027-01-14',
+    notes: null,
+    version: 1,
+    recordedBy: { name: 'Ngozi Adeyemi' },
+    recordedAt: '2026-11-04T10:00:00.000Z',
+    evidence: {
+      documentId: nextId(),
+      name: 'Court order · FHC/L/CS/1182/2026',
+      version: versionFixture({
+        file: { name: 'order.pdf', contentType: 'application/pdf', sizeBytes: 900_000 },
+      }),
+    },
+    clearance: null,
+    pendingClear: null,
     ...overrides,
   }
 }

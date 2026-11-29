@@ -13,6 +13,7 @@ import {
 } from '@vento/shared'
 import type { StatusTone } from '@/components/status-badge'
 import { formatDate } from '@/lib/format'
+import { blockedByEncumbrancesText } from './encumbrance-words'
 import type { ParcelsFilter } from './parcels-search'
 
 /*
@@ -87,15 +88,28 @@ export function stageCountText(parcel: Pick<ParcelRow, 'stagesGranted' | 'stages
 export const documentTypeLabel = (type: TitleDocumentType): string => TITLE_DOCUMENTS[type].label
 export { documentLabel }
 
-/** Document types in the order the type picker lists them: stages first, then the rest. */
+/**
+ * Document types in the order the type pickers list them: stages first, then the rest. Not
+ * encumbrance evidence: that's filed from the encumbrance sheets (the server refuses it here).
+ */
 export const DOCUMENT_TYPE_OPTIONS: readonly { value: TitleDocumentType; label: string }[] = (
   Object.keys(TITLE_DOCUMENTS) as TitleDocumentType[]
-).map((value) => ({ value, label: TITLE_DOCUMENTS[value].label }))
+)
+  .filter((value) => value !== 'encumbrance_evidence')
+  .map((value) => ({ value, label: TITLE_DOCUMENTS[value].label }))
+
+/** A new version of an encumbrance's evidence keeps its type, which the pickers leave out. */
+export const EVIDENCE_TYPE_OPTION = {
+  value: 'encumbrance_evidence',
+  label: TITLE_DOCUMENTS.encumbrance_evidence.label,
+} as const satisfies { value: TitleDocumentType; label: string }
 
 export const PARCEL_FILTER_CHIPS: readonly { value: ParcelsFilter | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'titled', label: 'Titled' },
   { value: 'in_progress', label: 'In progress' },
+  { value: 'encumbered', label: 'Encumbered' },
+  { value: 'blocked', label: 'Blocking sales' },
   { value: 'archived', label: 'Archived' },
 ]
 
@@ -127,10 +141,15 @@ export function hectaresText(sqm: string): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** The list subtitle: "6 parcels · 45.00 ha". Blocked parcels join it in slice 2. */
-export function parcelsSummaryLine(summary: { count: number; totalSqm: string }): string {
+/** The list subtitle: "6 parcels · 45.00 ha · 1 blocked by encumbrances". */
+export function parcelsSummaryLine(summary: {
+  count: number
+  totalSqm: string
+  blocked?: number
+}): string {
   if (summary.count === 0) return 'No parcels yet'
-  return `${plural(summary.count, 'parcel', 'parcels')} · ${hectaresText(summary.totalSqm)}`
+  const line = `${plural(summary.count, 'parcel', 'parcels')} · ${hectaresText(summary.totalSqm)}`
+  return summary.blocked ? `${line} · ${blockedByEncumbrancesText(summary.blocked)}` : line
 }
 
 /** Read-only banners (spec): the parcel or its company is archived. */

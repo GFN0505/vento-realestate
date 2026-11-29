@@ -22,13 +22,13 @@ export const Route = createFileRoute('/_app/_shell/')({
     if (access && canSeeChecklist(access)) {
       void context.queryClient.prefetchQuery(checklistQuery())
     }
-    // Land & title's tile, queue and pipeline: their code and their read start together.
+    // Land & title's tiles, queue and panels: their code and their reads start together.
     if (access && needsLandHome(access)) {
       loadLandHome().catch(() => {
         // Offline: the tile stays plain; the next visit tries again.
       })
       void import('@/features/land/home/land-home-prefetch').then(
-        (m) => m.prefetchLandHome(context.queryClient, deps.entity),
+        (m) => m.prefetchLandHome(context.queryClient, deps.entity, access),
         () => {},
       )
     }

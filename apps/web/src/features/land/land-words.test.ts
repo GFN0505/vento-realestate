@@ -24,6 +24,9 @@ describe('sizes on the list', () => {
   it('reads the subtitle from the summary', () => {
     expect(parcelsSummaryLine({ count: 6, totalSqm: '450000.00' })).toBe('6 parcels · 45.00 ha')
     expect(parcelsSummaryLine({ count: 1, totalSqm: '9000.00' })).toBe('1 parcel · 0.90 ha')
+    expect(parcelsSummaryLine({ count: 6, totalSqm: '450000.00', blocked: 1 })).toBe(
+      '6 parcels · 45.00 ha · 1 blocked by encumbrances',
+    )
   })
 })
 

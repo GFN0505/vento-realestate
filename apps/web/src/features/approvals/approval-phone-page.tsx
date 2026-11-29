@@ -1,4 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
+import { APPROVAL_COPY } from '@vento/shared'
 import { ChevronLeftIcon } from 'lucide-react'
 import { ApprovalPane } from './approval-pane'
 
@@ -13,6 +14,8 @@ export function ApprovalPhonePage({ id }: { id: string }) {
   const navigate = route.useNavigate()
   return (
     <div className="flex flex-col gap-4 pb-28">
+      {/* The page's heading for screen readers; the request's own title is the h2 below. */}
+      <h1 className="sr-only">{APPROVAL_COPY.inboxTitle}</h1>
       <Link
         from="/approvals"
         to="/approvals"

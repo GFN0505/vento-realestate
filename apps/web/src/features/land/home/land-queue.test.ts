@@ -1,4 +1,4 @@
-import type { LandStageQueueItem } from '@vento/shared'
+import type { LandNextDateQueueItem, LandStageQueueItem } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { LAND_QUEUE_LIMIT, landQueueRows } from './land-queue'
 
@@ -19,6 +19,21 @@ function item(overrides: Partial<LandStageQueueItem>): LandStageQueueItem {
   }
 }
 
+function nextDate(overrides: Partial<LandNextDateQueueItem>): LandNextDateQueueItem {
+  n += 1
+  return {
+    kind: 'next_date',
+    parcelId: `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    parcelName: 'Plot 22, Folu Ayo',
+    encumbranceId: `0193c000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    encumbranceType: 'court_order',
+    blocksSales: true,
+    due: '2026-12-10',
+    days: -12,
+    ...overrides,
+  }
+}
+
 describe('Land & legal queue', () => {
   it("asks to answer the registry's query on the stage and parcel", () => {
     const [row] = landQueueRows([item({ kind: 'query' })], TODAY)
@@ -27,7 +42,7 @@ describe('Land & legal queue', () => {
       meta: "Governor's consent, Plot 22, Folu Ayo",
       due: { text: 'Queried 3 Nov', tone: 'amber' },
       action: 'Update stage',
-      stageType: 'governors_consent',
+      open: { stage: 'governors_consent' },
     })
   })
 
@@ -83,5 +98,69 @@ describe('Land & legal queue', () => {
     const rows = landQueueRows(many, TODAY)
     expect(rows).toHaveLength(LAND_QUEUE_LIMIT)
     expect(new Set(rows.map((r) => r.key)).size).toBe(LAND_QUEUE_LIMIT)
+  })
+
+  it('names a coming hearing on the parcel, as a blocker that opens its encumbrances', () => {
+    const [row] = landQueueRows([nextDate({})], TODAY)
+    expect(row).toMatchObject({
+      title: 'Hearing on 10 Dec',
+      meta: 'Court order, Plot 22, Folu Ayo',
+      due: { text: 'In 12 days', tone: 'rose', badge: 'Blocker' },
+      action: 'Open parcel',
+      open: { tab: 'encumbrances' },
+    })
+  })
+
+  it("calls other claims' dates the next date, amber when they don't block sales", () => {
+    const [row] = landQueueRows(
+      [nextDate({ encumbranceType: 'mortgage', blocksSales: false, due: '2026-11-29', days: -1 })],
+      TODAY,
+    )
+    expect(row).toMatchObject({
+      title: 'Next date 29 Nov',
+      meta: 'Mortgage, Plot 22, Folu Ayo',
+      due: { text: 'Tomorrow', tone: 'amber', badge: 'Due' },
+    })
+  })
+
+  it('keeps a passed hearing until the next date is set', () => {
+    const rows = landQueueRows(
+      [
+        nextDate({ due: '2026-11-14', days: 14 }),
+        nextDate({ encumbranceType: 'caveat', blocksSales: false, due: TODAY, days: 0 }),
+        nextDate({ encumbranceType: 'lien', blocksSales: false, due: '2026-11-27', days: 1 }),
+      ],
+      TODAY,
+    )
+    expect(rows.map((r) => [r.title, r.due.text, r.due.tone, r.due.badge])).toEqual([
+      ['Hearing was on 14 Nov · set the next date', '14 days ago', 'rose', 'Blocker'],
+      ['Next date was 27 Nov · set the next date', 'Yesterday', 'rose', 'Late'],
+      ['Next date 28 Nov', 'Today', 'amber', 'Due'],
+    ])
+  })
+
+  it('puts a sales block first on a due tie, and a claim that does not block after a query', () => {
+    const due = '2026-11-03'
+    const rows = landQueueRows(
+      [
+        item({ kind: 'query', due, parcelName: 'A' }),
+        nextDate({
+          due,
+          days: 25,
+          blocksSales: false,
+          encumbranceType: 'mortgage',
+          parcelName: 'B',
+        }),
+        nextDate({ due, days: 25, parcelName: 'C' }),
+        item({ kind: 'stalled', due, parcelName: 'D' }),
+      ],
+      TODAY,
+    )
+    expect(rows.map((r) => r.meta.split(', ').at(-1))).toEqual(['C', 'A', 'B', 'D'])
+  })
+
+  it('opens a stage item on Update title stage for that stage', () => {
+    const [row] = landQueueRows([item({ kind: 'query', stageType: 'c_of_o' })], TODAY)
+    expect(row?.open).toEqual({ stage: 'c_of_o' })
   })
 })

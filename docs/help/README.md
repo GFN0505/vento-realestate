@@ -44,5 +44,6 @@ docs/help/
 | [Add a parcel](land-and-title/add-a-parcel.md) | J-LND-01 | written |
 | [Move a title stage](land-and-title/move-a-title-stage.md) | J-LND-02 | written |
 | [Manage title documents](land-and-title/manage-title-documents.md) | J-LND-02 | written |
+| [Record and clear an encumbrance](land-and-title/record-and-clear-an-encumbrance.md) | J-LND-03 | written |
 
 Status: `todo` · `written` · `published`

@@ -125,7 +125,10 @@ describe('land.encumbrances.record', () => {
           recordCaveat(parcel.id, await w.file(), { type: 'court_order', blocksSales: false }),
         ),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
-      expect(await tx.select().from(encumbrances)).toEqual([])
+      // This organization's rows only: other test files commit encumbrances in parallel.
+      expect(
+        await tx.select().from(encumbrances).where(eq(encumbrances.organizationId, w.org.id)),
+      ).toEqual([])
     }))
 
   it('refuses a date after today, an archived parcel and an archived company', () =>
@@ -330,6 +333,19 @@ describe('encumbrances on the parcel and the list', () => {
         ['Parkview Block B', false],
         ['Plot 22, Folu Ayo', true],
       ])
+    }))
+
+  it('lists only parcels whose sales are blocked under the blocked filter', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const caveat = await plot(w, 'Plot 22, Folu Ayo')
+      const mortgaged = await plot(w, 'Parkview Block B')
+      await plot(w, 'Epe farmland')
+      await createEncumbrance(tx, w.org, caveat)
+      await createEncumbrance(tx, w.org, mortgaged, { type: 'mortgage', claimant: 'Sterling Bank' })
+      const blocked = await w.client.land.parcels.list({ filter: 'blocked' })
+      expect(blocked.items.map((p) => p.name)).toEqual(['Plot 22, Folu Ayo'])
+      expect(blocked.total).toBe(1)
     }))
 
   it('refuses archiving while one is active, naming the most serious, and allows it once cleared', () =>

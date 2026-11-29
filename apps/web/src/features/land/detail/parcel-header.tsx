@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { formatDate } from '@/lib/format'
 import { formatNaira } from '@/lib/format-more'
+import { parcelEncumbranceBadge } from '../encumbrance-words'
 import { hectaresText, lgaLine, parcelBadge } from '../land-words'
 import { updateStageLabel } from './detail-words'
 import { menuTrigger } from './menu-trigger'
@@ -26,8 +27,9 @@ type Props = {
 /**
  * The parcel's header (board ParcelDetail): name and status first, then where, how big and
  * whose; then the one primary action, **Update {current stage}** (spec departure: works for
- * every stage), and ⋯ (Upload document, Edit, Archive). The Documents card keeps its own
- * Upload document. Phones keep only the ⋯ menu here; their actions sit in the sticky bar.
+ * every stage), and ⋯ (Upload document, Edit, Add encumbrance, Archive). An active
+ * encumbrance adds a rose **Encumbered** badge (amber **Mortgaged** when nothing blocks). The
+ * Documents card keeps its own Upload document. Phones keep only the ⋯ menu here; their actions sit in the sticky bar.
  */
 export function ParcelHeader({
   parcel,
@@ -39,6 +41,7 @@ export function ParcelHeader({
   onIntent,
 }: Props) {
   const badge = parcelBadge(parcel)
+  const encumbered = parcelEncumbranceBadge(parcel)
   const current = parcel.currentStage
   const latestMenu = useRef(menu)
   latestMenu.current = menu
@@ -63,6 +66,7 @@ export function ParcelHeader({
             {parcel.name}
           </h1>
           <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+          {encumbered && <StatusBadge tone={encumbered.tone}>{encumbered.label}</StatusBadge>}
         </div>
         <Facts parcel={parcel} />
         {parcel.notes && (

@@ -1,7 +1,7 @@
 import { defaultPermissions, defaultRole, SYSTEM_ROLE_KEYS } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { NAV_FLAGS, navAccess } from '@/test/nav-access'
-import { HOME_KPIS, homeKpis, kpiNote } from './home-kpis'
+import { HOME_KPIS, homeKpis, kpiNote, needsLandHome, showsLandSection } from './home-kpis'
 
 const perms = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => defaultPermissions(defaultRole(key))
 // An internal organization with every module: the 3a behaviour.
@@ -49,12 +49,25 @@ describe('home numbers', () => {
     expect(kpiNote([], label)).toBeNull()
   })
 
-  it('fills Titles in progress from Land & title, the only live tile so far', () => {
+  it('fills Titles in progress and Encumbrances blocking sales from Land & title', () => {
     const live = Object.values(HOME_KPIS)
       .flat()
       .filter((k) => k.live)
     expect(live).toEqual([
       { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
+      {
+        label: 'Encumbrances blocking sales',
+        icon: 'shield-alert',
+        module: 'land',
+        live: 'land_encumbrances',
+      },
+    ])
+  })
+
+  it("keeps the blocking tile in the board's slot, after Titles in progress", () => {
+    expect(HOME_KPIS.land_legal.map((k) => k.label).slice(0, 2)).toEqual([
+      'Titles in progress',
+      'Encumbrances blocking sales',
     ])
   })
 
@@ -63,5 +76,33 @@ describe('home numbers', () => {
     expect(kpiNote(HOME_KPIS.land_legal, label)).toBe('Numbers appear as Documents goes live.')
     const landOnly = HOME_KPIS.land_legal.filter((k) => k.module === 'land')
     expect(kpiNote(landOnly, label)).toBeNull()
+  })
+})
+
+describe("Home's Land & title section", () => {
+  const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
+
+  it.each(['land_legal', 'owner', 'admin'] as const)('shows it to %s', (key) => {
+    expect(showsLandSection(as(key))).toBe(true)
+    expect(needsLandHome(as(key))).toBe(true)
+  })
+
+  it.each(['sales', 'finance', 'viewer', 'project_manager'] as const)(
+    'keeps it from %s, who has no land items on Home yet',
+    (key) => {
+      expect(showsLandSection(as(key))).toBe(false)
+    },
+  )
+
+  it('keeps it from an owner whose organization has no Land & title', () => {
+    const noLand = navAccess(perms('owner'), {
+      features: NAV_FLAGS.filter((f) => f !== 'land'),
+    })
+    expect(showsLandSection({ ...noLand, roleKey: 'owner' })).toBe(false)
+  })
+
+  it('keeps it from an admin who cannot view Land & title', () => {
+    const access = navAccess({ ...perms('admin'), land: [] })
+    expect(showsLandSection({ ...access, roleKey: 'admin' })).toBe(false)
   })
 })
