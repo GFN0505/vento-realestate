@@ -1,7 +1,15 @@
 import { requirePermission } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
+import { mapTilesConfig } from '@/env'
 import { member } from '@/orpc'
+import {
+  assertCheckAllowed,
+  checkBoundary,
+  getBoundary,
+  removeBoundary,
+  setBoundary,
+} from './boundaries.service'
 import {
   assertEncumbranceWriteAllowed,
   assertLinkAllowed,
@@ -16,6 +24,7 @@ import { landBlockers } from './land-home-encumbrances'
 import { archiveParcel, restoreParcel, updateParcel } from './parcel-changes.service'
 import { createParcel } from './parcel-create.service'
 import { getParcel, listParcels, parcelNameTaken } from './parcels.service'
+import { mapSetup, parcelsMap } from './parcels-map.service'
 import { setStages } from './stage-set.service'
 import { undoStage, updateStage } from './title-stages.service'
 
@@ -28,6 +37,9 @@ export const landRouter = {
     list: member.land.parcels.list
       .use(view)
       .handler(({ context, input }) => listParcels(serviceContext(context), input)),
+    map: member.land.parcels.map
+      .use(view)
+      .handler(({ context, input }) => parcelsMap(serviceContext(context), input)),
     get: member.land.parcels.get
       .use(view)
       .handler(({ context, input }) => getParcel(serviceContext(context), input.id)),
@@ -105,6 +117,26 @@ export const landRouter = {
         return result
       }),
   },
+  boundaries: {
+    get: member.land.boundaries.get
+      .use(view)
+      .handler(({ context, input }) => getBoundary(serviceContext(context), input.parcelId)),
+    // View here; create or edit in the service, so the refusal can say who to ask.
+    check: member.land.boundaries.check.use(view).handler(({ context, input }) => {
+      const ctx = serviceContext(context)
+      assertCheckAllowed(context.rateLimiter, ctx)
+      return checkBoundary(ctx, input)
+    }),
+    set: member.land.boundaries.set
+      .use(requirePermission('land', 'edit', 'change boundaries'))
+      .handler(({ context, input }) => setBoundary(serviceContext(context), input)),
+    remove: member.land.boundaries.remove
+      .use(requirePermission('land', 'edit', 'change boundaries'))
+      .handler(({ context, input }) => removeBoundary(serviceContext(context), input)),
+  },
+  mapSetup: member.land.mapSetup
+    .use(view)
+    .handler(({ context }) => mapSetup(serviceContext(context), mapTilesConfig())),
   home: member.land.home
     .use(view)
     .handler(({ context, input }) => landHome(serviceContext(context), input)),

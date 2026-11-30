@@ -90,6 +90,12 @@ export const AUDIT_ACTIONS = [
   'land.encumbrance.updated',
   /** `metadata.approvedBy` and `approvalRequestId` (approvalMetadata). */
   'land.encumbrance.cleared',
+  // Land & title (slice 3). Target the parcel; before and after hold the full beacons (the
+  // boundary's history). metadata: beaconCount, areaSqm, systemLabel, replaced, fromAdd, and
+  // wasBeaconCount and wasAreaSqm on a replacement.
+  'land.boundary.set',
+  /** Before only. */
+  'land.boundary.removed',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

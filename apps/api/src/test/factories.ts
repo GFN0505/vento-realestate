@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type {
   ApprovalActionKey,
+  Beacon,
   EncumbranceType,
   NigerianState,
   ParcelStatus,
@@ -11,6 +12,7 @@ import type {
   TitleStageType,
 } from '@vento/shared'
 import {
+  boundaryAreaSqm,
   customRolePluralName,
   DEFAULT_ROLES,
   defaultPermissions,
@@ -24,11 +26,18 @@ import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import type { DbOrTx } from '@/db/client'
 import {
+  DRAFT_COORDINATE_SYSTEMS,
+  type DraftSystemCode,
+  draftRow,
+} from '@/db/coordinate-systems-draft'
+import {
   accounts,
   approvalRuleEntities,
   approvalRuleStepRoles,
   approvalRuleSteps,
   approvalRules,
+  coordinateSystemDefaults,
+  coordinateSystems,
   encumbrances,
   entities,
   featureReleases,
@@ -41,6 +50,7 @@ import {
   organizationOverrides,
   organizationPlans,
   organizations,
+  parcelBoundaries,
   parcels,
   passwordHistories,
   platformAdmins,
@@ -55,13 +65,15 @@ import {
 } from '@/db/schema'
 import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
+import { toStoredBeacons } from '@/modules/land/boundary-read'
+import { placeBeacons } from '@/modules/land/geo/reproject'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { incomingKey, keptKey, type Storage } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
-import { uniqueEmail } from './db'
+import { uniqueEmail, uniqueSuffix } from './db'
 
 // Meets every password rule; apps/web/e2e signs up with the same literal.
 export const TEST_PASSWORD = 'Parkview-gate-2026'
@@ -899,4 +911,127 @@ export async function clearEncumbranceRow(
   await db.execute(sql`set local session_replication_role = origin`)
   if (!cleared) throw new Error('encumbrance clear failed')
   return cleared
+}
+
+/**
+ * A coordinate system with a draft's parameters (coordinate-systems-draft.ts; gate G1 keeps the
+ * real list out of the database). Its code is unique per call unless given, so parallel test
+ * files never wait on each other's (code, version); pass `code` for versions of one system.
+ */
+export async function createCoordinateSystem(
+  db: DbOrTx,
+  options: {
+    from?: DraftSystemCode
+    code?: string
+    version?: number
+    offered?: boolean
+    label?: string
+  } = {},
+) {
+  const draft = DRAFT_COORDINATE_SYSTEMS[options.from ?? 'minna_utm_31n']
+  const [row] = await db
+    .insert(coordinateSystems)
+    .values({
+      ...draftRow(draft),
+      code:
+        options.code ??
+        `${draft.code}_t${uniqueSuffix()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')}`,
+      version: options.version ?? 1,
+      offered: options.offered ?? true,
+      ...(options.label && { label: options.label }),
+    })
+    .returning()
+  if (!row) throw new Error('coordinate system insert failed')
+  return row
+}
+
+/**
+ * A state's default from `effectiveFrom`. Defaults are platform rows with one open row per state,
+ * so this takes a transaction-scoped lock (tests touching defaults run one at a time) and closes
+ * any open default for the state first, inside the test's transaction.
+ */
+export async function createCoordinateSystemDefault(
+  db: DbOrTx,
+  options: { state: NigerianState; code: string; effectiveFrom?: string; effectiveTo?: string },
+) {
+  await db.execute(sql`select pg_advisory_xact_lock(hashtext('coordinate_system_defaults'))`)
+  const effectiveFrom = options.effectiveFrom ?? '2026-01-01'
+  await db
+    .update(coordinateSystemDefaults)
+    .set({ effectiveTo: effectiveFrom })
+    .where(
+      and(
+        eq(coordinateSystemDefaults.state, options.state),
+        sql`${coordinateSystemDefaults.effectiveTo} is null`,
+        sql`${coordinateSystemDefaults.effectiveFrom} < ${effectiveFrom}`,
+      ),
+    )
+  const [row] = await db
+    .insert(coordinateSystemDefaults)
+    .values({
+      state: options.state,
+      coordinateSystemCode: options.code,
+      effectiveFrom,
+      effectiveTo: options.effectiveTo ?? null,
+      source: 'test',
+    })
+    .returning()
+  if (!row) throw new Error('coordinate system default insert failed')
+  return row
+}
+
+/**
+ * A boundary straight into the table (no audit), with the derived columns worked out as the
+ * service does. The beacons must be in Nigeria in the system.
+ */
+export async function createBoundary(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  parcel: { id: string },
+  options: {
+    system: {
+      id: string
+      proj4: string
+      label: string
+      useMinLng: string
+      useMinLat: string
+      useMaxLng: string
+      useMaxLat: string
+    }
+    beacons: Beacon[]
+    surveyPlanAreaSqm?: string | null
+    setBy?: Pick<TestUser, 'id'>
+  },
+) {
+  const placement = placeBeacons(options.system, options.beacons)
+  const [west, south, east, north] = placement.bbox
+  const [row] = await db
+    .insert(parcelBoundaries)
+    .values({
+      organizationId: org.id,
+      parcelId: parcel.id,
+      coordinateSystemId: options.system.id,
+      beacons: toStoredBeacons(options.beacons),
+      areaSqm: boundaryAreaSqm(options.beacons),
+      surveyPlanAreaSqm: options.surveyPlanAreaSqm ?? null,
+      ringWgs84: placement.ring,
+      minLng: String(west),
+      minLat: String(south),
+      maxLng: String(east),
+      maxLat: String(north),
+      centroidLng: String(placement.centroid[0]),
+      centroidLat: String(placement.centroid[1]),
+      setByUserId: (options.setBy ?? org.owner).id,
+    })
+    .returning()
+  if (!row) throw new Error('boundary insert failed')
+  // As setBoundary does: the parcel's boundary version moves with every set.
+  const [moved] = await db
+    .update(parcels)
+    .set({ boundaryVersion: sql`${parcels.boundaryVersion} + 1` })
+    .where(eq(parcels.id, parcel.id))
+    .returning({ boundaryVersion: parcels.boundaryVersion })
+  return { ...row, version: moved?.boundaryVersion ?? 1 }
 }

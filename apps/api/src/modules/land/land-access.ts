@@ -62,6 +62,8 @@ export type ParcelRecord = {
   seller: string | null
   notes: string | null
   version: number
+  /** The boundary's version (slice 3), moved by every boundary set and remove. */
+  boundaryVersion: number
   archivedAt: Date | null
   updatedAt: Date
 }
@@ -89,6 +91,7 @@ export function parcelColumns(ctx: Pick<ServiceContext, 'member'>) {
     seller: sees ? parcels.seller : sql<string | null>`null`,
     notes: parcels.notes,
     version: parcels.version,
+    boundaryVersion: parcels.boundaryVersion,
     archivedAt: parcels.archivedAt,
     updatedAt: parcels.updatedAt,
   }
@@ -182,13 +185,21 @@ export const VERSION_EVENTS = [
 ] as const
 
 /**
- * Who last changed the parcel, from its audit trail ("Someone" if the trail doesn't say), named
- * as the audit log names them (someone outside the organization isn't).
+ * The events that move a boundary's version (slice 3). Its own list: a boundary lives in its own
+ * table, so setting one never moves the parcel's version, nor names anyone on a parcel edit.
+ */
+export const BOUNDARY_EVENTS = ['land.boundary.set', 'land.boundary.removed'] as const
+
+/**
+ * Who last changed the parcel (or, with BOUNDARY_EVENTS, its boundary), from its audit trail
+ * ("Someone" if the trail doesn't say), named as the audit log names them (someone outside the
+ * organization isn't).
  */
 export async function lastChangedBy(
   db: DbOrTx,
   organizationId: string,
   parcelId: string,
+  events: readonly string[] = VERSION_EVENTS,
 ): Promise<string> {
   const [row] = await db
     .select({
@@ -202,7 +213,7 @@ export async function lastChangedBy(
         eq(auditEvents.organizationId, organizationId),
         eq(auditEvents.targetType, 'parcel'),
         eq(auditEvents.targetId, parcelId),
-        inArray(auditEvents.action, [...VERSION_EVENTS]),
+        inArray(auditEvents.action, [...events]),
       ),
     )
     .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
@@ -210,8 +221,14 @@ export async function lastChangedBy(
   return row ? actorFor(row).name : 'Someone'
 }
 
-export function staleConflict(name: string, what: 'parcel' | 'stage') {
-  const verb = what === 'stage' ? 'updated this stage' : 'changed this parcel'
+const STALE_VERBS = {
+  parcel: 'changed this parcel',
+  stage: 'updated this stage',
+  boundary: 'changed this boundary',
+} as const
+
+export function staleConflict(name: string, what: keyof typeof STALE_VERBS) {
+  const verb = STALE_VERBS[what]
   return conflict('stale', `${name} ${verb} a moment ago. Check the latest, then save again.`, {
     changedByName: name,
   })

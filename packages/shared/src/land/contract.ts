@@ -2,13 +2,23 @@ import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
 import {
+  checkBoundaryInput,
+  checkBoundaryOutput,
+  parcelBoundary,
+  parcelIdInput,
+  removeBoundaryInput,
+  setBoundaryInput,
+} from './boundary-schema'
+import {
   recordEncumbranceInput,
   requestClearInput,
   requestClearOutput,
   updateEncumbranceInput,
 } from './encumbrance-schema'
+import { mapSetup, mapSetupInput, parcelsMapInput, parcelsMapOutput } from './map-schema'
 import {
   createParcelInput,
+  createParcelOutput,
   documentLinkInput,
   documentLinkOutput,
   documentOutput,
@@ -45,13 +55,19 @@ export const parcelsContract = {
   list: land.input(listParcelsInput).output(listParcelsOutput),
   /** land.view. NOT_FOUND outside the viewer's companies. */
   get: land.input(byId).output(parcelDetail),
+  /**
+   * land.view. The Map view (slice 3): parcels with a boundary in the viewport, ordered by
+   * reference, at most 200 a page; the same `q`, `filter` and `entityId` rules as `list`.
+   */
+  map: land.input(parcelsMapInput).output(parcelsMapOutput),
   /** land.view. An active parcel with this name (any case) in the viewer's companies, for the hint. */
   nameTaken: land.input(parcelNameTakenInput).output(z.object({ id, name: z.string() }).nullable()),
   /**
-   * land.create. BAD_REQUEST `future_date`, `file_unavailable`; NOT_FOUND for a company outside
-   * access; CONFLICT `entity_archived`.
+   * land.create. BAD_REQUEST `future_date`, `file_unavailable`, and for a boundary
+   * `coordinate_system_unknown`, `outside_nigeria`; NOT_FOUND for a company outside access;
+   * CONFLICT `entity_archived`. A boundary's overlaps come back in `notices.boundary`.
    */
-  create: land.input(createParcelInput).output(parcelDetail),
+  create: land.input(createParcelInput).output(createParcelOutput),
   /**
    * land.edit. CONFLICT `stale` (changedByName), `parcel_archived`, `entity_archived`; BAD_REQUEST
    * `lga_not_in_state`, `future_date`; NOT_FOUND when either company is outside access.
@@ -126,11 +142,34 @@ export const encumbrancesContract = {
   requestClear: land.input(requestClearInput).output(requestClearOutput),
 }
 
+export const boundariesContract = {
+  /** land.view. null without one; overlaps worked out on read. NOT_FOUND outside access. */
+  get: land.input(parcelIdInput).output(parcelBoundary.nullable()),
+  /**
+   * land.view, then land.create or land.edit in the service (FORBIDDEN otherwise: viewers can't
+   * probe for parcels by sending beacons). Area, map ring and overlaps while editing; writes
+   * nothing. BAD_REQUEST `coordinate_system_unknown`, `outside_nigeria` (with `swapSuggested`);
+   * NOT_FOUND for a parcel outside access.
+   */
+  check: land.input(checkBoundaryInput).output(checkBoundaryOutput),
+  /**
+   * land.edit. Adds or replaces the boundary; overlaps are a warning, never a block. BAD_REQUEST
+   * as `check`; CONFLICT `stale` (changedByName; also when one appeared since null),
+   * `parcel_archived`, `entity_archived`.
+   */
+  set: land.input(setBoundaryInput).output(parcelBoundary),
+  /** land.edit. A correction, not an archive. CONFLICT `stale`, `parcel_archived`, `entity_archived`. */
+  remove: land.input(removeBoundaryInput).output(z.void()),
+}
+
 export const landContract = {
   parcels: parcelsContract,
   stages: stagesContract,
   documents: documentsContract,
   encumbrances: encumbrancesContract,
+  boundaries: boundariesContract,
+  /** land.view. Tiles, the offered coordinate systems and each state's default (slice 3). */
+  mapSetup: land.input(mapSetupInput).output(mapSetup),
   /** land.view. The Land & legal home: tiles, panels and queue, within the company filter. */
   home: land.input(landHomeInput).output(landHome),
   /** land.view. Blocked parcels for the executive home's *Needs attention*, oldest first. */

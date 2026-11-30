@@ -6,10 +6,13 @@ import {
 } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { uniqueEmail, withRollback } from './db'
 import {
   archiveEntityRow,
   createApprovalRule,
+  createBoundary,
+  createCoordinateSystem,
   createCustomRole,
   createEncumbrance,
   createEntity,
@@ -276,7 +279,12 @@ describe('permissions matrix: the default role table is the expected result', ()
     }))
 })
 
-type LandCase = { name: string; action: PermissionAction; call: (c: Client) => Promise<unknown> }
+/** `action`: the permission the call needs; a list means any one of them (boundaries.check). */
+type LandCase = {
+  name: string
+  action: PermissionAction | readonly PermissionAction[]
+  call: (c: Client) => Promise<unknown>
+}
 
 /**
  * A parcel per changing call (so one call never spoils the next), under Parkview, and the
@@ -305,6 +313,13 @@ async function landWorld(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: st
   const claimed = await parcel('Claimed plot')
   const edited2 = await createEncumbrance(tx, org, claimed, { reference: 'CV/1' })
   const cleared = await createEncumbrance(tx, org, claimed, { reference: 'CV/2' })
+  // Slice 3: a system, a parcel to give a boundary, and one whose boundary goes.
+  const system = await createCoordinateSystem(tx)
+  const beacons = squareBeacons(system, PLOT22_CENTRE, 100)
+  const boundary = boundaryOf(system, beacons)
+  const surveyed = await parcel('Surveyed plot')
+  const unsurveyed = await parcel('Unsurveyed plot')
+  await createBoundary(tx, org, surveyed, { system, beacons })
   const cases: LandCase[] = [
     { name: 'land.parcels.list', action: 'view', call: (x) => x.land.parcels.list({}) },
     {
@@ -334,6 +349,41 @@ async function landWorld(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: st
     },
     { name: 'land.home', action: 'view', call: (x) => x.land.home({}) },
     { name: 'land.blockers', action: 'view', call: (x) => x.land.blockers({}) },
+    { name: 'land.mapSetup', action: 'view', call: (x) => x.land.mapSetup({}) },
+    { name: 'land.parcels.map', action: 'view', call: (x) => x.land.parcels.map({}) },
+    {
+      name: 'land.boundaries.get',
+      action: 'view',
+      call: (x) => x.land.boundaries.get({ parcelId: surveyed.id }),
+    },
+    {
+      name: 'land.boundaries.check',
+      action: ['create', 'edit'],
+      call: (x) => x.land.boundaries.check({ parcelId: surveyed.id, boundary }),
+    },
+    {
+      name: 'land.boundaries.set',
+      action: 'edit',
+      call: (x) => x.land.boundaries.set({ parcelId: unsurveyed.id, expectedVersion: 0, boundary }),
+    },
+    {
+      name: 'land.boundaries.remove',
+      action: 'edit',
+      call: (x) => x.land.boundaries.remove({ parcelId: surveyed.id, expectedVersion: 1 }),
+    },
+    {
+      name: 'land.parcels.create (with a boundary)',
+      action: 'create',
+      call: (x) =>
+        x.land.parcels.create({
+          name: 'Surveyed new plot',
+          state: 'Lagos',
+          lga: 'Epe',
+          size: { value: '1', unit: 'ha' },
+          entityId,
+          boundary,
+        }),
+    },
     {
       name: 'land.encumbrances.record',
       action: 'create',
@@ -466,7 +516,8 @@ describe('permissions matrix: Land & title', () => {
       const { org, parkview, actor } = await landActor(tx, role)
       const { client, cases } = await landWorld(tx, org, actor, parkview.id)
       for (const c of cases) {
-        const expected = defaultRoleAllows(role, 'land', c.action) ? 'allowed' : 'denied'
+        const allows = [c.action].flat().some((a) => defaultRoleAllows(role, 'land', a))
+        const expected = allows ? 'allowed' : 'denied'
         expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
           procedure: c.name,
           result: expected,
@@ -491,6 +542,8 @@ describe('permissions matrix: Land & title', () => {
         'land.parcels.nameTaken',
         'land.home',
         'land.blockers',
+        'land.mapSetup',
+        'land.parcels.map',
       ])
       for (const c of other.cases.filter((x) => !listing.has(x.name))) {
         await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })

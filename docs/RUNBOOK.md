@@ -134,6 +134,31 @@ Keys: uploads land at `incoming/org/{organizationId}/{fileId}`; attaching a file
 10. Restore: with versioning (S3) an accidentally deleted or overwritten object is restored within 30 days by removing its delete marker or copying the previous version back. On R2 the bucket lock means a kept file can't be deleted in the first place; anything else comes back from the out-of-account backup (5a).
 11. `X-Content-Type-Options: nosniff` isn't sent on file links today (presigned GETs can't set it). Adding it needs a CDN rule or a Worker in front of the bucket; planned, not required for internal use.
 
+### 9. Maps (decision 0029)
+Land screens draw boundaries over raster tiles from Stadia Maps (Alidade Smooth and Alidade Smooth Dark). Development and CI use no tiles: the map draws boundaries on a plain grid. Before `land` leaves `internal` (gate G2):
+1. The owner opens the Stadia Maps account (Starter, commercial use; the free plan forbids it) under Vento Real Estate, and adds `realestate.ventoerp.com` for **domain authentication**. No API key goes in the browser, the repo or the host's secrets.
+2. Counsel confirms the NDPA basis: Stadia Maps is a sub-processor. With every tile it receives the **tile coordinates (the areas being viewed, so roughly where parcels are)**, the viewer's IP address and our origin; together they tell it which places someone at that address is looking at. Name it, and say exactly this, in the customer DPA, the privacy notice and the DPIA. The transfer basis follows decision 0025's reasoning. No parcel id, name, beacon or ring is ever sent.
+3. Set all three on the API host (the API refuses to start with only some):
+   - `MAP_TILES_LIGHT_URL=https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png`
+   - `MAP_TILES_DARK_URL=https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png`
+   - `MAP_TILES_ATTRIBUTION=© Stadia Maps © OpenMapTiles © OpenStreetMap`
+   Check the template against Stadia's current docs when setting it. Changing provider is these three values (and its terms checked again for proxying, caching and attribution), not a web build.
+4. Content-Security-Policy: where one is set (host or CDN), add `img-src https://tiles.stadiamaps.com`. Nothing else is needed: Leaflet sets its inline styles through the CSSOM.
+5. Referrer: domain authentication needs the `Referer` origin. The tile layer sets `referrerpolicy="strict-origin"` on its own image requests, and an element's `referrerpolicy` overrides the page's policy, so the origin is sent (never the `/land/<id>` path) while the page keeps its strict policy. **Don't relax the page's `Referrer-Policy`** for tiles (the API's `secureHeaders()` sends `no-referrer`; keep the web host at `no-referrer` or `strict-origin` too). Verify with one real tile request from production before release; if it fails, fix the tile layer, not the page policy.
+6. Never proxy or cache tiles on our servers (the provider's terms forbid it); the browser's own HTTP cache is allowed.
+
+### 10. Coordinate systems (decision 0028)
+Boundaries are typed in one of the coordinate systems in `coordinate_systems` (platform configuration, decision 0015), with a default per state in `coordinate_system_defaults`. **Gate G1:** a licensed (SURCON-registered) surveyor confirms the list, each system's transformation to WGS 84, and the state defaults before customers use them. Until then the list in production is empty and `land` stays `internal`; local and test databases use the drafts in `apps/api/src/db/coordinate-systems-draft.ts`.
+- **Every data migration that touches `coordinate_systems` or `coordinate_system_defaults` writes one `platform_audit_events` row** saying what changed and the verification reference (as 0014 writes its migration event).
+- **Who verified it:** `verified_by` holds a reference to the engagement (for example "Surveyor engagement G1-2026-01"), and the surveyor's name and SURCON number stay in Vento Real Estate's private records. The repo is public: put their name in it only with their written consent. `verified_by` and `verified_at` are recorded once and can't be rewritten (0026). In production only verified rows are listed or used.
+- **First list.** After G1, write `apps/api/drizzle/0027_coordinate_systems_seed.sql` (`pnpm db:generate --custom --name coordinate_systems_seed`), data only: the confirmed rows (`offered = true`) with `source`, `verified_by` (the reference) and `verified_at`, the defaults with `source` and `verified_at`, and the audit row.
+- **A change** is a reviewed data-only migration (a deploy, no code change):
+  - wording (label, note), offering or withdrawing a system, or recording who verified it: an `update` of those columns; nothing else can change in place;
+  - a corrected parameter or transformation: a **new version** of the code (`version + 1`, `offered = true`) and the old one `offered = false`. New boundaries use the new version; existing ones keep theirs (re-pointing them is a follow-up command, not yet built);
+  - a new default for a state: close the open row (`effective_to` = the day the new one starts, today or later: a past date is refused, since it would rewrite which default applied), then insert the new row. A row is never deleted or reopened.
+- Rows are never deleted (the 0026 guards refuse it, and boundaries point at them).
+- **Never rely on `on conflict do nothing` over drafts.** Local and e2e databases already hold the drafts as version 1 of each code (unverified, written by `pnpm db:seed` and the e2e `land` fixture), and "do nothing" would keep them. 0027 inserts each confirmed row **as a new version** (the next after any existing row of its code) and sets every older version's `offered = false`; where it expects a draft's parameters to match and they don't, it raises an exception so the migration fails loudly instead of silently keeping the draft. Production holds no drafts and gets version 1. Test it against a database seeded before 0027, and against an empty one.
+
 ## Deploy notes per migration
 Checks to run against production **before** the release step, for migrations that add a constraint existing rows must already meet.
 
@@ -162,6 +187,10 @@ Checks to run against production **before** the release step, for migrations tha
   where pa.revoked_at is null;
   ```
   Each of them needs a separate staff email (for example their @ventoerp.com address) to come back. After the deploy, if `superadmin list` shows nobody, run the bootstrap invitation at once (§4 steps 3–5: `superadmin invite --bootstrap`, finish the staff sign-up from the printed link within 48 hours, then invite a second super-admin straight away). Until then the console is unusable and every change needs `--break-glass`, which itself needs an active super-admin.
+
+- **`0025_parcel_boundaries`** is additive: three new tables (`parcel_boundaries`, `coordinate_systems`, `coordinate_system_defaults`) and `parcels.boundary_version` (`integer not null default 0`: a constant default, so no table rewrite) with the check `parcels_boundary_version_not_negative`. No backfill, no enum change. No pre-check.
+- **`0026_boundary_guards`** adds triggers on the three new tables only (and reuses `land_no_truncate`). No pre-check.
+- **`0027_coordinate_systems_seed`** (after gate G1, §10) is data only: new versions, a loud failure on unexpected drafts, one platform audit row.
 
 ### Local development after 0014
 The seed makes Ada Okafor (`ada@ventoerp.com`) and Tunde Bello (`tunde@ventoerp.com`) staff accounts with no organization and prints a link for Chika Obi's open staff invitation. On a local database seeded before staff accounts, Ada is still a customer account and her kind can't change, so the seed stops and prints the reset command. It **deletes all local development data** (Docker volumes):

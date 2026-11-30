@@ -29,11 +29,12 @@ export const inProgressCondition = sql`${parcels.status} <> 'titled' and exists 
     and s.status <> 'not_started')`
 
 /** Any active encumbrance, blocking or not (owner, 28 Nov 2026): every claim on the land. */
-const parcelEncumberedSql = sql`exists (select 1 from encumbrances e
+export const parcelEncumberedSql = sql`exists (select 1 from encumbrances e
   where e.organization_id = ${parcels.organizationId} and e.parcel_id = ${parcels.id}
     and e.status = 'active')`
 
-function filterCondition(filter: ListInput['filter']): SQL | undefined {
+/** The list's filter chips; the Map view (parcels-map.service.ts) applies the same. */
+export function filterCondition(filter: ListInput['filter']): SQL | undefined {
   switch (filter) {
     case 'titled':
       return and(isNull(parcels.archivedAt), eq(parcels.status, 'titled'))
@@ -50,7 +51,8 @@ function filterCondition(filter: ListInput['filter']): SQL | undefined {
   }
 }
 
-function searchCondition(q: string | undefined): SQL | undefined {
+/** Search by name, area, LGA or reference, shared with the Map view. */
+export function searchCondition(q: string | undefined): SQL | undefined {
   if (!q) return undefined
   const pattern = likePattern(q)
   const n = parseParcelReference(q)

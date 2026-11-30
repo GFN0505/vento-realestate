@@ -2,9 +2,11 @@ import { Decimal, hectares } from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
+import { getBoundary } from '@/modules/land/boundaries.service'
 import { landHome } from '@/modules/land/land-home.service'
 import { parcelDetail } from '@/modules/land/parcel-read'
 import { listParcels } from '@/modules/land/parcels.service'
+import { parcelsMap } from '@/modules/land/parcels-map.service'
 import type { Storage } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
@@ -97,8 +99,8 @@ describe('seedLand', () => {
       await seedLand(tx, w.input)
       expect(await count()).toEqual(first)
       // Slice 2 adds 4 versions (3 evidence, 1 clearance) and 11 events: 3 recorded, 4 uploads,
-      // the request, both approvals and the clearing.
-      expect(first).toEqual({ parcels: 6, versions: 17, events: 47 })
+      // the request, both approvals and the clearing. Slice 3 adds 5 boundaries set.
+      expect(first).toEqual({ parcels: 6, versions: 17, events: 52 })
     }))
 
   it('backdates the seeded stages, so none offers Undo', () =>
@@ -176,5 +178,62 @@ describe('seedLand', () => {
       expect(
         await tx.select().from(encumbrances).where(eq(encumbrances.organizationId, w.org.id)),
       ).toHaveLength(3)
+    }))
+})
+
+describe('seedLand boundaries (slice 3)', () => {
+  it('gives five parcels their survey plan’s beacons, with P-0015 off its plan by 2.7%', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const seeded = await seedLand(tx, w.input)
+      const ctx = await contextFor(tx, w.ngozi.user, w.org, w.storage)
+      const read = async (reference: number) => {
+        const id = seeded.find((p) => p.reference === reference)?.id ?? ''
+        const b = await getBoundary(ctx, id)
+        return b && [b.coordinateSystem.code, b.beacons.length, b.areaSqm, b.comparison, b.overlaps]
+      }
+      const matches = (target: string, percent: string) => ({
+        against: 'survey_plan',
+        targetSqm: target,
+        differencePercent: percent,
+        withinTolerance: true,
+      })
+      expect(await read(12)).toEqual([
+        'minna_utm_31n',
+        5,
+        '41790.07',
+        matches('42000.00', '0.5'),
+        [],
+      ])
+      expect(await read(9)).toEqual([
+        'minna_utm_31n',
+        6,
+        '67999.44',
+        matches('68000.00', '0.0'),
+        [],
+      ])
+      expect(await read(15)).toEqual([
+        'minna_west_belt',
+        4,
+        '11300.16',
+        {
+          against: 'survey_plan',
+          targetSqm: '11000.00',
+          differencePercent: '2.7',
+          withinTolerance: false,
+        },
+        [],
+      ])
+      expect(await read(18)).toEqual([
+        'minna_utm_32n',
+        6,
+        '120000.50',
+        matches('120000.00', '0.0'),
+        [],
+      ])
+      expect(await read(7)).toEqual(['minna_utm_31n', 4, '9000.29', matches('9000.00', '0.0'), []])
+      expect(await read(21)).toBeNull()
+      const map = await parcelsMap(ctx, { page: 1, pageSize: 200, filter: 'all' })
+      expect(map).toMatchObject({ total: 5, withoutBoundary: 1 })
     }))
 })

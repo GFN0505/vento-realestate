@@ -129,6 +129,8 @@ export function parcelFixture(overrides: Partial<ParcelDetail> = {}): ParcelDeta
     encumbrances: [],
     can: { edit: true, create: true, delete: true, record: true, clear: true },
     readOnly: null,
+    boundary: null,
+    boundaryVersion: 0,
     ...overrides,
   }
 }

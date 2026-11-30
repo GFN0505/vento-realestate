@@ -2,7 +2,10 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import {
+  coordinateSystemDefaults,
+  coordinateSystems,
   encumbrances,
+  parcelBoundaries,
   parcels,
   recordCounters,
   titleDocuments,
@@ -12,14 +15,19 @@ import {
 import { type GuardName, isGuardViolation } from '@/lib/errors'
 import { truncateGuardedTables, withRollback } from '@/test/db'
 import {
+  archiveEntityRow,
+  createBoundary,
+  createCoordinateSystem,
+  createCoordinateSystemDefault,
   createEncumbrance,
   createOrganization,
   createParcel,
   createTitleDocument,
 } from '@/test/factories'
+import { daysFromToday, PLOT22_CENTRE, squareBeacons } from './boundary.test-world'
 
-// The 0021 and 0023 triggers: title history and encumbrances are kept even against a write that
-// skips the services.
+// The 0021, 0023 and 0026 triggers: title history, encumbrances, boundaries and coordinate
+// systems are kept even against a write that skips the services.
 
 const attempt = (tx: DbOrTx, run: (inner: DbOrTx) => Promise<unknown>) =>
   tx.transaction(async (inner) => void (await run(inner))).catch((e: unknown) => e)
@@ -119,7 +127,10 @@ describe('land guards', () => {
       // with parallel test files (review).
       expect(await truncateGuardedTables(tx)).toEqual(
         expect.arrayContaining([
+          'coordinate_system_defaults',
+          'coordinate_systems',
           'encumbrances',
+          'parcel_boundaries',
           'parcels',
           'record_counters',
           'title_document_versions',
@@ -243,6 +254,165 @@ describe('land guards', () => {
           .update(parcels)
           .set({ archivedAt: new Date(), archivedByUserId: org.owner.id })
           .where(eq(parcels.id, parcel.id)),
+      )
+    }))
+})
+
+describe('boundary and coordinate system guards (slice 3)', () => {
+  async function withBoundary(tx: DbOrTx) {
+    const org = await createOrganization(tx)
+    const system = await createCoordinateSystem(tx)
+    const parcel = await createParcel(tx, org)
+    const boundary = await createBoundary(tx, org, parcel, {
+      system,
+      beacons: squareBeacons(system, PLOT22_CENTRE, 100),
+    })
+    return { org, system, parcel, boundary }
+  }
+
+  it('keeps a boundary on its parcel', () =>
+    withRollback(async (tx) => {
+      const { org, boundary } = await withBoundary(tx)
+      const other = await createParcel(tx, org, { name: 'Another plot' })
+      const b = eq(parcelBoundaries.id, boundary.id)
+      await refused(tx, 'parcel_boundaries_fixed', (i) =>
+        i.update(parcelBoundaries).set({ parcelId: other.id }).where(b),
+      )
+      await refused(tx, 'parcel_boundaries_fixed', (i) =>
+        i
+          .update(parcelBoundaries)
+          .set({ createdAt: new Date(0) })
+          .where(b),
+      )
+    }))
+
+  it('refuses adding, changing or removing the boundary of an archived parcel', () =>
+    withRollback(async (tx) => {
+      const { org, system, parcel, boundary } = await withBoundary(tx)
+      await tx
+        .update(parcels)
+        .set({ archivedAt: new Date(), archivedByUserId: org.owner.id })
+        .where(eq(parcels.id, parcel.id))
+      const guard = 'parcel_boundaries_parcel_active'
+      const b = eq(parcelBoundaries.id, boundary.id)
+      await refused(tx, guard, (i) =>
+        i.update(parcelBoundaries).set({ surveyPlanAreaSqm: '100.00' }).where(b),
+      )
+      await refused(tx, guard, (i) => i.delete(parcelBoundaries).where(b))
+      const archived = await createParcel(tx, org, { name: 'Old plot', archived: true })
+      await refused(tx, guard, (i) =>
+        createBoundary(i, org, archived, {
+          system,
+          beacons: squareBeacons(system, PLOT22_CENTRE, 50),
+        }),
+      )
+    }))
+
+  it('refuses adding, changing or removing the boundary of a parcel of an archived company', () =>
+    withRollback(async (tx) => {
+      const { org, system, parcel, boundary } = await withBoundary(tx)
+      await archiveEntityRow(tx, { id: parcel.entityId })
+      const guard = 'parcel_boundaries_parcel_active'
+      const b = eq(parcelBoundaries.id, boundary.id)
+      await refused(tx, guard, (i) =>
+        i.update(parcelBoundaries).set({ surveyPlanAreaSqm: '100.00' }).where(b),
+      )
+      await refused(tx, guard, (i) => i.delete(parcelBoundaries).where(b))
+      const sibling = await createParcel(tx, org, { entityId: parcel.entityId, name: 'Next plot' })
+      await refused(tx, guard, (i) =>
+        createBoundary(i, org, sibling, {
+          system,
+          beacons: squareBeacons(system, PLOT22_CENTRE, 50),
+        }),
+      )
+    }))
+
+  it('records who verified a coordinate system once, never rewriting it', () =>
+    withRollback(async (tx) => {
+      const system = await createCoordinateSystem(tx)
+      const s = eq(coordinateSystems.id, system.id)
+      const verified = { verifiedBy: 'Surveyor reference G1-01', verifiedAt: '2026-12-01' }
+      expect(
+        await attempt(tx, (i) => i.update(coordinateSystems).set(verified).where(s)),
+      ).toBeUndefined()
+      for (const change of [
+        { verifiedBy: 'Someone else' },
+        { verifiedAt: '2026-12-02' },
+        { verifiedBy: null, verifiedAt: null },
+      ]) {
+        await refused(tx, 'coordinate_systems_verified_kept', (i) =>
+          i.update(coordinateSystems).set(change).where(s),
+        )
+      }
+    }))
+
+  it('never deletes a coordinate system nor changes its parameters, but lets its words change', () =>
+    withRollback(async (tx) => {
+      const { system } = await withBoundary(tx)
+      const s = eq(coordinateSystems.id, system.id)
+      await refused(tx, 'coordinate_systems_kept', (i) => i.delete(coordinateSystems).where(s))
+      for (const change of [
+        { proj4: '+proj=utm +zone=31 +datum=WGS84' },
+        { version: 9 },
+        { accuracyM: '5.00' },
+        { useMaxLat: '13.0000000' },
+        { transformation: 'Minna to WGS 84 (3), EPSG:1754' },
+      ]) {
+        await refused(tx, 'coordinate_systems_fixed', (i) =>
+          i.update(coordinateSystems).set(change).where(s),
+        )
+      }
+      const allowed = await attempt(tx, (i) =>
+        i
+          .update(coordinateSystems)
+          .set({
+            label: 'Minna / UTM zone 31N (Lagos)',
+            note: 'Most Lagos plans',
+            offered: false,
+            verifiedBy: 'A. Surveyor, SURCON R.1234',
+            verifiedAt: '2026-12-01',
+          })
+          .where(s),
+      )
+      expect(allowed).toBeUndefined()
+    }))
+
+  it('keeps state defaults: never deleted, closed once from today on, and naming a real system', () =>
+    withRollback(async (tx) => {
+      const system = await createCoordinateSystem(tx)
+      const row = await createCoordinateSystemDefault(tx, {
+        state: 'Lagos',
+        code: system.code,
+        effectiveFrom: daysFromToday(-400),
+      })
+      const d = eq(coordinateSystemDefaults.id, row.id)
+      const close = (effectiveTo: string) => (i: DbOrTx) =>
+        i.update(coordinateSystemDefaults).set({ effectiveTo }).where(d)
+      await refused(tx, 'coordinate_system_defaults_kept', (i) =>
+        i.delete(coordinateSystemDefaults).where(d),
+      )
+      await refused(tx, 'coordinate_system_defaults_fixed', (i) =>
+        i.update(coordinateSystemDefaults).set({ coordinateSystemCode: 'wgs84_utm_31n' }).where(d),
+      )
+      await refused(tx, 'coordinate_system_defaults_no_backdating', close(daysFromToday(-1)))
+      expect(await attempt(tx, close(daysFromToday(30)))).toBeUndefined()
+      await refused(tx, 'coordinate_system_defaults_fixed', close(daysFromToday(60)))
+      await refused(tx, 'coordinate_system_defaults_code_exists', (i) =>
+        i.insert(coordinateSystemDefaults).values({
+          state: 'Ogun',
+          coordinateSystemCode: 'no_such_system',
+          effectiveFrom: daysFromToday(0),
+          source: 'test',
+        }),
+      )
+      await refused(tx, 'coordinate_system_defaults_no_backdating', (i) =>
+        i.insert(coordinateSystemDefaults).values({
+          state: 'Ogun',
+          coordinateSystemCode: system.code,
+          effectiveFrom: daysFromToday(-30),
+          effectiveTo: daysFromToday(-1),
+          source: 'test',
+        }),
       )
     }))
 })

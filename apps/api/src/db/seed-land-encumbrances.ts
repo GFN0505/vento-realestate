@@ -23,7 +23,7 @@ type Seeded = { reference: number; id: string; name: string }
 type Person = LandSeedInput['officer']
 
 /** A seeded person's context in the organization, as the member middleware would build it. */
-async function contextOf(
+export async function contextOf(
   tx: DbOrTx,
   input: LandSeedInput,
   person: Person,
