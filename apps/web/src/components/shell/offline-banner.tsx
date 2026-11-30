@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useMatches } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { probe, useOnline } from '@/lib/connection'
@@ -8,7 +9,8 @@ export function OfflineBanner() {
   const online = useOnline()
   const queryClient = useQueryClient()
   const [checking, setChecking] = useState(false)
-  if (online) return null
+  const own = useMatches({ select: (ms) => ms.some((m) => m.staticData?.ownOfflineBanner) })
+  if (online || own) return null
 
   async function retry() {
     setChecking(true)
@@ -35,6 +37,25 @@ export function OfflineBanner() {
       >
         {checking ? 'Checking…' : 'Retry now'}
       </Button>
+    </div>
+  )
+}
+
+/**
+ * The diary form's offline line (pages with `ownOfflineBanner`): a strip hanging under the top
+ * bar, out of the page's flow, so the form never moves when the signal drops or returns. It fits
+ * the page's top padding at the scroll top and stays under the bar while scrolling.
+ */
+export function OfflineStrip() {
+  const online = useOnline()
+  const own = useMatches({ select: (ms) => ms.some((m) => m.staticData?.ownOfflineBanner) })
+  return (
+    <div role="status" className="absolute inset-x-0 top-full">
+      {!online && own && (
+        <p className="flex h-5 items-center justify-center border-status-amber-border border-b bg-status-amber-bg px-3 font-semibold text-[11px] text-status-amber-fg">
+          <span className="truncate">No signal. Entries save on this phone and sync later.</span>
+        </p>
+      )}
     </div>
   )
 }

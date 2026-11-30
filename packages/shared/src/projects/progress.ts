@@ -14,28 +14,10 @@ import {
 // The progress rules (plan §2), pure and shared: the forms, the server and the tests use these.
 // Dates are calendar days "YYYY-MM-DD" in Lagos; percentages are Decimal, returned as "46.00".
 
-const DAY_MS = 86_400_000
+// Calendar days live in days.ts (no Decimal), so the diary's light phone chunks can use them.
+import { addDays, daysBetween } from './days'
 
-const lagosDay = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Africa/Lagos',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-
-/** Today in Lagos, "2026-11-30", whatever the device's or server's zone. */
-export function lagosTodayIso(now: Date = new Date()): string {
-  return lagosDay.format(now)
-}
-
-/** Whole days from `from` to `to` (negative when `to` is earlier). */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
-}
-
-export function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
-}
+export { addDays, daysBetween, lagosTodayIso } from './days'
 
 const ORDER = new Map(PROJECT_PHASES.map((p, i) => [p, i]))
 

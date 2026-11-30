@@ -93,7 +93,8 @@ Every list screen implies its empty, filtered-empty, loading and error states (d
 | Material request → purchase order → goods received, PO detail | [MaterialRequest](claude-design/MaterialRequest.dc.html), [POCreate](claude-design/POCreate.dc.html), [GoodsReceived](claude-design/GoodsReceived.dc.html), [PODetail](claude-design/PODetail.dc.html) | todo |
 | Vendors list and scorecard | – | todo |
 | Site diary feed (project) and entry detail | [ProjectDetail](claude-design/ProjectDetail.dc.html) (feed only) | todo |
-| Site diary quick entry (mobile, offline queue) | [SiteDiaryMobile](claude-design/SiteDiaryMobile.dc.html) | todo |
+| Site diary quick entry (`/diary/new`, one page on phone and desktop, a 640 px column on desktop; works offline; slice 2 PR 3) | [SiteDiaryMobile](claude-design/SiteDiaryMobile.dc.html), [SiteDiaryMobileDark](claude-design/SiteDiaryMobileDark.dc.html) | built (departures in CHANGES) |
+| Outbox chip ("2 queued", "Sign in to sync") and queue sheet "Waiting to sync" (Try again, Copy text, Remove, Send without this photo, Remove from this phone); sign-out warning "2 entries haven't synced" (with Remove from this phone) (slice 2 PR 3) | [SiteDiaryMobile](claude-design/SiteDiaryMobile.dc.html) (sheet), [OfflineBanner](claude-design/OfflineBanner.dc.html) | pattern (sign-out warning: ConfirmDialog) |
 | Construction progress photo gallery (shared with buyer portal) | [BuyerPortalMobile](claude-design/BuyerPortalMobile.dc.html) (buyer side only) | todo |
 
 ## 4. Sales & CRM

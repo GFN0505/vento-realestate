@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   type LucideIcon,
   MapPin,
+  NotebookPen,
   Settings,
   ShieldCheck,
   Tag,
@@ -33,6 +34,7 @@ export type NavKey =
   | 'approvals'
   | 'land'
   | 'projects'
+  | 'diary'
   | 'estates'
   | 'sales'
   | 'finance'
@@ -68,6 +70,15 @@ export type NavItem = {
    * somewhere, or the person asked for an approval lately). Cosmetic: the server filters rows.
    */
   gate?: 'approvals'
+  /**
+   * A page inside another module (Site diary in Projects): it shares that module's permission
+   * and isn't a module of its own (not in Home's workspace grid, not the module's entry).
+   */
+  sub?: true
+  /** Phones: where the tab goes, when not `to` (the Diary tab opens the entry form). */
+  mobileTo?: string
+  /** Phones: the tab's shorter label. */
+  mobileLabel?: string
 }
 
 export const NAV: readonly NavItem[] = [
@@ -113,6 +124,21 @@ export const NAV: readonly NavItem[] = [
     to: '/projects',
     summary: 'Phases, budgets and the site diary',
     icon: Building2,
+    group: 'main',
+  },
+  {
+    // Slice 2: the site diary across the member's projects. Its phone tab opens a new entry
+    // for those who add them (plan §8).
+    key: 'diary',
+    flag: 'projects.site_diary',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Site diary',
+    mobileLabel: 'Diary',
+    to: '/diary',
+    mobileTo: '/diary/new',
+    icon: NotebookPen,
     group: 'main',
   },
   {
@@ -222,7 +248,7 @@ export const MOBILE_TAB_PRIORITY: Record<SystemRoleKey, readonly NavKey[]> = {
   owner: ['approvals', 'projects', 'reports', 'sales'],
   admin: ['approvals', 'projects', 'reports', 'sales'],
   land_legal: ['land', 'documents', 'compliance'],
-  project_manager: ['projects', 'documents', 'compliance'],
+  project_manager: ['diary', 'projects', 'documents', 'compliance'],
   sales: ['sales', 'documents', 'compliance'],
   finance: ['finance', 'sales', 'reports'],
   hr: ['hr', 'documents'],
@@ -301,9 +327,10 @@ export function mobileTabs(access: NavAccess, roleKey: SystemRoleKey | null): Na
       item.key !== 'home' &&
       (item.key !== 'approvals' || priority?.includes('approvals') === true),
   )
+  // A page inside a module (Site diary) is a tab only where the role's priority names it.
   const picked = priority
     ? priority.flatMap((key) => modules.filter((item) => item.key === key))
-    : modules
+    : modules.filter((item) => !item.sub)
   const home = viewable.filter((item) => item.key === 'home')
   return [...home, ...picked.slice(0, MAX_MODULE_TABS)]
 }
@@ -315,7 +342,15 @@ export function footerNav(access: NavAccess): NavItem[] {
 
 /** The modules for Home's "Your workspace" grid: the sidebar's modules, without Overview. */
 export function workspaceModules(access: NavAccess): NavItem[] {
-  return visibleNav(access).filter((item) => item.group !== 'footer' && !OVERVIEW.has(item.key))
+  return visibleNav(access).filter(
+    (item) => item.group !== 'footer' && !OVERVIEW.has(item.key) && !item.sub,
+  )
+}
+
+/** Where a phone tab goes: the Diary tab opens a new entry only for those who can add one. */
+export function tabTarget(access: NavAccess, item: NavItem): string {
+  if (!item.mobileTo || !item.module) return item.to
+  return can(access.permissions, item.module, 'create') ? item.mobileTo : item.to
 }
 
 /** The role's modules that didn't fit in the tabs, for the More sheet. */
@@ -331,7 +366,7 @@ export function canViewModule(access: NavAccess, module: PermissionModule): bool
 }
 
 export function navItemForModule(module: PermissionModule): NavItem | undefined {
-  return NAV.find((item) => item.module === module)
+  return NAV.find((item) => item.module === module && !item.sub)
 }
 
 export function navItem(key: NavKey): NavItem {

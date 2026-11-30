@@ -50,6 +50,24 @@ diary feed can't download 1,600 px images for thumbnails.
 - **Never in logs:** coordinates, work text, file names and people's names stay out of logs,
   analytics and error reports.
 
+## As built (slice 2 PR 3)
+- Compression runs in a module worker where OffscreenCanvas exists and on the page otherwise,
+  one photo at a time in the order they were added. A JPEG is decoded straight to 1,600 px
+  (`createImageBitmap`'s `resizeWidth`/`resizeHeight`, the size read from its frame header and
+  Exif orientation, `photos/jpeg-frame.ts`), and the thumbnail is drawn from that; other files,
+  or a browser that returns the wrong shape, are decoded as they are. If the worker crashes
+  (`error` or `messageerror`), every waiting photo fails, the worker is replaced, and each photo
+  shows **Try again** ("A photo couldn't be prepared. Try again, or remove it."); Save waits until
+  it's tried again or removed, so no photo is dropped silently.
+  After encoding, a last pass (`photos/jpeg-clean.ts`, the server's walk) removes any APP1,
+  APP13, COM or MPF segment and anything after the end of the image, so an encoder that ever
+  copies metadata can't turn every photo into "Send without this photo".
+- A camera location without an accuracy is saved with `accuracyM: 0` ("not recorded"). A photo
+  the browser can't decode (HEIC on most Android browsers) isn't added: "This photo couldn't be
+  read. Take it again with the camera, or pick a JPG."
+- A photo the server refuses on upload (`file_metadata`, type or size) refuses only that photo;
+  the queue offers **Send without this photo**.
+
 ## Consequences
 - The originals never leave the phone: no full-resolution evidence, an accepted trade for data
   cost and privacy.

@@ -36,5 +36,7 @@ declare module '@tanstack/react-router' {
     orgWide?: boolean
     /** Home and pages about one project: the top bar adds the project filter (decision 0030). */
     projectFilter?: boolean
+    /** The page says what happens offline itself (the diary form): the shell's banner stays out. */
+    ownOfflineBanner?: boolean
   }
 }

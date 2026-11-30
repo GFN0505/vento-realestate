@@ -6,5 +6,14 @@
     "types": ["vite/client", "node"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "vite.sw.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
+  // The service worker has the worker's globals, not the page's: typechecked by src/sw/tsconfig.json.
+  "exclude": ["src/sw/sw.ts"]
 }

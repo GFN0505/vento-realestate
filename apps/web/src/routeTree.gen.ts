@@ -29,6 +29,7 @@ import { Route as AppShellIndexRouteImport } from './routes/_app/_shell/index'
 import { Route as AppShellSplatRouteImport } from './routes/_app/_shell/$'
 import { Route as AppShellApprovalsRouteImport } from './routes/_app/_shell/approvals'
 import { Route as AppShellComplianceRouteImport } from './routes/_app/_shell/compliance'
+import { Route as AppShellDiaryRouteImport } from './routes/_app/_shell/diary'
 import { Route as AppShellDocumentsRouteImport } from './routes/_app/_shell/documents'
 import { Route as AppShellEstatesRouteImport } from './routes/_app/_shell/estates'
 import { Route as AppShellFinanceRouteImport } from './routes/_app/_shell/finance'
@@ -49,6 +50,7 @@ import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.in
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
+import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
 import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/projects/index'
@@ -161,6 +163,11 @@ const AppShellComplianceRoute = AppShellComplianceRouteImport.update({
   path: '/compliance',
   getParentRoute: () => AppShellRoute,
 } as any)
+const AppShellDiaryRoute = AppShellDiaryRouteImport.update({
+  id: '/diary',
+  path: '/diary',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellDocumentsRoute = AppShellDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
@@ -265,6 +272,11 @@ const ConsoleReleasesKeyRoute = ConsoleReleasesKeyRouteImport.update({
   path: '/releases/$key',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AppShellDiaryNewRoute = AppShellDiaryNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppShellDiaryRoute,
+} as any)
 const AppShellLandIndexRoute = AppShellLandIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -362,6 +374,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppShellSplatRoute
   '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
+  '/diary': typeof AppShellDiaryRouteWithChildren
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
   '/finance': typeof AppShellFinanceRoute
@@ -382,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/diary/new': typeof AppShellDiaryNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -414,6 +428,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppShellSplatRoute
   '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
+  '/diary': typeof AppShellDiaryRouteWithChildren
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
   '/finance': typeof AppShellFinanceRoute
@@ -431,6 +446,7 @@ export interface FileRoutesByTo {
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
+  '/diary/new': typeof AppShellDiaryNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -466,6 +482,7 @@ export interface FileRoutesById {
   '/_app/_shell/$': typeof AppShellSplatRoute
   '/_app/_shell/approvals': typeof AppShellApprovalsRoute
   '/_app/_shell/compliance': typeof AppShellComplianceRoute
+  '/_app/_shell/diary': typeof AppShellDiaryRouteWithChildren
   '/_app/_shell/documents': typeof AppShellDocumentsRoute
   '/_app/_shell/estates': typeof AppShellEstatesRoute
   '/_app/_shell/finance': typeof AppShellFinanceRoute
@@ -487,6 +504,7 @@ export interface FileRoutesById {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -522,6 +540,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals'
     | '/compliance'
+    | '/diary'
     | '/documents'
     | '/estates'
     | '/finance'
@@ -542,6 +561,7 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/diary/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/settings/approval-rules'
@@ -574,6 +594,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals'
     | '/compliance'
+    | '/diary'
     | '/documents'
     | '/estates'
     | '/finance'
@@ -591,6 +612,7 @@ export interface FileRouteTypes {
     | '/console/organizations'
     | '/console/plans'
     | '/console/releases'
+    | '/diary/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/settings/approval-rules'
@@ -625,6 +647,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/$'
     | '/_app/_shell/approvals'
     | '/_app/_shell/compliance'
+    | '/_app/_shell/diary'
     | '/_app/_shell/documents'
     | '/_app/_shell/estates'
     | '/_app/_shell/finance'
@@ -646,6 +669,7 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/_app/_shell/diary/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
     | '/_app/_shell/settings/approval-rules'
@@ -811,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellComplianceRouteImport
       parentRoute: typeof AppShellRoute
     }
+    '/_app/_shell/diary': {
+      id: '/_app/_shell/diary'
+      path: '/diary'
+      fullPath: '/diary'
+      preLoaderRoute: typeof AppShellDiaryRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/documents': {
       id: '/_app/_shell/documents'
       path: '/documents'
@@ -951,6 +982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleReleasesKeyRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/_app/_shell/diary/new': {
+      id: '/_app/_shell/diary/new'
+      path: '/new'
+      fullPath: '/diary/new'
+      preLoaderRoute: typeof AppShellDiaryNewRouteImport
+      parentRoute: typeof AppShellDiaryRoute
+    }
     '/_app/_shell/land/': {
       id: '/_app/_shell/land/'
       path: '/'
@@ -1052,6 +1090,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppShellDiaryRouteChildren {
+  AppShellDiaryNewRoute: typeof AppShellDiaryNewRoute
+}
+
+const AppShellDiaryRouteChildren: AppShellDiaryRouteChildren = {
+  AppShellDiaryNewRoute: AppShellDiaryNewRoute,
+}
+
+const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
+  AppShellDiaryRouteChildren,
+)
+
 interface AppShellLandRouteChildren {
   AppShellLandParcelIdRoute: typeof AppShellLandParcelIdRoute
   AppShellLandIndexRoute: typeof AppShellLandIndexRoute
@@ -1123,6 +1173,7 @@ interface AppShellRouteChildren {
   AppShellSplatRoute: typeof AppShellSplatRoute
   AppShellApprovalsRoute: typeof AppShellApprovalsRoute
   AppShellComplianceRoute: typeof AppShellComplianceRoute
+  AppShellDiaryRoute: typeof AppShellDiaryRouteWithChildren
   AppShellDocumentsRoute: typeof AppShellDocumentsRoute
   AppShellEstatesRoute: typeof AppShellEstatesRoute
   AppShellFinanceRoute: typeof AppShellFinanceRoute
@@ -1140,6 +1191,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSplatRoute: AppShellSplatRoute,
   AppShellApprovalsRoute: AppShellApprovalsRoute,
   AppShellComplianceRoute: AppShellComplianceRoute,
+  AppShellDiaryRoute: AppShellDiaryRouteWithChildren,
   AppShellDocumentsRoute: AppShellDocumentsRoute,
   AppShellEstatesRoute: AppShellEstatesRoute,
   AppShellFinanceRoute: AppShellFinanceRoute,

@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.sw.config.ts --logLevel warn && node scripts/sw-precache.mjs",
     "bundle:check": "vite build --sourcemap hidden --outDir node_modules/.bundle-check --emptyOutDir --logLevel warn && node scripts/bundle-check.mjs node_modules/.bundle-check",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/sw/tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test"
   },
@@ -27,6 +27,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "idb": "8.0.4",
     "input-otp": "^1.5.0",
     "leaflet": "1.9.4",
     "lucide-react": "^1.79.0",
@@ -52,6 +53,7 @@
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "6.2.7",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.8",
