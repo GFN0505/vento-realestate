@@ -79,7 +79,7 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 
 /**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
- * 0026 boundaries and coordinate systems), named in CONSTRAINT.
+ * 0026 boundaries and coordinate systems, 0028 projects), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -111,6 +111,16 @@ export type GuardName =
   | 'coordinate_system_defaults_fixed'
   | 'coordinate_system_defaults_code_exists'
   | 'coordinate_system_defaults_no_backdating'
+  | 'projects_never_deleted'
+  | 'project_children_writable'
+  | 'project_children_fixed'
+  | 'project_parcels_parcel_active'
+  | 'project_phases_remove_unstarted'
+  | 'project_areas_never_deleted'
+  | 'project_milestones_done_kept'
+  | 'milestone_evidence_append_only'
+  | 'milestone_evidence_purpose'
+  | 'projects_no_truncate'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

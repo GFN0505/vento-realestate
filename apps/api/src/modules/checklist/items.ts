@@ -20,10 +20,18 @@ export type ChecklistFacts = {
   firstOtherName: string | null
   /** Distinct emails ever invited to this organization. */
   invitedPeople: number
+  /** Any project exists (organization-wide, archived included: it was set up). */
+  hasProject: boolean
+  /** The first project within the viewer's companies, if any: never a name they can't see. */
+  firstProjectName: string | null
 }
 
 /** Who is looking, for items only some viewers can act on. */
-export type ChecklistViewer = { allEntities: boolean }
+export type ChecklistViewer = {
+  allEntities: boolean
+  /** An owner or admin whose role can create projects (Projects slice 1). */
+  setsUpProjects: boolean
+}
 
 export type ChecklistEntry = {
   key: ChecklistItemKey
@@ -80,6 +88,13 @@ export const CHECKLIST_ITEMS: readonly ChecklistEntry[] = [
       if (f.invitedPeople > 0) return { done: true, detail: `${people(f.invitedPeople)} invited` }
       return { done: false, detail: null }
     },
+  },
+  {
+    // "Create your first project" → New project.
+    key: 'first_project',
+    feature: 'projects',
+    visibleTo: (v) => v.setsUpProjects,
+    check: (f) => ({ done: f.hasProject, detail: f.hasProject ? f.firstProjectName : null }),
   },
 ]
 

@@ -1,16 +1,11 @@
-import {
-  hasPermission,
-  type ParcelStatus,
-  type PermissionAction,
-  type SizeUnit,
-} from '@vento/shared'
+import type { ParcelStatus, PermissionAction, SizeUnit } from '@vento/shared'
 import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm'
+import { assertModulePermission } from '@/access/assert-permission'
 import type { MemberContext, ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
-import { whoCanGrant } from '@/access/who-can-grant'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, entities, parcels } from '@/db/schema'
-import { badRequest, conflict, forbidden, notFound } from '@/lib/errors'
+import { badRequest, conflict, notFound } from '@/lib/errors'
 import { lagosIsoDate } from '@/lib/format'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 import { canSeeAcquisition } from './land-visibility'
@@ -243,27 +238,13 @@ export function assertNotFuture(date: string | null | undefined, today = lagosTo
   if (date && date > today) throw badRequest('future_date', 'Enter a date on or before today.')
 }
 
-/** A FORBIDDEN refusal inside a service, worded as the middleware's would be. */
+/** A FORBIDDEN refusal inside a service, worded as the middleware's would be (Land & title). */
 export async function assertPermission(
   ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>,
   action: PermissionAction,
   doing: string,
 ): Promise<void> {
-  if (hasPermission(ctx.member.permissions, 'land', action)) return
-  const advice = await whoCanGrant(ctx.db, {
-    organizationId: ctx.organizationId,
-    module: 'land',
-    action,
-    doing,
-    excludeUserId: ctx.user.id,
-  })
-  throw forbidden(
-    'permission',
-    advice.message,
-    advice.askName && advice.askRole
-      ? { askName: advice.askName, askRole: advice.askRole }
-      : undefined,
-  )
+  await assertModulePermission(ctx, 'land', action, doing)
 }
 
 /** The parcel as an audit target: every land event points here (one index for Activity). */

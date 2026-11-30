@@ -159,6 +159,8 @@ export const checklistItemKey = z.enum([
   'other_companies',
   'two_step',
   'invite_team',
+  /** "Create your first project": owners and admins who can create projects, with Projects. */
+  'first_project',
 ])
 export type ChecklistItemKey = z.infer<typeof checklistItemKey>
 

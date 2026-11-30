@@ -7,6 +7,7 @@ import {
   createEntity,
   createMember,
   createParcel,
+  createProject,
   createTitleDocument,
 } from '@/test/factories'
 import { addParcel, landWorld } from './land.test-world'
@@ -273,6 +274,117 @@ describe('archive and restore move the version', () => {
       ).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'stale', changedByName: 'Olumide Bankole' },
+      })
+    }))
+})
+
+describe('archiving a parcel a project is built on (Projects slice 1)', () => {
+  it('is refused while an open project is linked, naming it', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id })
+      await createProject(tx, w.org, {
+        entityId: w.lekki.id,
+        name: 'Lekki Pearl',
+        parcelIds: [parcel.id],
+      })
+      await expect(w.client.land.parcels.archive({ id: parcel.id })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'on_open_project' },
+        message:
+          'Lekki Pearl is built on this parcel. Unlink it or complete the project before archiving.',
+      })
+    }))
+
+  it('does not name a project in a company the archiver can’t see', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id })
+      await createProject(tx, w.org, {
+        entityId: w.parkview.id,
+        name: 'Parkview Residences',
+        parcelIds: [parcel.id],
+      })
+      const limited = await createMember(tx, w.org, { role: 'land_legal', entityIds: [w.lekki.id] })
+      await expect(
+        w.as(limited.user).land.parcels.archive({ id: parcel.id }),
+      ).rejects.toMatchObject({
+        message:
+          "A project in a company you can't see is built on this parcel. Ask an owner to unlink it.",
+      })
+    }))
+
+  it('names the first open project the archiver can see, passing over hidden ones', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id })
+      await createProject(tx, w.org, {
+        entityId: w.parkview.id,
+        name: 'Parkview Residences',
+        parcelIds: [parcel.id],
+      })
+      await createProject(tx, w.org, {
+        entityId: w.lekki.id,
+        name: 'Lekki Pearl',
+        parcelIds: [parcel.id],
+      })
+      const limited = await createMember(tx, w.org, { role: 'admin', entityIds: [w.lekki.id] })
+      await expect(
+        w.as(limited.user).land.parcels.archive({ id: parcel.id }),
+      ).rejects.toMatchObject({
+        message:
+          'Lekki Pearl is built on this parcel. Unlink it or complete the project before archiving.',
+      })
+    }))
+
+  it('is allowed when the only open project belongs to an archived company', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const gone = await createEntity(tx, w.org, { name: 'Old SPV Ltd' })
+      const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id })
+      await createProject(tx, w.org, { entityId: gone.id, parcelIds: [parcel.id] })
+      await archiveEntityRow(tx, gone)
+      expect((await w.client.land.parcels.archive({ id: parcel.id })).archivedAt).not.toBeNull()
+    }))
+
+  it('is allowed once the project is completed, handed over or archived', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      for (const [i, options] of [
+        { status: 'completed' as const },
+        { status: 'handed_over' as const },
+        { archived: true },
+      ].entries()) {
+        const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id, name: `Plot ${i}` })
+        await createProject(tx, w.org, {
+          entityId: w.lekki.id,
+          name: `Estate ${i}`,
+          parcelIds: [parcel.id],
+          ...options,
+        })
+        expect((await w.client.land.parcels.archive({ id: parcel.id })).archivedAt).not.toBeNull()
+      }
+    }))
+
+  it('shows the projects on the parcel, counting those in companies the viewer can’t see', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      const parcel = await createParcel(tx, w.org, { entityId: w.lekki.id })
+      const mine = await createProject(tx, w.org, {
+        entityId: w.lekki.id,
+        name: 'Lekki Pearl',
+        parcelIds: [parcel.id],
+      })
+      await createProject(tx, w.org, {
+        entityId: w.parkview.id,
+        name: 'Parkview Residences',
+        parcelIds: [parcel.id],
+      })
+      const limited = await createMember(tx, w.org, { role: 'admin', entityIds: [w.lekki.id] })
+      const detail = await w.as(limited.user).land.parcels.get({ id: parcel.id })
+      expect({ projects: detail.projects, hidden: detail.hiddenProjects }).toEqual({
+        projects: [{ id: mine.id, name: 'Lekki Pearl', status: 'planning' }],
+        hidden: 1,
       })
     }))
 })

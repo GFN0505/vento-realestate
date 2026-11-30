@@ -11,6 +11,7 @@ import { filesContract } from './files/contract'
 import { healthContract } from './health/contract'
 import { landContract } from './land/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
+import { projectsContract } from './projects/contract'
 import { checklistContract, teamContract } from './team/contract'
 
 /** The whole API surface. The server implements it and the web client calls it. */
@@ -31,5 +32,6 @@ export const contract = {
   audit: auditContract,
   files: filesContract,
   land: landContract,
+  projects: projectsContract,
 }
 export type Contract = typeof contract

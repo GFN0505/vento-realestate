@@ -62,7 +62,8 @@ export type FilePurposeDef = {
   kindMessage: string
 }
 
-export const FILE_PURPOSE_KEYS = ['title_document'] as const
+// Append only: each is a value of the `file_purpose` enum.
+export const FILE_PURPOSE_KEYS = ['title_document', 'milestone_evidence'] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
 export const FILE_PURPOSES = {
@@ -71,6 +72,16 @@ export const FILE_PURPOSES = {
     module: 'land',
     action: 'create',
     doing: 'upload title documents',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf', 'jpeg', 'png', 'heic'],
+    kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',
+  },
+  /** Photos or a certificate behind a milestone marked done (Projects; marking done is edit). */
+  milestone_evidence: {
+    feature: 'projects',
+    module: 'projects',
+    action: 'edit',
+    doing: 'add milestone evidence',
     maxBytes: 25 * MIB,
     kinds: ['pdf', 'jpeg', 'png', 'heic'],
     kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',

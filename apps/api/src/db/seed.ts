@@ -53,6 +53,7 @@ import {
   users,
 } from './schema'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedProjects } from './seed-projects'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
 // (`pnpm db:seed`), never on app start, never in production. Safe to run again: it upserts.
@@ -84,13 +85,9 @@ type Person = {
 const PEOPLE: Person[] = [
   { name: 'Olumide Bankole', email: 'olumide@ventohomes.ng', role: 'owner', activeDaysAgo: 0 },
   { name: 'Ngozi Adeyemi', email: 'ngozi@ventohomes.ng', role: 'land_legal', activeDaysAgo: 1 },
-  {
-    name: 'Kunle Ojo',
-    email: 'kunle@ventohomes.ng',
-    role: 'project_manager',
-    onlyEntity: 'RC 1789234',
-    activeDaysAgo: 3,
-  },
+  // No company limit since Projects slice 1: he runs all four golden-thread projects (owner
+  // question 11). Funmi Akande and Bayo Ogunleye are the people limited to Parkview.
+  { name: 'Kunle Ojo', email: 'kunle@ventohomes.ng', role: 'project_manager', activeDaysAgo: 3 },
   { name: 'Grace Umeh', email: 'grace@ventohomes.ng', role: 'sales', activeDaysAgo: 0 },
   { name: 'Aisha Bello', email: 'aisha@ventohomes.ng', role: 'finance', activeDaysAgo: 2 },
   { name: 'Kemi Adebayo', email: 'kemi@ventohomes.ng', role: 'hr', activeDaysAgo: 14 },
@@ -533,6 +530,7 @@ async function seed() {
   })
   await seedApprovalsAndAudit()
   const parcelCount = await seedVentoLand()
+  const projectCount = await seedVentoProjects()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -548,6 +546,7 @@ async function seed() {
     customRoles: CUSTOM_ROLES.map((r) => r.name),
     archivedCompanies: [ARCHIVED_ENTITY.name],
     parcels: parcelCount,
+    projects: projectCount,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -735,6 +734,40 @@ async function seedVentoLand(): Promise<number> {
       finance: await person('aisha@ventohomes.ng'),
       owner: await person('olumide@ventohomes.ng'),
     },
+    storage: seedStorage,
+  })
+  return seeded.length
+}
+
+/** Projects' golden thread (seed-projects.ts): four projects on the seeded parcels, as Kunle Ojo. */
+async function seedVentoProjects(): Promise<number> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const rows = await db
+    .select({ id: entities.id, name: entities.name, rcNumber: entities.rcNumber })
+    .from(entities)
+    .where(eq(entities.organizationId, org.id))
+  const company = (rc: string) => {
+    const found = rows.find((r) => r.rcNumber === rc)
+    if (!found) throw new Error(`Company ${rc} is missing`)
+    return { id: found.id, name: found.name }
+  }
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'kunle@ventohomes.ng'))
+  if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
+  const seeded = await seedProjects(db, {
+    organizationId: org.id,
+    companies: {
+      victoria: company('RC 1652310'),
+      parkview: company('RC 1789234'),
+      lekki: company('RC 1904417'),
+    },
+    manager: kunle,
     storage: seedStorage,
   })
   return seeded.length

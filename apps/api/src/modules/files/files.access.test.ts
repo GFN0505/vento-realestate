@@ -33,6 +33,11 @@ const START = {
 } as const
 
 async function setup(tx: DbOrTx) {
+  // The sweep is organization-wide, and concurrency tests in other files commit attached files
+  // (land, projects). Settle theirs inside this rolled-back transaction, so a sweep here counts
+  // only this test's rows.
+  await tx.execute(sql`update files set incoming_deleted_at = now()
+    where attached_at is not null and incoming_deleted_at is null`)
   const org = await createOrganization(tx)
   const storage = createMemoryStorage()
   const ngozi = await createMember(tx, org, { role: 'land_legal', name: 'Ngozi Adeyemi' })
@@ -45,7 +50,11 @@ async function openUpload(
   storage: ReturnType<typeof createMemoryStorage>,
   org: Pick<TestOrg, 'id'>,
   user: Pick<TestUser, 'id'>,
-  options: { sizeBytes?: number; status?: 'uploading' | 'rejected' } = {},
+  options: {
+    sizeBytes?: number
+    status?: 'uploading' | 'rejected'
+    purpose?: 'title_document' | 'milestone_evidence'
+  } = {},
 ) {
   const [idRow] = (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
   const id = idRow?.id ?? ''
@@ -54,7 +63,7 @@ async function openUpload(
   await tx.insert(files).values({
     id,
     organizationId: org.id,
-    purpose: 'title_document',
+    purpose: options.purpose ?? 'title_document',
     status: options.status ?? 'uploading',
     objectKey: key,
     uploadId,
@@ -112,9 +121,28 @@ describe('files procedures: feature, then permission', () => {
       expect(await rowOf(tx, fileId)).toBeDefined()
     }))
 
+  it('answers milestone evidence by Projects: NOT_FOUND while unavailable, FORBIDDEN without Edit', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, purpose: 'milestone_evidence' } as const
+      const mine = await openUpload(tx, w.storage, w.org, sales.user, {
+        purpose: 'milestone_evidence',
+      })
+      // Sales can view Projects, not edit: marking a milestone done is edit.
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      const forbidden = { code: 'FORBIDDEN', data: { reason: 'permission' } }
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject(forbidden)
+      await expect(asSales.files.abortUpload({ fileId: mine.id })).rejects.toMatchObject(forbidden)
+      await setStage(tx, 'projects', 'off')
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
   it('keeps the same order in the service for every purpose in the registry', () => {
     // A new purpose needs its own cases above; this fails to remind whoever adds one.
-    expect(Object.keys(FILE_PURPOSES)).toEqual(['title_document'])
+    expect(Object.keys(FILE_PURPOSES)).toEqual(['title_document', 'milestone_evidence'])
   })
 })
 

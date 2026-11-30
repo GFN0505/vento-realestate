@@ -49,6 +49,21 @@ export const badRequestReason = z.enum([
   'outside_nigeria',
   /** A boundary over 10 km² or 10 km across: far bigger than a parcel (and no map sweeps). */
   'boundary_too_large',
+  // Projects & site (slice 1).
+  /** A phase or milestone date outside the project's planned start and handover. */
+  'date_outside_project',
+  /** One planned date without the other ("Enter both dates, or neither for now"). */
+  'dates_incomplete',
+  /** A phase % that isn't a step of 5. */
+  'percent_step',
+  /** Actual dates out of order, or an end before the phase reached 100%. */
+  'actual_dates',
+  /** A project already on 20 parcels. */
+  'too_many_parcels',
+  /** A project already with 200 milestones. */
+  'too_many_milestones',
+  /** A project manager who isn't active, can't edit projects, or can't see the company. */
+  'manager_unavailable',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -151,7 +166,7 @@ export const conflictReason = z.enum([
   'too_many_rows',
   /** Someone saved the record since it was loaded; `changedByName` says who (land). */
   'stale',
-  /** The parcel is archived: read-only until restored. */
+  /** The parcel is archived: read-only until restored (and no project reopens onto it). */
   'parcel_archived',
   /** Edit stages: a stage that has started or has documents stays. */
   'stage_started',
@@ -181,6 +196,29 @@ export const conflictReason = z.enum([
    * FHC/L/CS/1182/2026 blocks new sales on Plot 22, Folu Ayo." Raised for Projects and Sales.
    */
   'sales_blocked',
+  // Projects & site (slice 1).
+  /** Another non-archived project has this name (any case). */
+  'name_taken',
+  /** The project is archived: read-only until restored. */
+  'project_archived',
+  /** A status move that isn't one step (or planning → construction). */
+  'status_not_next',
+  /** Leaving planning without both planned dates. */
+  'status_needs_dates',
+  /** New project dates would leave a phase or milestone outside them. */
+  'phases_outside_dates',
+  /** Removing a phase that has started or has milestones. */
+  'phase_in_use',
+  /** Planned dates are the baseline: they change only in planning ("Move the forecast date instead."). */
+  'baseline_locked',
+  /** Removing (or marking again) a milestone that is done. */
+  'milestone_done',
+  /** Removing a milestone that holds evidence (append-only, so it stays in the history). */
+  'milestone_has_evidence',
+  /** Reopening a milestone that isn't done. */
+  'not_done',
+  /** Archiving a parcel an open project is built on. */
+  'on_open_project',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -43,6 +43,7 @@
  *   tsx src/test/e2e-fixtures.ts age-passkeys <email>  makes that person's passkeys 20 minutes old (added before the aged proof, so they may open the console)
  *   tsx src/test/e2e-fixtures.ts flag-stage <flag> <off|internal|pilot|on>  sets a global release stage (releases.spec.ts only, to restore its own keys)
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
+ *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
@@ -1441,6 +1442,49 @@ async function createLandFixture(option?: string) {
   }
 }
 
+/**
+ * The land fixture's organization, people and parcels, plus Kunle Ojo and the four golden-thread
+ * projects (seed-projects.ts). Each run is a new organization, so "reset" is a fresh fixture.
+ */
+async function createProjectsFixture() {
+  const land = await createLandFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedProjects } = await import('@/db/seed-projects')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { createMember: addMember } = await import('./factories')
+  const { projects } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const kunle = await passwordUser(db, 'Kunle Ojo', 'e2e.projects.pm')
+  const org = {
+    id: land.organizationId,
+    name: land.organizationName,
+    roleIds: await syncSystemRoles(db, land.organizationId),
+  }
+  // createMember reads only the id and the role ids of the organization it's given.
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'project_manager',
+    user: kunle,
+  })
+  const totpSecret = await turnOnTwoStep(kunle.email)
+  await seedProjects(db, {
+    organizationId: land.organizationId,
+    companies: land.entities,
+    manager: kunle,
+    storage: createStorage(env),
+  })
+  const rows = await db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.organizationId, land.organizationId))
+  return {
+    ...land,
+    members: { ...land.members, pm: { email: kunle.email, name: kunle.name, totpSecret } },
+    projects: Object.fromEntries(rows.map((p) => [p.name, p.id])),
+  }
+}
+
 async function main() {
   const { assertLocalOnly } = await import('@/lib/local-only')
   const { env } = await import('@/env')
@@ -1490,6 +1534,7 @@ async function main() {
     'flag-stage': () => flagStage(arg, arg2),
     'platform-activity': () => platformActivity(arg),
     land: () => createLandFixture(arg),
+    projects: createProjectsFixture,
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

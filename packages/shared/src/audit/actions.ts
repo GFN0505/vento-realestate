@@ -96,6 +96,31 @@ export const AUDIT_ACTIONS = [
   'land.boundary.set',
   /** Before only. */
   'land.boundary.removed',
+  // Projects & site (slice 1). Every event targets the project (one index for Activity);
+  // metadata carries entityId, and phase, phaseId, milestoneId and milestoneName where they apply.
+  'projects.project.created',
+  /** Before and after per field; areas as names; a company move as metadata fromEntityId. */
+  'projects.project.updated',
+  /** `metadata.status`, `metadata.fromStatus`, `metadata.back`. */
+  'projects.project.status_changed',
+  'projects.project.archived',
+  'projects.project.restored',
+  /** `metadata.parcelId`, `metadata.parcelReference`; the parcel is named when read. */
+  'projects.project.parcel_linked',
+  'projects.project.parcel_unlinked',
+  /** `metadata.added`, `metadata.removed`: phase labels; before and after the phase list. */
+  'projects.phases.changed',
+  /** One per phase changed: before and after `{ percent, actualStartOn, actualEndOn }`; `metadata.saveId`, `planVersion`, `undo`. */
+  'projects.progress.updated',
+  'projects.milestone.created',
+  'projects.milestone.updated',
+  'projects.milestone.removed',
+  /** `metadata.evidenceCount`, `saveId`, `planVersion`. */
+  'projects.milestone.done',
+  /** Undo (`metadata.undo`) or Reopen (`metadata.reason`). */
+  'projects.milestone.undone',
+  /** A signed link to milestone evidence (decision 0025): audit log only, never Activity. */
+  'projects.file.link_issued',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

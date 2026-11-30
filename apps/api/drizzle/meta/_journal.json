@@ -197,6 +197,20 @@
       "when": 1796001309242,
       "tag": "0027_coordinate_systems_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796031155777,
+      "tag": "0028_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796031161032,
+      "tag": "0029_projects_guards",
+      "breakpoints": true
     }
   ]
 }
