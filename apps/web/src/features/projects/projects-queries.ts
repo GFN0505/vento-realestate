@@ -74,9 +74,13 @@ export function parcelCandidatesQuery(projectId: string | undefined, q: string) 
   })
 }
 
-export function managerOptionsQuery(entityId: string) {
+/**
+ * Pass `projectId` when editing: members limited to projects are offered only for their own
+ * (decision 0030).
+ */
+export function managerOptionsQuery(entityId: string, projectId?: string) {
   return orpc.projects.managerOptions.queryOptions({
-    input: { entityId, pageSize: 100 },
+    input: { entityId, projectId, pageSize: 100 },
     staleTime: STALE_MS,
   })
 }

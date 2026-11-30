@@ -4,9 +4,10 @@ import {
   SYSTEM_ROLE_KEYS,
   type SystemRoleKey,
 } from '@vento/shared'
+import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { milestoneEvidence } from '@/db/schema'
+import { memberProjectLimits, milestoneEvidence, projects } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { uniqueEmail, withRollback } from './db'
 import {
@@ -39,8 +40,11 @@ type Case = {
   call: (c: Client) => Promise<unknown>
 }
 
-/** Who calls: a built-in role, an admin limited to Parkview, or a Settings: View-only role. */
-type Actor = SystemRoleKey | 'parkview_admin' | 'settings_view_only'
+/**
+ * Who calls: a built-in role, an admin limited to Parkview, an admin limited to one Parkview
+ * project (decision 0030), or a Settings: View-only role.
+ */
+type Actor = SystemRoleKey | 'parkview_admin' | 'project_admin' | 'settings_view_only'
 
 /** Builds an organization with something to act on for every Settings procedure. */
 async function world(tx: DbOrTx, who: Actor) {
@@ -58,9 +62,14 @@ async function world(tx: DbOrTx, who: Actor) {
       ? { user: org.owner }
       : who === 'parkview_admin'
         ? await createMember(tx, org, { role: 'admin', entityIds: [parkview.id] })
-        : who === 'settings_view_only'
-          ? await createMember(tx, org, { role: 'viewer', roleId: auditor.id })
-          : await createMember(tx, org, { role: who })
+        : who === 'project_admin'
+          ? await createMember(tx, org, {
+              role: 'admin',
+              projectIds: [(await createProject(tx, org, { entityId: parkview.id })).id],
+            })
+          : who === 'settings_view_only'
+            ? await createMember(tx, org, { role: 'viewer', roleId: auditor.id })
+            : await createMember(tx, org, { role: who })
   const [a, b, c] = [
     await createMember(tx, org, { role: 'sales' }),
     await createMember(tx, org, { role: 'sales' }),
@@ -243,17 +252,20 @@ describe('permissions matrix: the default role table is the expected result', ()
     }),
   )
 
-  it('refuses an admin limited to Parkview exactly the organization-wide changes', () =>
-    withRollback(async (tx) => {
-      const { client, cases } = await world(tx, 'parkview_admin')
-      for (const c of cases) {
-        const reason = await reasonOf(() => c.call(client))
-        expect({
-          procedure: c.name,
-          allEntitiesRefused: reason === 'all_entities_required',
-        }).toEqual({ procedure: c.name, allEntitiesRefused: Boolean(c.allEntities) })
-      }
-    }))
+  it.each(['parkview_admin', 'project_admin'] as const)(
+    'refuses %s exactly the organization-wide changes',
+    (who) =>
+      withRollback(async (tx) => {
+        const { client, cases } = await world(tx, who)
+        for (const c of cases) {
+          const reason = await reasonOf(() => c.call(client))
+          expect({
+            procedure: c.name,
+            allEntitiesRefused: reason === 'all_entities_required',
+          }).toEqual({ procedure: c.name, allEntitiesRefused: Boolean(c.allEntities) })
+        }
+      }),
+  )
 
   it('lets a Settings: View-only role read everything and change nothing', () =>
     withRollback(async (tx) => {
@@ -494,16 +506,26 @@ async function landWorld(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: st
   return { client, cases }
 }
 
-async function landActor(tx: DbOrTx, role: SystemRoleKey | 'parkview_land_legal') {
+async function landActor(
+  tx: DbOrTx,
+  role: SystemRoleKey | 'parkview_land_legal' | 'project_land_legal',
+) {
   const org = await createOrganization(tx)
   const parkview = await createEntity(tx, org)
   const lekki = await createEntity(tx, org, { name: 'Lekki Pearl Estates Ltd' })
+  // Limited to one Parkview project (decision 0030): in Land that reads as Parkview only.
+  const projectIds = async () => [
+    (await createProject(tx, org, { entityId: parkview.id, name: 'Parkview Phase 1' })).id,
+  ]
   const actor =
     role === 'owner'
       ? org.owner
       : role === 'parkview_land_legal'
         ? (await createMember(tx, org, { role: 'land_legal', entityIds: [parkview.id] })).user
-        : (await createMember(tx, org, { role })).user
+        : role === 'project_land_legal'
+          ? (await createMember(tx, org, { role: 'land_legal', projectIds: await projectIds() }))
+              .user
+          : (await createMember(tx, org, { role })).user
   // Clearing needs a rule and someone besides the maker to approve it (decision 0026).
   await createMember(tx, org, { role: 'admin', name: 'Second admin' })
   await createApprovalRule(tx, org, {
@@ -529,40 +551,43 @@ describe('permissions matrix: Land & title', () => {
     }),
   )
 
-  it('lets Land & legal limited to Parkview do everything there and nothing on Lekki’s parcels', () =>
-    withRollback(async (tx) => {
-      const { org, parkview, lekki, actor } = await landActor(tx, 'parkview_land_legal')
-      const own = await landWorld(tx, org, actor, parkview.id)
-      for (const c of own.cases) {
-        expect({ procedure: c.name, result: await outcome(() => c.call(own.client)) }).toEqual({
-          procedure: c.name,
-          result: 'allowed',
+  it.each(['parkview_land_legal', 'project_land_legal'] as const)(
+    'lets %s do everything on Parkview’s parcels and nothing on Lekki’s',
+    (who) =>
+      withRollback(async (tx) => {
+        const { org, parkview, lekki, actor } = await landActor(tx, who)
+        const own = await landWorld(tx, org, actor, parkview.id)
+        for (const c of own.cases) {
+          expect({ procedure: c.name, result: await outcome(() => c.call(own.client)) }).toEqual({
+            procedure: c.name,
+            result: 'allowed',
+          })
+        }
+        const other = await landWorld(tx, org, actor, lekki.id)
+        const listing = new Set([
+          'land.parcels.list',
+          'land.parcels.nameTaken',
+          'land.home',
+          'land.blockers',
+          'land.mapSetup',
+          'land.parcels.map',
+        ])
+        for (const c of other.cases.filter((x) => !listing.has(x.name))) {
+          await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+        expect(await other.client.land.parcels.list({ entityId: lekki.id })).toMatchObject({
+          total: 0,
         })
-      }
-      const other = await landWorld(tx, org, actor, lekki.id)
-      const listing = new Set([
-        'land.parcels.list',
-        'land.parcels.nameTaken',
-        'land.home',
-        'land.blockers',
-        'land.mapSetup',
-        'land.parcels.map',
-      ])
-      for (const c of other.cases.filter((x) => !listing.has(x.name))) {
-        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      }
-      expect(await other.client.land.parcels.list({ entityId: lekki.id })).toMatchObject({
-        total: 0,
-      })
-      // Their own Parkview blocks only: Lekki's claimed plot is never listed.
-      expect((await other.client.land.blockers({})).items.map((b) => b.parcelName)).toEqual([
-        'Claimed plot',
-      ])
-      expect(await other.client.land.blockers({ entityId: lekki.id })).toEqual({
-        items: [],
-        total: 0,
-      })
-    }))
+        // Their own Parkview blocks only: Lekki's claimed plot is never listed.
+        expect((await other.client.land.blockers({})).items.map((b) => b.parcelName)).toEqual([
+          'Claimed plot',
+        ])
+        expect(await other.client.land.blockers({ entityId: lekki.id })).toEqual({
+          items: [],
+          total: 0,
+        })
+      }),
+  )
 })
 
 /**
@@ -570,16 +595,25 @@ describe('permissions matrix: Land & title', () => {
  * every Projects procedure takes. Linking also needs Land & title view, which every role with
  * Projects edit has.
  */
-async function projectsMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: string) {
+async function projectsMatrix(
+  tx: DbOrTx,
+  org: TestOrg,
+  actor: TestUser,
+  entityId: string,
+  prefix = 'Estate',
+) {
   const { client } = clientAs(tx, actor)
   let n = 0
-  const project = (options: Parameters<typeof createProject>[2] = {}) => {
+  const projectIds: string[] = []
+  const project = async (options: Parameters<typeof createProject>[2] = {}) => {
     n += 1
-    return createProject(tx, org, {
+    const made = await createProject(tx, org, {
       entityId,
-      name: `Estate ${entityId.slice(-6)} ${n}`,
+      name: `${prefix} ${entityId.slice(-6)} ${n}`,
       ...options,
     })
+    projectIds.push(made.id)
+    return made
   }
   const viewed = await project({ status: 'in_construction' })
   const done = await createMilestone(tx, org, viewed, {
@@ -760,7 +794,7 @@ async function projectsMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, entityI
       call: (x) => x.projects.restore({ id: restoring.id }),
     },
   ]
-  return { client, cases }
+  return { client, cases, projectIds }
 }
 
 async function projectsActor(tx: DbOrTx, role: SystemRoleKey | 'funmi') {
@@ -818,5 +852,65 @@ describe('permissions matrix: Projects', () => {
         await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
       expect((await other.client.projects.list({ entityId: victoria.id })).total).toBe(0)
+    }))
+})
+
+/**
+ * Limits Halima to these projects, archived ones included: a limit keeps a project archived
+ * after it was given (0031 refuses only giving an archived one), so the archived one is
+ * restored for the insert and archived again.
+ */
+async function limitTo(tx: DbOrTx, org: TestOrg, memberId: string, projectIds: string[]) {
+  const archived = await tx
+    .select({ id: projects.id, archivedAt: projects.archivedAt })
+    .from(projects)
+    .where(and(inArray(projects.id, projectIds), isNotNull(projects.archivedAt)))
+  for (const p of archived) {
+    await tx
+      .update(projects)
+      .set({ archivedAt: null, archivedByUserId: null })
+      .where(eq(projects.id, p.id))
+  }
+  await tx
+    .insert(memberProjectLimits)
+    .values(projectIds.map((projectId) => ({ organizationId: org.id, memberId, projectId })))
+  for (const p of archived) {
+    await tx
+      .update(projects)
+      .set({ archivedAt: p.archivedAt, archivedByUserId: org.owner.id })
+      .where(eq(projects.id, p.id))
+  }
+}
+
+describe('permissions matrix: Projects, for a member limited to projects (decision 0030)', () => {
+  it('lets Halima do everything on her projects except add one, and nothing on the rest of her company', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
+      const own = await projectsMatrix(tx, org, halima.user, victoria.id, 'Hers')
+      await limitTo(tx, org, halima.member.id, own.projectIds)
+      for (const c of own.cases) {
+        const expected = c.name === 'projects.create' ? 'project_limit_create' : 'allowed'
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(own.client)) }).toEqual({
+          procedure: c.name,
+          result: expected,
+        })
+      }
+      const other = await projectsMatrix(tx, org, halima.user, victoria.id, 'Not hers')
+      // Lists answer with her projects only; the manager picker for a new project is the company's.
+      const listing = new Set([
+        'projects.list',
+        'projects.options',
+        'projects.nameTaken',
+        'projects.home',
+        'projects.managerOptions',
+        'projects.create',
+      ])
+      for (const c of other.cases.filter((x) => !listing.has(x.name))) {
+        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const listed = await other.client.projects.list({ entityId: victoria.id, pageSize: 100 })
+      expect(listed.items.every((p) => own.projectIds.includes(p.id))).toBe(true)
     }))
 })

@@ -12,7 +12,7 @@ import type { ListRow } from './team-table'
 type Props = { rows: readonly ListRow[]; onOpen: (row: ListRow) => void }
 
 /**
- * Phones (below 768px): one card per person (avatar, name, role · entity access, then the
+ * Phones (below 768px): one card per person (avatar, name, role · access, then the
  * two-step or invitation badge). A tap opens the sheet full height; actions live there.
  */
 export function TeamCards({ rows, onOpen }: Props) {

@@ -1,3 +1,4 @@
+export * from './access/access-words'
 export * from './access/default-roles'
 export * from './access/permissions'
 export * from './access/role-rules'

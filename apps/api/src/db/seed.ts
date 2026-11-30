@@ -40,6 +40,7 @@ import {
   entities,
   invitations,
   memberEntityLimits,
+  memberProjectLimits,
   members,
   organizationOverrides,
   organizationPlans,
@@ -47,6 +48,7 @@ import {
   passkeys,
   passwordHistories,
   platformAdmins,
+  projects,
   rolePermissions,
   roles,
   staffInvitations,
@@ -78,6 +80,11 @@ type Person = {
   /** A custom role by name; `role` is then unused for access. */
   customRole?: string
   onlyEntity?: string
+  /**
+   * A project limit by project name (decision 0030), set once the projects are seeded: a
+   * company limit can't name a project that doesn't exist yet.
+   */
+  onlyProject?: string
   /** Team page "Last active": days ago, or null for never since joining. */
   activeDaysAgo?: number | null
 }
@@ -104,6 +111,15 @@ const PEOPLE: Person[] = [
     role: 'admin',
     onlyEntity: 'RC 1789234',
     activeDaysAgo: 1,
+  },
+  // The site engineer of the golden thread: a project manager limited to one project, so she
+  // sees Victoria Gardens Phase 2 only in Projects and Victoria Gardens Dev. Ltd elsewhere.
+  {
+    name: 'Halima Yusuf',
+    email: 'halima@ventohomes.ng',
+    role: 'project_manager',
+    onlyProject: 'Victoria Gardens Phase 2',
+    activeDaysAgo: 0,
   },
   // Holds the custom "Site engineer" role (J-ONB-08). Not "Emeka": Emeka Nwosu is the removed member.
   {
@@ -531,6 +547,7 @@ async function seed() {
   await seedApprovalsAndAudit()
   const parcelCount = await seedVentoLand()
   const projectCount = await seedVentoProjects()
+  await seedProjectLimits()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -771,6 +788,49 @@ async function seedVentoProjects(): Promise<number> {
     storage: seedStorage,
   })
   return seeded.length
+}
+
+/**
+ * People limited to projects (Halima Yusuf), after the projects exist. Delete-and-insert like
+ * the members service, so a rerun leaves exactly the seeded limit.
+ */
+async function seedProjectLimits(): Promise<void> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  await db.transaction(async (tx) => {
+    for (const person of PEOPLE) {
+      if (!person.onlyProject) continue
+      const [member] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(
+          and(
+            eq(members.organizationId, org.id),
+            eq(users.email, person.email),
+            eq(members.status, 'active'),
+          ),
+        )
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.organizationId, org.id),
+            eq(projects.name, person.onlyProject),
+            isNull(projects.archivedAt),
+          ),
+        )
+      if (!member || !project) throw new Error(`Project limit for ${person.email} can't be set`)
+      await tx.delete(memberProjectLimits).where(eq(memberProjectLimits.memberId, member.id))
+      await tx
+        .insert(memberProjectLimits)
+        .values({ organizationId: org.id, memberId: member.id, projectId: project.id })
+    }
+  })
 }
 
 async function seedApprovalsAndAudit(): Promise<void> {

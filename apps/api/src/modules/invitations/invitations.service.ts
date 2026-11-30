@@ -11,7 +11,7 @@ import {
   type TeamInvitationRow,
 } from '@vento/shared'
 import { hashPassword } from 'better-auth/crypto'
-import { and, asc, eq, gt, inArray, lte, ne } from 'drizzle-orm'
+import { and, eq, gt, inArray, lte, ne } from 'drizzle-orm'
 import type { z } from 'zod'
 import {
   type AuthSession,
@@ -21,7 +21,9 @@ import {
   type ServiceContext,
   setActiveOrganization,
 } from '@/access/context'
-import { assertGrantableEntities } from '@/access/grants'
+import { limitDetailsOf } from '@/access/effective-limits'
+import { assertGrantableAccess, type GrantedAccess, type ProjectsOptional } from '@/access/grants'
+import { copyInvitationLimits, insertInvitationLimits } from '@/access/limit-writes'
 import {
   GRANT_CEILING_MESSAGE,
   invitationRefusal,
@@ -40,17 +42,7 @@ import { checkPasswordPolicy } from '@/auth/password-policy'
 import { INVITATION_RESEND_INTERVAL_MS, INVITATION_TTL_MS } from '@/auth/policy'
 import { rememberPasswordHash } from '@/auth/security-store'
 import type { DbOrTx } from '@/db/client'
-import {
-  accounts,
-  entities,
-  invitationEntityLimits,
-  invitations,
-  memberEntityLimits,
-  members,
-  organizations,
-  roles,
-  users,
-} from '@/db/schema'
+import { accounts, invitations, members, organizations, roles, users } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { invitationEmail } from '@/email/templates/invitation'
 import { conflict, forbidden, isUniqueViolation, notFound, tooManyRequests } from '@/lib/errors'
@@ -73,34 +65,13 @@ export function effectiveStatus(
   return row.status === 'pending' && row.expiresAt <= now ? 'expired' : row.status
 }
 
-async function limitsByInvitation(db: DbOrTx, organizationId: string, ids: string[]) {
-  if (!ids.length) return new Map<string, { id: string; name: string }[]>()
-  const rows = await db
-    .select({
-      invitationId: invitationEntityLimits.invitationId,
-      id: entities.id,
-      name: entities.name,
-    })
-    .from(invitationEntityLimits)
-    .innerJoin(entities, eq(entities.id, invitationEntityLimits.entityId))
-    .where(
-      and(
-        eq(invitationEntityLimits.organizationId, organizationId),
-        inArray(invitationEntityLimits.invitationId, ids),
-      ),
-    )
-    .orderBy(asc(entities.name))
-  const map = new Map<string, { id: string; name: string }[]>()
-  for (const r of rows)
-    map.set(r.invitationId, [...(map.get(r.invitationId) ?? []), { id: r.id, name: r.name }])
-  return map
-}
-
 type InvitationDetails = {
   organizationName: string
   inviterName: string
   roleName: string
+  /** 'all' too when limited to projects: `projects` then says which. */
   entities: string[] | 'all'
+  projects: string[] | null
   canApprove: string[]
   twoStepRequired: boolean
 }
@@ -118,12 +89,13 @@ async function details(db: DbOrTx, row: InvitationRow): Promise<InvitationDetail
     .from(users)
     .where(eq(users.id, row.invitedByUserId))
   const [role] = await loadRoles(db, row.organizationId, [row.roleId])
-  const limits = (await limitsByInvitation(db, row.organizationId, [row.id])).get(row.id)
+  const limits = await limitDetailsOf(db, row.organizationId, 'invitation', row.id)
   return {
     organizationName: org?.name ?? '',
     inviterName: inviter?.name ?? '',
     roleName: role?.name ?? '',
-    entities: limits ? limits.map((e) => e.name) : 'all',
+    entities: limits.entities.length ? limits.entities.map((e) => e.name) : 'all',
+    projects: limits.projects.length ? limits.projects.map((p) => p.name) : null,
     canApprove: (role?.canApprove ?? []).map((m) => MODULE_LABELS[m]),
     twoStepRequired: Boolean(role?.requiresTwoStep || org?.twoStepForEveryone),
   }
@@ -207,11 +179,11 @@ async function assertNotStaffEmail(db: DbOrTx, row: InvitationRow): Promise<void
 
 type Inserted = { row: InvitationRow; message: EmailMessage }
 
-/** One invitation, its companies and its audit event. The caller has checked everything. */
+/** One invitation, its access and its audit event. The caller has checked everything. */
 async function insertInvitation(
   tx: DbOrTx,
   ctx: ServiceContext,
-  input: { email: string; roleId: string; limitEntities: { id: string }[]; now: Date },
+  input: { email: string; roleId: string; access: GrantedAccess; now: Date },
   meta: ExecuteMeta,
 ): Promise<Inserted> {
   const { token, tokenHash } = newInvitationToken()
@@ -235,15 +207,7 @@ async function insertInvitation(
     ),
   )
   if (!row) throw new Error('Invitation insert returned nothing')
-  if (input.limitEntities.length) {
-    await tx.insert(invitationEntityLimits).values(
-      input.limitEntities.map((e) => ({
-        organizationId: ctx.organizationId,
-        invitationId: row.id,
-        entityId: e.id,
-      })),
-    )
-  }
+  await insertInvitationLimits(tx, ctx.organizationId, row.id, input.access)
   const d = await details(tx, row)
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
@@ -253,7 +217,7 @@ async function insertInvitation(
     after: {
       email: row.email,
       role: d.roleName,
-      entities: d.entities,
+      ...(d.projects ? { projects: d.projects } : { entities: d.entities }),
       expiresAt: row.expiresAt.toISOString(),
     },
     ...(meta.approvalRequestId !== null || meta.noApprover
@@ -270,7 +234,7 @@ async function insertInvitation(
  */
 export async function createInvitations(
   ctx: ServiceContext,
-  input: z.output<typeof createInvitationsInput>,
+  input: ProjectsOptional<z.output<typeof createInvitationsInput>>,
 ): Promise<{
   sent: number
   notice: string
@@ -313,7 +277,7 @@ export async function createInvitations(
     if (roleRows.some((r) => widerThan(viewerOf(inviter), r.permissions))) {
       throw forbidden('wider_permissions', GRANT_CEILING_MESSAGE)
     }
-    const limitEntities = await assertGrantableEntities(tx, inviter, input.entityIds)
+    const access = await assertGrantableAccess(tx, inviter, input)
 
     const alreadyMembers = await tx
       .select({ email: users.email })
@@ -364,7 +328,7 @@ export async function createInvitations(
         const { row, message } = await insertInvitation(
           tx,
           inviter,
-          { ...item, limitEntities, now },
+          { ...item, access, now },
           RAN_AT_ONCE,
         )
         messages.push(message)
@@ -372,7 +336,12 @@ export async function createInvitations(
         continue
       }
       const out = await requestOrRun(tx, inviter, ownerInvitationPlugin, {
-        payload: { email: item.email, roleId: item.roleId, entityIds: input.entityIds },
+        payload: {
+          email: item.email,
+          roleId: item.roleId,
+          entityIds: input.entityIds,
+          projectIds: input.projectIds ?? null,
+        },
         reason: input.reason,
       })
       if (out.ran) {
@@ -420,6 +389,7 @@ export type OwnerInvitationPayload = {
   email: string
   roleId: string
   entityIds: string[] | null
+  projectIds: string[] | null
   /** Set when resending: the invitation to revive instead of creating a new one. */
   resendOf?: string
 }
@@ -463,7 +433,7 @@ export async function createApprovedOwnerInvitation(
   if (widerThan(viewerOf(inviter), role.permissions)) {
     throw forbidden('wider_permissions', GRANT_CEILING_MESSAGE)
   }
-  const limitEntities = await assertGrantableEntities(tx, inviter, p.entityIds)
+  const access = await assertGrantableAccess(tx, inviter, p)
   if ((await staffEmails(tx, [p.email])).length) throw staffAccountsError([p.email])
   const [joined] = await tx
     .select({ id: members.id })
@@ -494,7 +464,7 @@ export async function createApprovedOwnerInvitation(
   const { row, message } = await insertInvitation(
     tx,
     inviter,
-    { email: p.email, roleId: p.roleId, limitEntities, now },
+    { email: p.email, roleId: p.roleId, access, now },
     meta,
   )
   return { invitationId: row.id, message, sentAt: now, notice: `Invitation sent to ${p.email}` }
@@ -529,7 +499,7 @@ async function reviveOwnerInvitation(
   if (widerThan(viewerOf(inviter), role.permissions)) {
     throw forbidden('wider_permissions', GRANT_CEILING_MESSAGE)
   }
-  await assertGrantableEntities(tx, inviter, p.entityIds)
+  await assertGrantableAccess(tx, inviter, p)
   const { row, message } = await reviveInvitation(tx, inviter, current, { now, cutoff: null }, meta)
   return {
     invitationId: row.id,
@@ -590,24 +560,24 @@ function notPendingError(row: InvitationRow, inviterName: string) {
   return conflict('invitation_not_pending', 'This invitation has already been used.')
 }
 
-/** The invitation's entity limit (null = all), role key and permissions, for the manage rules. */
+/**
+ * The invitation's access (effective companies, projects, and the rows as given), role key and
+ * permissions, for the manage rules.
+ */
 async function invitationScope(tx: DbOrTx, row: InvitationRow) {
   const [role] = await loadRoles(tx, row.organizationId, [row.roleId], { includeArchived: true })
   if (!role) throw notFound()
-  const limits = await tx
-    .select({ entityId: invitationEntityLimits.entityId })
-    .from(invitationEntityLimits)
-    .where(
-      and(
-        eq(invitationEntityLimits.organizationId, row.organizationId),
-        eq(invitationEntityLimits.invitationId, row.id),
-      ),
-    )
+  const limits = await limitDetailsOf(tx, row.organizationId, 'invitation', row.id)
   return {
     email: row.email,
     roleKey: role.key,
     permissions: role.permissions,
-    entityIds: limits.length ? limits.map((l) => l.entityId) : null,
+    entityIds: limits.entityIds,
+    projectIds: limits.projectIds,
+    given: {
+      entityIds: limits.entities.length ? limits.entities.map((e) => e.id) : null,
+      projectIds: limits.projectIds,
+    },
   }
 }
 
@@ -692,7 +662,8 @@ async function resendOwnerInvitation(
     payload: {
       email: current.email,
       roleId: current.roleId,
-      entityIds: scope.entityIds,
+      entityIds: scope.given.entityIds,
+      projectIds: scope.given.projectIds,
       resendOf: current.id,
     },
     reason,
@@ -877,7 +848,7 @@ async function assertAcceptable(db: DbOrTx, row: InvitationRow) {
 }
 
 /**
- * Membership plus the invitation's entity limits; marks the invitation accepted. Joining as an
+ * Membership plus the invitation's entity and project limits; marks the invitation accepted. Joining as an
  * owner returns the "is now an owner" alert for every owner (sent after commit).
  */
 async function joinOrganization(
@@ -909,19 +880,7 @@ async function joinOrganization(
     .values({ organizationId: row.organizationId, userId: user.id, roleId: row.roleId })
     .returning({ id: members.id })
   if (!member) throw new Error('Member insert returned nothing')
-  const limits = await tx
-    .select({ entityId: invitationEntityLimits.entityId })
-    .from(invitationEntityLimits)
-    .where(eq(invitationEntityLimits.invitationId, row.id))
-  if (limits.length) {
-    await tx.insert(memberEntityLimits).values(
-      limits.map((l) => ({
-        organizationId: row.organizationId,
-        memberId: member.id,
-        entityId: l.entityId,
-      })),
-    )
-  }
+  await copyInvitationLimits(tx, row, member.id)
   await tx
     .update(invitations)
     .set({ status: 'accepted', respondedAt: new Date(), acceptedUserId: user.id })

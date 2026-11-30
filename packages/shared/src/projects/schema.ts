@@ -235,6 +235,11 @@ export const projectNameTakenInput = z.strictObject({
 
 export const managerOptionsInput = paginationInput.extend({
   entityId: id,
+  /**
+   * The project being edited: members limited to projects are offered only for their own
+   * (decision 0030). Without it, the choices are for a new project.
+   */
+  projectId: id.optional(),
   q: z.string().trim().max(80).optional(),
 })
 

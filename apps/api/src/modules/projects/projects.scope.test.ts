@@ -1,12 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { auditEvents, projects } from '@/db/schema'
+import { getChecklist } from '@/modules/checklist/checklist.service'
 import { archiveParcel } from '@/modules/land/parcel-changes.service'
 import { parcelDetail } from '@/modules/land/parcel-read'
 import { withRollback } from '@/test/db'
 import {
   contextFor,
   createEntity,
+  createMember,
   createOrganization,
   createParcel,
   createProject,
@@ -41,6 +43,67 @@ describe('projects scope', () => {
         (await tx.select().from(auditEvents).where(eq(auditEvents.organizationId, w.org.id)))
           .length,
       ).toBe(audit)
+    }))
+
+  it('shows Halima (limited to Victoria Gardens Phase 2) only her project, and NOT_FOUND for the rest, writing nothing', () =>
+    withRollback(async (tx) => {
+      const w = await projectsWorld(tx)
+      const mine = await createProject(tx, w.org, {
+        entityId: w.victoria.id,
+        name: 'Victoria Gardens Phase 2',
+        status: 'in_construction',
+      })
+      const halima = await createMember(tx, w.org, {
+        role: 'project_manager',
+        name: 'Halima Yusuf',
+        projectIds: [mine.id],
+      })
+      // Another project of her own company, and one of another company.
+      const sameCompany = await target(tx, w.org, w.victoria.id, 'Victoria Gardens Phase 3')
+      const otherCompany = await target(tx, w.org, w.parkview.id, 'Parkview Phase 1')
+      const before = await tx.select().from(projects).where(eq(projects.organizationId, w.org.id))
+      const audit = (
+        await tx.select().from(auditEvents).where(eq(auditEvents.organizationId, w.org.id))
+      ).length
+      const client = w.as(halima.user)
+      for (const ids of [sameCompany, otherCompany]) {
+        for (const [name, call] of calls(ids)) {
+          await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+      expect(await tx.select().from(projects).where(eq(projects.organizationId, w.org.id))).toEqual(
+        before,
+      )
+      expect(
+        (await tx.select().from(auditEvents).where(eq(auditEvents.organizationId, w.org.id)))
+          .length,
+      ).toBe(audit)
+      const names = ['Victoria Gardens Phase 2']
+      expect((await client.projects.list({})).items.map((p) => p.name)).toEqual(names)
+      expect((await client.projects.list({ entityId: w.victoria.id })).total).toBe(1)
+      expect((await client.projects.options({})).items.map((p) => p.name)).toEqual(names)
+      const home = await client.projects.home({ view: 'pm' })
+      expect(home.hasProjects).toBe(true)
+      expect(JSON.stringify(home)).not.toMatch(/Phase 3|Parkview Phase 1/)
+      expect((await client.projects.get({ id: mine.id })).name).toBe('Victoria Gardens Phase 2')
+    }))
+
+  it('ticks and names the setup checklist’s first project only within an admin’s project limit', () =>
+    withRollback(async (tx) => {
+      const w = await projectsWorld(tx)
+      // The organization's first project, outside the limit.
+      await target(tx, w.org, w.victoria.id, 'Victoria Gardens Phase 3')
+      const mine = await createProject(tx, w.org, {
+        entityId: w.victoria.id,
+        name: 'Victoria Gardens Phase 2',
+      })
+      const admin = await createMember(tx, w.org, { role: 'admin', projectIds: [mine.id] })
+      const { items } = await getChecklist(await contextFor(tx, admin.user, w.org))
+      expect(items.find((i) => i.key === 'first_project')).toEqual({
+        key: 'first_project',
+        done: true,
+        detail: 'Victoria Gardens Phase 2',
+      })
     }))
 
   it('answers NOT_FOUND to every procedure when Projects isn’t available', () =>

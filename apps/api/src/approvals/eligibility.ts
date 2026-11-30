@@ -1,5 +1,6 @@
 import type { PermissionModule } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
+import { coversEntitySql, isOrganizationWideSql } from '@/access/effective-limits'
 import type { DbOrTx } from '@/db/client'
 
 // Who may approve a step (plan §5), as SQL, so the inbox, the count, the emails, the rules page's
@@ -53,7 +54,8 @@ export function draftTarget(input: {
 
 /**
  * An active member holding a role in the step, whose role has Approve in the module, whose
- * company access covers the request (organization-wide: no company limits at all), and who isn't
+ * effective company access covers the request (organization-wide: no company or project limits
+ * at all; decision 0030), and who isn't
  * the maker. Being an owner gives no exemption. Exclusions and earlier decisions are separate, so
  * the detail can say why someone who sees a request can't decide it.
  */
@@ -66,10 +68,8 @@ export function couldApprove(t: StepTarget): SQL {
       where rp.organization_id = m.organization_id and rp.role_id = m.role_id
         and rp.module = ${t.module} and rp.action = 'approve')
     and (
-      not exists (select 1 from member_entity_limits l where l.member_id = m.id)
-      or (${t.entityId} is not null and exists (
-        select 1 from member_entity_limits l
-        where l.member_id = m.id and l.entity_id = ${t.entityId}))
+      ${isOrganizationWideSql(sql`m.id`)}
+      or (${t.entityId} is not null and ${coversEntitySql(sql`m.id`, t.entityId)})
     )
     and m.user_id is distinct from ${t.makerUserId}
   )`

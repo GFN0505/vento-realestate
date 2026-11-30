@@ -16,6 +16,7 @@ import {
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { companiesMoved, projectHolderCompanies } from '@/access/effective-limits'
 import type { DbOrTx } from '@/db/client'
 import {
   members,
@@ -181,7 +182,7 @@ async function changesOf(
   const managerId =
     input.managerMemberId !== undefined ? (input.managerMemberId ?? null) : p.managerMemberId
   if (managerId && (managerId !== p.managerMemberId || entity.id !== p.entityId)) {
-    await assertManager(tx, ctx.organizationId, managerId, entity)
+    await assertManager(tx, ctx.organizationId, managerId, entity, p.id)
   }
   if (managerId !== p.managerMemberId) {
     out.manager = {
@@ -267,6 +268,8 @@ export async function updateProject(
     const keys = Object.keys(changes)
     if (keys.length === 0 && !areas) return projectDetail(tx, ctx, p.id)
     const columns = Object.assign({}, ...keys.map((k) => changes[k]?.column))
+    const moving = changes.company !== undefined
+    const holdersBefore = moving ? await projectHolderCompanies(tx, ctx.organizationId, p.id) : []
     await tx
       .update(projects)
       .set({ ...columns, version: sql`${projects.version} + 1` })
@@ -275,6 +278,11 @@ export async function updateProject(
         throw nameRace(e)
       })
     const entityId = (columns.entityId as string | undefined) ?? p.entityId
+    // Members limited to this project follow it to its new company (or lose a company their own
+    // company limit doesn't cover): the trail notes who, as no member event is written for it.
+    const membersMoved = moving
+      ? companiesMoved(holdersBefore, await projectHolderCompanies(tx, ctx.organizationId, p.id))
+      : []
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       action: 'projects.project.updated',
@@ -282,7 +290,11 @@ export async function updateProject(
       target: projectTarget({ id: p.id, name: (columns.name as string | undefined) ?? p.name }),
       before: { ...auditSide(changes, 'before'), ...(areas && { areas: areas.before }) },
       after: { ...auditSide(changes, 'after'), ...(areas && { areas: areas.after }) },
-      metadata: { entityId, ...(entityId !== p.entityId && { fromEntityId: p.entityId }) },
+      metadata: {
+        entityId,
+        ...(entityId !== p.entityId && { fromEntityId: p.entityId }),
+        ...(membersMoved.length && { membersCompaniesMoved: membersMoved }),
+      },
     })
     return projectDetail(tx, ctx, p.id)
   })

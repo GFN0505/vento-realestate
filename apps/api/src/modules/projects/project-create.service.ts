@@ -13,7 +13,7 @@ import { assertModulePermission } from '@/access/assert-permission'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { members, projectAreas, projectPhases, projects, users } from '@/db/schema'
-import { notFound } from '@/lib/errors'
+import { forbidden, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadActiveEntity } from '@/modules/land/land-access'
 import { assertWithinLimit } from '@/platform/limits'
@@ -61,16 +61,30 @@ async function chooseManager(
     .where(and(eq(members.organizationId, ctx.organizationId), eq(members.id, memberId)))
   if (!row) throw notFound()
   if (chosen) {
-    await assertManager(tx, ctx.organizationId, memberId, entity)
+    await assertManager(tx, ctx.organizationId, memberId, entity, null)
     return row
   }
-  return (await mayManage(tx, ctx.organizationId, memberId, entity.id)) ? row : null
+  return (await mayManage(tx, ctx.organizationId, memberId, entity.id, null)) ? row : null
+}
+
+/**
+ * A member limited to chosen projects can't add one: it would sit outside their limit and vanish
+ * on save (decision 0030). The web hides New project for them.
+ */
+export function assertMayCreateProjects(ctx: Pick<ServiceContext, 'member'>): void {
+  if (ctx.member.projectIds !== null) {
+    throw forbidden(
+      'project_limit_create',
+      "Your access is limited to chosen projects, so you can't add new ones. Ask your organization owner.",
+    )
+  }
 }
 
 export async function createProject(
   ctx: ServiceContext,
   input: CreateInput,
 ): Promise<ProjectDetail> {
+  assertMayCreateProjects(ctx)
   // Linking needs Land & title view too; refused before anything opens (who to ask, by name).
   if (input.parcelIds.length > 0) {
     await assertModulePermission(ctx, 'land', 'view', 'link parcels to projects')

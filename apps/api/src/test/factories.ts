@@ -44,8 +44,10 @@ import {
   featureReleases,
   files,
   invitationEntityLimits,
+  invitationProjectLimits,
   invitations,
   memberEntityLimits,
+  memberProjectLimits,
   members,
   organizationAddOns,
   organizationOverrides,
@@ -196,6 +198,8 @@ export async function createMember(
     /** A custom role's id; `role` then only names the person and their two-step. */
     roleId?: string
     entityIds?: string[]
+    /** A project limit (decision 0030): Halima, limited to Victoria Gardens Phase 2. */
+    projectIds?: string[]
     user?: TestUser
     name?: string
     /** Defaults to now; null for someone who never came back after joining. */
@@ -228,6 +232,15 @@ export async function createMember(
       })),
     )
   }
+  if (options.projectIds?.length) {
+    await db.insert(memberProjectLimits).values(
+      options.projectIds.map((projectId) => ({
+        organizationId: org.id,
+        memberId: member.id,
+        projectId,
+      })),
+    )
+  }
   return { user, member }
 }
 
@@ -242,6 +255,7 @@ export async function createInvitation(
     status?: (typeof invitations.$inferInsert)['status']
     expiresAt?: Date
     entityIds?: string[]
+    projectIds?: string[]
     /** Defaults to 5 minutes ago, so a resend isn't caught by the once-a-minute rule. */
     lastSentAt?: Date
     delivery?: (typeof invitations.$inferInsert)['delivery']
@@ -270,6 +284,15 @@ export async function createInvitation(
         organizationId: org.id,
         invitationId: invitation.id,
         entityId,
+      })),
+    )
+  }
+  if (options.projectIds?.length) {
+    await db.insert(invitationProjectLimits).values(
+      options.projectIds.map((projectId) => ({
+        organizationId: org.id,
+        invitationId: invitation.id,
+        projectId,
       })),
     )
   }

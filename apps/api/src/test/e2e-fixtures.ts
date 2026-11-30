@@ -515,7 +515,9 @@ async function setRole(email: string | undefined, role: string | undefined) {
   await updateMemberAccess(ctx, {
     memberId: membership.member.id,
     roleId: target.id,
-    entityIds: membership.member.entityIds,
+    // Keep their access as given: a project limit stays one (its derived companies aren't).
+    entityIds: membership.member.projectIds ? null : membership.member.entityIds,
+    projectIds: membership.member.projectIds,
   })
   return { email, role: key, organizationName: membership.organizationName }
 }

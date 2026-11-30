@@ -1,8 +1,10 @@
 import { ENCUMBRANCE_LABELS, type EncumbranceType } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
+import { coversEntitySql } from '@/access/effective-limits'
 import { webUrl } from '@/auth/hooks/deps'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { members, roles, users } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { encumbranceRecordedEmail } from '@/email/templates/encumbrance-recorded'
@@ -50,11 +52,7 @@ export async function encumbranceRecordedEmails(
         eq(members.status, 'active'),
         eq(roles.key, 'owner'),
         sql`${members.id} <> ${ctx.member.id}`,
-        sql`(not exists (select 1 from member_entity_limits l
-            where l.organization_id = ${members.organizationId} and l.member_id = ${members.id})
-          or exists (select 1 from member_entity_limits l
-            where l.organization_id = ${members.organizationId} and l.member_id = ${members.id}
-              and l.entity_id = ${facts.parcel.entityId}))`,
+        coversEntitySql(qualified(members.id), facts.parcel.entityId),
       ),
     )
     .orderBy(users.email)

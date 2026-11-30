@@ -10,8 +10,8 @@ import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@/lib/a
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
+import { currentAccess } from './access-choice'
 import { teamListKey } from './team-queries'
-import { currentEntityIds } from './use-change-role'
 import type { TeamConfirm } from './use-team-actions'
 
 type Owner = Extract<TeamConfirm, { kind: 'owner' }>
@@ -51,8 +51,8 @@ export function OwnerConfirm({ confirm, open, organization, onClose, openRequest
       return client.members.updateAccess({
         memberId: confirm.row.id,
         roleId: confirm.role.id,
-        entityIds:
-          confirm.entityIds === undefined ? currentEntityIds(confirm.row) : confirm.entityIds,
+        // The sheet's choice, else the access as it stands (a project limit is kept, never widened).
+        ...(confirm.access ?? currentAccess(confirm.row)),
         reason,
       })
     },

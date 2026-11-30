@@ -1,11 +1,18 @@
-import type { InvitationPreview } from '@vento/shared'
+import { type InvitationPreview, projectAccessText } from '@vento/shared'
 import { AuthHeader } from '@/components/auth/auth-layout'
 import { formatDate, initials } from '@/lib/format'
 
+/** "Only Victoria Gardens Phase 2" for a project limit (decision 0030), else the companies. */
+export function accessWords(preview: Pick<InvitationPreview, 'entities' | 'projects'>): string {
+  if (preview.projects?.length) return projectAccessText(preview.projects)
+  return preview.entities === 'all'
+    ? 'All companies'
+    : preview.entities.join(', ') || 'No companies yet'
+}
+
 /** Board AcceptInvite, top half: who invited you, to what, and what the role can do. */
 export function InvitationSummary({ preview }: { preview: InvitationPreview }) {
-  const access =
-    preview.entities === 'all' ? 'All companies' : preview.entities.join(', ') || 'No companies yet'
+  const access = accessWords(preview)
   const rows = [
     ['Access', access],
     ['Can approve', preview.canApprove.length ? preview.canApprove.join(', ') : 'Nothing'],

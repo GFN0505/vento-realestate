@@ -1,3 +1,4 @@
+import { projectAccessText } from '../access/access-words'
 import {
   MODULE_LABELS,
   PERMISSION_ACTIONS,
@@ -339,6 +340,8 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   requiresTwoStep: 'Two-step required',
   role: 'Role',
   entities: 'Companies',
+  /** Access limited to projects (decision 0030), stored as their names. */
+  projects: 'Projects',
   status: 'Status',
   email: 'Email',
   expiresAt: 'Expires',
@@ -474,6 +477,7 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
     return value
   }
   if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    if (key === 'projects' && value.length > 0) return projectAccessText(value)
     return value.length === 0 ? 'None' : value.join(', ')
   }
   return UNREADABLE

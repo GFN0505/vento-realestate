@@ -105,7 +105,10 @@ export function projectCalls(ids: {
     ],
     ['archive', (c) => c.projects.archive({ id: ids.project })],
     ['restore', (c) => c.projects.restore({ id: ids.project })],
-    ['managerOptions', (c) => c.projects.managerOptions({ entityId: ids.entity })],
+    [
+      'managerOptions',
+      (c) => c.projects.managerOptions({ entityId: ids.entity, projectId: ids.project }),
+    ],
     ['parcels.candidates', (c) => c.projects.parcels.candidates({ projectId: ids.project })],
     [
       'parcels.link',
@@ -176,9 +179,9 @@ export function projectCalls(ids: {
 }
 
 /** A project with a done milestone holding evidence, and a linked parcel, under `entityId`. */
-export async function projectFixture(tx: DbOrTx, org: TestOrg, entityId: string) {
+export async function projectFixture(tx: DbOrTx, org: TestOrg, entityId: string, name?: string) {
   const parcel = await createParcel(tx, org, { entityId })
-  const project = await createProject(tx, org, { entityId, parcelIds: [parcel.id] })
+  const project = await createProject(tx, org, { entityId, name, parcelIds: [parcel.id] })
   const milestone = await createMilestone(tx, org, project, { doneOn: '2026-02-01' })
   const file = await createReadyFile(tx, org, {
     uploadedBy: org.owner,

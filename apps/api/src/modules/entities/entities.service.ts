@@ -11,6 +11,7 @@ import {
 import { and, asc, count, eq, ilike, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { effectiveEntityIdsSql } from '@/access/effective-limits'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
@@ -218,7 +219,8 @@ export async function updateEntity(
 
 /**
  * Active members whose only active entity is this one: they'd see no company after archiving.
- * Up to three names, A–Z, and the total.
+ * Effective companies (decision 0030), so a member limited to projects of this company only
+ * counts too. Up to three names, A–Z, and the total.
  */
 async function membersOnlyThisEntity(
   db: DbOrTx,
@@ -229,16 +231,16 @@ async function membersOnlyThisEntity(
     select count(*)::int as n,
       (array_agg(u.name order by lower(u.name), u.id))[1:3] as names
     from (
-      select l.member_id
-      from member_entity_limits l
-      join members m on m.id = l.member_id and m.organization_id = l.organization_id and m.status = 'active'
-      join entities e on e.id = l.entity_id and e.organization_id = l.organization_id and e.status = 'active'
-      where l.organization_id = ${organizationId}
-      group by l.member_id
-      having count(*) = 1 and bool_or(l.entity_id = ${entityId})
+      select m.id as member_id, ${effectiveEntityIdsSql(sql`m.id`)} as entity_ids
+      from members m
+      where m.organization_id = ${organizationId} and m.status = 'active'
     ) t
     join members m on m.id = t.member_id
     join users u on u.id = m.user_id
+    where t.entity_ids is not null
+      and (select array_agg(e.id) from entities e
+        where e.organization_id = ${organizationId} and e.status = 'active'
+          and e.id = any(t.entity_ids)) = array[${entityId}::uuid]
   `)
   const row = result.rows[0]
   return { count: row?.n ?? 0, names: row?.names ?? [] }

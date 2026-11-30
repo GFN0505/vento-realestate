@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { useId } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { homeHasProjectParts } from '@/features/shell/home-kpis'
 import { cn } from '@/lib/utils'
 import { projectQuery } from '../projects-queries'
@@ -14,6 +14,29 @@ const PAGE = '/_app/_shell/projects/$projectId'
 /** The filter's place while it loads, the same size as the select, so the top bar holds still. */
 export function FilterSkeleton() {
   return <Skeleton className="h-9 w-[168px] shrink-0 rounded-lg" />
+}
+
+/** One project and nothing to pick: the same box, with the name and no menu. */
+function FixedProject({ name, compact }: { name: string; compact: boolean }) {
+  return (
+    <p
+      title={name}
+      className={cn(
+        'flex min-w-0 items-center gap-2 rounded-lg border bg-background px-3',
+        compact ? 'h-11 max-w-[42%] shrink text-xs' : 'h-9 max-w-[260px] text-[13px]',
+      )}
+    >
+      <span
+        className={cn(
+          'font-bold text-[10px] text-muted-foreground uppercase tracking-[0.04em]',
+          compact && 'sr-only',
+        )}
+      >
+        Project<span className="sr-only">:</span>
+      </span>
+      <span className="truncate font-semibold text-foreground">{name}</span>
+    </p>
+  )
 }
 
 /** The project page's id and tab, when that's where the filter is. */
@@ -42,6 +65,7 @@ function useProjectPage() {
  */
 export function ProjectFilter({ compact, sync = false }: { compact: boolean; sync?: boolean }) {
   const id = useId()
+  const me = useMe()
   const access = useEffectiveAccess()
   const page = useProjectPage()
   const navigate = useNavigate()
@@ -55,8 +79,14 @@ export function ProjectFilter({ compact, sync = false }: { compact: boolean; syn
     return compact ? null : <FilterSkeleton />
   }
   if (current.options.length === 0 && !page) return null
-
   const listed = page !== null && current.options.some((p) => p.id === page.projectId)
+  // Limited to one project (decision 0030): nothing to choose, so a fixed label. On the page of
+  // a project that isn't an option (an archived one in the limit), the select below names it.
+  const [single] = current.options
+  if (me.member?.projectIds && current.options.length === 1 && single && (!page || listed)) {
+    return <FixedProject name={single.name} compact={compact} />
+  }
+
   // The page's project when it isn't an option; a page whose project didn't load (gone, or out
   // of view) reads All projects.
   const extra = page && !listed ? onPage : undefined

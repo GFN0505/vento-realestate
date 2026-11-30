@@ -121,6 +121,9 @@ export type GuardName =
   | 'milestone_evidence_append_only'
   | 'milestone_evidence_purpose'
   | 'projects_no_truncate'
+  | 'project_limits_project_active'
+  | 'project_limits_fixed'
+  | 'project_limits_no_truncate'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

@@ -1,7 +1,7 @@
 # 0030 · Project limits narrow company limits; the project filter is a view filter
 
 - **Date:** 2026-11-30
-- **Status:** accepted (owner, 30 Nov 2026: Projects & site slice 1 plan, spec question 7). Built in slice 2; slice 1 routes every Projects query through `projectScope`.
+- **Status:** accepted (owner, 30 Nov 2026: Projects & site slice 1 plan, spec question 7). Slice 1 routes every Projects query through `projectScope`. Built in Projects & site slice 2: one kind of limit at a time on screen and in the API; effective limits in `access/effective-limits.ts`; project-limited members can't create projects.
 
 ## Context
 Members can be limited to companies (entities); every module scopes by `entityScope`. Site

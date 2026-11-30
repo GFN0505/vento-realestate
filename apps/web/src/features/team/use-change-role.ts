@@ -4,15 +4,11 @@ import { toast } from 'sonner'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
+import { currentAccess } from './access-choice'
 import { teamListKey } from './team-queries'
 
 /** Undo stays on screen this long (spec: 8 seconds). */
 export const UNDO_MS = 8000
-
-/** What the API takes for a row's current entity access: null = all entities. */
-export function currentEntityIds(row: Pick<TeamMemberRow, 'access'>): string[] | null {
-  return row.access.kind === 'all' ? null : row.access.entities.map((e) => e.id)
-}
 
 export function replaceRow(
   data: ListTeamOutput | undefined,
@@ -47,13 +43,13 @@ export function useChangeRole(listKey: QueryKey) {
       return
     }
     const previous = row.role
-    const entityIds = currentEntityIds(row)
     const snapshot = queryClient.getQueryData<ListTeamOutput>(listKey)
     queryClient.setQueryData<ListTeamOutput>(listKey, (data) =>
       replaceRow(data, row.id, (r) => ({ ...r, role })),
     )
 
-    client.members.updateAccess({ memberId: row.id, roleId: role.id, entityIds }).then(
+    // The access as it stands; a project limit is kept by leaving it out (never widened).
+    client.members.updateAccess({ memberId: row.id, roleId: role.id, ...currentAccess(row) }).then(
       (result) => {
         queryClient.setQueryData<ListTeamOutput>(listKey, (data) =>
           replaceRow(data, row.id, () => result.row),

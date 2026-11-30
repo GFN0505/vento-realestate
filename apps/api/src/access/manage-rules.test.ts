@@ -22,12 +22,14 @@ const ALL = null
 const viewer = (
   roleKey: 'owner' | 'admin' | null,
   entityIds: string[] | null = ALL,
+  projectIds: string[] | null = null,
 ): ManageViewer => ({
   userId: 'me',
   roleId: `role-${roleKey ?? 'custom'}`,
   roleKey,
   permissions: roleKey ? defaultPermissions(defaultRole(roleKey)) : viewOnly(),
   entityIds,
+  projectIds,
 })
 
 function viewOnly() {
@@ -38,12 +40,18 @@ function viewOnly() {
 
 const perms = (key: SystemRoleKey) => defaultPermissions(defaultRole(key))
 
-const member = (roleKey: SystemRoleKey, entityIds: string[] | null = ALL, userId = 'them') => ({
+const member = (
+  roleKey: SystemRoleKey,
+  entityIds: string[] | null = ALL,
+  userId = 'them',
+  projectIds: string[] | null = null,
+) => ({
   userId,
   name: 'Aisha Bello',
   roleKey,
   permissions: perms(roleKey),
   entityIds,
+  projectIds,
 })
 
 const invitation = (roleKey: SystemRoleKey, entityIds: string[] | null = ALL) => ({
@@ -51,6 +59,7 @@ const invitation = (roleKey: SystemRoleKey, entityIds: string[] | null = ALL) =>
   roleKey,
   permissions: perms(roleKey),
   entityIds,
+  projectIds: null,
 })
 
 const opts = { ownerName: 'Olumide Bankole' }
@@ -69,7 +78,30 @@ describe('withinGranterAccess', () => {
     [[P, L], [L], true],
     [[P, L], [P, L], true],
   ])('granter %j, target %j → %s', (granter, target, expected) => {
+    const access = (entityIds: string[] | null) => ({ entityIds, projectIds: null })
+    expect(withinGranterAccess(access(granter), access(target))).toBe(expected)
+  })
+
+  // Decision 0030: companies compare effective companies (a project limit's are its projects').
+  const VG2 = 'vg-phase-2'
+  const VG3 = 'vg-phase-3'
+  it.each([
+    ['all companies', { entityIds: null, projectIds: null }, true],
+    ['a company limit holding its company', { entityIds: [P], projectIds: null }, true],
+    ['a company limit elsewhere', { entityIds: [L], projectIds: null }, false],
+    ['the same project', { entityIds: [P], projectIds: [VG2] }, true],
+    ['more projects', { entityIds: [P], projectIds: [VG2, VG3] }, true],
+    ['another project of the company', { entityIds: [P], projectIds: [VG3] }, false],
+  ])('a target limited to Phase 2 is within a granter with %s → %s', (_, granter, expected) => {
+    const target = { entityIds: [P], projectIds: [VG2] }
     expect(withinGranterAccess(granter, target)).toBe(expected)
+  })
+
+  it('never lets a granter limited to projects manage company or all-company access', () => {
+    const granter = { entityIds: [P], projectIds: [VG2] }
+    expect(withinGranterAccess(granter, { entityIds: null, projectIds: null })).toBe(false)
+    expect(withinGranterAccess(granter, { entityIds: [P], projectIds: null })).toBe(false)
+    expect(withinGranterAccess(granter, { entityIds: [P], projectIds: [VG2, VG3] })).toBe(false)
   })
 })
 
@@ -241,6 +273,7 @@ const customViewer = (kind: 'office_manager' | 'view_only'): ManageViewer => ({
   roleKey: null,
   permissions: kind === 'office_manager' ? officeManagerPermissions() : viewOnly(),
   entityIds: ALL,
+  projectIds: null,
 })
 
 const VIEWERS = {
@@ -285,6 +318,7 @@ const targetOf = (t: T) => ({
   roleKey: t === 'office_manager' ? null : t,
   permissions: TARGETS[t],
   entityIds: ALL,
+  projectIds: null,
 })
 
 const cells = (Object.keys(VIEWERS) as V[]).flatMap((v) =>
@@ -348,6 +382,7 @@ describe('permission ceiling on invitations', () => {
     roleKey: t === 'office_manager' ? null : t,
     permissions: TARGETS[t],
     entityIds: ALL,
+    projectIds: null,
   })
 
   it.each([

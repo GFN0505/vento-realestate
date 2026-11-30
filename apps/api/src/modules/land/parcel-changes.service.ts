@@ -19,6 +19,7 @@ import { encumbrances, parcels } from '@/db/schema'
 import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { openProjectsOnParcel } from '@/modules/projects/parcel-links'
+import { inProjectScope } from '@/modules/projects/project-access'
 import {
   assertNotFuture,
   assertWritable,
@@ -246,11 +247,8 @@ async function setArchived(ctx: ServiceContext, id: string, archive: boolean): P
 async function refuseIfOnOpenProject(tx: DbOrTx, ctx: ServiceContext, parcelId: string) {
   const open = await openProjectsOnParcel(tx, ctx.organizationId, parcelId)
   if (open.length === 0) return
-  const limit = ctx.member.entityIds
   const seesProjects = hasPermission(ctx.member.permissions, 'projects', 'view')
-  const shown = seesProjects
-    ? open.find((p) => limit === null || limit.includes(p.entityId))
-    : undefined
+  const shown = seesProjects ? open.find((p) => inProjectScope(ctx.member, p)) : undefined
   throw conflict(
     'on_open_project',
     shown

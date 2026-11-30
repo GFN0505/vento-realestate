@@ -225,7 +225,7 @@ describe('setup checklist', () => {
     const firstProject = async (ctx: Awaited<ReturnType<typeof contextFor>>) =>
       (await getChecklist(ctx)).items.find((i) => i.key === 'first_project')
 
-    it('ticks itself from the first project, named only within the viewer’s companies', () =>
+    it('ticks itself from the first project within the viewer’s companies, naming only those', () =>
       withRollback(async (tx) => {
         const org = await createOrganization(tx)
         const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
@@ -241,7 +241,7 @@ describe('setup checklist', () => {
         const admin = await createMember(tx, org, { role: 'admin', entityIds: [parkview.id] })
         expect(await firstProject(await contextFor(tx, admin.user, org))).toEqual({
           key: 'first_project',
-          done: true,
+          done: false,
           detail: null,
         })
       }))

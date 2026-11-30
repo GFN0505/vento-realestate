@@ -1,5 +1,6 @@
 import type {
   Me,
+  MeProject,
   NextStep,
   PaginationInput,
   SessionItem,
@@ -7,7 +8,7 @@ import type {
   TwoStepRequirement,
 } from '@vento/shared'
 import { approvableModules, hasPermission } from '@vento/shared'
-import { and, count, desc, eq, gt, ne } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import {
   type AuthSession,
   type AuthUser,
@@ -24,7 +25,7 @@ import { enteredAtFor, memberTwoStepGate, type TwoStepGate } from '@/access/two-
 import { firstTwoStepRequirement, userIdForResetToken } from '@/auth/security-store'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
-import { entities, sessions, users } from '@/db/schema'
+import { entities, projects, sessions, users } from '@/db/schema'
 import { summariseUserAgent } from '@/lib/client-ip'
 import { notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
@@ -121,6 +122,28 @@ async function featuresAndPlan(
   }
 }
 
+/**
+ * The projects a member is limited to, by name, so the web can label archived ones (they read
+ * read-only and aren't in `projects.options`). Null, and no query, when not limited.
+ */
+async function memberProjects(
+  db: DbOrTx,
+  membership: Membership | null,
+): Promise<MeProject[] | null> {
+  const ids = membership?.member.projectIds
+  if (!membership || !ids) return null
+  if (!ids.length) return []
+  return db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      archived: sql<boolean>`${projects.archivedAt} is not null`,
+    })
+    .from(projects)
+    .where(and(eq(projects.organizationId, membership.organizationId), inArray(projects.id, ids)))
+    .orderBy(asc(projects.name), asc(projects.id))
+}
+
 /** The single source of truth for the web's guards: who, where, and what to do next. */
 export async function getMe(
   db: DbOrTx,
@@ -130,17 +153,16 @@ export async function getMe(
 ): Promise<Me> {
   const membership = await resolveMembership(db, user, session)
   const gate = gateFor(user, session, membership, new Date())
-  const [step, organizations, { features, plan }, requiredBy, admin, approvals] = await runQueries(
-    db,
-    [
+  const [step, organizations, { features, plan }, requiredBy, admin, approvals, limitProjects] =
+    await runQueries(db, [
       () => nextStepFor(db, membership, gate),
       () => listActiveMemberships(db, user.id),
       () => featuresAndPlan(db, membership, store),
       () => twoStepRequiredBy(db, user, membership),
       () => activeSuperAdmin(db, user.id),
       () => approvalsFor(db, membership, store),
-    ],
-  )
+      () => memberProjects(db, membership),
+    ])
   // A staff account never onboards (decision 0023): an active super-admin with two-step goes
   // to the console; anyone else staff (joining, or after a reset) sets two-step up first.
   const nextStep: NextStep =
@@ -174,6 +196,8 @@ export async function getMe(
             name: membership.member.roleName,
           },
           entityIds: membership.member.entityIds,
+          projectIds: membership.member.projectIds,
+          projects: limitProjects,
           permissions: membership.member.permissions,
         }
       : null,

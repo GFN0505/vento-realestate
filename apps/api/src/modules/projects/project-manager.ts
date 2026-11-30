@@ -2,6 +2,7 @@ import type { managerOptionsInput } from '@vento/shared'
 import { and, asc, eq, ilike, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
+import { coversEntitySql, coversProjectSql, projectIdsSql } from '@/access/effective-limits'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { qualified } from '@/db/qualified'
@@ -10,30 +11,32 @@ import { entities, members, roles, users } from '@/db/schema'
 import { badRequest, notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { loadProject } from './project-access'
 
-// Who may manage a project (plan §5): an active member whose role can edit Projects and whose
-// companies include the project's.
+// Who may manage a project (plan §5): an active member whose role can edit Projects, whose
+// effective companies include the project's and, when limited to projects, who has this one
+// (decision 0030). A new project (`projectId` null) is outside every project limit.
 
 /** Members who may manage a project under `entityId` (correlated on `members`). */
-function canManage(entityId: string): SQL {
+function canManage(entityId: string, projectId: string | null): SQL {
   const id = qualified(members.id)
   return sql`${qualified(members.status)} = 'active'
     and exists (select 1 from role_permissions rp
       where rp.role_id = ${qualified(members.roleId)} and rp.module = 'projects'
         and rp.action = 'edit')
-    and (not exists (select 1 from member_entity_limits l where l.member_id = ${id})
-      or exists (select 1 from member_entity_limits l
-        where l.member_id = ${id} and l.entity_id = ${entityId}))`
+    and ${coversEntitySql(id, entityId)}
+    and ${projectId === null ? sql`${projectIdsSql(id)} is null` : coversProjectSql(id, projectId)}`
 }
 
-/** BAD_REQUEST `manager_unavailable` unless this member may manage a project of `entity`. */
+/** BAD_REQUEST `manager_unavailable` unless this member may manage this project of `entity`. */
 export async function assertManager(
   db: DbOrTx,
   organizationId: string,
   memberId: string,
   entity: { id: string; name: string },
+  projectId: string | null,
 ): Promise<void> {
-  if (!(await mayManage(db, organizationId, memberId, entity.id))) {
+  if (!(await mayManage(db, organizationId, memberId, entity.id, projectId))) {
     throw badRequest(
       'manager_unavailable',
       `Choose someone who can edit projects in ${entity.name}.`,
@@ -46,6 +49,7 @@ export async function mayManage(
   organizationId: string,
   memberId: string,
   entityId: string,
+  projectId: string | null,
 ): Promise<boolean> {
   const [row] = await db
     .select({ id: members.id })
@@ -54,7 +58,7 @@ export async function mayManage(
       and(
         eq(members.organizationId, organizationId),
         eq(members.id, memberId),
-        canManage(entityId),
+        canManage(entityId, projectId),
       ),
     )
   return Boolean(row)
@@ -76,9 +80,11 @@ export async function managerOptions(
       ),
     )
   if (!entity) throw notFound()
+  // The project being edited must be in the viewer's scope too (else NOT_FOUND, as everywhere).
+  if (input.projectId) await loadProject(ctx.db, ctx, input.projectId)
   const where = and(
     eq(members.organizationId, ctx.organizationId),
-    canManage(input.entityId),
+    canManage(input.entityId, input.projectId ?? null),
     input.q ? ilike(users.name, likePattern(input.q)) : undefined,
   )
   const { limit, offset } = pageOffset(input)

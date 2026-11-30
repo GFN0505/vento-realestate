@@ -1,9 +1,9 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { ParcelDetail } from '@vento/shared'
-import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'
-import { can } from '@/lib/permissions'
 
 /**
  * ⋯ **Start a project on this parcel**: New project on the projects list with this parcel and
@@ -14,12 +14,13 @@ import { can } from '@/lib/permissions'
  */
 export function useStartProject(parcel: ParcelDetail): (() => void) | null {
   const access = useEffectiveAccess()
+  const me = useMe()
   const navigate = useNavigate()
   const overlay = useOverlayHistory()
   const allowed =
     parcel.readOnly === null &&
     canViewModule(access, 'projects') &&
-    can(access.permissions, 'projects', 'create')
+    canCreateProjects(access.permissions, me)
   if (!allowed) return null
   return () =>
     overlay.opened(

@@ -12,10 +12,10 @@ import {
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
-import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'
-import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { projectOptionsQuery, projectQuery } from './projects-queries'
 
@@ -48,10 +48,11 @@ function useParcelPage() {
  */
 export function ProjectCommands({ search, close }: Props) {
   const access = useEffectiveAccess()
+  const me = useMe()
   const router = useRouter()
   const entity = useCurrentEntity()
   const viewable = canViewModule(access, 'projects')
-  const canCreate = viewable && can(access.permissions, 'projects', 'create')
+  const canCreate = viewable && canCreateProjects(access.permissions, me)
   const projectId = useProjectPageId()
   const page = useQuery({ ...projectQuery(projectId ?? ''), enabled: false }).data
   const editable = page !== undefined && page.readOnly === null && page.can.edit
