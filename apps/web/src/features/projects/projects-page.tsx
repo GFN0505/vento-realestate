@@ -20,6 +20,7 @@ import { NewProjectButton, ProjectsEmpty, ProjectsError, ProjectsSkeleton } from
 import { ProjectsTable } from './projects-table'
 import { ProjectsToolbar } from './projects-toolbar'
 import { LazyProjectSheet } from './sheet/project-sheet-lazy'
+import { useStartingParcel } from './sheet/starting-parcel'
 
 const route = getRouteApi('/_app/_shell/projects/')
 
@@ -46,6 +47,8 @@ export function ProjectsPage() {
   const update = (patch: Partial<ProjectsSearch>, options?: { replace?: boolean }) =>
     void go(patch, options)
   const create = () => overlay.opened(go({ sheet: 'new' }))
+  // A parcel's ⋯ Start a project: the sheet opens once the parcel is here (at once from its page).
+  const start = useStartingParcel(search.sheet === 'new' ? search.parcel : undefined)
 
   return (
     <div className="flex flex-col gap-5 pb-20 md:pb-0">
@@ -121,9 +124,12 @@ export function ProjectsPage() {
         </div>
       )}
       <LazyProjectSheet
-        open={canCreate && search.sheet === 'new'}
+        open={canCreate && search.sheet === 'new' && start.ready}
         project={null}
-        onClose={() => overlay.close(() => update({ sheet: undefined }, { replace: true }))}
+        parcel={start.parcel}
+        onClose={() =>
+          overlay.close(() => update({ sheet: undefined, parcel: undefined }, { replace: true }))
+        }
         onSaved={(project) =>
           // The new project opens on its plan; Back returns to the list, not the sheet.
           void navigate({

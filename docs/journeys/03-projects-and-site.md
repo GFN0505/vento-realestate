@@ -4,7 +4,7 @@ Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, pha
 
 ## J-PRJ-01 · Create a project with phases (budget and BoQ in slice 3)
 **Who / how often:** Project manager (Kunle Ojo), per new project.
-**Starts from:** *Projects list* → **New project**, ⌘K **New project**, the *Project progress* tile's "Create your first project" on Home, or (PR 3, after the parcel page lands) a parcel's ⋯ **Start a project on this parcel**.
+**Starts from:** *Projects list* → **New project**, ⌘K **New project**, the *Project progress* tile's "Create your first project" on Home, or a parcel's ⋯ **Start a project on this parcel** (also in ⌘K on the parcel's page), which opens New project with that parcel chosen, its state, LGA and area filled in and its company picked (`/projects?sheet=new&parcel=…`); Cancel returns to the parcel.
 
 **Steps**
 1. Projects → **New project** (1). *New project* opens as a side sheet (full screen on phones), held in the address (`?sheet=new`), so Back closes it. Step 1 of 2: **Project name** ("Victoria Gardens Phase 2"; a name already used shows "There's already a project called … Open it"), **Company** (the switcher's, else the only one), **Type** (Residential estate by default), **Parcels** (optional: search by name or reference; each shows its notes, "Held by Victoria Gardens Dev. Ltd, not Lekki Pearl Estates Ltd.", "Isn't acquired yet.", "Encumbered · blocks new sales", "Already on Parkview Residences"; the first one fills an empty location), **State**, **LGA**, **Area or town**, **Planned start**, **Planned handover** (both can wait while the project is in planning). *More options:* **Planned units**, **Areas** ("Areas are places on site you'll log work against, like Block A or Zone 1."), **Project manager** (you by default).
@@ -12,9 +12,9 @@ Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, pha
 3. **Create project** (3). The project opens on *Plan & milestones*. Toast "Victoria Gardens Phase 2 created". If a linked parcel has a blocking claim, the rose banner shows at once.
 4. *(Slice 3.)* BoQ import and phase budgets.
 
-**Behind the scenes:** status `planning`; the phases kept, with planned dates inside the project's dates; parcels linked as rows (the parcel's own status isn't changed; its page shows "In development" from the link); `projects.project.created` audited; the plan's project limit checked.
+**Behind the scenes:** status `planning`; the phases kept, with planned dates inside the project's dates; parcels linked as rows (the parcel's own status isn't changed; its page shows "In development · Victoria Gardens Phase 2" beside the status, linking to the project, for open projects only (planning, approved, in construction); projects in companies the viewer can't see are counted, never named: "and 1 more in a company you can't see"); `projects.project.created` audited; the plan's project limit checked.
 **Watch for:** a phase date outside the project's dates ("Keep phase dates between the planned start and handover"); a name already used; the plan's limit; a parcel in another company or not yet acquired links with its note; an encumbered parcel links and the banner comes from Land's rule, and goes when Land clears it.
-**Target:** 3 clicks plus typing, under 2 minutes. **Test:** `e2e/projects/create-project.spec.ts` (tester) **Status:** built (slice 1, without the BoQ)
+**Target:** 3 clicks plus typing, under 2 minutes. **Test:** `e2e/projects/create-project.spec.ts`, `e2e/land/start-project.spec.ts` (tester) **Status:** built (slice 1, without the BoQ)
 
 ## J-PRJ-05 · Keep a project's progress current
 **Who / how often:** Project manager (Kunle Ojo), weekly per project.

@@ -1,8 +1,8 @@
 import type { ListProjectsInput } from '@vento/shared'
-import { oneOf, pageParam, textParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 
 /*
- * The projects list address: `/projects?filter=behind&q=gardens&sort=progress&page=2&sheet=new`.
+ * The projects list address: `/projects?filter=behind&q=gardens&sort=progress&page=2&sheet=new&parcel=…`.
  * Hand-written, not zod: route search validation runs in the entry bundle, so the lists below
  * mirror the shared enums (the `satisfies` checks keep them in step).
  */
@@ -38,6 +38,8 @@ export type ProjectsSearch = {
   page?: number
   /** New project, held in the address so Back closes it. */
   sheet?: 'new'
+  /** New project from a parcel's page: that parcel and its location filled in (with `sheet`). */
+  parcel?: string
   /** The top bar's company (the shell's `?entity`, decision 0014). */
   entity?: string
 }
@@ -51,5 +53,6 @@ export function validateProjectsSearch(search: Record<string, unknown>): Project
     dir: search.dir === 'flip' ? 'flip' : undefined,
     page: pageParam(search.page),
     sheet: search.sheet === 'new' ? 'new' : undefined,
+    parcel: search.sheet === 'new' ? uuidParam(search.parcel) : undefined,
   }
 }

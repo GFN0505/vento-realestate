@@ -51,24 +51,33 @@ export type ProjectForm = UseFormReturn<ProjectFormValues>
 const allPhases = (): PhaseDraft[] =>
   PROJECT_PHASES.map((phase) => ({ phase, included: true, plannedStartOn: '', plannedEndOn: '' }))
 
+/** A parcel to start from: chosen, with its location (New project from a parcel's page). */
+type ParcelStart = {
+  chosen: ChosenParcel
+  state: NigerianState
+  lga: string
+  area: string | null
+}
+
 export function newProjectValues(defaults: {
   entityId: string
   state: NigerianState | ''
-  parcel?: ChosenParcel
+  parcel?: ParcelStart
 }): ProjectFormValues {
+  const parcel = defaults.parcel
   return {
     name: '',
     entityId: defaults.entityId,
     type: 'residential_estate',
-    state: defaults.state,
-    lga: '',
-    area: '',
+    state: parcel?.state ?? defaults.state,
+    lga: parcel?.lga ?? '',
+    area: parcel?.area ?? '',
     plannedStartOn: '',
     plannedHandoverOn: '',
     plannedUnits: '',
     areas: [],
     managerMemberId: '',
-    parcels: defaults.parcel ? [defaults.parcel] : [],
+    parcels: parcel ? [parcel.chosen] : [],
     phases: allPhases(),
   }
 }

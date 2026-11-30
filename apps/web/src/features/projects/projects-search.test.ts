@@ -32,6 +32,13 @@ describe('the projects list address', () => {
     })
   })
 
+  it('keeps a parcel to start from only with New project open', () => {
+    const parcel = '0193a000-0000-7000-8000-000000000009'
+    expect(validateProjectsSearch({ sheet: 'new', parcel }).parcel).toBe(parcel)
+    expect(validateProjectsSearch({ parcel }).parcel).toBeUndefined()
+    expect(validateProjectsSearch({ sheet: 'new', parcel: 'P-0009' }).parcel).toBeUndefined()
+  })
+
   it('asks for the natural order of each column, and flips it on request', () => {
     expect(sortDir({})).toBe('desc')
     expect(sortDir({ sort: 'name' })).toBe('asc')

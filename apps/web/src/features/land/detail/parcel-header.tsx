@@ -12,6 +12,7 @@ import { updateStageLabel } from './detail-words'
 import { menuTrigger } from './menu-trigger'
 import type { ParcelAbilities } from './parcel-abilities'
 import type { ParcelMenuActions } from './parcel-menu'
+import { ParcelProjects } from './parcel-projects'
 
 type Props = {
   parcel: ParcelDetail
@@ -27,7 +28,8 @@ type Props = {
 /**
  * The parcel's header (board ParcelDetail): name and status first, then where, how big and
  * whose; then the one primary action, **Update {current stage}** (spec departure: works for
- * every stage), and ⋯ (Upload document, Edit, Add encumbrance, Archive). An active
+ * every stage), and ⋯ (Upload document, Edit, Add encumbrance, Start a project, Archive). Beside
+ * the status, "In development · {project}" from its project links. An active
  * encumbrance adds a rose **Encumbered** badge (amber **Mortgaged** when nothing blocks). The
  * Documents card keeps its own Upload document. Phones keep only the ⋯ menu here; their actions sit in the sticky bar.
  */
@@ -67,6 +69,7 @@ export function ParcelHeader({
           </h1>
           <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           {encumbered && <StatusBadge tone={encumbered.tone}>{encumbered.label}</StatusBadge>}
+          <ParcelProjects parcel={parcel} />
         </div>
         <Facts parcel={parcel} />
         {parcel.notes && (
@@ -101,7 +104,7 @@ export function ParcelHeader({
             {updateStageLabel(current)}
           </Button>
         )}
-        {abilities.menu && (
+        {(abilities.menu || menu.startProject) && (
           <LazyMenu load={loadMenu} className={menuTrigger} label="More actions">
             <EllipsisIcon aria-hidden className="size-4" />
           </LazyMenu>

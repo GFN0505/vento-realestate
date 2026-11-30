@@ -1,6 +1,6 @@
 import type { ProjectDetail } from '@vento/shared'
 import { lazy, Suspense } from 'react'
-import type { ChosenParcel } from './project-values'
+import type { StartingParcel } from './starting-parcel'
 
 /*
  * New / Edit project lives in its own chunk (zod, decimal.js, the LGA list), downloaded when
@@ -31,8 +31,8 @@ export type ProjectSheetProps = {
   open: boolean
   /** null: New project. A project: Edit project (its latest detail). */
   project: ProjectDetail | null
-  /** New project from a parcel's page: that parcel, pre-chosen. */
-  parcel?: ChosenParcel
+  /** New project from a parcel's page: that parcel pre-chosen, its location filled in. */
+  parcel?: StartingParcel
   onClose: () => void
   /** After a save; New opens the new project. */
   onSaved?: (project: ProjectDetail) => void

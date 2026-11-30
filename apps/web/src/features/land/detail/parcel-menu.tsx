@@ -1,6 +1,7 @@
 import {
   ArchiveIcon,
   EllipsisIcon,
+  FolderPlusIcon,
   GavelIcon,
   ListChecksIcon,
   MapPinnedIcon,
@@ -28,6 +29,8 @@ export type ParcelMenuActions = {
   addEncumbrance: (() => void) | null
   /** Edit boundary, or Add boundary when there's none (slice 3). */
   boundary: { label: string; run: () => void } | null
+  /** Projects slice 1: New project with this parcel and its location filled in. */
+  startProject: (() => void) | null
   archive: (() => void) | null
   /** "Clear the caveat first": Archive shows, disabled, while one is active. */
   archiveBlocked: string | null
@@ -40,8 +43,16 @@ export function ParcelMenu({
   actions,
 }: LazyMenuProps & { actions: ParcelMenuActions }) {
   const trigger = useAutoFocus<HTMLButtonElement>(autoFocus)
-  const { upload, editParcel, editStages, boundary, addEncumbrance, archive, archiveBlocked } =
-    actions
+  const {
+    upload,
+    editParcel,
+    editStages,
+    boundary,
+    addEncumbrance,
+    startProject,
+    archive,
+    archiveBlocked,
+  } = actions
   const before = upload || editParcel || editStages || boundary
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
@@ -82,7 +93,14 @@ export function ParcelMenu({
             {ENCUMBRANCE_COPY.add}
           </DropdownMenuItem>
         )}
-        {archive && (before || addEncumbrance) && <DropdownMenuSeparator />}
+        {startProject && (before || addEncumbrance) && <DropdownMenuSeparator />}
+        {startProject && (
+          <DropdownMenuItem onSelect={startProject} className="max-md:min-h-11">
+            <FolderPlusIcon aria-hidden />
+            {DETAIL_COPY.startProject}
+          </DropdownMenuItem>
+        )}
+        {archive && (before || addEncumbrance || startProject) && <DropdownMenuSeparator />}
         {archive && (
           <DropdownMenuItem
             variant="destructive"

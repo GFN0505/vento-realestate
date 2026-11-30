@@ -3,7 +3,7 @@
 A project is one development: an estate, a block of apartments or a commercial building, under one of your companies. It holds the development's phases, milestones and progress, and the land it's built on.
 
 **Create a project**
-1. Open **Projects** and click **New project**. You can also press **⌘K** (Ctrl+K on Windows) and choose **New project**.
+1. Open **Projects** and click **New project**. You can also press **⌘K** (Ctrl+K on Windows) and choose **New project**, or open a parcel in **Land & title** and choose **Start a project on this parcel** from its **⋯** menu: the parcel, its company, state, LGA and area are filled in for you.
 2. Type the project's name, for example "Victoria Gardens Phase 2".
 3. Check the company developing it and the type (residential estate, apartments, mixed use or commercial).
 4. Under **Parcels**, search for the land the project sits on and choose it. This is optional. The first parcel fills in the state and LGA for you.
@@ -21,6 +21,7 @@ Click **More options** on the first step to add the number of units you plan, th
 - A parcel held by another of your companies, or not acquired yet, can still be linked. You'll see a note saying so.
 - If a parcel has a court order, caveat or other claim that blocks sales, the project shows a red banner. Building work isn't affected; new sales on the project's units are blocked until Land & title clears it. The banner goes by itself when the claim is cleared.
 - To link or unlink land later, open the project and use **Link parcel** on the Parcels card.
+- A parcel with a project being built on it shows "In development" next to its status, with a link to the project.
 
 **Good to know**
 - If another project already has the same name, you'll see "There's already a project called …" with a link to it.
