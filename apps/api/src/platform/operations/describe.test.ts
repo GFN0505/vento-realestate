@@ -54,6 +54,19 @@ describe('describePlatformEvent', () => {
     ).toBe('₦150,000 a month → ₦250,000 a month')
   })
 
+  it('puts a coordinate systems migration in words', () => {
+    expect(
+      describePlatformEvent({
+        action: 'coordinate_systems.seeded',
+        targetType: 'coordinate_systems',
+        targetKey: null,
+        before: null,
+        after: { systems: [] },
+        organizationName: null,
+      }),
+    ).toEqual({ summary: 'Updated the coordinate systems for survey beacons', change: null })
+  })
+
   it('keeps an unknown key as it is', () => {
     expect(
       describePlatformEvent({

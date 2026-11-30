@@ -13,8 +13,8 @@ export type CoordinateSystemRow = typeof coordinateSystems.$inferSelect
 
 export type SystemOptions = {
   /**
-   * Only systems a surveyor has confirmed (`verified_at` set). Always in production, so a draft
-   * row that slipped into a production database is never listed or used (gate G1).
+   * Only verified systems (`verified_at` set, as 0027 seeds them). Always in production, so a
+   * draft row that slipped into a production database is never listed or used.
    */
   requireVerified?: boolean
 }

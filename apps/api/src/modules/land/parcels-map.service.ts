@@ -16,7 +16,12 @@ import { pageOffset } from '@/lib/paginate'
 import { defaultsOn, offeredSystems, toOption } from './geo/coordinate-systems'
 import { lagosToday, parcelScope } from './land-access'
 import { stageSummaries } from './parcel-read'
-import { filterCondition, parcelEncumberedSql, searchCondition } from './parcels.service'
+import {
+  filterCondition,
+  inProgressCondition,
+  parcelEncumberedSql,
+  searchCondition,
+} from './parcels.service'
 import { parcelBlockedSql } from './sales-block'
 
 // The Map view (slice 3 plan §4) and what every map needs. `parcels.map` is a paginated list
@@ -71,6 +76,8 @@ export async function parcelsMap(ctx: ServiceContext, input: MapInput): Promise<
           status: parcels.status,
           blocked: sql<boolean>`${parcelBlockedSql}`,
           encumbered: sql<boolean>`${parcelEncumberedSql}`,
+          // The list's In progress chip, exactly (not titled, any stage under way).
+          inProgress: sql<boolean>`${inProgressCondition}`,
           centroidLng: parcelBoundaries.centroidLng,
           centroidLat: parcelBoundaries.centroidLat,
           ring: parcelBoundaries.ringWgs84,
@@ -120,6 +127,7 @@ export async function parcelsMap(ctx: ServiceContext, input: MapInput): Promise<
         lga: r.lga,
         sizeSqm: r.sizeSqm,
         status: r.status,
+        inProgress: r.inProgress,
         currentStage: current ? { type: current.type, status: current.status } : null,
         encumbrance: { blocked: r.blocked, encumbered: r.encumbered },
         centroid: [Number(r.centroidLng), Number(r.centroidLat)],

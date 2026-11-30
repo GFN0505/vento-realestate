@@ -42,6 +42,7 @@ docs/help/
 | [Set approval rules](getting-started/set-approval-rules.md) | J-ONB-12 | written |
 | [Read the audit log](getting-started/read-the-audit-log.md) | J-ONB-13 | written |
 | [Add a parcel](land-and-title/add-a-parcel.md) | J-LND-01 | written |
+| [Add a boundary](land-and-title/add-a-boundary.md) | J-LND-04 | written |
 | [Move a title stage](land-and-title/move-a-title-stage.md) | J-LND-02 | written |
 | [Manage title documents](land-and-title/manage-title-documents.md) | J-LND-02 | written |
 | [Record and clear an encumbrance](land-and-title/record-and-clear-an-encumbrance.md) | J-LND-03 | written |

@@ -4,7 +4,7 @@
 - **Spec:** [docs/specs/projects-and-site.md](../specs/projects-and-site.md) (approved). Uses the slice 1 row, *How it works* (Project, Parcels, Phases, Milestones, Project filter), the slice 1 acceptance criteria, *Role homes* (slice 1 rows), and the Projects / ProjectDetail / HomePM / ExecutiveHome / Shell departures.
 - **Journeys:** J-PRJ-01 (slice 1 part: without the BoQ), a new **J-PRJ-05** *Keep a project's progress current* (§12), J-ONB-01 step 6, and golden thread step 4.
 - **Branches:** `feat/projects` (PR 1, API) and `feat/projects-web` (PR 2), both from `main` (`ca44eb4`, PR #16 merged). PR 3, `feat/projects-land-web`, waits for PR #17 (§14).
-- **Migrations:** `0027_projects.sql` and `0028_projects_guards.sql` (owner question 12 accepted: land's `0027` wasn't on `main`, so Projects took the next numbers; the land coordinate-system seed is numbered when G1 clears).
+- **Migrations:** `0028_projects.sql` and `0029_projects_guards.sql` (land's `0027_coordinate_systems_seed` merged with #17 on 30 Nov 2026, so Projects follows it).
 - **Decision records:** **0030** *Project limits narrow company limits; the project filter is a view filter* (§2). It is written and accepted with this plan and built in slice 2. Slice 1 is shaped by it: every query goes through one `projectScope`.
 - **Written:** 30 Nov 2026 by the architect.
 
@@ -282,10 +282,10 @@ All tables are organization-scoped with `id()` (uuidv7), `organization_id` NOT N
 - The spec's single `project_evidence` purpose would tie delivery notes (slice 4, `create`) to the same permission as milestone evidence (`edit`). So each use gets its own purpose: `site_photo` (slice 2, create), `delivery_note` and `vendor_certificate` (slice 4, create).
 
 ### Migrations
-- **`0027_projects.sql`** (generated, `pnpm db:generate --name projects`):
+- **`0028_projects.sql`** (generated, `pnpm db:generate --name projects`):
   - the three enums, six tables and `ALTER TYPE file_purpose ADD VALUE 'milestone_evidence'`.
   - Read the SQL: no drops, enum add last.
-- **`0028_projects_guards.sql`** (`--custom`). Triggers raise `check_violation` naming the guard; the names are added to `GuardName` in `apps/api/src/lib/errors.ts`:
+- **`0029_projects_guards.sql`** (`--custom`). Triggers raise `check_violation` naming the guard; the names are added to `GuardName` in `apps/api/src/lib/errors.ts`:
   - `projects_never_deleted`: DELETE refused (archive instead); `organization_id`, `created_at` and `created_by_user_id` immutable.
   - `project_children_writable`: INSERT, UPDATE or DELETE on `project_parcels`, `project_areas`, `project_phases`, `project_milestones` and `milestone_evidence` refused when the project is archived or its company is archived. It backs up the service's `assertWritable`. Restore runs on `projects` itself, so it isn't blocked.
   - `project_parcels_parcel_active`: INSERT refused when the parcel is archived.
@@ -553,7 +553,7 @@ Everything follows `?entity=` and `?project=`.
 - `packages/shared/src/index.ts`, `contract.ts` (register `projects`).
 - `packages/shared/src/common/errors.ts`; `files/purposes.ts`; `audit/actions.ts`, `labels.ts`, new `audit/projects-labels.ts`; `team/schema.ts` (`first_project`); `land/schema.ts` (`parcelDetail.projects`, `hiddenProjects`).
 - `apps/api/src/db/schema/projects.ts`, `index.ts`, `files.ts` (enum value).
-- `apps/api/drizzle/0027_projects.sql`, `0028_projects_guards.sql`, `meta/`; `apps/api/src/lib/errors.ts` (`GuardName`).
+- `apps/api/drizzle/0028_projects.sql`, `0029_projects_guards.sql`, `meta/`; `apps/api/src/lib/errors.ts` (`GuardName`).
 - `apps/api/src/access/assert-permission.ts` (new): `assertModulePermission(ctx, module, action, doing)`, moved from `land-access.ts#assertPermission`, which keeps a land-bound re-export.
 - `apps/api/src/modules/projects/`:
   - `project-access.ts`: `projectScope`, `loadProject({ lock })`, `assertWritable`, `staleConflict` and `lastChangedBy` for project events, `projectTarget`;

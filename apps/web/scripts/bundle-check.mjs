@@ -65,10 +65,12 @@ if (total > BUDGET_KB * 1000) {
   process.exit(1)
 }
 
-// Code that must never reach Home's first load (plan 3c §7, 3d §8.3, console §9.1, land slice 2 §7):
+// Code that must never reach Home's first load (plan 3c §7, 3d §8.3, console §9.1, land slices 2
+// and 3 §7):
 // the shared role rules, the roles screens, the Company sheet, My security, the WebAuthn code (it loads only when
 // someone starts a passkey action), anything of the Vento console (customers never download it),
-// and the parcel page and Home's encumbrance parts (they ride Home's lazy land chunk). A static
+// the parcel page and Home's encumbrance parts (they ride Home's lazy land chunk), and Leaflet,
+// the maps and the boundary editor (they load only on land screens, decision 0029). A static
 // import from the shell or Home would pull them in. Read from
 // each first-load chunk's sourcemap, so a rename or minification can't hide it.
 const FORBIDDEN = [
@@ -84,6 +86,9 @@ const FORBIDDEN = [
   '@simplewebauthn/server',
   'features/land/detail/',
   'features/land/home/',
+  'leaflet',
+  'features/land/map/',
+  'features/land/boundary/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in

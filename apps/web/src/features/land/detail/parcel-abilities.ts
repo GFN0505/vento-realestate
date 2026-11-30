@@ -21,6 +21,8 @@ export function parcelAbilities(parcel: ParcelDetail) {
     editEncumbrance: writable && parcel.can.edit,
     /** Clear (ask for approval): edit, and create for the evidence upload. */
     clearEncumbrance: writable && parcel.can.clear,
+    /** Add, replace or remove the boundary (slice 3: Land & title edit). */
+    editBoundary: writable && parcel.can.edit,
     // Restoring a parcel of an archived company would leave it read-only anyway.
     restore: parcel.readOnly === 'archived' && !parcel.entity.archived && parcel.can.delete,
   }
@@ -31,7 +33,8 @@ export function parcelAbilities(parcel: ParcelDetail) {
       abilities.editParcel ||
       abilities.editStages ||
       abilities.archive ||
-      abilities.recordEncumbrance,
+      abilities.recordEncumbrance ||
+      abilities.editBoundary,
   }
 }
 

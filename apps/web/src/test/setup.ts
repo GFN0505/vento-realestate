@@ -12,6 +12,19 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// jsdom has no matchMedia: by default nothing matches (a desktop-width screen, no preferences).
+// Tests that need a phone or a mouse set their own before this runs, or replace it.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  addListener: () => {},
+  removeListener: () => {},
+  dispatchEvent: () => false,
+})) as unknown as typeof window.matchMedia
+
 // jsdom has no layout, so no scrolling: forms scroll their first error into view on submit.
 Element.prototype.scrollIntoView ??= () => {}
 

@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, PARCELS, parcelOf, RECEIPT_PNG, SURVEY_PDF, test, toastOf } from '../support/land'
+import {
+  BEACONS_P0012,
+  expect,
+  PARCELS,
+  parcelOf,
+  RECEIPT_PNG,
+  SURVEY_PDF,
+  test,
+  toastOf,
+} from '../support/land'
 
-// J-LND-01 (the boundary is slice 3): register a parcel with what exists now, and who sees what.
+// J-LND-01: register a parcel (with its boundary, step 2), and who sees what.
 
 const NEW_PARCEL = 'Ikoyi Road plot'
 
@@ -166,4 +176,66 @@ test('Land & legal sees the acquisition cost and seller that Sales does not', as
 
   await expect(page.getByText(/Acquired 14 Mar 2025 for ₦840,000,000\.00/).first()).toBeVisible()
   await expect(page.getByText('Bought from Adeyemi family')).toBeVisible()
+})
+
+test.describe('with the boundary from the survey plan (J-LND-01 step 2)', () => {
+  // Plot 22 has no boundary yet, so the same beacons typed again overlap nothing.
+  test.use({ landSetup: 'no-p0012-boundary' })
+
+  test('pasting the beacon table works out the area against the survey plan, and the parcel opens with its boundary', async ({
+    signIn,
+  }) => {
+    const page = await signIn('landLegal')
+    const sheet = await openAddParcel(page)
+    await sheet.getByLabel('Parcel name').fill('Plot 22B, Folu Ayo')
+    await sheet.getByLabel('State', { exact: true }).selectOption({ label: 'Lagos' })
+    await sheet.getByLabel('LGA', { exact: true }).selectOption({ label: 'Ibeju-Lekki' })
+    await sheet.getByLabel('Size', { exact: true }).fill('4.2')
+    await sheet.getByLabel('Company').selectOption({ label: 'Lekki Pearl Estates Ltd' })
+
+    await sheet.getByRole('button', { name: /^Boundary \(optional\)/ }).click()
+    // Lagos starts on the system most of its survey plans use.
+    const system = sheet.getByLabel('Coordinate system')
+    await expect(system.locator('option:checked')).toHaveText('Minna / UTM zone 31N')
+    await sheet.getByRole('button', { name: 'Paste from Excel' }).click()
+    const paste = page.getByRole('dialog', { name: 'Paste from Excel' })
+    await paste.getByLabel('Beacon table').fill(readFileSync(BEACONS_P0012, 'utf8'))
+    await expect(paste.getByText('5 beacons found')).toBeVisible()
+    await paste.getByRole('button', { name: 'Use these beacons' }).click()
+
+    await expect(sheet.getByRole('textbox', { name: /^Easting, / })).toHaveCount(5)
+    await sheet.getByLabel('Area on survey plan').fill('4.20')
+    await expect(
+      sheet.getByText(
+        '4.18 ha worked out from 5 beacons · 4.20 ha on the survey plan · 0.5% difference · Matches the survey plan',
+      ),
+    ).toBeVisible()
+    await sheet.getByRole('button', { name: 'Save parcel' }).click()
+
+    await expect(toastOf(page, 'Plot 22B, Folu Ayo added')).toBeVisible()
+    await expect(page).toHaveURL(/\/land\/[0-9a-f-]{36}/)
+    await expect(page.getByText(/· Boundary 4\.18 ha ·/)).toBeVisible()
+    await page.getByRole('tab', { name: 'Boundary' }).click()
+    await expect(page).toHaveURL(/tab=boundary/)
+    await expect(
+      page.getByRole('region', { name: "Map of Plot 22B, Folu Ayo's boundary" }),
+    ).toBeVisible()
+    // A table on desktop, cards on a phone: every beacon either way, and the closing side.
+    const beacons = page.getByRole('region', { name: 'Beacons' })
+    for (const label of ['SC/LA 4410', 'SC/LA 4412', 'SC/LA 4414']) {
+      await expect(beacons.getByText(label, { exact: true })).toBeVisible()
+    }
+    await expect(beacons.getByText('Closing side, SC/LA 4414 to SC/LA 4410: 147.7 m')).toBeVisible()
+    // Stubbed tiles load, and the provider's attribution shows as plain text.
+    await expect(page.getByText('© E2E test tiles © OpenStreetMap contributors')).toBeVisible()
+    await expect(page.getByText(/The boundary is drawn from the beacons\./)).toHaveCount(0)
+
+    const activityTab = page.getByRole('tab', { name: /^Activity/ })
+    if (await activityTab.isVisible()) await activityTab.click()
+    await expect(
+      page
+        .getByRole('list', { name: 'Activity' })
+        .getByText('Boundary set · 5 beacons · 4.18 ha (Minna / UTM zone 31N)', { exact: true }),
+    ).toBeVisible()
+  })
 })

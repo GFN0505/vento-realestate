@@ -7,6 +7,7 @@ import { usePageTitle } from '@/features/shell/use-page-title'
 import { LAND_TITLE } from '../land-words'
 import { LazyParcelSheet } from '../parcel-sheet-lazy'
 import { parcelQuery } from '../parcels-queries'
+import { LazyBoundarySheet } from './boundary-lazy'
 import { LazyDocumentPreview } from './document-preview-lazy'
 import { LazyEncumbranceSheets } from './encumbrance-sheet-lazy'
 import { LoadedParcel } from './loaded-parcel'
@@ -89,7 +90,7 @@ export function ParcelPage() {
   )
 }
 
-/** The parcel's lazy sheets: title stages and uploads, and the encumbrance ones. */
+/** The parcel's lazy sheets: title stages and uploads, the encumbrance ones, and the boundary. */
 function ParcelSheets({
   parcel,
   search,
@@ -121,6 +122,12 @@ function ParcelSheets({
           upload: abilities.upload,
         }}
         onStage={address.switchStage}
+        onClose={address.closeSheet}
+      />
+      <LazyBoundarySheet
+        open={search.sheet === 'boundary'}
+        parcel={parcel}
+        allowed={abilities.editBoundary}
         onClose={address.closeSheet}
       />
     </>

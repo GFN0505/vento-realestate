@@ -1,7 +1,9 @@
-import { PlusIcon, UploadIcon } from 'lucide-react'
+import { PencilIcon, PlusIcon, UploadIcon } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { ENCUMBRANCE_COPY } from '../encumbrance-words'
+import { LazyBoundaryTab } from './boundary-lazy'
 import { DETAIL_COPY } from './detail-words'
 import { DocumentVault, type VaultProps } from './document-vault'
 import type { CardActions } from './encumbrance-card'
@@ -19,12 +21,14 @@ type Props = VaultProps & {
   onTab: (tab: ParcelTab) => void
   onActivityPage: (page: number) => void
   encumbrances: CardActions & { onAdd: (() => void) | null }
+  /** Edit (or Add) boundary, null when the viewer can't; `onIntent` loads the tab's and sheet's code. */
+  boundary: { onEdit: (() => void) | null; onIntent: () => void }
 }
 
 /**
- * Documents, Encumbrances and Activity, the tab held in the address (`?tab=encumbrances`). Wide
- * screens put the activity beside the card (detail archetype), so the card has two tabs and the
- * open tab's action on the right; narrower ones have all three tabs.
+ * Documents, Encumbrances, Boundary and Activity, the tab held in the address
+ * (`?tab=boundary`). Wide screens put the activity beside the card (detail archetype), so the
+ * card has three tabs and the open tab's action on the right; narrower ones have all four.
  */
 export function ParcelContent({
   tab,
@@ -32,15 +36,17 @@ export function ParcelContent({
   onTab,
   onActivityPage,
   encumbrances,
+  boundary,
   ...vault
 }: Props) {
   const wide = useMediaQuery(WIDE_QUERY)
+  const card = useOpenedOnBoundary(tab)
   const { parcel } = vault
   const docCount = parcel.documents.filter((d) => d.latest).length
   const encCount = parcel.encumbrances.filter((e) => e.status === 'active').length
   const tabs: readonly ParcelTab[] = wide
-    ? ['documents', 'encumbrances']
-    : ['documents', 'encumbrances', 'activity']
+    ? ['documents', 'encumbrances', 'boundary']
+    : ['documents', 'encumbrances', 'boundary', 'activity']
   const showing: ParcelTab = tabs.includes(tab) ? tab : 'documents'
   const label = (t: ParcelTab) =>
     t === 'documents'
@@ -49,7 +55,9 @@ export function ParcelContent({
         ? encCount > 0
           ? `${ENCUMBRANCE_COPY.tab} · ${encCount}`
           : ENCUMBRANCE_COPY.tab
-        : DETAIL_COPY.activity
+        : t === 'boundary'
+          ? DETAIL_COPY.boundary
+          : DETAIL_COPY.activity
 
   const action = !wide
     ? null
@@ -67,30 +75,57 @@ export function ParcelContent({
             {DETAIL_COPY.uploadDocument}
           </Button>
         )
-      : encumbrances.onAdd &&
-        parcel.encumbrances.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={encumbrances.onAdd}
-            onPointerEnter={encumbrances.onIntent}
-            className="text-link hover:text-link-hover"
-          >
-            <PlusIcon aria-hidden />
-            {ENCUMBRANCE_COPY.add}
-          </Button>
-        )
+      : showing === 'boundary'
+        ? boundary.onEdit &&
+          parcel.boundary && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={boundary.onEdit}
+              onPointerEnter={boundary.onIntent}
+              className="text-link hover:text-link-hover"
+            >
+              <PencilIcon aria-hidden />
+              {DETAIL_COPY.editBoundary}
+            </Button>
+          )
+        : encumbrances.onAdd &&
+          parcel.encumbrances.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={encumbrances.onAdd}
+              onPointerEnter={encumbrances.onIntent}
+              className="text-link hover:text-link-hover"
+            >
+              <PlusIcon aria-hidden />
+              {ENCUMBRANCE_COPY.add}
+            </Button>
+          )
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-      <section className="min-w-0 overflow-hidden rounded-[10px] border bg-card">
+      <section ref={card} className="min-w-0 overflow-hidden rounded-[10px] border bg-card">
         <div className="flex items-center justify-between gap-3 border-b pr-3 pl-3 lg:pl-4">
-          <ParcelTabList tabs={tabs} current={showing} label={label} onTab={onTab} />
+          <ParcelTabList
+            tabs={tabs}
+            current={showing}
+            label={label}
+            onTab={onTab}
+            onIntent={(t) => t === 'boundary' && boundary.onIntent()}
+          />
           {action}
         </div>
         <div id="parcel-tab-panel" role="tabpanel" aria-labelledby={`parcel-tab-${showing}`}>
           {showing === 'documents' ? (
             <DocumentVault {...vault} />
+          ) : showing === 'boundary' ? (
+            <LazyBoundaryTab
+              parcel={parcel}
+              onEdit={boundary.onEdit}
+              onIntent={boundary.onIntent}
+              actionBelow={!wide}
+            />
           ) : showing === 'encumbrances' ? (
             <EncumbrancesTab
               parcel={parcel}
@@ -122,4 +157,20 @@ export function ParcelContent({
       )}
     </div>
   )
+}
+
+/**
+ * A phone opened straight at `?tab=boundary` (a shared link, Back) lands on the tab, not on the
+ * header and tracker above it (UI review U9). Only on arrival, never when switching tabs.
+ */
+function useOpenedOnBoundary(tab: ParcelTab) {
+  const card = useRef<HTMLElement>(null)
+  const phone = useMediaQuery(PHONE_QUERY)
+  const arrived = useRef(tab)
+  useEffect(() => {
+    if (!phone || arrived.current !== 'boundary') return
+    arrived.current = 'documents'
+    card.current?.scrollIntoView({ block: 'start' })
+  }, [phone])
+  return card
 }

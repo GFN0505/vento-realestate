@@ -4,7 +4,8 @@ import { ChevronRightIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { EncumbranceBadge } from './encumbrance-badge'
 import { currentStageLine, hectaresText, parcelBadge, placeName } from './land-words'
-import { type ParcelsSearch, rowSearch } from './parcels-search'
+import { rowSearch } from './parcels-list'
+import type { ParcelsSearch } from './parcels-search'
 
 /**
  * Phones (board LandTitleMobile): one card per parcel. Name; reference · place · size with the

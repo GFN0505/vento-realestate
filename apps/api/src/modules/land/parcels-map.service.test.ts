@@ -69,6 +69,7 @@ describe('land.parcels.map', () => {
         sizeSqm: '42000.00',
         encumbrance: { blocked: true, encumbered: true },
         currentStage: { type: 'survey_plan', status: 'not_started' },
+        inProgress: false,
       })
       expect(Object.keys(map.items[0] ?? {}).sort()).toEqual([
         'area',
@@ -76,6 +77,7 @@ describe('land.parcels.map', () => {
         'currentStage',
         'encumbrance',
         'id',
+        'inProgress',
         'lga',
         'name',
         'reference',
@@ -91,6 +93,34 @@ describe('land.parcels.map', () => {
       expect(east).toBeCloseTo(3.793, 2)
       expect(south).toBeCloseTo(6.468, 2)
       expect(north).toBeCloseTo(6.557, 2)
+    }))
+
+  it('says in progress exactly as the list’s chip does, an earlier granted stage included', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      // Survey plan granted, the gazette not started: the current stage reads "not started".
+      const started = await w.mapped([3.792, 6.468], {
+        name: 'Granted survey plan',
+        stages: [
+          { type: 'survey_plan', status: 'granted', statusOn: '2026-01-13' },
+          'excision_gazette',
+          'c_of_o',
+        ],
+      })
+      await w.mapped([3.581, 6.469], { name: 'Nothing started' })
+      await w.mapped([3.387, 6.556], { name: 'Titled', status: 'titled' })
+
+      const map = await w.client.land.parcels.map({})
+      const byName = Object.fromEntries(map.items.map((f) => [f.name, f]))
+      expect(byName['Granted survey plan']).toMatchObject({
+        id: started.id,
+        inProgress: true,
+        currentStage: { type: 'excision_gazette', status: 'not_started' },
+      })
+      expect(byName['Nothing started']?.inProgress).toBe(false)
+      expect(byName.Titled?.inProgress).toBe(false)
+      const chip = await w.client.land.parcels.list({ filter: 'in_progress' })
+      expect(chip.items.map((p) => p.name)).toEqual(['Granted survey plan'])
     }))
 
   it('keeps to the viewport, while the extent and the missing count ignore it', () =>

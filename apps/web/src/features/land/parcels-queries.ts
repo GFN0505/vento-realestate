@@ -1,7 +1,9 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
-import type { ParcelDetail } from '@vento/shared'
+import type { Bbox, ParcelDetail, ParcelsMapInput } from '@vento/shared'
 import { orpc } from '@/lib/orpc'
-import { type ParcelsSearch, parcelsListInput } from './parcels-search'
+import { uuidParam } from '@/lib/search-params'
+import { parcelsListInput } from './parcels-list'
+import type { ParcelsSearch } from './parcels-search'
 
 /*
  * Land & title queries, shared by the list, the detail page, the sheets, ⌘K and Home. In the
@@ -35,6 +37,59 @@ export function parcelSearchQuery(q: string, entityId: string | undefined) {
 
 export function parcelQuery(id: string) {
   return orpc.land.parcels.get.queryOptions({ input: { id }, staleTime: LIST_STALE_MS, retry: 1 })
+}
+
+/** shared's MAP_PAGE_SIZE, written out so this chunk doesn't load the map schema (a test keeps them equal). */
+export const MAP_PAGE = 200
+
+/**
+ * The Map view's request (slice 3 plan §4): the list's `q`, chip and company, page 1 of up to
+ * 200, and the viewport once the map has asked for one (absent: the whole filter, to fit it).
+ */
+export function parcelsMapInput(search: ParcelsSearch, bbox?: Bbox): ParcelsMapInput {
+  return {
+    q: search.q,
+    filter: search.filter ?? 'all',
+    entityId: uuidParam(search.entity),
+    page: 1,
+    pageSize: MAP_PAGE,
+    ...(bbox && { bbox: bbox.map((v) => Math.round(v * 1e5) / 1e5) as Bbox }),
+  }
+}
+
+export function parcelsMapQuery(search: ParcelsSearch, bbox?: Bbox) {
+  return orpc.land.parcels.map.queryOptions({
+    input: parcelsMapInput(search, bbox),
+    staleTime: LIST_STALE_MS,
+    retry: 1,
+    // Panning keeps the drawn parcels until the next ones arrive.
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Platform configuration that changes by deploy: kept for the session. */
+const SETUP_STALE_MS = 60 * 60 * 1000
+
+/**
+ * `land.mapSetup`: tile URLs and attribution (null in development and CI: the plain grid), the
+ * offered coordinate systems and each state's default, shared by every map and boundary form.
+ */
+export function mapSetupQuery() {
+  return orpc.land.mapSetup.queryOptions({
+    input: {},
+    staleTime: SETUP_STALE_MS,
+    gcTime: SETUP_STALE_MS,
+    retry: 2,
+  })
+}
+
+/** A parcel's boundary with its overlaps (worked out on read); null without one. */
+export function boundaryQuery(parcelId: string) {
+  return orpc.land.boundaries.get.queryOptions({
+    input: { parcelId },
+    staleTime: LIST_STALE_MS,
+    retry: 1,
+  })
 }
 
 /** The duplicate-name hint on Add / Edit parcel. */
@@ -97,11 +152,30 @@ export function refreshParcel(queryClient: QueryClient, parcel: ParcelDetail): v
   })
   // A stage update can file a new version of a document whose earlier ones are open.
   void queryClient.invalidateQueries({ queryKey: orpc.land.documents.versions.key() })
+  // Its status, stage or encumbrance colours the map; a new boundary (Add parcel) shows there.
+  void queryClient.invalidateQueries({ queryKey: orpc.land.parcels.map.key() })
+  void queryClient.invalidateQueries({ queryKey: boundaryQuery(parcel.id).queryKey })
+}
+
+/**
+ * After a boundary is set or removed: the parcel's header fact and version, its activity, the
+ * map, and the overlaps other parcels' boundaries show.
+ */
+export function invalidateBoundary(queryClient: QueryClient, parcelId: string): void {
+  void queryClient.invalidateQueries({ queryKey: parcelQuery(parcelId).queryKey })
+  void queryClient.invalidateQueries({
+    queryKey: orpc.land.parcels.activity.key({ input: { id: parcelId } }),
+  })
+  void queryClient.invalidateQueries({ queryKey: orpc.land.parcels.map.key() })
+  void queryClient.invalidateQueries({ queryKey: orpc.land.boundaries.get.key() })
 }
 
 /** After a write that doesn't answer with the parcel (archive, restore, a version removed). */
 export function invalidateParcel(queryClient: QueryClient, id: string): void {
   void queryClient.invalidateQueries({ queryKey: parcelQuery(id).queryKey })
+  // Archived or restored, it leaves or joins the map, and others' overlaps.
+  void queryClient.invalidateQueries({ queryKey: orpc.land.parcels.map.key() })
+  void queryClient.invalidateQueries({ queryKey: orpc.land.boundaries.get.key() })
   void queryClient.invalidateQueries({
     queryKey: orpc.land.parcels.activity.key({ input: { id } }),
   })

@@ -1,0 +1,102 @@
+/*
+ * The map's styles ride its lazy chunk with Leaflet's own CSS, so Home's stylesheet (in its
+ * 200 KB first load) never grows for a map. Tokens only: these rules read the theme's variables.
+ * Unlayered, so they win over Tailwind's utilities and Leaflet's defaults alike.
+ */
+
+/* The frame (map-frame.css) draws the board's plain grid; tiles cover it when there are any. */
+.vento-map.leaflet-container {
+  background: transparent;
+  font: inherit;
+  border-radius: inherit;
+  color: var(--foreground);
+}
+
+.vento-map.leaflet-container:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.vento-map .leaflet-bar {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.vento-map .leaflet-bar a,
+.vento-map .leaflet-bar a:hover {
+  background-color: var(--card);
+  color: var(--foreground);
+  border-bottom-color: var(--border);
+}
+
+.vento-map .leaflet-bar a:hover {
+  background-color: var(--muted);
+}
+
+.vento-map .leaflet-bar a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.vento-map .leaflet-bar a.leaflet-disabled {
+  color: var(--muted-foreground);
+}
+
+/* 44 px targets on touch screens (design system). */
+@media (pointer: coarse) {
+  .vento-map .leaflet-touch .leaflet-bar a,
+  .vento-map.leaflet-touch .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
+/* The provider's terms ask for it to show; muted, but never hidden. */
+.vento-map .leaflet-control-attribution {
+  background-color: var(--card);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 6px;
+  border-top-left-radius: 6px;
+}
+
+/* Beacon labels (from z17) and a parcel's name on hover: text on the card surface. */
+.vento-map .leaflet-tooltip {
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+
+.vento-map .leaflet-tooltip::before {
+  display: none;
+}
+
+.vento-map .leaflet-tooltip.vento-map-label {
+  background-color: transparent;
+  border: 0;
+  color: var(--foreground);
+  font-weight: 500;
+  padding: 0 4px;
+  /* A halo in the card's colour keeps a label readable over the polygon, grid or tiles (U10). */
+  text-shadow:
+    0 0 2px var(--card),
+    0 0 2px var(--card),
+    0 0 3px var(--card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vento-map .leaflet-zoom-anim .leaflet-zoom-animated,
+  .vento-map .leaflet-fade-anim .leaflet-tile,
+  .vento-map .leaflet-fade-anim .leaflet-popup {
+    transition: none;
+  }
+}

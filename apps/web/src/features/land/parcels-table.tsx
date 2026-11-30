@@ -5,7 +5,8 @@ import { StatusBadge } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
 import { EncumbranceBadge } from './encumbrance-badge'
 import { currentStageLine, hectaresText, lgaLine, parcelBadge, placeName } from './land-words'
-import { type ParcelsSearch, type ParcelsSort, rowSearch } from './parcels-search'
+import { rowSearch } from './parcels-list'
+import type { ParcelsSearch, ParcelsSort } from './parcels-search'
 import { StageBar } from './stage-bar'
 
 const th =

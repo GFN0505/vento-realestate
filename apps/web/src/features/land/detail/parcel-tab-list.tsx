@@ -7,10 +7,12 @@ type Props = {
   current: ParcelTab
   label: (tab: ParcelTab) => string
   onTab: (tab: ParcelTab) => void
+  /** Hover or focus on a tab: start loading what it shows. */
+  onIntent?: (tab: ParcelTab) => void
 }
 
 /** The parcel's tabs (WAI-ARIA tabs: arrows, Home and End move between them). */
-export function ParcelTabList({ tabs, current, label, onTab }: Props) {
+export function ParcelTabList({ tabs, current, label, onTab, onIntent }: Props) {
   function onKeyDown(event: KeyboardEvent) {
     const at = tabs.indexOf(current)
     const to =
@@ -47,6 +49,8 @@ export function ParcelTabList({ tabs, current, label, onTab }: Props) {
           aria-controls="parcel-tab-panel"
           tabIndex={current === t ? 0 : -1}
           onClick={() => onTab(t)}
+          onPointerEnter={onIntent && (() => onIntent(t))}
+          onFocus={onIntent && (() => onIntent(t))}
           className={cn(
             'min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] tabular-nums outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:min-h-12',
             current === t

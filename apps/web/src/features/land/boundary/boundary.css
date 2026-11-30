@@ -1,0 +1,136 @@
+/*
+ * The boundary chunk's layout (Edit boundary sheet, beacon grid). It rides the chunk, so Home's
+ * stylesheet never grows for it. Unlayered, so it wins over the sheet's Tailwind width.
+ */
+
+/* Wide side sheet (plan §8): the map beside the fields from 1024 px; full screen on phones. */
+@media (min-width: 640px) {
+  .vento-boundary-sheet {
+    width: min(100vw, 600px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .vento-boundary-sheet {
+    width: min(calc(100vw - 3rem), 1080px);
+  }
+}
+
+.vento-boundary-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Phones and narrow sheets: the beacons first, the preview under them. */
+.vento-boundary-editor > .vento-boundary-preview {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .vento-boundary-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .vento-boundary-editor > .vento-boundary-preview {
+    order: 0;
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - 15rem);
+  }
+
+  .vento-boundary-editor > .vento-boundary-preview > .vento-map-frame {
+    flex: 1;
+  }
+}
+
+/*
+ * The beacon table from 640 px (phones get cards): fixed shares so a 9-digit coordinate always
+ * shows whole and a label has the most room (UI review U3). In a narrow box (the 480 px Add parcel
+ * sheet) Side gives way; the closing side's line and the parcel's tab still give every side.
+ */
+.vento-beacon-box {
+  container-type: inline-size;
+}
+
+.vento-beacon-grid {
+  table-layout: fixed;
+  min-width: 22rem;
+}
+
+.vento-beacon-grid input {
+  padding-inline: 0.5rem;
+  font-size: 13px;
+}
+
+.vento-beacon-grid col:nth-child(1) {
+  width: 30%;
+}
+.vento-beacon-grid col:nth-child(2),
+.vento-beacon-grid col:nth-child(3) {
+  width: 25%;
+}
+.vento-beacon-grid col:nth-child(4) {
+  width: 11%;
+}
+.vento-beacon-grid col:nth-child(5) {
+  width: 2.75rem;
+}
+
+@container (max-width: 30rem) {
+  .vento-beacon-grid col:nth-child(1) {
+    width: 36%;
+  }
+  .vento-beacon-grid col:nth-child(2),
+  .vento-beacon-grid col:nth-child(3) {
+    width: 29%;
+  }
+
+  .vento-beacon-grid col:nth-child(4),
+  .vento-beacon-grid th:nth-child(4),
+  .vento-beacon-grid td:nth-child(4) {
+    display: none;
+  }
+}
+
+/* Paste from Excel's close: 44 px on phones (the shared dialog's is 32 px), 32 px from 768 px. */
+.vento-dialog-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+
+.vento-dialog-close:hover {
+  background-color: var(--muted);
+}
+
+.vento-dialog-close:focus-visible {
+  outline: 2px solid var(--ring);
+}
+
+.vento-dialog-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 768px) {
+  .vento-dialog-close {
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+  }
+}

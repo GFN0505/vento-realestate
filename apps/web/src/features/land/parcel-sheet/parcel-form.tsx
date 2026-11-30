@@ -1,5 +1,6 @@
 import { type Entity, PARCEL_STATUS_LABELS, type ParcelDetail } from '@vento/shared'
 import { type Path, useForm, useWatch } from 'react-hook-form'
+import { type BoundarySection, BoundarySectionField } from './boundary-section'
 import { MoreOptions } from './more-options'
 import { ParcelDocumentsField } from './parcel-documents'
 import { ParcelFields } from './parcel-fields'
@@ -41,12 +42,15 @@ type Props = {
   autoFocusName: boolean
   /** Uploads stop while offline; the drop zone says so by being disabled. */
   offline: boolean
+  /** Add only: the Boundary section (slice 3). */
+  boundary: BoundarySection | null
   onSubmit: () => void
 }
 
 /**
- * Add / Edit parcel's fields (ParcelEditor board without the map until slice 3): the essentials,
- * then More options, then (Add only) Documents and the title stages they grant. Enter submits.
+ * Add / Edit parcel's fields (ParcelEditor board): the essentials (Add: with the optional
+ * Boundary under Size; the map is on the parcel's page), then More options, then (Add only)
+ * Documents and the title stages they grant. Enter submits.
  */
 export function ParcelForm({
   form,
@@ -56,6 +60,7 @@ export function ParcelForm({
   documents,
   autoFocusName,
   offline,
+  boundary,
   onSubmit,
 }: Props) {
   const [state, stages, status] = useWatch({
@@ -85,6 +90,7 @@ export function ParcelForm({
         event.preventDefault()
         onSubmit()
       }}
+      onPaste={boundary?.onPaste}
       onBlurCapture={(event) => {
         const name = (event.target as { name?: string }).name as Path<ParcelFormValues> | undefined
         if (name && form.getFieldState(name).isDirty) void form.trigger(name)
@@ -98,6 +104,7 @@ export function ParcelForm({
         autoFocusName={autoFocusName}
         statusLocked={locked}
         statusNote={statusNote}
+        afterSize={boundary && <BoundarySectionField section={boundary} form={form} />}
       />
       <MoreOptions form={form} showMoney={showMoney} defaultOpen={moreFilled} />
       {documents && (
