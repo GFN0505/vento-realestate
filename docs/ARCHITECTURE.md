@@ -20,7 +20,10 @@ apps/
                            manage-rules.ts (who may manage whom on Team, with the permission ceiling: one source for the
                            services and team.list's flags), role-refusals.ts (who may make, edit, delete, duplicate and give
                            which role: one source for the roles service and roles.list's flags),
-                           grants.ts (which entities a granter may give), new-owner-alerts.ts
+                           grants.ts (which companies and projects a granter may give), new-owner-alerts.ts,
+                           effective-limits.ts (the only reader of company and project limit rows: a member's or
+                           invitation's effective companies and projects as SQL fragments, decision 0030; a grep test
+                           keeps every other file off those tables), limit-writes.ts (their only writer)
       platform/            feature flags and plans: availability resolver, in-memory snapshot store, plan limits,
                            operations (stage, group, overrides, plans, trials, add-ons, super-admins; shared previews,
                            describe.ts, impact.ts), platform-error.ts, explain.ts (the console's "why" per feature),

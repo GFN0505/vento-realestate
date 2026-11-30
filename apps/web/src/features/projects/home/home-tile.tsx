@@ -4,8 +4,8 @@ import type { ProjectsHome } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { StatCard } from '@/components/stat-card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { can } from '@/lib/permissions'
+import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { canCreateProjects } from '@/lib/can-create-projects'
 import { type HomeView, projectsHomeQuery } from '../projects-queries'
 import { PROJECTS_HOME_COPY } from './projects-home-words'
 import { useHomeFilter } from './use-home-filter'
@@ -32,7 +32,7 @@ type Props = TileProps & {
 export function ProjectsStatTile({ label, icon, view, figure }: Props) {
   const { entityId, projectId } = useHomeFilter()
   const home = useQuery(projectsHomeQuery(view, entityId, projectId))
-  const canCreate = can(useEffectiveAccess().permissions, 'projects', 'create')
+  const canCreate = canCreateProjects(useEffectiveAccess().permissions, useMe())
   const data = home.data
 
   if (!data) {

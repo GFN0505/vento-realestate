@@ -15,9 +15,12 @@ import type { ProjectForm } from './project-values'
 export function MoreProjectOptions({
   form,
   defaultOpen,
+  projectId,
 }: {
   form: ProjectForm
   defaultOpen: boolean
+  /** Editing: the project, so the manager choices fit it. */
+  projectId?: string
 }) {
   const id = useId()
   const { errors } = form.formState
@@ -27,7 +30,7 @@ export function MoreProjectOptions({
   const [draft, setDraft] = useState('')
   const entityId = useWatch({ control: form.control, name: 'entityId' })
   const managers = useQuery({
-    ...managerOptionsQuery(entityId),
+    ...managerOptionsQuery(entityId, projectId),
     enabled: shown && isUuid(entityId),
   })
 

@@ -50,6 +50,9 @@ export const membersContract = {
   /**
    * The updated row, so the web replaces it in place. Undo calls this again with the old values.
    * `outcome` (always sent): making someone an owner may wait for approval, with `row` unchanged.
+   * `projectIds` (decision 0030): FORBIDDEN `project_limit` when a granter limited to projects
+   * gives companies or all companies; NOT_FOUND for a project outside the granter's access (or
+   * with Projects unavailable); CONFLICT `project_unavailable` for an archived one.
    */
   updateAccess: platform
     .input(updateMemberAccessInput)
@@ -62,6 +65,7 @@ export const invitationsContract = {
   /**
    * All or nothing. Every clashing email comes back in the CONFLICT data. Owner invitations that
    * need approval aren't created yet: `requested` (always sent) names each with its request.
+   * `projectIds`: the same rules and errors as `members.updateAccess`.
    */
   create: platform.input(createInvitationsInput).output(
     notice.extend({

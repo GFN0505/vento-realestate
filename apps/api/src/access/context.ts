@@ -13,6 +13,7 @@ import { rawTimestamp } from '@/db/raw'
 import { members, organizations, roles, sessions, users } from '@/db/schema'
 import type { OrganizationAvailability } from '@/platform/availability'
 import type { Storage } from '@/storage'
+import { effectiveEntityIdsSql, projectIdsSql } from './effective-limits'
 
 /** The signed-in person, from Better Auth's user row. */
 export type AuthUser = {
@@ -51,8 +52,14 @@ export type MemberContext = {
   roleKey: SystemRoleKey | null
   roleName: string
   permissions: PermissionSet
-  /** null = all entities. */
+  /**
+   * The effective company limit (null = all entities): the company rows, narrowed to the
+   * companies of the member's projects when they're limited to projects (decision 0030).
+   * entityScope and every "all companies?" check read this.
+   */
   entityIds: string[] | null
+  /** null = not limited to projects; else those projects, archived ones included. */
+  projectIds: string[] | null
   /** The role's own value (roles and the manage rules use it). */
   requiresTwoStep: boolean
   /** The organization's "Require two-step for everyone" and when it was last changed. */
@@ -100,6 +107,7 @@ type MembershipRow = {
   organization_two_step_since: Date | string | null
   permissions: string[] | null
   entity_ids: string[] | null
+  project_ids: string[] | null
   last_active_at: Date | string | null
   release_group: 'standard' | 'pilot' | 'internal' | null
   plan_version_id: string | null
@@ -133,10 +141,10 @@ export async function loadMembership(
       o.two_step_required_changed_at as organization_two_step_since,
       (select array_agg(rp.module || '.' || rp.action) from role_permissions rp
         where rp.role_id = r.id) as permissions,
-      -- Every limit row, archived entities included: a member limited only to archived
-      -- companies must read as that list ("No company"), never as null (all companies).
-      (select array_agg(l.entity_id) from member_entity_limits l
-        where l.member_id = m.id) as entity_ids,
+      -- Every limit row, archived entities and projects included: a member limited only to
+      -- archived companies must read as that list ("No company"), never as null (all).
+      ${effectiveEntityIdsSql(sql`m.id`)} as entity_ids,
+      ${projectIdsSql(sql`m.id`)} as project_ids,
       m.last_active_at, op.release_group, op.plan_version_id
     from members m
     join roles r on r.id = m.role_id and r.organization_id = m.organization_id
@@ -158,6 +166,7 @@ export async function loadMembership(
       roleName: row.role_name,
       permissions: toPermissionSet(row.permissions ?? []),
       entityIds: row.entity_ids,
+      projectIds: row.project_ids,
       requiresTwoStep: row.requires_two_step,
       organizationTwoStep: organizationTwoStepOf(row),
       lastActiveAt: rawTimestamp(row.last_active_at),
@@ -297,6 +306,7 @@ type ViewerRow = {
   organization_two_step_since: Date | string | null
   permissions: string[] | null
   entity_ids: string[] | null
+  project_ids: string[] | null
 }
 
 /**
@@ -317,8 +327,8 @@ export async function lockViewer<T extends Pick<ServiceContext, 'organizationId'
       o.two_step_required_changed_at as organization_two_step_since,
       (select array_agg(rp.module || '.' || rp.action) from role_permissions rp
         where rp.role_id = r.id) as permissions,
-      (select array_agg(l.entity_id) from member_entity_limits l
-        where l.member_id = m.id) as entity_ids
+      ${effectiveEntityIdsSql(sql`m.id`)} as entity_ids,
+      ${projectIdsSql(sql`m.id`)} as project_ids
     from members m
     join roles r on r.id = m.role_id and r.organization_id = m.organization_id
     join organizations o on o.id = m.organization_id
@@ -342,6 +352,7 @@ export async function lockViewer<T extends Pick<ServiceContext, 'organizationId'
       roleName: row.role_name,
       permissions: toPermissionSet(row.permissions ?? []),
       entityIds: row.entity_ids,
+      projectIds: row.project_ids,
       requiresTwoStep: row.requires_two_step,
       organizationTwoStep: organizationTwoStepOf(row),
     },

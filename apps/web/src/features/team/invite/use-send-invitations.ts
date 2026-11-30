@@ -7,7 +7,8 @@ import { checklistQuery } from '@/features/checklist/checklist-queries'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
 import { errorReason } from '@/lib/error-data'
-import { client } from '@/lib/orpc'
+import { client, orpc } from '@/lib/orpc'
+import { chosenAccess } from '../access-choice'
 import { teamListKey } from '../team-queries'
 import { rememberInviteRole } from './default-role'
 import { type InviteDraft, type InviteRow, inviteDraft } from './use-invite-draft'
@@ -27,11 +28,23 @@ export function validateDraft(draft: InviteDraft, sendable = draft.rows): Invite
   return {
     emails: draft.rows.length === 0 ? 'Add at least one email' : null,
     role: draft.roleId === null && sendable.some((r) => r.roleId === null) ? 'Choose a role' : null,
-    entities:
-      draft.entityMode === 'some' && draft.entityIds.length === 0
-        ? 'Choose at least one company, or allow all'
-        : null,
+    entities: accessError(draft.access),
   }
+}
+
+function accessError(access: InviteDraft['access']): string | null {
+  if (access.mode === 'projects') {
+    return access.projectIds.length === 0 ? 'Choose at least one project' : null
+  }
+  return access.mode === 'some' && access.ids.length === 0
+    ? 'Choose at least one company, or allow all'
+    : null
+}
+
+/** A new invitation keeps nothing, so a null project limit is simply left out. */
+function invitationPayload(access: InviteDraft['access']) {
+  const { entityIds, projectIds } = chosenAccess(access)
+  return projectIds ? { entityIds, projectIds } : { entityIds }
 }
 
 function conflictLists(error: unknown) {
@@ -69,7 +82,7 @@ export function useSendInvitations(onSent: (sent: readonly string[]) => void) {
           // validateDraft guarantees a role for every row.
           roleId: row.roleId ?? draft.roleId ?? '',
         })),
-        entityIds: draft.entityMode === 'all' ? null : [...draft.entityIds],
+        ...invitationPayload(draft.access),
         // Only an owner invitation under an approval rule needs it; the server says when.
         reason: draft.reason.trim() || undefined,
       }),
@@ -107,12 +120,14 @@ export function useSendInvitations(onSent: (sent: readonly string[]) => void) {
       const reason = errorReason(error)
       if (
         reason === 'entity_unavailable' ||
+        reason === 'project_unavailable' ||
         reason === 'role_unavailable' ||
         (error instanceof ORPCError && error.code === 'NOT_FOUND')
       ) {
         // An entity was archived (or a role deleted) meanwhile: refresh the choices.
         void queryClient.invalidateQueries({ queryKey: entitiesQuery().queryKey })
         void queryClient.invalidateQueries({ queryKey: rolesQuery().queryKey })
+        void queryClient.invalidateQueries({ queryKey: orpc.projects.options.key() })
       }
       inviteDraft.setError(error)
     },

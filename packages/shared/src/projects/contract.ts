@@ -107,7 +107,8 @@ export const projectsContract = {
   /** projects.edit. Active members with Projects edit whose companies include `entityId`. */
   managerOptions: projects.input(managerOptionsInput).output(paginated(managerOption)),
   /**
-   * projects.create. FORBIDDEN `plan_limit`; CONFLICT `name_taken`, `entity_archived`;
+   * projects.create. FORBIDDEN `plan_limit`, `project_limit_create` (the member is limited to
+   * chosen projects, decision 0030); CONFLICT `name_taken`, `entity_archived`;
    * BAD_REQUEST `date_outside_project`, `lga_not_in_state`, `dates_incomplete`,
    * `manager_unavailable`; NOT_FOUND for a company, parcel or manager outside access.
    */

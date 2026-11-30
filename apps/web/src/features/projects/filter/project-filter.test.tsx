@@ -228,4 +228,49 @@ describe('Project filter', () => {
     expect(select).toHaveValue('')
     expect(screen.queryByRole('option', { name: 'This project' })).not.toBeInTheDocument()
   })
+
+  it('shows a member limited to one project their project as a fixed label', () => {
+    const base = testMe('project_manager', { features: PROJECTS })
+    const me = base.member
+      ? { ...base, member: { ...base.member, projectIds: [VICTORIA.id] } }
+      : base
+    renderWithMe(<ProjectFilter compact={false} sync />, me, undefined, (qc) =>
+      qc.setQueryData(projectOptionsQuery(undefined).queryKey, {
+        items: [VICTORIA],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+      }),
+    )
+
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
+    expect(screen.getByText('Victoria Gardens Phase 2')).toBeVisible()
+  })
+
+  it('names the page’s archived project for a member limited to it and one other', () => {
+    router.page = { projectId: id(5) }
+    const base = testMe('project_manager', { features: PROJECTS })
+    const me = base.member
+      ? { ...base, member: { ...base.member, projectIds: [VICTORIA.id, id(5)] } }
+      : base
+    renderWithMe(<ProjectFilter compact={false} sync />, me, undefined, (qc) => {
+      qc.setQueryData(projectOptionsQuery(undefined).queryKey, {
+        items: [VICTORIA],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+      })
+      qc.setQueryData(projectQuery(id(5)).queryKey, { name: 'Victoria Gardens Phase 3' } as never)
+    })
+
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue(
+      'Victoria Gardens Phase 3',
+    )
+  })
+
+  it('keeps the menu for a member with one project who isn’t limited to it', () => {
+    renderFilter([VICTORIA])
+
+    expect(screen.getByRole('combobox', { name: 'Project' })).toBeInTheDocument()
+  })
 })

@@ -64,6 +64,11 @@ export const badRequestReason = z.enum([
   'too_many_milestones',
   /** A project manager who isn't active, can't edit projects, or can't see the company. */
   'manager_unavailable',
+  /**
+   * Companies sent while the member's project limit is kept (`projectIds` omitted): send
+   * `projectIds: null` to switch to companies (decision 0030).
+   */
+  'one_access_kind',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -75,6 +80,13 @@ export const forbiddenReason = z.enum([
   'invitation_email_mismatch',
   /** A granter limited to some entities can only give access within them. */
   'entity_limit',
+  /**
+   * A granter limited to projects can only give projects within their own access, never
+   * companies or all companies (decision 0030).
+   */
+  'project_limit',
+  /** A member limited to projects can't add new ones: a new project would sit outside their limit. */
+  'project_limit_create',
   /** A create would go over the plan's limit (projects, entities, people). */
   'plan_limit',
   /** The target role, person or invitation can do things the viewer can't (permission ceiling). */
@@ -114,6 +126,11 @@ export const conflictReason = z.enum([
   'not_archivable',
   /** An archived entity of this organization was chosen for access; choose again. */
   'entity_unavailable',
+  /**
+   * An archived project was chosen for access (choose again), or an invitation's project was
+   * archived before it was accepted.
+   */
+  'project_unavailable',
   /** Another live role already has this name (any case, built-ins included). */
   'role_name_taken',
   /** Someone saved the role since it was loaded; `changedByName` says who. */

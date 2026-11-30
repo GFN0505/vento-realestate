@@ -103,6 +103,21 @@ describe('auditFieldChanges', () => {
     ])
   })
 
+  it('words a project limit as "Only A and B"', () => {
+    expect(
+      auditFieldChanges(
+        { projects: ['Victoria Gardens Phase 2'] },
+        { projects: ['Parkview Phase 1', 'Victoria Gardens Phase 2'] },
+      ),
+    ).toEqual([
+      {
+        label: 'Projects',
+        before: 'Only Victoria Gardens Phase 2',
+        after: 'Only Parkview Phase 1 and Victoria Gardens Phase 2',
+      },
+    ])
+  })
+
   it('expands permissions to one row per module', () => {
     expect(
       auditFieldChanges(

@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import type { MeProject } from '@vento/shared'
+import { useEffect, useSyncExternalStore } from 'react'
+import type { AccessValue } from '../access-choice'
 import { type ParsedEmail, parseEmails, toParsed } from './parse-emails'
 
 /*
@@ -20,8 +22,6 @@ export type InviteRow = ParsedEmail & {
   clash: RowClash | null
 }
 
-export type EntityMode = 'all' | 'some'
-
 export type InviteDraft = {
   /** What's still in the box (an unfinished address, or what didn't fit under 20). */
   text: string
@@ -29,8 +29,8 @@ export type InviteDraft = {
   roleId: string | null
   /** "Give people different roles": each row shows its own role menu. Off by default. */
   perRow: boolean
-  entityMode: EntityMode
-  entityIds: readonly string[]
+  /** Companies or projects, one kind at a time (decision 0030). */
+  access: AccessValue
   /** "Removed 1 duplicate" or the 20-at-a-time line, announced politely. */
   notice: string | null
   /** The last refusal, for the footer (plan limit, clashes, connection). */
@@ -42,20 +42,29 @@ export type InviteDraft = {
 export const BATCH_LIMIT_NOTICE =
   'You can invite 20 people at a time. Send these, then invite the rest.'
 
-const empty = (limits: readonly string[] | null): InviteDraft => ({
+const empty = (
+  limits: readonly string[] | null,
+  projectLimits: readonly MeProject[] | null,
+): InviteDraft => ({
   text: '',
   rows: [],
   roleId: null,
   perRow: false,
-  // A granter limited to some entities can only give those (all ticked to start).
-  entityMode: limits ? 'some' : 'all',
-  entityIds: limits ?? [],
+  // A granter limited to some companies (or projects) can only give those, all ticked to start.
+  // Archived projects stay in their own limit but can't be given to anyone new.
+  access: projectLimits
+    ? {
+        mode: 'projects',
+        ids: [],
+        projectIds: projectLimits.filter((p) => !p.archived).map((p) => p.id),
+      }
+    : { mode: limits ? 'some' : 'all', ids: limits ?? [], projectIds: [] },
   notice: null,
   error: null,
   reason: '',
 })
 
-let draft: InviteDraft = empty(null)
+let draft: InviteDraft = empty(null, null)
 const listeners = new Set<() => void>()
 
 function set(next: Partial<InviteDraft>) {
@@ -72,8 +81,8 @@ function noticeFor(duplicates: number, overflow: boolean): string | null {
 export const inviteDraft = {
   get: () => draft,
   /** A fresh sheet for this granter (and an optional prefill from "Invite again"). */
-  reset(limits: readonly string[] | null) {
-    draft = empty(limits)
+  reset(limits: readonly string[] | null, projectLimits: readonly MeProject[] | null = null) {
+    draft = empty(limits, projectLimits)
     for (const listener of listeners) listener()
   },
   setText: (text: string) => set({ text }),
@@ -120,8 +129,16 @@ export const inviteDraft = {
     set({ rows: draft.rows.map((r) => (r.email === email ? { ...r, roleId } : r)) })
   },
   setRole: (roleId: string) => set({ roleId }),
-  setEntityMode: (entityMode: EntityMode) => set({ entityMode }),
-  setEntityIds: (entityIds: readonly string[]) => set({ entityIds }),
+  setAccess: (access: AccessValue) => set({ access }),
+  /**
+   * Drops chosen projects that aren't among the choices any more (archived meanwhile), so a
+   * project nobody can see or untick never blocks Send.
+   */
+  keepProjects(available: ReadonlySet<string>) {
+    const { access } = draft
+    const projectIds = access.projectIds.filter((id) => available.has(id))
+    if (projectIds.length !== access.projectIds.length) set({ access: { ...access, projectIds } })
+  },
   setError: (error: unknown) => set({ error }),
   setReason: (reason: string) => set({ reason }),
   /** Marks every row the server says is already in or invited. */
@@ -153,4 +170,17 @@ export function useInviteDraft(): InviteDraft {
     () => draft,
     () => draft,
   )
+}
+
+/**
+ * Once the project choices load (all of them, not a first page of many), chosen projects that
+ * aren't among them leave the draft: an archived project can't be given (decision 0030).
+ */
+export function useKeepAvailableProjects(
+  options: { items: readonly { id: string }[]; total: number } | undefined,
+) {
+  useEffect(() => {
+    if (!options || options.total > options.items.length) return
+    inviteDraft.keepProjects(new Set(options.items.map((p) => p.id)))
+  }, [options])
 }

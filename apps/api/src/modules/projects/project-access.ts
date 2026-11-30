@@ -8,17 +8,28 @@ import { conflict, notFound } from '@/lib/errors'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 
 // Who may see and change which project (plan §2, decision 0030). Every Projects query goes
-// through projectScope: slice 2 narrows it with project limits there and nowhere else. A project
+// through projectScope, which narrows by project limits here and nowhere else. A project
 // outside it is NOT_FOUND, whatever the id, and so are its phases, milestones, links and files.
 
 type ScopeCtx = Pick<ServiceContext, 'organizationId' | 'member'>
 
-/** This organization's projects within the member's companies (and, from slice 2, projects). */
+/** This organization's projects within the member's companies and, when limited, projects. */
 export function projectScope(ctx: ScopeCtx): SQL {
+  const limit = ctx.member.projectIds
   return and(
     eq(projects.organizationId, ctx.organizationId),
     entityScope(ctx.member, projects.entityId),
+    limit === null ? undefined : limit.length ? inArray(projects.id, limit) : sql`false`,
   ) as SQL
+}
+
+/** projectScope for a row already loaded (counted-not-named lists such as a parcel's projects). */
+export function inProjectScope(
+  member: { entityIds: readonly string[] | null; projectIds: readonly string[] | null },
+  project: { id: string; entityId: string },
+): boolean {
+  if (member.entityIds !== null && !member.entityIds.includes(project.entityId)) return false
+  return member.projectIds === null || member.projectIds.includes(project.id)
 }
 
 /** Joins a project to its company (same organization by the composite key). */

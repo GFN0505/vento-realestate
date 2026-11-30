@@ -341,7 +341,7 @@ Every table is organization-scoped and follows the same pattern:
 
 New enums, built from shared constants: `diary_delay_reason`, `photo_location_source`, `photo_time_source`, `issue_type`, `issue_status`. The file `file_purpose` gains `site_photo`.
 
-### PR 1 · `0030_project_limits.sql` (generated) · schema in `db/schema/access.ts`
+### PR 1 · `0030_project_limits.sql` (generated) · schema in `db/schema/project-limits.ts`
 | Table | Columns | Keys and indexes |
 |---|---|---|
 | `member_project_limits` | `memberId`, `projectId` | FK `(organization_id, member_id) → members`; FK `(organization_id, project_id) → projects` restrict; unique `(member_id, project_id)`; index `(organization_id, project_id)` |
@@ -351,7 +351,7 @@ New enums, built from shared constants: `diary_delay_reason`, `photo_location_so
 - `project_limits_project_active`: INSERT refused when the project is archived.
 - Parent columns are immutable.
 - TRUNCATE is refused.
-- Rows are deleted only by the access writers (delete-and-insert, as entity limits are).
+- Rows are written only by `access/limit-writes.ts`: a member's kept projects stay in place (so a project archived since isn't inserted again), the others are deleted and the new ones inserted.
 
 ### PR 2 · `0032_site_diary.sql` (generated) · schema in `db/schema/site-diary.ts`
 
@@ -454,23 +454,25 @@ They replace the raw reads in:
 - `entities.service.ts#membersOnlyThisEntity` (project-limited members whose only company is this one count too);
 - `team.service.ts` (the entity filter and the access column).
 
-**`effective-limits.test.ts`** greps `apps/api/src` and fails if `member_entity_limits` or `member_project_limits` is read anywhere except:
+**`effective-limits.test.ts`** greps `apps/api/src` and fails if any limit table (member or invitation, company or project) is named anywhere except:
 - this file;
-- the schema, seed and factories;
-- the two writers (`members.service.ts`, `invitations.service.ts`).
+- the schema (`db/schema/access.ts`, `db/schema/project-limits.ts`), seed and factories;
+- the one writer, `access/limit-writes.ts` (a member's limits, a new invitation's, and the copy on joining). The members and invitations services call it; they no longer touch the tables.
+
+`effective-limits.ts` also reads, for a project moving company, the effective companies of the members limited to it before and after; `projects.project.updated` records `membersCompaniesMoved` (member ids) when any changed.
 
 **`projectScope(ctx)`** (`modules/projects/project-access.ts`) gains `ctx.member.projectIds === null ? undefined : inArray(projects.id, projectIds)`.
 
 | Procedure (existing) | Change | New errors |
 |---|---|---|
-| `members.updateAccess` | input gains `projectIds: z.array(id).min(1).max(50).nullable().default(null)`; refine: not both `entityIds` and `projectIds` ("Choose companies or projects, not both"). The make-owner plug-in payload carries it. | FORBIDDEN `project_limit` ("You can only give access to the projects you can see. Choose them instead of companies."); NOT_FOUND (a project outside the granter's scope, or `projects` unavailable); CONFLICT `project_unavailable` ("One of the projects you chose is archived. Choose again.") |
+| `members.updateAccess` | input gains `projectIds: z.array(id).min(1).max(50).nullable().optional()`: omitted keeps the member's project limit as it is (a role change, its Undo and Make owner never widen access; companies with it are `one_access_kind`), null clears it, a list replaces it. Refine: not both `entityIds` and `projectIds` ("Choose companies or projects, not both"). The make-owner plug-in payload carries it and `current` (the target's access kind and rows when asked); approval goes stale if they changed, and a payload without `current` goes stale if the target now has a project limit. The approver always sees an Access line ("Only Victoria Gardens Phase 2"). | FORBIDDEN `project_limit` ("You can only give access to the projects you can see. Choose them instead of companies."); NOT_FOUND (a project outside the granter's scope, or `projects` unavailable); CONFLICT `project_unavailable` for a newly added archived project ("Victoria Gardens Phase 3 is archived. Choose another project."); projects the member already has stay, archived or not |
 | `invitations.create` | the same `projectIds`; acceptance copies `invitation_project_limits` to `member_project_limits` in its transaction | same |
 | `team.list` | `entityAccess` gains `{ kind: 'projects', projects: entityRef[], hiddenCount }`; projects outside the viewer's scope are counted, never named | – |
-| `invitations.preview` | gains `projects: string[] \| null` ("Victoria Gardens Phase 2 only") | – |
-| `account.me` | `member.projectIds: id[] \| null` | – |
+| `invitations.preview` | gains `projects: string[] \| null` (shown as "Only Victoria Gardens Phase 2" by the shared `projectAccessText`) | – |
+| `account.me` | `member.projectIds: id[] \| null` and `member.projects: { id, name, archived }[] \| null` (the web labels archived ones, which `projects.options` leaves out) | – |
 | `projects.create` | – | FORBIDDEN `project_limit_create` |
 
-`assertGrantableProjects(tx, ctx, projectIds)` goes in `access/grants.ts`, beside `assertGrantableEntities`. It loads the projects through `projectScope` (so outside scope is NOT_FOUND) and refuses archived ones. `manage-rules.ts#withinGranterAccess` compares effective access: a target with a project limit is within a granter's access when every project is in the granter's scope.
+`assertGrantableProjects(tx, ctx, projectIds, held)` goes in `access/grants.ts`, beside `assertGrantableEntities`. It loads the projects through `projectScope` (so outside scope is NOT_FOUND) `FOR SHARE` (an archive waits, or wins and is seen), and refuses archived ones that aren't already `held`, naming the first. The copy on joining locks the invitation's projects the same way. `manage-rules.ts#withinGranterAccess` compares effective access: a target with a project limit is within a granter's access when every project is in the granter's scope.
 
 ### Site diary (PR 2): `packages/shared/src/projects/diary-schema.ts`, `diary-contract.ts`
 Everything is on `forFeature('projects.site_diary')` and goes through `projectScope`. Inputs are `strictObject`. Lists use `paginated`.

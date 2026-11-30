@@ -19,6 +19,7 @@ import { runQueries } from '@/db/run-queries'
 import { auditEvents, parcels, titleStages, users } from '@/db/schema'
 import { actorFor, actorStandingOf } from '@/modules/audit/audit-read.service'
 import { projectsOnParcels } from '@/modules/projects/parcel-links'
+import { inProjectScope } from '@/modules/projects/project-access'
 import { boundarySummaryOf } from './boundary-read'
 import { documentsOf } from './document-read'
 import {
@@ -296,8 +297,7 @@ async function projectsOf(db: DbOrTx, ctx: Ctx, parcelId: string) {
     return none
   }
   const all = (await projectsOnParcels(db, ctx.organizationId, [parcelId])).get(parcelId) ?? []
-  const limit = ctx.member.entityIds
-  const shown = all.filter((p) => limit === null || limit.includes(p.entityId))
+  const shown = all.filter((p) => inProjectScope(ctx.member, p))
   return {
     projects: shown.map((p) => ({ id: p.id, name: p.name, status: p.status })),
     hidden: all.filter(

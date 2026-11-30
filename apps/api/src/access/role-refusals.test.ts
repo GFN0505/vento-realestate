@@ -33,6 +33,7 @@ const viewer = (
   roleKey: options.roleKey ?? null,
   permissions,
   entityIds: options.entityIds ?? null,
+  projectIds: null,
 })
 
 const OWNER = viewer(perms('owner'), { roleKey: 'owner' })

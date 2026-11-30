@@ -29,15 +29,21 @@ export const listTeamInput = paginationInput
 export type ListTeamInput = z.input<typeof listTeamInput>
 
 /**
- * Which entities a person or invitation can see, as far as the viewer may know: a viewer limited
- * to some entities gets only the names inside their own limit, plus how many others there are
- * ("and 1 other").
+ * Which entities or projects a person or invitation can see, as far as the viewer may know: a
+ * viewer limited to some entities (or projects) gets only the names inside their own access,
+ * plus how many others there are ("and 1 other"). `projects`: limited to chosen projects
+ * (decision 0030); elsewhere in Vento that means those projects' companies.
  */
 export const entityAccess = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('all') }),
   z.object({
     kind: z.literal('some'),
     entities: z.array(entityRef),
+    hiddenCount: z.number().int().min(0),
+  }),
+  z.object({
+    kind: z.literal('projects'),
+    projects: z.array(entityRef),
     hiddenCount: z.number().int().min(0),
   }),
 ])

@@ -211,6 +211,20 @@
       "when": 1796031161032,
       "tag": "0029_projects_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796057594087,
+      "tag": "0030_project_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796057597406,
+      "tag": "0031_project_limits_guards",
+      "breakpoints": true
     }
   ]
 }

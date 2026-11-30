@@ -105,7 +105,11 @@ export function ProjectFields({ form, project, autoFocusName }: Props) {
           Dates can wait while the project is in planning.
         </p>
       )}
-      <MoreProjectOptions form={form} defaultOpen={Boolean(project?.areas.length)} />
+      <MoreProjectOptions
+        form={form}
+        defaultOpen={Boolean(project?.areas.length)}
+        projectId={project?.id}
+      />
     </>
   )
 }

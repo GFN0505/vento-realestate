@@ -6,7 +6,7 @@ import { parcels, projectParcels, projectPhases, projects } from '@/db/schema'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { parcelScope } from '@/modules/land/land-access'
-import { type ProjectRecord, projectTarget } from './project-access'
+import { inProjectScope, type ProjectRecord, projectTarget } from './project-access'
 import { seesParcel } from './project-parcels-read'
 
 // Writes several Projects services share: the name rule, parcel links and the plan's version.
@@ -25,7 +25,7 @@ export async function assertNameFree(
   excludeId?: string,
 ): Promise<void> {
   const [row] = await tx
-    .select({ entityId: projects.entityId })
+    .select({ id: projects.id, entityId: projects.entityId })
     .from(projects)
     .where(
       and(
@@ -37,8 +37,7 @@ export async function assertNameFree(
     )
     .limit(1)
   if (!row) return
-  const limit = ctx.member.entityIds
-  const inScope = limit === null || limit.includes(row.entityId)
+  const inScope = inProjectScope(ctx.member, row)
   throw conflict('name_taken', inScope ? NAME_IN_SCOPE(name) : NAME_ELSEWHERE)
 }
 

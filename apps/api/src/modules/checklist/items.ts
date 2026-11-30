@@ -20,9 +20,12 @@ export type ChecklistFacts = {
   firstOtherName: string | null
   /** Distinct emails ever invited to this organization. */
   invitedPeople: number
-  /** Any project exists (organization-wide, archived included: it was set up). */
+  /**
+   * A project exists within the viewer's projectScope (archived included: it was set up). Not
+   * organization-wide: a member limited to companies or projects never learns of others'.
+   */
   hasProject: boolean
-  /** The first project within the viewer's companies, if any: never a name they can't see. */
+  /** The first project within the viewer's projectScope, if any: never a name they can't see. */
   firstProjectName: string | null
 }
 

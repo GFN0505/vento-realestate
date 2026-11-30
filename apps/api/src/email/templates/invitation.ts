@@ -1,3 +1,4 @@
+import { projectAccessText } from '@vento/shared'
 import { type RenderedEmail, renderEmail } from './layout'
 
 export function invitationEmail(p: {
@@ -6,12 +7,18 @@ export function invitationEmail(p: {
   roleName: string
   /** Company (entity) names, or 'all'. */
   entities: string[] | 'all'
+  /** Project names when the invitation is limited to projects (decision 0030). */
+  projects?: string[] | null
   canApprove: string[]
   twoStepRequired: boolean
   expiresOn: string
   url: string
 }): RenderedEmail {
-  const access = p.entities === 'all' ? 'All companies' : p.entities.join(', ')
+  const access = p.projects?.length
+    ? projectAccessText(p.projects)
+    : p.entities === 'all'
+      ? 'All companies'
+      : p.entities.join(', ')
   return renderEmail(
     `${p.inviterName} invited you to ${p.organizationName} on Vento Real Estate`,
     `Join ${p.organizationName} on Vento Real Estate`,

@@ -3,12 +3,12 @@ import { getRouteApi } from '@tanstack/react-router'
 import { PageHeader } from '@/components/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { TeamPagination } from '@/features/team/team-pagination'
+import { canCreateProjects } from '@/lib/can-create-projects'
 import { todayInLagos } from '@/lib/format'
 import { useOverlayHistory } from '@/lib/overlay-history'
-import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { PROJECTS_TITLE, projectsSummaryLine } from './project-words'
@@ -37,7 +37,7 @@ export function ProjectsPage() {
   const entity = useCurrentEntity()
   const list = useQuery(projectsListQuery(search))
   const data = list.data
-  const canCreate = can(access.permissions, 'projects', 'create')
+  const canCreate = canCreateProjects(access.permissions, useMe())
   const scoped = entity.entity && !entity.locked ? entity.entity : null
   const today = todayInLagos()
 

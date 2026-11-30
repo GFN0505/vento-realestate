@@ -17,8 +17,15 @@ export type ManageViewer = {
   roleId: string
   roleKey: string | null
   permissions: PermissionSet
-  /** null = all entities. */
+} & Access
+
+/**
+ * Someone's access as the rules compare it (decision 0030): the effective companies (null = all)
+ * and, when limited to projects, those projects.
+ */
+export type Access = {
   entityIds: readonly string[] | null
+  projectIds: readonly string[] | null
 }
 
 /** The signed-in member, as the rules see them. */
@@ -29,6 +36,7 @@ export function viewerOf(ctx: Pick<ServiceContext, 'user' | 'member'>): ManageVi
     roleKey: ctx.member.roleKey,
     permissions: ctx.member.permissions,
     entityIds: ctx.member.entityIds,
+    projectIds: ctx.member.projectIds,
   }
 }
 
@@ -38,16 +46,14 @@ export type MemberTarget = {
   roleKey: string | null
   /** What their role can do, for the permission ceiling. */
   permissions: PermissionSet
-  entityIds: readonly string[] | null
-}
+} & Access
 
 export type InvitationTarget = {
   email: string
   roleKey: string | null
   /** What the invitation's role can do, for the permission ceiling. */
   permissions: PermissionSet
-  entityIds: readonly string[] | null
-}
+} & Access
 
 export type MemberAction = 'change' | 'reset' | 'remove'
 export type InvitationAction = 'resend' | 'withdraw'
@@ -63,16 +69,23 @@ export const GRANT_CEILING_MESSAGE = 'You can only give access you have yourself
 const isOwner = (roleKey: string | null) => roleKey === 'owner'
 
 /**
- * True when everything the target can see lies inside the granter's own limit. A granter with
+ * True when everything the target can see lies inside the granter's own access. A granter with
  * all entities can manage anyone; a limited one can't manage "all" or anything outside theirs.
+ * Companies compare effective companies, so a target limited to projects is within a company
+ * limit holding those projects' companies. A granter limited to projects covers only targets
+ * limited to projects they have themselves (decision 0030).
  */
-export function withinGranterAccess(
-  granter: readonly string[] | null,
-  target: readonly string[] | null,
-): boolean {
-  if (granter === null) return true
-  if (target === null) return false
-  return target.every((id) => granter.includes(id))
+export function withinGranterAccess(granter: Access, target: Access): boolean {
+  if (granter.projectIds !== null) {
+    const own = granter.projectIds
+    if (target.projectIds === null || !target.projectIds.every((id) => own.includes(id))) {
+      return false
+    }
+  }
+  if (granter.entityIds === null) return true
+  if (target.entityIds === null) return false
+  const own = granter.entityIds
+  return target.entityIds.every((id) => own.includes(id))
 }
 
 export const askOwner = (ownerName: string | null) =>
@@ -139,7 +152,7 @@ export function memberRefusal(
     const refusal = grantRefusal(viewer, { permissions: options.newRolePermissions })
     if (refusal) return refusal
   }
-  if (!withinGranterAccess(viewer.entityIds, target.entityIds)) {
+  if (!withinGranterAccess(viewer, target)) {
     return {
       reason: 'entity_limit',
       message: `${target.name} has access to companies you can't see. ${askOwner(options.ownerName)}`,
@@ -165,7 +178,7 @@ export function invitationRefusal(
       message: `The invitation to ${target.email} gives access you don't have. ${askOwner(options.ownerName)}`,
     }
   }
-  if (!withinGranterAccess(viewer.entityIds, target.entityIds)) {
+  if (!withinGranterAccess(viewer, target)) {
     return {
       reason: 'entity_limit',
       message: `The invitation to ${target.email} includes companies you can't see. ${askOwner(options.ownerName)}`,
@@ -176,13 +189,10 @@ export function invitationRefusal(
 
 /** Whether a refusal message needs "Ask … (owner)", so callers look the name up only then. */
 export function needsOwnerName(
-  viewer: Pick<ManageViewer, 'entityIds' | 'permissions'>,
-  target: Pick<MemberTarget, 'entityIds' | 'permissions'>,
+  viewer: Pick<ManageViewer, 'entityIds' | 'projectIds' | 'permissions'>,
+  target: Pick<MemberTarget, 'entityIds' | 'projectIds' | 'permissions'>,
 ): boolean {
-  return (
-    widerThan(viewer, target.permissions) ||
-    !withinGranterAccess(viewer.entityIds, target.entityIds)
-  )
+  return widerThan(viewer, target.permissions) || !withinGranterAccess(viewer, target)
 }
 
 const READ_ONLY_REASON: Record<Refusal['reason'], ReadOnlyReason> = {
@@ -256,9 +266,7 @@ export function invitationRowRights(
   const allowed = (action: InvitationAction) =>
     invitationRefusal(viewer, target, action, { ownerName }) === null
   const p = viewer.permissions
-  const wider =
-    widerThan(viewer, target.permissions) ||
-    !withinGranterAccess(viewer.entityIds, target.entityIds)
+  const wider = widerThan(viewer, target.permissions) || !withinGranterAccess(viewer, target)
   return {
     can: {
       resend: hasPermission(p, 'settings', 'create') && allowed('resend'),

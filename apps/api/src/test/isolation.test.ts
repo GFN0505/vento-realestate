@@ -34,6 +34,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { landWorld } from '@/modules/land/land.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { uniqueSuffix, withRollback } from './db'
 import {
@@ -49,6 +50,7 @@ import {
   createMember,
   createOrganization,
   createParcel,
+  createProject,
   createReadyFile,
   createSession,
   createSuperAdmin,
@@ -85,6 +87,7 @@ describe('organization isolation', () => {
       const myViewerRole = mine.roleIds.get('viewer') ?? ''
       const theirViewerRole = theirs.roleIds.get('viewer') ?? ''
       const myMember = await createMember(tx, mine, { role: 'sales' })
+      const theirProject = await createProject(tx, theirs, { entityId: theirEntity.id })
       const { client } = clientAs(tx, mine.owner)
 
       const attempts: [string, () => Promise<unknown>][] = [
@@ -122,6 +125,16 @@ describe('organization isolation', () => {
               entityIds: [theirEntity.id],
             }),
         ],
+        [
+          'members.updateAccess (their project)',
+          () =>
+            client.members.updateAccess({
+              memberId: myMember.member.id,
+              roleId: myViewerRole,
+              entityIds: null,
+              projectIds: [theirProject.id],
+            }),
+        ],
         ['members.remove', () => client.members.remove({ memberId: theirMember.member.id })],
         [
           'members.resetTwoStep',
@@ -141,6 +154,15 @@ describe('organization isolation', () => {
             client.invitations.create({
               items: [{ email: 'x@test.vento.ng', roleId: myViewerRole }],
               entityIds: [theirEntity.id],
+            }),
+        ],
+        [
+          'invitations.create (their project)',
+          () =>
+            client.invitations.create({
+              items: [{ email: 'x@test.vento.ng', roleId: myViewerRole }],
+              entityIds: null,
+              projectIds: [theirProject.id],
             }),
         ],
         [
@@ -1074,3 +1096,60 @@ async function landRowsOf(tx: Parameters<typeof createParcel>[0], organizationId
       .where(eq(auditEvents.organizationId, organizationId)),
   }
 }
+
+describe('isolation: a member limited to projects (decision 0030)', () => {
+  it('sees land, companies and approvals of her project’s company only', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+      // An approver for every company, so Parkview's request can be made at all.
+      await createMember(tx, w.org, { role: 'admin', name: 'Ope Martins' })
+      const project = await createProject(tx, w.org, {
+        entityId: w.lekki.id,
+        name: 'Lekki Pearl Phase 1',
+      })
+      const aisha = await createMember(tx, w.org, {
+        role: 'finance',
+        name: 'Aisha Bello',
+        projectIds: [project.id],
+      })
+      const ask = async (entityId: string, name: string) => {
+        const parcel = await createParcel(tx, w.org, { entityId, name, status: 'acquired' })
+        const enc = await createEncumbrance(tx, w.org, parcel, { recordedBy: w.ngozi.user })
+        const sent = await w.client.land.encumbrances.requestClear({
+          id: enc.id,
+          expectedVersion: 1,
+          clearedOn: '2026-11-20',
+          evidence: { fileId: await w.file() },
+          reason: 'Family withdrew the caveat',
+        })
+        return { parcel, requestId: sent.pendingRequestId ?? '' }
+      }
+      const lekki = await ask(w.lekki.id, 'Lekki plot')
+      const parkview = await ask(w.parkview.id, 'Parkview plot')
+      const client = w.as(aisha.user)
+      expect((await client.entities.list({})).items.map((e) => e.name)).toEqual([
+        'Lekki Pearl Estates Ltd',
+      ])
+      expect((await client.land.parcels.list({})).items.map((p) => p.name)).toEqual(['Lekki plot'])
+      const waiting = await client.approvals.list({ tab: 'waiting' })
+      expect(waiting.items.map((r) => r.id)).toEqual([lekki.requestId])
+      const attempts: [string, () => Promise<unknown>][] = [
+        ['entities.get', () => client.entities.get({ id: w.parkview.id })],
+        ['land.parcels.get', () => client.land.parcels.get({ id: parkview.parcel.id })],
+        ['approvals.get', () => client.approvals.get({ id: parkview.requestId })],
+        [
+          'approvals.decide',
+          () => client.approvals.decide({ requestId: parkview.requestId, decision: 'approve' }),
+        ],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const [request] = await tx
+        .select({ status: approvalRequests.status })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, parkview.requestId))
+      expect(request?.status).toBe('pending')
+    }))
+})

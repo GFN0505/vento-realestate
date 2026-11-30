@@ -77,7 +77,7 @@ export function InvitationSheet({ row, ...frame }: Props) {
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-2.5 text-[13px]">
         <dt className="text-muted-foreground">Role</dt>
         <dd>{row.role.name}</dd>
-        <dt className="text-muted-foreground">Company access</dt>
+        <dt className="text-muted-foreground">Access</dt>
         <dd>
           <AccessText access={row.access} />
         </dd>
@@ -97,7 +97,7 @@ export function InvitationSheet({ row, ...frame }: Props) {
         </p>
       ) : (
         <p className="text-muted-foreground text-xs leading-relaxed">
-          To change the role or entity access, withdraw this invitation and invite them again.
+          To change the role or access, withdraw this invitation and invite them again.
         </p>
       )}
       <Button

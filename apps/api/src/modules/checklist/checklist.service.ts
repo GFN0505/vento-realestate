@@ -4,6 +4,7 @@ import type { ServiceContext } from '@/access/context'
 import { rawTimestamp } from '@/db/raw'
 import { members } from '@/db/schema'
 import { lagosIsoDate } from '@/lib/format'
+import { projectScope } from '@/modules/projects/project-access'
 import {
   CHECKLIST_ITEMS,
   type ChecklistEntry,
@@ -56,8 +57,9 @@ async function loadFacts(ctx: ServiceContext) {
         order by o.joined_at, o.id limit 1) as first_other_name,
       (select count(distinct email) from invitations where organization_id = ${org})::int
         as invited_people,
-      exists (select 1 from projects where organization_id = ${org}) as has_project,
-      (select name from projects where organization_id = ${org}${withinViewerLimit(ctx, sql`entity_id`)}
+      -- projectScope: a member limited to projects sees and names only theirs (decision 0030).
+      exists (select 1 from projects where ${projectScope(ctx)}) as has_project,
+      (select name from projects where ${projectScope(ctx)}
         order by created_at, id limit 1) as first_project_name,
       (select two_factor_enabled from users where id = ${ctx.user.id}) as viewer_two_step_on,
       m.checklist_hidden_at as hidden_at, m.checklist_completed_at as completed_at
