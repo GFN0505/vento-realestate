@@ -9,6 +9,14 @@ import { parcelFixture } from '../detail/parcel.fixture'
 import { ParcelSheet } from './parcel-sheet'
 
 const COMPANY = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+const MINNA_31 = '0193a1b2-c3d4-7e5f-8a9b-000000000031'
+const PLOT_22 = [
+  'SC/LA 4410\t587580.67\t714953.05',
+  'SC/LA 4411\t587791.58\t714967.57',
+  'SC/LA 4412\t587844.82\t714829.27',
+  'SC/LA 4413\t587716.90\t714773.95',
+  'SC/LA 4414\t587562.69\t714806.45',
+].join('\n')
 
 const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }))
 const net = vi.hoisted(() => ({ online: true }))
@@ -41,6 +49,40 @@ vi.mock('@/features/land/parcels-queries', async (importOriginal) => ({
   }),
   // The stale catch-up reads the parcel as the server has it now.
   parcelQuery: (id: string) => ({ queryKey: ['parcel', id], queryFn: async () => latest.parcel }),
+  // The Boundary section's systems and Lagos's default (slice 3).
+  mapSetupQuery: () => ({
+    queryKey: ['mapSetup'],
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async () => ({
+      tiles: null,
+      coordinateSystems: [
+        {
+          id: MINNA_31,
+          code: 'minna_utm_31n',
+          label: 'Minna / UTM zone 31N',
+          epsg: 26331,
+          note: 'As on most Lagos survey plans',
+          accuracyM: '15.00',
+        },
+      ],
+      defaults: { Lagos: MINNA_31 },
+    }),
+  }),
+}))
+// The server's check (overlaps) is covered in boundary-sheet.test.tsx; here it stays quiet.
+vi.mock('@/features/land/boundary/use-boundary-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/land/boundary/use-boundary-check')>()),
+  useBoundaryCheck: () => ({
+    result: undefined,
+    current: false,
+    checking: false,
+    refusal: null,
+    paused: null,
+    failed: false,
+    retry: () => {},
+    offline: false,
+    ready: false,
+  }),
 }))
 vi.mock('@/features/entity/use-current-entity', () => ({
   useCurrentEntity: () => ({
@@ -107,6 +149,62 @@ describe('Add parcel', () => {
     )
     expect(api.create.mock.calls[0]?.[0]).not.toHaveProperty('stages')
     expect(onSaved).toHaveBeenCalledWith({ id: 'p', name: 'Plot 22, Folu Ayo' })
+  })
+
+  it('opens Boundary when the beacon table is pasted into the sheet, and adds the parcel with it', async () => {
+    api.create.mockResolvedValue({ id: 'p', name: 'Plot 22, Folu Ayo' })
+    renderAdd()
+    await fillEssentials()
+    expect(screen.getByRole('button', { name: /^Boundary \(optional\)/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+
+    await userEvent.click(screen.getByLabelText('Area or town'))
+    await userEvent.paste(PLOT_22)
+
+    expect(await screen.findByRole('textbox', { name: 'Easting, SC/LA 4414' })).toHaveValue(
+      '587562.69',
+    )
+    expect(screen.getByLabelText('Area or town')).toHaveValue('')
+    expect(screen.getByLabelText('Coordinate system')).toHaveValue(MINNA_31)
+    expect(
+      screen.getByText(
+        "4.18 ha worked out from 5 beacons · 4.20 ha, this parcel's size · 0.5% difference · Matches this parcel's size",
+      ),
+    ).toBeVisible()
+
+    await userEvent.click(saveButton())
+    const sent = api.create.mock.calls[0]?.[0]
+    expect(sent.boundary).toMatchObject({ coordinateSystemId: MINNA_31, surveyPlanArea: null })
+    expect(sent.boundary.beacons).toHaveLength(5)
+  })
+
+  it('keeps the parcel back while its boundary has a problem, and says where', async () => {
+    renderAdd()
+    await fillEssentials()
+    await userEvent.click(screen.getByRole('button', { name: /^Boundary \(optional\)/ }))
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Easting, Beacon 1' }),
+      '587580.67',
+    )
+
+    await userEvent.click(saveButton())
+
+    expect(api.create).not.toHaveBeenCalled()
+    expect(await screen.findByText('Enter the northing in metres, like 712880.15')).toBeVisible()
+  })
+
+  it('adds a parcel without a boundary when none was typed', async () => {
+    api.create.mockResolvedValue({ id: 'p', name: 'Plot 22, Folu Ayo' })
+    renderAdd()
+    await fillEssentials()
+    await userEvent.click(screen.getByRole('button', { name: /^Boundary \(optional\)/ }))
+    await screen.findByRole('textbox', { name: 'Easting, Beacon 1' })
+
+    await userEvent.click(saveButton())
+
+    expect(api.create.mock.calls[0]?.[0]).not.toHaveProperty('boundary')
   })
 
   it('shows the FCT’s stages with R of O instead of the excision gazette', async () => {

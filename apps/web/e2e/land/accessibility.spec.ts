@@ -7,9 +7,20 @@ import { HOME_GREETING } from '../support/sign-in'
 // project is 375 px wide and the desktop project 1280 px, so each runs both widths.
 
 async function settle(page: Page) {
-  // Colours are checked mid-fade otherwise.
-  await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  // Colours are checked mid-fade otherwise. Waiting for today's animations isn't enough (one can
+  // start as another ends), so wait for two frames in a row with nothing running.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let still = 0
+        const tick = () => {
+          const running = document.getAnimations().some((a) => a.playState === 'running')
+          still = running ? 0 : still + 1
+          if (still >= 2) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
   )
 }
 
@@ -113,6 +124,37 @@ const SCREENS: Screen[] = [
         .click()
       const sheet = page.getByRole('dialog', { name: 'Clear encumbrance' })
       await expect(sheet.getByText("Sales unblock once it's approved.")).toBeVisible()
+    },
+  },
+  {
+    name: 'the parcels Map view',
+    open: async (page) => {
+      await page.goto('/land?view=map')
+      await expect(page.getByRole('region', { name: 'Map of 5 parcels' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the Boundary tab',
+    open: async (page, { parkview }) => {
+      await page.goto(`/land/${parkview}?tab=boundary`)
+      await expect(page.getByRole('region', { name: 'Beacons' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the edit boundary sheet',
+    open: async (page, { parkview }) => {
+      // The live check's answer redraws the notices: let it land before axe looks.
+      const checked = page.waitForResponse((r) => r.url().includes('/rpc/land/boundaries/check'))
+      await page.goto(`/land/${parkview}?sheet=boundary`)
+      await checked
+      const sheet = page.getByRole('dialog', { name: 'Edit boundary' })
+      await expect(sheet.getByRole('textbox', { name: 'Easting, SC/LA 5180' })).toBeVisible()
+      // Parkview's 1.13 ha against 1.10 ha on its survey plan: the amber line shows too.
+      await expect(
+        sheet.getByText(/is 2\.7% more than the 1\.10 ha on the survey plan/),
+      ).toBeVisible()
     },
   },
   {

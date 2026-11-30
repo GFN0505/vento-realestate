@@ -108,6 +108,13 @@ export function parsePastedBeacons(text: string): PastedBeacons {
   const beacons: Beacon[] = []
   const errors: string[] = []
   for (const { cells, row } of data) {
+    // One number (or none) on a row without a header: say what a beacon needs, not which column
+    // a guess put it in.
+    const numbers = cells.filter((c) => NUMBER.test(numberText(c))).length
+    if (!header && numbers < 2) {
+      errors.push(`Row ${row}: add an easting and a northing.`)
+      continue
+    }
     const layout = header ?? positionalLayout(cells)
     const easting = coordinate(cells, layout.easting, 'easting')
     const northing = coordinate(cells, layout.northing, 'northing')

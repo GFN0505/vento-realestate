@@ -8,6 +8,7 @@ import {
 } from '@playwright/test'
 import { runFixture } from './fixtures'
 import { signInAs } from './sign-in'
+import { stubTiles } from './stub-tiles'
 
 /*
  * Land & title e2e support. Every test gets its own organization (the `land` fixture: three
@@ -41,8 +42,14 @@ export const PARCELS = {
 export const FILES = join(import.meta.dirname, '..', 'fixtures', 'files')
 export const SURVEY_PDF = join(FILES, 'survey-plan.pdf')
 export const RECEIPT_PNG = join(FILES, 'family-receipt.png')
+/** Plot 22, Folu Ayo's five beacons as copied from Excel (tab-separated, with a header). */
+export const BEACONS_P0012 = join(import.meta.dirname, '..', 'fixtures', 'beacons-p0012.tsv')
 
-export const createLandFixture = () => runFixture<LandFixture>('land')
+/** `no-p0012-boundary`: Plot 22 has no boundary yet (J-LND-01 step 2, J-LND-04). */
+export type LandSetup = 'no-p0012-boundary'
+
+export const createLandFixture = (setup?: LandSetup) =>
+  runFixture<LandFixture>('land', ...(setup ? [setup] : []))
 
 export function parcelOf(land: LandFixture, reference: (typeof PARCELS)[keyof typeof PARCELS]) {
   const parcel = land.parcels[reference]
@@ -53,6 +60,8 @@ export function parcelOf(land: LandFixture, reference: (typeof PARCELS)[keyof ty
 type Role = keyof LandFixture['members']
 
 type LandFixtures = {
+  /** How the organization starts; set per file with `test.use({ landSetup: … })`. */
+  landSetup: LandSetup | undefined
   land: LandFixture
   /** A page signed in as that person, with the project's device settings (desktop or phone). */
   signIn: (role: Role) => Promise<Page>
@@ -61,9 +70,9 @@ type LandFixtures = {
 }
 
 export const test = base.extend<LandFixtures>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires the destructuring form.
-  land: async ({}, use) => {
-    await use(createLandFixture())
+  landSetup: [undefined, { option: true }],
+  land: async ({ landSetup }, use) => {
+    await use(createLandFixture(landSetup))
   },
   signIn: async ({ browser, land }, use, testInfo) => {
     const contexts: BrowserContext[] = []
@@ -71,6 +80,7 @@ export const test = base.extend<LandFixtures>({
       const context = await browser.newContext({ ...testInfo.project.use })
       contexts.push(context)
       const page = await context.newPage()
+      await stubTiles(page)
       await signInAs(page, land.members[role], land.password)
       return page
     })
@@ -82,7 +92,9 @@ export const test = base.extend<LandFixtures>({
       const state = await page.context().storageState()
       const context = await browser.newContext({ ...testInfo.project.use, storageState: state })
       contexts.push(context)
-      return context.newPage()
+      const second = await context.newPage()
+      await stubTiles(second)
+      return second
     })
     await Promise.all(contexts.map((c) => c.close()))
   },

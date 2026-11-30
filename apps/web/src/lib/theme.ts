@@ -59,7 +59,10 @@ function watch() {
   if (watching || typeof window === 'undefined') return
   watching = true
   window.matchMedia?.(DARK_QUERY).addEventListener('change', () => {
-    if (getTheme() === 'system') applyTheme('system')
+    if (getTheme() !== 'system') return
+    applyTheme('system')
+    // Subscribers (maps' tiles and colours) follow the device's switch too, not only the page.
+    emit()
   })
   window.addEventListener('storage', (event) => {
     if (event.key === THEME_KEY) {

@@ -63,6 +63,18 @@ describe('a parcel’s address', () => {
     })
   })
 
+  it('keeps the Boundary tab and its Edit boundary sheet, so Back closes the sheet', () => {
+    expect(validateParcelSearch({ tab: 'boundary', sheet: 'boundary' })).toMatchObject({
+      tab: 'boundary',
+      sheet: 'boundary',
+      stage: undefined,
+      enc: undefined,
+    })
+    // A preview never sits over a sheet.
+    const version = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
+    expect(validateParcelSearch({ sheet: 'boundary', preview: version }).preview).toBeUndefined()
+  })
+
   it('knows every stage in the catalog', () => {
     expect([...STAGE_PARAM_VALUES]).toEqual([...TITLE_STAGE_TYPES])
   })

@@ -1,11 +1,8 @@
+import { MAP_PAGE_SIZE } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import {
-  isFiltered,
-  nextSort,
-  parcelsListInput,
-  rowSearch,
-  validateParcelsSearch,
-} from './parcels-search'
+import { isFiltered, nextSort, parcelsListInput, rowSearch } from './parcels-list'
+import { MAP_PAGE, parcelsMapInput } from './parcels-queries'
+import { validateParcelsSearch } from './parcels-search'
 
 const COMPANY = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
 
@@ -101,4 +98,40 @@ describe('parcels address', () => {
       page: undefined,
     })
   })
+})
+
+describe('the Map view’s address', () => {
+  it('keeps the map and the selected parcel, so Back and a shared link land on the same view', () => {
+    expect(validateParcelsSearch({ view: 'map', sel: COMPANY, filter: 'titled' })).toMatchObject({
+      view: 'map',
+      sel: COMPANY,
+      filter: 'titled',
+    })
+  })
+
+  it('drops a selection without the map, and anything that isn’t a parcel id', () => {
+    expect(validateParcelsSearch({ sel: COMPANY }).sel).toBeUndefined()
+    expect(validateParcelsSearch({ view: 'map', sel: 'plot-22' }).sel).toBeUndefined()
+    expect(validateParcelsSearch({ view: 'satellite' }).view).toBeUndefined()
+  })
+
+  it('asks the map for the list’s search, chip and company, a whole page, and the viewport', () => {
+    const input = parcelsMapInput(
+      { q: 'lekki', filter: 'blocked', entity: COMPANY, page: 3, view: 'map' },
+      [3.4123456, 6.4123456, 3.8, 6.6],
+    )
+    expect(input).toEqual({
+      q: 'lekki',
+      filter: 'blocked',
+      entityId: COMPANY,
+      page: 1,
+      pageSize: 200,
+      bbox: [3.41235, 6.41235, 3.8, 6.6],
+    })
+    expect(parcelsMapInput({}).bbox).toBeUndefined()
+  })
+})
+
+it('asks for as many map parcels as the server allows', () => {
+  expect(MAP_PAGE).toBe(MAP_PAGE_SIZE)
 })

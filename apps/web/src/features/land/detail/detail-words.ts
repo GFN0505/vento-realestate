@@ -86,6 +86,10 @@ export const DETAIL_COPY = {
   noStages: 'No title stages yet. Add the stages this land goes through.',
   documents: 'Documents',
   activity: 'Activity',
+  /** Slice 3: the tab, and the ⋯ menu and tab actions (the sheet's own words are in boundary-words). */
+  boundary: 'Boundary',
+  editBoundary: 'Edit boundary',
+  addBoundary: 'Add boundary',
   uploadDocument: 'Upload document',
   vaultHint: "Up to 25 MB. A file of a type that's already here becomes a new version.",
   vaultEmpty:

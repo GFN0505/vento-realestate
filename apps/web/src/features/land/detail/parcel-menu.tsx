@@ -3,6 +3,7 @@ import {
   EllipsisIcon,
   GavelIcon,
   ListChecksIcon,
+  MapPinnedIcon,
   PencilIcon,
   UploadIcon,
 } from 'lucide-react'
@@ -25,6 +26,8 @@ export type ParcelMenuActions = {
   editParcel: (() => void) | null
   editStages: (() => void) | null
   addEncumbrance: (() => void) | null
+  /** Edit boundary, or Add boundary when there's none (slice 3). */
+  boundary: { label: string; run: () => void } | null
   archive: (() => void) | null
   /** "Clear the caveat first": Archive shows, disabled, while one is active. */
   archiveBlocked: string | null
@@ -37,8 +40,9 @@ export function ParcelMenu({
   actions,
 }: LazyMenuProps & { actions: ParcelMenuActions }) {
   const trigger = useAutoFocus<HTMLButtonElement>(autoFocus)
-  const { upload, editParcel, editStages, addEncumbrance, archive, archiveBlocked } = actions
-  const before = upload || editParcel || editStages
+  const { upload, editParcel, editStages, boundary, addEncumbrance, archive, archiveBlocked } =
+    actions
+  const before = upload || editParcel || editStages || boundary
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger ref={trigger} aria-label="More actions" className={menuTrigger}>
@@ -52,7 +56,7 @@ export function ParcelMenu({
             {DETAIL_COPY.uploadDocument}
           </DropdownMenuItem>
         )}
-        {upload && (editParcel || editStages) && <DropdownMenuSeparator />}
+        {upload && (editParcel || editStages || boundary) && <DropdownMenuSeparator />}
         {editParcel && (
           <DropdownMenuItem onSelect={editParcel} className="max-md:min-h-11">
             <PencilIcon aria-hidden />
@@ -63,6 +67,12 @@ export function ParcelMenu({
           <DropdownMenuItem onSelect={editStages} className="max-md:min-h-11">
             <ListChecksIcon aria-hidden />
             {DETAIL_COPY.editStages}
+          </DropdownMenuItem>
+        )}
+        {boundary && (
+          <DropdownMenuItem onSelect={boundary.run} className="max-md:min-h-11">
+            <MapPinnedIcon aria-hidden />
+            {boundary.label}
           </DropdownMenuItem>
         )}
         {addEncumbrance && before && <DropdownMenuSeparator />}

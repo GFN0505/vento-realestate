@@ -73,7 +73,7 @@ These are decisions, not decoration. They're folded into the journeys (`docs/jou
 | Approvals | Approving needs no second confirm (the button names the effect); rejecting needs a comment. A maker can only cancel their own request. Approvals skip anyone with a conflict of interest. Approvals never happen from email. |
 | Confirm dialogs | Only for money, approvals and deletions. Everything reversible gets a toast with Undo. |
 | Land | An active encumbrance shows in the list, on the parcel, and **blocks its units in Sales**. Clearing one needs evidence and **two approvals**; units unblock after the second. Uploading a document type that already exists adds a version. |
-| Parcels | Boundary drawn on the map, typed as survey beacons (Minna datum, UTM 31N), or walked by GPS on a phone. |
+| Parcels | Boundary typed or pasted as survey beacons, in the coordinate system the survey plan uses (a picker; Lagos starts on Minna / UTM zone 31N); the area is worked out from the beacons and checked against the survey plan. Drawing on the map and walking by GPS come later (slice 3 plan). |
 | Projects | Milestones show which buyer stage payments they trigger. |
 | Contractors | An expired COREN/CORBON registration blocks new contracts and large payments; warning 30 days before. |
 | Purchasing | Material requests under the PM's limit (default ₦5m) go straight to purchasing. |
@@ -227,7 +227,7 @@ Seed data and the golden thread use the same names so screenshots match the app.
 
 ### 4 · Land & construction
 **Parcels**
-- Boundary: draw on the map or type beacons from the survey plan (Minna datum, UTM 31N). On a phone, walk the boundary and capture each beacon by GPS.
+- Boundary: type or paste the beacons from the survey plan, in its coordinate system (a picker with a default per state; Minna / UTM zone 31N in Lagos). Drawing on the map and walking the boundary by phone GPS are later. Maps draw on the board's plain grid when there are no tiles, with the polygon colours from the status tokens.
 - Clearing an encumbrance needs evidence and two approvals; sales unblock only after the second.
 **Contractors**
 - An expired COREN or CORBON registration blocks new contracts and large payments, with a warning 30 days before.

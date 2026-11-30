@@ -359,6 +359,15 @@ None. The spec gives slice 3 no tile, queue item or panel.
 - 375 px: full-screen sheets, 44 px targets, the grid scrolls sideways *inside* its own box only, never the page.
 - Dark mode uses the provider's dark tiles and tokens. Axe in light and dark.
 
+**PR 2 review notes** *(review)*, 29 Nov 2026:
+- Edit boundary fetches the boundary again on every opening and saves against **that** boundary's version (`boundary.version`, else `parcels.boundary_version`), never a version from another cached snapshot.
+- `parcels.map` sends `inProgress` (the list chip's own condition), and the map colours from it.
+- Tiles: failure is counted per round of loading (`tileload` / `tileerror`, reset on `loading`); "No street map here…" when none is configured, "Street map didn't load…" when they fail. e2e points tiles at `tiles.e2e.invalid`, answered by `stub-tiles.ts`.
+- Map overlays: top row (quiet line, phone **Key**, "elsewhere" chip) beside the zoom buttons, measured by every fit; single-boundary maps put the line bottom-left, labels outward with a halo; blocking sales dashed; dots with 44 px targets; shapes `tabindex="-1"` and panes `aria-hidden` (the picker and beacon tables are the accessible route).
+- First view: the biggest cluster of parcels (single linkage, 0.5°), with a chip naming the rest.
+- Phones: beacon grids are cards below 640 px; the selected-parcel card is short and sits under the map on short screens; the map is at least 200 px and re-measures when anything above it resizes.
+- Reduced motion: no inertia and no animated fits.
+
 ### Map provider (decision 0029)
 - **Tiles:** **Stadia Maps, Alidade Smooth and Alidade Smooth Dark** raster tiles (OpenStreetMap data; the muted look matches the board; a real dark variant).
 - **Cost:** Starter is $20/month for 1,000,000 credits, 1 credit per raster tile, then 3¢ per 1,000. The free plan forbids commercial use.

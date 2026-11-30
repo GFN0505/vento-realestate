@@ -63,6 +63,8 @@ export const parcelMapFeature = z.object({
   lga: z.string(),
   sizeSqm: z.string(),
   status: parcelStatus,
+  /** The list's *In progress* chip: not titled, and any title stage under way (granted counts). */
+  inProgress: z.boolean(),
   currentStage: z.object({ type: titleStageType, status: titleStageStatus }).nullable(),
   encumbrance: z.object({
     /** An active encumbrance blocks sales (decision 0027). */

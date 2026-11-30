@@ -11,6 +11,7 @@ import { can } from '@/lib/permissions'
 import { hasFinePointer } from '@/lib/pointer'
 import { failedUploadsLine, waitingForUploads } from '@/lib/upload/upload-item'
 import { useSheetGuard } from '@/lib/use-sheet-guard'
+import { preloadBoundary, useBoundarySection } from './boundary-section'
 import { focusFirstError, PARCEL_FORM_ID, ParcelForm, useParcelForm } from './parcel-form'
 import { rememberedParcelDefaults, rememberParcelDefaults } from './parcel-memory'
 import { previewStages, stagesToSend } from './parcel-stages'
@@ -46,7 +47,8 @@ export function EditableParcel({ parcel, guard, onClose, onSaved }: Props) {
         }),
   )
   const documents = useParcelDocuments()
-  const dirty = form.formState.isDirty || (!parcel && documents.dirty)
+  const boundary = useBoundarySection()
+  const dirty = form.formState.isDirty || (!parcel && (documents.dirty || boundary.dirty))
   const leave = useSheetGuard(dirty)
   const save = useSaveParcel(form, parcel, (saved) => {
     guard.current = null
@@ -56,6 +58,12 @@ export function EditableParcel({ parcel, guard, onClose, onSaved }: Props) {
     // Add hands over to the new parcel's page; Edit just closes.
     if (parcel || !onSaved) onClose()
   })
+
+  // Add parcel: the Boundary section's code arrives while the form is filled in, so the grid,
+  // the paste and the area check work later even if the connection drops.
+  useEffect(() => {
+    if (!parcel) preloadBoundary()
+  }, [parcel])
 
   // The switcher's list may arrive after the sheet opened: pre-fill the company then.
   const fallbackCompany = only?.id ?? lastCompany?.id
@@ -85,18 +93,30 @@ export function EditableParcel({ parcel, guard, onClose, onSaved }: Props) {
         return
       }
       const described = documents.collect()
-      if (!described.ok) {
-        window.requestAnimationFrame(focusFirstError)
+      // A problem in the boundary gets the cursor only when the fields above it are fine.
+      const shape = boundary.handle.current?.collect({ focus: described.ok }) ?? { ok: true }
+      if (!described.ok || !shape.ok) {
+        if (!shape.ok) boundary.reveal()
+        if (!described.ok) window.requestAnimationFrame(focusFirstError)
         return
       }
       const preview = previewStages(values.state, values.stages, documents.types)
       rememberParcelDefaults(organizationId, { state: values.state, entityId: values.entityId })
       await save.add(
-        createInputFrom(values, described.documents, stagesToSend(values.state, preview)),
+        createInputFrom(
+          values,
+          described.documents,
+          stagesToSend(values.state, preview),
+          shape.boundary,
+        ),
+        (notices) => boundary.handle.current?.savedNote(notices) ?? null,
       )
     },
     () => {
-      if (!parcel) documents.collect()
+      if (!parcel) {
+        documents.collect()
+        if (boundary.handle.current?.collect({ focus: false }).ok === false) boundary.reveal()
+      }
       window.requestAnimationFrame(focusFirstError)
     },
   )
@@ -112,6 +132,7 @@ export function EditableParcel({ parcel, guard, onClose, onSaved }: Props) {
         documents={parcel ? null : documents}
         autoFocusName={!parcel && hasFinePointer()}
         offline={!online}
+        boundary={parcel ? null : boundary}
         onSubmit={() => void submit()}
       />
       <SheetFooter>

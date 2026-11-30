@@ -16,8 +16,11 @@ export const STAGE_PARAM_VALUES = [
   'governors_consent',
 ] as const satisfies readonly TitleStageType[]
 
-export const PARCEL_TABS = ['documents', 'encumbrances', 'activity'] as const
-/** `encumbrance` is Add encumbrance; `encumbrance-edit` and `clear` name theirs in `enc`. */
+export const PARCEL_TABS = ['documents', 'encumbrances', 'boundary', 'activity'] as const
+/**
+ * `encumbrance` is Add encumbrance; `encumbrance-edit` and `clear` name theirs in `enc`;
+ * `boundary` is Edit (or Add) boundary.
+ */
 export const PARCEL_SHEETS = [
   'edit',
   'stage',
@@ -26,6 +29,7 @@ export const PARCEL_SHEETS = [
   'encumbrance',
   'encumbrance-edit',
   'clear',
+  'boundary',
 ] as const
 const ENCUMBRANCE_SHEETS: readonly ParcelSheet[] = ['encumbrance-edit', 'clear']
 
