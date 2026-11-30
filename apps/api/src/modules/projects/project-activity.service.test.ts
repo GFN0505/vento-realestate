@@ -30,17 +30,14 @@ describe('project activity', () => {
       })
       const mine = await w.client.projects.activity({ id: p.id })
       expect(mine.items.map((e) => e.what)).toEqual([
-        'Updated Site preparation progress',
+        'Site preparation 0% → 25%',
         'Started construction',
         expect.stringMatching(/^Linked parcel (Parkview Block B|Idu family land)$/),
         expect.stringMatching(/^Linked parcel (Parkview Block B|Idu family land)$/),
         'Created the project',
       ])
-      expect(mine.items[0]?.changes).toContainEqual({
-        label: '% complete',
-        before: '0%',
-        after: '25%',
-      })
+      // The first move starts the phase today: the sentence says the %, the row the start.
+      expect(mine.items[0]?.changes.map((c) => c.label)).toEqual(['Actual start'])
       const funmis = await w.as(w.funmi.user).projects.activity({ id: p.id })
       const links = funmis.items.filter((e) => e.action === 'projects.project.parcel_linked')
       expect(links.map((e) => e.what).sort()).toEqual([

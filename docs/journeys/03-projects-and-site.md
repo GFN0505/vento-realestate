@@ -1,18 +1,32 @@
 # Projects and site
 
-## J-PRJ-01 · Create a project with phases, budget and BoQ
-**Who / how often:** Project manager, per new project.
-**Starts from:** *Projects list* → "New project", or from a parcel's detail ("Start a project on this parcel").
+Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, phases, milestones, progress, the project filter and the home parts) is built behind the `projects` feature (internal); the diary is slice 2, the BoQ and budget slice 3, procurement slice 4.
+
+## J-PRJ-01 · Create a project with phases (budget and BoQ in slice 3)
+**Who / how often:** Project manager (Kunle Ojo), per new project.
+**Starts from:** *Projects list* → **New project**, ⌘K **New project**, the *Project progress* tile's "Create your first project" on Home, or (PR 3, after the parcel page lands) a parcel's ⋯ **Start a project on this parcel**.
 
 **Steps**
-1. *Create / edit project:* name, parcels, owning entity (SPV), type, planned start and end dates.
-2. Phases are pre-filled (`site_prep` → `handover`) with suggested dates spread across the plan; adjust or remove.
-3. *BoQ editor:* "Import from Excel" (the QS's file) or add items; items pick rates from the *Material rates library*. Phase budgets total from the BoQ.
-4. "Create project" → *Project detail*, Overview tab.
+1. Projects → **New project** (1). *New project* opens as a side sheet (full screen on phones), held in the address (`?sheet=new`), so Back closes it. Step 1 of 2: **Project name** ("Victoria Gardens Phase 2"; a name already used shows "There's already a project called … Open it"), **Company** (the switcher's, else the only one), **Type** (Residential estate by default), **Parcels** (optional: search by name or reference; each shows its notes, "Held by Victoria Gardens Dev. Ltd, not Lekki Pearl Estates Ltd.", "Isn't acquired yet.", "Encumbered · blocks new sales", "Already on Parkview Residences"; the first one fills an empty location), **State**, **LGA**, **Area or town**, **Planned start**, **Planned handover** (both can wait while the project is in planning). *More options:* **Planned units**, **Areas** ("Areas are places on site you'll log work against, like Block A or Zone 1."), **Project manager** (you by default).
+2. **Next** (2). Step 2 of 2: the eight phases from Site preparation to Handover, with dates suggested across the plan by each phase's usual share of the work; untick any that don't apply, change dates, or **Suggest dates** again.
+3. **Create project** (3). The project opens on *Plan & milestones*. Toast "Victoria Gardens Phase 2 created". If a linked parcel has a blocking claim, the rose banner shows at once.
+4. *(Slice 3.)* BoQ import and phase budgets.
 
-**Behind the scenes:** project status `planning`; parcel status `in_development`; budgets stored per phase; audit event.
-**Watch for:** parcel with an active encumbrance (warning); BoQ rows with unknown materials (create rate or skip); dates outside the project range.
-**Target:** under 10 minutes with an Excel BoQ. **Test:** `e2e/projects/create-project.spec.ts` **Status:** draft
+**Behind the scenes:** status `planning`; the phases kept, with planned dates inside the project's dates; parcels linked as rows (the parcel's own status isn't changed; its page shows "In development" from the link); `projects.project.created` audited; the plan's project limit checked.
+**Watch for:** a phase date outside the project's dates ("Keep phase dates between the planned start and handover"); a name already used; the plan's limit; a parcel in another company or not yet acquired links with its note; an encumbered parcel links and the banner comes from Land's rule, and goes when Land clears it.
+**Target:** 3 clicks plus typing, under 2 minutes. **Test:** `e2e/projects/create-project.spec.ts` (tester) **Status:** built (slice 1, without the BoQ)
+
+## J-PRJ-05 · Keep a project's progress current
+**Who / how often:** Project manager (Kunle Ojo), weekly per project.
+**Starts from:** the project's **Update progress** (sticky on phones), ⌘K **Update progress** on the project's page, or a late or due milestone in Home's queue.
+
+**Steps**
+1. **Update progress** (1). The sheet reads "Victoria Gardens Phase 2 · each change is added to the project's history". Each phase shows "Superstructure · 75% · planned 70% by today" with − and + in 5% steps; its milestones not yet done can be ticked **Mark done** with **Done on** (today) and **Evidence** (photos or PDFs, uploaded as dropped).
+2. **Save progress** (2). Toast "Progress saved · Superstructure 80% · Undo" for 2 minutes.
+
+**Behind the scenes:** one transaction: phase %, actual start (first move above 0) and end (100%), the project % (weighted by the default weights), milestones done with their evidence; one audit event per change under one save id. **Undo** by the same person within 2 minutes, before anyone else changes the plan, restores exactly that save.
+**Watch for:** someone else saved first: "Kunle Ojo updated progress a moment ago. Check the latest, then save again." with **Check the latest**, and what you entered stays; a done date in the future: "Enter a date on or before today."; offline: **Save progress** is off with "You're offline…"; a milestone done by mistake is reopened from its sheet with *What happened*.
+**Target:** 2 clicks. **Test:** `e2e/projects/update-progress.spec.ts` (tester) **Status:** built (slice 1)
 
 ## J-PRJ-02 · Log a site diary entry from site
 **Who / how often:** Site engineer, daily, on a phone, often with no signal.

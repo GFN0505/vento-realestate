@@ -6,6 +6,7 @@ import { EntityStep } from '@/features/onboarding/entity-step'
 import { OnboardingLayout } from '@/features/onboarding/onboarding-layout'
 import { OrganizationStep } from '@/features/onboarding/organization-step'
 import { AccessEnded } from '@/features/organization/access-ended'
+import { featuresOf } from '@/features/preview/use-effective-permissions'
 import { takeOrganizationNotice } from '@/lib/tab-organization'
 
 export const Route = createFileRoute('/_app/onboarding')({
@@ -21,7 +22,7 @@ function OnboardingPage() {
   const [ended, setEnded] = useState(() => takeOrganizationNotice())
   if (ended) return <AccessEnded message={ended} onContinue={() => setEnded(null)} />
   return (
-    <OnboardingLayout step={step}>
+    <OnboardingLayout step={step} withProject={featuresOf(me).has('projects')}>
       {step === 1 ? (
         <OrganizationStep companyName={me.user.companyName} />
       ) : (

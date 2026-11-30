@@ -1,9 +1,14 @@
-import { findLga, LGAS_BY_STATE, NIGERIAN_STATES, stateLabel } from '@vento/shared'
+import {
+  findLga,
+  LGAS_BY_STATE,
+  NIGERIAN_STATES,
+  type NigerianState,
+  stateLabel,
+} from '@vento/shared'
 import { useId } from 'react'
-import { useWatch } from 'react-hook-form'
+import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { NativeSelect } from '@/components/native-select'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import type { ParcelForm } from './parcel-values'
 
 /*
  * State and LGA, both native selects (phones open their own picker; 37 states and up to 44 LGAs
@@ -11,7 +16,13 @@ import type { ParcelForm } from './parcel-values'
  * schema's LGA check needs it too, so it travels with the form, never with the list page.
  */
 
-export function LgaField({ form }: { form: ParcelForm }) {
+/** Any form with a state ('' until chosen) and an LGA: a parcel's, a project's, setup's. */
+export type LgaValues = { state: NigerianState | ''; lga: string }
+
+export function LgaField<T extends LgaValues>(props: { form: UseFormReturn<T> }) {
+  // react-hook-form can't resolve 'state' as a path of an open T (its Path<T> is computed), so
+  // the form is read through its bound, which T is guaranteed to have.
+  const form = props.form as unknown as UseFormReturn<LgaValues>
   const id = useId()
   const { errors } = form.formState
   const state = useWatch({ control: form.control, name: 'state' })

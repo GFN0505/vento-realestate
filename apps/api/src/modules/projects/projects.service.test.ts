@@ -49,7 +49,7 @@ describe('projects list', () => {
         'Parkview Residences',
         'Victoria Gardens Phase 2',
       ])
-      expect(all.counts).toEqual({ active: 3, planning: 1, behind: 1 })
+      expect(all.counts).toEqual({ active: 3, inConstruction: 2, planning: 1, behind: 1 })
       const row = all.items.find((p) => p.name === 'Victoria Gardens Phase 2')
       expect(row?.schedule).toEqual({ behind: true, daysBehind: 12 })
       expect(row?.currentPhase).toBe('substructure')

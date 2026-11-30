@@ -4,14 +4,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { canSeeChecklist } from '@/features/checklist/checklist-queries'
 import { HomeChecklist } from '@/features/checklist/home-checklist'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { LazyLandHomeSection, LazyLandTile } from '@/features/land/home/land-home-lazy'
 import { TrialLine } from '@/features/plan/trial-line'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { greeting, longDateInLagos } from './greeting'
+import { type HomeDoor, LazyHomeSection, LazyHomeTile } from './home-doors'
 import { HomeHero } from './home-hero'
-import { homeKpis, kpiNote, showsLandSection } from './home-kpis'
+import {
+  homeKpis,
+  kpiNote,
+  showsAttention,
+  showsLandSection,
+  showsProjectsSection,
+} from './home-kpis'
 import { KpiIcon } from './kpi-icon'
 import { navItemForModule, workspaceModules } from './nav'
 import { usePageTitle } from './use-page-title'
@@ -26,7 +32,7 @@ const NoCompanyCard = lazy(() =>
 /**
  * Home (boards ExecutiveHome and the role homes): a hero greeting on the brand's navy, the setup
  * checklist for owners and admins, the role's four numbers, the role's queue and panels as their
- * modules ship (Land & title so far), then the modules this member can open. The same shape for every role and
+ * modules ship (Land & title and Projects so far), then the modules this member can open. The same shape for every role and
  * in Preview. Honest: a number appears only when the module that owns it ships.
  */
 export function HomePage() {
@@ -47,6 +53,14 @@ export function HomePage() {
     )
 
   const landSection = showsLandSection(access) && !entity.noCompany
+  // The role's queue and panels, each module's from its own lazy chunk.
+  const sections: HomeDoor[] = entity.noCompany
+    ? []
+    : [
+        ...(landSection ? (['land'] as const) : []),
+        ...(showsProjectsSection(access) ? (['projects'] as const) : []),
+        ...(showsAttention(access) ? (['attention'] as const) : []),
+      ]
   // Phones: room at the foot of the page for Land & legal's sticky Upload document.
   const stickyRoom =
     landSection && access.roleKey === 'land_legal' && can(access.permissions, 'land', 'create')
@@ -79,8 +93,9 @@ export function HomePage() {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {kpis.map((kpi) =>
               kpi.live ? (
-                <LazyLandTile
+                <LazyHomeTile
                   key={kpi.label}
+                  module={kpi.module === 'land' ? 'land' : 'projects'}
                   live={kpi.live}
                   label={kpi.label}
                   icon={<KpiIcon name={kpi.icon} />}
@@ -93,7 +108,9 @@ export function HomePage() {
           {note && <p className="text-muted-foreground text-xs">{note}</p>}
         </section>
       )}
-      {landSection && <LazyLandHomeSection />}
+      {sections.map((door) => (
+        <LazyHomeSection key={door} module={door} />
+      ))}
       {!entity.noCompany && <WorkspaceGrid modules={modules} access={access} />}
     </div>
   )

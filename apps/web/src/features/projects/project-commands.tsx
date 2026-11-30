@@ -1,0 +1,138 @@
+import { useQuery } from '@tanstack/react-query'
+import { useRouter, useRouterState } from '@tanstack/react-router'
+import { PROJECT_STATUS_LABELS } from '@vento/shared'
+import {
+  Building2Icon,
+  FlagIcon,
+  FolderPlusIcon,
+  LoaderCircleIcon,
+  TrendingUpIcon,
+} from 'lucide-react'
+import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
+import { useCurrentEntity } from '@/features/entity/use-current-entity'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { canViewModule } from '@/features/shell/nav'
+import { can } from '@/lib/permissions'
+import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { projectOptionsQuery, projectQuery } from './projects-queries'
+
+const MIN_SEARCH = 2
+
+type Props = { search: string; close: () => void }
+
+/** The project page's id when that's where ⌘K was opened. */
+function useProjectPageId(): string | undefined {
+  return useRouterState({
+    select: (s) =>
+      s.matches.find((m) => m.routeId === '/_app/_shell/projects/$projectId')?.params.projectId,
+  })
+}
+
+/**
+ * Projects in ⌘K (plan §8): **New project**; on a project's page **Update progress** and **Add
+ * milestone** when it allows them; and a Projects group the server searches by name, within
+ * the switcher's company. ("Go to Projects" comes from the navigation registry.)
+ */
+export function ProjectCommands({ search, close }: Props) {
+  const access = useEffectiveAccess()
+  const router = useRouter()
+  const entity = useCurrentEntity()
+  const viewable = canViewModule(access, 'projects')
+  const canCreate = viewable && can(access.permissions, 'projects', 'create')
+  const projectId = useProjectPageId()
+  const page = useQuery({ ...projectQuery(projectId ?? ''), enabled: false }).data
+  const editable = page !== undefined && page.readOnly === null && page.can.edit
+  const q = useDebouncedValue(search.trim(), 200)
+  const enabled = viewable && q.length >= MIN_SEARCH
+  const entityId = entity.entity && !entity.locked ? entity.entity.id : undefined
+  const results = useQuery({ ...projectOptionsQuery(entityId, q), enabled })
+  const asking = enabled && search.trim().length >= MIN_SEARCH
+  const projects = asking ? (results.data?.items ?? []) : []
+  const searching =
+    asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
+  const go = (fn: () => void) => () => {
+    close()
+    fn()
+  }
+  const onPage = (sheet: 'progress' | 'milestone') =>
+    go(
+      () =>
+        void router.navigate({
+          to: '/projects/$projectId',
+          params: { projectId: projectId ?? '' },
+          search: (prev) => ({ entity: (prev as { entity?: string }).entity, sheet }),
+        }),
+    )
+
+  return (
+    <>
+      {(canCreate || (editable && projectId)) && (
+        <CommandGroup heading="Projects">
+          {canCreate && (
+            <CommandItem
+              value="project:new"
+              keywords={['New project', 'add project estate development site construction']}
+              onSelect={go(
+                () => void router.navigate({ to: '/projects', search: { sheet: 'new' } }),
+              )}
+            >
+              <FolderPlusIcon aria-hidden />
+              New project
+            </CommandItem>
+          )}
+          {editable && projectId && (
+            <>
+              <CommandItem
+                value="project:progress"
+                keywords={['Update progress', 'phase percent complete milestone done']}
+                onSelect={onPage('progress')}
+              >
+                <TrendingUpIcon aria-hidden />
+                Update progress
+              </CommandItem>
+              <CommandItem
+                value="project:milestone"
+                keywords={['Add milestone', 'plan date phase']}
+                onSelect={onPage('milestone')}
+              >
+                <FlagIcon aria-hidden />
+                Add milestone
+              </CommandItem>
+            </>
+          )}
+        </CommandGroup>
+      )}
+      {(projects.length > 0 || searching) && (
+        <CommandGroup heading="Projects found">
+          {searching && (
+            <CommandItem
+              value="project:searching"
+              keywords={[search.trim()]}
+              disabled
+              className="text-muted-foreground"
+            >
+              <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
+              Searching projects…
+            </CommandItem>
+          )}
+          {projects.map((p) => (
+            <CommandItem
+              key={p.id}
+              value={`project:${p.id}`}
+              className={searching ? 'opacity-60' : undefined}
+              keywords={[p.name, search.trim()]}
+              onSelect={go(
+                () =>
+                  void router.navigate({ to: '/projects/$projectId', params: { projectId: p.id } }),
+              )}
+            >
+              <Building2Icon aria-hidden />
+              <span className="truncate">{p.name}</span>
+              <CommandHint>{PROJECT_STATUS_LABELS[p.status]}</CommandHint>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
+    </>
+  )
+}

@@ -107,7 +107,7 @@ export const NAV: readonly NavItem[] = [
   {
     key: 'projects',
     flag: 'projects',
-    built: false,
+    built: true,
     module: 'projects',
     label: 'Projects',
     to: '/projects',

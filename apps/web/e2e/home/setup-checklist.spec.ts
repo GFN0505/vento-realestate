@@ -25,7 +25,7 @@ test('a new owner sees three of six done, with the other companies, Invite your 
   await expect(card.getByText('Create your first project, to do')).toBeVisible()
 })
 
-test('Invite people opens the invite sheet over Home, and sending, then answering the companies step, leaves only the first project', async ({
+test('Invite people opens the invite sheet over Home, and sending, then answering the companies step, completes the checklist', async ({
   page,
 }) => {
   const owner = createMemberFixture()
@@ -45,8 +45,22 @@ test('Invite people opens the invite sheet over Home, and sending, then answerin
   // This organization runs one company.
   await card.getByRole('button', { name: 'We only have one company' }).click()
   await expect(card).toContainText('5 of 6 done')
-  // The first project is made in Projects (its screens arrive in the next PR).
-  await expect(card.getByText('Create your first project, to do')).toBeVisible()
+  // The last open step has no button on the card: the project is made in Projects.
+  await page.goto('/projects?sheet=new')
+  const project = page.getByRole('dialog', { name: 'New project' })
+  await project.getByLabel('Project name').fill('Victoria Gardens Phase 2')
+  await project.getByLabel('State').selectOption({ label: 'Lagos' })
+  await project.getByLabel('LGA').selectOption({ index: 1 })
+  await project.getByRole('button', { name: 'Next' }).click()
+  await project.getByRole('button', { name: 'Create project' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Victoria Gardens Phase 2', level: 1 }),
+  ).toBeVisible()
+  await page.goto('/')
+  await expect(card).toContainText('6 of 6 done')
+  await expect(card).toContainText(
+    "You're set up. New steps appear here as you add projects and sales.",
+  )
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 })
 

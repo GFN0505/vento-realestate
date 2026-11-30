@@ -103,6 +103,7 @@ export async function listProjects(
       ctx.db
         .select({
           active: sql<number>`(count(*) filter (where ${projects.status} <> 'handed_over'))::int`,
+          inConstruction: sql<number>`(count(*) filter (where ${projects.status} = 'in_construction'))::int`,
           planning: sql<number>`(count(*) filter (where ${projects.status} = 'planning'))::int`,
           behind: sql<number>`(count(*) filter (where ${open} and ${behindSql(today)}))::int`,
         })
@@ -122,6 +123,7 @@ export async function listProjects(
     ),
     counts: {
       active: counts?.active ?? 0,
+      inConstruction: counts?.inConstruction ?? 0,
       planning: counts?.planning ?? 0,
       behind: counts?.behind ?? 0,
     },

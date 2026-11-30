@@ -551,3 +551,6 @@ function actionsText(actions: readonly string[]): string {
   const known = PERMISSION_ACTIONS.filter((a) => actions.includes(a))
   return known.length === 0 ? 'No access' : known.map((a) => ACTION_WORDS[a]).join(', ')
 }
+
+/** "2026-11-18" → "18 Nov 2026", for sentences built from audit values. */
+export const auditDateText = dateText

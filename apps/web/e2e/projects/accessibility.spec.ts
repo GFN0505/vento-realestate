@@ -1,0 +1,214 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import {
+  expect,
+  openProgressSheet,
+  PROJECT_NAMES,
+  type ProjectsFixture,
+  projectOf,
+  settle,
+  test,
+} from '../support/projects'
+import { HOME_GREETING } from '../support/sign-in'
+
+// Serious and critical axe violations fail the build on Projects, in both themes. The phone
+// project is 375 px wide and the desktop project 1280 px, so each runs both widths.
+
+// The Gantt is checked on its own below, where its known failures are marked, so every other
+// part of every screen still has to pass.
+async function expectNoSeriousViolations(page: Page, scope: 'all' | 'gantt' = 'all') {
+  await settle(page)
+  const axe = new AxeBuilder({ page })
+  const { violations } = await (scope === 'gantt'
+    ? axe.include('figure')
+    : axe.exclude('figure')
+  ).analyze()
+  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  expect(
+    serious.map(
+      (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
+    ),
+  ).toEqual([])
+}
+
+type Screen = { name: string; open: (page: Page, fixture: ProjectsFixture) => Promise<void> }
+
+const victoria = (f: ProjectsFixture) => projectOf(f, PROJECT_NAMES.victoria)
+
+async function openOnVictoria(page: Page, f: ProjectsFixture, search = '') {
+  await page.goto(`/projects/${victoria(f)}${search}`)
+  // Behind an open sheet the page is inert, and its heading leaves the accessibility tree.
+  if (!search.includes('sheet=')) {
+    await expect(
+      page.getByRole('heading', { name: PROJECT_NAMES.victoria, level: 1 }),
+    ).toBeVisible()
+  }
+}
+
+const SCREENS: Screen[] = [
+  {
+    name: 'the projects list',
+    open: async (page) => {
+      await page.goto('/projects')
+      await expect(page.getByRole('link', { name: PROJECT_NAMES.lekki })).toBeVisible()
+    },
+  },
+  {
+    name: 'the projects list with nothing matching the search',
+    open: async (page) => {
+      await page.goto('/projects?q=zzzz')
+      await expect(page.getByText('No projects match these filters.')).toBeVisible()
+    },
+  },
+  {
+    name: 'a project page with its plan, Gantt and milestones',
+    open: async (page, f) => {
+      await openOnVictoria(page, f)
+      await expect(page.getByRole('region', { name: 'Plan & milestones' })).toBeVisible()
+    },
+  },
+  {
+    name: 'a project page on the Activity tab',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=activity')
+      await expect(page.getByText('Nothing has happened yet.')).toHaveCount(0)
+    },
+  },
+  {
+    name: 'a project page with the rose banner',
+    open: async (page, f) => {
+      await page.goto(`/projects/${projectOf(f, PROJECT_NAMES.abuja)}`)
+      await expect(page.getByRole('alert').filter({ hasText: 'Idu family land' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the new project sheet, step 1',
+    open: async (page) => {
+      await page.goto('/projects?sheet=new')
+      await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the new project sheet with a problem showing',
+    open: async (page) => {
+      await page.goto('/projects?sheet=new')
+      const sheet = page.getByRole('dialog', { name: 'New project' })
+      await sheet.getByRole('button', { name: 'Next' }).click()
+      await expect(sheet.getByText('Choose the company developing this project')).toBeVisible()
+    },
+  },
+  {
+    name: 'the new project sheet, step 2 (phases)',
+    open: async (page, f) => {
+      await page.goto('/projects?sheet=new')
+      const sheet = page.getByRole('dialog', { name: 'New project' })
+      await sheet.getByLabel('Project name').fill('Accessibility Gardens')
+      await sheet.getByLabel('Company').selectOption({ label: f.entities.victoria.name })
+      await sheet.getByLabel('State').selectOption({ label: 'Lagos' })
+      await sheet.getByLabel('LGA').selectOption({ index: 1 })
+      await sheet.getByLabel('Planned start').fill('2027-02-01')
+      await sheet.getByLabel('Planned handover').fill('2028-02-01')
+      await sheet.getByRole('button', { name: 'Next' }).click()
+      await expect(sheet.getByLabel('Handover planned end')).toBeVisible()
+    },
+  },
+  {
+    name: 'the edit project sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?sheet=edit')
+      await expect(page.getByRole('dialog', { name: 'Edit project' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the update progress sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f)
+      const sheet = await openProgressSheet(page)
+      await sheet.getByRole('checkbox', { name: 'Mark done: Roof slab · Block C' }).check()
+      await expect(sheet.getByLabel('Done on')).toBeVisible()
+    },
+  },
+  {
+    name: 'the milestone sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?sheet=milestone')
+      await expect(page.getByRole('dialog', { name: 'Add milestone' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the edit phases sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?sheet=phases')
+      await expect(page.getByRole('dialog', { name: 'Edit phases' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the link parcel sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?sheet=parcel')
+      await expect(page.getByRole('dialog', { name: 'Link parcel' })).toBeVisible()
+    },
+  },
+  {
+    name: "the project manager's Home",
+    open: async (page) => {
+      await page.goto('/')
+      await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Milestones next 30 days' })).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Your queue' })).toContainText('Roof slab')
+    },
+  },
+]
+
+const OWNER_SCREENS: Screen[] = [
+  {
+    name: "the owner's Home with Project completion and Needs attention",
+    open: async (page) => {
+      await page.goto('/')
+      await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
+      await expect(page.getByRole('link', { name: /^Project completion/ })).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Needs attention' })).toContainText('Roof slab')
+    },
+  },
+]
+
+for (const theme of ['light', 'dark'] as const) {
+  const groups = [
+    { role: 'pm', screens: SCREENS },
+    { role: 'owner', screens: OWNER_SCREENS },
+  ] as const
+  for (const { role, screens } of groups) {
+    for (const screen of screens) {
+      test(`${screen.name} has no serious accessibility violations in ${theme} mode`, async ({
+        fixture,
+        signIn,
+      }) => {
+        const page = await signIn(role)
+        if (theme === 'dark') {
+          await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+        }
+        await screen.open(page, fixture)
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/)
+
+        await expectNoSeriousViolations(page)
+      })
+    }
+  }
+}
+
+// The Gantt's sideways scroll box is reachable by keyboard, and its today label passes contrast.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the Gantt has no serious accessibility violations in ${theme} mode`, async ({
+    fixture,
+    signIn,
+  }) => {
+    const page = await signIn('pm')
+    if (theme === 'dark') {
+      await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+    }
+    await openOnVictoria(page, fixture)
+    await expect(page.getByRole('figure')).toBeVisible()
+
+    await expectNoSeriousViolations(page, 'gantt')
+  })
+}

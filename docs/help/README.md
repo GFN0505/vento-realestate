@@ -46,5 +46,7 @@ docs/help/
 | [Move a title stage](land-and-title/move-a-title-stage.md) | J-LND-02 | written |
 | [Manage title documents](land-and-title/manage-title-documents.md) | J-LND-02 | written |
 | [Record and clear an encumbrance](land-and-title/record-and-clear-an-encumbrance.md) | J-LND-03 | written |
+| [Create a project](projects/create-a-project.md) | J-PRJ-01 | written |
+| [Update a project's progress](projects/update-progress.md) | J-PRJ-05 | written |
 
 Status: `todo` · `written` · `published`

@@ -35,7 +35,8 @@ export function EntityStep({ organizationName }: { organizationName: string }) {
     orpc.onboarding.createFirstEntity.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: orpc.account.me.key() })
-        void navigate({ to: '/', replace: true })
+        const { afterSetupPath } = await import('./after-setup')
+        void navigate({ to: await afterSetupPath(queryClient), replace: true })
       },
       onError: (error) => {
         if (errorReason(error) === 'rc_number_taken') {

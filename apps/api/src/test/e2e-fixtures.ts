@@ -3,7 +3,7 @@
  *
  *   tsx src/test/e2e-fixtures.ts member                 verified owner with two-step on
  *   tsx src/test/e2e-fixtures.ts unverified             account whose email is not verified
- *   tsx src/test/e2e-fixtures.ts half-onboarded         verified, organization made, no entity yet
+ *   tsx src/test/e2e-fixtures.ts half-onboarded [internal]  verified, organization made, no entity yet (internal: in the internal release group)
  *   tsx src/test/e2e-fixtures.ts invitation [status]    Finance invitation (pending|expired|withdrawn)
  *   tsx src/test/e2e-fixtures.ts reset-by-admin         member whose two-step an admin just reset
  *   tsx src/test/e2e-fixtures.ts age-session <email>    makes that person's sessions 40 minutes idle
@@ -232,7 +232,7 @@ async function createUnverified() {
   return { email: user.email, password: TEST_PASSWORD }
 }
 
-async function createHalfOnboarded() {
+async function createHalfOnboarded(option?: string) {
   const { testApp, browser } = await import('./auth-client')
   const { signUpVerified } = await import('./flows')
   const { TEST_PASSWORD } = await import('./factories')
@@ -244,6 +244,8 @@ async function createHalfOnboarded() {
   const organizationName = `Banana Island Homes ${Date.now().toString(36)}`
   await signUpVerified(b, mailer, email)
   await b.rpc('onboarding/createOrganization', { name: organizationName, headOfficeState: 'Lagos' })
+  // Projects is still internal-only, so its onboarding step shows only for an internal organization.
+  if (option === 'internal') await makeInternal(email)
   return { email, password: TEST_PASSWORD, organizationName }
 }
 
@@ -1494,7 +1496,7 @@ async function main() {
   const runs: Record<string, () => Promise<unknown>> = {
     member: createMember,
     unverified: createUnverified,
-    'half-onboarded': createHalfOnboarded,
+    'half-onboarded': () => createHalfOnboarded(arg),
     invitation: () => createInvitationFixture(arg),
     'reset-by-admin': createResetByAdmin,
     'age-session': () => ageSession(arg),

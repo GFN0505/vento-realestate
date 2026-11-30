@@ -1,4 +1,4 @@
-import { auditFieldChanges, auditWhat, hasPermission } from '@vento/shared'
+import { hasPermission, projectActivityLine } from '@vento/shared'
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { runQueries } from '@/db/run-queries'
@@ -80,14 +80,21 @@ export async function projectActivity(
         ? { ...metadata, parcelName: name }
         : { ...metadata, parcelHidden: true, parcelReference: null }
     }
+    // One plain sentence, without the project's name (the page is the project), and only the
+    // values that changed under it.
+    const line = projectActivityLine({
+      action: r.action,
+      metadata,
+      before: asJson(r.before),
+      after: asJson(r.after),
+    })
     return {
       id: r.id,
       at: r.at.toISOString(),
       actor: actorFor(r),
       action: r.action,
-      // Without the project's name: the page is the project.
-      what: auditWhat(r.action, { targetLabel: null, metadata }),
-      changes: auditFieldChanges(asJson(r.before), asJson(r.after)),
+      what: line.what,
+      changes: line.changes,
     }
   })
   return toPage(items, input, count?.n ?? 0)

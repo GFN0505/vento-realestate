@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { createHalfOnboardedFixture, createMemberFixture } from '../support/fixtures'
+import { toastOf } from '../support/land'
 import { newestEmail, verificationCode } from '../support/mailbox'
-import { enterPassword, expectOnOrganization } from '../support/sign-in'
+import { enterPassword, expectOnOrganization, HOME_GREETING } from '../support/sign-in'
 import { completeTwoStepSetup } from '../support/two-step'
 
 // J-ONB-01: sign up, verify, create the organization and first entity, set up two-step.
@@ -155,4 +156,76 @@ test('an RC or TIN in the wrong format warns but does not stop Finish setup', as
   await page.getByRole('button', { name: 'Finish setup' }).click()
 
   await expect(page).toHaveURL(/\/two-step\/setup/)
+})
+
+// J-ONB-01 step 6 (Projects slice 1): after two-step setup an organization with Projects and no
+// project gets a third step. Projects is still internal, so these use an internal organization.
+async function finishCompanyStep(page: Page, person: { email: string; password: string }) {
+  await page.goto('/sign-in')
+  await enterPassword(page, person.email, person.password)
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await completeTwoStepSetup(page, person.password)
+  await expect(page.getByRole('heading', { name: 'First project' })).toBeVisible()
+}
+
+test('step 3 creates the first project with no dates, and the setup checklist marks it done', async ({
+  page,
+}) => {
+  const person = createHalfOnboardedFixture('internal')
+  await finishCompanyStep(page, person)
+  await expect(
+    page
+      .getByText(/^Step 3 of 3/)
+      .locator('visible=true')
+      .first(),
+  ).toBeVisible()
+
+  await page.getByLabel('Project name').fill('Victoria Gardens Phase 2')
+  await page.getByLabel('State').selectOption({ label: 'Lagos' })
+  await page.getByLabel('LGA').selectOption({ index: 1 })
+  await page.getByRole('button', { name: 'Create project' }).click()
+
+  await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
+  await expect(toastOf(page, 'Victoria Gardens Phase 2 created')).toBeVisible()
+  await page.goto('/projects')
+  // A table row on desktop, a card on phones.
+  const project = page
+    .getByRole('row', { name: /Victoria Gardens Phase 2/ })
+    .or(page.getByRole('list', { name: 'Projects' }).getByRole('listitem'))
+  await expect(project).toContainText('Planning')
+  await expect(project).toContainText(person.organizationName)
+  await page.goto('/')
+  // Done steps fold into one line that names them.
+  await expect(page.getByRole('region', { name: 'Finish setting up' })).toContainText(
+    /4 steps done.*first project/,
+  )
+})
+
+test('step 3 names what is missing, and Skip for now goes Home with the project step still open', async ({
+  page,
+}) => {
+  const person = createHalfOnboardedFixture('internal')
+  await finishCompanyStep(page, person)
+
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await expect(page.getByLabel('Project name')).toBeFocused()
+  await expect(page.getByLabel('Project name')).toHaveAttribute('aria-invalid', 'true')
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+
+  await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Finish setting up' })).toContainText(
+    'Create your first project, to do',
+  )
+})
+
+test('an organization without Projects goes straight Home after setup', async ({ page }) => {
+  const person = createHalfOnboardedFixture()
+  await page.goto('/sign-in')
+  await enterPassword(page, person.email, person.password)
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+
+  await completeTwoStepSetup(page, person.password)
+
+  await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'First project' })).toHaveCount(0)
 })

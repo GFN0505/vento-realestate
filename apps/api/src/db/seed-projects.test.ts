@@ -58,8 +58,8 @@ describe('seedProjects', () => {
         sort: 'name',
         dir: 'asc',
       })
-      // "4 active · 1 in planning · 1 behind schedule"
-      expect(list.counts).toEqual({ active: 4, planning: 1, behind: 1 })
+      // "4 projects · 3 in construction · 1 in planning · 1 behind"
+      expect(list.counts).toEqual({ active: 4, inConstruction: 3, planning: 1, behind: 1 })
       expect(Object.fromEntries(list.items.map((p) => [p.name, p.progressPercent]))).toEqual({
         'Abuja Heights': '0.00',
         'Lekki Pearl': '12.50',

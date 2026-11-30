@@ -114,7 +114,7 @@ Seed data and the golden thread use the same names so screenshots match the app.
 ### Desktop screens
 **Home & onboarding**
 - Needs attention is the MD’s inbox: every item carries the one action that resolves it, so the dashboard ends in a decision.
-- The project switcher only appears on screens about one project. Home is cross-entity, so it shows the entity switcher alone.
+- The project filter appears on Home (for roles whose Home has project parts) and on pages about one project. (Changed by the Projects spec, release plan §8; see CHANGES.md.)
 **Land & Title**
 - An encumbrance shows in three places on purpose: the list badge, the banner on the parcel, and blocked units in Sales. A court order has to stop a sale wherever one could start.
 - Uploading a document of a type that already exists adds a version instead of a new file, so the vault never forks.

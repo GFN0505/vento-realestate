@@ -40,6 +40,7 @@ import {
   useEffectiveAccess,
   useMe,
 } from '@/features/preview/use-effective-permissions'
+import { ProjectCommands } from '@/features/projects/project-commands'
 import { SECTION_COPY } from '@/features/settings/section-copy'
 import { type SettingsKey, type SettingsPath, visibleSections } from '@/features/settings/sections'
 import type { SecurityIntent } from '@/features/settings/security-search'
@@ -200,6 +201,7 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
         })}
       </CommandGroup>
       <ParcelCommands search={search} close={close} />
+      <ProjectCommands search={search} close={close} />
       {canSeeRoles && roles.length > 0 && (
         <CommandGroup heading="Roles">
           {roles.map((role) => (
