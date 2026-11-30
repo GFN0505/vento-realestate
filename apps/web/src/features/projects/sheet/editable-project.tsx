@@ -14,7 +14,6 @@ import { PROJECTS_COPY } from '../project-words'
 import { PhasesStep } from './phases-step'
 import { ProjectFields } from './project-fields'
 import {
-  type ChosenParcel,
   createInputFrom,
   DETAILS_FIELDS,
   newProjectValues,
@@ -24,13 +23,14 @@ import {
   updateInputFrom,
   withSuggestedDates,
 } from './project-values'
+import type { StartingParcel } from './starting-parcel'
 import { useSaveProject } from './use-save-project'
 
 export const PROJECT_FORM_ID = 'project-form'
 
 type Props = {
   project: ProjectDetail | null
-  parcel?: ChosenParcel
+  parcel?: StartingParcel
   step: 1 | 2
   onStep: (step: 1 | 2) => void
   guard: Guard
@@ -48,12 +48,19 @@ export function EditableProject({ project, parcel, step, onStep, guard, onClose,
   const entity = useCurrentEntity()
   const online = useOnline()
   const only = entity.options.length === 1 ? entity.options[0] : undefined
+  // From a parcel's page: the parcel's company, when the viewer has it.
+  const parcelCompany = entity.options.find((e) => e.id === parcel?.entityId)
+  const preferred = parcelCompany ?? only
   const form = useForm<ProjectFormValues>({
     resolver: projectResolver,
     mode: 'onSubmit',
     defaultValues: project
       ? projectValues(project)
-      : newProjectValues({ entityId: entity.entity?.id ?? only?.id ?? '', state: '', parcel }),
+      : newProjectValues({
+          entityId: parcelCompany?.id ?? entity.entity?.id ?? only?.id ?? '',
+          state: '',
+          parcel,
+        }),
   })
   const dirty = form.formState.isDirty
   const leave = useSheetGuard(dirty)
@@ -64,10 +71,12 @@ export function EditableProject({ project, parcel, step, onStep, guard, onClose,
     if (project || !onSaved) onClose()
   })
 
-  // The switcher's list may arrive after the sheet opened: pre-fill the only company then.
+  // The switcher's list may arrive after the sheet opened: pre-fill the company then.
   useEffect(() => {
-    if (!project && only && form.getValues('entityId') === '') form.setValue('entityId', only.id)
-  }, [project, only, form])
+    if (!project && preferred && form.getValues('entityId') === '') {
+      form.setValue('entityId', preferred.id)
+    }
+  }, [project, preferred, form])
 
   guard.current = dirty
     ? () => {

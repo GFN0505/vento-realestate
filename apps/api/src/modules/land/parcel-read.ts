@@ -2,6 +2,7 @@ import {
   currentStageOf,
   hasPermission,
   inCatalogOrder,
+  isOpenProject,
   mostSerious,
   type NigerianState,
   type ParcelDetail,
@@ -286,7 +287,8 @@ export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<Pa
 
 /**
  * "In development · Victoria Gardens Phase 2": non-archived projects on the parcel in the viewer's
- * companies, only with Projects available and Projects view; the rest are counted, not named.
+ * companies, only with Projects available and Projects view; open ones in other companies are
+ * counted, not named (the page says "In development" only for open projects).
  */
 async function projectsOf(db: DbOrTx, ctx: Ctx, parcelId: string) {
   const none = { projects: [], hidden: 0 }
@@ -298,6 +300,8 @@ async function projectsOf(db: DbOrTx, ctx: Ctx, parcelId: string) {
   const shown = all.filter((p) => limit === null || limit.includes(p.entityId))
   return {
     projects: shown.map((p) => ({ id: p.id, name: p.name, status: p.status })),
-    hidden: all.length - shown.length,
+    hidden: all.filter(
+      (p) => !shown.includes(p) && isOpenProject({ status: p.status, archivedAt: null }),
+    ).length,
   }
 }

@@ -71,6 +71,21 @@ describe('projects scope', () => {
       }
     }))
 
+  it('counts only open projects in companies the viewer can’t see on the parcel, never naming them', () =>
+    withRollback(async (tx) => {
+      const w = await projectsWorld(tx)
+      const parcel = await createParcel(tx, w.org, { entityId: w.parkview.id })
+      const on = { parcelIds: [parcel.id] }
+      await createProject(tx, w.org, { ...on, entityId: w.parkview.id, name: 'Parkview Ph 1' })
+      const victoria = { ...on, entityId: w.victoria.id }
+      await createProject(tx, w.org, { ...victoria, name: 'VG open', status: 'in_construction' })
+      await createProject(tx, w.org, { ...victoria, name: 'VG handed over', status: 'handed_over' })
+      await createProject(tx, w.org, { ...victoria, name: 'VG archived', archived: true })
+      const detail = await parcelDetail(tx, await w.ctxOf(w.funmi.user), parcel.id)
+      expect(detail.projects?.map((p) => p.name)).toEqual(['Parkview Ph 1'])
+      expect(detail.hiddenProjects).toBe(1)
+    }))
+
   it('leaves Land as before Projects when it isn’t available: no projects on the parcel, archive allowed', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx, { planKey: 'starter' })

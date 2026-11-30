@@ -6,12 +6,15 @@ import {
   FlagIcon,
   FolderPlusIcon,
   LoaderCircleIcon,
+  MapPinIcon,
   TrendingUpIcon,
 } from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
+import { parcelQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { projectOptionsQuery, projectQuery } from './projects-queries'
@@ -28,9 +31,19 @@ function useProjectPageId(): string | undefined {
   })
 }
 
+/** The parcel page's parcel when that's where ⌘K was opened (its cached `parcels.get`). */
+function useParcelPage() {
+  const parcelId = useRouterState({
+    select: (s) =>
+      s.matches.find((m) => m.routeId === '/_app/_shell/land/$parcelId')?.params.parcelId,
+  })
+  return useQuery({ ...parcelQuery(parcelId ?? ''), enabled: false }).data
+}
+
 /**
  * Projects in ⌘K (plan §8): **New project**; on a project's page **Update progress** and **Add
- * milestone** when it allows them; and a Projects group the server searches by name, within
+ * milestone** when it allows them; on a parcel's page that can take one, **Start a project on
+ * this parcel**; and a Projects group the server searches by name, within
  * the switcher's company. ("Go to Projects" comes from the navigation registry.)
  */
 export function ProjectCommands({ search, close }: Props) {
@@ -42,6 +55,10 @@ export function ProjectCommands({ search, close }: Props) {
   const projectId = useProjectPageId()
   const page = useQuery({ ...projectQuery(projectId ?? ''), enabled: false }).data
   const editable = page !== undefined && page.readOnly === null && page.can.edit
+  const parcel = useParcelPage()
+  const overlay = useOverlayHistory()
+  // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
+  const startOn = canCreate && parcel && parcel.readOnly === null ? parcel : null
   const q = useDebouncedValue(search.trim(), 200)
   const enabled = viewable && q.length >= MIN_SEARCH
   const entityId = entity.entity && !entity.locked ? entity.entity.id : undefined
@@ -78,6 +95,28 @@ export function ProjectCommands({ search, close }: Props) {
             >
               <FolderPlusIcon aria-hidden />
               New project
+            </CommandItem>
+          )}
+          {startOn && (
+            <CommandItem
+              value="project:start-on-parcel"
+              keywords={['Start a project on this parcel', 'new project estate development land']}
+              onSelect={go(() =>
+                // Opened over the parcel's page, so Cancel goes back to it.
+                overlay.opened(
+                  router.navigate({
+                    to: '/projects',
+                    search: (prev) => ({
+                      entity: (prev as { entity?: string }).entity,
+                      sheet: 'new',
+                      parcel: startOn.id,
+                    }),
+                  }),
+                ),
+              )}
+            >
+              <MapPinIcon aria-hidden />
+              Start a project on this parcel
             </CommandItem>
           )}
           {editable && projectId && (

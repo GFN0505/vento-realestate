@@ -33,7 +33,12 @@ describe('New / Edit project values', () => {
       ...newProjectValues({
         entityId: ENTITY,
         state: 'Lagos',
-        parcel: { id: ENTITY, name: 'P', reference: 'P-0009', note: null },
+        parcel: {
+          chosen: { id: ENTITY, name: 'P', reference: 'P-0009', note: null },
+          state: 'Lagos',
+          lga: 'Eti-Osa',
+          area: null,
+        },
       }),
       name: 'Victoria Gardens Phase 2',
       lga: 'Eti-Osa',
@@ -49,6 +54,21 @@ describe('New / Edit project values', () => {
       plannedStartOn: null,
     })
     expect(input.phases).toHaveLength(7)
+  })
+
+  it('fills the location from a parcel to start from', () => {
+    const values = newProjectValues({
+      entityId: ENTITY,
+      state: '',
+      parcel: {
+        chosen: { id: ENTITY, name: 'Victoria Gardens tract', reference: 'P-0009', note: null },
+        state: 'Lagos',
+        lga: 'Eti-Osa',
+        area: 'Ajah',
+      },
+    })
+    expect(values).toMatchObject({ state: 'Lagos', lga: 'Eti-Osa', area: 'Ajah' })
+    expect(values.parcels.map((p) => p.reference)).toEqual(['P-0009'])
   })
 
   it('sends only what changed on edit, both dates together', () => {

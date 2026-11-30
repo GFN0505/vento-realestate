@@ -22,6 +22,7 @@ import { TitleTracker } from './title-tracker'
 import type { useDocumentLink } from './use-document-link'
 import { archiveBlockedBy, useEncumbranceActions } from './use-encumbrance-actions'
 import type { ParcelAddress } from './use-parcel-address'
+import { useStartProject } from './use-start-project'
 
 const route = getRouteApi('/_app/_shell/land/$parcelId')
 
@@ -46,6 +47,7 @@ export function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedPr
   const encumbrances = useEncumbranceActions(abilities, address)
   const holding = archiveBlockedBy(parcel)
   const current = parcel.currentStage
+  const startProject = useStartProject(parcel)
   const updateCurrent = () => address.openSheet('stage', { stage: current?.type })
   const upload = (doc?: string) => address.openSheet('upload', { doc })
   // The tab's map and data, and (for editors) the sheet's code, start on hover or focus.
@@ -89,6 +91,7 @@ export function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedPr
             label: parcel.boundary ? DETAIL_COPY.editBoundary : DETAIL_COPY.addBoundary,
             run: editBoundary,
           },
+          startProject,
           archive: abilities.archive ? () => void archiveParcel(queryClient, parcel.id) : null,
           archiveBlocked: holding ? clearFirstText(holding.type) : null,
         }}
