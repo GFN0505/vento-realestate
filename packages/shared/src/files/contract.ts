@@ -18,7 +18,7 @@ import {
 export const filesContract = {
   /**
    * BAD_REQUEST `file_type` / `file_too_large` (the purpose's rules, from the declared type and
-   * size); TOO_MANY_REQUESTS with 20 uploads already in progress for this person.
+   * size); TOO_MANY_REQUESTS with 30 uploads already in progress for this person.
    */
   startUpload: platform.input(startUploadInput).output(startUploadOutput),
   /** The uploader's own unfinished upload only; anything else is NOT_FOUND. */

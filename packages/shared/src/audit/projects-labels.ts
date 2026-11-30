@@ -85,7 +85,69 @@ export const projectsWhat = {
     return reason ? `${onProject(words, e)} · ${reason}` : onProject(words, e)
   },
   linkIssued: (e: Event): string => {
+    if (text(e, 'purpose') === 'site_photo') {
+      const n = e.metadata?.count
+      const photos = typeof n === 'number' && n !== 1 ? `${n} site photos` : 'a site photo'
+      const verb = text(e, 'disposition') === 'attachment' ? 'Downloaded' : 'Viewed'
+      return onProject(`${verb} ${photos}`, e)
+    }
     const verb = text(e, 'disposition') === 'inline' ? 'Previewed' : 'Downloaded'
     return onProject(`${verb} milestone evidence`, e)
   },
+  // Slice 2: the site diary. Entries and issues are their own targets, so the sentence names the
+  // project from metadata ("Added a diary entry for 30 Nov 2026 · Victoria Gardens Phase 2").
+  diaryCreated: (e: Event): string => diaryWords('Added a diary entry', e),
+  diaryUpdated: (e: Event): string => diaryWords('Changed a diary entry', e),
+  diaryArchived: (e: Event): string => diaryWords('Archived a diary entry', e),
+  diaryRestored: (e: Event): string => diaryWords('Restored a diary entry', e),
+  photoHidden: (e: Event): string => {
+    const words = diaryWords('Hid a site photo on a diary entry', e)
+    const reason = text(e, 'reason')
+    return reason ? `${words} · ${reason}` : words
+  },
+  photoRestored: (e: Event): string => diaryWords('Restored a site photo on a diary entry', e),
+  issueRaised: (e: Event): string => issueWords('Raised', e),
+  issueResolved: (e: Event): string => issueWords('Resolved', e),
+  issueReopened: (e: Event): string =>
+    issueWords(e.metadata?.undo === true ? 'Undid resolving' : 'Reopened', e),
+}
+
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+/** "2026-11-30" → "30 Nov 2026". */
+function dayText(value: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return m ? `${Number(m[3])} ${SHORT_MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : value
+}
+
+function diaryWords(words: string, e: Event): string {
+  const on = text(e, 'entryOn')
+  const project = text(e, 'projectName')
+  const dated = on ? `${words} for ${dayText(on)}` : words
+  return project ? `${dated} · ${project}` : dated
+}
+
+const ISSUE_WORDS: Record<string, string> = {
+  safety: 'a safety issue',
+  quality: 'a quality issue',
+  other: 'an issue',
+}
+
+function issueWords(verb: string, e: Event): string {
+  const kind = ISSUE_WORDS[text(e, 'issueType') ?? ''] ?? 'an issue'
+  const project = text(e, 'projectName')
+  return project ? `${verb} ${kind} · ${project}` : `${verb} ${kind}`
 }

@@ -1,5 +1,6 @@
 import {
   addDays,
+  byDueThenImpact,
   DUE_SOON_DAYS,
   daysBetween,
   lagosTodayIso,
@@ -20,18 +21,19 @@ import { blockedParcels, blockedSince } from '@/modules/land/sales-block'
 import { projectScope } from './project-access'
 import { seesParcel } from './project-parcels-read'
 import { behindSql, daysBehindSql, plannedPercentSql } from './project-progress-sql'
+import { sitePart } from './projects-home-site'
 
 // The Projects parts of Home (plan §7): the PM's Project progress tile, queue and Milestones
 // next 30 days; the MD's Project completion tile and Needs attention items. All follow the
 // company filter and the project filter (an id outside scope gives empty parts, never an error),
-// within projectScope. Bounded queries whatever the number of projects.
+// within projectScope. Bounded queries whatever the number of projects. Slice 2's site diary
+// parts are in projects-home-site.ts.
 
 type Input = z.output<typeof projectsHomeInput>
 
 const QUEUE_LIMIT = 20
 const UPCOMING_LIMIT = 8
 const UPCOMING_DAYS = 30
-const TONE_ORDER = { rose: 0, amber: 1, slate: 2 } as const
 
 const open = inArray(projects.status, [...OPEN_PROJECT_STATUSES])
 
@@ -46,16 +48,6 @@ const milestoneJoin = and(
   eq(projects.organizationId, projectMilestones.organizationId),
   eq(projects.id, projectMilestones.projectId),
 )
-
-/**
- * By due date, then impact (rose → amber → slate). A block on a hidden parcel has no date: it
- * goes first, as a sales block already in force.
- */
-export function byDueThenImpact(a: ProjectQueueItem, b: ProjectQueueItem): number {
-  const byDue =
-    a.due === b.due ? 0 : a.due === null ? -1 : b.due === null ? 1 : a.due.localeCompare(b.due)
-  return byDue || TONE_ORDER[a.tone] - TONE_ORDER[b.tone]
-}
 
 function inViewOf(ctx: ServiceContext, input: Input): SQL {
   return and(
@@ -201,6 +193,9 @@ async function blockedItems(
   })
 }
 
+/** The site part when the diary isn't available to the organization. */
+const NO_SITE = { onSite: null, issues: null, todayOnSite: null, siteQueue: null } as const
+
 async function pmPart(
   db: DbOrTx,
   ctx: ServiceContext,
@@ -208,7 +203,7 @@ async function pmPart(
   today: string,
 ): Promise<NonNullable<ProjectsHome['pm']>> {
   const openInView = and(where, open)
-  const [[counts], [focus], lateList, dueList, blocked, upcoming] = await runQueries(db, [
+  const [[counts], [focus], lateList, dueList, blocked, upcoming, site] = await runQueries(db, [
     () =>
       db
         .select({
@@ -266,6 +261,11 @@ async function pmPart(
           asc(projectMilestones.id),
         )
         .limit(UPCOMING_LIMIT),
+    // The site numbers in the same batch: side by side on the pool, not after it.
+    () =>
+      ctx.features.has('projects.site_diary')
+        ? sitePart(db, ctx, where, today)
+        : Promise.resolve(NO_SITE),
   ])
   const items: ProjectQueueItem[] = [
     ...lateList.rows.map(
@@ -295,6 +295,7 @@ async function pmPart(
     ...blocked,
   ].sort(byDueThenImpact)
   return {
+    ...site,
     progress: {
       count: counts?.count ?? 0,
       behind: counts?.behind ?? 0,

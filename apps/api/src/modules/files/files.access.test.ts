@@ -1,4 +1,4 @@
-import { FILE_PURPOSES, MIB } from '@vento/shared'
+import { FILE_PURPOSES, MAX_UPLOADS_IN_PROGRESS, MIB } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/db/client'
@@ -140,9 +140,36 @@ describe('files procedures: feature, then permission', () => {
       await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
+  it('answers site photos by the site diary: NOT_FOUND while unavailable, FORBIDDEN without Create', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = {
+        ...START,
+        name: 'photo.jpg',
+        type: 'image/jpeg',
+        purpose: 'site_photo',
+      } as const
+      // Sales can view Projects, not add diary entries.
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'permission' },
+      })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'projects.site_diary', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
   it('keeps the same order in the service for every purpose in the registry', () => {
     // A new purpose needs its own cases above; this fails to remind whoever adds one.
-    expect(Object.keys(FILE_PURPOSES)).toEqual(['title_document', 'milestone_evidence'])
+    expect(Object.keys(FILE_PURPOSES)).toEqual([
+      'title_document',
+      'milestone_evidence',
+      'site_photo',
+    ])
   })
 })
 
@@ -233,11 +260,12 @@ describe('files.completeUpload checks', () => {
 })
 
 describe('files.startUpload cap', () => {
-  it('counts each person on their own: a colleague still has all 20 slots', () =>
+  it('counts each person on their own: a colleague still has all 30 slots', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
       const colleague = await createMember(tx, w.org, { role: 'land_legal' })
-      for (let i = 0; i < 20; i++) await w.client.files.startUpload({ ...START })
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++)
+        await w.client.files.startUpload({ ...START })
       const theirs = clientAs(tx, colleague.user, { storage: w.storage }).client
       await expect(theirs.files.startUpload({ ...START })).resolves.toMatchObject({})
     }))
@@ -245,13 +273,18 @@ describe('files.startUpload cap', () => {
   it('still counts an upload 23 h 59 min old and frees the slot at 24 h 01 min', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
-      for (let i = 0; i < 20; i++) await w.client.files.startUpload({ ...START })
-      await tx.execute(sql`update files set created_at = now() - interval '23 hours 59 minutes'`)
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++)
+        await w.client.files.startUpload({ ...START })
+      // Only this person's rows: other test files commit uploads of their own.
+      const mine = sql`uploaded_by_user_id = ${w.ngozi.user.id}`
+      await tx.execute(
+        sql`update files set created_at = now() - interval '23 hours 59 minutes' where ${mine}`,
+      )
       await expect(w.client.files.startUpload({ ...START })).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
       })
       await tx.execute(
-        sql`update files set created_at = now() - interval '24 hours 1 minute' where id = (select id from files limit 1)`,
+        sql`update files set created_at = now() - interval '24 hours 1 minute' where id = (select id from files where ${mine} limit 1)`,
       )
       await expect(w.client.files.startUpload({ ...START })).resolves.toMatchObject({})
     }))
@@ -261,7 +294,9 @@ describe('files.startUpload cap', () => {
       const w = await setup(tx)
       const by = { uploadedBy: w.ngozi.user, storage: w.storage }
       const ready = []
-      for (let i = 0; i < 20; i++) ready.push(await createReadyFile(tx, w.org, by))
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++) {
+        ready.push(await createReadyFile(tx, w.org, by))
+      }
       await expect(w.client.files.startUpload({ ...START })).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
       })

@@ -1,5 +1,5 @@
 import { DOWNLOAD_URL_SECONDS, FILE_KINDS, type FilePurpose } from '@vento/shared'
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
@@ -98,6 +98,43 @@ export async function attachFile(
     })
   if (!row?.contentType || !row.sha256) throw badRequest('file_unavailable', FILE_UNAVAILABLE)
   return { ...row, contentType: row.contentType, sha256: row.sha256 }
+}
+
+/**
+ * attachFile(…, { kept: true }) for many files in one statement: each file that is still the
+ * caller's finished, unattached upload for this purpose (with its sniffed type and hash) is
+ * marked held and pointed at its `kept/` key. Returns the ids it attached; the caller diffs them
+ * against what it asked for. keepUpload must have run for every id first.
+ */
+export async function attachKeptFiles(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
+  fileIds: readonly string[],
+  purpose: FilePurpose,
+): Promise<Set<string>> {
+  if (fileIds.length === 0) return new Set()
+  // keptKey stays the one place the key is made: one CASE arm per id.
+  const keys = sql.join(
+    fileIds.map((id) => sql`when ${id}::uuid then ${keptKey(ctx.organizationId, id)}`),
+    sql` `,
+  )
+  const rows = await tx
+    .update(files)
+    .set({ attachedAt: new Date(), objectKey: sql`case ${files.id} ${keys} end` })
+    .where(
+      and(
+        inArray(files.id, [...fileIds]),
+        eq(files.organizationId, ctx.organizationId),
+        eq(files.uploadedByUserId, ctx.user.id),
+        eq(files.purpose, purpose),
+        eq(files.status, 'ready'),
+        isNull(files.attachedAt),
+        isNotNull(files.contentType),
+        isNotNull(files.sha256),
+      ),
+    )
+    .returning({ id: files.id })
+  return new Set(rows.map((r) => r.id))
 }
 
 /** Copies to `kept/` unless an earlier attempt already did, then checks the size arrived. */

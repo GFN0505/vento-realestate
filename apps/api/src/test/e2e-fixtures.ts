@@ -44,6 +44,7 @@
  *   tsx src/test/e2e-fixtures.ts flag-stage <flag> <off|internal|pilot|on>  sets a global release stage (releases.spec.ts only, to restore its own keys)
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
  *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
+ *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
@@ -1489,6 +1490,61 @@ async function createProjectsFixture() {
   }
 }
 
+/**
+ * The projects fixture plus Halima Yusuf, a project manager limited to Victoria Gardens Phase 2
+ * (two-step on), and the golden thread's site diary (seed-site-diary.ts) unless `empty`. Each
+ * run is a new organization, so Halima starts with no entries of her own from an earlier run;
+ * the browser's outbox lives in the Playwright context, which every spec makes fresh.
+ */
+async function createSiteDiaryFixture(option?: string) {
+  const projectsFixture = await createProjectsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedSiteDiary } = await import('@/db/seed-site-diary')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { createMember: addMember } = await import('./factories')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const vg = projectsFixture.projects['Victoria Gardens Phase 2']
+  if (!vg) throw new Error('Victoria Gardens Phase 2 is missing')
+  const halima = await passwordUser(db, 'Halima Yusuf', 'e2e.diary.engineer')
+  const org = {
+    id: projectsFixture.organizationId,
+    name: projectsFixture.organizationName,
+    roleIds: await syncSystemRoles(db, projectsFixture.organizationId),
+  }
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'project_manager',
+    user: halima,
+    projectIds: [vg],
+  })
+  const totpSecret = await turnOnTwoStep(halima.email)
+  const pm = projectsFixture.members.pm
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, pm.email))
+  if (!kunle) throw new Error('Kunle Ojo is missing')
+  const entries =
+    option === 'empty'
+      ? 0
+      : await seedSiteDiary(db, {
+          organizationId: projectsFixture.organizationId,
+          halima: { id: halima.id, name: halima.name, email: halima.email },
+          kunle,
+          storage: createStorage(env),
+        })
+  return {
+    ...projectsFixture,
+    members: {
+      ...projectsFixture.members,
+      engineer: { email: halima.email, name: halima.name, userId: halima.id, totpSecret },
+    },
+    diaryEntries: entries,
+  }
+}
+
 async function main() {
   const { assertLocalOnly } = await import('@/lib/local-only')
   const { env } = await import('@/env')
@@ -1539,6 +1595,7 @@ async function main() {
     'platform-activity': () => platformActivity(arg),
     land: () => createLandFixture(arg),
     projects: createProjectsFixture,
+    'site-diary': () => createSiteDiaryFixture(arg),
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

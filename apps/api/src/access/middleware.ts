@@ -183,7 +183,9 @@ export function requirePermission(
  */
 export function requireAllEntities() {
   return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
-    if (context.member.entityIds !== null) {
+    // A project limit derives company limits too, but it is refused on its own as well, so no
+    // change to how companies are derived can open organization-wide pages to it (decision 0030).
+    if (context.member.entityIds !== null || context.member.projectIds !== null) {
       const owner = await firstOwner(context.db, context.organizationId, context.user.id)
       throw forbidden(
         'all_entities_required',

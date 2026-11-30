@@ -86,6 +86,10 @@ describe('discarding unfinished staff accounts', () => {
           'approval_decisions.user_id',
           'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // The site diary, like the rest of Projects, is written only through `member` procedures.
+          'diary_entries.archived_by_user_id',
+          'diary_entries.author_user_id',
+          'diary_photos.hidden_by_user_id',
           // Encumbrances, like the rest of Land & title, come only through `member` procedures.
           'encumbrances.cleared_by_user_id',
           'encumbrances.recorded_by_user_id',
@@ -113,6 +117,8 @@ describe('discarding unfinished staff accounts', () => {
           'platform_admins.revoked_by_user_id',
           'platform_admins.user_id',
           'platform_audit_events.actor_user_id',
+          'project_issues.raised_by_user_id',
+          'project_issues.resolved_by_user_id',
           'project_milestones.created_by_user_id',
           'project_milestones.done_by_user_id',
           'project_parcels.linked_by_user_id',

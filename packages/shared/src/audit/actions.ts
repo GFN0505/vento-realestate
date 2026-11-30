@@ -119,8 +119,28 @@ export const AUDIT_ACTIONS = [
   'projects.milestone.done',
   /** Undo (`metadata.undo`) or Reopen (`metadata.reason`). */
   'projects.milestone.undone',
-  /** A signed link to milestone evidence (decision 0025): audit log only, never Activity. */
+  /**
+   * A signed link to milestone evidence or site photos (decision 0025): audit log only, never
+   * Activity. Site photos: `metadata.purpose` 'site_photo' and `count`, one event per batch.
+   */
   'projects.file.link_issued',
+  // Projects & site (slice 2). Entries target the entry (`diary_entry`), issues the issue
+  // (`project_issue`), so neither reaches the project's Activity; metadata carries projectId,
+  // entityId and clientId. Coordinates and work text live in after, never in logs.
+  /** `metadata.queued`, `photoCount`. */
+  'projects.diary.created',
+  /** Before and after per field changed; `metadata.addedPhotos`. */
+  'projects.diary.updated',
+  'projects.diary.archived',
+  'projects.diary.restored',
+  /** `metadata.photoId`, `position`, `reason`. */
+  'projects.diary.photo_hidden',
+  'projects.diary.photo_restored',
+  /** `metadata.entryId`, `issueType`. */
+  'projects.issue.raised',
+  'projects.issue.resolved',
+  /** Undo or Reopen. */
+  'projects.issue.reopened',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

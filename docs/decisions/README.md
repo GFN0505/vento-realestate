@@ -36,5 +36,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0028](0028-boundaries-are-survey-beacons-worked-out-in-the-app.md) | Boundaries are survey beacons; geometry is worked out in the app, not PostGIS | accepted (amended 30 Nov 2026: coordinate systems from the public EPSG registry, gate G1 dropped) |
 | [0029](0029-maps-leaflet-with-osm-raster-tiles.md) | Maps: Leaflet with OSM-based raster tiles from Stadia Maps, only on land screens | accepted (provider account and NDPA basis open, gate G2) |
 | [0030](0030-project-limits-narrow-company-limits.md) | Project limits narrow company limits; the project filter is a view filter | accepted (built in Projects slice 2; slice 1 routes every query through `projectScope`) |
+| [0031](0031-offline-queue-for-site-work.md) | Offline queue for site work: a per-person outbox in IndexedDB, a hand-written service worker, idempotent saves | accepted (amends 0025: 30 uploads in progress per person) |
+| [0032](0032-site-photos-made-on-the-phone-hidden-never-deleted.md) | Site photos: made on the phone, stripped of metadata, hidden but never deleted | accepted (retention per purpose for legal before release) |
 
 Template: [0000-template.md](0000-template.md)

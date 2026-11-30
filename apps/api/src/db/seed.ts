@@ -56,6 +56,7 @@ import {
 } from './schema'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedProjects } from './seed-projects'
+import { seedSiteDiary } from './seed-site-diary'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
 // (`pnpm db:seed`), never on app start, never in production. Safe to run again: it upserts.
@@ -548,6 +549,7 @@ async function seed() {
   const parcelCount = await seedVentoLand()
   const projectCount = await seedVentoProjects()
   await seedProjectLimits()
+  const diaryCount = await seedVentoSiteDiary()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -564,6 +566,7 @@ async function seed() {
     archivedCompanies: [ARCHIVED_ENTITY.name],
     parcels: parcelCount,
     projects: projectCount,
+    diaryEntries: diaryCount,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -830,6 +833,29 @@ async function seedProjectLimits(): Promise<void> {
         .insert(memberProjectLimits)
         .values({ organizationId: org.id, memberId: member.id, projectId: project.id })
     }
+  })
+}
+
+/** The site diary (seed-site-diary.ts): Halima's and Kunle's entries and issues. */
+async function seedVentoSiteDiary(): Promise<number> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedSiteDiary(db, {
+    organizationId: org.id,
+    halima: await person('halima@ventohomes.ng'),
+    kunle: await person('kunle@ventohomes.ng'),
+    storage: seedStorage,
   })
 }
 

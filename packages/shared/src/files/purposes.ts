@@ -16,8 +16,11 @@ export const PART_URL_SECONDS = 15 * 60
 /** Download and preview links last 5 minutes. */
 export const DOWNLOAD_URL_SECONDS = 300
 
-/** Uploads one person may have started and not finished at once. */
-export const MAX_UPLOADS_IN_PROGRESS = 20
+/**
+ * Uploads one person may have started and not finished at once: 30, so a 10-photo diary entry
+ * (a full file and a thumbnail each) fits beside a stray upload (decision 0031 amends 0025).
+ */
+export const MAX_UPLOADS_IN_PROGRESS = 30
 
 /**
  * File kinds we accept anywhere, with the content type the server serves them as. The server
@@ -60,10 +63,15 @@ export type FilePurposeDef = {
   kinds: readonly FileKind[]
   /** Shown when the file isn't one of `kinds`. */
   kindMessage: string
+  /**
+   * Refuse a file that carries camera metadata (Exif, XMP, IPTC) at completion: the phone
+   * re-encodes site photos without it, so one that has it skipped that step (decision 0032).
+   */
+  rejectMetadata?: true
 }
 
 // Append only: each is a value of the `file_purpose` enum.
-export const FILE_PURPOSE_KEYS = ['title_document', 'milestone_evidence'] as const
+export const FILE_PURPOSE_KEYS = ['title_document', 'milestone_evidence', 'site_photo'] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
 export const FILE_PURPOSES = {
@@ -85,6 +93,20 @@ export const FILE_PURPOSES = {
     maxBytes: 25 * MIB,
     kinds: ['pdf', 'jpeg', 'png', 'heic'],
     kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',
+  },
+  /**
+   * A site diary photo or its thumbnail, compressed on the phone (decision 0032): JPEG only,
+   * without camera metadata. Adding a diary entry is create.
+   */
+  site_photo: {
+    feature: 'projects.site_diary',
+    module: 'projects',
+    action: 'create',
+    doing: 'add site photos',
+    maxBytes: 4 * MIB,
+    kinds: ['jpeg'],
+    kindMessage: 'Add a photo (JPG).',
+    rejectMetadata: true,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

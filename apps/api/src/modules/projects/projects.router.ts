@@ -2,7 +2,17 @@ import { requirePermission } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { assertLinkAllowed } from '@/modules/land/document-link.service'
 import { member } from '@/orpc'
+import { diaryPhotoLink, diarySetup, getDiaryEntry, listDiary } from './diary.service'
+import {
+  archiveDiaryEntry,
+  hideDiaryPhoto,
+  restoreDiaryEntry,
+  restoreDiaryPhoto,
+  updateDiaryEntry,
+} from './diary-changes.service'
+import { createDiaryEntry } from './diary-create.service'
 import { evidenceLink } from './evidence.service'
+import { listIssues, reopenIssue, resolveIssue } from './issues.service'
 import {
   createMilestone,
   markMilestoneDone,
@@ -31,6 +41,11 @@ import { projectsHome } from './projects-home.service'
 const view = requirePermission('projects', 'view', 'see projects')
 const edit = requirePermission('projects', 'edit', 'edit projects')
 const progress = requirePermission('projects', 'edit', 'update progress')
+// Site diary (slice 2). Archive and hiding photos need create here; the service then asks for
+// the author within 24 hours, or Projects delete (plan §6).
+const seeDiary = requirePermission('projects', 'view', 'see the site diary')
+const addDiary = requirePermission('projects', 'create', 'add diary entries')
+const resolveIssues = requirePermission('projects', 'edit', 'resolve issues')
 
 export const projectsRouter = {
   list: member.projects.list
@@ -118,5 +133,51 @@ export const projectsRouter = {
       assertLinkAllowed(context.rateLimiter, ctx)
       return evidenceLink(ctx, input)
     }),
+  },
+  diary: {
+    setup: member.projects.diary.setup
+      .use(addDiary)
+      .handler(({ context }) => diarySetup(serviceContext(context))),
+    create: member.projects.diary.create
+      .use(addDiary)
+      .handler(({ context, input }) => createDiaryEntry(serviceContext(context), input)),
+    list: member.projects.diary.list
+      .use(seeDiary)
+      .handler(({ context, input }) => listDiary(serviceContext(context), input)),
+    get: member.projects.diary.get
+      .use(seeDiary)
+      .handler(({ context, input }) => getDiaryEntry(serviceContext(context), input.id)),
+    update: member.projects.diary.update
+      .use(addDiary)
+      .handler(({ context, input }) => updateDiaryEntry(serviceContext(context), input)),
+    archive: member.projects.diary.archive
+      .use(addDiary)
+      .handler(({ context, input }) => archiveDiaryEntry(serviceContext(context), input.id)),
+    restore: member.projects.diary.restore
+      .use(addDiary)
+      .handler(({ context, input }) => restoreDiaryEntry(serviceContext(context), input.id)),
+    photoLink: member.projects.diary.photoLink.use(seeDiary).handler(({ context, input }) => {
+      const ctx = serviceContext(context)
+      // Land's limiter: one budget of signed links per person, whatever the module.
+      assertLinkAllowed(context.rateLimiter, ctx)
+      return diaryPhotoLink(ctx, input)
+    }),
+    hidePhoto: member.projects.diary.hidePhoto
+      .use(addDiary)
+      .handler(({ context, input }) => hideDiaryPhoto(serviceContext(context), input)),
+    restorePhoto: member.projects.diary.restorePhoto
+      .use(addDiary)
+      .handler(({ context, input }) => restoreDiaryPhoto(serviceContext(context), input.photoId)),
+  },
+  issues: {
+    list: member.projects.issues.list
+      .use(seeDiary)
+      .handler(({ context, input }) => listIssues(serviceContext(context), input)),
+    resolve: member.projects.issues.resolve
+      .use(resolveIssues)
+      .handler(({ context, input }) => resolveIssue(serviceContext(context), input.id)),
+    reopen: member.projects.issues.reopen
+      .use(resolveIssues)
+      .handler(({ context, input }) => reopenIssue(serviceContext(context), input.id)),
   },
 }

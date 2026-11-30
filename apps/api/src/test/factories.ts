@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto'
 import type {
   ApprovalActionKey,
   Beacon,
+  DiaryDelayReason,
   EncumbranceType,
   FilePurpose,
+  IssueType,
   NigerianState,
   ParcelStatus,
   PermissionSet,
@@ -20,6 +22,7 @@ import {
   DEFAULT_ROLES,
   defaultPermissions,
   defaultStagesFor,
+  lagosTodayIso,
   normalisePermissions,
   PERMISSION_MODULES,
   PROJECT_PHASES,
@@ -31,6 +34,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import type { DbOrTx } from '@/db/client'
+import { sampleJpeg } from '@/db/sample-files'
 import {
   accounts,
   approvalRuleEntities,
@@ -39,6 +43,8 @@ import {
   approvalRules,
   coordinateSystemDefaults,
   coordinateSystems,
+  diaryEntries,
+  diaryPhotos,
   encumbrances,
   entities,
   featureReleases,
@@ -57,6 +63,7 @@ import {
   parcels,
   passwordHistories,
   platformAdmins,
+  projectIssues,
   projectMilestones,
   projectParcels,
   projectPhases,
@@ -656,7 +663,9 @@ export async function createReadyFile(
     purpose?: FilePurpose
   },
 ) {
-  const bytes = options.bytes ?? SAMPLE_PDF
+  const photo = options.purpose === 'site_photo'
+  const bytes = options.bytes ?? (photo ? SAMPLE_JPEG : SAMPLE_PDF)
+  const contentType = photo ? 'image/jpeg' : 'application/pdf'
   const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
   if (!idRow) throw new Error('uuidv7() returned nothing')
   // An attached file lives under kept/ (as attachFile leaves it); a free one under incoming/.
@@ -669,9 +678,9 @@ export async function createReadyFile(
       purpose: options.purpose ?? 'title_document',
       status: 'ready',
       objectKey: key,
-      originalName: options.originalName ?? 'Survey plan.pdf',
-      declaredType: 'application/pdf',
-      contentType: 'application/pdf',
+      originalName: options.originalName ?? (photo ? 'Site photo.jpg' : 'Survey plan.pdf'),
+      declaredType: contentType,
+      contentType,
       sizeBytes: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       uploadedByUserId: options.uploadedBy.id,
@@ -681,7 +690,121 @@ export async function createReadyFile(
     })
     .returning()
   if (!row) throw new Error('file insert failed')
-  if (options.storage) await options.storage.putObject(key, bytes, 'application/pdf')
+  if (options.storage) await options.storage.putObject(key, bytes, contentType)
+  return row
+}
+
+/** A canvas-like JPEG (JFIF, no camera metadata), as the phone uploads site photos. */
+export const SAMPLE_JPEG = sampleJpeg([150, 150, 150], 16, 16)
+
+/** A finished site-photo pair (full and thumbnail) by `uploadedBy`, ready to attach. */
+export async function createPhotoFiles(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  options: { uploadedBy: Pick<TestUser, 'id'>; storage?: Storage; attached?: boolean },
+): Promise<{ fileId: string; thumbFileId: string }> {
+  const make = () => createReadyFile(db, org, { ...options, purpose: 'site_photo' })
+  return { fileId: (await make()).id, thumbFileId: (await make()).id }
+}
+
+/**
+ * A diary entry written straight to the tables (no audit): today in Lagos, Site-wide, 30
+ * workers, by the owner, received now. `photos` attaches that many site-photo pairs.
+ */
+export async function createDiaryEntry(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: {
+    author?: Pick<TestUser, 'id'>
+    areaId?: string | null
+    entryOn?: string
+    workers?: number
+    workDone?: string
+    delay?: { reason: DiaryDelayReason; minutesLost: number; note?: string } | null
+    receivedAt?: Date
+    savedOnDeviceAt?: Date
+    queued?: boolean
+    archived?: boolean
+    photos?: number
+    clientId?: string
+  } = {},
+) {
+  const receivedAt = options.receivedAt ?? new Date()
+  const savedOnDeviceAt = options.savedOnDeviceAt ?? receivedAt
+  const author = options.author ?? org.owner
+  const [row] = await db
+    .insert(diaryEntries)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      areaId: options.areaId ?? null,
+      clientId: options.clientId ?? crypto.randomUUID(),
+      authorUserId: author.id,
+      entryOn: options.entryOn ?? lagosTodayIso(savedOnDeviceAt),
+      workDone: options.workDone ?? 'Blockwork on the ground floor',
+      workers: options.workers ?? 30,
+      delayReason: options.delay?.reason ?? null,
+      minutesLost: options.delay?.minutesLost ?? null,
+      delayNote: options.delay?.note ?? null,
+      savedOnDeviceAt,
+      receivedAt,
+      queued: options.queued ?? false,
+      archivedAt: options.archived ? receivedAt : null,
+      archivedByUserId: options.archived ? author.id : null,
+    })
+    .returning()
+  if (!row) throw new Error('diary entry insert failed')
+  const photos = []
+  for (let position = 0; position < (options.photos ?? 0); position++) {
+    const files = await createPhotoFiles(db, org, { uploadedBy: author, attached: true })
+    const [photo] = await db
+      .insert(diaryPhotos)
+      .values({
+        organizationId: org.id,
+        entryId: row.id,
+        position,
+        ...files,
+        locationSource: 'none',
+      })
+      .returning()
+    if (photo) photos.push(photo)
+  }
+  return { ...row, photos }
+}
+
+/** An open issue on an entry (raised by its author unless given), written straight to the table. */
+export async function createIssue(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  entry: { id: string; projectId: string; authorUserId: string },
+  options: {
+    type?: IssueType
+    description?: string
+    photoId?: string | null
+    raisedAt?: Date
+    resolvedBy?: Pick<TestUser, 'id'>
+  } = {},
+) {
+  const [row] = await db
+    .insert(projectIssues)
+    .values({
+      organizationId: org.id,
+      projectId: entry.projectId,
+      entryId: entry.id,
+      photoId: options.photoId ?? null,
+      type: options.type ?? 'safety',
+      description: options.description ?? 'Scaffold on Block B missing toe boards',
+      raisedByUserId: entry.authorUserId,
+      raisedAt: options.raisedAt ?? new Date(),
+      ...(options.resolvedBy && {
+        status: 'resolved' as const,
+        resolvedAt: new Date(),
+        resolvedByUserId: options.resolvedBy.id,
+      }),
+    })
+    .returning()
+  if (!row) throw new Error('issue insert failed')
   return row
 }
 

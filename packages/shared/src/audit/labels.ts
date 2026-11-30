@@ -300,6 +300,19 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'projects.milestone.done': s('projects', 'Marked a milestone done', projectsWhat.milestoneDone),
   'projects.milestone.undone': s('projects', 'Reopened a milestone', projectsWhat.milestoneUndone),
   'projects.file.link_issued': s('projects', 'Opened milestone evidence', projectsWhat.linkIssued),
+  'projects.diary.created': s('projects', 'Added a diary entry', projectsWhat.diaryCreated),
+  'projects.diary.updated': s('projects', 'Changed a diary entry', projectsWhat.diaryUpdated),
+  'projects.diary.archived': s('projects', 'Archived a diary entry', projectsWhat.diaryArchived),
+  'projects.diary.restored': s('projects', 'Restored a diary entry', projectsWhat.diaryRestored),
+  'projects.diary.photo_hidden': s('projects', 'Hid a site photo', projectsWhat.photoHidden),
+  'projects.diary.photo_restored': s(
+    'projects',
+    'Restored a site photo',
+    projectsWhat.photoRestored,
+  ),
+  'projects.issue.raised': s('projects', 'Raised a site issue', projectsWhat.issueRaised),
+  'projects.issue.resolved': s('projects', 'Resolved a site issue', projectsWhat.issueResolved),
+  'projects.issue.reopened': s('projects', 'Reopened a site issue', projectsWhat.issueReopened),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -408,6 +421,17 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   forecastOn: 'Forecast date',
   doneOn: 'Done on',
   phase: 'Phase',
+  // Site diary (slice 2), stored as words: the area's name or "Site-wide", phrase labels,
+  // "Materials · full day" or "None".
+  entryOn: 'Diary date',
+  siteArea: 'Area',
+  workDone: 'Work done',
+  workers: 'Workers on site',
+  delay: 'Delay',
+  phrases: 'Phrases',
+  photoCount: 'Photos',
+  locationRecorded: 'Location recorded',
+  issueStatus: 'Issue status',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -500,6 +524,7 @@ const DATE_KEYS = new Set([
   'plannedOn',
   'forecastOn',
   'doneOn',
+  'entryOn',
 ])
 
 /** "840000000.00" → "₦840,000,000.00". */
