@@ -17,6 +17,7 @@ import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { auditEvents, parcels, titleStages, users } from '@/db/schema'
 import { actorFor, actorStandingOf } from '@/modules/audit/audit-read.service'
+import { boundarySummaryOf } from './boundary-read'
 import { documentsOf } from './document-read'
 import {
   type EncumbranceSummary,
@@ -229,7 +230,7 @@ async function suggestedIssuers(
 export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<ParcelDetail> {
   const parcel = await loadParcel(db, ctx, id)
   const seesDetails = canSeeEncumbranceDetails(ctx.member)
-  const [stages, documents, issuers, encumbranceList] = await runQueries(db, [
+  const [stages, documents, issuers, encumbranceList, boundary] = await runQueries(db, [
     () => stagesOf(db, ctx, id),
     () => documentsOf(db, ctx.organizationId, { parcelId: id }),
     () => suggestedIssuers(db, ctx, parcel.state),
@@ -237,6 +238,7 @@ export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<Pa
       const rows = await encumbranceRows(db, ctx.organizationId, id)
       return { rows, extras: await encumbranceExtras(db, ctx, id, rows, seesDetails) }
     },
+    () => boundarySummaryOf(db, ctx.organizationId, id),
   ])
   const p = ctx.member.permissions
   const sellerVisible = canSeeCost(ctx.member)
@@ -273,5 +275,7 @@ export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<Pa
       clear: hasPermission(p, 'land', 'edit') && hasPermission(p, 'land', 'create'),
     },
     readOnly: readOnlyReason(parcel),
+    boundary,
+    boundaryVersion: parcel.boundaryVersion,
   }
 }

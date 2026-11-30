@@ -7,13 +7,15 @@ import { assertLocalOnly } from '@/lib/local-only'
 import type { Storage } from '@/storage'
 import type { DbOrTx } from './client'
 import { parcels, titleStages } from './schema'
+import { seedLandBoundaries } from './seed-land-boundaries'
 import { LAND_PARCELS, type ParcelSeed } from './seed-land-data'
 import { seedLandEncumbrances } from './seed-land-encumbrances'
 import { addSampleDocument } from './seed-land-files'
 import { daysBefore, type HistoryItem, morningOf, writeHistory } from './seed-land-history'
 
 // The golden-thread parcels (plan §9) with stages, sample documents in the bucket, a backdated
-// history and (slice 2) their encumbrances, written through the real services. Dates are counted back from the run date, so the Land & legal queue always
+// history, (slice 2) their encumbrances and (slice 3) their boundaries, written through the real
+// services. Dates are counted back from the run date, so the Land & legal queue always
 // has its query, follow-up and stalled stage. Safe to run again: the seed's own parcels (their
 // "added" event says seed) upsert by reference, stages by type, documents only when missing;
 // history is written once, with the parcel. A reference someone took by hand is left alone.
@@ -64,6 +66,7 @@ export async function seedLand(
     // Numbers in between (P-0001…P-0020) belong to parcels the demo doesn't show.
     await raiseCounter(tx, input.organizationId, 'parcel', 21)
     await seedLandEncumbrances(tx, input, out, today)
+    await seedLandBoundaries(tx, input, out)
     return out
   })
 }

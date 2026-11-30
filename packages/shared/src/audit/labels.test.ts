@@ -134,3 +134,47 @@ describe('auditFieldChanges', () => {
     ])
   })
 })
+
+describe('boundary events (land slice 3)', () => {
+  const set = (metadata: Record<string, unknown>, targetLabel: string | null = null) =>
+    auditWhat('land.boundary.set', { targetLabel, metadata })
+
+  it('says how many beacons, the area and the system when a boundary is set', () => {
+    expect(set({ beaconCount: 5, areaSqm: '41790.07', systemLabel: 'Minna / UTM zone 31N' })).toBe(
+      'Boundary set · 5 beacons · 4.18 ha (Minna / UTM zone 31N)',
+    )
+    expect(set({ beaconCount: 5, areaSqm: '41790.07' }, 'Plot 22, Folu Ayo')).toBe(
+      'Boundary set · 5 beacons · 4.18 ha · Plot 22, Folu Ayo',
+    )
+  })
+
+  it('says what it was when a boundary is replaced, and when it is removed', () => {
+    expect(
+      set({
+        replaced: true,
+        beaconCount: 6,
+        areaSqm: '42100.00',
+        wasBeaconCount: 5,
+        wasAreaSqm: '41790.07',
+      }),
+    ).toBe('Boundary changed · 6 beacons · 4.21 ha (was 5 beacons, 4.18 ha)')
+    expect(auditWhat('land.boundary.removed', blank)).toBe('Boundary removed')
+  })
+
+  it('reads the beacons as their count and the areas in hectares', () => {
+    expect(
+      auditFieldChanges(
+        { beacons: [{}, {}, {}], areaSqm: '41790.07', coordinateSystem: 'Minna / UTM zone 31N' },
+        {
+          beacons: [{}, {}, {}, {}],
+          areaSqm: '42100.00',
+          coordinateSystem: 'Minna / UTM zone 31N',
+        },
+      ),
+    ).toEqual([
+      { label: 'Beacons', before: '3 beacons', after: '4 beacons' },
+      { label: 'Area from the beacons', before: '4.18 ha', after: '4.21 ha' },
+      { label: 'Coordinate system', before: 'Minna / UTM zone 31N', after: 'Minna / UTM zone 31N' },
+    ])
+  })
+})

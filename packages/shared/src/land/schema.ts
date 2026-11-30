@@ -12,6 +12,7 @@ import {
   hasHiddenCharacters,
   hasHiddenCharactersInText,
 } from '../common/text'
+import { boundaryInput, boundaryNotices, boundarySummary } from './boundary-schema'
 import {
   CHOSEN_PARCEL_STATUSES,
   needsNote,
@@ -166,6 +167,8 @@ export const createParcelInput = z
       .default([]),
     /** Default: defaultStagesFor(state). */
     stages: uniqueStages.optional(),
+    /** The survey plan's beacons (slice 3), saved in the same transaction. */
+    boundary: boundaryInput.optional(),
   })
   .superRefine((v, ctx) => {
     checkLga(v, ctx)
@@ -416,8 +419,18 @@ export const parcelDetail = parcelRow.extend({
   }),
   /** Why nothing can change: the parcel or its company is archived. */
   readOnly: z.enum(['archived', 'entity_archived']).nullable(),
+  /** The boundary's facts (slice 3); null without one. Overlaps are on `boundaries.get`. */
+  boundary: boundarySummary.nullable(),
+  /** Moves on every boundary set and remove; Edit boundary sends it as `expectedVersion`. */
+  boundaryVersion: z.number().int().min(0),
 })
 export type ParcelDetail = z.infer<typeof parcelDetail>
+
+/** Add parcel's answer: the parcel, and what its boundary's checks found (slice 3). */
+export const createParcelOutput = parcelDetail.extend({
+  notices: z.object({ boundary: boundaryNotices }).optional(),
+})
+export type CreateParcelOutput = z.infer<typeof createParcelOutput>
 
 export const timelineEvent = z.object({
   id,

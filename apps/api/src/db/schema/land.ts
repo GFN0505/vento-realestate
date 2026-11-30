@@ -29,7 +29,8 @@ import { entities, organizations } from './organization'
 
 // Land & title, slice 1 (plan §3). Organization-scoped with composite same-organization keys
 // (decision 0012). Encumbrances (slice 2, encumbrances.ts) point at parcels and documents;
-// boundaries (slice 3) are new nullable columns. Catalog order lives in @vento/shared, not in the enums' order.
+// boundaries (slice 3, boundaries.ts) are a 1:1 table, so this row never carries their jsonb.
+// Catalog order lives in @vento/shared, not in the enums' order.
 
 export const parcelStatus = pgEnum('parcel_status', PARCEL_STATUSES)
 export const parcelSizeUnit = pgEnum('parcel_size_unit', SIZE_UNITS)
@@ -67,6 +68,12 @@ export const parcels = pgTable(
     notes: text(),
     /** Optimistic concurrency, as roles.version. */
     version: integer().notNull().default(1),
+    /**
+     * The boundary's version (slice 3): moves on every set and remove, under this row's lock, so a
+     * save against an old boundary is stale even after someone removed and set it again. 0 =
+     * never had one. Separate from `version`: a boundary change isn't a parcel edit.
+     */
+    boundaryVersion: integer().notNull().default(0),
     archivedAt: timestamptz(),
     archivedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
     ...timestamps,
@@ -103,6 +110,7 @@ export const parcels = pgTable(
     // FX columns come with the first foreign cost; until then everything is in naira.
     check('parcels_cost_ngn', sql`${t.acquisitionCurrency} = 'NGN'`),
     check('parcels_version_positive', sql`${t.version} >= 1`),
+    check('parcels_boundary_version_not_negative', sql`${t.boundaryVersion} >= 0`),
     check(
       'parcels_archived_by_only_archived',
       sql`${t.archivedByUserId} is null or ${t.archivedAt} is not null`,

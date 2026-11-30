@@ -43,7 +43,7 @@
  *   tsx src/test/e2e-fixtures.ts age-passkeys <email>  makes that person's passkeys 20 minutes old (added before the aged proof, so they may open the console)
  *   tsx src/test/e2e-fixtures.ts flag-stage <flag> <off|internal|pilot|on>  sets a global release stage (releases.spec.ts only, to restore its own keys)
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
- *   tsx src/test/e2e-fixtures.ts land                 Land & title: the six golden-thread parcels with sample files in the bucket; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens
+ *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
  * every organization was before feature flags. Fixtures only change per-organization data, never
@@ -1319,7 +1319,10 @@ async function platformActivity(email: string | undefined) {
  * counted from today, slice 2's encumbrances with the default clearing rule), and the people the
  * journeys need. Prints parcel, stage and encumbrance ids.
  */
-async function createLandFixture() {
+async function createLandFixture(option?: string) {
+  if (option !== undefined && option !== 'no-p0012-boundary') {
+    throw new Error('Use: land [no-p0012-boundary]')
+  }
   const { db } = await import('@/db/client')
   const { env } = await import('@/env')
   const { createStorage } = await import('@/storage')
@@ -1384,6 +1387,24 @@ async function createLandFixture() {
     approvers: { finance, owner },
     storage: createStorage(env),
   })
+  if (option === 'no-p0012-boundary') {
+    const { contextOf } = await import('@/db/seed-land-encumbrances')
+    const { removeBoundary } = await import('@/modules/land/boundaries.service')
+    const plot22 = seeded.find((p) => p.reference === 12)
+    if (!plot22) throw new Error('P-0012 was not seeded')
+    const ngozi = await contextOf(
+      db,
+      {
+        organizationId: org.id,
+        companies,
+        officer,
+        approvers: { finance, owner },
+        storage: createStorage(env),
+      },
+      officer,
+    )
+    await removeBoundary(ngozi, { parcelId: plot22.id, expectedVersion: 1 })
+  }
   const parcels: Record<
     string,
     {
@@ -1468,7 +1489,7 @@ async function main() {
     'age-passkeys': () => agePasskeys(arg),
     'flag-stage': () => flagStage(arg, arg2),
     'platform-activity': () => platformActivity(arg),
-    land: createLandFixture,
+    land: () => createLandFixture(arg),
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

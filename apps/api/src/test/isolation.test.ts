@@ -12,6 +12,7 @@ import {
   invitations,
   members,
   organizations,
+  parcelBoundaries,
   parcels,
   passkeys,
   roles,
@@ -26,11 +27,14 @@ import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.servic
 import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
+import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
   archiveEntityRow,
   contextFor,
+  createBoundary,
+  createCoordinateSystem,
   createCustomRole,
   createEncumbrance,
   createEntity,
@@ -881,6 +885,75 @@ describe('organization isolation: land & title encumbrances (slice 2)', () => {
       expect(home.queue).toEqual([])
     }))
 })
+
+describe('organization isolation: land & title boundaries (slice 3)', () => {
+  it('answers not found for their parcels’ boundaries, writing nothing, and never lists their map', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const system = await createCoordinateSystem(tx)
+      const square = squareBeacons(system, PLOT22_CENTRE, 100)
+      const parcel = await createParcel(tx, theirs, {
+        entityId: theirEntity.id,
+        name: 'Their secret plot',
+      })
+      await createBoundary(tx, theirs, parcel, { system, beacons: square })
+      const bare = await createParcel(tx, theirs, { entityId: theirEntity.id })
+      const { client } = clientAs(tx, mine.owner)
+      const boundary = boundaryOf(system, square)
+      const before = {
+        ...(await landRowsOf(tx, theirs.id)),
+        boundaries: await boundariesOf(tx, theirs.id),
+      }
+      const attempts: [string, () => Promise<unknown>][] = [
+        ['land.boundaries.get', () => client.land.boundaries.get({ parcelId: parcel.id })],
+        [
+          'land.boundaries.check',
+          () => client.land.boundaries.check({ parcelId: parcel.id, boundary }),
+        ],
+        [
+          'land.boundaries.set',
+          () => client.land.boundaries.set({ parcelId: bare.id, expectedVersion: 0, boundary }),
+        ],
+        [
+          'land.boundaries.set (replace)',
+          () => client.land.boundaries.set({ parcelId: parcel.id, expectedVersion: 1, boundary }),
+        ],
+        [
+          'land.boundaries.remove',
+          () => client.land.boundaries.remove({ parcelId: parcel.id, expectedVersion: 1 }),
+        ],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect({
+        ...(await landRowsOf(tx, theirs.id)),
+        boundaries: await boundariesOf(tx, theirs.id),
+      }).toEqual(before)
+      expect(await client.land.parcels.map({ entityId: theirEntity.id })).toEqual({
+        items: [],
+        page: 1,
+        pageSize: 200,
+        total: 0,
+        extent: null,
+        withoutBoundary: 0,
+      })
+      // Their parcel sits exactly under these beacons: it is never an overlap of ours.
+      const checked = await client.land.boundaries.check({ boundary })
+      expect(checked.overlaps).toEqual([])
+      expect(JSON.stringify(await client.land.parcels.map({}))).not.toContain('Their secret plot')
+    }))
+})
+
+async function boundariesOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return tx
+    .select()
+    .from(parcelBoundaries)
+    .where(eq(parcelBoundaries.organizationId, organizationId))
+}
 
 async function encumbrancesOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
   return tx.select().from(encumbrances).where(eq(encumbrances.organizationId, organizationId))

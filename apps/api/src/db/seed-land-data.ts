@@ -225,3 +225,87 @@ export const LAND_PARCELS: readonly ParcelSeed[] = [
     documents: [],
   },
 ]
+
+/**
+ * The golden thread's boundaries (slice 3 plan §9), fictional samples: a centre (WGS 84) put on
+ * the parcel's grid, plus fixed offsets in metres chosen for the target area. P-0021 Epe
+ * farmland has none (a prospect), so the map says "5 of 6 parcels have a boundary". No seeded
+ * overlaps; the e2e makes one. P-0015's 1.13 ha against the plan's 1.10 ha shows the warning.
+ */
+export type BoundarySeed = {
+  reference: number
+  system: 'minna_utm_31n' | 'minna_utm_32n' | 'minna_west_belt'
+  /** [lng, lat]. */
+  centre: [number, number]
+  beacons: { label: string; offset: [string, string] }[]
+  /** On the survey plan, in hectares. */
+  surveyPlanHa: string
+}
+
+export const LAND_BOUNDARIES: readonly BoundarySeed[] = [
+  {
+    reference: 12,
+    system: 'minna_utm_31n',
+    centre: [3.792, 6.468],
+    beacons: [
+      { label: 'SC/LA 4410', offset: ['-82.98', '65.69'] },
+      { label: 'SC/LA 4411', offset: ['127.93', '80.21'] },
+      { label: 'SC/LA 4412', offset: ['181.17', '-58.09'] },
+      { label: 'SC/LA 4413', offset: ['53.25', '-113.41'] },
+      { label: 'SC/LA 4414', offset: ['-100.96', '-80.91'] },
+    ],
+    surveyPlanHa: '4.20',
+  },
+  {
+    reference: 9,
+    system: 'minna_utm_31n',
+    centre: [3.581, 6.469],
+    beacons: [
+      { label: 'SC/LA 3021', offset: ['-130.13', '104.11'] },
+      { label: 'SC/LA 3022', offset: ['52.05', '130.13'] },
+      { label: 'SC/LA 3023', offset: ['182.18', '34.70'] },
+      { label: 'SC/LA 3024', offset: ['147.48', '-112.78'] },
+      { label: 'SC/LA 3025', offset: ['-34.70', '-138.81'] },
+      { label: 'SC/LA 3026', offset: ['-164.83', '-17.35'] },
+    ],
+    surveyPlanHa: '6.80',
+  },
+  {
+    reference: 15,
+    system: 'minna_west_belt',
+    centre: [3.387, 6.556],
+    beacons: [
+      { label: 'SC/LA 5180', offset: ['-50.50', '55.55'] },
+      { label: 'SC/LA 5181', offset: ['60.60', '48.48'] },
+      { label: 'SC/LA 5182', offset: ['55.55', '-50.50'] },
+      { label: 'SC/LA 5183', offset: ['-58.58', '-45.45'] },
+    ],
+    surveyPlanHa: '1.10',
+  },
+  {
+    reference: 18,
+    system: 'minna_utm_32n',
+    centre: [7.32, 9.045],
+    beacons: [
+      { label: 'SC/FCT 2207', offset: ['-176.00', '140.80'] },
+      { label: 'SC/FCT 2208', offset: ['79.20', '184.81'] },
+      { label: 'SC/FCT 2209', offset: ['211.21', '35.20'] },
+      { label: 'SC/FCT 2210', offset: ['158.40', '-167.20'] },
+      { label: 'SC/FCT 2211', offset: ['-96.80', '-184.81'] },
+      { label: 'SC/FCT 2212', offset: ['-220.01', '-26.40'] },
+    ],
+    surveyPlanHa: '12.00',
+  },
+  {
+    reference: 7,
+    system: 'minna_utm_31n',
+    centre: [3.47, 6.446],
+    beacons: [
+      { label: 'SC/LA 1102', offset: ['-49.62', '41.35'] },
+      { label: 'SC/LA 1103', offset: ['53.75', '45.48'] },
+      { label: 'SC/LA 1104', offset: ['48.58', '-47.55'] },
+      { label: 'SC/LA 1105', offset: ['-51.68', '-42.38'] },
+    ],
+    surveyPlanHa: '0.90',
+  },
+]

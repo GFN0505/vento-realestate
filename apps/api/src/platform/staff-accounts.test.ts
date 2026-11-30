@@ -104,6 +104,7 @@ describe('discarding unfinished staff accounts', () => {
           'organization_trials.created_by_user_id',
           'organizations.single_company_confirmed_by_user_id',
           // Land & title records, like uploads, are written only through `member` procedures.
+          'parcel_boundaries.set_by_user_id',
           'parcels.archived_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',

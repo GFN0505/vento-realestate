@@ -1,14 +1,16 @@
 import { recordEncumbranceInput } from '@vento/shared'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { decide } from '@/approvals/engine'
 import { approvalPlugins } from '@/approvals/registry'
 import { db } from '@/db/client'
+import { parcels } from '@/db/schema'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { createMemoryStorage, type MemoryStorage } from '@/storage/memory-driver'
 import { uniqueSuffix } from '@/test/db'
 import {
   contextFor,
+  createCoordinateSystem,
   createEncumbrance,
   createEntity,
   createMember,
@@ -17,6 +19,7 @@ import {
   createReadyFile,
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
+import { boundaryOf, plot22Beacons } from './boundary.test-world'
 import { recordEncumbrance } from './encumbrances.service'
 import { addParcel, recordCaveat } from './land.test-world'
 import { assertParcelsNotBlocked } from './sales-block'
@@ -228,5 +231,38 @@ describe('land under concurrent requests', () => {
       ['lien', 'active'],
       ['caveat', 'cleared'],
     ])
+  })
+
+  it('runs a boundary save after an archive holding the parcel, and refuses it as archived', async () => {
+    const w = await freshOrg()
+    // Committed (the test database is dropped per run); a unique code, so no other test sees it.
+    const system = await createCoordinateSystem(db)
+    const parcel = await createParcel(db, w.org, { entityId: w.entity.id })
+    let release = () => {}
+    const held = new Promise<void>((r) => {
+      release = r
+    })
+    // An archive's transaction: the parcel's lock, then the change, then its time.
+    const archive = db.transaction(async (tx) => {
+      await tx.execute(sql`select id from parcels where id = ${parcel.id} for update`)
+      await tx
+        .update(parcels)
+        .set({ archivedAt: new Date(), archivedByUserId: w.org.owner.id })
+        .where(eq(parcels.id, parcel.id))
+      await held
+    })
+    const save = w.client().land.boundaries.set({
+      parcelId: parcel.id,
+      expectedVersion: 0,
+      boundary: boundaryOf(system, plot22Beacons(system)),
+    })
+    await waitForParcelLockWaiter(parcel.id)
+    release()
+    await archive
+    // The service's own refusal, after the archive committed: never the trigger's server error.
+    await expect(save).rejects.toMatchObject({
+      code: 'CONFLICT',
+      data: { reason: 'parcel_archived' },
+    })
   })
 })
