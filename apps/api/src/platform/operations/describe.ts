@@ -163,6 +163,9 @@ export function describePlatformEvent(e: DescribableEvent): EventWords {
         summary: `Reset ${field(e.before, 'name') ?? 'someone'}'s two-step`,
         change: null,
       }
+    // Written by data migrations (0027 onwards), never by the console.
+    case 'coordinate_systems.seeded':
+      return { summary: 'Updated the coordinate systems for survey beacons', change: null }
     default:
       return { summary: e.action, change: null }
   }

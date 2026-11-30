@@ -65,6 +65,14 @@ describe('parsePastedBeacons', () => {
     })
   })
 
+  it('asks for both numbers when a row without a header has only one', () => {
+    const text = 'SC/LA 4410\t541208.42\t712880.15\nSC/LA 4411\t541512.80\n712701.08'
+    expect(parsePastedBeacons(text).errors).toEqual([
+      'Row 2: add an easting and a northing.',
+      'Row 3: add an easting and a northing.',
+    ])
+  })
+
   it('returns nothing for empty text', () => {
     expect(parsePastedBeacons(' \n\n')).toEqual({ beacons: [], errors: [] })
   })

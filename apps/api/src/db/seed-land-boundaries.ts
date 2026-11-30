@@ -3,16 +3,15 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { setBoundary } from '@/modules/land/boundaries.service'
 import { beaconsAround } from '@/modules/land/geo/reproject'
 import type { DbOrTx } from './client'
-import { seedDraftCoordinateSystems } from './coordinate-systems-draft'
 import { coordinateSystems, parcelBoundaries } from './schema'
 import type { LandSeedInput } from './seed-land'
 import { LAND_BOUNDARIES } from './seed-land-data'
 import { contextOf } from './seed-land-encumbrances'
 
 // The golden thread's boundaries (slice 3 plan §9), written by Ngozi through the real
-// setBoundary, so the derived columns and the audit are exactly what the app writes. Until a
-// surveyor confirms the coordinate systems (gate G1) the drafts are seeded first; the confirmed
-// rows from 0027 win when present. Safe to run again: a parcel with a boundary is left alone.
+// setBoundary, so the derived columns and the audit are exactly what the app writes. The
+// coordinate systems come from migration 0027 (the seed runs after migrations). Safe to run
+// again: a parcel with a boundary is left alone.
 
 type Seeded = { reference: number; id: string; name: string }
 
@@ -32,7 +31,6 @@ export async function seedLandBoundaries(
   input: LandSeedInput,
   seeded: readonly Seeded[],
 ): Promise<void> {
-  await seedDraftCoordinateSystems(tx)
   const ids = seeded.map((p) => p.id)
   const done = new Set(
     ids.length === 0

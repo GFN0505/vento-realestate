@@ -15,11 +15,14 @@ import { cn } from '@/lib/utils'
 import { LAND_TITLE, parcelsSummaryLine } from './land-words'
 import { LazyParcelSheet } from './parcel-sheet-lazy'
 import { ParcelsCards } from './parcels-cards'
+import { isFiltered, nextSort, PARCELS_PAGE_SIZE } from './parcels-list'
+import { LazyParcelsMapView } from './parcels-map-view-lazy'
 import { parcelsListQuery } from './parcels-queries'
-import { isFiltered, nextSort, PARCELS_PAGE_SIZE, type ParcelsSearch } from './parcels-search'
+import type { ParcelsSearch } from './parcels-search'
 import { AddParcelButton, ParcelsEmpty, ParcelsError, ParcelsSkeleton } from './parcels-states'
 import { ParcelsTable } from './parcels-table'
 import { ParcelsToolbar } from './parcels-toolbar'
+import { ParcelsViewButton, ParcelsViewToggle } from './parcels-view-toggle'
 import { PickParcelHint } from './pick-hint'
 
 const route = getRouteApi('/_app/_shell/land/')
@@ -42,11 +45,20 @@ export function ParcelsPage() {
 
   const overlay = useOverlayHistory()
   const go = (patch: Partial<ParcelsSearch>, options?: { replace?: boolean }) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: options?.replace })
+    navigate({
+      search: (prev) => ({ ...prev, ...patch }),
+      replace: options?.replace,
+      // Picking a parcel on the map keeps the page where it is (its card may scroll into view).
+      resetScroll: !('sel' in patch),
+    })
   const update = (patch: Partial<ParcelsSearch>, options?: { replace?: boolean }) =>
     void go(patch, options)
   const add = () => overlay.opened(go({ sheet: 'add' }))
   useAddShortcut(canAdd, add)
+  const map = search.view === 'map'
+  // Each view is its own entry, so Back returns to the other; the selection goes with the map.
+  const setView = (next: boolean) =>
+    update({ view: next ? 'map' : undefined, sel: undefined, page: undefined })
 
   return (
     <div className="flex flex-col gap-5 pb-20 md:pb-0">
@@ -59,9 +71,14 @@ export function ParcelsPage() {
             <Skeleton aria-hidden className="inline-block h-3.5 w-36 align-middle" />
           )
         }
-        actions={canAdd && <AddParcelButton onClick={add} />}
-        // Phones add from the sticky button; without one, the last child is the title itself.
-        className={canAdd ? '[&>div:last-child]:max-md:hidden' : undefined}
+        actions={
+          <>
+            <ParcelsViewToggle map={map} onView={setView} />
+            {canAdd && <AddParcelButton onClick={add} />}
+          </>
+        }
+        // Phones switch the view and add from the sticky bar (board LandTitleMobile).
+        className="[&>div:last-child]:max-md:hidden"
       />
       <ParcelsToolbar search={search} update={update} />
       {canAdd && search.pick === 'encumbrance' && (
@@ -81,53 +98,66 @@ export function ParcelsPage() {
           </button>
         </p>
       )}
-      <div
-        aria-busy={list.isFetching || undefined}
-        className={cn(
-          'flex flex-col gap-4 transition-opacity duration-150',
-          list.isPlaceholderData && list.isFetching && 'opacity-60',
-        )}
-      >
-        {list.isError && !data ? (
-          <ParcelsError onRetry={() => void list.refetch()} retrying={list.isFetching} />
-        ) : !data ? (
-          <ParcelsSkeleton phone={phone} />
-        ) : data.items.length === 0 ? (
-          <ParcelsEmpty
-            filtered={isFiltered(search)}
-            archivedOnly={search.filter === 'archived' && !search.q}
-            encumberedOnly={
-              !search.q && (search.filter === 'encumbered' || search.filter === 'blocked')
-                ? search.filter
-                : null
-            }
-            companyName={scoped?.name ?? null}
-            onClear={() => update({ q: undefined, filter: undefined, page: undefined })}
-            onAllCompanies={() => entity.select(null)}
-            onAdd={canAdd ? add : null}
-          />
-        ) : phone ? (
-          <ParcelsCards rows={data.items} search={search} />
-        ) : (
-          <ParcelsTable
-            rows={data.items}
-            search={search}
-            onSort={(column) => update(nextSort(search, column), { replace: true })}
-          />
-        )}
-        {data && (
-          <TeamPagination
-            page={search.page ?? 1}
-            pageSize={PARCELS_PAGE_SIZE}
-            total={data.total}
-            onPage={(page) => update({ page: page > 1 ? page : undefined })}
-          />
-        )}
-      </div>
-      {canAdd && phone && (
-        // Phones: the primary action sits above the tabs and the home indicator.
-        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
-          <AddParcelButton onClick={add} className="w-full shadow-lg" />
+      {map ? (
+        <LazyParcelsMapView search={search} update={update} />
+      ) : (
+        <div
+          aria-busy={list.isFetching || undefined}
+          className={cn(
+            'flex flex-col gap-4 transition-opacity duration-150',
+            list.isPlaceholderData && list.isFetching && 'opacity-60',
+          )}
+        >
+          {list.isError && !data ? (
+            <ParcelsError onRetry={() => void list.refetch()} retrying={list.isFetching} />
+          ) : !data ? (
+            <ParcelsSkeleton phone={phone} />
+          ) : data.items.length === 0 ? (
+            <ParcelsEmpty
+              filtered={isFiltered(search)}
+              archivedOnly={search.filter === 'archived' && !search.q}
+              encumberedOnly={
+                !search.q && (search.filter === 'encumbered' || search.filter === 'blocked')
+                  ? search.filter
+                  : null
+              }
+              companyName={scoped?.name ?? null}
+              onClear={() => update({ q: undefined, filter: undefined, page: undefined })}
+              onAllCompanies={() => entity.select(null)}
+              onAdd={canAdd ? add : null}
+            />
+          ) : phone ? (
+            <ParcelsCards rows={data.items} search={search} />
+          ) : (
+            <ParcelsTable
+              rows={data.items}
+              search={search}
+              onSort={(column) => update(nextSort(search, column), { replace: true })}
+            />
+          )}
+          {data && (
+            <TeamPagination
+              page={search.page ?? 1}
+              pageSize={PARCELS_PAGE_SIZE}
+              total={data.total}
+              onPage={(page) => update({ page: page > 1 ? page : undefined })}
+            />
+          )}
+        </div>
+      )}
+      {phone && (
+        // Phones: the primary action and the view sit above the tabs and the home indicator.
+        <div
+          data-sticky-bar
+          className="fixed inset-x-0 bottom-(--tabbar-height) z-30 flex gap-2 px-4 pb-2 md:hidden"
+        >
+          {canAdd && (
+            // Two thirds to the primary action, as on the board (inline: no new utility in Home's CSS).
+            <div className="flex" style={{ flex: 2 }}>
+              <AddParcelButton onClick={add} className="w-full shadow-lg" />
+            </div>
+          )}
+          <ParcelsViewButton map={map} onView={setView} className="flex-1" />
         </div>
       )}
       <LazyParcelSheet

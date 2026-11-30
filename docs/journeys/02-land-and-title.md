@@ -1,6 +1,6 @@
 # Land and title
 
-Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stages, document vault, Land & legal home) and slice 2 (encumbrances) are built behind the `land` feature at early access; the boundary and map are slice 3.
+Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stages, document vault, Land & legal home), slice 2 (encumbrances) and slice 3 (boundaries and the map) are built behind the `land` feature at early access.
 
 ## J-LND-01 · Register a parcel and start title perfection
 **Who / how often:** Land & legal officer (Ngozi Adeyemi), a few times a year per acquisition.
@@ -8,13 +8,11 @@ Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stag
 
 **Steps**
 1. Land & title → **Add parcel** (1). *Add / edit parcel* opens as a side sheet (full screen on phones), held in the address (`?sheet=add`), so Back closes it.
-2. Type the **Parcel name** ("Plot 22, Folu Ayo"). Pick **State** and **LGA** (the LGA list follows the state; changing the state clears an LGA that isn't in it), **Area or town**, and **Size** with its unit (hectares, m² or plots; plots can say their own size, "12 plots of 648 m²"). **Status** starts on *Under acquisition*. **Company** starts on the company in the switcher, else the only one, else the last one used on this device; the state is remembered the same way. *More options:* **Acquisition date**, **Acquisition cost** (₦), **Bought from**, notes.
+2. Type the **Parcel name** ("Plot 22, Folu Ayo"). Pick **State** and **LGA** (the LGA list follows the state; changing the state clears an LGA that isn't in it), **Area or town**, and **Size** with its unit (hectares, m² or plots; plots can say their own size, "12 plots of 648 m²"). Under Size, the optional **Boundary**: open it, or just paste the beacon table copied from Excel anywhere in the sheet and it opens with the beacons filled in. **Coordinate system** starts on the state's default ("Minna / UTM zone 31N · As on most Lagos survey plans") and follows a change of state until picked by hand. **Paste from Excel** (or type in the grid: Enter moves down, a table pasted into any cell fills the grid) gives the **Beacons** with each side's length; type **Area on survey plan**. The area is worked out on the device: "4.18 ha worked out from 5 beacons · 4.20 ha on the survey plan · 0.5% difference · Matches the survey plan" (more than 1% out is an amber warning, never a block; without a survey plan area it compares with Size). The server checks where the beacons land and whether they overlap another parcel (amber, with **Open it**). **Status** starts on *Under acquisition*. **Company** starts on the company in the switcher, else the only one, else the last one used on this device; the state is remembered the same way. *More options:* **Acquisition date**, **Acquisition cost** (₦), **Bought from**, notes.
 3. Drop the papers into *Documents* (or **Choose files**, or **Take photo** on a phone). Each file starts uploading at once and gets a type guessed from its name ("survey", "gazette", "c of o", "consent", "deed", "receipt", "agreement"); a stage's document can take its number and issue date. *Title stages* shows the state's usual stages (Survey plan → Excision gazette → C of O; in the FCT Survey plan → R of O → C of O), each marked *Granted* once its document is among the files. **Edit stages** sets them to how the land was titled; a dropped document whose stage isn't in the list adds that stage, granted.
 4. **Save parcel** (2). It waits for uploads still going ("Waiting for 1 upload…"). *Parcel detail* opens with the title stage tracker; uploaded documents sit in the vault under their names. Toast "Plot 22, Folu Ayo added".
 
-(The boundary step, typing or pasting the beacons from the survey plan, is slice 3 with the map. It isn't built.)
-
-**Behind the scenes:** the next reference (`P-0022`), never reused; size stored in m²; the state's default stages, or the ones picked; every stage whose document was uploaded is saved `granted` in the same transaction (dated with the document's issue date, otherwise "Granted · date not recorded"), and an *Acquired* parcel with every stage evidenced opens as `titled`. Family receipts, purchase agreements and *other* documents grant nothing. Audit: `land.parcel.created`, `land.document.uploaded` per file, `land.title_stage.updated` with `fromAdd`. The acquisition cost is stored in NGN, not posted to the ledger (Finance offers that later).
+**Behind the scenes:** the next reference (`P-0022`), never reused; size stored in m²; the state's default stages, or the ones picked; every stage whose document was uploaded is saved `granted` in the same transaction (dated with the document's issue date, otherwise "Granted · date not recorded"), and an *Acquired* parcel with every stage evidenced opens as `titled`. Family receipts, purchase agreements and *other* documents grant nothing. Audit: `land.parcel.created`, `land.document.uploaded` per file, `land.title_stage.updated` with `fromAdd`, and `land.boundary.set` with `fromAdd` when beacons were typed (saved in the same transaction; a bad boundary saves nothing). The acquisition cost is stored in NGN, not posted to the ledger (Finance offers that later).
 **Done when:** the parcel is in the list with its title stage and status, and its documents are in the vault.
 **Watch for:**
 - A name already used by an active parcel: "There's already a parcel called Plot 22, Folu Ayo." with **Open it**; saving is still allowed.
@@ -25,8 +23,10 @@ Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stag
 - Offline: **Save parcel** is off with "You're offline. Your changes are kept; save when you're back online."
 - A parcel of an archived company is read-only with "{Company} is archived. Restore the company to change this parcel."
 - Fields are checked when you leave them only once something was typed, and all of them on Save; the cursor goes to the first problem.
+- A boundary that crosses itself, a beacon at the same point as the one before, or a label used twice is named on its row ("The boundary crosses itself between SC/LA 4411–4412 and SC/LA 4413–4414. Check the order of the beacons."); the parcel isn't saved until it's fixed or the beacons are cleared.
+- The boundary overlaps another parcel: amber "Overlaps Victoria Gardens tract by about 0.12 ha. Check both survey plans.", saving still allowed; the toast repeats it.
 
-**Target:** 2 clicks plus typing; under 2 minutes with two documents (the 3-minute target included the boundary, slice 3). **Test:** `apps/web/e2e/land/add-parcel.spec.ts` **Status:** built (boundary in slice 3)
+**Target:** 2 clicks plus typing; under 3 minutes with the boundary and two documents (five beacons pasted in one action, under 30 seconds). **Test:** `apps/web/e2e/land/add-parcel.spec.ts` **Status:** built
 
 ## J-LND-02 · Move a title stage forward with evidence
 **Who / how often:** Land & legal, whenever the registry moves (weekly), often on a phone at the Lands Bureau.
@@ -87,3 +87,30 @@ Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stag
 - An archived parcel or company is read-only: no Add or Clear.
 
 **Target:** record in 3 clicks plus typing, under a minute with the evidence; clear in 3 clicks plus the evidence; each approval 2 clicks. **Test:** `apps/web/e2e/land/encumbrance.spec.ts`, `apps/web/e2e/home/land-home.spec.ts` (not covered by e2e yet: offline disabling **Record** and **Send for approval**, and the *Blocking sales* chip) **Status:** built (slice 2)
+
+## J-LND-04 · Add or correct a boundary and see parcels on the map
+**Who / how often:** Land & legal officer (Ngozi Adeyemi) when a survey plan arrives or is corrected; the owner (Olumide Bankole) and Sales look at the map any time.
+**Starts from:** a parcel's **Boundary** tab (**Add boundary** / **Edit boundary**), the parcel's ⋯ menu, or the parcels list's **List | Map** toggle.
+
+**Steps (Ngozi)**
+1. Open the parcel → **Boundary** tab (1). Without a boundary: "No boundary yet. Type or paste the beacons from the survey plan to see this parcel on the map." → **Add boundary** (2). With one: the map fitted to it, "Minna / UTM zone 31N · shown on the map to within about 15 m; the beacons are the legal boundary", the area check, any overlaps, the beacons as typed with each side, and "Set by Ngozi Adeyemi · 12 Dec 2026" → **Edit boundary** (2).
+2. *Edit boundary* opens as a wide side sheet (`?sheet=boundary`; full screen on phones): the map preview beside the fields from 1024 px, under the beacons on phones. **Coordinate system**, the **Beacons** grid, **Paste from Excel** ("Replace the 5 beacons you have?" when the grid isn't empty), **Area on survey plan**, the area check and the server's warnings, as in J-LND-01.
+3. Beacons in the wrong columns: "These beacons aren't in Lagos. Check the coordinate system, or whether easting and northing are swapped." with **Swap easting and northing** (one click puts them right). Outside Nigeria altogether the warning is rose and Save is refused with the same offer.
+4. **Save boundary** (3). Toast "Boundary saved" (with "It overlaps Admiralty Way plot by about 0.45 ha. Check both survey plans." when it does). The header shows "Boundary 4.18 ha".
+5. A wrong boundary: **Remove boundary** in the sheet → "Remove this boundary?" "Parkview Block B's 4 beacons come off the map. The survey plan stays in the vault, and the beacons stay in the activity." → **Remove boundary**. Toast "Boundary removed".
+
+**Steps (Olumide, the map)**
+1. Land & title (1) → **Map** (2) (`?view=map`; on phones, **Map** beside **Add parcel**). Every parcel with a boundary that the search, chips and company match, coloured *Titled* (emerald), *In progress* (blue), *Blocking sales* (rose, dashed) or *Not started* (slate), with a legend (**Key** on phones); zoomed out, parcels are dots. The first view fits the biggest group, with a chip for the rest ("Idu family land is in Abuja Municipal · Show"). "4 of 6 parcels have a boundary. Add the beacons on a parcel's Boundary tab to see the others."
+2. Click a parcel, or pick it in **Parcel** (keyboard and screen readers): *Selected parcel* shows its name and status in words, area and LGA, size, title stage and encumbrance, and **Open parcel** (`?sel=` keeps the choice for Back and a shared link). On phones it's a short card (the picker and **Open**, one line of facts) over the map, or under it on a short screen.
+
+**Behind the scenes:** the beacons are stored as typed with the exact version of the coordinate system; the area is worked out on the survey grid (shoelace, decimal), the map ring on the server (proj4), and overlaps with the organization's other non-archived parcels each time they're asked for, never stored. Parcels in companies the viewer can't see are never named: "May overlap a parcel in a company you can't see. Ask an owner to check it." The live check is debounced and limited to 60 a minute ("You've checked a lot of boundaries this minute. Try again shortly.", shown quietly; nothing typed is lost). The map asks for 200 parcels at a time in the visible area when there are more ("Showing 200 of 812 parcels here. Zoom in or filter to see the rest."). Audit: `land.boundary.set` with the full before and after, `land.boundary.removed`. Tiles come from server configuration; tile requests carry no parcel data and only the site's origin as referrer.
+**Done when:** the boundary is on the parcel's map and the list's map, with its area checked against the survey plan.
+**Watch for:**
+- Someone else saved or removed the boundary first: "Ngozi Adeyemi changed this boundary a moment ago. Check the latest, then save again."; the beacons typed stay, and the next save is checked against the latest.
+- Offline: the grid, paste, ring checks and area all work on the device; the preview says "Map preview needs a connection. The area is worked out on your device."; **Save boundary** is off.
+- No street map: "No street map here. The boundary is drawn from the beacons." when none is set up; "Street map didn't load. The boundary is drawn from the beacons." when tiles fail. The boundary still draws on a plain grid.
+- Opening Edit boundary always fetches the boundary again and saves against that version, so a stale page can never overwrite someone's change.
+- Sales, PM, Finance and Viewer see the tab and the map without **Add boundary** or **Edit boundary** ("No boundary recorded yet.").
+- An archived parcel or company is read-only.
+
+**Target:** correct a boundary in 3 clicks plus the paste; "which parcels are near the Lekki–Epe Expressway?" in 2 clicks. **Test:** `apps/web/e2e/land/boundary.spec.ts`, `apps/web/e2e/land/accessibility.spec.ts` (e2e points tiles at a stubbed test host, so the street map, its attribution and failing tiles are covered; not covered: the 200-parcel cap) **Status:** built

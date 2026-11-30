@@ -1,5 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { CreateParcelInput, ParcelDetail, UpdateParcelInput } from '@vento/shared'
+import type {
+  CreateParcelInput,
+  CreateParcelOutput,
+  ParcelDetail,
+  UpdateParcelInput,
+} from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { parcelAddedToast, parcelUpdatedToast } from '@/features/land/land-words'
@@ -46,7 +51,11 @@ export function useSaveParcel(
     setExpectedVersion(latest.version)
   }
 
-  async function run(call: () => Promise<ParcelDetail>, toastText: (p: ParcelDetail) => string) {
+  async function run<T extends ParcelDetail>(
+    call: () => Promise<T>,
+    toastText: (p: T) => string,
+    note?: (p: T) => string | null,
+  ) {
     setError(null)
     if (!connection.isOnline()) {
       setError(new Error(OFFLINE_SAVE_ERROR))
@@ -56,7 +65,8 @@ export function useSaveParcel(
     try {
       const saved = await call()
       refreshParcel(queryClient, saved)
-      toast.success(toastText(saved))
+      const description = note?.(saved)
+      toast.success(toastText(saved), description ? { description } : undefined)
       onSaved(saved)
       return true
     } catch (caught) {
@@ -77,10 +87,17 @@ export function useSaveParcel(
     pending,
     error,
     clearError: () => setError(null),
-    add: (input: CreateParcelInput) =>
+    /** `boundaryNote`: the toast's second line when the boundary overlaps something. */
+    add: (
+      input: CreateParcelInput,
+      boundaryNote?: (
+        notices: NonNullable<CreateParcelOutput['notices']>['boundary'],
+      ) => string | null,
+    ) =>
       run(
         () => client.land.parcels.create(input),
         (p) => parcelAddedToast(p.name),
+        (p) => (p.notices && boundaryNote ? boundaryNote(p.notices.boundary) : null),
       ),
     save: (input: UpdateParcelInput) =>
       run(

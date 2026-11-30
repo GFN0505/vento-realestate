@@ -7,11 +7,12 @@ A parcel is a piece of land your company owns, is buying or is thinking about. I
 2. Type the parcel's name, for example "Plot 22, Folu Ayo".
 3. Choose the state and the LGA, and type the area or town.
 4. Enter the size. Pick hectares, square metres or plots. If a plot here isn't 600 m², say how big it is, for example "12 plots of 648 m²".
-5. Check the status (it starts on *Under acquisition*) and the company that holds the land.
-6. Drop the papers you have into **Documents**, or click to choose them. On a phone you can take a photo instead. Each file starts uploading straight away, and Vento Real Estate guesses what it is from its name. Check the type beside each file and change it if it's wrong.
-7. Click **Save parcel**.
+5. If you have the survey plan, add the boundary now: open **Boundary (optional)**, click **Paste from Excel** and paste the beacon table, then type the **Area on survey plan**. You can also paste the table straight into the sheet and the boundary opens with it. See *Add a boundary*.
+6. Check the status (it starts on *Under acquisition*) and the company that holds the land.
+7. Drop the papers you have into **Documents**, or click to choose them. On a phone you can take a photo instead. Each file starts uploading straight away, and Vento Real Estate guesses what it is from its name. Check the type beside each file and change it if it's wrong.
+8. Click **Save parcel**.
 
-The parcel opens with its title stages and its documents.
+The parcel opens with its title stages, its documents and, if you added one, its boundary on the **Boundary** tab.
 
 **Title stages**
 Under the documents you'll see the stages this land usually goes through in its state: survey plan, excision gazette and C of O (in the FCT, survey plan, R of O and C of O).
@@ -31,6 +32,6 @@ Click **More options** to add the acquisition date, what the land cost and who y
 - When you're offline, **Save parcel** is off until you're back.
 - If you can only work in some companies, you'll only see and choose those.
 - To change a parcel later, open it, click **⋯** and choose **Edit parcel**. **Archive** in the same menu takes it off the list at once; click **Undo** if you didn't mean to. An archived parcel keeps its documents and can be restored.
-- The map and the parcel's boundary come in a later update.
+- A boundary that overlaps another parcel shows a warning, but you can still save. One with a problem in its beacons (for example, it crosses itself) keeps the parcel from saving until you fix the beacons or clear them.
 
-Related: *Move a title stage* · *Manage title documents*
+Related: *Add a boundary* · *Move a title stage* · *Manage title documents*

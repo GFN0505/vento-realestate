@@ -2,9 +2,11 @@ import type { ListParcelsInput } from '@vento/shared'
 import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 
 /*
- * The parcels list address: `/land?filter=titled&q=lekki&sort=size&dir=desc&page=2&sheet=add`.
+ * The parcels list address: `/land?filter=titled&q=lekki&sort=size&dir=desc&page=2&sheet=add`,
+ * and the map: `/land?view=map&sel=<parcel id>` (filters, `q` and `entity` apply to both).
  * Hand-written, not zod: route search validation runs in the entry bundle, so the lists below
- * mirror the shared enums (the `satisfies` checks keep them in step).
+ * mirror the shared enums (the `satisfies` checks keep them in step). Only the parser lives here;
+ * what the list does with an address is in parcels-list.ts, which rides the list's chunk.
  */
 
 type Filter = ListParcelsInput['filter']
@@ -41,9 +43,11 @@ export type ParcelsSearch = {
   pick?: 'encumbrance'
   /** The top bar's company (the shell's `?entity`, decision 0014). */
   entity?: string
+  /** List is the bare address; `map` shows every parcel with a boundary (slice 3). */
+  view?: 'map'
+  /** On the map: the selected parcel (Back-friendly, shareable). */
+  sel?: string
 }
-
-export const PARCELS_PAGE_SIZE = 25
 
 export function validateParcelsSearch(search: Record<string, unknown>): ParcelsSearch {
   const sort = oneOf(search.sort, PARCEL_SORT_VALUES)
@@ -55,37 +59,7 @@ export function validateParcelsSearch(search: Record<string, unknown>): ParcelsS
     page: pageParam(search.page),
     sheet: search.sheet === 'add' ? 'add' : undefined,
     pick: search.pick === 'encumbrance' ? 'encumbrance' : undefined,
+    view: search.view === 'map' ? 'map' : undefined,
+    sel: search.view === 'map' ? uuidParam(search.sel) : undefined,
   }
 }
-
-/** What the list request sends for an address: 25 a page, within the switcher's company. */
-export function parcelsListInput(search: ParcelsSearch): ListParcelsInput {
-  return {
-    q: search.q,
-    filter: search.filter ?? 'all',
-    sort: search.sort ?? 'name',
-    dir: search.dir ?? 'asc',
-    page: search.page ?? 1,
-    pageSize: PARCELS_PAGE_SIZE,
-    entityId: uuidParam(search.entity),
-  }
-}
-
-/** Any filter or search narrowing the list (the filtered-empty state, and Clear filters). */
-export function isFiltered(search: ParcelsSearch): boolean {
-  return Boolean(search.q || search.filter)
-}
-
-/** Clicking a sortable column: a new column starts ascending, the same one flips. */
-export function nextSort(
-  search: ParcelsSearch,
-  column: ParcelsSort,
-): Pick<ParcelsSearch, 'sort' | 'dir' | 'page'> {
-  const current = search.sort ?? 'name'
-  const dir = current === column && search.dir !== 'desc' ? 'desc' : undefined
-  return { sort: column === 'name' ? undefined : column, dir, page: undefined }
-}
-
-/** Where a row goes: the parcel, or straight into its Add encumbrance while picking for one. */
-export const rowSearch = (search: ParcelsSearch) =>
-  search.pick === 'encumbrance' ? { sheet: 'encumbrance' as const } : {}

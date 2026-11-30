@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest'
 import type { ParcelTab } from './parcel-search'
 import { ParcelTabList } from './parcel-tab-list'
 
-const TABS: readonly ParcelTab[] = ['documents', 'encumbrances', 'activity']
+// Below 1024 px all four are tabs (slice 3 adds Boundary after Encumbrances).
+const TABS: readonly ParcelTab[] = ['documents', 'encumbrances', 'boundary', 'activity']
 const LABELS: Record<string, string> = {
   documents: 'Documents',
   encumbrances: 'Encumbrances',
+  boundary: 'Boundary',
   activity: 'Activity',
 }
 
@@ -27,6 +29,7 @@ describe('ParcelTabList', () => {
 
     expect(tab('Documents')).toHaveAttribute('tabindex', '0')
     expect(tab('Encumbrances')).toHaveAttribute('tabindex', '-1')
+    expect(tab('Boundary')).toHaveAttribute('tabindex', '-1')
     expect(tab('Activity')).toHaveAttribute('tabindex', '-1')
   })
 
@@ -43,6 +46,10 @@ describe('ParcelTabList', () => {
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(tab('Activity')).toHaveFocus()
     expect(tab('Activity')).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(tab('Boundary')).toHaveFocus()
+    expect(tab('Boundary')).toHaveAttribute('aria-selected', 'true')
   })
 
   it('jumps to the first and last with Home and End', async () => {

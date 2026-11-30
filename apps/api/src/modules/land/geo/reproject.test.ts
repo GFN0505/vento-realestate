@@ -1,6 +1,6 @@
 import proj4 from 'proj4'
 import { describe, expect, it } from 'vitest'
-import { DRAFT_COORDINATE_SYSTEMS, type DraftSystem } from '@/db/coordinate-systems-draft'
+import { SEEDED_COORDINATE_SYSTEMS, type SeededSystem } from '@/test/coordinate-systems'
 import { beaconsAround, gridToWgs84, placeBeacons, wgs84ToGrid } from './reproject'
 
 // Fixture sources. PROJ's cs2cs was not installed where these tests were written (`which cs2cs`
@@ -13,18 +13,18 @@ import { beaconsAround, gridToWgs84, placeBeacons, wgs84ToGrid } from './reproje
 //      75°W, k0 0.9996 → x 127106.5 m, y 4484124.4 m.
 //   3. IOGP 373-7-2, Position Vector transformation example (EPSG method 9606), WGS 72 → WGS 84:
 //      (3657660.66, 255768.55, 5201382.11) → (3657660.78, 255778.43, 5201387.75).
-//   4. The draft systems' own definitions (epsg.io, plan §2): each false origin maps to its
+//   4. The seeded systems' own definitions (EPSG registry via epsg.io, migration 0027): each false origin maps to its
 //      false easting and northing.
 //   5. Minna → WGS 84 (EPSG:1168, a geocentric translation) worked out in this file from first
 //      principles (geodetic → geocentric → translate → geodetic), compared with the stored
 //      definitions at Lagos, Abuja and Maiduguri to 1e-7°.
-// When the surveyor confirms the list (gate G1), add cs2cs output for the confirmed rows here.
+// If a surveyor later reviews the list, add cs2cs output for the reviewed rows here.
 
 const MINNA_GEOGRAPHIC = '+proj=longlat +a=6378249.145 +rf=293.465 +no_defs'
 const WGS84 = '+proj=longlat +datum=WGS84 +no_defs'
 const withoutShift = (def: string) => def.replace(/ \+towgs84=\S+/, '')
 
-const systems = Object.values(DRAFT_COORDINATE_SYSTEMS) as DraftSystem[]
+const systems = Object.values(SEEDED_COORDINATE_SYSTEMS) as SeededSystem[]
 const minna = systems.filter((s) => s.proj4.includes('towgs84'))
 
 describe('proj4 against published reference points', () => {
@@ -57,7 +57,7 @@ describe('proj4 against published reference points', () => {
   })
 })
 
-describe('the draft systems’ definitions', () => {
+describe('the seeded systems’ definitions', () => {
   it.each(systems.map((s) => [s.label, s] as const))(
     'puts %s’s false origin where its parameters say',
     (_, s) => {
@@ -116,7 +116,7 @@ const PLACES: { name: string; minna: [number, number] }[] = [
   { name: 'Maiduguri', minna: [13.1571, 11.8311] },
 ]
 
-const inUse = (s: DraftSystem, [lng, lat]: [number, number]) =>
+const inUse = (s: SeededSystem, [lng, lat]: [number, number]) =>
   lng >= Number(s.use.minLng) &&
   lng <= Number(s.use.maxLng) &&
   lat >= Number(s.use.minLat) &&
@@ -143,7 +143,7 @@ describe('Minna grids to WGS 84', () => {
   )
 
   it('goes back to the same grid point to the millimetre', () => {
-    const s = DRAFT_COORDINATE_SYSTEMS.minna_utm_31n
+    const s = SEEDED_COORDINATE_SYSTEMS.minna_utm_31n
     const [lng, lat] = gridToWgs84(s.proj4, 587663.645, 714887.359)
     const [e, n] = wgs84ToGrid(s.proj4, lng, lat)
     expect(Math.abs(e - 587663.645)).toBeLessThan(0.001)
@@ -151,7 +151,7 @@ describe('Minna grids to WGS 84', () => {
   })
 })
 
-const row = (s: DraftSystem) => ({
+const row = (s: SeededSystem) => ({
   proj4: s.proj4,
   label: s.label,
   useMinLng: s.use.minLng,
@@ -168,7 +168,7 @@ const offsets: [string, string][] = [
 
 describe('placeBeacons', () => {
   it('puts Plot 22 in Lagos, with a 7 dp ring, its bbox and centroid', () => {
-    const s = DRAFT_COORDINATE_SYSTEMS.minna_utm_31n
+    const s = SEEDED_COORDINATE_SYSTEMS.minna_utm_31n
     const beacons = beaconsAround(s.proj4, [3.792, 6.468], offsets)
     const placed = placeBeacons(row(s), beacons)
     expect(placed.ring).toHaveLength(4)
@@ -186,11 +186,11 @@ describe('placeBeacons', () => {
 
   it('refuses beacons outside Nigeria in the chosen system, naming it', () => {
     const lagos = beaconsAround(
-      DRAFT_COORDINATE_SYSTEMS.minna_utm_31n.proj4,
+      SEEDED_COORDINATE_SYSTEMS.minna_utm_31n.proj4,
       [3.792, 6.468],
       offsets,
     )
-    expect(() => placeBeacons(row(DRAFT_COORDINATE_SYSTEMS.wgs84_utm_33n), lagos)).toThrow(
+    expect(() => placeBeacons(row(SEEDED_COORDINATE_SYSTEMS.wgs84_utm_33n), lagos)).toThrow(
       expect.objectContaining({
         code: 'BAD_REQUEST',
         message:
@@ -201,7 +201,7 @@ describe('placeBeacons', () => {
   })
 
   it('suggests swapping when easting and northing were typed the wrong way round', () => {
-    const s = DRAFT_COORDINATE_SYSTEMS.minna_utm_32n
+    const s = SEEDED_COORDINATE_SYSTEMS.minna_utm_32n
     const idu = beaconsAround(s.proj4, [7.32, 9.045], offsets)
     const swapped = idu.map((b) => ({ ...b, easting: b.northing, northing: b.easting }))
     expect(() => placeBeacons(row(s), swapped)).toThrow(
@@ -210,14 +210,14 @@ describe('placeBeacons', () => {
   })
 
   it('warns, without refusing, when the beacons are in Nigeria but outside the system’s area', () => {
-    const s = DRAFT_COORDINATE_SYSTEMS.minna_utm_31n
+    const s = SEEDED_COORDINATE_SYSTEMS.minna_utm_31n
     const eastOfSix = beaconsAround(s.proj4, [6.3, 6.3], offsets)
     expect(placeBeacons(row(s), eastOfSix).outsideAreaOfUse).toBe(true)
   })
 
   it.each([
-    ['Minna / UTM zone 31N', DRAFT_COORDINATE_SYSTEMS.minna_utm_31n, [3.792, 6.468]],
-    ['Minna / Nigeria West Belt', DRAFT_COORDINATE_SYSTEMS.minna_west_belt, [3.387, 6.556]],
+    ['Minna / UTM zone 31N', SEEDED_COORDINATE_SYSTEMS.minna_utm_31n, [3.792, 6.468]],
+    ['Minna / Nigeria West Belt', SEEDED_COORDINATE_SYSTEMS.minna_west_belt, [3.387, 6.556]],
   ] as const)(
     'catches swapped Lagos beacons in %s by the state, and suggests the swap',
     (_, s, centre) => {

@@ -112,7 +112,7 @@ export function ParcelHeader({
 }
 
 /**
- * "P-0012 · Ibeju-Lekki LGA, Lagos · 4.20 ha · Lekki Pearl Estates Ltd", then the money on a
+ * "P-0012 · Ibeju-Lekki LGA, Lagos · 4.20 ha · Boundary 4.18 ha · Lekki Pearl Estates Ltd", then the money on a
  * line of its own: "Acquired 3 Mar 2025 for ₦840,000,000.00 · Bought from Adeyemi family".
  */
 function Facts({ parcel }: { parcel: ParcelDetail }) {
@@ -132,6 +132,8 @@ function Facts({ parcel }: { parcel: ParcelDetail }) {
     parcel.area && parcel.area !== parcel.lga ? parcel.area : null,
     lgaLine(parcel),
     hectaresText(parcel.sizeSqm),
+    // Slice 3: the area worked out from the beacons, when there's a boundary.
+    parcel.boundary ? `Boundary ${hectaresText(parcel.boundary.areaSqm)}` : null,
     parcel.entity.name,
   ])
   const money = present([acquired, parcel.seller ? `Bought from ${parcel.seller}` : null])

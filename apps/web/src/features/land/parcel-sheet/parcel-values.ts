@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  type BoundaryInput,
   CHOSEN_PARCEL_STATUSES,
   type ChosenParcelStatus,
   type CreateParcelInput,
@@ -116,13 +117,22 @@ function fieldsFrom(values: ParcelFormValues) {
   }
 }
 
-/** Add parcel's request. `stages` only when they differ from the state's defaults. */
+/**
+ * Add parcel's request. `stages` only when they differ from the state's defaults; `boundary`
+ * only when beacons were typed (slice 3: saved in the same transaction).
+ */
 export function createInputFrom(
   values: ParcelFormValues,
   documents: NewDocumentInput[],
   stages?: TitleStageType[],
+  boundary?: BoundaryInput,
 ): CreateParcelInput {
-  return { ...fieldsFrom(values), documents, ...(stages && { stages }) }
+  return {
+    ...fieldsFrom(values),
+    documents,
+    ...(stages && { stages }),
+    ...(boundary && { boundary }),
+  }
 }
 
 type DirtyFields = Partial<Record<keyof ParcelFormValues, unknown>>

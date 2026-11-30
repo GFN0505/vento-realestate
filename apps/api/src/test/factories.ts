@@ -26,11 +26,6 @@ import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import type { DbOrTx } from '@/db/client'
 import {
-  DRAFT_COORDINATE_SYSTEMS,
-  type DraftSystemCode,
-  draftRow,
-} from '@/db/coordinate-systems-draft'
-import {
   accounts,
   approvalRuleEntities,
   approvalRuleStepRoles,
@@ -73,6 +68,7 @@ import { seedPlans } from '@/platform/seed-plans'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { incomingKey, keptKey, type Storage } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
+import { SEEDED_COORDINATE_SYSTEMS, type SeededSystemCode, systemRow } from './coordinate-systems'
 import { uniqueEmail, uniqueSuffix } from './db'
 
 // Meets every password rule; apps/web/e2e signs up with the same literal.
@@ -914,28 +910,29 @@ export async function clearEncumbranceRow(
 }
 
 /**
- * A coordinate system with a draft's parameters (coordinate-systems-draft.ts; gate G1 keeps the
- * real list out of the database). Its code is unique per call unless given, so parallel test
- * files never wait on each other's (code, version); pass `code` for versions of one system.
+ * A coordinate system with a seeded system's parameters (test/coordinate-systems.ts), unverified
+ * and offered. 0027's own rows are in the test database too; this code is unique per call unless
+ * given, so it never collides with them or with parallel test files' (code, version). Pass
+ * `code` for versions of one system.
  */
 export async function createCoordinateSystem(
   db: DbOrTx,
   options: {
-    from?: DraftSystemCode
+    from?: SeededSystemCode
     code?: string
     version?: number
     offered?: boolean
     label?: string
   } = {},
 ) {
-  const draft = DRAFT_COORDINATE_SYSTEMS[options.from ?? 'minna_utm_31n']
+  const seeded = SEEDED_COORDINATE_SYSTEMS[options.from ?? 'minna_utm_31n']
   const [row] = await db
     .insert(coordinateSystems)
     .values({
-      ...draftRow(draft),
+      ...systemRow(seeded),
       code:
         options.code ??
-        `${draft.code}_t${uniqueSuffix()
+        `${seeded.code}_t${uniqueSuffix()
           .toLowerCase()
           .replace(/[^a-z0-9]/g, '')}`,
       version: options.version ?? 1,
@@ -950,13 +947,25 @@ export async function createCoordinateSystem(
 /**
  * A state's default from `effectiveFrom`. Defaults are platform rows with one open row per state,
  * so this takes a transaction-scoped lock (tests touching defaults run one at a time) and closes
- * any open default for the state first, inside the test's transaction.
+ * any open default for the state first, inside the test's transaction. The state's defaults from
+ * migrations (0027's Lagos and FCT) are set aside first, in the same rolled-back transaction, so
+ * the test sees only its own; the guards that keep defaults are off just for that statement.
  */
 export async function createCoordinateSystemDefault(
   db: DbOrTx,
   options: { state: NigerianState; code: string; effectiveFrom?: string; effectiveTo?: string },
 ) {
   await db.execute(sql`select pg_advisory_xact_lock(hashtext('coordinate_system_defaults'))`)
+  await db.execute(sql`set local session_replication_role = replica`)
+  await db
+    .delete(coordinateSystemDefaults)
+    .where(
+      and(
+        eq(coordinateSystemDefaults.state, options.state),
+        sql`${coordinateSystemDefaults.source} <> 'test'`,
+      ),
+    )
+  await db.execute(sql`set local session_replication_role = origin`)
   const effectiveFrom = options.effectiveFrom ?? '2026-01-01'
   await db
     .update(coordinateSystemDefaults)

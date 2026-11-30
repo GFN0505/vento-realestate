@@ -44,8 +44,10 @@ export const coordinateSystems = pgTable(
     /** Where the parameters came from. */
     source: text().notNull(),
     /**
-     * A reference to the licensed surveyor's engagement (gate G1), not their name and SURCON number
-     * unless they consented in writing (the repo is public). Recorded once; null while a draft.
+     * Who or what the parameters were checked against: "Public sources (EPSG), owner's decision
+     * 30 Nov 2026; not surveyor-reviewed" for 0027, or a reference to a surveyor's engagement for a
+     * later review, never their name and SURCON number unless they consented in writing (the repo
+     * is public). Recorded once; null while a draft.
      */
     verifiedBy: text(),
     verifiedAt: date({ mode: 'string' }),

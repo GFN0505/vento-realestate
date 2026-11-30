@@ -1,5 +1,5 @@
 import type { Entity } from '@vento/shared'
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -20,6 +20,8 @@ type Props = {
   statusLocked?: string | null
   /** Under Status: "Opens as Titled…" when every stage has its document. */
   statusNote?: string | null
+  /** Add parcel: the Boundary section, under Size (slice 3). */
+  afterSize?: ReactNode
 }
 
 /** The essentials of Add / Edit parcel (spec: name, state, LGA, area, size, status, company). */
@@ -30,6 +32,7 @@ export function ParcelFields({
   autoFocusName,
   statusLocked,
   statusNote,
+  afterSize,
 }: Props) {
   const id = useId()
   const { errors } = form.formState
@@ -51,6 +54,7 @@ export function ParcelFields({
         <FieldError>{errors.area?.message}</FieldError>
       </Field>
       <SizeField form={form} />
+      {afterSize}
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-3.5">
         <Field>
           <FieldLabel htmlFor={`${id}-status`}>Status</FieldLabel>

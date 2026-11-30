@@ -27,6 +27,11 @@ const apiEnv = {
   // Availability is read from a snapshot the API reloads on a timer; the default is 10 seconds.
   // One second (the lowest allowed) keeps override specs quick without changing the code path.
   FEATURE_SNAPSHOT_REFRESH_SECONDS: '1',
+  // Map tiles from a host that never resolves: every spec answers them itself (stub-tiles.ts),
+  // so no test calls a tile provider, and the street map, attribution and failures are testable.
+  MAP_TILES_LIGHT_URL: 'https://tiles.e2e.invalid/light/{z}/{x}/{y}.png',
+  MAP_TILES_DARK_URL: 'https://tiles.e2e.invalid/dark/{z}/{x}/{y}.png',
+  MAP_TILES_ATTRIBUTION: '© E2E test tiles © OpenStreetMap contributors',
 }
 
 export default defineConfig({

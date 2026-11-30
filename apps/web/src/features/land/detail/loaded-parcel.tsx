@@ -6,6 +6,9 @@ import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { clearFirstText } from '../encumbrance-words'
 import { ParcelReadOnlyBanner } from '../parcel-read-only'
 import { preloadParcelSheet } from '../parcel-sheet-lazy'
+import { boundaryQuery, mapSetupQuery } from '../parcels-queries'
+import { preloadBoundarySheet, preloadBoundaryTab } from './boundary-lazy'
+import { DETAIL_COPY } from './detail-words'
 import { preloadPreview } from './document-preview-lazy'
 import { EncumbranceBanner } from './encumbrance-banner'
 import { parcelAbilities } from './parcel-abilities'
@@ -45,6 +48,19 @@ export function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedPr
   const current = parcel.currentStage
   const updateCurrent = () => address.openSheet('stage', { stage: current?.type })
   const upload = (doc?: string) => address.openSheet('upload', { doc })
+  // The tab's map and data, and (for editors) the sheet's code, start on hover or focus.
+  const boundaryIntent = () => {
+    preloadBoundaryTab()
+    void queryClient.prefetchQuery(boundaryQuery(parcel.id))
+    void queryClient.prefetchQuery(mapSetupQuery())
+    if (abilities.editBoundary) preloadBoundarySheet()
+  }
+  const editBoundary = abilities.editBoundary
+    ? () => {
+        preloadBoundarySheet()
+        address.openSheet('boundary')
+      }
+    : null
 
   return (
     <>
@@ -69,6 +85,10 @@ export function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedPr
             : null,
           editStages: abilities.editStages ? () => address.openSheet('stages') : null,
           addEncumbrance: encumbrances.onAdd,
+          boundary: editBoundary && {
+            label: parcel.boundary ? DETAIL_COPY.editBoundary : DETAIL_COPY.addBoundary,
+            run: editBoundary,
+          },
           archive: abilities.archive ? () => void archiveParcel(queryClient, parcel.id) : null,
           archiveBlocked: holding ? clearFirstText(holding.type) : null,
         }}
@@ -94,6 +114,7 @@ export function LoadedParcel({ parcel, address, link, previewTrigger }: LoadedPr
         onTab={address.tab}
         onActivityPage={address.activityPage}
         encumbrances={encumbrances}
+        boundary={{ onEdit: editBoundary, onIntent: boundaryIntent }}
         handlers={{
           preview: (versionId) => {
             if (phone) return void link.openInTab(versionId)
