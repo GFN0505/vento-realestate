@@ -1,7 +1,17 @@
 import { defaultPermissions, defaultRole, SYSTEM_ROLE_KEYS } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { NAV_FLAGS, navAccess } from '@/test/nav-access'
-import { HOME_KPIS, homeKpis, kpiNote, needsLandHome, showsLandSection } from './home-kpis'
+import {
+  HOME_KPIS,
+  homeHasProjectParts,
+  homeKpis,
+  kpiNote,
+  needsLandHome,
+  needsProjectsHome,
+  showsAttention,
+  showsLandSection,
+  showsProjectsSection,
+} from './home-kpis'
 
 const perms = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => defaultPermissions(defaultRole(key))
 // An internal organization with every module: the 3a behaviour.
@@ -17,7 +27,7 @@ describe('home numbers', () => {
     const noFinance = { ...perms('owner'), finance: [] }
     const labels = homeKpis(navAccess(noFinance), 'owner').map((k) => k.label)
     expect(labels).toHaveLength(4)
-    expect(labels.slice(0, 2)).toEqual(['Overdue', 'Units sold'])
+    expect(labels.slice(0, 3)).toEqual(['Project completion', 'Overdue', 'Units sold'])
     expect(homeKpis(navAccess(noFinance), 'owner').every((k) => k.module !== 'finance')).toBe(true)
   })
 
@@ -36,9 +46,9 @@ describe('home numbers', () => {
       features: NAV_FLAGS.filter((f) => f !== 'finance'),
     })
     expect(homeKpis(noFinance, 'owner').every((k) => k.module !== 'finance')).toBe(true)
-    const noLand = NAV_FLAGS.filter((f) => f !== 'land')
+    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects')
     expect(
-      homeKpis(navAccess(perms('owner'), { internal: false, features: noLand }), 'owner'),
+      homeKpis(navAccess(perms('owner'), { internal: false, features: unbuilt }), 'owner'),
     ).toEqual([])
   })
 
@@ -49,11 +59,15 @@ describe('home numbers', () => {
     expect(kpiNote([], label)).toBeNull()
   })
 
-  it('fills Titles in progress and Encumbrances blocking sales from Land & title', () => {
-    const live = Object.values(HOME_KPIS)
-      .flat()
-      .filter((k) => k.live)
+  it('fills the live numbers from Land & title and Projects', () => {
+    const live = [...new Set(Object.values(HOME_KPIS).flat())].filter((k) => k.live)
     expect(live).toEqual([
+      {
+        label: 'Project completion',
+        icon: 'gauge',
+        module: 'projects',
+        live: 'projects_completion',
+      },
       { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
       {
         label: 'Encumbrances blocking sales',
@@ -61,6 +75,7 @@ describe('home numbers', () => {
         module: 'land',
         live: 'land_encumbrances',
       },
+      { label: 'Project progress', icon: 'gauge', module: 'projects', live: 'projects_progress' },
     ])
   })
 
@@ -79,30 +94,50 @@ describe('home numbers', () => {
   })
 })
 
-describe("Home's Land & title section", () => {
+describe("Home's module sections", () => {
   const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
 
-  it.each(['land_legal', 'owner', 'admin'] as const)('shows it to %s', (key) => {
-    expect(showsLandSection(as(key))).toBe(true)
-    expect(needsLandHome(as(key))).toBe(true)
-  })
-
-  it.each(['sales', 'finance', 'viewer', 'project_manager'] as const)(
-    'keeps it from %s, who has no land items on Home yet',
-    (key) => {
+  it('gives Land & legal its section and no one else', () => {
+    expect(showsLandSection(as('land_legal'))).toBe(true)
+    expect(needsLandHome(as('land_legal'))).toBe(true)
+    for (const key of ['owner', 'admin', 'sales', 'project_manager'] as const) {
       expect(showsLandSection(as(key))).toBe(false)
-    },
-  )
-
-  it('keeps it from an owner whose organization has no Land & title', () => {
-    const noLand = navAccess(perms('owner'), {
-      features: NAV_FLAGS.filter((f) => f !== 'land'),
-    })
-    expect(showsLandSection({ ...noLand, roleKey: 'owner' })).toBe(false)
+    }
   })
 
-  it('keeps it from an admin who cannot view Land & title', () => {
-    const access = navAccess({ ...perms('admin'), land: [] })
-    expect(showsLandSection({ ...access, roleKey: 'admin' })).toBe(false)
+  it('gives the project manager the projects section and its tile', () => {
+    expect(showsProjectsSection(as('project_manager'))).toBe(true)
+    expect(needsProjectsHome(as('project_manager'))).toBe(true)
+    expect(showsProjectsSection(as('owner'))).toBe(false)
+  })
+
+  it('loads Projects for the executive set through Project completion', () => {
+    expect(needsProjectsHome(as('owner'))).toBe(true)
+    expect(needsProjectsHome(as('viewer'))).toBe(true)
+    expect(needsProjectsHome(as('land_legal'))).toBe(false)
+  })
+
+  it.each(['owner', 'admin'] as const)('gives %s Needs attention', (key) => {
+    expect(showsAttention(as(key))).toBe(true)
+  })
+
+  it('keeps Needs attention when only one of its two modules is there', () => {
+    const noProjects = navAccess(perms('owner'), {
+      features: NAV_FLAGS.filter((f) => f !== 'projects'),
+    })
+    expect(showsAttention({ ...noProjects, roleKey: 'owner' })).toBe(true)
+    expect(homeHasProjectParts({ ...noProjects, roleKey: 'owner' })).toBe(false)
+  })
+
+  it('keeps Needs attention from an admin who can view neither module', () => {
+    const access = navAccess({ ...perms('admin'), land: [], projects: [] })
+    expect(showsAttention({ ...access, roleKey: 'admin' })).toBe(false)
+  })
+
+  it('shows the project filter on Homes with project parts only', () => {
+    expect(homeHasProjectParts(as('project_manager'))).toBe(true)
+    expect(homeHasProjectParts(as('owner'))).toBe(true)
+    expect(homeHasProjectParts(as('land_legal'))).toBe(false)
+    expect(homeHasProjectParts(as('finance'))).toBe(false)
   })
 })

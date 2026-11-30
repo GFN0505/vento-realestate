@@ -42,7 +42,4 @@ export const LAND_HOME_COPY = {
   encumbrancesEmpty: 'No claims on any parcel.',
   /** The tile's phone label: whole words, no hyphen; the full name stays its accessible name. */
   encumbrancesShort: 'Blocking sales',
-  needsAttention: 'Needs attention',
-  nothingNeedsYou: 'Nothing needs you right now.',
-  blockersLoadError: "Blocked parcels couldn't load. Check your connection and try again.",
 } as const

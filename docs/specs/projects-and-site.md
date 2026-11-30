@@ -1,6 +1,6 @@
 # Projects & site
 
-- **Status:** approved (owner, 30 Nov 2026: all sixteen open questions answered as recommended, with the slice 1 plan's fourteen questions and the architect's spec changes)
+- **Status:** in build (slice 1: PR 1 API, PR 2 web; approved by the owner, 30 Nov 2026: all sixteen open questions answered as recommended, with the slice 1 plan's fourteen questions and the architect's spec changes)
 - **Module:** Projects & construction (`projects`)
 - **Journeys:** J-PRJ-01 (changed: a parcel is optional, the parcel's status isn't overwritten, the BoQ arrives in slice 3), J-PRJ-02 (changed: delay reasons, total workers, time lost, issues, no "Share with buyers" yet, voice is the AI add-on), J-PRJ-03 (changed: requests need no approval, PO approval comes from amount rules, no "Mark as ordered", no over-receipt, the bill is Finance's). J-PRJ-04 stays R2. Golden thread steps 4–6 change (see [Journeys](#journeys)). See [Journeys](#journeys).
 - **Screens:** see [Screens this spec touches](#screens-this-spec-touches)

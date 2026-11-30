@@ -89,14 +89,18 @@ const FORBIDDEN = [
   'leaflet',
   'features/land/map/',
   'features/land/boundary/',
+  // Projects (slice 1 plan §7): the pages, sheets, filter and home parts are all lazy, and so is
+  // owners' *Needs attention*.
+  'features/projects/',
+  'features/shell/attention/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
-// the entry by design; Home's lazy land loader and its role check decide whether to load the rest.
+// the entry by design (Land's parcel page, Projects' list and project page).
 const ALLOWED = [
   'features/land/detail/parcel-search.ts',
-  'features/land/home/land-home-lazy.tsx',
-  'features/land/home/land-home-role.ts',
+  'features/projects/projects-search.ts',
+  'features/projects/detail/project-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -105,8 +109,8 @@ for (const row of rows) {
   try {
     map = JSON.parse(readFileSync(join(dist, `${row.file}.map`), 'utf8'))
   } catch {
-    // The bundler's tiny runtime helper has no sources of ours, and no map.
-    if (row.file.includes('rolldown-runtime')) continue
+    // The bundler's runtime and Vite's preload helper have no sources of ours, and no map.
+    if (row.file.includes('rolldown-runtime') || row.file.includes('preload-helper')) continue
     process.stderr.write(
       `bundle-check: no sourcemap for ${row.file}. Build with --sourcemap (pnpm bundle:check does).\n`,
     )

@@ -200,15 +200,16 @@ describe('availability', () => {
   })
 
   it('shows unbuilt modules only to internal organizations', () => {
-    const noLand = NAV_FLAGS.filter((f) => f !== 'land')
-    expect(labels(visibleNav(navAccess(owner, { internal: false, features: noLand })))).toEqual([
+    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects')
+    expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
       'Settings',
     ])
-    // Land & title is built: a customer organization with the feature sees it, untagged.
+    // Land & title and Projects are built: a customer organization with them sees them, untagged.
     expect(labels(visibleNav(navAccess(owner, { internal: false })))).toEqual([
       'Home',
       'Land & title',
+      'Projects',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

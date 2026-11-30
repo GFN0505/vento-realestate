@@ -35,9 +35,9 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 3. A caveat is lodged by a neighbouring family. She records the **encumbrance**; the parcel shows a rose banner and its units are **blocked** in Sales. Two months later it is withdrawn; she clears it with the court letter, Olumide and Aisha approve, and the units unblock. → J-LND-03
 
 ### 2. Project (Kunle, Halima)
-4. Kunle creates **Victoria Gardens Phase 2**, owned by Victoria Gardens Dev. Ltd, with eight phases from `site_prep` to `handover`, a ₦3.1bn budget and a BoQ imported from the QS's Excel file. → J-PRJ-01
-5. Halima logs the daily site diary from her phone, offline at the site, with photos; it syncs when she's back on signal. A two-day delay is logged with reason `materials`. → J-PRJ-02
-6. She requests 2,000 bags of cement (under Kunle's ₦5m limit, so it goes straight to purchasing). Kunle raises a PO and the goods are received in two deliveries. Actual cost on the substructure phase moves. → J-PRJ-03
+4. Kunle creates **Victoria Gardens Phase 2**, owned by Victoria Gardens Dev. Ltd, on P-0009 Victoria Gardens tract, with eight phases from `site_prep` to `handover`. The parcel's status isn't changed: its page shows "In development" from the link. The ₦3.1bn budget and the BoQ imported from the QS's Excel file arrive with Projects slice 3. → J-PRJ-01, J-PRJ-05
+5. Halima logs the daily site diary from her phone, offline at the site, with photos; it syncs when she's back on signal. A two-day delay is logged with reason `materials`: two entries, each a full day lost. → J-PRJ-02
+6. She requests 2,000 bags of cement; requests need no approval, so it goes straight to Kunle. His PO is ₦21,070,000 with VAT, so Aisha then Olumide approve it. Kunle raises the PO and the goods are received in two deliveries. Actual cost on the substructure phase moves. → J-PRJ-03
 
 ### 3. Sales (Grace, Lekki Realty)
 7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices. → J-SAL-01

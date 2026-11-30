@@ -399,6 +399,8 @@ export const listProjectsOutput = paginated(projectRow).extend({
   counts: z.object({
     /** Counts against the plan: not archived, not handed over. */
     active: z.number().int().min(0),
+    /** Not archived, in construction. */
+    inConstruction: z.number().int().min(0),
     planning: z.number().int().min(0),
     behind: z.number().int().min(0),
   }),

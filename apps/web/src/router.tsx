@@ -34,5 +34,7 @@ declare module '@tanstack/react-router' {
      * the entity switcher there, because the page doesn't follow it.
      */
     orgWide?: boolean
+    /** Home and pages about one project: the top bar adds the project filter (decision 0030). */
+    projectFilter?: boolean
   }
 }

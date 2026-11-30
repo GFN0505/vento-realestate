@@ -52,6 +52,20 @@ export default defineConfig({
       },
     },
     rollupOptions: {
+      output: {
+        codeSplitting: {
+          // Everything the entry imports statically goes in the entry's own file. Every page
+          // loads all of it before anything else, so nothing extra downloads anywhere; without
+          // this the bundler cut it into ~20 small files (React, router hooks, the query client,
+          // the preload helper…), each paying gzip's per-file overhead on the first load.
+          // Packages go first into their own file: they change only when a dependency does, so
+          // its hash survives a deploy and a returning visitor's browser keeps it cached.
+          groups: [
+            { name: 'vendor', test: /[\\/]node_modules[\\/]/, tags: ['$initial'], priority: 2 },
+            { name: 'index', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
       treeshake: {
         // @vento/shared only declares schemas and constants. Saying so lets a screen that needs
         // one error code skip zod and decimal.js (about 70 KB gzipped) from the shared barrel.

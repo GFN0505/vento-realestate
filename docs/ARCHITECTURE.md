@@ -79,6 +79,10 @@ apps/
                            account = My account); _auth/staff-invitation.$token.tsx is the public staff sign-up
       features/console/    the console's own client (no tab-organization header), shell, access gate, change
                            pattern and pages; lazy, and forbidden in the customer entry by the bundle check
+      features/shell/home-doors.tsx  Home's one door to each module's home parts: a map of lazy loaders
+                           (land, projects, attention); each module chunk exports HomeTile and HomeSection.
+                           features/shell/attention/ is owners' *Needs attention* (land blockers + late
+                           milestones), its own lazy chunk; features/projects/ is lazy and forbidden in the entry
       components/          shared UI
       lib/orpc.ts          typed API client + TanStack Query helpers
     e2e/                   Playwright journeys (one spec per journey in docs/journeys)

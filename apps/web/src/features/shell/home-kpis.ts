@@ -10,7 +10,11 @@ import { canViewModule, type NavAccess } from './nav'
  */
 
 /** A tile whose module has shipped its number; the module's own (lazy) code fills it in. */
-export type LiveKpi = 'land_titles' | 'land_encumbrances'
+export type LiveKpi =
+  | 'land_titles'
+  | 'land_encumbrances'
+  | 'projects_progress'
+  | 'projects_completion'
 
 export type HomeKpi = {
   label: string
@@ -20,7 +24,13 @@ export type HomeKpi = {
 }
 
 const EXECUTIVE: readonly HomeKpi[] = [
-  { label: 'Cash across companies', icon: 'landmark', module: 'finance' },
+  // Spec question 16: replaces *Cash across companies* (Finance's later number).
+  {
+    label: 'Project completion',
+    icon: 'gauge',
+    module: 'projects',
+    live: 'projects_completion',
+  },
   { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
   { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
   { label: 'Units sold', icon: 'key-round', module: 'sales' },
@@ -42,7 +52,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'Deeds to prepare', icon: 'file-pen', module: 'documents' },
   ],
   project_manager: [
-    { label: 'Project progress', icon: 'gauge', module: 'projects' },
+    { label: 'Project progress', icon: 'gauge', module: 'projects', live: 'projects_progress' },
     { label: 'On site today', icon: 'hard-hat', module: 'projects' },
     { label: 'POs in approval', icon: 'clipboard-check', module: 'projects' },
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects' },
@@ -109,19 +119,40 @@ export function kpiNote(kpis: readonly HomeKpi[], labelOf: (m: PermissionModule)
 
 export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }
 
-/**
- * Home's Land & title section: Land & legal's queue, panels and phone upload, or for owners and
- * admins the blocked parcels in *Needs attention* (slice 2). Only with Land & title shown.
- */
+const executive = (access: HomeAccess) => access.roleKey === 'owner' || access.roleKey === 'admin'
+
+/** Land & legal's queue, panels and phone upload: only with Land & title shown. */
 export function showsLandSection(access: HomeAccess): boolean {
-  const { roleKey } = access
-  return (
-    (roleKey === 'land_legal' || roleKey === 'owner' || roleKey === 'admin') &&
-    canViewModule(access, 'land')
-  )
+  return access.roleKey === 'land_legal' && canViewModule(access, 'land')
 }
+
+/** The project manager's queue and *Milestones next 30 days* (plan §7). */
+export function showsProjectsSection(access: HomeAccess): boolean {
+  return access.roleKey === 'project_manager' && canViewModule(access, 'projects')
+}
+
+/**
+ * Owners' and admins' *Needs attention*: Land & title's blocked parcels and Projects' late
+ * milestones in one queue, from whichever of the two the organization has and they can view.
+ */
+export function showsAttention(access: HomeAccess): boolean {
+  return executive(access) && (canViewModule(access, 'land') || canViewModule(access, 'projects'))
+}
+
+const hasLive = (access: HomeAccess, module: PermissionModule) =>
+  homeKpis(access, access.roleKey).some((k) => k.live && k.module === module)
 
 /** Whether Home needs the Land & title chunk and its reads: a live tile, or the section. */
 export function needsLandHome(access: HomeAccess): boolean {
-  return showsLandSection(access) || homeKpis(access, access.roleKey).some((k) => k.live)
+  return showsLandSection(access) || hasLive(access, 'land')
+}
+
+/** Whether Home needs the Projects chunk and its reads: a live tile, or the PM's section. */
+export function needsProjectsHome(access: HomeAccess): boolean {
+  return showsProjectsSection(access) || hasLive(access, 'projects')
+}
+
+/** Homes with project parts get the top bar's project filter (plan question 8). */
+export function homeHasProjectParts(access: HomeAccess): boolean {
+  return needsProjectsHome(access) || (showsAttention(access) && canViewModule(access, 'projects'))
 }
