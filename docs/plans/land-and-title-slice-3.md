@@ -1,6 +1,6 @@
 # Plan: Land & title, slice 3 (boundary and map)
 
-- **Status:** approved (owner, 29 Nov 2026): all ten §13 questions answered as recommended, including the 1:1 `parcel_boundaries` table in place of the spec's "boundaries on `parcels`". **Amended 29 Nov 2026** after the PR 1 code and security reviews: the boundary version moved to `parcels.boundary_version`, beacons are checked against the parcel's state, hidden overlaps are one flag, probes are capped and rate-limited, clipping falls back safely (now `polyclip-ts`), systems move to their newest version, production uses only verified systems, and the 0026/0027 rules are tighter. Each change is marked *(review)* where it lands below. Two gates (§13) remain. G1 (a licensed surveyor confirms the coordinate systems) blocks the data migration `0027` and PR 2's merge. G2 (the map provider account and its NDPA basis) blocks `land` leaving `internal`. Neither blocks building PR 1 or PR 2.
+- **Status:** approved (owner, 29 Nov 2026): all ten §13 questions answered as recommended, including the 1:1 `parcel_boundaries` table in place of the spec's "boundaries on `parcels`". **Amended 29 Nov 2026** after the PR 1 code and security reviews: the boundary version moved to `parcels.boundary_version`, beacons are checked against the parcel's state, hidden overlaps are one flag, probes are capped and rate-limited, clipping falls back safely (now `polyclip-ts`), systems move to their newest version, production uses only verified systems, and the 0026/0027 rules are tighter. Each change is marked *(review)* where it lands below. **Amended 30 Nov 2026** *(owner, 30 Nov)*: gate G1 (a licensed surveyor confirms the coordinate systems before `0027` and PR 2's merge) is dropped. Coordinate systems come from the public EPSG registry. Map positions are approximate (within about 15 m for Minna-datum plans); the survey plan is the legal record. A licensed surveyor can review the list later; corrections are new versions, with no code change. One gate (§13) remains: G2 (the map provider account and its NDPA basis) blocks `land` leaving `internal`.
 - **Spec:** [docs/specs/land-and-title.md](../specs/land-and-title.md) (approved 27 Nov 2026). Uses the slice 3 row, open question 10 (the governing decision), the ParcelEditor and LandTitle departures, and J-LND-01's changes.
 - **Journeys:** J-LND-01 (step 2, the boundary, returns) and a new **J-LND-04** *Add or correct a boundary and see parcels on the map* (§12).
 - **Branch:** `feat/land-boundary`, from `main` (slices 1 and 2 merged there on 29 Nov 2026, PRs #11–#15). Migrations continue from `0024_encumbrance_clear_rule.sql`; renumber if `main` moves first.
@@ -17,7 +17,7 @@
 
 **What slice 3 ships:**
 - A `parcel_boundaries` table: one per parcel, the beacons exactly as typed, in the parcel's coordinate system.
-- Two platform configuration tables (decision 0015): `coordinate_systems`, versioned with immutable parameters, and `coordinate_system_defaults`, a default per state with effective dates. The surveyor-confirmed list is seeded by a data migration.
+- Two platform configuration tables (decision 0015): `coordinate_systems`, versioned with immutable parameters, and `coordinate_system_defaults`, a default per state with effective dates. The list, from the public EPSG registry, is seeded by a data migration *(owner, 30 Nov)*.
 - Server-side reprojection to WGS 84 for the map only (`proj4`). Area on the survey grid (shoelace, `decimal.js`). Overlap detection in the app: a bbox prefilter in SQL, then polygon clipping.
 - Paste-from-Excel parsing and ring validation in shared, so the form checks everything offline.
 - Procedures: `land.mapSetup`, `land.boundaries.get`, `check`, `set` and `remove`, and `land.parcels.map`, a bounded and paginated geo list. Add parcel takes an optional boundary.
@@ -100,7 +100,7 @@ archived parcel or archived company: read-only (no set, no remove)
   - A boundary references the exact version that produced its WGS 84 ring, so a correction never silently moves stored data. Re-pointing old boundaries is a follow-up command.
 - **`coordinate_system_defaults`**: `state` → a system code, `effective_from`, `effective_to`, source and `verified_at`. One open row per state (partial unique). A row closes once, never to a date before today (trigger) *(review)*. The picker starts on the default effective today. A state with no default starts empty and the field is required.
 - **Changing them** (question 7): the tables are data and the app reads them at run time. For v1 a change ships as a reviewed **data-only migration**: a deploy, no code change. A console screen is a follow-up if changes turn out to be frequent.
-- **Draft short list for the surveyor (G1)** (parameters verified on epsg.io, 29 Nov 2026):
+- **The list** (parameters verified on epsg.io, 29 Nov 2026; seeded by `0027` as is, not surveyor-reviewed *(owner, 30 Nov)*):
 
 | Code | Label | EPSG CRS | Projection (proj4 core) | Proposed transformation to WGS 84 |
 |---|---|---|---|---|
@@ -112,8 +112,8 @@ archived parcel or archived company: read-only (no set, no remove)
 | `wgs84_utm_31n` / `_32n` / `_33n` | WGS 84 / UTM zone 31N, 32N, 33N | 32631, 32632, 32633 | `+proj=utm +zone=… +datum=WGS84` | none needed |
 
   - All Minna rows: `+a=6378249.145 +rf=293.465 +units=m +no_defs` (Clarke 1880 (RGS)).
-  - Draft defaults: **Lagos → `minna_utm_31n`** (journey, board), **FCT → `minna_utm_32n`** (spec question 10: Idu is east of 6°E). Every other state has no default until the surveyor sets one.
-  - Not in v1 unless the surveyor says otherwise (question 6): latitude/longitude in degrees (invites map-app copies that aren't the legal boundary), and old plans in feet.
+  - Defaults from 30 Nov 2026: **Lagos → `minna_utm_31n`** (journey, board), **FCT → `minna_utm_32n`** (spec question 10: Idu is east of 6°E). Every other state has no default until one is added by a data migration *(owner, 30 Nov)*.
+  - Not in v1 unless a later surveyor review says otherwise (question 6): latitude/longitude in degrees (invites map-app copies that aren't the legal boundary), and old plans in feet.
 
 ### Ownership and scope
 - A boundary belongs to its parcel. Company scope comes through the parcel join (`parcelScope`), like stages and encumbrances, and there is no `entity_id`.
@@ -143,7 +143,7 @@ Projects and estate layouts may draw on this later.
 - Coordinate systems and the default per state are platform configuration (decision 0015):
   versioned rows with the full proj4 definition including the chosen datum transformation, a
   source and who verified it; parameters never change in place, a correction is a new version.
-  A licensed surveyor confirms them before any customer data uses them.
+  They come from the public EPSG registry; a surveyor can review them later *(owner, 30 Nov)*.
 - Overlaps are found in the app: a bbox intersection in SQL within the organization, then
   polygon clipping of the few candidates, on grid coordinates when both parcels share a system.
 - No PostGIS. If a later module needs spatial queries at scale, a geometry column can be
@@ -226,11 +226,12 @@ Indexes:
     - only `label`, `note`, `offered` and the `verified_*` columns may change, and `verified_*` only from null (once set, never rewritten) *(review)*.
   - `coordinate_system_defaults`: DELETE refused; UPDATE only to set `effective_to`, once; `effective_to < current_date` refused on insert and update *(review)*.
   - Add the guard names to `GuardName` in `apps/api/src/lib/errors.ts`.
-- **`0027_coordinate_systems_seed.sql`** (`--custom`, data only, **gated by G1**):
-  - the confirmed rows and defaults with `source`, `verified_by` and `verified_at`. **`verified_by` is a reference** (e.g. "Surveyor engagement G1-2026-01"), not the surveyor's name and SURCON number, which stay off the public repo unless they consent in writing *(review)*;
-  - the confirmed rows go in **as new versions**; where a draft row with the same code exists (local and e2e databases), 0027 inserts the next version and withdraws the draft, or **fails loudly** if parameters it expected to match differ. It never relies on `on conflict do nothing` over drafts *(review)*;
+- **`0027_coordinate_systems_seed.sql`** (`--custom`, data only; no longer gated *(owner, 30 Nov)*):
+  - the eight rows and the two defaults with `source` "EPSG registry (epsg.io), checked 29 Nov 2026", `verified_by` "Public sources (EPSG), owner's decision 30 Nov 2026; not surveyor-reviewed" and `verified_at` 2026-11-30; defaults effective 2026-11-30 *(owner, 30 Nov)*. If a surveyor reviews the list later, their rows' **`verified_by` is a reference** (e.g. "Surveyor engagement 2027-01"), not the surveyor's name and SURCON number, which stay off the public repo unless they consent in writing *(review)*;
+  - the rows go in **as new versions**; where a draft row with the same code exists (local and e2e databases), 0027 inserts the next version and withdraws the draft, or **fails loudly** if parameters it expected to match differ. It never relies on `on conflict do nothing` over drafts *(review)*;
   - one `platform_audit_events` row ("Coordinate systems seeded, verified by …"), following 0014's migration-written platform event. **Every** data migration touching `coordinate_systems` or `coordinate_system_defaults` writes one *(review)*.
-  - Until G1, PR 1's tests use a test-only factory with the draft rows, and the file isn't merged.
+  - an open draft default is closed first (from 30 Nov 2026, or the day it runs if later, since 0026 refuses a backdated close); safe to run again *(owner, 30 Nov)*;
+  - the tests build systems from a test-only mirror of these rows (`apps/api/src/test/coordinate-systems.ts`), kept in step by `coordinate-systems.migration.test.ts`; the dev-only draft helper is gone *(owner, 30 Nov)*.
 - **Migration safety:** all additive: new tables and one new `parcels` column with a constant default, no backfill, no enum changes. Test `pnpm db:migrate` from a database at 0024.
 
 ---
@@ -443,7 +444,7 @@ sensitive for developers.
 
 - No seeded overlaps; the e2e creates one.
 - `e2e-fixtures.ts`'s `land` command can remove P-0012's boundary for J-LND-01 and J-LND-04.
-- Local coordinate systems come from `0027`. Until G1, the seed uses the draft rows written by a dev-only helper and prints "Coordinate systems are a draft until a surveyor confirms them."
+- Local coordinate systems come from `0027`; the seed writes none of its own *(owner, 30 Nov)*.
 
 ---
 
@@ -457,7 +458,7 @@ sensitive for developers.
 - `packages/shared/src/common/errors.ts`; `audit/actions.ts`, `labels.ts` (+ `FIELD_LABELS`).
 - `apps/api/package.json`: `proj4`, `polyclip-ts` (server only; pinned; `polyclip-ts` replaced `polygon-clipping` in review).
 - `apps/api/src/db/schema/coordinate-systems.ts`, `boundaries.ts`, `index.ts`.
-- `apps/api/drizzle/0025_parcel_boundaries.sql`, `0026_boundary_guards.sql`, `0027_coordinate_systems_seed.sql` (G1); `apps/api/src/lib/errors.ts` (`GuardName`); `apps/api/src/db/schema/land.ts` (`parcels.boundary_version`).
+- `apps/api/drizzle/0025_parcel_boundaries.sql`, `0026_boundary_guards.sql`, `0027_coordinate_systems_seed.sql`; `apps/api/src/lib/errors.ts` (`GuardName`); `apps/api/src/db/schema/land.ts` (`parcels.boundary_version`).
 - `apps/api/src/env.ts`, `.env.example`: `MAP_TILES_LIGHT_URL`, `MAP_TILES_DARK_URL`, `MAP_TILES_ATTRIBUTION` (no secrets).
 - `apps/api/src/modules/land/`:
   - new: `geo/reproject.ts` (+ test), `geo/overlaps.ts` (+ test), `geo/coordinate-systems.ts` (+ test: offered, newest version, default effective today), `boundaries.service.ts` (+ test), `boundary-read.ts`, `parcels-map.service.ts` (+ test);
@@ -574,7 +575,7 @@ sensitive for developers.
   - New terms:
     - **Boundary**: the survey plan's beacons in one coordinate system; area worked out on the grid; replaced or removed with history in the audit trail.
     - **Beacon**: a numbered survey pillar; label, easting, northing.
-    - **Coordinate system**: Vento-wide, versioned, verified by a licensed surveyor; a default per state with effective dates.
+    - **Coordinate system**: Vento-wide, versioned, from the public EPSG registry (a surveyor can review it later); a default per state with effective dates *(owner, 30 Nov)*.
     - **Area on survey plan** and the 1% comparison.
     - **Overlap warning**: within the organization, non-archived, a warning not a block, names only parcels you can see.
 - **SCREENS.md:**
@@ -605,13 +606,10 @@ sensitive for developers.
 ## 13. Risks and open questions
 
 **Gates:**
-- **G1 · A licensed surveyor confirms the list (hard gate, spec question 10). It blocks `0027` and PR 2's merge.** The surveyor must confirm:
-  - (a) the systems in §2 and their EPSG codes;
-  - (b) the transformation to WGS 84 per system (EPSG:1168 nationwide at about 15 m, or 1754 for the south at about 5 m);
-  - (c) the default per state (Lagos and FCT drafted; the rest empty unless stated);
-  - (d) whether WGS 84 UTM, latitude/longitude or feet appear on plans the customers hold;
-  - (e) that survey plan areas are planimetric on the grid.
-  `verified_by` holds a reference to the engagement (e.g. "Surveyor engagement G1-2026-01"); their name and SURCON number are kept off the public repo unless they consent in writing *(review)*. Every data migration touching the geo platform tables writes a `platform_audit_events` row. Because the list is data, a later correction needs no code.
+- ~~**G1 · A licensed surveyor confirms the list (hard gate, spec question 10). It blocks `0027` and PR 2's merge.**~~ **Replaced by the owner's decision of 30 Nov 2026** *(owner, 30 Nov)*: Coordinate systems come from the public EPSG registry. Map positions are approximate (within about 15 m for Minna-datum plans); the survey plan is the legal record. A licensed surveyor can review the list later; corrections are new versions, with no code change.
+  - `0027` seeds §2's list as is (EPSG:1168 for every Minna row, the Lagos and FCT defaults), with `verified_by` "Public sources (EPSG), owner's decision 30 Nov 2026; not surveyor-reviewed". Neither `0027` nor PR 2's merge waits on a surveyor.
+  - What G1 would have checked stays the agenda for an optional review: (a) the systems and their EPSG codes; (b) the transformation per system (EPSG:1168 nationwide at about 15 m, or 1754 for the south at about 5 m); (c) the default per state; (d) whether WGS 84 UTM, latitude/longitude or feet appear on customers' plans; (e) that survey plan areas are planimetric on the grid.
+  - A reviewer's rows hold a reference to the engagement in `verified_by`; their name and SURCON number stay off the public repo unless they consent in writing *(review)*. Every data migration touching the geo platform tables writes a `platform_audit_events` row. Because the list is data, a later correction needs no code.
 - **G2 · Provider account and NDPA basis.** Before `land` leaves `internal`, the owner opens the Stadia account (domain authentication for the production origin) and counsel confirms the sub-processor and transfer basis. Development and CI use no tiles.
 
 **Risks:**
@@ -624,12 +622,12 @@ sensitive for developers.
 7. **Home budget.** Nothing is added; the FORBIDDEN entries are the gate.
 
 **Questions for the owner** (each has a recommendation):
-1. **Who is the surveyor, and by when?** *Recommended:* a SURCON-registered surveyor who knows Lagos and FCT plans, engaged this week. Their sign-off goes into the data.
+1. **Who is the surveyor, and by when?** *Recommended:* a SURCON-registered surveyor who knows Lagos and FCT plans, engaged this week. Their sign-off goes into the data. *Replaced (owner, 30 Nov):* no surveyor before release; the public EPSG registry instead (G1 below). A review later is optional.
 2. **Map provider.** *Recommended:* Stadia Maps Starter ($20/month) under Vento Real Estate's account. Self-hosted Protomaps is the fallback if costs or counsel object.
 3. **An overlap with a parcel in a company the person can't see.** *Recommended:* warn without naming it ("Overlaps a parcel in a company you can't see. Ask an owner to check it."). It prevents buying the same land twice without showing what's in the other company.
 4. **When to warn about an overlap.** *Recommended:* 10 m² or more when both parcels use the same coordinate system, or 2% of the smaller parcel when they differ (the datum shift makes smaller overlaps noise). Always a warning, never a block.
 5. **What to compare the worked-out area with when the survey plan's area isn't typed.** *Recommended:* the parcel's Size, labelled "this parcel's size". Vento Real Estate never changes Size by itself.
-6. **Latitude/longitude and feet in v1?** *Recommended:* no, unless the surveyor says customers' plans use them. Survey plans give eastings and northings in metres.
+6. **Latitude/longitude and feet in v1?** *Recommended:* no, unless a surveyor (if one reviews the list later) says customers' plans use them. Survey plans give eastings and northings in metres.
 7. **Changing the coordinate system list later.** *Recommended:* a reviewed data-only migration for now. A Vento console screen only if changes become frequent (about +1.5 days).
 8. **Who can remove a boundary, and does changing one need approval?** *Recommended:* anyone who can edit Land & title, no approval, full history in the audit trail. Revisit when Sales sells units on parcels.
 9. **A separate release flag for maps?** *Recommended:* no, it ships under `land`. A sub-flag would need new plan versions for every organization. Without tiles configured, the map still draws boundaries.
@@ -643,7 +641,7 @@ About **7–8 developer-days**, in two PRs behind `land` (still `internal`):
 
 | PR | Contents | Size | Backend / frontend parallelism |
 |---|---|---|---|
-| 1 · Boundaries API, coordinate systems, seed | §10 PR 1 | ~3.5 days, ~2,200 lines | The shared `boundary.ts`, `beacon-paste.ts` and `boundary-schema.ts` plus the contract go in the first commit. The frontend starts PR 2's grid, paste dialog and map against them the same day. `0027` waits for G1 and merges last. |
+| 1 · Boundaries API, coordinate systems, seed | §10 PR 1 | ~3.5 days, ~2,200 lines | The shared `boundary.ts`, `beacon-paste.ts` and `boundary-schema.ts` plus the contract go in the first commit. The frontend starts PR 2's grid, paste dialog and map against them the same day. `0027` ships in PR 2 (#17), with no surveyor gate *(owner, 30 Nov)*. |
 | 2 · Boundary and map web, e2e, docs | §10 PR 2 | ~4 days, ~2,400 lines | The map component and list Map view in parallel with `BoundaryFields`, the sheet and the tab. The tester writes `boundary.spec.ts` from J-LND-04 alongside. |
 
 PR 1 needs a security look at `check` (it must not leak parcels outside the viewer's companies) and the guards migration. PR 2 needs the ui-designer's review of the map, the sheet and the 375 px layouts, and the provider's terms re-checked.
@@ -655,7 +653,7 @@ PR 1 needs a security look at `check` (it must not leak parcels outside the view
 - Approval of boundary changes once units are sold (Sales).
 - Projects and estate layouts reusing `parcelMapFeature` and the map chunk.
 
-Sources (checked 29 Nov 2026; G1 must confirm the parameters):
+Sources (checked 29 Nov 2026; the parameters 0027 seeds *(owner, 30 Nov)*):
 - [epsg.io 26391 Minna / Nigeria West Belt](https://epsg.io/26391), [26392 Mid Belt](https://epsg.io/26392), [26393 East Belt](https://epsg.io/26393), [26331 Minna / UTM 31N](https://epsg.io/26331), [26332 Minna / UTM 32N](https://epsg.io/26332)
 - [epsg.io 26331 with Minna to WGS 84 (3), EPSG:1754](https://epsg.io/26331-1754), [26331 with EPSG:1821](https://epsg.io/26331-1821), [EPSG:6196](https://epsg.io/6196), [26331 with EPSG:1168](https://epsg.io/26331-1168)
 - [Springer: Minna–ITRF time-dependent parameters from NigNet (OSGoF)](https://link.springer.com/doi/10.1007/s42452-019-0711-1)
@@ -667,12 +665,12 @@ Sources (checked 29 Nov 2026; G1 must confirm the parameters):
 
 ## Questions needing the owner's decision
 
-1. **Surveyor (gate G1):** who confirms the coordinate systems, transformations and state defaults, and by when? Recommended: a SURCON-registered surveyor this week; it blocks the data migration and PR 2's merge.
+1. ~~**Surveyor (gate G1):** who confirms the coordinate systems, transformations and state defaults, and by when?~~ *Answered (owner, 30 Nov):* no surveyor gate. Coordinate systems come from the public EPSG registry. Map positions are approximate (within about 15 m for Minna-datum plans); the survey plan is the legal record. A licensed surveyor can review the list later; corrections are new versions, with no code change.
 2. **Map provider (gate G2):** Stadia Maps Starter at $20/month under Vento Real Estate's account, with self-hosted Protomaps as the fallback? Counsel must also confirm the NDPA sub-processor basis before `land` leaves `internal`.
 3. **An overlap with a parcel the person can't see:** warn without naming it? Recommended: yes.
 4. **Overlap thresholds:** 10 m² with the same coordinate system, 2% of the smaller parcel across systems; warning only? Recommended: yes.
 5. **No survey plan area typed:** compare with the parcel's Size, and never change Size automatically? Recommended: yes.
-6. **Latitude/longitude and feet in v1?** Recommended: no, unless the surveyor says otherwise.
+6. **Latitude/longitude and feet in v1?** Recommended: no, unless a later surveyor review says otherwise.
 7. **Changing the coordinate system list later:** a data-only migration for now, with a console screen later only if needed? Recommended: yes.
 8. **Removing or changing a boundary:** Land & title edit, no approval, history in the audit trail? Recommended: yes.
 9. **Separate release flag for maps?** Recommended: no, ship under `land`.

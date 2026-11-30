@@ -27,7 +27,7 @@ describe('offeredSystems', () => {
 })
 
 describe('verified systems in production', () => {
-  it('lists and accepts only systems a surveyor has confirmed when verification is required', () =>
+  it('lists and accepts only verified systems when verification is required', () =>
     withRollback(async (tx) => {
       const draft = await createCoordinateSystem(tx)
       const confirmed = await createCoordinateSystem(tx, { from: 'minna_west_belt' })

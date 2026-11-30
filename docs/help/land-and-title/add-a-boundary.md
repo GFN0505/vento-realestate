@@ -31,7 +31,8 @@ In **Land & title**, click **Map** (on a phone, **Map** at the bottom). Parcels 
 
 **Good to know**
 - On a phone the beacons are cards: each beacon's number, then its easting and northing side by side. A line under them gives the side that closes the boundary.
-- The map places a boundary to within about 15 m. The beacons are the legal boundary; the area is worked out from them, not from the map.
+- Coordinate systems come from the public EPSG registry. Map positions are approximate (within about 15 m for Minna-datum plans); the survey plan is the legal record. The area is worked out from the beacons, not from the map.
+- A licensed surveyor can review the list of coordinate systems later. A correction is added as a new version; boundaries you've saved keep the version they were saved with.
 - Offline, you can still type and paste beacons and see the area. Saving waits until you're back online, and what you typed stays.
 - If someone else changed the boundary while you were editing, you'll be told who. Your beacons stay; check theirs, then save again.
 - People who can't edit Land & title can see the boundary and the map, but not change them.
