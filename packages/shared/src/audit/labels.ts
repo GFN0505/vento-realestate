@@ -8,6 +8,7 @@ import { MONTHS } from '../common/nigeria'
 import { hectares } from '../land/size'
 import { AUDIT_ACTIONS, type AuditAction } from './actions'
 import { beaconCountText, landWhat } from './land-labels'
+import { projectsWhat } from './projects-labels'
 
 // The audit log in plain words (spec: no codes, ids or JSON). Every action needs an entry here;
 // the labels test fails otherwise, so a new AUDIT_ACTIONS value can't ship unlabelled.
@@ -259,6 +260,45 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'land.encumbrance.cleared': s('land', 'Cleared an encumbrance', landWhat.encumbranceCleared),
   'land.boundary.set': s('land', 'Set a boundary', landWhat.boundarySet),
   'land.boundary.removed': s('land', 'Removed a boundary', landWhat.boundaryRemoved),
+  'projects.project.created': s('projects', 'Created a project', projectsWhat.created),
+  'projects.project.updated': s('projects', 'Changed a project', projectsWhat.updated),
+  'projects.project.status_changed': s(
+    'projects',
+    "Changed a project's status",
+    projectsWhat.statusChanged,
+  ),
+  'projects.project.archived': s(
+    'projects',
+    'Archived a project',
+    named('Archived project', 'Archived the project'),
+  ),
+  'projects.project.restored': s(
+    'projects',
+    'Restored a project',
+    named('Restored project', 'Restored the project'),
+  ),
+  'projects.project.parcel_linked': s(
+    'projects',
+    'Linked a parcel to a project',
+    projectsWhat.parcelLinked,
+  ),
+  'projects.project.parcel_unlinked': s(
+    'projects',
+    'Unlinked a parcel from a project',
+    projectsWhat.parcelUnlinked,
+  ),
+  'projects.phases.changed': s(
+    'projects',
+    "Changed a project's phases",
+    projectsWhat.phasesChanged,
+  ),
+  'projects.progress.updated': s('projects', 'Updated progress', projectsWhat.progressUpdated),
+  'projects.milestone.created': s('projects', 'Added a milestone', projectsWhat.milestoneCreated),
+  'projects.milestone.updated': s('projects', 'Changed a milestone', projectsWhat.milestoneUpdated),
+  'projects.milestone.removed': s('projects', 'Removed a milestone', projectsWhat.milestoneRemoved),
+  'projects.milestone.done': s('projects', 'Marked a milestone done', projectsWhat.milestoneDone),
+  'projects.milestone.undone': s('projects', 'Reopened a milestone', projectsWhat.milestoneUndone),
+  'projects.file.link_issued': s('projects', 'Opened milestone evidence', projectsWhat.linkIssued),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -351,6 +391,20 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   beacons: 'Beacons',
   areaSqm: 'Area from the beacons',
   surveyPlanAreaSqm: 'Area on survey plan',
+  // Projects & site (slice 1), stored as words (phase labels, area names, the manager's name).
+  plannedStartOn: 'Planned start',
+  plannedHandoverOn: 'Planned handover',
+  plannedUnits: 'Planned units',
+  manager: 'Project manager',
+  areas: 'Areas',
+  phases: 'Phases',
+  percent: '% complete',
+  actualStartOn: 'Actual start',
+  actualEndOn: 'Actual end',
+  plannedOn: 'Planned date',
+  forecastOn: 'Forecast date',
+  doneOn: 'Done on',
+  phase: 'Phase',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -407,6 +461,7 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   if (key === 'financialYearStartMonth' && typeof value === 'number') {
     return MONTHS[value - 1] ?? String(value)
   }
+  if (key === 'percent' && typeof value === 'number') return `${value}%`
   if (typeof value === 'number') return String(value)
   if (typeof value === 'string' && key === 'acquisitionCost') return nairaText(value)
   if (typeof value === 'string' && AREA_KEYS.has(key)) return `${hectares(value)} ha`
@@ -434,6 +489,13 @@ const DATE_KEYS = new Set([
   'servedOn',
   'nextOn',
   'clearedOn',
+  'plannedStartOn',
+  'plannedHandoverOn',
+  'actualStartOn',
+  'actualEndOn',
+  'plannedOn',
+  'forecastOn',
+  'doneOn',
 ])
 
 /** "840000000.00" → "₦840,000,000.00". */

@@ -69,8 +69,8 @@ describe('organizations', () => {
       expect(over.items.map((o) => o.id)).toContain(org.id)
       const detail = await client.console.organizations.get({ id: org.id })
       expect(detail.limits).toContainEqual({ key: 'entities', included: 2, used: 3 })
-      // Projects aren't counted yet, so the limit is hidden (owner's decision, plan §16).
-      expect(detail.limits.map((l) => l.key)).not.toContain('projects')
+      // Counted since Projects slice 1 (LIMIT_USAGE.projects): none yet.
+      expect(detail.limits).toContainEqual({ key: 'projects', included: 1, used: 0 })
     }))
 
   it('shows a plan, AI, live and ended overrides on the detail', () =>

@@ -11,10 +11,16 @@ import {
   files,
   invitations,
   members,
+  milestoneEvidence,
   organizations,
   parcelBoundaries,
   parcels,
   passkeys,
+  projectAreas,
+  projectMilestones,
+  projectParcels,
+  projectPhases,
+  projects,
   roles,
   sessions,
   titleDocuments,
@@ -28,6 +34,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
@@ -239,6 +246,7 @@ describe('organization isolation', () => {
         'first_entity',
         'other_companies',
         'invite_team',
+        'first_project',
       ])
     }))
 
@@ -957,6 +965,91 @@ async function boundariesOf(tx: Parameters<typeof createParcel>[0], organization
 
 async function encumbrancesOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
   return tx.select().from(encumbrances).where(eq(encumbrances.organizationId, organizationId))
+}
+
+describe('organization isolation: projects (slice 1)', () => {
+  it('answers not found for their projects, phases, milestones, links and evidence, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await projectFixture(tx, theirs, theirEntity.id)
+      const before = await projectRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of projectCalls(ids)) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      await expect(
+        client.projects.create({
+          name: 'Taken',
+          entityId: theirEntity.id,
+          type: 'apartments',
+          state: 'Lagos',
+          lga: 'Epe',
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Their parcel can't go on my project either.
+      const { createProject: createProjectRow } = await import('./factories')
+      const myProject = await createProjectRow(tx, mine, { entityId: myEntity.id })
+      await expect(
+        client.projects.parcels.link({ projectId: myProject.id, parcelId: ids.parcel }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect(await projectRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists, counts, names or totals another organization's projects", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await projectFixture(tx, theirs, theirEntity.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.list({ entityId: theirEntity.id })).toMatchObject({
+        items: [],
+        total: 0,
+        counts: { active: 0 },
+      })
+      expect(await client.projects.options({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.nameTaken({ name: 'Victoria Gardens Phase 2' })).toBeNull()
+      for (const view of ['pm', 'executive'] as const) {
+        const home = await client.projects.home({ view, projectId: ids.project })
+        expect(home.hasProjects).toBe(false)
+        const all = await client.projects.home({ view, entityId: theirEntity.id })
+        expect(JSON.stringify(all)).not.toContain('Victoria Gardens')
+      }
+    }))
+})
+
+/** Every projects row of an organization, to prove an attempt wrote nothing. */
+async function projectRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    projects: await tx.select().from(projects).where(eq(projects.organizationId, organizationId)),
+    parcels: await tx
+      .select()
+      .from(projectParcels)
+      .where(eq(projectParcels.organizationId, organizationId)),
+    areas: await tx
+      .select()
+      .from(projectAreas)
+      .where(eq(projectAreas.organizationId, organizationId)),
+    phases: await tx
+      .select()
+      .from(projectPhases)
+      .where(eq(projectPhases.organizationId, organizationId)),
+    milestones: await tx
+      .select()
+      .from(projectMilestones)
+      .where(eq(projectMilestones.organizationId, organizationId)),
+    evidence: await tx
+      .select()
+      .from(milestoneEvidence)
+      .where(eq(milestoneEvidence.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
 }
 
 /** Every land row of an organization, to prove an attempt wrote nothing. */

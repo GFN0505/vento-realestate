@@ -6,6 +6,7 @@ import {
 } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { milestoneEvidence } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { uniqueEmail, withRollback } from './db'
 import {
@@ -18,8 +19,10 @@ import {
   createEntity,
   createInvitation,
   createMember,
+  createMilestone,
   createOrganization,
   createParcel,
+  createProject,
   createReadyFile,
   createTitleDocument,
   type TestOrg,
@@ -559,5 +562,261 @@ describe('permissions matrix: Land & title', () => {
         items: [],
         total: 0,
       })
+    }))
+})
+
+/**
+ * A project per changing call under `entityId` (so one call never spoils the next) and the cases
+ * every Projects procedure takes. Linking also needs Land & title view, which every role with
+ * Projects edit has.
+ */
+async function projectsMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: string) {
+  const { client } = clientAs(tx, actor)
+  let n = 0
+  const project = (options: Parameters<typeof createProject>[2] = {}) => {
+    n += 1
+    return createProject(tx, org, {
+      entityId,
+      name: `Estate ${entityId.slice(-6)} ${n}`,
+      ...options,
+    })
+  }
+  const viewed = await project({ status: 'in_construction' })
+  const done = await createMilestone(tx, org, viewed, {
+    name: 'Site cleared',
+    doneOn: '2026-02-01',
+  })
+  const file = await createReadyFile(tx, org, {
+    uploadedBy: org.owner,
+    purpose: 'milestone_evidence',
+    attached: true,
+  })
+  await tx.insert(milestoneEvidence).values({
+    organizationId: org.id,
+    milestoneId: done.id,
+    fileId: file.id,
+    addedByUserId: org.owner.id,
+  })
+  const [edited, moved, phased, planned] = [
+    await project(),
+    await project(),
+    await project(),
+    await project(),
+  ]
+  const updatedM = await createMilestone(tx, org, planned)
+  const planning = await project()
+  const removing = await project()
+  const removedM = await createMilestone(tx, org, removing)
+  const marking = await project({ status: 'in_construction' })
+  const markedM = await createMilestone(tx, org, marking)
+  const reopening = await project({ status: 'in_construction' })
+  const reopenedM = await createMilestone(tx, org, reopening, { doneOn: '2026-02-01' })
+  const [progressed, undone] = [await project(), await project()]
+  const plot = await createParcel(tx, org, { entityId, name: 'Linked plot' })
+  const linking = await project()
+  const unlinkPlot = await createParcel(tx, org, { entityId, name: 'Unlinked plot' })
+  const unlinking = await project({ parcelIds: [unlinkPlot.id] })
+  const [archiving, restoring] = [await project(), await project({ archived: true })]
+  const plan = { expectedPlanVersion: 1 }
+  const cases: LandCase[] = [
+    { name: 'projects.list', action: 'view', call: (x) => x.projects.list({}) },
+    { name: 'projects.options', action: 'view', call: (x) => x.projects.options({}) },
+    { name: 'projects.get', action: 'view', call: (x) => x.projects.get({ id: viewed.id }) },
+    {
+      name: 'projects.nameTaken',
+      action: 'view',
+      call: (x) => x.projects.nameTaken({ name: viewed.name }),
+    },
+    {
+      name: 'projects.activity',
+      action: 'view',
+      call: (x) => x.projects.activity({ id: viewed.id }),
+    },
+    { name: 'projects.home', action: 'view', call: (x) => x.projects.home({ view: 'pm' }) },
+    {
+      name: 'projects.evidence.link',
+      action: 'view',
+      call: (x) =>
+        x.projects.evidence.link({ milestoneId: done.id, fileId: file.id, disposition: 'inline' }),
+    },
+    {
+      name: 'projects.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.create({
+          name: 'New estate',
+          entityId,
+          type: 'apartments',
+          state: 'Lagos',
+          lga: 'Epe',
+        }),
+    },
+    {
+      name: 'projects.update',
+      action: 'edit',
+      call: (x) => x.projects.update({ id: edited.id, expectedVersion: 1, plannedUnits: 60 }),
+    },
+    {
+      name: 'projects.setStatus',
+      action: 'edit',
+      call: (x) => x.projects.setStatus({ id: moved.id, expectedVersion: 1, status: 'approved' }),
+    },
+    {
+      name: 'projects.managerOptions',
+      action: 'edit',
+      call: (x) => x.projects.managerOptions({ entityId }),
+    },
+    {
+      name: 'projects.phases.set',
+      action: 'edit',
+      call: (x) =>
+        x.projects.phases.set({ projectId: phased.id, ...plan, phases: [{ phase: 'site_prep' }] }),
+    },
+    {
+      name: 'projects.milestones.create',
+      action: 'edit',
+      call: (x) =>
+        x.projects.milestones.create({
+          projectId: planning.id,
+          ...plan,
+          phaseId: planning.phaseOf('roofing').id,
+          name: 'Roof slab',
+          plannedOn: '2026-06-01',
+        }),
+    },
+    {
+      name: 'projects.milestones.update',
+      action: 'edit',
+      call: (x) =>
+        x.projects.milestones.update({ id: updatedM.id, ...plan, forecastOn: '2026-07-01' }),
+    },
+    {
+      name: 'projects.milestones.remove',
+      action: 'edit',
+      call: (x) => x.projects.milestones.remove({ id: removedM.id, ...plan }),
+    },
+    {
+      name: 'projects.milestones.markDone',
+      action: 'edit',
+      call: (x) =>
+        x.projects.milestones.markDone({
+          id: markedM.id,
+          ...plan,
+          doneOn: '2026-06-01',
+          evidenceFileIds: [],
+        }),
+    },
+    {
+      name: 'projects.milestones.reopen',
+      action: 'edit',
+      call: (x) =>
+        x.projects.milestones.reopen({ id: reopenedM.id, ...plan, reason: 'Failed inspection' }),
+    },
+    {
+      name: 'projects.progress.update',
+      action: 'edit',
+      call: (x) =>
+        x.projects.progress.update({
+          projectId: progressed.id,
+          ...plan,
+          phases: [{ phaseId: progressed.phaseOf('site_prep').id, percent: 10 }],
+        }),
+    },
+    {
+      name: 'projects.progress.undo',
+      action: 'edit',
+      call: async (x) => {
+        const saved = await x.projects.progress.update({
+          projectId: undone.id,
+          ...plan,
+          phases: [{ phaseId: undone.phaseOf('site_prep').id, percent: 10 }],
+        })
+        return x.projects.progress.undo({ projectId: undone.id, saveId: saved.undo?.saveId ?? '' })
+      },
+    },
+    {
+      name: 'projects.parcels.candidates',
+      action: 'edit',
+      call: (x) => x.projects.parcels.candidates({ projectId: linking.id }),
+    },
+    {
+      name: 'projects.parcels.link',
+      action: 'edit',
+      call: (x) => x.projects.parcels.link({ projectId: linking.id, parcelId: plot.id }),
+    },
+    {
+      name: 'projects.parcels.unlink',
+      action: 'edit',
+      call: (x) => x.projects.parcels.unlink({ projectId: unlinking.id, parcelId: unlinkPlot.id }),
+    },
+    {
+      name: 'projects.archive',
+      action: 'delete',
+      call: (x) => x.projects.archive({ id: archiving.id }),
+    },
+    {
+      name: 'projects.restore',
+      action: 'delete',
+      call: (x) => x.projects.restore({ id: restoring.id }),
+    },
+  ]
+  return { client, cases }
+}
+
+async function projectsActor(tx: DbOrTx, role: SystemRoleKey | 'funmi') {
+  const org = await createOrganization(tx)
+  const parkview = await createEntity(tx, org)
+  const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+  const actor =
+    role === 'owner'
+      ? org.owner
+      : role === 'funmi'
+        ? (
+            await createMember(tx, org, {
+              role: 'admin',
+              name: 'Funmi Akande',
+              entityIds: [parkview.id],
+            })
+          ).user
+        : (await createMember(tx, org, { role })).user
+  return { org, parkview, victoria, actor }
+}
+
+describe('permissions matrix: Projects', () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const { client, cases } = await projectsMatrix(tx, org, actor, parkview.id)
+      for (const c of cases) {
+        const allows = [c.action].flat().some((a) => defaultRoleAllows(role, 'projects', a))
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (an admin limited to Parkview) do everything there and nothing on Victoria Gardens', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const own = await projectsMatrix(tx, org, actor, parkview.id)
+      for (const c of own.cases) {
+        expect({ procedure: c.name, result: await outcome(() => c.call(own.client)) }).toEqual({
+          procedure: c.name,
+          result: 'allowed',
+        })
+      }
+      const other = await projectsMatrix(tx, org, actor, victoria.id)
+      const listing = new Set([
+        'projects.list',
+        'projects.options',
+        'projects.nameTaken',
+        'projects.home',
+      ])
+      for (const c of other.cases.filter((x) => !listing.has(x.name))) {
+        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect((await other.client.projects.list({ entityId: victoria.id })).total).toBe(0)
     }))
 })

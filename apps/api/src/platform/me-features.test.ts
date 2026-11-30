@@ -61,6 +61,7 @@ describe('account.me plan (owners)', () => {
       expect(plan).toMatchObject({
         name: 'Starter',
         limits: [
+          { key: 'projects', included: 1, used: 0 },
           { key: 'entities', included: 2, used: 0 },
           { key: 'members', included: 10, used: 2 },
         ],

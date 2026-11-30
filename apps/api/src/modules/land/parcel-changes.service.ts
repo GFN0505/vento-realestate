@@ -2,6 +2,7 @@ import {
   Decimal,
   ENCUMBRANCE_WORDS,
   findLga,
+  hasPermission,
   mostSerious,
   type NigerianState,
   type ParcelDetail,
@@ -17,6 +18,7 @@ import type { DbOrTx } from '@/db/client'
 import { encumbrances, parcels } from '@/db/schema'
 import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { openProjectsOnParcel } from '@/modules/projects/parcel-links'
 import {
   assertNotFuture,
   assertWritable,
@@ -200,7 +202,12 @@ async function setArchived(ctx: ServiceContext, id: string, archive: boolean): P
   return ctx.db.transaction(async (tx) => {
     const parcel = await loadParcel(tx, ctx, id, { lock: true })
     if (parcel.entityArchived) throw entityArchivedConflict(parcel.entityName)
-    if (archive && !parcel.archivedAt) await refuseIfEncumbered(tx, ctx, parcel.id)
+    if (archive && !parcel.archivedAt) {
+      await refuseIfEncumbered(tx, ctx, parcel.id)
+      // Only while Projects is available: without it the links can't be managed, so refusing
+      // would strand the parcel (plan §13 risk 6).
+      if (ctx.features.has('projects')) await refuseIfOnOpenProject(tx, ctx, parcel.id)
+    }
     const [row] = await tx
       .update(parcels)
       .set({
@@ -229,6 +236,27 @@ async function setArchived(ctx: ServiceContext, id: string, archive: boolean): P
     }
     return parcelRow(tx, ctx, id)
   })
+}
+
+/**
+ * "Victoria Gardens Phase 2 is built on this parcel. …" while an open project is linked (read
+ * under the parcel's FOR UPDATE lock, so a link racing it waits, then sees the archive). It names
+ * the first open project the archiver can see; only when they see none is the message general.
+ */
+async function refuseIfOnOpenProject(tx: DbOrTx, ctx: ServiceContext, parcelId: string) {
+  const open = await openProjectsOnParcel(tx, ctx.organizationId, parcelId)
+  if (open.length === 0) return
+  const limit = ctx.member.entityIds
+  const seesProjects = hasPermission(ctx.member.permissions, 'projects', 'view')
+  const shown = seesProjects
+    ? open.find((p) => limit === null || limit.includes(p.entityId))
+    : undefined
+  throw conflict(
+    'on_open_project',
+    shown
+      ? `${shown.name} is built on this parcel. Unlink it or complete the project before archiving.`
+      : "A project in a company you can't see is built on this parcel. Ask an owner to unlink it.",
+  )
 }
 
 /** "Clear the caveat before archiving this parcel.", naming the most serious active one. */

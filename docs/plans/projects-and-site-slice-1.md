@@ -4,7 +4,7 @@
 - **Spec:** [docs/specs/projects-and-site.md](../specs/projects-and-site.md) (approved). Uses the slice 1 row, *How it works* (Project, Parcels, Phases, Milestones, Project filter), the slice 1 acceptance criteria, *Role homes* (slice 1 rows), and the Projects / ProjectDetail / HomePM / ExecutiveHome / Shell departures.
 - **Journeys:** J-PRJ-01 (slice 1 part: without the BoQ), a new **J-PRJ-05** *Keep a project's progress current* (§12), J-ONB-01 step 6, and golden thread step 4.
 - **Branches:** `feat/projects` (PR 1, API) and `feat/projects-web` (PR 2), both from `main` (`ca44eb4`, PR #16 merged). PR 3, `feat/projects-land-web`, waits for PR #17 (§14).
-- **Migrations:** `0028_projects.sql` and `0029_projects_guards.sql`. `0027` stays reserved for land slice 3's coordinate-system seed (PR #17, gate G1). Drizzle numbers migrations by their position in the journal, so this needs a decision (§13 risk 1, owner question 12).
+- **Migrations:** `0027_projects.sql` and `0028_projects_guards.sql` (owner question 12 accepted: land's `0027` wasn't on `main`, so Projects took the next numbers; the land coordinate-system seed is numbered when G1 clears).
 - **Decision records:** **0030** *Project limits narrow company limits; the project filter is a view filter* (§2). It is written and accepted with this plan and built in slice 2. Slice 1 is shaped by it: every query goes through one `projectScope`.
 - **Written:** 30 Nov 2026 by the architect.
 
@@ -282,10 +282,10 @@ All tables are organization-scoped with `id()` (uuidv7), `organization_id` NOT N
 - The spec's single `project_evidence` purpose would tie delivery notes (slice 4, `create`) to the same permission as milestone evidence (`edit`). So each use gets its own purpose: `site_photo` (slice 2, create), `delivery_note` and `vendor_certificate` (slice 4, create).
 
 ### Migrations
-- **`0028_projects.sql`** (generated, `pnpm db:generate --name projects`):
+- **`0027_projects.sql`** (generated, `pnpm db:generate --name projects`):
   - the three enums, six tables and `ALTER TYPE file_purpose ADD VALUE 'milestone_evidence'`.
   - Read the SQL: no drops, enum add last.
-- **`0029_projects_guards.sql`** (`--custom`). Triggers raise `check_violation` naming the guard; the names are added to `GuardName` in `apps/api/src/lib/errors.ts`:
+- **`0028_projects_guards.sql`** (`--custom`). Triggers raise `check_violation` naming the guard; the names are added to `GuardName` in `apps/api/src/lib/errors.ts`:
   - `projects_never_deleted`: DELETE refused (archive instead); `organization_id`, `created_at` and `created_by_user_id` immutable.
   - `project_children_writable`: INSERT, UPDATE or DELETE on `project_parcels`, `project_areas`, `project_phases`, `project_milestones` and `milestone_evidence` refused when the project is archived or its company is archived. It backs up the service's `assertWritable`. Restore runs on `projects` itself, so it isn't blocked.
   - `project_parcels_parcel_active`: INSERT refused when the parcel is archived.
@@ -334,8 +334,8 @@ Every procedure is on `forFeature('projects')`, so it answers NOT_FOUND when the
 | `projects.managerOptions` | `paginationInput.extend({ entityId, q? })` | `paginated({ memberId, name, roleName })`: active members with Projects edit whose companies include `entityId` | NOT_FOUND (company) |
 | `projects.create` | `{ name, entityId, type, state, lga, area?, plannedStartOn?, plannedHandoverOn?, plannedUnits?, areas?: string[] ≤50, managerMemberId?, parcelIds?: id[] ≤20, phases?: { phase, plannedStartOn?, plannedEndOn? }[] (absent = all eight, suggested dates) }` | `projectDetail` | FORBIDDEN `plan_limit`; CONFLICT `name_taken` ("There's already a project called … Open it", or, outside scope, "There's already a project with this name. Choose another name."), `entity_archived`; BAD_REQUEST `date_outside_project`, `lga_not_in_state`, `dates_incomplete`, `manager_unavailable`; NOT_FOUND (company, parcel, manager) |
 | `projects.update` | `{ id, expectedVersion, name?, entityId?, type?, location?, plannedStartOn?, plannedHandoverOn?, plannedUnits?, managerMemberId?, areas?: { id?, name }[] }` (an area left out is archived) | `projectDetail` | CONFLICT `stale` (names who), `project_archived`, `entity_archived`, `name_taken`, `phases_outside_dates` ("Superstructure starts on 3 Mar 2026, before the new planned start. Move it first."). The company move needs both companies in scope (NOT_FOUND otherwise); slice 4 adds `has_purchase_orders`. |
-| `projects.setStatus` | `{ id, expectedVersion, status }` | `projectDetail` | CONFLICT `stale`, `status_not_next`, `status_needs_dates`, `project_archived`; FORBIDDEN `plan_limit` (handed_over → completed) |
-| `projects.archive` / `restore` | `{ id }` (idempotent, Undo-safe) | `projectRow` | restore: FORBIDDEN `plan_limit` (unless handed over), CONFLICT `name_taken`, `entity_archived`; slice 4 adds `open_purchase_orders` to archive |
+| `projects.setStatus` | `{ id, expectedVersion, status }` | `projectDetail` | CONFLICT `stale`, `status_not_next`, `status_needs_dates`, `project_archived`, `parcel_archived` (reopening onto an archived parcel: "Plot 22 has been archived. Restore it or unlink it first."); FORBIDDEN `plan_limit` (handed_over → completed) |
+| `projects.archive` / `restore` | `{ id }` (idempotent, Undo-safe) | `projectRow` | restore: FORBIDDEN `plan_limit` (unless handed over), CONFLICT `name_taken`, `entity_archived`, `parcel_archived` (an open project onto an archived parcel); slice 4 adds `open_purchase_orders` to archive |
 | `projects.activity` | `{ id, page, pageSize }` | `paginated(timelineEvent)` | NOT_FOUND |
 | `projects.parcels.candidates` | `{ projectId?, q?, page, pageSize ≤ 20 }` | `paginated({ parcelId, reference, name, status, entityId, entityName, otherCompany, notAcquired, blocked, encumbered, linkedTo: { id, name }[] })`, non-archived parcels in `parcelScope` | FORBIDDEN without `land.view` ("Only people who can see Land & title can link parcels.") |
 | `projects.parcels.link` | `{ projectId, parcelId }` (idempotent) | `projectDetail` | NOT_FOUND (parcel outside scope or archived: one answer); CONFLICT `project_archived`; BAD_REQUEST `too_many_parcels` |
@@ -343,7 +343,7 @@ Every procedure is on `forFeature('projects')`, so it answers NOT_FOUND when the
 | `projects.phases.set` | `{ projectId, expectedPlanVersion, phases: { phase, plannedStartOn?, plannedEndOn? }[] (1..8, distinct) }` | `projectDetail` | CONFLICT `stale`, `phase_in_use` ("Superstructure is 20% done. Set it back to 0% before removing it." / "…has milestones. Move them first."), `baseline_locked`; BAD_REQUEST `date_outside_project` |
 | `projects.milestones.create` | `{ projectId, expectedPlanVersion, phaseId, name, plannedOn, forecastOn? }` | `projectDetail` | CONFLICT `stale`; BAD_REQUEST `date_outside_project`, `too_many_milestones` (200) |
 | `projects.milestones.update` | `{ id, expectedPlanVersion, name?, phaseId?, plannedOn?, forecastOn? }` | `projectDetail` | CONFLICT `stale`, `baseline_locked` ("Move the forecast date instead.") |
-| `projects.milestones.remove` | `{ id, expectedPlanVersion }` | `projectDetail` | CONFLICT `baseline_locked`, `milestone_done` |
+| `projects.milestones.remove` | `{ id, expectedPlanVersion }` | `projectDetail` | CONFLICT `baseline_locked`, `milestone_done`, `milestone_has_evidence` ("This milestone has evidence, so it stays in the plan's history.") |
 | `projects.milestones.markDone` | `{ id, expectedPlanVersion, doneOn, evidenceFileIds: id[] ≤10 }` | `progressSave` | BAD_REQUEST `future_date` ("Enter a date on or before today."), `file_unavailable`; CONFLICT `stale` |
 | `projects.milestones.reopen` | `{ id, expectedPlanVersion, reason 3..300 }` | `projectDetail` | CONFLICT `stale`, `not_done` |
 | `projects.progress.update` | `{ projectId, expectedPlanVersion, phases: { phaseId, percent, actualStartOn?, actualEndOn? }[], milestones: { id, doneOn, evidenceFileIds }[] }` | `progressSave` | CONFLICT `stale` ("Kunle Ojo updated progress a moment ago. Check the latest, then save again."); BAD_REQUEST `percent_step`, `future_date`, `actual_dates` |
@@ -553,7 +553,7 @@ Everything follows `?entity=` and `?project=`.
 - `packages/shared/src/index.ts`, `contract.ts` (register `projects`).
 - `packages/shared/src/common/errors.ts`; `files/purposes.ts`; `audit/actions.ts`, `labels.ts`, new `audit/projects-labels.ts`; `team/schema.ts` (`first_project`); `land/schema.ts` (`parcelDetail.projects`, `hiddenProjects`).
 - `apps/api/src/db/schema/projects.ts`, `index.ts`, `files.ts` (enum value).
-- `apps/api/drizzle/0028_projects.sql`, `0029_projects_guards.sql`, `meta/`; `apps/api/src/lib/errors.ts` (`GuardName`).
+- `apps/api/drizzle/0027_projects.sql`, `0028_projects_guards.sql`, `meta/`; `apps/api/src/lib/errors.ts` (`GuardName`).
 - `apps/api/src/access/assert-permission.ts` (new): `assertModulePermission(ctx, module, action, doing)`, moved from `land-access.ts#assertPermission`, which keeps a land-bound re-export.
 - `apps/api/src/modules/projects/`:
   - `project-access.ts`: `projectScope`, `loadProject({ lock })`, `assertWritable`, `staleConflict` and `lastChangedBy` for project events, `projectTarget`;
@@ -665,7 +665,7 @@ Everything follows `?entity=` and `?project=`.
 - **Evidence link:** scope checked, audited `projects.file.link_issued`, rate-limited, 300 s, never for another purpose.
 - **Checklist:** `first_project` only with the feature, done from data.
 
-**Guards (`projects.guards.test.ts`):** every trigger in `0029`. That covers the archived project or company for each child table, delete refusals, immutable columns, evidence append-only and TRUNCATE.
+**Guards (`projects.guards.test.ts`):** every trigger in `0028`. That covers the archived project or company for each child table, delete refusals, immutable columns, evidence append-only and TRUNCATE.
 
 **Concurrency (`projects.concurrency.test.ts`, `land.concurrency.test.ts`):**
 - link vs Land archive on the same parcel, both orders: exactly one wins, and the other gets its refusal;
@@ -757,6 +757,8 @@ Everything follows `?entity=` and `?project=`.
 10. **Plan-limit enforcement starts** the moment `LIMIT_USAGE.projects` exists, for every organization whose plan sets `projects`. That is harmless while `projects` is `internal` (internal organizations skip limits). The console's limit standing starts counting projects too.
 11. **Lagos "today".** Every late, due and planned-% calculation uses `lagosToday()` on the server, and the web uses `todayInLagos`. The seed is relative to the run day.
 12. **Module coupling.** Land imports `modules/projects/parcel-links.ts`, which imports only the schema; Projects imports Land's exported rules. There is no import cycle, and a test fails if `parcel-links.ts` imports a service.
+13. **Blocks on parcels the viewer can't see.** The project page banner and the PM queue drop the parcel's name, id, reference and served date for a parcel outside the viewer's scope, but keep the encumbrance *type*: the project's own members need to know why sales on their project are blocked. Accepted.
+14. **Project names are unique across the organization** by design, so a member limited to some companies can learn that a name exists in a company they can't see ("There's already a project with this name"). Nothing else about it is shown. Accepted.
 
 ---
 

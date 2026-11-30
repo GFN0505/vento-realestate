@@ -1,7 +1,7 @@
 import type { CountLimitKey, FeatureKey } from '@vento/shared'
-import { and, count, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { entities, parcels } from '@/db/schema'
+import { entities, parcels, projects } from '@/db/schema'
 
 type Counter = (db: DbOrTx, organizationId: string) => Promise<number>
 
@@ -33,6 +33,31 @@ async function peopleInOrInvited(db: DbOrTx, organizationId: string): Promise<nu
 export const LIMIT_USAGE: Partial<Record<CountLimitKey, Counter>> = {
   entities: activeEntities,
   members: peopleInOrInvited,
+  projects: projectsCountingAgainstPlan,
+}
+
+/** Not archived and not handed over (spec question 15; countsAgainstPlan in shared). */
+async function projectsCountingAgainstPlan(db: DbOrTx, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        isNull(projects.archivedAt),
+        ne(projects.status, 'handed_over'),
+      ),
+    )
+  return row?.n ?? 0
+}
+
+/** Projects not archived: what Projects would hide if it became unavailable. */
+async function activeProjects(db: DbOrTx, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(projects)
+    .where(and(eq(projects.organizationId, organizationId), isNull(projects.archivedAt)))
+  return row?.n ?? 0
 }
 
 /** Parcels not archived: what Land & title would hide if it became unavailable. */
@@ -50,4 +75,5 @@ async function activeParcels(db: DbOrTx, organizationId: string): Promise<number
  */
 export const FEATURE_RECORD_COUNTERS: Partial<Record<FeatureKey, Counter>> = {
   land: activeParcels,
+  projects: activeProjects,
 }

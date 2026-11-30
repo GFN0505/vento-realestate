@@ -3,9 +3,12 @@ import type {
   ApprovalActionKey,
   Beacon,
   EncumbranceType,
+  FilePurpose,
   NigerianState,
   ParcelStatus,
   PermissionSet,
+  ProjectPhase,
+  ProjectStatus,
   SystemRoleKey,
   TitleDocumentType,
   TitleStageStatus,
@@ -19,6 +22,9 @@ import {
   defaultStagesFor,
   normalisePermissions,
   PERMISSION_MODULES,
+  PROJECT_PHASES,
+  projectPercent,
+  suggestPhaseDates,
 } from '@vento/shared'
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq, sql } from 'drizzle-orm'
@@ -54,6 +60,10 @@ import {
   parcels,
   passwordHistories,
   platformAdmins,
+  projectMilestones,
+  projectParcels,
+  projectPhases,
+  projects,
   rolePermissions,
   roles,
   sessions,
@@ -623,6 +633,8 @@ export async function createReadyFile(
     /** Defaults to `createdAt`. */
     completedAt?: Date
     originalName?: string
+    /** Defaults to title_document. */
+    purpose?: FilePurpose
   },
 ) {
   const bytes = options.bytes ?? SAMPLE_PDF
@@ -635,7 +647,7 @@ export async function createReadyFile(
     .values({
       id: idRow.id,
       organizationId: org.id,
-      purpose: 'title_document',
+      purpose: options.purpose ?? 'title_document',
       status: 'ready',
       objectKey: key,
       originalName: options.originalName ?? 'Survey plan.pdf',
@@ -1034,4 +1046,141 @@ export async function createBoundary(
     .where(eq(parcels.id, parcel.id))
     .returning({ boundaryVersion: parcels.boundaryVersion })
   return { ...row, version: moved?.boundaryVersion ?? 1 }
+}
+
+type PhaseSeed =
+  | ProjectPhase
+  | {
+      phase: ProjectPhase
+      percentComplete?: number
+      plannedStartOn?: string | null
+      plannedEndOn?: string | null
+      actualStartOn?: string | null
+      actualEndOn?: string | null
+    }
+
+/**
+ * A project with its phases (and parcel links), written straight to the tables (no audit), the
+ * project % stored as the services store it. Defaults: Victoria Gardens Phase 2, residential, in
+ * Eti-Osa, Lagos, planning, 1 Jan 2026 → 31 Dec 2027, all eight phases at 0% with suggested
+ * dates, under a new company, created and managed by the owner.
+ */
+export async function createProject(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner' | 'ownerMemberId'>,
+  options: {
+    entityId?: string
+    name?: string
+    status?: ProjectStatus
+    plannedStartOn?: string | null
+    plannedHandoverOn?: string | null
+    phases?: PhaseSeed[]
+    parcelIds?: string[]
+    archived?: boolean
+    managerMemberId?: string | null
+    createdBy?: Pick<TestUser, 'id'>
+  } = {},
+) {
+  const entityId = options.entityId ?? (await createEntity(db, org)).id
+  const start = options.plannedStartOn === undefined ? '2026-01-01' : options.plannedStartOn
+  const end = options.plannedHandoverOn === undefined ? '2027-12-31' : options.plannedHandoverOn
+  const suggested = start && end ? suggestPhaseDates(start, end, [...PROJECT_PHASES]) : []
+  const seeds = (options.phases ?? [...PROJECT_PHASES]).map((s) => {
+    const seed = typeof s === 'string' ? { phase: s } : s
+    const dates = suggested.find((d) => d.phase === seed.phase)
+    return {
+      phase: seed.phase,
+      percentComplete: seed.percentComplete ?? 0,
+      plannedStartOn:
+        seed.plannedStartOn === undefined ? (dates?.plannedStartOn ?? null) : seed.plannedStartOn,
+      plannedEndOn:
+        seed.plannedEndOn === undefined ? (dates?.plannedEndOn ?? null) : seed.plannedEndOn,
+      actualStartOn: seed.actualStartOn ?? null,
+      actualEndOn: seed.actualEndOn ?? null,
+    }
+  })
+  const [project] = await db
+    .insert(projects)
+    .values({
+      organizationId: org.id,
+      entityId,
+      name: options.name ?? 'Victoria Gardens Phase 2',
+      type: 'residential_estate',
+      status: options.status ?? 'planning',
+      state: 'Lagos',
+      lga: 'Eti-Osa',
+      area: 'Ajah',
+      plannedStartOn: start,
+      plannedHandoverOn: end,
+      managerMemberId:
+        options.managerMemberId === undefined ? org.ownerMemberId : options.managerMemberId,
+      progressPercent: projectPercent(seeds),
+      createdByUserId: (options.createdBy ?? org.owner).id,
+    })
+    .returning()
+  if (!project) throw new Error('project insert failed')
+  // An archived project's children are frozen (0028): write them before archiving.
+  const phases = await db
+    .insert(projectPhases)
+    .values(seeds.map((s) => ({ organizationId: org.id, projectId: project.id, ...s })))
+    .returning()
+  if (options.parcelIds?.length) {
+    await db.insert(projectParcels).values(
+      options.parcelIds.map((parcelId) => ({
+        organizationId: org.id,
+        projectId: project.id,
+        parcelId,
+        linkedByUserId: org.owner.id,
+      })),
+    )
+  }
+  const phaseOf = (phase: ProjectPhase) => {
+    const found = phases.find((p) => p.phase === phase)
+    if (!found) throw new Error(`project has no ${phase} phase`)
+    return found
+  }
+  if (options.archived) {
+    const archivedAt = new Date()
+    await db
+      .update(projects)
+      .set({ archivedAt, archivedByUserId: org.owner.id })
+      .where(eq(projects.id, project.id))
+    return { ...project, archivedAt, archivedByUserId: org.owner.id, phases, phaseOf }
+  }
+  return { ...project, phases, phaseOf }
+}
+
+/** A milestone in one of the project's phases (planned 1 Jun 2026 unless given). */
+export async function createMilestone(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string; phaseOf: (phase: ProjectPhase) => { id: string } },
+  options: {
+    phase?: ProjectPhase
+    name?: string
+    plannedOn?: string
+    forecastOn?: string
+    doneOn?: string | null
+    doneBy?: Pick<TestUser, 'id'>
+  } = {},
+) {
+  const plannedOn = options.plannedOn ?? '2026-06-01'
+  const doneOn = options.doneOn ?? null
+  const [row] = await db
+    .insert(projectMilestones)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      phaseId: project.phaseOf(options.phase ?? 'roofing').id,
+      name: options.name ?? 'Roof slab · Block C',
+      plannedOn,
+      forecastOn: options.forecastOn ?? plannedOn,
+      doneOn,
+      doneByUserId: doneOn ? (options.doneBy ?? org.owner).id : null,
+      doneRecordedAt: doneOn ? new Date() : null,
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!row) throw new Error('milestone insert failed')
+  return row
 }

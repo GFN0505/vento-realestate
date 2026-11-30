@@ -9,6 +9,7 @@ import {
   createInvitation,
   createMember,
   createOrganization,
+  createProject,
 } from '@/test/factories'
 import { getChecklist, hideChecklist, showChecklist } from './checklist.service'
 import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist } from './items'
@@ -21,7 +22,7 @@ const alwaysOpen: ChecklistEntry = {
 }
 
 describe('setup checklist', () => {
-  it('starts a new owner at 2 of 5, from data alone', () =>
+  it('starts a new owner at 2 of 6, from data alone', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
       const checklist = await getChecklist(await contextFor(tx, org.owner, org))
@@ -35,6 +36,7 @@ describe('setup checklist', () => {
           { key: 'other_companies', done: false, detail: null },
           { key: 'two_step', done: true, detail: 'On for you' },
           { key: 'invite_team', done: false, detail: null },
+          { key: 'first_project', done: false, detail: null },
         ],
       })
     }))
@@ -49,13 +51,14 @@ describe('setup checklist', () => {
       expect(invited.items.slice(1, 2)).toEqual([
         { key: 'first_entity', done: true, detail: 'Parkview Residences SPV Ltd' },
       ])
-      expect(invited.items.at(-1)).toEqual({
+      const team = (c: typeof invited) => c.items.find((i) => i.key === 'invite_team')
+      expect(team(invited)).toEqual({
         key: 'invite_team',
         done: true,
         detail: '1 person invited',
       })
       await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
-      expect((await getChecklist(ctx)).items.at(-1)?.detail).toBe('Aisha Bello joined')
+      expect(team(await getChecklist(ctx))?.detail).toBe('Aisha Bello joined')
     }))
 
   it("names only an entity within a limited admin's access, and none when there is none", () =>
@@ -113,7 +116,8 @@ describe('setup checklist', () => {
   it('shows "all done" for the rest of the day, then goes the next Lagos day', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
-      await createEntity(tx, org)
+      const first = await createEntity(tx, org)
+      await createProject(tx, org, { entityId: first.id })
       await createEntity(tx, org, { name: 'Lekki Pearl Estates Ltd' })
       await createMember(tx, org, { role: 'sales' })
       const ctx = await contextFor(tx, org.owner, org)
@@ -157,8 +161,10 @@ describe('setup checklist', () => {
       otherMembers: 0,
       firstOtherName: null,
       invitedPeople: 0,
+      hasProject: false,
+      firstProjectName: null,
     }
-    const viewer = { allEntities: true }
+    const viewer = { allEntities: true, setsUpProjects: true }
     expect(evaluateChecklist([gated], () => false, facts, viewer)).toEqual([])
     expect(evaluateChecklist([gated], () => true, facts, viewer)).toHaveLength(1)
   })
@@ -212,6 +218,41 @@ describe('setup checklist', () => {
         const theirs = await createOrganization(tx, { name: 'Other Developer Ltd' })
         await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
         expect((await otherCompanies(await contextFor(tx, org.owner, org)))?.done).toBe(false)
+      }))
+  })
+
+  describe('first project', () => {
+    const firstProject = async (ctx: Awaited<ReturnType<typeof contextFor>>) =>
+      (await getChecklist(ctx)).items.find((i) => i.key === 'first_project')
+
+    it('ticks itself from the first project, named only within the viewer’s companies', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const parkview = await createEntity(tx, org)
+        const owner = await contextFor(tx, org.owner, org)
+        expect(await firstProject(owner)).toEqual({
+          key: 'first_project',
+          done: false,
+          detail: null,
+        })
+        await createProject(tx, org, { entityId: victoria.id })
+        expect((await firstProject(owner))?.detail).toBe('Victoria Gardens Phase 2')
+        const admin = await createMember(tx, org, { role: 'admin', entityIds: [parkview.id] })
+        expect(await firstProject(await contextFor(tx, admin.user, org))).toEqual({
+          key: 'first_project',
+          done: true,
+          detail: null,
+        })
+      }))
+
+    it('shows only to owners and admins, and only with Projects available', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const pm = await createMember(tx, org, { role: 'project_manager' })
+        expect(await firstProject(await contextFor(tx, pm.user, org))).toBeUndefined()
+        const starter = await createOrganization(tx, { planKey: 'starter' })
+        expect(await firstProject(await contextFor(tx, starter.owner, starter))).toBeUndefined()
       }))
   })
 })

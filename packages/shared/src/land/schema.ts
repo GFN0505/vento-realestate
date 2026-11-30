@@ -12,6 +12,7 @@ import {
   hasHiddenCharacters,
   hasHiddenCharactersInText,
 } from '../common/text'
+import { PROJECT_STATUSES } from '../projects/catalog'
 import { boundaryInput, boundaryNotices, boundarySummary } from './boundary-schema'
 import {
   CHOSEN_PARCEL_STATUSES,
@@ -127,7 +128,8 @@ const uniqueStages = z
   .max(TITLE_STAGE_TYPES.length)
   .refine((s) => new Set(s).size === s.length, { message: 'Pick each stage once' })
 
-function checkLga(v: { state?: unknown; lga?: unknown }, ctx: z.RefinementCtx): void {
+/** The LGA must be listed for the state (parcels and projects). */
+export function checkLga(v: { state?: unknown; lga?: unknown }, ctx: z.RefinementCtx): void {
   const parsedState = nigerianState.safeParse(v.state)
   if (!parsedState.success || typeof v.lga !== 'string') return
   if (!findLga(parsedState.data, v.lga)) {
@@ -136,7 +138,9 @@ function checkLga(v: { state?: unknown; lga?: unknown }, ctx: z.RefinementCtx): 
 }
 
 /** The LGA as listed ("amac" → "Abuja Municipal"), once checkLga has passed. */
-function canonicalLga<T extends { state?: z.infer<typeof nigerianState>; lga?: string }>(v: T): T {
+export function canonicalLga<T extends { state?: z.infer<typeof nigerianState>; lga?: string }>(
+  v: T,
+): T {
   if (!v.state || v.lga === undefined) return v
   return { ...v, lga: findLga(v.state, v.lga) ?? v.lga }
 }
@@ -423,6 +427,16 @@ export const parcelDetail = parcelRow.extend({
   boundary: boundarySummary.nullable(),
   /** Moves on every boundary set and remove; Edit boundary sends it as `expectedVersion`. */
   boundaryVersion: z.number().int().min(0),
+  /**
+   * Projects built on it ("In development · Victoria Gardens Phase 2"), non-archived, within the
+   * viewer's companies; only with Projects available and Projects view, else empty. Optional in
+   * shape so readers built before Projects keep working.
+   */
+  projects: z
+    .array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) }))
+    .optional(),
+  /** Linked projects in companies the viewer can't see. */
+  hiddenProjects: z.number().int().min(0).optional(),
 })
 export type ParcelDetail = z.infer<typeof parcelDetail>
 

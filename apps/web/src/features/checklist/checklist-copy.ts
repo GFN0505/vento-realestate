@@ -25,6 +25,11 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Bring in finance, sales and site staff',
     short: 'team invited',
   },
+  first_project: {
+    label: 'Create your first project',
+    open: 'Name it and where it is; add dates and phases when you have them',
+    short: 'first project',
+  },
 }
 
 export const ALL_DONE_LINE = "You're set up. New steps appear here as you add projects and sales."
