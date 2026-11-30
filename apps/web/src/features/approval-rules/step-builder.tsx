@@ -1,4 +1,5 @@
 import {
+  byApproverOrder,
   cannotApproveInModuleText,
   MAX_APPROVAL_STEPS,
   MODULE_LABELS,
@@ -34,7 +35,13 @@ const chip =
 export function StepBuilder({ roles, module, value, onChange, error }: Props) {
   const id = useId()
   if (!roles) return <Skeleton className="h-28 w-full" />
-  const names = new Map(roles.map((r) => [r.id, r.name]))
+  // Listed as the server lists them ("Land & legal, Finance or Admin"), whatever order they were
+  // ticked in; a role deleted meanwhile goes last.
+  const chosenText = (step: readonly string[]) => {
+    const picked = roles.filter((r) => step.includes(r.id)).sort(byApproverOrder)
+    const removed = step.filter((roleId) => !roles.some((r) => r.id === roleId))
+    return stepText([...picked.map((r) => r.name), ...removed.map(() => 'a removed role')])
+  }
   const set = (index: number, next: string[]) =>
     onChange(value.map((step, i) => (i === index ? next : step)))
 
@@ -43,7 +50,6 @@ export function StepBuilder({ roles, module, value, onChange, error }: Props) {
       <legend className="mb-1.5 font-semibold text-sm">Approved by</legend>
       <ol className="flex flex-col gap-3">
         {value.map((step, index) => {
-          const chosen = step.map((roleId) => names.get(roleId) ?? 'a removed role')
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a step is its position.
             <li key={index} className="flex flex-col gap-2 rounded-[10px] border px-3.5 py-3">
@@ -51,7 +57,7 @@ export function StepBuilder({ roles, module, value, onChange, error }: Props) {
                 <span className="font-semibold text-[13px]">
                   Step {index + 1}
                   <span className="font-normal text-muted-foreground">
-                    {chosen.length > 0 ? ` · ${stepText(chosen)}` : ' · choose who approves'}
+                    {step.length > 0 ? ` · ${chosenText(step)}` : ' · choose who approves'}
                   </span>
                 </span>
                 {value.length > 1 && (

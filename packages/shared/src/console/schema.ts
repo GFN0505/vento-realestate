@@ -544,6 +544,9 @@ export const superAdminRow = z.object({
 })
 export type SuperAdminRow = z.infer<typeof superAdminRow>
 
+export const superAdminPage = paginated(superAdminRow)
+export type SuperAdminPage = z.infer<typeof superAdminPage>
+
 // The operations refuse duplicates and self-removal, so there's no before-state to compare.
 const noExpected = z.strictObject({})
 export const removeSuperAdmin = changeOf({ userId: id }, noExpected)

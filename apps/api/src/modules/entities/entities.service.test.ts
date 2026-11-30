@@ -7,9 +7,11 @@ import { uniqueSuffix, withRollback } from '@/test/db'
 import {
   archiveEntityRow,
   contextFor,
+  createEncumbrance,
   createEntity,
   createMember,
   createOrganization,
+  createParcel,
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import {
@@ -79,12 +81,14 @@ describe('entities', () => {
       expect(await archivePreview(ctx, parkview.id)).toEqual({
         isLastActive: false,
         members: { count: 2, names: ['facility person', 'project_manager person'] },
+        encumberedParcels: 0,
       })
       const archived = await archiveEntity(ctx, parkview.id)
       expect(archived.status).toBe('archived')
       expect(await archivePreview(ctx, lekki.id)).toEqual({
         isLastActive: true,
         members: { count: 1, names: ['sales person'] },
+        encumberedParcels: 0,
       })
     }))
 
@@ -96,6 +100,56 @@ describe('entities', () => {
       await expect(archiveEntity(ctx, only.id)).rejects.toMatchObject({
         data: { reason: 'last_entity' },
       })
+    }))
+
+  it('refuses archiving a company whose parcels have an active encumbrance, counting parcels', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      await createEntity(tx, org, { name: 'Vento Holdings Ltd', type: 'holding' })
+      const parkview = await createEntity(tx, org, { name: 'Parkview Estates Ltd' })
+      const plot22 = await createParcel(tx, org, { entityId: parkview.id })
+      const plot9 = await createParcel(tx, org, { entityId: parkview.id, name: 'Plot 9, Abijo' })
+      await createEncumbrance(tx, org, plot22)
+      await createEncumbrance(tx, org, plot22, { type: 'court_order' })
+      await createEncumbrance(tx, org, plot9)
+      const ctx = await contextFor(tx, org.owner, org)
+      await expect(archivePreview(ctx, parkview.id)).resolves.toMatchObject({
+        encumberedParcels: 2,
+      })
+      await expect(archiveEntity(ctx, parkview.id)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: '2 parcels in Parkview Estates Ltd have an active encumbrance. Clear them first.',
+        data: { reason: 'entity_encumbered', count: 2 },
+      })
+      await expect(getEntity(ctx, parkview.id)).resolves.toMatchObject({ status: 'active' })
+    }))
+
+  it('archives a company once its encumbrances are cleared', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      await createEntity(tx, org, { name: 'Vento Holdings Ltd', type: 'holding' })
+      const parkview = await createEntity(tx, org, { name: 'Parkview Estates Ltd' })
+      const plot22 = await createParcel(tx, org, { entityId: parkview.id })
+      await createEncumbrance(tx, org, plot22, { cleared: { on: '2026-11-20' } })
+      const ctx = await contextFor(tx, org.owner, org)
+      await expect(archivePreview(ctx, parkview.id)).resolves.toMatchObject({
+        encumberedParcels: 0,
+      })
+      await expect(archiveEntity(ctx, parkview.id)).resolves.toMatchObject({ status: 'archived' })
+    }))
+
+  it("ignores another organization's encumbrances, and never counts them for its companies", () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      await createEntity(tx, org, { name: 'Vento Holdings Ltd', type: 'holding' })
+      const parkview = await createEntity(tx, org, { name: 'Parkview Estates Ltd' })
+      const other = await createOrganization(tx)
+      await createEntity(tx, other, { name: 'Other Holdings Ltd', type: 'holding' })
+      const theirs = await createEntity(tx, other, { name: 'Other Estates Ltd' })
+      await createEncumbrance(tx, other, await createParcel(tx, other, { entityId: theirs.id }))
+      const ctx = await contextFor(tx, org.owner, org)
+      await expect(archiveEntity(ctx, theirs.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(archiveEntity(ctx, parkview.id)).resolves.toMatchObject({ status: 'archived' })
     }))
 
   it('records before and after when an entity is edited', () =>

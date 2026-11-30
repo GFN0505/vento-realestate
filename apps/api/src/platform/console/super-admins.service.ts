@@ -1,14 +1,17 @@
-import type { StaffInvitationRow, SuperAdminRow } from '@vento/shared/console'
-import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
+import type { PaginationInput } from '@vento/shared'
+import type { StaffInvitationRow, SuperAdminPage } from '@vento/shared/console'
+import { and, asc, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { webUrl } from '@/auth/hooks/deps'
 import { STAFF_INVITATION_RESEND_MS } from '@/auth/policy'
 import type { DbOrTx } from '@/db/client'
+import { runQueries } from '@/db/run-queries'
 import { platformAdmins, staffInvitations, users } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { superAdminRemovedEmail, superAdminsChangedEmail } from '@/email/templates/platform-notices'
 import { twoStepResetAlert } from '@/email/templates/security-alert'
 import { formatDate, formatTime } from '@/lib/format'
+import { pageOffset, toPage } from '@/lib/paginate'
 import type { PlatformActor } from '../platform-audit'
 import { otherSuperAdmins } from '../super-admins'
 
@@ -17,23 +20,36 @@ import { otherSuperAdmins } from '../super-admins'
 
 const grantedBy = alias(users, 'granted_by')
 
-export async function list(db: DbOrTx, viewerId: string): Promise<SuperAdminRow[]> {
-  const rows = await db
-    .select({
-      userId: users.id,
-      name: users.name,
-      email: users.email,
-      since: platformAdmins.createdAt,
-      grantedByName: grantedBy.name,
-      lastConsoleAt: platformAdmins.lastConsoleAt,
-      twoFactorEnabled: users.twoFactorEnabled,
-    })
-    .from(platformAdmins)
-    .innerJoin(users, eq(users.id, platformAdmins.userId))
-    .leftJoin(grantedBy, eq(grantedBy.id, platformAdmins.grantedByUserId))
-    .where(isNull(platformAdmins.revokedAt))
-    .orderBy(asc(platformAdmins.createdAt))
-  return rows.map(({ twoFactorEnabled, ...r }) => ({
+export async function list(
+  db: DbOrTx,
+  viewerId: string,
+  input: PaginationInput,
+): Promise<SuperAdminPage> {
+  const active = isNull(platformAdmins.revokedAt)
+  const { limit, offset } = pageOffset(input)
+  const [rows, [tally]] = await runQueries(db, [
+    () =>
+      db
+        .select({
+          userId: users.id,
+          name: users.name,
+          email: users.email,
+          since: platformAdmins.createdAt,
+          grantedByName: grantedBy.name,
+          lastConsoleAt: platformAdmins.lastConsoleAt,
+          twoFactorEnabled: users.twoFactorEnabled,
+        })
+        .from(platformAdmins)
+        .innerJoin(users, eq(users.id, platformAdmins.userId))
+        .leftJoin(grantedBy, eq(grantedBy.id, platformAdmins.grantedByUserId))
+        .where(active)
+        // userId breaks ties: grants in one transaction share a createdAt.
+        .orderBy(asc(platformAdmins.createdAt), asc(platformAdmins.userId))
+        .limit(limit)
+        .offset(offset),
+    () => db.select({ n: count() }).from(platformAdmins).where(active),
+  ])
+  const items = rows.map(({ twoFactorEnabled, ...r }) => ({
     ...r,
     since: r.since.toISOString(),
     lastConsoleAt: r.lastConsoleAt?.toISOString() ?? null,
@@ -41,6 +57,7 @@ export async function list(db: DbOrTx, viewerId: string): Promise<SuperAdminRow[
     // Nobody resets their own; a reset person has nothing left to reset until they set it up.
     canResetTwoStep: r.userId !== viewerId && twoFactorEnabled,
   }))
+  return toPage(items, input, tally?.n ?? 0)
 }
 
 async function person(db: DbOrTx, where: { email: string } | { userId: string }) {

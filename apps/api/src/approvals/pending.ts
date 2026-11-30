@@ -4,7 +4,7 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { rawTimestamp } from '@/db/raw'
 import { uuidArray } from './eligibility'
-import { SYSTEM_ORDER } from './rules'
+import { APPROVER_ORDER } from './rules'
 
 /**
  * The "Waiting for approval" status of records (the role page, Team rows), in one query: each
@@ -26,7 +26,7 @@ export async function pendingApprovals(
     roles: string[] | null
   }>(sql`
     select r.subject_id, r.id, r.created_at, r.maker_member_id,
-      (select array_agg(ro.name order by array_position(${SYSTEM_ORDER}, ro.key) nulls last,
+      (select array_agg(ro.name order by array_position(${APPROVER_ORDER}, ro.key),
           lower(ro.name))
         from approval_request_step_roles sr
         join roles ro on ro.id = sr.role_id and ro.organization_id = sr.organization_id

@@ -39,7 +39,7 @@ import {
 } from '@/approvals/eligibility'
 import { expireOnRead, mayProceedWithoutApprover, pendingRequestId } from '@/approvals/engine'
 import { approvalPlugins } from '@/approvals/registry'
-import { loadRules, SYSTEM_ORDER } from '@/approvals/rules'
+import { APPROVER_ORDER, loadRules } from '@/approvals/rules'
 import type { DbOrTx } from '@/db/client'
 import { rawTimestamp } from '@/db/raw'
 import { runQueries } from '@/db/run-queries'
@@ -172,7 +172,7 @@ export async function madeRecentRequest(
 
 type StepRoleRow = { request_id: string; position: number; name: string }
 
-/** Every step's roles for these requests, system roles first, then A–Z. */
+/** Every step's roles for these requests, in `APPROVER_ORDER` ("Land & legal, Finance or Admin"). */
 async function stepRoles(db: DbOrTx, ids: readonly string[]): Promise<StepRoleRow[]> {
   if (ids.length === 0) return []
   const result = await db.execute<StepRoleRow>(sql`
@@ -180,7 +180,7 @@ async function stepRoles(db: DbOrTx, ids: readonly string[]): Promise<StepRoleRo
     from approval_request_step_roles sr
     join roles ro on ro.id = sr.role_id and ro.organization_id = sr.organization_id
     where sr.request_id = any(${uuidArray(ids)})
-    order by sr.request_id, sr.position, array_position(${SYSTEM_ORDER}, ro.key) nulls last,
+    order by sr.request_id, sr.position, array_position(${APPROVER_ORDER}, ro.key),
       lower(ro.name)`)
   return result.rows
 }
