@@ -15,5 +15,6 @@ A spec links to the journeys it adds or changes (`docs/journeys/`), the screens 
 | [Vento Real Estate console (super-admin)](admin-console.md) | Platform | J-ADM-01, J-ADM-02, J-ADM-03, J-ADM-05, J-ADM-06, J-ADM-07, J-ADM-04, J-ONB-11 | shipped (slices 1 and 1b, PR #9; slice 2 in the console backlog) |
 | [Approvals and audit (brick 4)](approvals-and-audit.md) | Platform | J-EXE-02, J-ONB-12, J-ONB-13, J-ONB-08, J-ONB-06 | shipped (PR #10) |
 | [Land & title](land-and-title.md) | Land & title | J-LND-01, J-LND-02, J-LND-03 | approved (3 slices; slice 1 built; slice 2 built; slice 3 (boundary and map) next) |
+| [Projects & site](projects-and-site.md) | Projects & construction | J-PRJ-01, J-PRJ-02, J-PRJ-03 | approved (4 slices; slice 1 planned) |
 
 Status: `draft` · `approved` (owner agreed, ready to plan) · `in build` · `shipped` · `dropped`
