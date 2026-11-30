@@ -1,10 +1,11 @@
 import {
   defaultRoleAllows,
+  lagosTodayIso,
   type PermissionAction,
   SYSTEM_ROLE_KEYS,
   type SystemRoleKey,
 } from '@vento/shared'
-import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { memberProjectLimits, milestoneEvidence, projects } from '@/db/schema'
@@ -16,9 +17,11 @@ import {
   createBoundary,
   createCoordinateSystem,
   createCustomRole,
+  createDiaryEntry,
   createEncumbrance,
   createEntity,
   createInvitation,
+  createIssue,
   createMember,
   createMilestone,
   createOrganization,
@@ -912,5 +915,150 @@ describe('permissions matrix: Projects, for a member limited to projects (decisi
       }
       const listed = await other.client.projects.list({ entityId: victoria.id, pageSize: 100 })
       expect(listed.items.every((p) => own.projectIds.includes(p.id))).toBe(true)
+    }))
+})
+
+/**
+ * The site diary's cases (plan §6) on a project under `entityId`: an entry per changing call,
+ * written by the actor (the author may change their own within 24 hours), and an issue per move.
+ */
+async function diaryMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, projectId: string) {
+  const { client } = clientAs(tx, actor)
+  const project = { id: projectId }
+  const own = (options: Parameters<typeof createDiaryEntry>[3] = {}) =>
+    createDiaryEntry(tx, org, project, { author: actor, ...options })
+  const [viewed, edited, archived, restored] = [
+    await own({ photos: 1 }),
+    await own(),
+    await own(),
+    await own({ archived: true }),
+  ]
+  const hiding = await own({ photos: 1 })
+  const unhiding = await own({ photos: 1 })
+  await tx.execute(
+    sql`update diary_photos set hidden_at = now(), hidden_by_user_id = ${actor.id}, hidden_reason = 'Face visible' where entry_id = ${unhiding.id}`,
+  )
+  const resolving = await createIssue(tx, org, await own())
+  const reopening = await createIssue(tx, org, await own(), { resolvedBy: actor })
+  const photoOf = (e: { photos: { id: string }[] }) => e.photos[0]?.id ?? ''
+  const cases: LandCase[] = [
+    { name: 'projects.diary.list', action: 'view', call: (x) => x.projects.diary.list({}) },
+    {
+      name: 'projects.diary.get',
+      action: 'view',
+      call: (x) => x.projects.diary.get({ id: viewed.id }),
+    },
+    {
+      name: 'projects.diary.photoLink',
+      action: 'view',
+      call: (x) => x.projects.diary.photoLink({ photoId: photoOf(viewed), disposition: 'inline' }),
+    },
+    { name: 'projects.issues.list', action: 'view', call: (x) => x.projects.issues.list({}) },
+    { name: 'projects.diary.setup', action: 'create', call: (x) => x.projects.diary.setup({}) },
+    {
+      name: 'projects.diary.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.diary.create({
+          clientId: crypto.randomUUID(),
+          expectedUserId: actor.id,
+          projectId,
+          areaId: null,
+          entryOn: lagosTodayIso(),
+          workDone: 'Blockwork',
+          workers: 12,
+          delay: null,
+          location: null,
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+        }),
+    },
+    {
+      name: 'projects.diary.update',
+      action: 'create',
+      call: (x) => x.projects.diary.update({ id: edited.id, expectedVersion: 1, workers: 9 }),
+    },
+    {
+      name: 'projects.diary.archive',
+      action: 'create',
+      call: (x) => x.projects.diary.archive({ id: archived.id }),
+    },
+    {
+      name: 'projects.diary.restore',
+      action: 'create',
+      call: (x) => x.projects.diary.restore({ id: restored.id }),
+    },
+    {
+      name: 'projects.diary.hidePhoto',
+      action: 'create',
+      call: (x) =>
+        x.projects.diary.hidePhoto({ photoId: photoOf(hiding), reason: 'A face is visible' }),
+    },
+    {
+      name: 'projects.diary.restorePhoto',
+      action: 'create',
+      call: (x) => x.projects.diary.restorePhoto({ photoId: photoOf(unhiding) }),
+    },
+    {
+      name: 'projects.issues.resolve',
+      action: 'edit',
+      call: (x) => x.projects.issues.resolve({ id: resolving.id }),
+    },
+    {
+      name: 'projects.issues.reopen',
+      action: 'edit',
+      call: (x) => x.projects.issues.reopen({ id: reopening.id }),
+    },
+  ]
+  return { client, cases }
+}
+
+describe('permissions matrix: site diary', () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const project = await createProject(tx, org, {
+        entityId: parkview.id,
+        status: 'in_construction',
+      })
+      const { client, cases } = await diaryMatrix(tx, org, actor, project.id)
+      for (const c of cases) {
+        const allows = [c.action].flat().some((a) => defaultRoleAllows(role, 'projects', a))
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (Parkview only) and Halima (her project only) do everything there', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const theirs = await createProject(tx, org, {
+        entityId: parkview.id,
+        name: 'Parkview Residences',
+        status: 'in_construction',
+      })
+      const funmi = await diaryMatrix(tx, org, actor, theirs.id)
+      const mine = await createProject(tx, org, {
+        entityId: victoria.id,
+        name: 'Victoria Gardens Phase 2',
+        status: 'in_construction',
+      })
+      const halima = await createMember(tx, org, {
+        role: 'project_manager',
+        name: 'Halima Yusuf',
+        projectIds: [mine.id],
+      })
+      const hers = await diaryMatrix(tx, org, halima.user, mine.id)
+      for (const { client, cases } of [funmi, hers]) {
+        for (const c of cases) {
+          expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+            procedure: c.name,
+            result: 'allowed',
+          })
+        }
+      }
     }))
 })

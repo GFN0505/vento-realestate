@@ -30,6 +30,7 @@ import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type CompletedPart, incomingKey, type Storage, StorageError } from '@/storage'
 import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
+import { jpegMetadataProblem } from './jpeg-segments'
 import { removeUnattached } from './remove'
 
 // Private file uploads (decision 0025). The browser sends bytes straight to the bucket, under
@@ -46,6 +47,8 @@ type FilesContext = Pick<
 const DAY_MS = 24 * 3600_000
 
 const UPLOAD_INCOMPLETE = "This upload didn't finish. Try again."
+const PHOTO_METADATA =
+  "This photo still has the camera's details in it. Add it again with the diary's photo button."
 const TOO_MANY_UPLOADS = `You have ${MAX_UPLOADS_IN_PROGRESS} uploads in progress. Wait for one to finish, then try again.`
 
 /**
@@ -342,10 +345,23 @@ async function checkStored(ctx: FilesContext, file: OwnFile): Promise<CompleteUp
     await reject(ctx, file)
     throw badRequest('upload_incomplete', UPLOAD_INCOMPLETE)
   }
-  const kind = sniffKind(await ctx.storage.readRange(file.objectKey, 0, SNIFF_BYTES - 1))
+  // Site photos are read whole (at most 4 MiB): metadata can sit after a scan or after the
+  // image, not only in the header (decision 0032).
+  const headBytes = await ctx.storage.readRange(
+    file.objectKey,
+    0,
+    ('rejectMetadata' in def ? head.sizeBytes : SNIFF_BYTES) - 1,
+  )
+  const kind = sniffKind(headBytes)
   if (!kind || !(def.kinds as readonly FileKind[]).includes(kind)) {
     await reject(ctx, file)
     throw badRequest('file_type', def.kindMessage)
+  }
+  // Site photos (decision 0032): camera metadata, or a header we can't walk, is refused, so a
+  // client that skipped the phone's re-encode can't store GPS or device details.
+  if ('rejectMetadata' in def && kind === 'jpeg' && jpegMetadataProblem(headBytes) !== null) {
+    await reject(ctx, file)
+    throw badRequest('file_metadata', PHOTO_METADATA)
   }
   const sha256 = await sha256Of(ctx.storage, file.objectKey)
   const contentType = FILE_KINDS[kind].contentType

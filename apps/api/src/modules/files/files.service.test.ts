@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
-import { type FilePurpose, MIB } from '@vento/shared'
+import { type FilePurpose, MAX_UPLOADS_IN_PROGRESS, MIB } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { sampleJpeg } from '@/db/sample-files'
 import { files } from '@/db/schema'
 import { isGuardViolation } from '@/lib/errors'
 import { incomingKey } from '@/storage'
@@ -141,7 +142,7 @@ describe('files.startUpload', () => {
       expect(await tx.select().from(files).where(eq(files.organizationId, org.id))).toEqual([])
     }))
 
-  it('caps one person at 20 uploads in progress; abandoned ones older than a day do not count', () =>
+  it('caps one person at 30 uploads in progress; abandoned ones older than a day do not count', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
       const input = {
@@ -150,7 +151,9 @@ describe('files.startUpload', () => {
         size: 10,
         type: 'application/pdf',
       } as const
-      for (let i = 0; i < 20; i++) await w.client.files.startUpload({ ...input })
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++) {
+        await w.client.files.startUpload({ ...input })
+      }
       await expect(w.client.files.startUpload({ ...input })).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
         data: { reason: 'uploads_in_progress' },
@@ -533,5 +536,77 @@ describe('files guards (migration 0019)', () => {
           .catch((e: unknown) => e)
         expect(isGuardViolation(error, 'files_ready_fixed'), JSON.stringify(change)).toBe(true)
       }
+    }))
+})
+
+describe('files: site photos (decision 0032)', () => {
+  const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0))
+  const canvas = sampleJpeg([120, 90, 60], 16, 16)
+  /** A camera JPEG: the canvas one with an APP1 segment right after SOI. */
+  const withApp1 = (body: number[]) =>
+    new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, body.length + 2, ...body, ...canvas.subarray(2)])
+
+  async function sendPhoto(tx: DbOrTx, body: Uint8Array) {
+    const org = await createOrganization(tx)
+    const storage = createMemoryStorage()
+    const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
+    const { client } = clientAs(tx, halima.user, { storage })
+    const started = await client.files.startUpload({
+      purpose: 'site_photo',
+      name: 'photo-1.jpg',
+      size: body.length,
+      type: 'image/jpeg',
+    })
+    const parts = storage.uploadAll(
+      incomingKey(org.id, started.fileId),
+      await uploadIdOf(tx, started.fileId),
+      body,
+    )
+    return { client, started, parts, storage, org }
+  }
+
+  it('accepts a canvas JPEG', () =>
+    withRollback(async (tx) => {
+      const { client, started, parts } = await sendPhoto(tx, canvas)
+      const done = await client.files.completeUpload({ fileId: started.fileId, parts })
+      expect(done.contentType).toBe('image/jpeg')
+    }))
+
+  it('refuses Exif and XMP, and deletes the upload', () =>
+    withRollback(async (tx) => {
+      for (const body of [
+        withApp1([...ascii('Exif'), 0, 0, 0x4d, 0x4d, 0, 0x2a]),
+        withApp1([...ascii('http://ns.adobe.com/xap/1.0/'), 0]),
+      ]) {
+        const { client, started, parts, storage, org } = await sendPhoto(tx, body)
+        await expect(
+          client.files.completeUpload({ fileId: started.fileId, parts }),
+        ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_metadata' } })
+        expect((await rowOf(tx, started.fileId))?.status).toBe('rejected')
+        expect(await storage.head(incomingKey(org.id, started.fileId))).toBeNull()
+      }
+    }))
+
+  it('refuses PNG and HEIC bytes sent as a JPEG, and a PNG at the start', () =>
+    withRollback(async (tx) => {
+      const png = new Uint8Array(64)
+      png.set(PNG_HEAD)
+      const heic = new Uint8Array(64)
+      heic.set([0, 0, 0, 24, ...new TextEncoder().encode('ftypheic')])
+      for (const body of [png, heic]) {
+        const { client, started, parts } = await sendPhoto(tx, body)
+        await expect(
+          client.files.completeUpload({ fileId: started.fileId, parts }),
+        ).rejects.toMatchObject({ data: { reason: 'file_type' }, message: 'Add a photo (JPG).' })
+      }
+      const { client } = await sendPhoto(tx, canvas)
+      await expect(
+        client.files.startUpload({
+          purpose: 'site_photo',
+          name: 'a.png',
+          size: 10,
+          type: 'image/png',
+        }),
+      ).rejects.toMatchObject({ data: { reason: 'file_type' } })
     }))
 })

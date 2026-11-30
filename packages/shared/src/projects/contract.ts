@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
+import { projectDiaryContract, projectIssuesContract } from './diary-contract'
 import {
   createMilestoneInput,
   createProjectInput,
@@ -129,11 +130,16 @@ export const projectsContract = {
   restore: projects.input(byId).output(projectRow),
   /** projects.view. The project's audit trail, newest first, in plain words. */
   activity: projects.input(projectActivityInput).output(paginated(projectTimelineEvent)),
-  /** projects.view. The PM or executive home's parts; an id outside scope gives empty parts. */
+  /**
+   * projects.view. The PM or executive home's parts; an id outside scope gives empty parts. The
+   * PM's site diary parts are null when `projects.site_diary` isn't available.
+   */
   home: projects.input(projectsHomeInput).output(projectsHome),
   parcels: projectParcelsContract,
   phases: projectPhasesContract,
   milestones: projectMilestonesContract,
   progress: projectProgressContract,
   evidence: projectEvidenceContract,
+  diary: projectDiaryContract,
+  issues: projectIssuesContract,
 }

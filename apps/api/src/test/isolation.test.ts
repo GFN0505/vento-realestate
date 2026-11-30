@@ -6,6 +6,8 @@ import {
   approvalRequests,
   approvalRules,
   auditEvents,
+  diaryEntries,
+  diaryPhotos,
   encumbrances,
   entities,
   files,
@@ -17,6 +19,7 @@ import {
   parcels,
   passkeys,
   projectAreas,
+  projectIssues,
   projectMilestones,
   projectParcels,
   projectPhases,
@@ -35,6 +38,7 @@ import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { landWorld } from '@/modules/land/land.test-world'
+import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { uniqueSuffix, withRollback } from './db'
 import {
@@ -1153,3 +1157,106 @@ describe('isolation: a member limited to projects (decision 0030)', () => {
       expect(request?.status).toBe('pending')
     }))
 })
+
+describe('organization isolation: site diary (slice 2)', () => {
+  it('answers not found for their entries, photos and issues, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const theirProject = await createProject(tx, theirs, {
+        entityId: theirEntity.id,
+        status: 'in_construction',
+      })
+      const ids = await diaryFixture(tx, theirs, theirProject.id)
+      const before = await diaryRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of diaryCalls({ ...ids, user: mine.owner.id })) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their photo files can't go on my entry either.
+      const myProject = await createProject(tx, mine, {
+        entityId: myEntity.id,
+        status: 'in_construction',
+      })
+      const [photo] = await tx
+        .select({ fileId: diaryPhotos.fileId, thumbFileId: diaryPhotos.thumbFileId })
+        .from(diaryPhotos)
+        .where(eq(diaryPhotos.id, ids.photo))
+      await expect(
+        client.projects.diary.create({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          projectId: myProject.id,
+          areaId: null,
+          entryOn: lagosIsoDate(new Date()),
+          workDone: 'Blockwork',
+          workers: 3,
+          delay: null,
+          location: null,
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          photos: [
+            {
+              position: 0,
+              fileId: photo?.fileId ?? '',
+              thumbFileId: photo?.thumbFileId ?? '',
+              takenAt: null,
+              timeSource: null,
+              location: null,
+              locationSource: 'none',
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect(await diaryRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists, counts or names another organization's diary or issues", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const theirProject = await createProject(tx, theirs, {
+        entityId: theirEntity.id,
+        status: 'in_construction',
+      })
+      await diaryFixture(tx, theirs, theirProject.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.diary.list({ projectId: theirProject.id })).toMatchObject({
+        items: [],
+        total: 0,
+      })
+      expect(await client.projects.issues.list({ entityId: theirEntity.id })).toMatchObject({
+        total: 0,
+        counts: { open: 0 },
+      })
+      expect((await client.projects.diary.setup({})).projects).toEqual([])
+      const home = await client.projects.home({ view: 'pm', projectId: theirProject.id })
+      expect(home.pm?.issues?.open).toBe(0)
+      expect(home.pm?.onSite?.workersToday).toBe(0)
+    }))
+})
+
+/** Every site diary row of an organization, to prove an attempt wrote nothing. */
+async function diaryRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    entries: await tx
+      .select()
+      .from(diaryEntries)
+      .where(eq(diaryEntries.organizationId, organizationId)),
+    photos: await tx
+      .select()
+      .from(diaryPhotos)
+      .where(eq(diaryPhotos.organizationId, organizationId)),
+    issues: await tx
+      .select()
+      .from(projectIssues)
+      .where(eq(projectIssues.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}

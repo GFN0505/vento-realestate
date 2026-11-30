@@ -69,6 +69,26 @@ export const badRequestReason = z.enum([
    * `projectIds: null` to switch to companies (decision 0030).
    */
   'one_access_kind',
+  // Projects & site (slice 2): the site diary.
+  /** An entry date outside today and the 7 days before the phone saved it. */
+  'entry_date',
+  /**
+   * A queued entry that waited on the phone for over 30 days ("This entry waited on the phone
+   * for over 30 days. Add it again with today's date."): the outbox drops it and says so.
+   */
+  'waited_too_long',
+  /** A delay with reason *Other* and no note ("Say what caused the delay."). */
+  'delay_note',
+  /** More than 10 photos on one entry. */
+  'too_many_photos',
+  /** A photo position already taken on the entry, or an issue photo that isn't the entry's. */
+  'photo_position',
+  /**
+   * A site photo that still carries camera metadata (Exif, XMP, IPTC, a comment, a multi-picture
+   * index, or bytes after the image), or can't be read to its end: the phone re-encodes
+   * every photo before upload (decision 0032), so the outbox sends it without this photo.
+   */
+  'file_metadata',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -109,6 +129,8 @@ export const forbiddenReason = z.enum([
    * action excludes this person. The message says which.
    */
   'not_eligible',
+  /** Editing, archiving or hiding photos on someone else's diary entry, or after 24 hours. */
+  'not_author',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -236,6 +258,15 @@ export const conflictReason = z.enum([
   'not_done',
   /** Archiving a parcel an open project is built on. */
   'on_open_project',
+  // Projects & site (slice 2): the site diary.
+  /** The phone-made id belongs to an entry saved by someone else. */
+  'client_id_taken',
+  /** The entry was saved on this phone by someone else (`expectedUserId` isn't the caller). */
+  'other_person',
+  /** The author's 24 hours to edit have passed: a correction is a new entry. */
+  'edit_window',
+  /** The diary entry is archived: restore it first (also for its issue). */
+  'entry_archived',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -255,6 +286,8 @@ export const errorMap = {
       reason: badRequestReason,
       /** `outside_nigeria`: swapping easting and northing would put the beacons in Nigeria. */
       swapSuggested: z.boolean().optional(),
+      /** `file_unavailable` on a diary save: the uploads to send again (the outbox re-uploads them). */
+      fileIds: z.array(id).optional(),
     }),
   },
   UNAUTHORIZED: {
@@ -328,7 +361,7 @@ export const errorMap = {
     message: 'Too many attempts. Wait a minute and try again.',
     data: z.object({
       retryAfterSeconds: z.number().int().min(1),
-      /** `uploads_in_progress`: 20 unfinished uploads already; finish or cancel one first. */
+      /** `uploads_in_progress`: 30 unfinished uploads already; finish or cancel one first. */
       reason: z.enum(['uploads_in_progress']).optional(),
     }),
   },

@@ -110,7 +110,8 @@
   - `version`, `archived_at` and archived-by.
 - **Dates (question 6):**
   - `entry_on` must be between 7 days before and the **Lagos day of `saved_on_device_at`**. An entry that waited 9 days in the outbox is still accepted for the day it was written.
-  - `saved_on_device_at` comes from the phone's clock. If it is later than `received_at` + 10 minutes, it is clamped to `received_at` and `device_clock_adjusted` is set.
+  - `saved_on_device_at` comes from the phone's clock. If it is later than `received_at` + 10 minutes, it is clamped to `received_at` and `device_clock_adjusted` is set. A save with `queued: false` more than 10 minutes behind is treated the same way (only the outbox can deliver an old entry).
+  - A queued entry may wait on the phone at most **30 days** (`received_at − saved_on_device_at`); older is refused, BAD_REQUEST `waited_too_long`: "This entry waited on the phone for over 30 days. Add it again with today's date." A wait over 24 hours is written into the audit event (`waitedHours`). Both limits are in the shared catalog (`DEVICE_CLOCK_SKEW_MINUTES`, `DIARY_MAX_WAIT_DAYS`), checked by zod, the service and two database checks.
   - The feed shows "Logged on 2 Dec for 30 Nov" when `entry_on` differs from the save day, and "Saved offline · synced 18:02" when `queued` is set.
 - **Delay:** reason `weather | materials | labour | power | funding | approvals | other`.
   - Time lost is stored in minutes: 30–1,440, in steps of 30. The chips are 1 h = 60, 2 h = 120, half day = 240 and full day = 480 (question 8), or hours typed in halves.
@@ -121,7 +122,7 @@
 ```
 active ──(author, ≤24 h after received_at: Edit)──▶ active (version+1, audited before/after)
 active ──Archive (author ≤24 h with create; anyone with projects.delete, any time)──▶ archived
-archived ──Restore / Undo (projects.delete, or the author ≤24 h)──▶ active
+archived ──Restore / Undo (projects.delete, or the author ≤24 h if they archived it themselves)──▶ active
 after 24 h: content is read-only (trigger + service); archive still possible with delete
 ```
 
@@ -137,7 +138,7 @@ after 24 h: content is read-only (trigger + service); archive still possible wit
   - The file is kept (decision 0025's bucket lock).
 
 ```
-visible ──Hide with a reason (author ≤24 h, or projects.delete)──▶ hidden ──Restore / Undo──▶ visible
+visible ──Hide with a reason (author ≤24 h, or projects.delete)──▶ hidden ──Restore / Undo (projects.delete, or the author ≤24 h if they hid it themselves)──▶ visible
 ```
 
 ### Issue (`project_issues`)
@@ -182,7 +183,8 @@ uploaded ──create says file_unavailable (24-h sweep)──▶ pending
 - A photo's file belongs to one record: `unique (file_id)` and `unique (thumb_file_id)`.
 - One issue per entry: `unique (entry_id)`. Its photo is on the same entry (composite FK).
 - Delay fields are all set or all null, and *Other* needs a note. Location fields are all set or all null. Resolved fields are all set exactly when the issue is resolved.
-- `entry_on` is within 7 days before the save day, and `saved_on_device_at <= received_at`.
+- `entry_on` is within 7 days before the save day, and `saved_on_device_at <= received_at`, at most 30 days before it, and at most 10 minutes before it unless `queued`.
+- Locations are stored to 4 decimal places (`numeric(6,4)` / `numeric(7,4)`, decision 0032).
 - Content is immutable 24 h after `received_at`. Nothing is ever deleted.
 - A limit row points at a non-archived project at insert (trigger), in the same organization (composite FK).
 
@@ -882,7 +884,7 @@ Everything follows `?entity=` and `?project=`, intersected with the viewer's sco
 
 1. **Raw limit reads missed.** A new or overlooked query that reads `member_entity_limits` would treat Halima as "all companies". The grep guard test and the scope walk with Halima on every Projects procedure cover it. The security audit of PR 1 should re-run the review checklist's isolation greps.
 2. **Approvals by project-limited members (slice 4).** Eligibility uses derived companies, so Halima could be eligible for a PO in another project of Victoria Gardens Dev. Ltd if her role had Approve. Projects' PO plug-in must add `coversProjectSql` to its step targets in slice 4. Noted in the slice 4 at-a-glance.
-3. **The phone's clock** defines the 7-day window. A member could backdate the device. The feed shows both times ("Saved on phone 12 Nov · reached Vento 30 Nov"), and the audit has `received_at`. Accepted.
+3. **The phone's clock** defines the 7-day window. A member could backdate the device. Bounded after the security review (30 Nov): an unqueued save is taken at the server's time when its clock is more than 10 minutes off; a queued entry may be at most 30 days old (refused beyond, in zod, the service and the database); a wait over 24 hours is in the audit event. Within those bounds a member can still date an entry up to 37 days back by setting the clock back and marking it queued. The feed shows both times ("Saved on phone 12 Nov · reached Vento 30 Nov"), and the audit has `received_at` and the wait. Accepted.
 4. **iOS storage eviction** after 7 days without use, and Safari's support for Web Locks, `createImageBitmap` orientation and OffscreenCanvas. There are fallbacks (main thread; idempotency instead of locks). The iOS line goes in the queue sheet. Android Chrome is the target and the e2e browser.
 5. **Android and iOS remove location from photos** shared to the browser, so `device` will be the usual source. The UI and label say "Location from the phone at {time}".
 6. **Offline boot shows the last signed-in person** on a shared phone with no signal. It is limited to the entry form and cleared on sign-out. The device lock is the boundary.
@@ -896,6 +898,8 @@ Everything follows `?entity=` and `?project=`, intersected with the viewer's sco
 10. **Bundle headroom:** +1.0 KB is estimated against 5.7 KB of headroom. PR 3 and PR 4 report the numbers. The route tree grows with every route.
 11. **Retention of site photos** isn't set. Legal must decide before `projects.site_diary` leaves `internal` (decision 0032). The DPIA update is also owed.
 12. **Moving a project to another company** silently changes a project-limited member's derived companies (0030's consequence). Team's access column always names projects, so it stays understandable.
+13. **Undoing someone else's hide or archive** needs `projects.delete` (security review, 30 Nov): the author can't restore a photo a manager hid, even within 24 hours. The detail's `can.restore` follows it; there's no per-photo flag, so the web learns of a refused photo restore from the FORBIDDEN answer, which names who can do it.
+14. **Audit log and project limits:** `requireAllEntities` refuses a member with project limits as well as company limits, so a project-limited member with Settings edit can't read the organization-wide trail.
 
 ---
 

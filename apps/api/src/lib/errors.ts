@@ -19,7 +19,7 @@ export function notFound(
 export function badRequest(
   reason: BadRequestReason,
   message: string,
-  extra?: { swapSuggested?: boolean },
+  extra?: { swapSuggested?: boolean; fileIds?: string[] },
 ) {
   return new ORPCError('BAD_REQUEST', { message, data: { reason, ...extra } })
 }
@@ -79,7 +79,8 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 
 /**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
- * 0026 boundaries and coordinate systems, 0028 projects), named in CONSTRAINT.
+ * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
+ * diary), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -124,6 +125,12 @@ export type GuardName =
   | 'project_limits_project_active'
   | 'project_limits_fixed'
   | 'project_limits_no_truncate'
+  | 'diary_never_deleted'
+  | 'diary_entries_immutable'
+  | 'diary_entries_content_window'
+  | 'diary_photos_fixed'
+  | 'diary_photos_purpose'
+  | 'project_issues_fixed'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

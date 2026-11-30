@@ -23,6 +23,7 @@ import {
   PROJECT_TYPES,
   SITE_WIDE_AREA,
 } from './catalog'
+import { DIARY_DELAY_REASONS, ISSUE_TYPES } from './diary-catalog'
 import { lagosTodayIso } from './progress'
 
 export const projectType = z.enum(PROJECT_TYPES)
@@ -602,6 +603,47 @@ export const projectQueueItem = z.discriminatedUnion('kind', [
 ])
 export type ProjectQueueItem = z.infer<typeof projectQueueItem>
 
+/**
+ * Slice 2's PM queue items (plan §8). Their own list beside `queue`, so slice 1's renderers stay
+ * exhaustive; the web merges both with `byDueThenImpact`.
+ */
+export const siteQueueItem = z.discriminatedUnion('kind', [
+  /** Slice 2: an open project in construction with no entry yesterday (never for a Sunday). */
+  z.object({
+    kind: z.literal('diary_missing'),
+    ...queueBase,
+    /** Yesterday. */
+    due: isoDate,
+  }),
+  /** Slice 2: rose for safety, amber otherwise; due on the day it was raised. */
+  z.object({
+    kind: z.literal('issue_open'),
+    ...queueBase,
+    issueId: id,
+    issueType: z.enum(ISSUE_TYPES),
+    /** The first 80 characters: "Safety issue open 3 days · scaffold, Block B". */
+    description: z.string(),
+    areaName: z.string().nullable(),
+    days: z.number().int().min(0),
+  }),
+])
+export type SiteQueueItem = z.infer<typeof siteQueueItem>
+
+const TONE_ORDER = { rose: 0, amber: 1, slate: 2 } as const
+
+/**
+ * Queue order (plan §8): by due date, then impact (rose → amber → slate). An item with no date
+ * (a block on a hidden parcel) goes first, as a sales block already in force.
+ */
+export function byDueThenImpact(
+  a: { due: string | null; tone: keyof typeof TONE_ORDER },
+  b: { due: string | null; tone: keyof typeof TONE_ORDER },
+): number {
+  const byDue =
+    a.due === b.due ? 0 : a.due === null ? -1 : b.due === null ? 1 : a.due.localeCompare(b.due)
+  return byDue || TONE_ORDER[a.tone] - TONE_ORDER[b.tone]
+}
+
 export const projectsHome = z.object({
   /** Any non-archived project in view; without one the tile offers New project. */
   hasProjects: z.boolean(),
@@ -624,6 +666,51 @@ export const projectsHome = z.object({
           .nullable(),
       }),
       queue: z.object({ items: z.array(projectQueueItem), total: z.number().int().min(0) }),
+      /** Slice 2's diary and issue items; null when the site diary isn't available. */
+      siteQueue: z
+        .object({ items: z.array(siteQueueItem), total: z.number().int().min(0) })
+        .nullable(),
+      /** Slice 2's *On site today* tile; null when the site diary isn't available. */
+      onSite: z
+        .object({
+          /** Per project, each area's latest count today (workersToday), summed. */
+          workersToday: z.number().int().min(0),
+          perProject: z.array(
+            z.object({ projectId: id, name: z.string(), workers: z.number().int().min(0) }),
+          ),
+          yesterdayWorkers: z.number().int().min(0),
+          /** Entries with a delay since Monday (Lagos). */
+          delaysThisWeek: z.number().int().min(0),
+          entriesToday: z.number().int().min(0),
+        })
+        .nullable(),
+      /** Slice 2's *Open issues* tile; null when the site diary isn't available. */
+      issues: z
+        .object({
+          open: z.number().int().min(0),
+          byType: z.object({
+            safety: z.number().int().min(0),
+            quality: z.number().int().min(0),
+            other: z.number().int().min(0),
+          }),
+        })
+        .nullable(),
+      /** Slice 2's *Today on site* panel, newest first, at most 8; null without the feature. */
+      todayOnSite: z
+        .array(
+          z.object({
+            entryId: id,
+            project: z.object({ id, name: z.string() }),
+            area: z.object({ id, name: z.string() }).nullable(),
+            authorName: z.string(),
+            receivedAt: z.iso.datetime(),
+            workers: z.number().int().min(0),
+            delay: z
+              .object({ reason: z.enum(DIARY_DELAY_REASONS), minutesLost: z.number().int() })
+              .nullable(),
+          }),
+        )
+        .nullable(),
       /** Not done, forecast within 30 days, late first; at most 8. */
       upcoming: z.array(
         z.object({
