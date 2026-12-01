@@ -12,6 +12,8 @@ import {
   encumbrances,
   entities,
   files,
+  importJobRows,
+  importJobs,
   invitations,
   materialRates,
   materials,
@@ -1334,6 +1336,14 @@ async function costsRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .from(materialRates)
       .where(eq(materialRates.organizationId, organizationId)),
     items: await tx.select().from(boqItems).where(eq(boqItems.organizationId, organizationId)),
+    imports: await tx
+      .select()
+      .from(importJobs)
+      .where(eq(importJobs.organizationId, organizationId)),
+    importRows: await tx
+      .select()
+      .from(importJobRows)
+      .where(eq(importJobRows.organizationId, organizationId)),
     phases: await tx
       .select()
       .from(projectPhases)

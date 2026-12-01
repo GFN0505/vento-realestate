@@ -2,6 +2,7 @@ import { DEFAULT_PHASE_WEIGHTS, Decimal, projectCompletion, toMoneyString } from
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
+import { listBoqImports } from '@/modules/projects/boq-import.service'
 import { boqSummary } from '@/modules/projects/boq-read'
 import { listMaterials, materialDetail } from '@/modules/projects/materials.service'
 import { listProjects } from '@/modules/projects/projects.service'
@@ -55,7 +56,7 @@ async function world(tx: DbOrTx) {
     projectIds: [vg],
   })
   const id = (name: string) => seeded.find((p) => p.name === name)?.id ?? ''
-  const input = { organizationId: org.id, kunle: kunle.user, storage, now: NIGHT }
+  const input = { organizationId: org.id, kunle: kunle.user, owner: org.owner, storage, now: NIGHT }
   return { org, kunle, halima, storage, input, id }
 }
 
@@ -63,7 +64,8 @@ describe('seedCosts', { timeout: 30_000 }, () => {
   it('seeds the library and two BoQs to the kobo, keeping seeded progress', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
-      expect(await seedCosts(tx, w.input)).toEqual({ materials: 7, rates: 43, items: 80 })
+      // Parkview's 40 and Abuja Heights' 40 by hand; Victoria Gardens' 612 imported, plus one revision.
+      expect(await seedCosts(tx, w.input)).toEqual({ materials: 7, rates: 43, items: 693 })
       const ctx = await contextFor(tx, w.kunle.user, w.org, w.storage)
       const parkview = await boqSummary(tx, ctx, w.id('Parkview Residences'))
       const abuja = await boqSummary(tx, ctx, w.id('Abuja Heights'))
@@ -96,7 +98,7 @@ describe('seedCosts', { timeout: 30_000 }, () => {
         'Abuja Heights': ['0.00', '420000000.00'],
         'Lekki Pearl': ['12.50', '0.00'],
         'Parkview Residences': ['81.00', '1600000000.00'],
-        'Victoria Gardens Phase 2': ['46.00', '0.00'],
+        'Victoria Gardens Phase 2': ['46.00', '3100000000.00'],
       })
     }))
 
@@ -118,7 +120,43 @@ describe('seedCosts', { timeout: 30_000 }, () => {
       expect(parkview.atTodayRates).toBe('63700000.00')
     }))
 
-  it('weights the MD’s Project completion by budget: 46.70%, read as 47%', () =>
+  it('imports Victoria Gardens Phase 2’s 612 items, keeps ₦3,050,000,000, and revises to ₦3.1bn', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await seedCosts(tx, w.input)
+      const vg = w.id('Victoria Gardens Phase 2')
+      const kunle = await contextFor(tx, w.kunle.user, w.org, w.storage)
+      const summary = await boqSummary(tx, kunle, vg)
+      expect(summary).toMatchObject({
+        total: '3100000000.00',
+        originalTotal: '3050000000.00',
+        itemCount: 613,
+      })
+      // The default proportions again (₦3.1bn split 5/15/30/10/15/15/7/3), so 46% holds.
+      expect(Object.fromEntries(summary.phases.map((p) => [p.phase, p.budget]))).toEqual({
+        site_prep: '155000000.00',
+        substructure: '465000000.00',
+        superstructure: '930000000.00',
+        roofing: '310000000.00',
+        mep: '465000000.00',
+        finishing: '465000000.00',
+        external_works: '217000000.00',
+        handover: '93000000.00',
+      })
+      const history = await listBoqImports(kunle, { projectId: vg, page: 1, pageSize: 10 })
+      // Imported 60 days ago: Undo has expired.
+      expect(history.items).toEqual([
+        expect.objectContaining({
+          fileName: 'VG2-BoQ-rev3.xlsx',
+          status: 'imported',
+          itemCount: 612,
+          canUndo: false,
+          editedSince: 0,
+        }),
+      ])
+    }))
+
+  it('weights the MD’s Project completion by budget: 43.00%, read as 43%', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
       await seedCosts(tx, w.input)
@@ -126,7 +164,7 @@ describe('seedCosts', { timeout: 30_000 }, () => {
         view: 'executive',
       })
       const expected = projectCompletion([
-        { percent: '46.00', budget: '0.00' },
+        { percent: '46.00', budget: '3100000000.00' },
         { percent: '81.00', budget: '1600000000.00' },
         { percent: '12.50', budget: '0.00' },
         { percent: '0.00', budget: '420000000.00' },
@@ -136,14 +174,17 @@ describe('seedCosts', { timeout: 30_000 }, () => {
         active: 4,
         weightedBy: 'budget',
       })
-      expect(home.executive?.completion.percent).toBe('46.70')
-      expect(home.executive?.budget?.items.map((i) => [i.name, i.originalTotal])).toEqual([
-        ['Parkview Residences', '1600000000.00'],
-        ['Abuja Heights', null],
-      ])
+      expect(home.executive?.completion.percent).toBe('43.00')
+      expect(home.executive?.budget?.items.map((i) => [i.name, i.budget, i.originalTotal])).toEqual(
+        [
+          ['Victoria Gardens Phase 2', '3100000000.00', '3050000000.00'],
+          ['Parkview Residences', '1600000000.00', '1600000000.00'],
+          ['Abuja Heights', '420000000.00', null],
+        ],
+      )
     }))
 
-  it('ends cement at ₦9,800 with one withdrawn rate, and shows Halima no other project’s effect', () =>
+  it('ends cement at ₦9,800 with one withdrawn rate, and shows Halima only her project’s effect', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
       await seedCosts(tx, w.input)
@@ -158,7 +199,11 @@ describe('seedCosts', { timeout: 30_000 }, () => {
         boqRate: '8600.00',
         vsBoqPercent: '14.0',
       })
-      expect(all.effect.map((e) => e.projectName)).toEqual(['Abuja Heights', 'Parkview Residences'])
+      expect(all.effect.map((e) => e.projectName)).toEqual([
+        'Abuja Heights',
+        'Parkview Residences',
+        'Victoria Gardens Phase 2',
+      ])
       const withdrawn = await tx
         .select({ reason: materialRates.withdrawnReason })
         .from(materialRates)
@@ -168,7 +213,8 @@ describe('seedCosts', { timeout: 30_000 }, () => {
       ])
       const halima = await contextFor(tx, w.halima.user, w.org, w.storage)
       const hers = await materialDetail(tx, halima, cement?.id ?? '', '2026-12-01')
-      expect(hers).toMatchObject({ latest: { rate: '9800.00' }, boqRate: null, effect: [] })
+      expect(hers).toMatchObject({ latest: { rate: '9800.00' }, boqRate: '8600.00' })
+      expect(hers.effect.map((e) => e.projectName)).toEqual(['Victoria Gardens Phase 2'])
       const page = await listMaterials(halima, { page: 1, pageSize: 25, archived: false })
       expect(page.total).toBe(7)
     }))

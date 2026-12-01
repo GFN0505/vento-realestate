@@ -1,6 +1,7 @@
 import { type AddBoqItemInput, addBoqItemInput, lagosTodayIso } from '@vento/shared'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { importJobRows, importJobs } from '@/db/schema'
 import {
   contextFor,
   createBoqItem,
@@ -113,8 +114,57 @@ export function costsCalls(ids: {
   material: string
   rate: string
   item: string
+  /** An imported BoQ import on the project (PR 2); its import calls are left out without it. */
+  job?: string
 }): [string, (c: ProjectsClient) => Promise<unknown>][] {
+  const job = ids.job ?? ''
+  const imports: [string, (c: ProjectsClient) => Promise<unknown>][] = !ids.job
+    ? []
+    : [
+        [
+          'boqImport.start',
+          (c) =>
+            c.projects.boqImport.start({
+              projectId: ids.project,
+              fileName: 'Taken.xlsx',
+              fileBytes: 1,
+              fileSha256: 'e'.repeat(64),
+              headerRow: 1,
+              mapping: { description: 'A', amount: 'B' },
+              rowCount: 1,
+            }),
+        ],
+        [
+          'boqImport.addRows',
+          (c) =>
+            c.projects.boqImport.addRows({
+              jobId: job,
+              rows: [{ rowNumber: 2, cells: { description: 'Taken' } }],
+            }),
+        ],
+        ['boqImport.check', (c) => c.projects.boqImport.check({ jobId: job })],
+        ['boqImport.rows', (c) => c.projects.boqImport.rows({ jobId: job })],
+        [
+          'boqImport.fixRow',
+          (c) =>
+            c.projects.boqImport.fixRow({
+              jobId: job,
+              rowNumber: 2,
+              expectedVersion: 1,
+              set: { skip: true },
+            }),
+        ],
+        [
+          'boqImport.fixSection',
+          (c) => c.projects.boqImport.fixSection({ jobId: job, section: 'Taken', phase: 'mep' }),
+        ],
+        ['boqImport.commit', (c) => c.projects.boqImport.commit({ jobId: job })],
+        ['boqImport.discard', (c) => c.projects.boqImport.discard({ jobId: job })],
+        ['boqImport.list', (c) => c.projects.boqImport.list({ projectId: ids.project })],
+        ['boqImport.undo', (c) => c.projects.boqImport.undo({ jobId: job })],
+      ]
   return [
+    ...imports,
     ['materials.get', (c) => c.projects.materials.get({ id: ids.material })],
     [
       'materials.update',
@@ -166,11 +216,44 @@ export async function costsFixture(
   const material = await createMaterial(tx, org, { name: `Cement for ${name}` })
   const rate = await createRate(tx, org, material)
   const item = await createBoqItem(tx, org, project, { materialId: material.id })
+  // An imported job with one staged-then-kept row: every import call has a real target.
+  const [job] = await tx
+    .insert(importJobs)
+    .values({
+      organizationId: org.id,
+      kind: 'boq',
+      projectId: project.id,
+      fileName: 'Their BoQ.xlsx',
+      fileBytes: 1,
+      fileSha256: 'd'.repeat(64),
+      headerRow: 1,
+      mapping: { description: 'A', amount: 'B' },
+      rowCount: 1,
+      createdByUserId: org.owner.id,
+    })
+    .returning({ id: importJobs.id })
+  if (!job) throw new Error('job insert failed')
+  await tx
+    .insert(importJobRows)
+    .values({ organizationId: org.id, jobId: job.id, rowNumber: 2, cells: { description: 'x' } })
+  const importedAt = new Date()
+  await tx
+    .update(importJobs)
+    .set({
+      status: 'imported',
+      importedAt,
+      importedByUserId: org.owner.id,
+      // Exactly 168 hours on (the import_jobs_undo_until check).
+      undoUntil: new Date(importedAt.getTime() + 7 * 86_400_000),
+      summary: { items: 0 },
+    })
+    .where(eq(importJobs.id, job.id))
   return {
     project: project.id,
     phase: project.phaseOf('superstructure').id,
     material: material.id,
     rate: rate.id,
     item: item.id,
+    job: job.id,
   }
 }

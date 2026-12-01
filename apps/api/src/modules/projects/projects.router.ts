@@ -1,8 +1,20 @@
-import { requireAllEntities, requirePermission } from '@/access/middleware'
+import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { assertLinkAllowed } from '@/modules/land/document-link.service'
 import { member } from '@/orpc'
 import { addBoqItem, listBoq, removeBoqItem, updateBoqItem } from './boq.service'
+import {
+  addBoqImportRows,
+  boqImportRows,
+  checkBoqImport,
+  commitBoqImport,
+  discardBoqImport,
+  fixBoqImportRow,
+  fixBoqImportSection,
+  listBoqImports,
+  startBoqImport,
+  undoBoqImport,
+} from './boq-import.service'
 import { getBudget, keepOriginalBudget } from './budget.service'
 import { diaryPhotoLink, diarySetup, getDiaryEntry, listDiary } from './diary.service'
 import {
@@ -276,5 +288,44 @@ export const projectsRouter = {
       .use(editCosts)
       .use(keepOriginal)
       .handler(({ context, input }) => keepOriginalBudget(serviceContext(context), input)),
+  },
+  // Import BoQ (PR 2): `platform.import` is checked in the service (NOT_FOUND without it). The
+  // heavy calls are limited per person a minute (security H1): a 5,000-row file is 10 batches
+  // and one check; fixes are cell edits in the preview.
+  boqImport: {
+    start: member.projects.boqImport.start
+      .use(addCosts)
+      .handler(({ context, input }) => startBoqImport(serviceContext(context), input)),
+    addRows: member.projects.boqImport.addRows
+      .use(addCosts)
+      .use(userRateLimit('boqImport.addRows', 60))
+      .handler(({ context, input }) => addBoqImportRows(serviceContext(context), input)),
+    check: member.projects.boqImport.check
+      .use(addCosts)
+      .use(userRateLimit('boqImport.check', 30))
+      .handler(({ context, input }) => checkBoqImport(serviceContext(context), input)),
+    rows: member.projects.boqImport.rows
+      .use(addCosts)
+      .handler(({ context, input }) => boqImportRows(serviceContext(context), input)),
+    fixRow: member.projects.boqImport.fixRow
+      .use(addCosts)
+      .use(userRateLimit('boqImport.fixRow', 240))
+      .handler(({ context, input }) => fixBoqImportRow(serviceContext(context), input)),
+    fixSection: member.projects.boqImport.fixSection
+      .use(addCosts)
+      .use(userRateLimit('boqImport.fixSection', 60))
+      .handler(({ context, input }) => fixBoqImportSection(serviceContext(context), input)),
+    commit: member.projects.boqImport.commit
+      .use(addCosts)
+      .handler(({ context, input }) => commitBoqImport(serviceContext(context), input)),
+    discard: member.projects.boqImport.discard
+      .use(addCosts)
+      .handler(({ context, input }) => discardBoqImport(serviceContext(context), input)),
+    list: member.projects.boqImport.list
+      .use(seeCosts)
+      .handler(({ context, input }) => listBoqImports(serviceContext(context), input)),
+    undo: member.projects.boqImport.undo
+      .use(editCosts)
+      .handler(({ context, input }) => undoBoqImport(serviceContext(context), input)),
   },
 }

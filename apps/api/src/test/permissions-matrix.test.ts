@@ -21,6 +21,7 @@ import {
   createDiaryEntry,
   createEncumbrance,
   createEntity,
+  createImportJob,
   createInvitation,
   createIssue,
   createMaterial,
@@ -1117,7 +1118,102 @@ async function costsMatrix(
     await createRate(tx, org, cement),
     await createRate(tx, org, cement, { withdrawnReason: 'Typed wrong' }),
   ]
+  // Import BoQ (PR 2): a staged job of the actor's own per changing call, an imported one to undo.
+  const own = (rows?: Record<string, string>[], rowCount?: number) =>
+    createImportJob(tx, org, viewed, { by: actor, rows, rowCount })
+  // Four staged jobs, not seven: a person may keep 3 waiting (security H1), and Start runs last,
+  // after Import and Cancel have moved two on. Check, rows and both fixes share one.
+  const [adding, previewing, committing, discarding] = [
+    await own(undefined, 3),
+    await own(),
+    await own(),
+    await own(),
+  ]
+  const [checking, reading, fixing, sectioning] = [previewing, previewing, previewing, previewing]
+  const undoing = await createImportJob(tx, org, viewed, { status: 'imported' })
+  const importCases: LandCase[] = [
+    {
+      name: 'projects.boqImport.list',
+      action: 'view',
+      call: (x) => x.projects.boqImport.list({ projectId: viewed.id }),
+    },
+    {
+      name: 'projects.boqImport.addRows',
+      action: 'create',
+      call: (x) =>
+        x.projects.boqImport.addRows({
+          jobId: adding.id,
+          rows: [
+            {
+              rowNumber: 9,
+              cells: { description: 'Blinding', unit: 'm²', quantity: '1', rate: '1' },
+            },
+          ],
+        }),
+    },
+    {
+      name: 'projects.boqImport.check',
+      action: 'create',
+      call: (x) => x.projects.boqImport.check({ jobId: checking.id }),
+    },
+    {
+      name: 'projects.boqImport.rows',
+      action: 'create',
+      call: (x) => x.projects.boqImport.rows({ jobId: reading.id }),
+    },
+    {
+      name: 'projects.boqImport.fixRow',
+      action: 'create',
+      call: (x) =>
+        x.projects.boqImport.fixRow({
+          jobId: fixing.id,
+          rowNumber: 8,
+          expectedVersion: 1,
+          set: { phase: 'substructure' },
+        }),
+    },
+    {
+      name: 'projects.boqImport.fixSection',
+      action: 'create',
+      call: (x) =>
+        x.projects.boqImport.fixSection({
+          jobId: sectioning.id,
+          section: 'Bill No. 2: Substructure',
+          phase: 'substructure',
+        }),
+    },
+    {
+      name: 'projects.boqImport.commit',
+      action: 'create',
+      call: (x) => x.projects.boqImport.commit({ jobId: committing.id }),
+    },
+    {
+      name: 'projects.boqImport.discard',
+      action: 'create',
+      call: (x) => x.projects.boqImport.discard({ jobId: discarding.id }),
+    },
+    {
+      name: 'projects.boqImport.undo',
+      action: 'edit',
+      call: (x) => x.projects.boqImport.undo({ jobId: undoing.id }),
+    },
+    {
+      name: 'projects.boqImport.start',
+      action: 'create',
+      call: (x) =>
+        x.projects.boqImport.start({
+          projectId: baselined.id,
+          fileName: 'VG2.xlsx',
+          fileBytes: 1,
+          fileSha256: 'a'.repeat(64),
+          headerRow: 1,
+          mapping: { description: 'A', amount: 'B' },
+          rowCount: 1,
+        }),
+    },
+  ]
   const cases: LandCase[] = [
+    ...importCases,
     { name: 'projects.materials.list', action: 'view', call: (x) => x.projects.materials.list({}) },
     {
       name: 'projects.materials.get',
@@ -1260,12 +1356,18 @@ describe('permissions matrix: BoQ, material rates and budget', () => {
   it('lets Funmi (Parkview only) and Halima (her project only) work on their BoQs and add to the library, but not change it', () =>
     withRollback(async (tx) => {
       const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
-      const funmiOwn = await costsMatrix(tx, org, actor, parkview.id, 'Funmi own')
-      const funmiOther = await costsMatrix(tx, org, actor, victoria.id, 'Funmi other')
       const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
-      const hers = await costsMatrix(tx, org, halima.user, victoria.id, 'Hers')
-      await limitTo(tx, org, halima.member.id, hers.projectIds)
-      const notHers = await costsMatrix(tx, org, halima.user, victoria.id, 'Not hers')
+      // Each matrix built and run in turn: a person may keep only 3 imports waiting.
+      const matrices = [
+        async () => costsMatrix(tx, org, actor, parkview.id, 'Funmi own'),
+        async () => costsMatrix(tx, org, actor, victoria.id, 'Funmi other'),
+        async () => {
+          const hers = await costsMatrix(tx, org, halima.user, victoria.id, 'Hers')
+          await limitTo(tx, org, halima.member.id, hers.projectIds)
+          return hers
+        },
+        async () => costsMatrix(tx, org, halima.user, victoria.id, 'Not hers'),
+      ]
       // Funmi is an admin (Settings edit); Halima a project manager (no Settings).
       const expected = (name: string, own: boolean, admin: boolean) => {
         if (LIBRARY_WHOLE.has(name)) return 'all_entities_required'
@@ -1281,12 +1383,14 @@ describe('permissions matrix: BoQ, material rates and budget', () => {
           throw e
         }
       }
-      for (const [{ client, cases }, own, admin] of [
-        [funmiOwn, true, true],
-        [funmiOther, false, true],
-        [hers, true, false],
-        [notHers, false, false],
+      for (const [build, own, admin] of [
+        [matrices[0], true, true],
+        [matrices[1], false, true],
+        [matrices[2], true, false],
+        [matrices[3], false, false],
       ] as const) {
+        if (!build) continue
+        const { client, cases } = await build()
         for (const c of cases) {
           expect({ procedure: c.name, result: await result(() => c.call(client)) }).toEqual({
             procedure: c.name,

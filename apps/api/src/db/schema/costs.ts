@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { projectAreas, projectPhases, projects } from './projects'
 
@@ -142,6 +143,8 @@ export const boqItems = pgTable(
     phaseId: uuid().notNull(),
     areaId: uuid(),
     materialId: uuid(),
+    /** The import that added it (PR 2): Undo removes exactly these. */
+    importJobId: uuid(),
     itemRef: text(),
     section: text(),
     description: text().notNull(),
@@ -186,6 +189,15 @@ export const boqItems = pgTable(
       columns: [t.organizationId, t.materialId],
       foreignColumns: [materials.organizationId, materials.id],
     }),
+    foreignKey({
+      name: 'boq_items_import_job_fk',
+      columns: [t.organizationId, t.projectId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.projectId, importJobs.id],
+    }),
+    // Undo of an import.
+    index('boq_items_org_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
     // The BoQ tab: phase order, then position (also serves the project and phase keys).
     index('boq_items_phase_order_idx').on(t.organizationId, t.projectId, t.phaseId, t.sortOrder),
     // The rates page and a material's effect on projects.

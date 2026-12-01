@@ -129,6 +129,25 @@ export const projectsWhat = {
     const item = text(e, 'description')
     return onProject(item ? `${verb} BoQ item ${item}` : `${verb} a BoQ item`, e)
   },
+  boqImported: (e: Event): string => {
+    const file = text(e, 'fileName')
+    const n = e.metadata?.items
+    const items =
+      typeof n === 'number' ? ` · ${n === 1 ? '1 item' : `${n.toLocaleString('en-NG')} items`}` : ''
+    return onProject(`${file ? `Imported the BoQ from ${file}` : 'Imported a BoQ'}${items}`, e)
+  },
+  boqImportUndone: (e: Event): string => {
+    const file = text(e, 'fileName')
+    const n = e.metadata?.items
+    const items =
+      typeof n === 'number'
+        ? ` · ${n === 1 ? '1 item' : `${n.toLocaleString('en-NG')} items`} removed`
+        : ''
+    return onProject(
+      `${file ? `Undid the BoQ import of ${file}` : 'Undid a BoQ import'}${items}`,
+      e,
+    )
+  },
   budgetBaselined: (e: Event): string => {
     const total = text(e, 'originalTotal')
     const amount = total ? ` · ${naira(total)}` : ''

@@ -139,6 +139,10 @@ export type GuardName =
   | 'boq_items_same_unit'
   | 'boq_items_fixed'
   | 'projects_budget_baseline_fixed'
+  | 'import_jobs_flow'
+  | 'import_jobs_never_deleted'
+  | 'import_job_rows_staged_only'
+  | 'boq_items_import_staged'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

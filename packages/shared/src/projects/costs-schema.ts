@@ -297,6 +297,8 @@ export const boqItemRow = z.object({
     })
     .nullable(),
   area: z.object({ id, name: z.string() }).nullable(),
+  /** The import that added it; null for items added by hand. */
+  importJobId: id.nullable(),
   version: z.number().int().min(1),
 })
 export type BoqItemRow = z.infer<typeof boqItemRow>

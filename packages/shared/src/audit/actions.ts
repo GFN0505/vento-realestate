@@ -160,6 +160,10 @@ export const AUDIT_ACTIONS = [
   'projects.boq.item_changed',
   /** `metadata.trigger`: construction_started or kept_by_person; `originalTotal`. */
   'projects.budget.baselined',
+  /** `metadata.jobId`, `fileName`, `items`, `materialsCreated`, `total`. */
+  'projects.boq.imported',
+  /** `metadata.jobId`, `fileName`, `items` (removed), `editedSince`. */
+  'projects.boq.import_undone',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

@@ -741,6 +741,8 @@ The owner works one session at a time, so the order is PR 1 → PR 2 → PR 3 �
 - an import job runner for files over 5,000 rows;
 - inline cell editing in the BoQ table;
 - ~~material edits limited to members without project limits~~ (done in PR 1, owner decision B);
+- **Reports slice:** any BoQ, import or materials export (CSV or Excel) must pass every cell through the audit log's CSV neutraliser (`csv.ts`): descriptions, bill headings and material names come from customers' spreadsheets and could carry formulas (`=`, `+`, `-`, `@`);
+- the import's preview UI (PR 4) offers **Mark as item** / **Mark as subtotal** (`fixes.kind`), and shows the "Read as a subtotal of the rows above" note;
 - `SET search_path` on the guard functions of migrations before 0035 (0035's own functions pin it);
 - `INCLUDE (amount)` on `boq_items_phase_order_idx` if the per-phase budget check ever shows up (it runs once per phase per transaction since PR 1's fix: 10,000 items into one phase commit in about 40 ms).
 

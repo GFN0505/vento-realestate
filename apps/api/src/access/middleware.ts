@@ -211,6 +211,23 @@ export function requireOwner(message: string) {
 }
 
 /** For public token procedures: a per-IP budget per procedure. */
+/**
+ * Per signed-in person: `max` calls a minute to `name`, then TOO_MANY_REQUESTS with when to
+ * retry. For heavy member procedures (the BoQ import's batches, checks and fixes, security H1).
+ */
+export function userRateLimit(name: string, max: number) {
+  return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
+    const retryAfterSeconds = context.rateLimiter.hit(`${name}:${context.user.id}`, max)
+    if (retryAfterSeconds > 0) {
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: 'Too many changes at once. Wait a minute and try again.',
+        data: { retryAfterSeconds },
+      })
+    }
+    return next()
+  })
+}
+
 export function publicRateLimit(name: string, max: number) {
   return baseOs.$context<BaseContext>().middleware(async ({ context, next }) => {
     const ip = requestScope().ip ?? 'unknown'

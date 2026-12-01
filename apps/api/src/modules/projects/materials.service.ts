@@ -17,7 +17,7 @@ import { auditEvents, materials } from '@/db/schema'
 import { conflict, isUniqueViolation } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { recordAudit } from '@/modules/audit/audit.service'
+import { recordAudit, recordAudits } from '@/modules/audit/audit.service'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 import { loadMaterial, type MaterialRecord, materialArchivedConflict } from './costs-access'
 import { latestRates, materialEffect, materialRows } from './materials-read'
@@ -247,6 +247,45 @@ export async function insertMaterial(
     after: auditFields(row),
   })
   return row
+}
+
+/**
+ * Several new materials in one statement, audited in one more (an import creating up to 200).
+ * The caller has linked names that already exist; a name taken meanwhile is CONFLICT
+ * `name_taken` (the partial unique index).
+ */
+export async function insertMaterials(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  input: readonly { name: string; unit: string }[],
+): Promise<MaterialRecord[]> {
+  if (input.length === 0) return []
+  const rows = await tx
+    .insert(materials)
+    .values(
+      input.map((m) => ({
+        organizationId: ctx.organizationId,
+        name: m.name,
+        unit: m.unit,
+        // A QS file has no group column: Other, until someone edits it on the rates page.
+        group: 'other' as const,
+        createdByUserId: ctx.user.id,
+      })),
+    )
+    .returning()
+    .catch(nameRace(input.map((m) => m.name).join(', ')))
+  await recordAudits(
+    tx,
+    rows.map((row) => ({
+      organizationId: ctx.organizationId,
+      action: 'projects.material.created' as const,
+      actor: actorOf(ctx),
+      target: materialTarget(row),
+      after: auditFields(row),
+      metadata: { source: 'import' },
+    })),
+  )
+  return rows
 }
 
 /**

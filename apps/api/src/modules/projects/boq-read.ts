@@ -101,6 +101,7 @@ export const itemColumns = {
   materialName: materials.name,
   areaId: boqItems.areaId,
   areaName: projectAreas.name,
+  importJobId: boqItems.importJobId,
   version: boqItems.version,
 }
 
@@ -175,6 +176,7 @@ export async function toItemRows(
             }
           : null,
       area: r.areaId && r.areaName ? { id: r.areaId, name: r.areaName } : null,
+      importJobId: r.importJobId,
       version: r.version,
     }
   })
