@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { FlagIcon, PlusIcon, TrendingUpIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
+import { ImportBoqLink } from '../costs/boq-states'
+import { boqListQuery } from '../costs/costs-queries'
 import { PROJECTS_COPY } from '../project-words'
 import type { PrimaryAction } from './project-abilities'
 import type { ProjectTab } from './project-search'
@@ -15,9 +18,17 @@ type Props = {
   addEntry: boolean
   /** The BoQ's Add item, where the viewer may. */
   addItem: (() => void) | null
+  /** The project, when the viewer may import a BoQ (Excel import in the plan). */
+  importTo: string | null
 }
 
 // A strip behind the button, so the page's last row reads clearly under it (UI review U12).
+/** Whether the BoQ has no items, from the tab's own first page (nothing extra is fetched). */
+function useBoqEmpty(projectId: string, on: boolean): boolean {
+  const list = useQuery({ ...boqListQuery({ projectId, page: 1 }), enabled: false })
+  return on && list.data?.summary.itemCount === 0
+}
+
 const BAR =
   'fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden'
 
@@ -33,7 +44,9 @@ export function PhoneAction({
   onIntent,
   addEntry,
   addItem,
+  importTo,
 }: Props) {
+  const boqEmpty = useBoqEmpty(projectId, tab === 'boq' && importTo !== null)
   if (tab === 'diary' && addEntry) {
     return (
       <div className={BAR}>
@@ -42,6 +55,14 @@ export function PhoneAction({
     )
   }
   if (tab === 'boq') {
+    // An empty BoQ: importing the QS's file is the one primary (UI review polish).
+    if (boqEmpty && importTo) {
+      return (
+        <div className={BAR}>
+          <ImportBoqLink projectId={importTo} className="h-11 w-full shadow-lg" />
+        </div>
+      )
+    }
     return addItem ? (
       <div className={BAR}>
         <Button onClick={addItem} className="h-11 w-full shadow-lg">

@@ -107,6 +107,7 @@ const ALLOWED = [
   'features/projects/detail/project-search.ts',
   'features/site-diary/feed/diary-search.ts',
   'features/material-rates/rates-search.ts',
+  'features/projects/costs/import/import-search.ts',
 ]
 const leaks = []
 for (const row of rows) {

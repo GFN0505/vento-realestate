@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
+import { openImport, pickFile, QS_FILE, XLSX_TYPE } from '../support/boq-import'
 import {
   expect,
   openProgressSheet,
@@ -219,6 +220,45 @@ const SCREENS: Screen[] = [
       const sheet = page.getByRole('dialog', { name: 'Add quote' })
       await sheet.getByRole('button', { name: 'Save quote' }).click()
       await expect(sheet.getByText('Choose a material, or create one')).toBeVisible()
+    },
+  },
+  {
+    name: 'the Import BoQ page with a file read (Upload)',
+    open: async (page, f) => {
+      test.setTimeout(90_000)
+      await openImport(page, projectOf(f, PROJECT_NAMES.lekki))
+      await pickFile(page, 'LP-BoQ-rev2.xlsx', QS_FILE, XLSX_TYPE)
+      await expect(page.getByText('Headings are on row 4')).toBeVisible()
+    },
+  },
+  {
+    name: 'the Import BoQ page, Map columns',
+    open: async (page, f) => {
+      test.setTimeout(90_000)
+      await openImport(page, projectOf(f, PROJECT_NAMES.lekki))
+      await pickFile(page, 'LP-BoQ-rev2.xlsx', QS_FILE, XLSX_TYPE)
+      await page.getByRole('button', { name: 'Next', exact: true }).click()
+      await expect(page.getByLabel('Field for Description')).toBeVisible()
+    },
+  },
+  {
+    name: 'the Import BoQ page, Preview & fix with rows to fix',
+    open: async (page, f) => {
+      test.setTimeout(90_000)
+      await openImport(page, projectOf(f, PROJECT_NAMES.lekki))
+      await pickFile(page, 'LP-BoQ-rev2.xlsx', QS_FILE, XLSX_TYPE)
+      await page.getByRole('button', { name: 'Next', exact: true }).click()
+      await page.getByRole('button', { name: 'Check rows', exact: true }).click()
+      await expect(page.getByLabel('Phase for row 6')).toBeVisible()
+    },
+  },
+  {
+    name: 'the import history sheet',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=boq&imports=1')
+      await expect(page.getByRole('dialog', { name: 'Import history' })).toContainText(
+        'VG2-BoQ-rev3.xlsx',
+      )
     },
   },
   {

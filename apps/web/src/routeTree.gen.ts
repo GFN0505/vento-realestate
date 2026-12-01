@@ -65,6 +65,7 @@ import { Route as AppShellSettingsOrganizationRouteImport } from './routes/_app/
 import { Route as AppShellSettingsRolesRouteImport } from './routes/_app/_shell/settings/roles'
 import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_shell/settings/security'
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
+import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
 import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_shell/settings/roles/index'
 import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_shell/settings/roles/$roleId'
 
@@ -355,6 +356,12 @@ const AppShellSettingsTeamRoute = AppShellSettingsTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellProjectsProjectIdImportBoqRoute =
+  AppShellProjectsProjectIdImportBoqRouteImport.update({
+    id: '/$projectId_/import-boq',
+    path: '/$projectId/import-boq',
+    getParentRoute: () => AppShellProjectsRoute,
+  } as any)
 const AppShellSettingsRolesIndexRoute =
   AppShellSettingsRolesIndexRouteImport.update({
     id: '/',
@@ -422,6 +429,7 @@ export interface FileRoutesByFullPath {
   '/land/': typeof AppShellLandIndexRoute
   '/projects/': typeof AppShellProjectsIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
+  '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
@@ -473,6 +481,7 @@ export interface FileRoutesByTo {
   '/land': typeof AppShellLandIndexRoute
   '/projects': typeof AppShellProjectsIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
+  '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
 }
@@ -534,6 +543,7 @@ export interface FileRoutesById {
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
+  '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
@@ -593,6 +603,7 @@ export interface FileRouteTypes {
     | '/land/'
     | '/projects/'
     | '/settings/'
+    | '/projects/$projectId/import-boq'
     | '/settings/roles/$roleId'
     | '/settings/roles/'
   fileRoutesByTo: FileRoutesByTo
@@ -644,6 +655,7 @@ export interface FileRouteTypes {
     | '/land'
     | '/projects'
     | '/settings'
+    | '/projects/$projectId/import-boq'
     | '/settings/roles/$roleId'
     | '/settings/roles'
   id:
@@ -704,6 +716,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/land/'
     | '/_app/_shell/projects/'
     | '/_app/_shell/settings/'
+    | '/_app/_shell/projects/$projectId_/import-boq'
     | '/_app/_shell/settings/roles/$roleId'
     | '/_app/_shell/settings/roles/'
   fileRoutesById: FileRoutesById
@@ -1109,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsTeamRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/projects/$projectId_/import-boq': {
+      id: '/_app/_shell/projects/$projectId_/import-boq'
+      path: '/$projectId/import-boq'
+      fullPath: '/projects/$projectId/import-boq'
+      preLoaderRoute: typeof AppShellProjectsProjectIdImportBoqRouteImport
+      parentRoute: typeof AppShellProjectsRoute
+    }
     '/_app/_shell/settings/roles/': {
       id: '/_app/_shell/settings/roles/'
       path: '/'
@@ -1157,11 +1177,14 @@ const AppShellLandRouteWithChildren = AppShellLandRoute._addFileChildren(
 interface AppShellProjectsRouteChildren {
   AppShellProjectsProjectIdRoute: typeof AppShellProjectsProjectIdRoute
   AppShellProjectsIndexRoute: typeof AppShellProjectsIndexRoute
+  AppShellProjectsProjectIdImportBoqRoute: typeof AppShellProjectsProjectIdImportBoqRoute
 }
 
 const AppShellProjectsRouteChildren: AppShellProjectsRouteChildren = {
   AppShellProjectsProjectIdRoute: AppShellProjectsProjectIdRoute,
   AppShellProjectsIndexRoute: AppShellProjectsIndexRoute,
+  AppShellProjectsProjectIdImportBoqRoute:
+    AppShellProjectsProjectIdImportBoqRoute,
 }
 
 const AppShellProjectsRouteWithChildren =

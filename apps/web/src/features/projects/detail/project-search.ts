@@ -41,6 +41,8 @@ export type ProjectSearch = {
   q?: string
   /** BoQ: an item's sheet, or `new` for Add item. */
   item?: string
+  /** BoQ: the import history sheet. */
+  imports?: true
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -65,5 +67,6 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     phase: boq ? uuidParam(search.phase) : undefined,
     q: boq ? textParam(search.q, 80) : undefined,
     item: boq ? (search.item === 'new' ? 'new' : uuidParam(search.item)) : undefined,
+    imports: boq && [true, 1, '1'].includes(search.imports as never) ? true : undefined,
   }
 }

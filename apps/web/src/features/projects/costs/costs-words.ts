@@ -8,12 +8,16 @@ import { compactNaira, differs, isPositive, naira, signedNaira } from './money-w
 
 export const COSTS_COPY = {
   addItem: 'Add item',
-  boqEmpty:
+  boqEmpty: "No BoQ yet. Import the QS's Excel file or add items.",
+  boqEmptyByHand:
     "No BoQ yet. Add the items from the QS's bill of quantities to set each phase's budget.",
+  importBoq: 'Import BoQ',
+  importHistory: 'Import history',
   boqFilteredEmpty: 'No items match this search.',
   boqLoadError: "The BoQ couldn't load. Check your connection and try again.",
   searchItems: 'Search items',
-  budgetEmpty: 'No budget yet. Add BoQ items to set each phase’s budget.',
+  budgetEmpty: "No budget yet. Import a BoQ to set each phase's budget.",
+  budgetEmptyByHand: 'No budget yet. Add BoQ items to set each phase’s budget.',
   goToBoq: 'Go to BoQ',
   budgetLoadError: "Budget vs actual couldn't load. Check your connection and try again.",
   costsFromNone:

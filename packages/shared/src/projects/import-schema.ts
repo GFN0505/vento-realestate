@@ -202,4 +202,16 @@ export const boqImportJob = z.object({
 export type BoqImportJob = z.infer<typeof boqImportJob>
 
 export const boqImportJobs = paginated(boqImportJob)
+
+/** One of the caller's own waiting imports, on any project in their scope (the way out of too_many_imports). */
+export const boqWaitingImport = z.object({
+  id,
+  fileName: z.string(),
+  createdAt: z.iso.datetime(),
+  projectId: id,
+  projectName: z.string(),
+})
+export type BoqWaitingImport = z.infer<typeof boqWaitingImport>
+export const boqWaitingImports = paginated(boqWaitingImport)
+export const waitingBoqImportsInput = paginationInput
 export const boqImportRows = paginated(boqImportRow)

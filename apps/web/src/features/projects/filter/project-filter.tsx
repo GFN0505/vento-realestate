@@ -10,6 +10,8 @@ import { projectQuery } from '../projects-queries'
 import { useCurrentProject, useProjectSync } from './use-current-project'
 
 const PAGE = '/_app/_shell/projects/$projectId'
+/** The import page is the project's too: the filter names it there (UI review polish). */
+const IMPORT_PAGE = '/_app/_shell/projects/$projectId_/import-boq'
 
 /** The filter's place while it loads, the same size as the select, so the top bar holds still. */
 export function FilterSkeleton() {
@@ -43,13 +45,16 @@ function FixedProject({ name, compact }: { name: string; compact: boolean }) {
 function useProjectPage() {
   return useRouterState({
     select: (state) => {
-      const match = state.matches.find((m) => m.routeId === PAGE)
-      return match
-        ? {
-            projectId: (match.params as { projectId: string }).projectId,
-            tab: (match.search as { tab?: 'activity' }).tab,
-          }
-        : null
+      const match = state.matches.find((m) => m.routeId === PAGE || m.routeId === IMPORT_PAGE)
+      if (!match) return null
+      return {
+        projectId: (match.params as { projectId: string }).projectId,
+        // From the import page, another project opens on its BoQ.
+        tab:
+          match.routeId === IMPORT_PAGE
+            ? ('boq' as const)
+            : (match.search as { tab?: 'activity' }).tab,
+      }
     },
     structuralSharing: true,
   })
