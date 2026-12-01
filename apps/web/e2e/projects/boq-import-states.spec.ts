@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { MONEY_TEXT_FILE } from '../support/boq-files'
 import { openImport } from '../support/boq-import'
 import { importJob, itemRows, stageJob } from '../support/boq-import-api'
@@ -16,6 +17,15 @@ import { rpc } from '../support/site-diary-feed'
 // (a second tab, a changed row, an archived project), not simulated.
 
 const LEKKI = PROJECT_NAMES.lekki
+
+// The page's own message. Going offline also shows the shell's offline banner, which is an
+// alert too, so it's left out here.
+function pageAlert(page: Page) {
+  return page
+    .getByRole('alert')
+    .filter({ hasText: /\S/ })
+    .filter({ hasNotText: 'You can keep reading' })
+}
 
 function bigCsv(rows: number, bad: number[] = []): Buffer {
   const lines = ['Description,Unit,Qty,Rate,Phase']
@@ -155,7 +165,7 @@ test.describe('Import', () => {
     await button(page, 'Continue to import').click()
     await rpc(page, 'projects/boqImport/commit', { jobId: jobIdOf(page) })
     await page.getByRole('button', { name: 'Import 3 items' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(pageAlert(page)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Import complete' })).toHaveCount(0)
   })
 
@@ -167,7 +177,7 @@ test.describe('Import', () => {
     await button(page, 'Continue to import').click()
     await rpc(owner, 'projects/archive', { id })
     await page.getByRole('button', { name: 'Import 3 items' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(pageAlert(page)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Import complete' })).toHaveCount(0)
   })
 
@@ -182,7 +192,7 @@ test.describe('Import', () => {
       route.abort('connectionfailed'),
     )
     await page.getByRole('button', { name: 'Import 3 items' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(pageAlert(page)).toBeVisible()
     await page.unroute('**/rpc/projects/boqImport/commit*')
     await page.getByRole('button', { name: 'Import 3 items' }).click()
     await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible()
@@ -224,7 +234,7 @@ test.describe('Check rows', () => {
     await chooseFile(page, 'four.csv', bigCsv(3))
     await button(page, 'Next').click()
     await button(page, 'Check rows').click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(pageAlert(page)).toBeVisible()
     await expect(button(page, 'Check rows')).toBeEnabled()
     await page.getByRole('link', { name: 'Open import history' }).click()
     const history = page.getByRole('dialog', { name: 'Import history' })
@@ -294,7 +304,7 @@ test.describe('Check rows', () => {
     await button(page, 'Next').click()
     await page.context().setOffline(true)
     await button(page, 'Check rows').click()
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+    await expect(pageAlert(page)).toBeVisible()
     await expect(page.getByLabel('Field for Description')).toHaveValue('description')
     await page.context().setOffline(false)
     await button(page, 'Check rows').click()
