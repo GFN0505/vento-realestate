@@ -383,14 +383,15 @@ describe('sweepFiles edges', () => {
     withRollback(async (tx) => {
       const w = await setup(tx)
       await tx.execute(sql`
-        with ids as (select uuidv7() as id from generate_series(1, 450))
+        with ids as (select uuidv7() as id from generate_series(1, 12))
         insert into files (id, organization_id, purpose, status, object_key, original_name,
           declared_type, size_bytes, uploaded_by_user_id, created_at)
         select id, ${w.org.id}, 'title_document', 'uploading',
           'incoming/org/' || ${w.org.id} || '/' || id, 'a.pdf', 'application/pdf', 10,
           ${w.ngozi.user.id}, ${ago(30 * HOUR).toISOString()}::timestamptz
         from ids`)
-      expect((await sweepFiles(tx, w.storage, NOW)).deleted).toBe(450)
+      // A page of 5 makes three pages (5, 5, 2), the same path as 450 rows at the real 200.
+      expect((await sweepFiles(tx, w.storage, NOW, { batchSize: 5 })).deleted).toBe(12)
       expect(await tx.select().from(files).where(eq(files.organizationId, w.org.id))).toEqual([])
     }))
 

@@ -242,7 +242,11 @@ async function reasonOf(call: () => Promise<unknown>): Promise<string> {
   }
 }
 
-describe('permissions matrix: the default role table is the expected result', () => {
+// Each matrix test calls dozens of procedures in one transaction: under half a second alone,
+// but past the 5 s default when the whole suite runs in parallel, as the seed tests found.
+const MATRIX = { timeout: 30_000 }
+
+describe('permissions matrix: the default role table is the expected result', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { client, cases } = await world(tx, role)
@@ -542,7 +546,7 @@ async function landActor(
   return { org, parkview, lekki, actor }
 }
 
-describe('permissions matrix: Land & title', () => {
+describe('permissions matrix: Land & title', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { org, parkview, actor } = await landActor(tx, role)
@@ -823,7 +827,7 @@ async function projectsActor(tx: DbOrTx, role: SystemRoleKey | 'funmi') {
   return { org, parkview, victoria, actor }
 }
 
-describe('permissions matrix: Projects', () => {
+describe('permissions matrix: Projects', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { org, parkview, actor } = await projectsActor(tx, role)
@@ -889,38 +893,45 @@ async function limitTo(tx: DbOrTx, org: TestOrg, memberId: string, projectIds: s
   }
 }
 
-describe('permissions matrix: Projects, for a member limited to projects (decision 0030)', () => {
-  it('lets Halima do everything on her projects except add one, and nothing on the rest of her company', () =>
-    withRollback(async (tx) => {
-      const org = await createOrganization(tx)
-      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
-      const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
-      const own = await projectsMatrix(tx, org, halima.user, victoria.id, 'Hers')
-      await limitTo(tx, org, halima.member.id, own.projectIds)
-      for (const c of own.cases) {
-        const expected = c.name === 'projects.create' ? 'project_limit_create' : 'allowed'
-        expect({ procedure: c.name, result: await reasonOf(() => c.call(own.client)) }).toEqual({
-          procedure: c.name,
-          result: expected,
+describe(
+  'permissions matrix: Projects, for a member limited to projects (decision 0030)',
+  MATRIX,
+  () => {
+    it('lets Halima do everything on her projects except add one, and nothing on the rest of her company', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const halima = await createMember(tx, org, {
+          role: 'project_manager',
+          name: 'Halima Yusuf',
         })
-      }
-      const other = await projectsMatrix(tx, org, halima.user, victoria.id, 'Not hers')
-      // Lists answer with her projects only; the manager picker for a new project is the company's.
-      const listing = new Set([
-        'projects.list',
-        'projects.options',
-        'projects.nameTaken',
-        'projects.home',
-        'projects.managerOptions',
-        'projects.create',
-      ])
-      for (const c of other.cases.filter((x) => !listing.has(x.name))) {
-        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      }
-      const listed = await other.client.projects.list({ entityId: victoria.id, pageSize: 100 })
-      expect(listed.items.every((p) => own.projectIds.includes(p.id))).toBe(true)
-    }))
-})
+        const own = await projectsMatrix(tx, org, halima.user, victoria.id, 'Hers')
+        await limitTo(tx, org, halima.member.id, own.projectIds)
+        for (const c of own.cases) {
+          const expected = c.name === 'projects.create' ? 'project_limit_create' : 'allowed'
+          expect({ procedure: c.name, result: await reasonOf(() => c.call(own.client)) }).toEqual({
+            procedure: c.name,
+            result: expected,
+          })
+        }
+        const other = await projectsMatrix(tx, org, halima.user, victoria.id, 'Not hers')
+        // Lists answer with her projects only; the manager picker for a new project is the company's.
+        const listing = new Set([
+          'projects.list',
+          'projects.options',
+          'projects.nameTaken',
+          'projects.home',
+          'projects.managerOptions',
+          'projects.create',
+        ])
+        for (const c of other.cases.filter((x) => !listing.has(x.name))) {
+          await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+        const listed = await other.client.projects.list({ entityId: victoria.id, pageSize: 100 })
+        expect(listed.items.every((p) => own.projectIds.includes(p.id))).toBe(true)
+      }))
+  },
+)
 
 /**
  * The site diary's cases (plan §6) on a project under `entityId`: an entry per changing call,
@@ -1022,7 +1033,7 @@ async function diaryMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, projectId:
   return { client, cases }
 }
 
-describe('permissions matrix: site diary', () => {
+describe('permissions matrix: site diary', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { org, parkview, actor } = await projectsActor(tx, role)
@@ -1341,7 +1352,7 @@ const LIBRARY_WHOLE = new Set([
 /** Keep as original budget: Projects edit and Settings edit, an Owner or Admin act (0035). */
 const KEEPS_ORIGINAL = 'projects.budget.baseline'
 
-describe('permissions matrix: BoQ, material rates and budget', () => {
+describe('permissions matrix: BoQ, material rates and budget', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { org, parkview, actor } = await projectsActor(tx, role)

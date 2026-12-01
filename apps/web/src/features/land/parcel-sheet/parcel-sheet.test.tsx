@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Entity } from '@vento/shared'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -167,9 +167,12 @@ describe('Add parcel', () => {
       '587562.69',
     )
     expect(screen.getByLabelText('Area or town')).toHaveValue('')
-    expect(screen.getByLabelText('Coordinate system')).toHaveValue(MINNA_31)
+    // The beacons show as soon as the paste lands; the coordinate systems (and with them the
+    // state's default and the area check) arrive from their own query a moment later, which
+    // on a slow CI runner is after this line. Wait for them rather than racing.
+    await waitFor(() => expect(screen.getByLabelText('Coordinate system')).toHaveValue(MINNA_31))
     expect(
-      screen.getByText(
+      await screen.findByText(
         "4.18 ha worked out from 5 beacons · 4.20 ha, this parcel's size · 0.5% difference · Matches this parcel's size",
       ),
     ).toBeVisible()
