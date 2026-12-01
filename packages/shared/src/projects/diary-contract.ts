@@ -63,6 +63,12 @@ export const projectDiaryContract = {
 export const projectIssuesContract = {
   /** projects.view. `counts` are the open issues in view, whatever the status filter. */
   list: diary.input(listIssuesInput).output(listIssuesOutput),
+  /**
+   * projects.view. One issue as a list row (with its thumbnail link unless the photo is hidden),
+   * for a link to it. Scoped like diary.get: an issue on an archived entry still opens; NOT_FOUND
+   * outside scope.
+   */
+  get: diary.input(byId).output(issueRow),
   /** projects.edit. Idempotent (Undo is reopen). CONFLICT `entry_archived`, `project_archived`. */
   resolve: diary.input(byId).output(issueRow),
   /** projects.edit. Idempotent. */

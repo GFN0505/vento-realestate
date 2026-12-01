@@ -91,11 +91,12 @@ const FORBIDDEN = [
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
-// the entry by design (Land's parcel page, Projects' list and project page).
+// the entry by design (Land's parcel page, Projects' list and project page, the Site diary page).
 const ALLOWED = [
   'features/land/detail/parcel-search.ts',
   'features/projects/projects-search.ts',
   'features/projects/detail/project-search.ts',
+  'features/site-diary/feed/diary-search.ts',
 ]
 const leaks = []
 for (const row of rows) {

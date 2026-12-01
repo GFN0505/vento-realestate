@@ -1,9 +1,16 @@
-import { and, eq, like } from 'drizzle-orm'
+import { and, eq, like, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { auditEvents, projects } from '@/db/schema'
+import { auditEvents, diaryPhotos, projects } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import { createDiaryEntry, createIssue, createMember, createProject } from '@/test/factories'
-import { diaryWorld } from './diary.test-world'
+import {
+  createDiaryEntry,
+  createEntity,
+  createIssue,
+  createMember,
+  createOrganization,
+  createProject,
+} from '@/test/factories'
+import { diaryFixture, diaryWorld } from './diary.test-world'
 import { openDaysOf } from './issues.service'
 
 const DAY = 86_400_000
@@ -92,6 +99,80 @@ describe('projects.issues', () => {
         code: 'CONFLICT',
         data: { reason: 'project_archived' },
       })
+    }))
+
+  it('gets one issue as its list row, with one audited thumbnail link', () =>
+    withRollback(async (tx) => {
+      const w = await diaryWorld(tx)
+      const ids = await diaryFixture(tx, w.org, w.vg.id)
+      const [listed] = (await w.client.projects.issues.list({})).items
+      const got = await w.client.projects.issues.get({ id: ids.issue })
+      expect(got).toMatchObject({ id: ids.issue, thumb: { photoId: ids.photo } })
+      expect({ ...got, thumb: { photoId: got.thumb?.photoId }, linksExpireAt: null }).toEqual({
+        ...listed,
+        thumb: { photoId: listed?.thumb?.photoId },
+        linksExpireAt: null,
+      })
+      expect(got.linksExpireAt).not.toBeNull()
+      const links = await tx
+        .select({ target: auditEvents.targetId })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'projects.file.link_issued'),
+            eq(auditEvents.targetId, ids.issue),
+          ),
+        )
+      expect(links).toHaveLength(1)
+    }))
+
+  it('gives no link for a hidden photo, and signs nothing', () =>
+    withRollback(async (tx) => {
+      const w = await diaryWorld(tx)
+      const ids = await diaryFixture(tx, w.org, w.vg.id)
+      await tx
+        .update(diaryPhotos)
+        .set({ hiddenAt: new Date(), hiddenByUserId: w.kunle.user.id, hiddenReason: 'Face' })
+        .where(eq(diaryPhotos.id, ids.photo))
+      const got = await w.client.projects.issues.get({ id: ids.issue })
+      expect(got).toMatchObject({ id: ids.issue, thumb: null, linksExpireAt: null })
+      const links = await tx
+        .select({ id: auditEvents.id })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'projects.file.link_issued'),
+          ),
+        )
+      expect(links).toEqual([])
+    }))
+
+  it('answers NOT_FOUND to Halima outside her project, and for another organization or no issue', () =>
+    withRollback(async (tx) => {
+      const w = await diaryWorld(tx)
+      const mine = await diaryFixture(tx, w.org, w.vg.id)
+      const phase3 = await createProject(tx, w.org, { entityId: w.victoria.id, name: 'Phase 3' })
+      const notHers = await diaryFixture(tx, w.org, phase3.id)
+      expect((await w.halimaClient.projects.issues.get({ id: mine.issue })).id).toBe(mine.issue)
+      await expect(w.halimaClient.projects.issues.get({ id: notHers.issue })).rejects.toMatchObject(
+        { code: 'NOT_FOUND' },
+      )
+      const other = await createOrganization(tx)
+      const entity = await createEntity(tx, other)
+      const theirs = await diaryFixture(
+        tx,
+        other,
+        (await createProject(tx, other, { entityId: entity.id })).id,
+      )
+      // An id no issue has: a fresh v7 (the input refuses other versions).
+      const [unused] = (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
+      for (const id of [theirs.issue, unused?.id ?? '']) {
+        await expect(w.client.projects.issues.get({ id })).rejects.toMatchObject({
+          code: 'NOT_FOUND',
+        })
+      }
     }))
 
   it('counts open days in Lagos days, to now or to when it was resolved', () => {

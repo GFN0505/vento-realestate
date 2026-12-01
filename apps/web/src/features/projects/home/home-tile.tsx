@@ -15,13 +15,29 @@ const link =
 
 export type TileProps = { label: string; icon: ReactNode }
 
-/** Where the tile goes: the one project, or the list (on Behind when any are). */
-export type Figure = { value: string; detail: ReactNode; projectId?: string; behind?: boolean }
+/**
+ * Where the tile goes: the one project (or its Issues tab), the list (on Behind when any are),
+ * or the Site diary (on Issues for the issues tile). `still`: the detail holds its own action, so the tile isn't
+ * a link.
+ */
+export type Figure = {
+  value: ReactNode
+  detail: ReactNode
+  projectId?: string
+  /** With projectId: open this tab of the project (Issues, on Open). */
+  tab?: 'issues'
+  behind?: boolean
+  diary?: { filter?: 'issues' }
+  still?: boolean
+}
 
 type Props = TileProps & {
   view: HomeView
-  /** null: nothing to show yet (no project in view). */
-  figure: (home: ProjectsHome) => Figure | null
+  /**
+   * null: nothing to show yet (no project in view); `unavailable`: the part isn't in this
+   * organization's plan (the site diary), so the tile stays as it was before it shipped.
+   */
+  figure: (home: ProjectsHome) => Figure | null | 'unavailable'
 }
 
 /**
@@ -60,6 +76,7 @@ export function ProjectsStatTile({ label, icon, view, figure }: Props) {
   }
 
   const shown = figure(data)
+  if (shown === 'unavailable') return <StatCard label={label} icon={icon} />
   if (!shown) {
     return (
       <StatCard
@@ -95,10 +112,24 @@ export function ProjectsStatTile({ label, icon, view, figure }: Props) {
       className="w-full group-hover:border-input-hover"
     />
   )
+  if (shown.still) return card
+  if (shown.diary) {
+    return (
+      <Link
+        to="/diary"
+        search={{ filter: shown.diary.filter }}
+        preload="intent"
+        className={tileClass}
+      >
+        {card}
+      </Link>
+    )
+  }
   return shown.projectId ? (
     <Link
       to="/projects/$projectId"
       params={{ projectId: shown.projectId }}
+      search={shown.tab ? { tab: shown.tab } : {}}
       preload="intent"
       className={tileClass}
     >

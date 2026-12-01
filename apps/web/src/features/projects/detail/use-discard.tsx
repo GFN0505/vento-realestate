@@ -6,8 +6,8 @@ import { useSheetGuard } from '@/lib/use-sheet-guard'
  * A sheet with unsaved changes asks before it goes, by Cancel, Esc, Back or a link: the
  * "Discard your changes?" confirm, and refusing keeps everything typed.
  */
-export function useDiscard(dirty: boolean, guard: Guard, onClose: () => void) {
-  const leave = useSheetGuard(dirty)
+export function useDiscard(dirty: boolean, guard: Guard, onClose: () => void, param = 'sheet') {
+  const leave = useSheetGuard(dirty, param)
   guard.current = dirty
     ? () => {
         leave.ask()

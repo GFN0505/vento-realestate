@@ -1,6 +1,6 @@
 # Projects and site
 
-Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, phases, milestones, progress, the project filter and the home parts) is built behind the `projects` feature (internal); the diary is slice 2, the BoQ and budget slice 3, procurement slice 4.
+Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, phases, milestones, progress, the project filter and the home parts) is built behind the `projects` feature (internal); slice 2 (the site diary, issues, the offline queue and project access limits) is built behind `projects.site_diary` (internal); the BoQ and budget are slice 3, procurement slice 4.
 
 ## J-PRJ-01 · Create a project with phases (budget and BoQ in slice 3)
 **Who / how often:** Project manager (Kunle Ojo), per new project.
@@ -28,20 +28,33 @@ Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, pha
 **Watch for:** someone else saved first: "Kunle Ojo updated progress a moment ago. Check the latest, then save again." with **Check the latest**, and what you entered stays; a done date in the future: "Enter a date on or before today."; offline: **Save progress** is off with "You're offline…"; a milestone done by mistake is reopened from its sheet with *What happened*.
 **Target:** 2 clicks. **Test:** `e2e/projects/update-progress.spec.ts` (tester) **Status:** built (slice 1)
 
-## J-PRJ-02 · Log a site diary entry from site
-**Who / how often:** Site engineer, daily, on a phone, often with no signal.
-**Starts from:** Mobile bottom nav "Diary", or the Site home.
+## J-PRJ-02 · Log a site diary entry from site (and read the diary)
+**Who / how often:** Site engineer (Halima Yusuf, `project_manager` limited to Victoria Gardens Phase 2), several times a day on a mid-range Android phone, often with no signal. The project manager (Kunle Ojo) reads it daily.
+**Starts from:** the phone's **Diary** tab (Home · Diary · Projects · Documents), which opens *New diary entry*; Home's sticky **Add diary entry** (phones) or *On site today* "No diary yet today" → **Add diary entry**; a "No diary yesterday on …" queue item; the project's ⋯ **Add diary entry** or its *Site diary* tab; the *Site diary* page; ⌘K **Add diary entry**. With no signal after a restart, the app opens straight to the form as the last person signed in on the phone.
 
 **Steps**
-1. *Site diary quick entry:* project pre-selected (last used), date today. Work done (text or voice), workers on site (count by trade), issues.
-2. "Delay today?" toggle → reason (`weather`, `materials`, `funding`, `approvals`, `labour`, `other`) and hours lost.
-3. Add photos from the camera; GPS and time captured automatically.
-4. "Save entry". If offline: saved to the outbox with a "Will sync when online" badge.
+1. *New diary entry* (`/diary/new`, one page on every screen) opens filled in: her one project (a fixed line), the area she used last, today's date, her last worker count for that area ("Yesterday: 38") and her location ("Location · 6.4698° N, 3.5852° E · 08:14", or "Location not available"). With no signal a thin strip says "No signal. Entries save on this phone and sync when you're back online."
+2. She taps the phrase "Concrete pour" (it's added to **Work done**), sets **Workers on site** to 42 with − and +, picks **Any delays?** *Materials* and **Time lost** *Full day* (1 h, 2 h, Half day = 4 h, Full day = 8 h, or Hours in halves; *Other* needs a note), and adds 3 photos with **Camera** or **Gallery** ("Photograph the work; avoid faces where you can. Photos are compressed to save data."). Optionally **Report an issue**: Safety, Quality or Other, what's wrong, and one of the entry's photos. **Date** is "Today" with **Change** (up to 7 days back).
+3. **Save entry** (2). Online: "Entry saved". Offline: **Save entry (offline)** → "Saved on phone · will sync when online · Undo", and the top bar shows "1 queued". Back online: "1 entry synced".
+4. Reading it: the entry shows on the project's **Site diary** tab and on the **Site diary** page, grouped by day ("Today", "Yesterday", "Fri 28 Nov"): "07:42 · Halima Yusuf · Block C", the work in two lines, up to three thumbnails, "42 workers", "Delay: materials · full day", "Saved offline · synced 18:02", and "Logged on 2 Dec for 30 Nov" when it's for an earlier day. Chips All · Delays · Issues · Mine. Tapping an entry opens its sheet (`?entry=`), titled with the area and the day it's for: the full text, workers, the delay (if any), the phone's location (if it gave one), when it was saved on the phone and, if it waited offline, when it reached Vento Real Estate, its photos (tap for full size; dated, with a place only when the photo has one) and its issue. An entry past its 24 hours says so under the sheet's heading.
+5. Corrections: the author has **Edit entry** for 24 hours after it reaches Vento Real Estate (online only); after that "This entry is over a day old. Add a new entry to correct it." **Archive entry** runs at once: "Site diary entry archived · Undo". **Hide** on a photo asks for a reason ("Photo hidden · Undo"); a hidden photo shows "Photo hidden · {reason}" with **Restore** and is never shown or linked to anyone.
 
-**Behind the scenes:** photos compressed on the device before upload; entry appears in the project feed and, if marked "Share with buyers", in the buyer portal's progress gallery; attendance feeds site-worker pay.
-**Done when:** the entry is in the project's diary feed.
-**Watch for:** photos without GPS (allowed, flagged); two entries for the same day (allowed, grouped); sync conflict (keep both).
-**Target:** under 30 seconds: location, yesterday's worker count and common phrases are pre-filled; every target ≥ 44px. **Test:** `e2e/projects/site-diary-offline.spec.ts` **Status:** draft
+**Behind the scenes:** every save goes through the phone's outbox (per person, in IndexedDB) with an id made on the phone, so a retried sync never makes a second entry; photos are resized on the phone (1,600 px and a 400 px thumbnail, JPEG) and keep only their time and location, in fields beside the file; the entry records who, when it was saved on the phone, when it reached Vento Real Estate and the phone's location at save; `projects.diary.created` (and `.updated`, `.archived`, `.restored`) and `projects.issue.raised` audited; diary and issue events stay out of the project's Activity. Thumbnails are 5-minute links, refreshed while the page is open. Home's *On site today* (each area's latest count today, summed), *Today on site* and *Open issues* update.
+**Watch for:** photos without location (saved, "No location"); several entries a day (allowed, grouped by day; workers today count each area's latest); a retried sync keeps one entry; an entry refused on sync (project archived, access removed) stays in the queue with the reason and **Copy text**; signing out with queued entries asks first and keeps them on the phone for the same person; edits, archive, hide and resolve are off offline ("You're offline. Changes to an entry need a connection."); Share with buyers and voice aren't here (Buyer portal brick, AI add-on).
+**Target:** under 30 seconds, 3 taps plus typing. **Test:** `e2e/projects/site-diary-offline.spec.ts`, `e2e/projects/site-diary-photos.spec.ts`, `e2e/projects/site-diary-feed.spec.ts` (tester) **Status:** built (slice 2)
+
+## J-PRJ-06 · Resolve a site issue
+**Who / how often:** Project manager (Kunle Ojo), as issues are raised.
+**Starts from:** Home's *Open issues* tile ("3 · 1 safety, 2 quality"; with one project in view it opens that project's **Issues** tab, otherwise the **Site diary** page on **Issues**), a queue item "Safety issue open 3 days · scaffold, Block B" → **Open issue**, the project's **Issues** tab, ⌘K **Open issues**, or the issue card in a diary entry.
+
+**Steps**
+1. The project's **Issues** tab lists "Open issues" (chips Open · Resolved · All, and a kind): each row shows its kind in words and colour (Safety rose, Quality amber, Other slate), what's wrong, the area, "Open 3 days" and who raised it.
+2. Tapping one opens its sheet (`?issue=`, shareable): what's wrong, its photo, who raised it and when; the footer has **Resolve** (or **Reopen**) as its one primary button, and **Open entry**.
+3. **Resolve** (1): "Issue resolved · Undo" (Undo works with the sheet still open). A resolved issue reads "Resolved by Kunle Ojo, 1 Dec 2026" with **Reopen**.
+
+**Behind the scenes:** issues are raised only inside a diary entry (one per entry); `open → resolved` and back, each move audited (`projects.issue.resolved`, `.reopened`); an issue on an archived entry leaves every list and returns with it; needs Projects edit.
+**Watch for:** the entry archived meanwhile (refused, with the reason); offline (Resolve is off).
+**Target:** 2 clicks from Home. **Test:** `e2e/projects/issues.spec.ts` (tester) **Status:** built (slice 2)
 
 ## J-PRJ-03 · Request materials, raise and receive a PO
 **Who / how often:** Site engineer requests; PM orders; weekly.

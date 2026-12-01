@@ -23,4 +23,18 @@ describe("a project's address", () => {
     })
     expect(validateProjectSearch({ tab: 'activity' }).tab).toBe('activity')
   })
+
+  it('keeps the diary and issues sheets and filters only on their tab', () => {
+    expect(
+      validateProjectSearch({ tab: 'diary', entry: ID, filter: 'delays', listPage: '2' }),
+    ).toMatchObject({ tab: 'diary', entry: ID, filter: 'delays', listPage: 2 })
+    expect(
+      validateProjectSearch({ tab: 'issues', issue: ID, status: 'resolved', type: 'safety' }),
+    ).toMatchObject({ tab: 'issues', issue: ID, status: 'resolved', type: 'safety' })
+    expect(validateProjectSearch({ entry: ID, issue: ID, filter: 'delays' })).toMatchObject({
+      entry: undefined,
+      issue: undefined,
+      filter: undefined,
+    })
+  })
 })

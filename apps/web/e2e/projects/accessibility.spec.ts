@@ -10,6 +10,13 @@ import {
   test,
 } from '../support/projects'
 import { HOME_GREETING } from '../support/sign-in'
+import {
+  test as diaryTest,
+  feedEntries,
+  openEntryWith,
+  openTab,
+  SAFETY_ISSUE,
+} from '../support/site-diary-feed'
 
 // Serious and critical axe violations fail the build on Projects, in both themes. The phone
 // project is 375 px wide and the desktop project 1280 px, so each runs both widths.
@@ -210,5 +217,97 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('figure')).toBeVisible()
 
     await expectNoSeriousViolations(page, 'gantt')
+  })
+}
+
+// Slice 2: the site diary's reading screens (the seeded diary), in both themes, on the
+// project's own width and at 375 px.
+type DiaryScreen = {
+  name: string
+  open: (page: Page, fixture: ProjectsFixture) => Promise<void>
+}
+
+const DIARY_SCREENS: DiaryScreen[] = [
+  {
+    name: "a project's Site diary tab",
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'diary')
+      await expect(feedEntries(page).first()).toBeVisible()
+    },
+  },
+  {
+    name: "a project's Site diary tab filtered to nothing",
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'diary', '&filter=mine')
+      await expect(page.getByText("You haven't written an entry here yet.")).toBeVisible()
+    },
+  },
+  {
+    name: 'a diary entry sheet with photos and an issue',
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'diary', '&filter=issues')
+      await openEntryWith(page, 'Safety issue')
+      await expect(page.getByRole('region', { name: 'Issue' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the hide photo dialog with its problem showing',
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'diary')
+      await openEntryWith(page, 'Halima Yusuf')
+      await page.getByRole('button', { name: 'Hide photo 1' }).click()
+      const dialog = page.getByRole('alertdialog', { name: 'Hide this photo?' })
+      await dialog.getByRole('button', { name: 'Hide photo', exact: true }).click()
+      await expect(dialog.getByText(/Say why you’re hiding it/)).toBeVisible()
+    },
+  },
+  {
+    name: "a project's Issues tab",
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'issues')
+      await expect(page.getByText(SAFETY_ISSUE)).toBeVisible()
+    },
+  },
+  {
+    name: 'an issue sheet',
+    open: async (page, f) => {
+      await openTab(page, victoria(f), 'issues')
+      await page.getByRole('button', { name: new RegExp(SAFETY_ISSUE) }).click()
+      await expect(page.getByRole('button', { name: 'Resolve' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the Site diary page',
+    open: async (page) => {
+      await page.goto('/diary')
+      await expect(page.getByRole('heading', { name: 'Site diary', level: 1 })).toBeVisible()
+      await expect(feedEntries(page).first()).toBeVisible()
+    },
+  },
+]
+
+for (const width of ['project width', '375 px'] as const) {
+  diaryTest.describe(`at ${width}`, () => {
+    if (width === '375 px') diaryTest.use({ viewport: { width: 375, height: 812 } })
+    for (const theme of ['light', 'dark'] as const) {
+      for (const screen of DIARY_SCREENS) {
+        diaryTest(
+          `${screen.name} has no serious accessibility violations in ${theme} mode`,
+          async ({ fixture, signIn }) => {
+            diaryTest.setTimeout(120_000)
+            const page = await signIn('pm')
+            if (theme === 'dark') {
+              await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+            }
+            await screen.open(page, fixture)
+            await expect(page.locator('html')).toHaveClass(
+              theme === 'dark' ? /dark/ : /^(?!.*dark)/,
+            )
+
+            await expectNoSeriousViolations(page)
+          },
+        )
+      }
+    }
   })
 }

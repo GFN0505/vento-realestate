@@ -19,7 +19,11 @@ describe('projects.home: site diary parts', () => {
         name: 'Parkview Residences',
         status: 'in_construction',
       })
-      const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000)
+      // Spread over the time since Lagos midnight (Lagos is UTC+1, no DST) so every entry is
+      // today whatever the hour the suite runs; a fixed "5 hours ago" fell on yesterday before 05:00.
+      const now = Date.now()
+      const midnight = new Date(`${lagosTodayIso(new Date(now))}T00:00:00+01:00`).getTime()
+      const at = (minutesAgo: number) => new Date(now - ((now - midnight) * minutesAgo) / 300)
       const entries = [
         { areaId: w.area('Block A'), workers: 30, savedAt: at(300) },
         { areaId: w.area('Block A'), workers: 42, savedAt: at(60) },
@@ -75,6 +79,22 @@ describe('projects.home: site diary parts', () => {
         projectId: parkview.id,
       })
       expect(one.pm?.onSite?.workersToday).toBe(25)
+    }))
+
+  it('gives each of today’s entries the time it was written on the phone', () =>
+    withRollback(async (tx) => {
+      const w = await diaryWorld(tx)
+      const savedOnDeviceAt = new Date(Date.now() - 2 * 60_000)
+      await createDiaryEntry(tx, w.org, w.vg, {
+        workers: 18,
+        savedOnDeviceAt,
+        receivedAt: new Date(),
+      })
+
+      const home = await projectsHome(await w.ctxOf(w.kunle.user), { view: 'pm' })
+
+      const entry = home.pm?.todayOnSite?.find((t) => t.workers === 18)
+      expect(entry?.savedOnDeviceAt).toBe(savedOnDeviceAt.toISOString())
     }))
 
   it('owes a diary for yesterday only on projects in construction, and never for a Sunday', () =>

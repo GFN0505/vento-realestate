@@ -31,6 +31,7 @@ import {
 import { signPhotoFiles } from './diary-photos'
 import { areaJoin, liveEntriesInScope } from './diary-read'
 import { issueTarget } from './diary-words'
+import { projectScope } from './project-access'
 
 // Site issues (plan §2): raised inside a diary entry, at most one per entry; `open → resolved`
 // and back (Undo, Reopen), each move audited. An issue on an archived entry leaves every list
@@ -208,6 +209,30 @@ export async function listIssues(
       other: counts?.other ?? 0,
     },
   }
+}
+
+/**
+ * One issue, as a list row, for a link to it (plan §4). Scoped like `diary.get`: through
+ * projectScope only, so an issue on an archived entry or project still opens by link; outside
+ * scope or in another organization it is NOT_FOUND. Its thumbnail link follows the list's rules
+ * (none for a hidden photo; audited once when signed).
+ */
+export async function getIssue(
+  ctx: ServiceContext,
+  id: string,
+  now: Date = new Date(),
+): Promise<IssueRow> {
+  const [row] = await rowsQuery(ctx.db, and(projectScope(ctx), eq(projectIssues.id, id)))
+  if (!row) throw notFound()
+  const [out] = await toRows(
+    ctx.db,
+    ctx,
+    [row],
+    issueTarget({ id, type: row.type, projectName: row.projectName }),
+    now,
+  )
+  if (!out) throw notFound()
+  return out
 }
 
 /** Resolve (Undo is reopen). Twice answers it as it is. */

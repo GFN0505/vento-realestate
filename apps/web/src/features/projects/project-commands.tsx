@@ -7,13 +7,16 @@ import {
   FolderPlusIcon,
   LoaderCircleIcon,
   MapPinIcon,
+  NotebookPenIcon,
   TrendingUpIcon,
+  TriangleAlertIcon,
 } from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
@@ -41,8 +44,9 @@ function useParcelPage() {
 }
 
 /**
- * Projects in ⌘K (plan §8): **New project**; on a project's page **Update progress** and **Add
- * milestone** when it allows them; on a parcel's page that can take one, **Start a project on
+ * Projects in ⌘K (plan §8): **New project**; with the site diary **Add diary entry** (on this
+ * project from its page) and **Open issues** (this project's, else all); on a project's page
+ * **Update progress** and **Add milestone** when it allows them; on a parcel's page that can take one, **Start a project on
  * this parcel**; and a Projects group the server searches by name, within
  * the switcher's company. ("Go to Projects" comes from the navigation registry.)
  */
@@ -56,6 +60,8 @@ export function ProjectCommands({ search, close }: Props) {
   const projectId = useProjectPageId()
   const page = useQuery({ ...projectQuery(projectId ?? ''), enabled: false }).data
   const editable = page !== undefined && page.readOnly === null && page.can.edit
+  const diary = viewable && canViewDiary(access)
+  const addEntry = diary && canAddDiary(access) && (page === undefined || page.readOnly === null)
   const parcel = useParcelPage()
   const overlay = useOverlayHistory()
   // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
@@ -84,7 +90,7 @@ export function ProjectCommands({ search, close }: Props) {
 
   return (
     <>
-      {(canCreate || (editable && projectId)) && (
+      {(canCreate || (editable && projectId) || diary) && (
         <CommandGroup heading="Projects">
           {canCreate && (
             <CommandItem
@@ -96,6 +102,44 @@ export function ProjectCommands({ search, close }: Props) {
             >
               <FolderPlusIcon aria-hidden />
               New project
+            </CommandItem>
+          )}
+          {addEntry && (
+            <CommandItem
+              value="diary:new"
+              keywords={['Add diary entry', 'site diary log workers delay photos new entry']}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/diary/new',
+                    search: (prev) => ({ ...prev, project: projectId ?? prev.project }),
+                  }),
+              )}
+            >
+              <NotebookPenIcon aria-hidden />
+              Add diary entry
+            </CommandItem>
+          )}
+          {diary && (
+            <CommandItem
+              value="diary:issues"
+              keywords={['Open issues', 'site issues safety quality resolve']}
+              onSelect={go(
+                () =>
+                  void (projectId
+                    ? router.navigate({
+                        to: '/projects/$projectId',
+                        params: { projectId },
+                        search: (prev) => ({
+                          entity: (prev as { entity?: string }).entity,
+                          tab: 'issues',
+                        }),
+                      })
+                    : router.navigate({ to: '/diary', search: { filter: 'issues' } })),
+              )}
+            >
+              <TriangleAlertIcon aria-hidden />
+              Open issues
             </CommandItem>
           )}
           {startOn && (

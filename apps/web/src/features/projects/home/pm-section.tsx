@@ -3,17 +3,22 @@ import { LandHomeError } from '@/features/land/home/land-home-error'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
 import { canViewModule } from '@/features/shell/nav'
+import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
+import { canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { todayInLagos } from '@/lib/format'
+import { can } from '@/lib/permissions'
 import { projectsHomeQuery } from '../projects-queries'
 import { MilestonesPanel, MilestonesSkeleton } from './milestones-panel'
-import { PROJECTS_HOME_COPY, projectQueueRow } from './projects-home-words'
+import { PROJECTS_HOME_COPY, pmQueue } from './projects-home-words'
 import { QueueRowLink } from './queue-link'
+import { TodayPanel, TodaySkeleton } from './today-panel'
 import { useHomeFilter } from './use-home-filter'
 
 /**
  * The project manager's home work (boards HomePM, HomePMMobile): the queue (late and due
- * milestones, blocked parcels) beside *Milestones next 30 days*. Follows the company and
- * project filters, like the tiles above it.
+ * milestones, blocked parcels, and with the site diary a missing diary and open issues) beside
+ * *Milestones next 30 days* and *Today on site*. Follows the company and project filters, like
+ * the tiles above it. Phones get a sticky **Add diary entry** for those who add entries.
  */
 export function PmSection() {
   const { entityId, projectId } = useHomeFilter()
@@ -33,18 +38,31 @@ export function PmSection() {
   }
 
   const canViewLand = canViewModule(access, 'land')
+  const { rows, total } = pm ? pmQueue(pm, today, canViewLand) : { rows: [], total: 0 }
+  const sticky = pm?.onSite != null && can(access.permissions, 'projects', 'create')
+
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       {pm ? (
         <HomeQueue
-          items={pm.queue.items.map((item) => projectQueueRow(item, today, canViewLand))}
-          aside={pm.queue.total > pm.queue.items.length ? `${pm.queue.total} open` : undefined}
+          items={rows}
+          aside={total > rows.length ? `${total} open` : undefined}
           renderLink={(row, props) => <QueueRowLink link={row.link} {...props} />}
         />
       ) : (
         <HomeQueueSkeleton />
       )}
-      {pm ? <MilestonesPanel items={pm.upcoming} today={today} /> : <MilestonesSkeleton />}
+      <div className="flex min-w-0 flex-col gap-5">
+        {pm ? <MilestonesPanel items={pm.upcoming} today={today} /> : <MilestonesSkeleton />}
+        {pm
+          ? pm.todayOnSite && <TodayPanel items={pm.todayOnSite} />
+          : canViewDiary(access) && <TodaySkeleton />}
+      </div>
+      {sticky && (
+        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
+          <AddEntryLink className="h-11 w-full shadow-lg" />
+        </div>
+      )}
     </div>
   )
 }

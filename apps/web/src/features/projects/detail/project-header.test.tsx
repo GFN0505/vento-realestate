@@ -13,6 +13,7 @@ const NO_MENU = {
   statuses: [],
   onStatus: null,
   archive: null,
+  diary: null,
 }
 
 function renderHeader(project: ProjectDetail, menu = NO_MENU) {

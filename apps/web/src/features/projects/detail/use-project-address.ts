@@ -1,10 +1,20 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { useOverlayHistory } from '@/lib/overlay-history'
-import type { ProjectSearch, ProjectSheet } from './project-search'
+import type { ProjectSearch, ProjectSheet, ProjectTab } from './project-search'
 
 const route = getRouteApi('/_app/_shell/projects/$projectId')
 
-/** The project page's moves through its address: sheets, the tab and the activity page. */
+/** The tab's lists start again from their first page and chip. */
+const LIST_RESET = {
+  entry: undefined,
+  issue: undefined,
+  filter: undefined,
+  status: undefined,
+  type: undefined,
+  listPage: undefined,
+} satisfies Partial<ProjectSearch>
+
+/** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
 export function useProjectAddress() {
   const navigate = route.useNavigate()
   const overlay = useOverlayHistory()
@@ -17,10 +27,21 @@ export function useProjectAddress() {
       overlay.close(
         () => void go((prev) => ({ ...prev, sheet: undefined, milestone: undefined }), true),
       ),
-    tab: (tab: 'plan' | 'activity') =>
-      void go((prev) => ({ ...prev, tab: tab === 'plan' ? undefined : tab }), true),
+    tab: (tab: ProjectTab) =>
+      void go((prev) => ({ ...prev, ...LIST_RESET, tab: tab === 'plan' ? undefined : tab }), true),
     activityPage: (page: number) =>
       void go((prev) => ({ ...prev, page: page > 1 ? page : undefined })),
+    /** A chip or the kind: the list starts again at page 1 (replacing, as filters do). */
+    listFilter: (patch: Pick<ProjectSearch, 'filter' | 'status' | 'type'>) =>
+      void go((prev) => ({ ...prev, ...patch, listPage: undefined }), true),
+    listPage: (page: number) =>
+      void go((prev) => ({ ...prev, listPage: page > 1 ? page : undefined })),
+    /** An entry's sheet over the feed (or over Issues, from an issue's Open entry). */
+    openEntry: (entry: string) =>
+      overlay.opened(go((prev) => ({ ...prev, issue: undefined, entry }))),
+    closeEntry: () => overlay.close(() => void go((prev) => ({ ...prev, entry: undefined }), true)),
+    openIssue: (issue: string) => overlay.opened(go((prev) => ({ ...prev, issue }))),
+    closeIssue: () => overlay.close(() => void go((prev) => ({ ...prev, issue: undefined }), true)),
   }
 }
 
