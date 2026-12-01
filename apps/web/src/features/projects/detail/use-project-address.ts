@@ -15,6 +15,7 @@ const LIST_RESET = {
   phase: undefined,
   q: undefined,
   item: undefined,
+  imports: undefined,
 } satisfies Partial<ProjectSearch>
 
 /** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
@@ -51,6 +52,10 @@ export function useProjectAddress() {
     /** BoQ: an item's sheet, or `new` for Add item. */
     openItem: (item: string) => overlay.opened(go((prev) => ({ ...prev, tab: 'boq', item }))),
     closeItem: () => overlay.close(() => void go((prev) => ({ ...prev, item: undefined }), true)),
+    /** BoQ: the import history sheet. */
+    openImports: () => overlay.opened(go((prev) => ({ ...prev, tab: 'boq', imports: true }))),
+    closeImports: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, imports: undefined }), true)),
   }
 }
 

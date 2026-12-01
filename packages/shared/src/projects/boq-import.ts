@@ -261,8 +261,13 @@ function numberProblem(
   textValue: string,
 ): string {
   switch (reason) {
-    case 'negative':
-      return field === 'quantity' ? 'Enter a quantity above 0.' : `Enter a ${field} of 0 or more.`
+    case 'negative': {
+      // "(500.00)" is an accountant's minus: say how it was read, so the fix is obvious.
+      const read = `"${textValue.trim()}" reads as a negative ${field}.`
+      return field === 'quantity'
+        ? `${read} Enter a quantity above 0.`
+        : `${read} Enter a ${field} of 0 or more.`
+    }
     case 'too_large':
       return `This ${field} is too large: use up to ${MAX_WHOLE[field]} digits before the point.`
     case 'ambiguous':

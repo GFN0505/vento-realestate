@@ -1,13 +1,24 @@
-import { CloudOffIcon, PlusIcon, SearchXIcon, TableIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { CloudOffIcon, FileSpreadsheetIcon, PlusIcon, SearchXIcon, TableIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { COSTS_COPY } from './costs-words'
 import { preloadItemSheet } from './item-sheet-lazy'
 
-export function AddItemButton({ onClick, className }: { onClick: () => void; className?: string }) {
+export function AddItemButton({
+  onClick,
+  className,
+  variant = 'default',
+}: {
+  onClick: () => void
+  className?: string
+  variant?: 'default' | 'outline'
+}) {
   return (
     <Button
+      variant={variant}
       onClick={onClick}
       onPointerEnter={preloadItemSheet}
       onFocus={preloadItemSheet}
@@ -19,11 +30,63 @@ export function AddItemButton({ onClick, className }: { onClick: () => void; cla
   )
 }
 
-/** No items at all: what a BoQ is for, and one way to start. */
-export function BoqEmpty({ onAdd }: { onAdd: (() => void) | null }) {
+/** **Import BoQ**: the page beside the project (its parser loads only after a file is picked). */
+export function ImportBoqLink({
+  projectId,
+  variant = 'default',
+  className,
+}: {
+  projectId: string
+  variant?: 'default' | 'outline'
+  className?: string
+}) {
   return (
-    <EmptyState icon={TableIcon} action={onAdd && <AddItemButton onClick={onAdd} />}>
-      {COSTS_COPY.boqEmpty}
+    <Link
+      to="/projects/$projectId/import-boq"
+      params={{ projectId }}
+      preload="intent"
+      className={buttonVariants({ variant, className: cn('max-md:h-11', className) })}
+    >
+      <FileSpreadsheetIcon aria-hidden />
+      {COSTS_COPY.importBoq}
+    </Link>
+  )
+}
+
+/** No items at all (spec UI copy): import the QS's file, or add items by hand. */
+export function BoqEmpty({
+  onAdd,
+  importTo,
+  menu,
+  addQuiet = false,
+}: {
+  onAdd: (() => void) | null
+  /** Import BoQ is the primary (here or in the phone's sticky bar): Add item is outlined. */
+  addQuiet?: boolean
+  /** The project, when the person may import (Excel import in the plan, Projects create). */
+  importTo: string | null
+  /** The ⋯ with Import history: an undone or waiting import is still reachable here (C4). */
+  menu: ReactNode
+}) {
+  return (
+    <EmptyState
+      icon={TableIcon}
+      action={
+        (importTo || onAdd || menu) && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {importTo && <ImportBoqLink projectId={importTo} />}
+            {onAdd && (
+              <AddItemButton
+                onClick={onAdd}
+                variant={importTo || addQuiet ? 'outline' : 'default'}
+              />
+            )}
+            {menu}
+          </div>
+        )
+      }
+    >
+      {importTo || addQuiet || onAdd === null ? COSTS_COPY.boqEmpty : COSTS_COPY.boqEmptyByHand}
     </EmptyState>
   )
 }

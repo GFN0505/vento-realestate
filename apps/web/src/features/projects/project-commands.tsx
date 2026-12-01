@@ -3,6 +3,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router'
 import { PROJECT_STATUS_LABELS } from '@vento/shared'
 import {
   Building2Icon,
+  FileSpreadsheetIcon,
   FlagIcon,
   FolderPlusIcon,
   LoaderCircleIcon,
@@ -72,6 +73,7 @@ export function ProjectCommands({ search, close }: Props) {
     access.features.has('projects.costs') &&
     can(access.permissions, 'projects', 'create')
   const addItem = costs && projectId !== undefined && page?.costs != null && page.readOnly === null
+  const importBoq = addItem && access.features.has('platform.import')
   const parcel = useParcelPage()
   const overlay = useOverlayHistory()
   // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
@@ -193,6 +195,27 @@ export function ProjectCommands({ search, close }: Props) {
             >
               <TableIcon aria-hidden />
               Add BoQ item
+            </CommandItem>
+          )}
+          {importBoq && (
+            <CommandItem
+              value="project:import-boq"
+              keywords={[
+                'Import BoQ',
+                page?.name ?? '',
+                'excel spreadsheet bill of quantities upload xlsx csv qs',
+              ]}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/projects/$projectId/import-boq',
+                    params: { projectId: projectId ?? '' },
+                  }),
+              )}
+            >
+              <FileSpreadsheetIcon aria-hidden />
+              {/* Names the project, so it can't be mistaken for another (UI review 13). */}
+              Import BoQ · {page?.name}
             </CommandItem>
           )}
           {costs && (

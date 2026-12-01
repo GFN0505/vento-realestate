@@ -186,6 +186,7 @@ export function LoadedProject({ project, search, address }: Props) {
         onIntent={preloadDetailSheets}
         addEntry={canAdd}
         addItem={canAddItem ? () => address.openItem('new') : null}
+        importTo={canAddItem && access.features.has('platform.import') ? project.id : null}
       />
       <ConfirmDialog
         open={confirming !== null}

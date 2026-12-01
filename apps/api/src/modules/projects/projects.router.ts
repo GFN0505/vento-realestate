@@ -12,6 +12,7 @@ import {
   fixBoqImportRow,
   fixBoqImportSection,
   listBoqImports,
+  listWaitingBoqImports,
   startBoqImport,
   undoBoqImport,
 } from './boq-import.service'
@@ -327,6 +328,9 @@ export const projectsRouter = {
     list: member.projects.boqImport.list
       .use(seeCosts)
       .handler(({ context, input }) => listBoqImports(serviceContext(context), input)),
+    waiting: member.projects.boqImport.waiting
+      .use(seeCosts)
+      .handler(({ context, input }) => listWaitingBoqImports(serviceContext(context), input)),
     undo: member.projects.boqImport.undo
       .use(editCosts)
       .handler(({ context, input }) => undoBoqImport(serviceContext(context), input)),

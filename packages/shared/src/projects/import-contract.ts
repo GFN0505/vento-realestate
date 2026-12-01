@@ -10,10 +10,12 @@ import {
   boqImportRow,
   boqImportRows,
   boqImportRowsInput,
+  boqWaitingImports,
   fixBoqImportRowInput,
   fixBoqImportSectionInput,
   listBoqImportsInput,
   startBoqImportInput,
+  waitingBoqImportsInput,
 } from './import-schema'
 
 // Import BoQ (plan §5, decision 0033). Gated on `projects.costs` here and on `platform.import` in
@@ -51,6 +53,8 @@ export const projectBoqImportContract = {
   discard: costs.input(boqImportJobInput).output(z.object({ ok: z.literal(true) })),
   /** projects.view. The project's imports, newest first; staged ones only to their creator. */
   list: costs.input(listBoqImportsInput).output(boqImportJobs),
+  /** projects.view. The caller's own staged imports across the projects in their scope. */
+  waiting: costs.input(waitingBoqImportsInput).output(boqWaitingImports),
   /** projects.edit. CONFLICT `undo_expired`, `already_undone`, `import_costed` (slice 4). */
   undo: costs.input(boqImportJobInput).output(jobAndSummary),
 }

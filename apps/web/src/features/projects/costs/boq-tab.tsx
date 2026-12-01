@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { BOQ_PAGE_SIZE } from '@vento/shared'
 import { useEffect } from 'react'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { TeamPagination } from '@/features/team/team-pagination'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { BoqCards } from './boq-cards'
-import { AddItemButton, BoqEmpty, BoqFilteredEmpty, CostsError } from './boq-states'
+import { BoqMenu } from './boq-menu'
+import { AddItemButton, BoqEmpty, BoqFilteredEmpty, CostsError, ImportBoqLink } from './boq-states'
 import { BoqSummary } from './boq-summary'
 import { BoqTable } from './boq-table'
 import { BoqToolbar } from './boq-toolbar'
@@ -13,6 +15,7 @@ import { boqListQuery } from './costs-queries'
 import { CostsSkeleton } from './costs-skeleton'
 import type { CostsTabProps } from './costs-tabs-lazy'
 import { COSTS_COPY } from './costs-words'
+import { LazyImportHistory } from './import/import-history-lazy'
 import { LazyItemSheet, preloadItemSheet } from './item-sheet-lazy'
 
 /**
@@ -32,6 +35,9 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
   const add = canAdd ? () => address.openItem('new') : null
   const open = canEdit ? address.openItem : null
   const filtered = Boolean(phaseId || search.q)
+  // Import needs Excel import in the plan as well as BoQ and budget (question 4).
+  const imports = useEffectiveAccess().features.has('platform.import')
+  const importTo = imports && canAdd ? project.id : null
   const last = data ? Math.max(1, Math.ceil(data.total / BOQ_PAGE_SIZE)) : 1
   // A page past the end (an old link, or removals emptied it) moves to the last page.
   useEffect(() => {
@@ -52,12 +58,29 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
   return (
     <section aria-label="BoQ" className="flex flex-col gap-4">
       {summary.itemCount === 0 ? (
-        <BoqEmpty onAdd={phone ? null : add} />
+        // Phones: Import BoQ is the sticky bar's one primary, Add item a quiet second here.
+        <BoqEmpty
+          onAdd={phone && !importTo ? null : add}
+          importTo={phone ? null : importTo}
+          addQuiet={importTo !== null}
+          menu={imports && <BoqMenu onHistory={address.openImports} />}
+        />
       ) : (
         <>
           <BoqSummary
             summary={summary}
-            actions={add && !phone && <AddItemButton onClick={add} />}
+            actions={
+              (importTo || (add && !phone) || imports) && (
+                <>
+                  {importTo && (
+                    // A BoQ with items: adding by hand is the everyday action (UI review polish).
+                    <ImportBoqLink projectId={importTo} variant="outline" />
+                  )}
+                  {add && !phone && <AddItemButton onClick={add} />}
+                  {imports && <BoqMenu onHistory={address.openImports} />}
+                </>
+              )
+            }
           />
           <BoqToolbar
             summary={summary}
@@ -101,6 +124,14 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
             />
           </div>
         </>
+      )}
+      {imports && (
+        <LazyImportHistory
+          projectId={project.id}
+          open={search.imports === true}
+          onClose={address.closeImports}
+          canUndo={canEdit}
+        />
       )}
       <LazyItemSheet
         project={project}
