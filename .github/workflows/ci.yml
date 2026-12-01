@@ -110,16 +110,17 @@ jobs:
       - name: Bundle size
         run: pnpm --filter @vento/web bundle:check
 
-  # The suite outgrew one runner's 30 minutes (desktop + mobile, 1,000+ tests), so it runs in
-  # three shards on their own runners, each with its own database and bucket.
+  # The suite outgrew one runner's 30 minutes (desktop + mobile, 1,500+ tests), so it runs in
+  # five shards on their own runners, each with its own database and bucket. Three shards
+  # passed 30 minutes once the site diary landed; 40 leaves room for the suite to grow.
   e2e:
-    name: End-to-end (${{ matrix.shard }}/3)
+    name: End-to-end (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     services:
       postgres:
@@ -203,7 +204,7 @@ jobs:
         run: pnpm --filter @vento/web exec playwright install --with-deps chromium
 
       - name: End-to-end tests
-        run: pnpm e2e --shard=${{ matrix.shard }}/3
+        run: pnpm e2e --shard=${{ matrix.shard }}/5
         env:
           STORAGE_DRIVER: s3
 
