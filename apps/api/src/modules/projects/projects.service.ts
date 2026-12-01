@@ -28,7 +28,7 @@ import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { projectScope } from './project-access'
 import { behindSql } from './project-progress-sql'
-import { projectDetail, rowFacts, rowQuery, toProjectRow } from './project-read'
+import { costsOn, projectDetail, rowFacts, rowQuery, toProjectRow } from './project-read'
 
 // Projects (plan §4): the list, the options for the project filter and ⌘K, the detail and the
 // name hint. Create is in project-create.service.ts; edits in project-changes.service.ts.
@@ -117,7 +117,7 @@ export async function listProjects(
   )
   return {
     ...toPage(
-      rows.map((r) => toProjectRow(r, facts, today)),
+      rows.map((r) => toProjectRow(r, facts, today, costsOn(ctx))),
       input,
       count?.n ?? 0,
     ),

@@ -66,6 +66,11 @@ export const projects = pgTable(
       .references(() => users.id, { onDelete: 'restrict' }),
     archivedAt: timestamptz(),
     archivedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    /** When the phases' original budgets were kept (slice 3): once, never overwritten. */
+    budgetBaselinedAt: timestamptz(),
+    budgetBaselinedByUserId: uuid().references((): AnyPgColumn => users.id, {
+      onDelete: 'restrict',
+    }),
     ...timestamps,
   },
   (t) => [
@@ -94,6 +99,7 @@ export const projects = pgTable(
     index('projects_manager_idx').on(t.managerMemberId),
     index('projects_created_by_idx').on(t.createdByUserId),
     index('projects_archived_by_idx').on(t.archivedByUserId),
+    index('projects_budget_baselined_by_idx').on(t.budgetBaselinedByUserId),
     check('projects_name_length', sql`char_length(${t.name}) between 2 and 120`),
     check(
       'projects_dates_paired',
@@ -116,6 +122,10 @@ export const projects = pgTable(
     check(
       'projects_archived_by_only_archived',
       sql`${t.archivedByUserId} is null or ${t.archivedAt} is not null`,
+    ),
+    check(
+      'projects_budget_baselined_paired',
+      sql`(${t.budgetBaselinedAt} is null) = (${t.budgetBaselinedByUserId} is null)`,
     ),
   ],
 )
@@ -196,6 +206,10 @@ export const projectPhases = pgTable(
     actualStartOn: date({ mode: 'string' }),
     actualEndOn: date({ mode: 'string' }),
     percentComplete: smallint().notNull().default(0),
+    /** Slice 3: Σ its BoQ items' amounts, written with every item change (checked at commit). */
+    budget: numeric({ precision: 14, scale: 2 }).notNull().default('0'),
+    /** The budget when it was kept as the original (once; 0 for a phase added after). */
+    originalBudget: numeric({ precision: 14, scale: 2 }),
     updatedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
     ...timestamps,
   },
@@ -218,6 +232,11 @@ export const projectPhases = pgTable(
     check(
       'project_phases_planned_dates',
       sql`(${t.plannedStartOn} is null) = (${t.plannedEndOn} is null) and (${t.plannedStartOn} is null or ${t.plannedStartOn} <= ${t.plannedEndOn})`,
+    ),
+    check('project_phases_budget_not_negative', sql`${t.budget} >= 0`),
+    check(
+      'project_phases_original_budget_not_negative',
+      sql`${t.originalBudget} is null or ${t.originalBudget} >= 0`,
     ),
     check(
       'project_phases_actual_end',

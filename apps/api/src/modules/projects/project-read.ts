@@ -15,6 +15,9 @@ import {
   phasePlannedPercent,
   plannedPercent,
   scheduleOf,
+  sumMoney,
+  unweightedPhases,
+  weighsByBudget,
 } from '@vento/shared'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
@@ -42,7 +45,7 @@ import {
   readOnlyReason,
 } from './project-access'
 import { parcelPart } from './project-parcels-read'
-import { daysBehindSql } from './project-progress-sql'
+import { daysBehindSql, projectBudgetSql } from './project-progress-sql'
 
 // How projects read (plan §4): the list row and the project page. Batched by project ids, never
 // one query per project. "Today" is Lagos's.
@@ -58,6 +61,9 @@ type PhaseFact = {
   actualStartOn: string | null
   actualEndOn: string | null
   percentComplete: number
+  /** Slice 3: its BoQ total; weighs it once the project's BoQ total is above 0. */
+  budget: string
+  originalBudget: string | null
 }
 
 /** Every phase of these projects. */
@@ -78,6 +84,8 @@ export async function phasesOf(
       actualStartOn: projectPhases.actualStartOn,
       actualEndOn: projectPhases.actualEndOn,
       percentComplete: projectPhases.percentComplete,
+      budget: projectPhases.budget,
+      originalBudget: projectPhases.originalBudget,
     })
     .from(projectPhases)
     .where(
@@ -125,9 +133,14 @@ async function nextMilestones(
   return new Map(rows.map(({ projectId, ...m }) => [projectId, m]))
 }
 
-/** The list row's columns: the record, the manager's name and the most overdue days. */
+/** The list row's columns: the record, the manager's name, the most overdue days and budget. */
 export function rowColumns(today: string) {
-  return { ...projectColumns, managerName: users.name, daysBehind: daysBehindSql(today) }
+  return {
+    ...projectColumns,
+    managerName: users.name,
+    daysBehind: daysBehindSql(today),
+    budget: projectBudgetSql,
+  }
 }
 
 /** Projects with their company and manager, ready for rowColumns. */
@@ -146,7 +159,11 @@ export function rowQuery(db: DbOrTx, today: string) {
     .leftJoin(users, eq(users.id, members.userId))
 }
 
-export type RowRecord = ProjectRecord & { managerName: string | null; daysBehind: number | null }
+export type RowRecord = ProjectRecord & {
+  managerName: string | null
+  daysBehind: number | null
+  budget: string
+}
 
 export type RowFacts = {
   phases: Map<string, PhaseFact[]>
@@ -165,7 +182,16 @@ export async function rowFacts(
   return { phases, next }
 }
 
-export function toProjectRow(p: RowRecord, facts: RowFacts, today: string): ProjectRow {
+/** BoQ and budget are available to the organization: the budget fields are filled. */
+export const costsOn = (ctx: Pick<ServiceContext, 'features'>): boolean =>
+  ctx.features.has('projects.costs')
+
+export function toProjectRow(
+  p: RowRecord,
+  facts: RowFacts,
+  today: string,
+  withCosts: boolean,
+): ProjectRow {
   const phases = facts.phases.get(p.id) ?? []
   const planned = plannedPercent(phases, today)
   const next = facts.next.get(p.id)
@@ -190,6 +216,7 @@ export function toProjectRow(p: RowRecord, facts: RowFacts, today: string): Proj
     manager: p.managerName ? { name: p.managerName } : null,
     plannedHandoverOn: p.plannedHandoverOn,
     archivedAt: p.archivedAt?.toISOString() ?? null,
+    budget: withCosts ? p.budget : null,
   }
 }
 
@@ -198,7 +225,7 @@ export async function projectRow(db: DbOrTx, ctx: ReadCtx, id: string): Promise<
   const today = lagosTodayIso()
   const [row] = await rowQuery(db, today).where(and(projectScope(ctx), eq(projects.id, id)))
   if (!row) throw notFound()
-  return toProjectRow(row, await rowFacts(db, ctx.organizationId, [id]), today)
+  return toProjectRow(row, await rowFacts(db, ctx.organizationId, [id]), today, costsOn(ctx))
 }
 
 async function milestonesOf(db: DbOrTx, organizationId: string, projectId: string) {
@@ -331,6 +358,7 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
   const perms = ctx.member.permissions
   const canEdit = hasPermission(perms, 'projects', 'edit')
   const readOnly = readOnlyReason(p)
+  const withCosts = costsOn(ctx)
   return {
     id: p.id,
     name: p.name,
@@ -359,9 +387,16 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
     plannedStartOn: p.plannedStartOn,
     plannedUnits: p.plannedUnits,
     areas,
-    phases: phases.map(({ projectId: _, ...ph }) => ({
-      ...ph,
+    phases: phases.map((ph) => ({
+      id: ph.id,
+      phase: ph.phase,
+      plannedStartOn: ph.plannedStartOn,
+      plannedEndOn: ph.plannedEndOn,
+      actualStartOn: ph.actualStartOn,
+      actualEndOn: ph.actualEndOn,
+      percentComplete: ph.percentComplete,
       plannedPercentToday: phasePlannedPercent(ph, today),
+      budget: withCosts ? ph.budget : null,
     })),
     milestones: sorted.map((m) => ({
       id: m.id,
@@ -395,5 +430,22 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
     },
     nextStatuses: readOnly || !canEdit ? [] : nextStatuses(p.status, phases),
     readOnly,
+    budget: withCosts ? sumMoney(phases.map((ph) => ph.budget)) : null,
+    costs: withCosts ? costsPart(p, phases) : null,
+  }
+}
+
+/** The project's budget facts: total, original total once kept, and how phases weigh. */
+function costsPart(
+  p: Pick<ProjectRecord, 'budgetBaselinedAt'>,
+  phases: readonly PhaseFact[],
+): NonNullable<ProjectDetail['costs']> {
+  const baselined = p.budgetBaselinedAt !== null
+  return {
+    budget: sumMoney(phases.map((ph) => ph.budget)),
+    originalTotal: baselined ? sumMoney(phases.map((ph) => ph.originalBudget ?? '0.00')) : null,
+    baselinedAt: p.budgetBaselinedAt?.toISOString() ?? null,
+    weightedBy: weighsByBudget(phases) ? 'budget' : 'default',
+    unweightedPhases: unweightedPhases(phases),
   }
 }

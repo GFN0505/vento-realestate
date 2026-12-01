@@ -38,5 +38,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0030](0030-project-limits-narrow-company-limits.md) | Project limits narrow company limits; the project filter is a view filter | accepted (built in Projects slice 2; slice 1 routes every query through `projectScope`) |
 | [0031](0031-offline-queue-for-site-work.md) | Offline queue for site work: a per-person outbox in IndexedDB, a hand-written service worker, idempotent saves | accepted (amends 0025: 30 uploads in progress per person) |
 | [0032](0032-site-photos-made-on-the-phone-hidden-never-deleted.md) | Site photos: made on the phone, stripped of metadata, hidden but never deleted | accepted (retention per purpose for legal before release) |
+| [0034](0034-phase-budgets-are-stored-sums-of-the-boq.md) | Phase budgets are stored sums of the BoQ; budgets weight progress; the original budget is kept once | accepted (built in Projects slice 3 PR 1; amended by 0035; 0033, spreadsheet import, arrives with PR 2) |
+| [0035](0035-original-budget-kept-by-owner-or-admin.md) | The original budget is kept by an Owner or Admin; approvals for post-baseline BoQ changes and an owner-only superseding baseline come before purchasing or Finance read budgets | accepted (amends 0034; built in Projects slice 3 PR 1) |
 
 Template: [0000-template.md](0000-template.md)

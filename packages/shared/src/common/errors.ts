@@ -89,6 +89,11 @@ export const badRequestReason = z.enum([
    * every photo before upload (decision 0032), so the outbox sends it without this photo.
    */
   'file_metadata',
+  // Projects & site (slice 3): BoQ, rates and budget.
+  /** quantity × rate, or the BoQ total, would be over ₦999,999,999,999.99. */
+  'amount_too_large',
+  /** A rate of 0 or less on a quote ("Enter a rate above 0."). */
+  'rate_positive',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -267,6 +272,25 @@ export const conflictReason = z.enum([
   'edit_window',
   /** The diary entry is archived: restore it first (also for its issue). */
   'entry_archived',
+  // Projects & site (slice 3): BoQ, rates and budget.
+  /** A material's unit, once it has rates or BoQ items ("… its unit stays."). */
+  'unit_in_use',
+  /** Linking a BoQ item to a material priced in another unit. */
+  'unit_mismatch',
+  /** The material is archived: no new quotes or links until it's restored. */
+  'material_archived',
+  /** A project already with 10,000 BoQ items. */
+  'too_many_items',
+  /** Removing a BoQ item a purchase order uses (slice 4). */
+  'item_costed',
+  /** Keep as original budget on a project that already has one (it's kept once). */
+  'already_baselined',
+  /** Keep as original budget before construction has started. */
+  'not_started',
+  /** Keep as original budget with a BoQ total of ₦0. */
+  'empty_boq',
+  /** Withdrawing a rate that came from a purchase order (slice 4). */
+  'rate_from_po',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

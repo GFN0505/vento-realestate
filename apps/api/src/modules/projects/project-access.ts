@@ -58,6 +58,8 @@ export type ProjectRecord = {
   planVersion: number
   archivedAt: Date | null
   updatedAt: Date
+  /** Slice 3: when the original budget was kept; null until then. */
+  budgetBaselinedAt: Date | null
 }
 
 export const projectColumns = {
@@ -80,6 +82,7 @@ export const projectColumns = {
   planVersion: projects.planVersion,
   archivedAt: projects.archivedAt,
   updatedAt: projects.updatedAt,
+  budgetBaselinedAt: projects.budgetBaselinedAt,
 }
 
 /**

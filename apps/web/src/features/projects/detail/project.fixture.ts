@@ -13,6 +13,7 @@ export const phase = (n: number, overrides: Partial<ProjectPhaseRow>): ProjectPh
   actualEndOn: null,
   percentComplete: 0,
   plannedPercentToday: '0.00',
+  budget: null,
   ...overrides,
 })
 
@@ -47,6 +48,8 @@ export function projectFixture(overrides: Partial<ProjectDetail> = {}): ProjectD
     manager: { memberId: id(3), name: 'Kunle Ojo' },
     plannedHandoverOn: '2027-07-28',
     archivedAt: null,
+    budget: null,
+    costs: null,
     version: 3,
     planVersion: 7,
     plannedStartOn: '2026-02-03',

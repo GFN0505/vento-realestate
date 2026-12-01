@@ -1,30 +1,44 @@
 import {
   addDays,
+  BUDGET_PANEL_LIMIT,
   byDueThenImpact,
+  completionFromSums,
+  Decimal,
   DUE_SOON_DAYS,
   daysBetween,
   lagosTodayIso,
   MAJOR_LATE_DAYS,
   milestoneStatus,
   OPEN_PROJECT_STATUSES,
+  overBy,
   type ProjectQueueItem,
   type ProjectsHome,
   type projectsHomeInput,
+  toMoneyString,
 } from '@vento/shared'
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
 import { parcels, projectMilestones, projectParcels, projects } from '@/db/schema'
 import { blockedParcels, blockedSince } from '@/modules/land/sales-block'
+import { phaseIdsOf } from './budget-writes'
+import { COSTS_SOURCE, NO_COST, phaseCosts } from './phase-costs'
 import { projectScope } from './project-access'
 import { seesParcel } from './project-parcels-read'
-import { behindSql, daysBehindSql, plannedPercentSql } from './project-progress-sql'
+import {
+  behindSql,
+  daysBehindSql,
+  plannedPercentSql,
+  projectBudgetSql,
+} from './project-progress-sql'
 import { sitePart } from './projects-home-site'
 
 // The Projects parts of Home (plan §7): the PM's Project progress tile, queue and Milestones
-// next 30 days; the MD's Project completion tile and Needs attention items. All follow the
+// next 30 days; the MD's Project completion tile (budget-weighted from slice 3), Needs attention
+// items and *Budget variance* panel. All follow the
 // company filter and the project filter (an id outside scope gives empty parts, never an error),
 // within projectScope. Bounded queries whatever the number of projects. Slice 2's site diary
 // parts are in projects-home-site.ts.
@@ -316,6 +330,104 @@ async function pmPart(
   }
 }
 
+/**
+ * The MD's *Project completion* (question 6): one bounded aggregate over the counted projects,
+ * finished in Decimal by completionFromSums. Budgets are the stored phase sums (decision 0034).
+ */
+async function completionPart(db: DbOrTx, counted: SQL, today: string) {
+  const rows = db
+    .select({
+      percent: sql<string>`${projects.progressPercent}`.as('percent'),
+      budget: sql<string>`${projectBudgetSql}`.as('budget'),
+      behindNow: sql<boolean>`(${open} and ${behindSql(today)})`.as('behind_now'),
+    })
+    .from(projects)
+    .where(counted)
+    .as('counted')
+  const [row] = await db
+    .select({
+      n: sql<number>`count(*)::int`,
+      sumPercent: sql<string>`coalesce(sum(${rows.percent}), 0)::text`,
+      nWithBudget: sql<number>`(count(*) filter (where ${rows.budget} > 0))::int`,
+      sumBudget: sql<string>`coalesce(sum(${rows.budget}) filter (where ${rows.budget} > 0), 0)::text`,
+      sumPercentWithBudget: sql<string>`coalesce(sum(${rows.percent}) filter (where ${rows.budget} > 0), 0)::text`,
+      sumPercentBudget: sql<string>`coalesce(sum(${rows.percent} * ${rows.budget}) filter (where ${rows.budget} > 0), 0)::text`,
+      behind: sql<number>`(count(*) filter (where ${rows.behindNow}))::int`,
+    })
+    .from(rows)
+  const sums = {
+    n: row?.n ?? 0,
+    sumPercent: row?.sumPercent ?? '0',
+    nWithBudget: row?.nWithBudget ?? 0,
+    sumBudget: row?.sumBudget ?? '0',
+    sumPercentWithBudget: row?.sumPercentWithBudget ?? '0',
+    sumPercentBudget: row?.sumPercentBudget ?? '0',
+  }
+  const { percent, weightedBy } = completionFromSums(sums)
+  return { percent, active: sums.n, behind: row?.behind ?? 0, weightedBy }
+}
+
+/**
+ * Slice 3's *Budget variance* panel: counted projects with a BoQ, with what's spent against each
+ * through the costs seam. The largest overrun first, then the largest budget, at most 6. While
+ * nothing is spent (slice 3) that is simply the largest budgets, read in SQL; slice 4 moves the
+ * overrun into the ordering query when phaseCosts becomes SQL.
+ */
+async function budgetPart(
+  db: DbOrTx,
+  ctx: ServiceContext,
+  counted: SQL,
+): Promise<NonNullable<NonNullable<ProjectsHome['executive']>['budget']>> {
+  const withBoq = and(counted, sql`${projectBudgetSql} > 0`)
+  const [rows, [count]] = await runQueries(db, [
+    () =>
+      db
+        .select({
+          projectId: projects.id,
+          name: projects.name,
+          budget: projectBudgetSql,
+          baselinedAt: projects.budgetBaselinedAt,
+          originalTotal: sql<string>`(select coalesce(sum(po.original_budget), 0)::numeric(14, 2)
+            from project_phases po
+            where po.organization_id = ${qualified(projects.organizationId)}
+              and po.project_id = ${qualified(projects.id)})`,
+        })
+        .from(projects)
+        .where(withBoq)
+        .orderBy(desc(projectBudgetSql), asc(projects.id))
+        .limit(BUDGET_PANEL_LIMIT),
+    () => db.select({ n: sql<number>`count(*)::int` }).from(projects).where(withBoq),
+  ])
+  const ids = rows.map((r) => r.projectId)
+  const [phases, costs] = await runQueries(db, [
+    () => phaseIdsOf(db, ctx, ids),
+    () => phaseCosts(db, ctx.organizationId, ids),
+  ])
+  const spentOf = new Map<string, Decimal>()
+  for (const ph of phases) {
+    const c = costs.get(ph.id) ?? NO_COST
+    const was = spentOf.get(ph.projectId) ?? new Decimal(0)
+    spentOf.set(ph.projectId, was.plus(c.committed).plus(c.actual))
+  }
+  const items = rows.map((r) => {
+    const spent = toMoneyString(spentOf.get(r.projectId) ?? 0)
+    return {
+      projectId: r.projectId,
+      name: r.name,
+      budget: r.budget,
+      originalTotal: r.baselinedAt ? r.originalTotal : null,
+      spent,
+      overBy: overBy(spent, r.budget)?.amount ?? null,
+    }
+  })
+  items.sort(
+    (a, b) =>
+      new Decimal(b.overBy ?? 0).comparedTo(a.overBy ?? 0) ||
+      new Decimal(b.budget).comparedTo(a.budget),
+  )
+  return { items, total: count?.n ?? 0, costsFrom: COSTS_SOURCE }
+}
+
 async function executivePart(
   db: DbOrTx,
   ctx: ServiceContext,
@@ -323,22 +435,16 @@ async function executivePart(
   where: SQL,
   today: string,
 ): Promise<NonNullable<ProjectsHome['executive']>> {
-  const counted = and(where, inArray(projects.status, [...OPEN_PROJECT_STATUSES, 'completed']))
-  const [[completion], lateList, blocked] = await runQueries(db, [
-    () =>
-      db
-        .select({
-          percent: sql<
-            string | null
-          >`round(avg(${projects.progressPercent}), 2)::numeric(5, 2)::text`,
-          active: sql<number>`count(*)::int`,
-          behind: sql<number>`(count(*) filter (where ${open} and ${behindSql(today)}))::int`,
-        })
-        .from(projects)
-        .where(counted),
+  const counted = and(
+    where,
+    inArray(projects.status, [...OPEN_PROJECT_STATUSES, 'completed']),
+  ) as SQL
+  const [completion, lateList, blocked, budget] = await runQueries(db, [
+    () => completionPart(db, counted, today),
     () => lateMilestones(db, where, today, MAJOR_LATE_DAYS),
     // Land's own blockers are parcel-wide; with a project chosen, that project's replace them.
     async () => (input.projectId ? blockedItems(db, ctx, where) : []),
+    async () => (ctx.features.has('projects.costs') ? budgetPart(db, ctx, counted) : null),
   ])
   const items: ProjectQueueItem[] = [
     ...lateList.rows.map(
@@ -356,12 +462,9 @@ async function executivePart(
     ...blocked,
   ].sort(byDueThenImpact)
   return {
-    completion: {
-      percent: completion?.percent ?? null,
-      active: completion?.active ?? 0,
-      behind: completion?.behind ?? 0,
-    },
+    completion,
     attention: { items: items.slice(0, QUEUE_LIMIT), total: lateList.total + blocked.length },
+    budget,
   }
 }
 

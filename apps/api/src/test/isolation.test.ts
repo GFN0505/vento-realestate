@@ -6,12 +6,15 @@ import {
   approvalRequests,
   approvalRules,
   auditEvents,
+  boqItems,
   diaryEntries,
   diaryPhotos,
   encumbrances,
   entities,
   files,
   invitations,
+  materialRates,
+  materials,
   members,
   milestoneEvidence,
   organizations,
@@ -38,6 +41,7 @@ import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { landWorld } from '@/modules/land/land.test-world'
+import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { uniqueSuffix, withRollback } from './db'
@@ -1254,6 +1258,86 @@ async function diaryRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .select()
       .from(projectIssues)
       .where(eq(projectIssues.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: BoQ, materials and rates (slice 3)', () => {
+  it('answers not found for their materials, rates, items, BoQ and budget, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await costsFixture(tx, theirs, theirEntity.id)
+      const before = await costsRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of costsCalls(ids)) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their material can't be linked from my project, nor their phase used.
+      const { createProject: createProjectRow } = await import('./factories')
+      const myProject = await createProjectRow(tx, mine, {
+        entityId: myEntity.id,
+        status: 'in_construction',
+      })
+      const mine1 = {
+        projectId: myProject.id,
+        phaseId: myProject.phaseOf('superstructure').id,
+        description: 'Cement',
+        unit: 'bag',
+        quantity: '1',
+        rate: '1',
+      }
+      await expect(
+        client.projects.boq.addItem({ ...mine1, materialId: ids.material }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        client.projects.boq.addItem({ ...mine1, phaseId: ids.phase }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect(await costsRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists or totals another organization's materials or budgets", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await costsFixture(tx, theirs, theirEntity.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.materials.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.materials.options({})).toMatchObject({ items: [], total: 0 })
+      // Their name is free here.
+      await client.projects.materials.create({
+        name: 'Cement for Victoria Gardens Phase 2',
+        unit: 'bag',
+        group: 'other',
+      })
+      const home = await client.projects.home({ view: 'executive', projectId: ids.project })
+      expect(home.executive?.budget).toMatchObject({ items: [], total: 0 })
+      expect(home.executive?.completion.percent).toBeNull()
+    }))
+})
+
+/** Every BoQ and library row of an organization, to prove an attempt wrote nothing. */
+async function costsRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    materials: await tx
+      .select()
+      .from(materials)
+      .where(eq(materials.organizationId, organizationId)),
+    rates: await tx
+      .select()
+      .from(materialRates)
+      .where(eq(materialRates.organizationId, organizationId)),
+    items: await tx.select().from(boqItems).where(eq(boqItems.organizationId, organizationId)),
+    phases: await tx
+      .select()
+      .from(projectPhases)
+      .where(eq(projectPhases.organizationId, organizationId)),
     audit: await tx
       .select()
       .from(auditEvents)

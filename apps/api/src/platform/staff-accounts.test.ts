@@ -86,6 +86,10 @@ describe('discarding unfinished staff accounts', () => {
           'approval_decisions.user_id',
           'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // The BoQ and the material library (slice 3), like the rest of Projects, are written
+          // only through `member` procedures.
+          'boq_items.created_by_user_id',
+          'boq_items.updated_by_user_id',
           // The site diary, like the rest of Projects, is written only through `member` procedures.
           'diary_entries.archived_by_user_id',
           'diary_entries.author_user_id',
@@ -98,6 +102,10 @@ describe('discarding unfinished staff accounts', () => {
           // Uploads come only through `member` procedures, which staff accounts never reach.
           'files.uploaded_by_user_id',
           'invitations.invited_by_user_id',
+          'material_rates.entered_by_user_id',
+          'material_rates.withdrawn_by_user_id',
+          'materials.archived_by_user_id',
+          'materials.created_by_user_id',
           'members.removed_by_user_id',
           'members.user_id',
           // Projects records, like Land & title's, are written only through `member` procedures.
@@ -124,6 +132,7 @@ describe('discarding unfinished staff accounts', () => {
           'project_parcels.linked_by_user_id',
           'project_phases.updated_by_user_id',
           'projects.archived_by_user_id',
+          'projects.budget_baselined_by_user_id',
           'projects.created_by_user_id',
           'staff_invitations.invited_by_user_id',
           'staff_invitations.user_id',

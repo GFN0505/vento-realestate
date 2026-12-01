@@ -313,6 +313,35 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'projects.issue.raised': s('projects', 'Raised a site issue', projectsWhat.issueRaised),
   'projects.issue.resolved': s('projects', 'Resolved a site issue', projectsWhat.issueResolved),
   'projects.issue.reopened': s('projects', 'Reopened a site issue', projectsWhat.issueReopened),
+  'projects.material.created': s(
+    'projects',
+    'Added a material',
+    named('Added material', 'Added a material'),
+  ),
+  'projects.material.updated': s(
+    'projects',
+    'Changed a material',
+    named('Changed material', 'Changed a material'),
+  ),
+  'projects.material.archived': s(
+    'projects',
+    'Archived a material',
+    named('Archived material', 'Archived a material'),
+  ),
+  'projects.material.restored': s(
+    'projects',
+    'Restored a material',
+    named('Restored material', 'Restored a material'),
+  ),
+  'projects.rate.added': s('projects', 'Added a material rate', projectsWhat.rateAdded),
+  'projects.rate.withdrawn': s('projects', 'Withdrew a material rate', projectsWhat.rateWithdrawn),
+  'projects.rate.restored': s('projects', 'Restored a material rate', projectsWhat.rateRestored),
+  'projects.boq.item_changed': s('projects', 'Changed the BoQ', projectsWhat.boqItemChanged),
+  'projects.budget.baselined': s(
+    'projects',
+    'Kept the original budget',
+    projectsWhat.budgetBaselined,
+  ),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -432,6 +461,17 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   photoCount: 'Photos',
   locationRecorded: 'Location recorded',
   issueStatus: 'Issue status',
+  // BoQ and material rates (slice 3), stored as words: the phase label, the material's and area's
+  // names; quantities and amounts as stored decimals.
+  group: 'Group',
+  unit: 'Unit',
+  quantity: 'Quantity',
+  rate: 'Rate',
+  amount: 'Amount',
+  specification: 'Specification',
+  itemRef: 'Item ref',
+  section: 'Bill section',
+  material: 'Material',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -490,7 +530,8 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   }
   if (key === 'percent' && typeof value === 'number') return `${value}%`
   if (typeof value === 'number') return String(value)
-  if (typeof value === 'string' && key === 'acquisitionCost') return nairaText(value)
+  if (typeof value === 'string' && MONEY_KEYS.has(key)) return nairaText(value)
+  if (typeof value === 'string' && key === 'quantity') return quantityText(value)
   if (typeof value === 'string' && AREA_KEYS.has(key)) return `${hectares(value)} ha`
   // The full beacons are the boundary's history; the change reads as their count.
   if (key === 'beacons' && Array.isArray(value)) return beaconCountText(value.length)
@@ -508,6 +549,7 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
 }
 
 const AREA_KEYS = new Set(['areaSqm', 'surveyPlanAreaSqm'])
+const MONEY_KEYS = new Set(['acquisitionCost', 'rate', 'amount'])
 
 const DATE_KEYS = new Set([
   'acquiredOn',
@@ -533,6 +575,16 @@ function nairaText(amount: string): string {
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return `₦${grouped}${fraction === undefined ? '' : `.${fraction}`}`
 }
+
+/** "18400.000" → "18,400"; "12.500" → "12.5". */
+function quantityText(value: string): string {
+  const [whole = '', fraction = ''] = value.split('.')
+  const kept = fraction.replace(/0+$/, '')
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${kept ? `.${kept}` : ''}`
+}
+
+/** "₦9,800.00" for sentences built from audit values. */
+export const auditNairaText = nairaText
 
 const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3))
 

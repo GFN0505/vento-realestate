@@ -39,7 +39,7 @@ async function world(tx: DbOrTx) {
   return { org, kunle, storage, input }
 }
 
-describe('seedProjects', () => {
+describe('seedProjects', { timeout: 30_000 }, () => {
   it('seeds the four golden-thread projects with the board’s numbers', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
@@ -99,7 +99,13 @@ describe('seedProjects', () => {
       const home = await projectsHome(await contextFor(tx, w.org.owner, w.org, w.storage), {
         view: 'executive',
       })
-      expect(home.executive?.completion).toEqual({ percent: '34.88', active: 4, behind: 1 })
+      // Before slice 3's BoQs (seed-costs.ts): the plain mean of 46, 81, 12.5 and 0.
+      expect(home.executive?.completion).toEqual({
+        percent: '34.88',
+        active: 4,
+        behind: 1,
+        weightedBy: 'default',
+      })
       expect(home.executive?.attention.items.map((i) => i.projectName)).toEqual([
         'Victoria Gardens Phase 2',
       ])

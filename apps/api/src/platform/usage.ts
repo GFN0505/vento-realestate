@@ -1,7 +1,7 @@
 import type { CountLimitKey, FeatureKey } from '@vento/shared'
 import { and, count, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { entities, parcels, projects } from '@/db/schema'
+import { boqItems, entities, parcels, projects } from '@/db/schema'
 
 type Counter = (db: DbOrTx, organizationId: string) => Promise<number>
 
@@ -69,6 +69,15 @@ async function activeParcels(db: DbOrTx, organizationId: string): Promise<number
   return row?.n ?? 0
 }
 
+/** BoQ items: what BoQ and budget would hide if it became unavailable (their weights stay). */
+async function boqItemCount(db: DbOrTx, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(boqItems)
+    .where(eq(boqItems.organizationId, organizationId))
+  return row?.n ?? 0
+}
+
 /**
  * Records that drop out of view when a feature becomes unavailable, for the command warning
  * ("Lekki Partners Ltd has 214 records in Sales"). Modules register theirs when they ship.
@@ -76,4 +85,5 @@ async function activeParcels(db: DbOrTx, organizationId: string): Promise<number
 export const FEATURE_RECORD_COUNTERS: Partial<Record<FeatureKey, Counter>> = {
   land: activeParcels,
   projects: activeProjects,
+  'projects.costs': boqItemCount,
 }

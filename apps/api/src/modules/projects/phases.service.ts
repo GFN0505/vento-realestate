@@ -1,4 +1,5 @@
 import {
+  Decimal,
   inPhaseOrder,
   PHASE_LABELS,
   type ProjectDetail,
@@ -12,13 +13,14 @@ import { qualified } from '@/db/qualified'
 import { projectPhases } from '@/db/schema'
 import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { budgetState } from './budget-writes'
 import { assertFresh, assertWritable, loadProject, projectTarget } from './project-access'
 import { projectDetail } from './project-read'
 import { refreshPlan } from './project-writes'
 
-// Edit phases (plan §2): the full list wanted. A phase leaves only at 0% with no milestones (the
-// 0028 trigger and the milestones' foreign key back it up); one added back is a new row. Planned
-// dates are the baseline: they change only while the project is in planning.
+// Edit phases (plan §2): the full list wanted. A phase leaves only at 0% with no milestones, no
+// BoQ items and no original budget (the 0029/0035 trigger and the foreign keys back it up); one
+// added back is a new row. Planned dates are the baseline: they change only in planning.
 
 type Input = z.output<typeof setPhasesInput>
 /** A phase's planned dates as the audit trail keeps them, by phase label. */
@@ -42,6 +44,10 @@ export async function setPhases(ctx: ServiceContext, input: Input): Promise<Proj
         milestones: sql<number>`(select count(*)::int from project_milestones m
           where m.organization_id = ${qualified(projectPhases.organizationId)}
             and m.phase_id = ${qualified(projectPhases.id)})`,
+        boqItems: sql<number>`(select count(*)::int from boq_items b
+          where b.organization_id = ${qualified(projectPhases.organizationId)}
+            and b.phase_id = ${qualified(projectPhases.id)})`,
+        originalBudget: projectPhases.originalBudget,
       })
       .from(projectPhases)
       .where(
@@ -63,7 +69,18 @@ export async function setPhases(ctx: ServiceContext, input: Input): Promise<Proj
       if (r.milestones > 0) {
         throw conflict('phase_in_use', `${label} has milestones. Move them first.`)
       }
+      if (r.boqItems > 0) {
+        const items =
+          r.boqItems === 1 ? '1 BoQ item' : `${r.boqItems.toLocaleString('en-NG')} BoQ items`
+        throw conflict('phase_in_use', `${label} has ${items}. Move or remove them first.`)
+      }
+      if (r.originalBudget !== null && new Decimal(r.originalBudget).gt(0)) {
+        throw conflict('phase_in_use', `${label} has an original budget, so it stays.`)
+      }
     }
+    // A phase added once the original budget is kept starts with an original of ₦0 (decision
+    // 0034), so every phase has one exactly when the project is baselined.
+    const { baselinedAt } = await budgetState(tx, ctx, p.id)
     const byPhase = new Map(current.map((c) => [c.phase, c]))
     const added: string[] = []
     const moved: string[] = []
@@ -83,6 +100,7 @@ export async function setPhases(ctx: ServiceContext, input: Input): Promise<Proj
           phase: w.phase,
           plannedStartOn: start,
           plannedEndOn: end,
+          ...(baselinedAt && { originalBudget: '0.00' }),
         })
         continue
       }
