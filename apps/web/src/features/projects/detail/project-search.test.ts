@@ -54,4 +54,10 @@ describe("a project's address", () => {
       q: undefined,
     })
   })
+
+  it('opens the import history from ?imports=1 on the BoQ tab only', () => {
+    expect(validateProjectSearch({ tab: 'boq', imports: 1 }).imports).toBe(true)
+    expect(validateProjectSearch({ tab: 'boq', imports: '1' }).imports).toBe(true)
+    expect(validateProjectSearch({ tab: 'budget', imports: 1 }).imports).toBeUndefined()
+  })
 })

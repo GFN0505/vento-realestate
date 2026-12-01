@@ -1149,6 +1149,11 @@ async function costsMatrix(
       call: (x) => x.projects.boqImport.list({ projectId: viewed.id }),
     },
     {
+      name: 'projects.boqImport.waiting',
+      action: 'view',
+      call: (x) => x.projects.boqImport.waiting({}),
+    },
+    {
       name: 'projects.boqImport.addRows',
       action: 'create',
       call: (x) =>
@@ -1338,6 +1343,8 @@ const LIBRARY_OPEN = new Set([
   'projects.materials.create',
   'projects.rates.list',
   'projects.rates.add',
+  // Not about any one project: your own waiting imports, filtered to your scope inside.
+  'projects.boqImport.waiting',
 ])
 
 /** Changing or withdrawing what's in the library needs every company and project (owner, B). */

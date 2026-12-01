@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
+import { SAMPLE_CSV } from '../support/boq-import'
 import { expect, PROJECT_NAMES, test, toastOf } from '../support/projects'
 
-// J-PRJ-01 (slice 1, without the BoQ): New project, the phases, Create project, the banner.
+// J-PRJ-01: New project, the phases, Create project, the banner; and (step 4) the BoQ imported.
 
 const START = '2027-02-01'
 const HANDOVER = '2028-02-01'
@@ -121,4 +122,34 @@ test('Sales can read the Projects list but has no New project button', async ({ 
   await expect(page.getByRole('link', { name: PROJECT_NAMES.victoria })).toBeVisible()
 
   await expect(page.getByRole('button', { name: 'New project' })).toHaveCount(0)
+})
+
+test('the journey ends with the BoQ imported: each phase gets its budget', async ({
+  fixture,
+  signIn,
+}) => {
+  test.setTimeout(90_000)
+  const page = await signIn('pm')
+  const sheet = await openNewProject(page)
+  await fillDetails(sheet, 'Ikeja Gardens', fixture.entities.victoria.name)
+  await sheet.getByLabel('State').selectOption({ label: 'Lagos' })
+  await sheet.getByLabel('LGA').selectOption({ index: 1 })
+  await sheet.getByRole('button', { name: 'Next' }).click()
+  await sheet.getByRole('button', { name: 'Create project' }).click()
+  await expect(page.getByRole('heading', { name: 'Ikeja Gardens', level: 1 })).toBeVisible()
+
+  await page.getByRole('tab', { name: 'BoQ' }).click()
+  await page.getByRole('link', { name: 'Import BoQ' }).first().click()
+  await page.getByLabel(/Choose (another )?file/).setInputFiles({
+    name: 'sample.csv',
+    mimeType: 'text/csv',
+    buffer: SAMPLE_CSV,
+  })
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await page.getByRole('button', { name: 'Check rows', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue to import', exact: true }).click()
+  await page.getByRole('button', { name: 'Import 3 items' }).click()
+  await page.getByRole('link', { name: 'View BoQ' }).click()
+  await expect(page.getByText('₦10,900,000 · 3 items')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Site preparation · ₦7.5m' })).toBeVisible()
 })

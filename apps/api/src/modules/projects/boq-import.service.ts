@@ -31,6 +31,7 @@ import {
   materials,
   projectAreas,
   projectPhases,
+  projects,
   users,
 } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
@@ -57,6 +58,7 @@ import {
   assertWritable,
   loadProject,
   type ProjectRecord,
+  projectScope,
   projectTarget,
   readOnlyReason,
 } from './project-access'
@@ -799,6 +801,57 @@ export async function listBoqImports(
   ])
   return toPage(
     rows.map((r) => toJob(r, ctx, p, now)),
+    input,
+    count?.n ?? 0,
+  )
+}
+
+/**
+ * The caller's own imports still waiting, across the projects in their scope (at most 3 per
+ * person): the way out of `too_many_imports` from any project. Newest first.
+ */
+export async function listWaitingBoqImports(
+  ctx: ServiceContext,
+  input: { page: number; pageSize: number },
+) {
+  assertImportAvailable(ctx)
+  const where = and(
+    eq(importJobs.organizationId, ctx.organizationId),
+    eq(importJobs.kind, 'boq'),
+    eq(importJobs.status, 'staged'),
+    eq(importJobs.createdByUserId, ctx.user.id),
+    projectScope(ctx),
+  )
+  const scoped = and(
+    eq(projects.organizationId, importJobs.organizationId),
+    eq(projects.id, importJobs.projectId),
+  )
+  const { limit, offset } = pageOffset(input)
+  const [rows, [count]] = await runQueries(ctx.db, [
+    () =>
+      ctx.db
+        .select({
+          id: importJobs.id,
+          fileName: importJobs.fileName,
+          createdAt: importJobs.createdAt,
+          projectId: projects.id,
+          projectName: projects.name,
+        })
+        .from(importJobs)
+        .innerJoin(projects, scoped)
+        .where(where)
+        .orderBy(desc(importJobs.createdAt), desc(importJobs.id))
+        .limit(limit)
+        .offset(offset),
+    () =>
+      ctx.db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(importJobs)
+        .innerJoin(projects, scoped)
+        .where(where),
+  ])
+  return toPage(
+    rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     input,
     count?.n ?? 0,
   )

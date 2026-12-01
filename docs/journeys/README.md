@@ -41,7 +41,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`; boundary in slice 3) |
 | J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`) |
 | J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 2, on `feat/land-encumbrances-web`) |
-| J-PRJ-01 | Create a project with phases, budget and BoQ | Project manager | [03-projects-and-site](03-projects-and-site.md) | built (slice 1, without the BoQ) |
+| J-PRJ-01 | Create a project with phases, budget and BoQ | Project manager | [03-projects-and-site](03-projects-and-site.md) | built |
 | J-PRJ-02 | Log a site diary entry from site (and read the diary) | Site engineer, PM | [03-projects-and-site](03-projects-and-site.md) | built (slice 2) |
 | J-PRJ-03 | Request materials, raise and receive a PO | Site engineer, PM | [03-projects-and-site](03-projects-and-site.md) | draft |
 | J-PRJ-04 | Complete a milestone that bills buyers | Project manager | [03-projects-and-site](03-projects-and-site.md) | draft |

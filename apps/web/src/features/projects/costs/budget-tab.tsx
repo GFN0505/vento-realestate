@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { WalletIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { formatDate } from '@/lib/format'
 import { Fact } from '../detail/project-facts'
 import { BaselineBanner, needsBaseline } from './baseline-banner'
-import { CostsError } from './boq-states'
+import { CostsError, ImportBoqLink } from './boq-states'
 import { BudgetBars } from './budget-bars'
 import { budgetFacts } from './budget-values'
 import { budgetQuery } from './costs-queries'
@@ -19,7 +20,9 @@ import { isPositive } from './money-words'
  * Remaining, then each phase's bar. Committed and actual are ₦0 until purchasing (slice 4), and
  * the tab says so plainly (question 1).
  */
-export function BudgetTab({ project, address }: CostsTabProps) {
+export function BudgetTab({ project, address, canAdd }: CostsTabProps) {
+  const imports = useEffectiveAccess().features.has('platform.import')
+  const importTo = imports && canAdd ? project.id : null
   const query = useQuery(budgetQuery(project.id))
   const view = query.data
   if (query.isError && !view) {
@@ -38,12 +41,16 @@ export function BudgetTab({ project, address }: CostsTabProps) {
       <EmptyState
         icon={WalletIcon}
         action={
-          <Button variant="outline" onClick={() => address.tab('boq')} className="max-md:h-11">
-            {COSTS_COPY.goToBoq}
-          </Button>
+          importTo ? (
+            <ImportBoqLink projectId={importTo} />
+          ) : (
+            <Button variant="outline" onClick={() => address.tab('boq')} className="max-md:h-11">
+              {COSTS_COPY.goToBoq}
+            </Button>
+          )
         }
       >
-        {COSTS_COPY.budgetEmpty}
+        {importTo ? COSTS_COPY.budgetEmpty : COSTS_COPY.budgetEmptyByHand}
       </EmptyState>
     )
   }
