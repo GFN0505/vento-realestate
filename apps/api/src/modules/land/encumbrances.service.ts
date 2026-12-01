@@ -28,6 +28,7 @@ import type { EncumbranceClearPayload } from './encumbrance-clear'
 import { dateWords, encumbranceRecordedEmails } from './encumbrance-emails'
 import { type EncumbranceRecord, loadEncumbrance } from './encumbrance-read'
 import {
+  assertEntityActiveLocked,
   assertNotFuture,
   assertPermission,
   assertWritable,
@@ -139,6 +140,7 @@ export async function recordEncumbrance(
     // FOR UPDATE: a sale checking the block (FOR SHARE) waits for this, or this for it.
     const parcel = await loadParcel(tx, ctx, input.parcelId, { lock: true })
     assertWritable(parcel)
+    await assertEntityActiveLocked(tx, ctx.organizationId, parcel.entityId)
     const name = await freeName(tx, ctx, parcel.id, suffixOf(input))
     const evidence = await addVersion(tx, ctx, parcel, {
       type: 'encumbrance_evidence',

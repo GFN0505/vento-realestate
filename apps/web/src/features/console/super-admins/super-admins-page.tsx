@@ -32,7 +32,8 @@ export function SuperAdminsPage() {
   const navigate = useNavigate()
   const list = useQuery(superAdminsQuery())
   const invitations = useQuery(invitationsQuery())
-  const rows = list.data
+  const rows = list.data?.items
+  const adminCount = list.data?.total ?? 0
   const go = (next: SuperAdminsSearch, replace = false) => {
     if (!replace) rememberOpener()
     void navigate({ to: '/console/super-admins', search: next, replace })
@@ -47,13 +48,13 @@ export function SuperAdminsPage() {
   const withdrawing = search.withdraw
     ? invitations.data?.find((i) => i.id === search.withdraw)
     : undefined
-  const total = (rows?.length ?? 0) + (invitations.data?.length ?? 0)
+  const total = adminCount + (invitations.data?.length ?? 0)
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Super-admins"
-        description={rows ? plural(rows.length, 'super-admin') : ' '}
+        description={rows ? plural(adminCount, 'super-admin') : ' '}
         actions={
           <Button onClick={() => go({ invite: true })} className="max-md:h-11">
             <UserPlusIcon aria-hidden />

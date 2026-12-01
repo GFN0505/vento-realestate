@@ -389,6 +389,8 @@ describe('members from the Team page', () => {
             eq(auditEvents.action, 'member.access_changed'),
           ),
         )
+        // One transaction gives both rows the same timestamp; UUID v7 ids keep write order.
+        .orderBy(auditEvents.id)
       expect(events.map((e) => e.after)).toEqual([
         { role: 'Sales', entities: 'all' },
         { role: 'Finance', entities: 'all' },

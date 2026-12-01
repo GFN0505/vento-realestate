@@ -1,6 +1,7 @@
 import {
   type Entity,
   type EntityArchivePreview,
+  entityEncumberedMessage,
   type entityInput,
   type ListEntitiesOutput,
   type listEntitiesInput,
@@ -8,14 +9,14 @@ import {
   normaliseTin,
   type updateEntityInput,
 } from '@vento/shared'
-import { and, asc, count, eq, ilike, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, countDistinct, eq, ilike, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import { effectiveEntityIdsSql } from '@/access/effective-limits'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
-import { entities, users } from '@/db/schema'
+import { encumbrances, entities, parcels, users } from '@/db/schema'
 import { conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
@@ -254,6 +255,37 @@ async function activeEntityCount(db: DbOrTx, organizationId: string) {
   return row?.n ?? 0
 }
 
+/** Parcels of the company with an active encumbrance (cleared ones don't count). */
+async function encumberedParcelCount(
+  db: DbOrTx,
+  organizationId: string,
+  entityId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ n: countDistinct(encumbrances.parcelId) })
+    .from(encumbrances)
+    .innerJoin(
+      parcels,
+      and(
+        eq(parcels.organizationId, encumbrances.organizationId),
+        eq(parcels.id, encumbrances.parcelId),
+      ),
+    )
+    .where(
+      and(
+        eq(encumbrances.organizationId, organizationId),
+        eq(encumbrances.status, 'active'),
+        eq(parcels.entityId, entityId),
+      ),
+    )
+  return row?.n ?? 0
+}
+
+/** Its parcels' encumbrances must be cleared first: an archived company's parcels are read-only. */
+function encumberedConflict(entityName: string, n: number) {
+  return conflict('entity_encumbered', entityEncumberedMessage(entityName, n), { count: n })
+}
+
 export async function archivePreview(
   ctx: ServiceContext,
   id: string,
@@ -263,6 +295,7 @@ export async function archivePreview(
     isLastActive:
       entity.status === 'active' && (await activeEntityCount(ctx.db, ctx.organizationId)) === 1,
     members: await membersOnlyThisEntity(ctx.db, ctx.organizationId, id),
+    encumberedParcels: await encumberedParcelCount(ctx.db, ctx.organizationId, id),
   }
 }
 
@@ -280,6 +313,10 @@ export async function archiveEntity(ctx: ServiceContext, id: string): Promise<En
     if ((await activeEntityCount(tx, ctx.organizationId)) <= 1) {
       throw conflict('last_entity', `${ctx.organizationName} needs at least one active company.`)
     }
+    // Under the entity's FOR UPDATE: recording an encumbrance or moving a parcel in holds it FOR
+    // SHARE, so nothing new lands between this count and the archive.
+    const encumbered = await encumberedParcelCount(tx, ctx.organizationId, id)
+    if (encumbered > 0) throw encumberedConflict(entity.name, encumbered)
     const limitedMembers = await membersOnlyThisEntity(tx, ctx.organizationId, id)
     const [row] = await tx
       .update(entities)

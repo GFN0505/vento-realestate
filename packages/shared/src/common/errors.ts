@@ -236,6 +236,11 @@ export const conflictReason = z.enum([
   'no_rule',
   /** Archiving a parcel with an active encumbrance ("Clear the caveat before archiving …"). */
   'encumbered',
+  /**
+   * Archiving a company whose parcels have an active encumbrance; `count` is how many parcels:
+   * "2 parcels in Parkview Estates Ltd have an active encumbrance. Clear them first."
+   */
+  'entity_encumbered',
   /** Editing an encumbrance while a request to clear it waits. */
   'clearing_pending',
   /** The encumbrance is cleared: frozen, nothing changes it. */
@@ -402,7 +407,10 @@ export const errorMap = {
       invitationId: id.optional(),
       /** `approval_pending`: the request already waiting for this record and action. */
       requestId: id.optional(),
-      /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */
+      /**
+       * `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters;
+       * `entity_encumbered`: the company's parcels with an active encumbrance.
+       */
       count: z.number().int().min(0).optional(),
     }),
   },

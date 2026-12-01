@@ -2,6 +2,7 @@ import { APIError } from 'better-auth/api'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { recordTotpStep } from '@/auth/second-factor'
 import type { DbOrTx } from '@/db/client'
 import {
   accounts,
@@ -532,6 +533,26 @@ describe('console confirm limits (L3, L4)', () => {
       await expect(access.confirm(ctx, { method: 'code', code })).resolves.toMatchObject({
         window: 'open',
       })
+      await expect(access.confirm(ctx, { method: 'code', code })).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        data: { reason: 'wrong_code' },
+      })
+    }))
+
+  it('refuses a code whose step sign-in already recorded', () =>
+    withRollback(async (tx) => {
+      const admin = await createSuperAdmin(tx)
+      const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+      await tx.insert(twoFactors).values({
+        userId: admin.id,
+        secret: await symmetricEncrypt({ key: 'test-key', data: `base32:${secret}` }),
+        backupCodes: 'x',
+      })
+      // What the sign-in hook writes once a code has been accepted there.
+      const at = Date.now()
+      await recordTotpStep(tx, admin.id, Math.floor(at / 30_000))
+      const code = totpFromUri(`otpauth://totp/Vento Real Estate:x?secret=${secret}`, at)
+      const ctx = await accessContext(tx, admin, { totpKey: async () => 'test-key' })
       await expect(access.confirm(ctx, { method: 'code', code })).rejects.toMatchObject({
         code: 'BAD_REQUEST',
         data: { reason: 'wrong_code' },

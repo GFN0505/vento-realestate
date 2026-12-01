@@ -31,6 +31,9 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Approved Claude Design export (419 boards) with design notes, tokens and a screen inventory linked to each board.
 
 ### Changed
+- Companies: archiving a company whose parcels have an active encumbrance is refused straight away, saying how many parcels need clearing first.
+- Approvals: approval steps list the specific roles first and Admin last ("Land & legal, Finance or Admin").
+- Send for approval says so when you're offline, and keeps what you typed.
 - Finance can now approve in Land & title, so it can be the first approver when an encumbrance is cleared. Its other Land & title rights stay view only.
 - Roles that can approve now require two-step sign-in: Land & legal, Project manager, Facility and any custom role with Approve. People in those roles see the usual banner and have 7 days to set it up.
 - "Entity" is now "Company" everywhere you read it.
@@ -38,6 +41,7 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Inviting people: an email that belongs to a Vento Real Estate staff account can't be invited to your organization. That row says so ("… is a Vento Real Estate staff account and can't join an organization. Use a different email."), and the rest of the invitations still go.
 
 ### Security
+- An authenticator code that's already been used, for example to sign in, is refused when turning two-step sign-in off, and counts as a wrong try.
 - Changes Vento Real Estate makes to your plan or features now require a staff member's two-step sign-in and are recorded with who made them. Your audit trail still shows them as "Vento Real Estate", in plain words. Staff who can make these changes can't turn off their own two-step sign-in.
 - Vento Real Estate staff now use separate staff accounts, never your organization's member list: a staff account can't join or create an organization.
 - Unused sign-in endpoints are switched off, and wrong two-step codes are counted everywhere.

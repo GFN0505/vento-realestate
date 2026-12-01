@@ -107,7 +107,7 @@ describe('land.encumbrance.clear: asking', () => {
       expect(await stateOf(w)).toEqual({ status: 'active', blocked: true })
       expect(sent.parcel.encumbrances[0]?.pendingClear).toMatchObject({
         requestId: sent.pendingRequestId,
-        waitingFor: 'Admin, Land & legal or Finance',
+        waitingFor: 'Land & legal, Finance or Admin',
         isOwn: true,
       })
       expect((await clearanceDocs(w)).map((d) => d.name)).toContain(
@@ -433,7 +433,7 @@ describe('land.encumbrance.clear: the plug-in', () => {
         }),
       ).toMatchObject({
         needed: true,
-        chain: 'Needs approval by Admin, Land & legal or Finance, then Owner.',
+        chain: 'Needs approval by Land & legal, Finance or Admin, then Owner.',
         blocked: null,
         pendingRequestId: null,
       })

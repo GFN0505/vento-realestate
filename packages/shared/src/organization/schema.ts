@@ -192,5 +192,17 @@ export const entityArchivePreview = z.object({
     count: z.number().int().min(0),
     names: z.array(z.string()).max(3),
   }),
+  /** Parcels of the company with an active encumbrance; above 0, archiving is refused. */
+  encumberedParcels: z.number().int().min(0),
 })
 export type EntityArchivePreview = z.infer<typeof entityArchivePreview>
+
+/**
+ * Why a company can't be archived yet, from the preview or the server's `entity_encumbered`:
+ * "2 parcels in Parkview Estates Ltd have an active encumbrance. Clear them first."
+ */
+export function entityEncumberedMessage(entityName: string, parcels: number): string {
+  return parcels === 1
+    ? `1 parcel in ${entityName} has an active encumbrance. Clear it first.`
+    : `${parcels} parcels in ${entityName} have an active encumbrance. Clear them first.`
+}

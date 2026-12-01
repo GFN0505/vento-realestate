@@ -1,6 +1,11 @@
 import { consoleOrpc } from '../api'
 
-export const superAdminsQuery = () => consoleOrpc.console.superAdmins.list.queryOptions()
+/**
+ * The first page only, at the largest size: Vento has a handful of super-admins, so one page
+ * holds them all. A pager is needed only past 100.
+ */
+export const superAdminsQuery = () =>
+  consoleOrpc.console.superAdmins.list.queryOptions({ input: { page: 1, pageSize: 100 } })
 
 /** Open staff invitations (at most 5), and expired ones from the last 30 days. */
 export const invitationsQuery = () => consoleOrpc.console.superAdmins.invitations.queryOptions()

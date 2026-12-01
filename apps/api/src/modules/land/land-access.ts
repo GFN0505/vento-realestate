@@ -145,8 +145,28 @@ export function assertWritable(
 }
 
 /**
+ * Re-reads the parcel's company under a FOR SHARE lock, refusing if it was archived meanwhile.
+ * Archiving takes the company row FOR UPDATE before counting its active encumbrances, so either
+ * this waits and sees the archive, or the archive waits and counts what this records.
+ */
+export async function assertEntityActiveLocked(
+  db: DbOrTx,
+  organizationId: string,
+  entityId: string,
+): Promise<void> {
+  const [row] = await db
+    .select({ name: entities.name, status: entities.status })
+    .from(entities)
+    .where(and(eq(entities.organizationId, organizationId), eq(entities.id, entityId)))
+    .for('share')
+  if (!row) throw notFound()
+  if (row.status === 'archived') throw entityArchivedConflict(row.name)
+}
+
+/**
  * A company the member may put a parcel under: in this organization and their companies (else
- * NOT_FOUND), and active (else CONFLICT `entity_archived`).
+ * NOT_FOUND), and active (else CONFLICT `entity_archived`). FOR SHARE for the same reason as
+ * `assertEntityActiveLocked`: a parcel can carry an active encumbrance into it.
  */
 export async function loadActiveEntity(
   db: DbOrTx,
@@ -163,6 +183,7 @@ export async function loadActiveEntity(
         entityScope(ctx.member, entities.id),
       ),
     )
+    .for('share')
   if (!row) throw notFound()
   if (row.status === 'archived') {
     throw conflict('entity_archived', `${row.name} is archived. Choose another company.`)

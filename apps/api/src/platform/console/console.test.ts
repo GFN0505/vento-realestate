@@ -403,12 +403,33 @@ describe('super-admins', () => {
       const ada = await createSuperAdmin(tx)
       const tunde = await createSuperAdmin(tx, { name: 'Tunde Ola' })
       const { client } = consoleClientAs(tx, ada)
-      const list = await client.console.superAdmins.list()
-      expect(list.find((r) => r.userId === ada.id)).toMatchObject({
+      const { items } = await client.console.superAdmins.list({ page: 1, pageSize: 100 })
+      expect(items.find((r) => r.userId === ada.id)).toMatchObject({
         isYou: true,
         canResetTwoStep: false,
       })
-      expect(list.find((r) => r.userId === tunde.id)).toMatchObject({ canResetTwoStep: true })
+      expect(items.find((r) => r.userId === tunde.id)).toMatchObject({ canResetTwoStep: true })
+    }))
+
+  it('pages super-admins oldest first, with the total, leaving out removed ones', () =>
+    withRollback(async (tx) => {
+      const ada = await createSuperAdmin(tx)
+      const tunde = await createSuperAdmin(tx, { name: 'Tunde Ola' })
+      const gone = await createSuperAdmin(tx, { name: 'Gone Away' }, { revoked: true })
+      const { client } = consoleClientAs(tx, ada)
+      const all = await client.console.superAdmins.list({ page: 1, pageSize: 100 })
+      const ids = all.items.map((r) => r.userId)
+      // Same grant time in one transaction: the id breaks the tie, so Ada comes first.
+      expect(ids.filter((id) => id === ada.id || id === tunde.id)).toEqual([ada.id, tunde.id])
+      expect(ids).not.toContain(gone.id)
+      expect(all.total).toBe(all.items.length)
+      // Parallel test files can only add later grants, at the end: Tunde's page is stable.
+      const page = ids.indexOf(tunde.id) + 1
+      await expect(client.console.superAdmins.list({ page, pageSize: 1 })).resolves.toMatchObject({
+        items: [{ userId: tunde.id }],
+        page,
+        pageSize: 1,
+      })
     }))
 
   it("won't let you remove yourself", () =>

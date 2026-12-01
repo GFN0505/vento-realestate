@@ -1,3 +1,4 @@
+import type { SystemRoleKey } from '../access/default-roles'
 import { MODULE_LABELS, type PermissionModule } from '../access/permissions'
 import { Decimal } from '../common/decimal'
 import type { Currency } from '../common/schemas'
@@ -26,7 +27,37 @@ function groupDigits(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
-/** One step's roles: "Finance", "Owner or Admin", "Owner, Admin or Finance". */
+/**
+ * How a step's roles are listed, as the spec writes them: the specific roles first, custom roles
+ * (`null`, then A–Z), Owner, and Admin last: "Land & legal, Finance or Admin", "Owner or Admin".
+ * The server orders by the same list in SQL.
+ */
+export const APPROVER_ROLE_ORDER: readonly (SystemRoleKey | null)[] = [
+  'land_legal',
+  'project_manager',
+  'sales',
+  'finance',
+  'hr',
+  'facility',
+  'viewer',
+  null,
+  'owner',
+  'admin',
+]
+
+/** Sorts a step's roles into `APPROVER_ROLE_ORDER`, then A–Z. */
+export function byApproverOrder(
+  a: { key: SystemRoleKey | null; name: string },
+  b: { key: SystemRoleKey | null; name: string },
+): number {
+  const rank = APPROVER_ROLE_ORDER.indexOf(a.key) - APPROVER_ROLE_ORDER.indexOf(b.key)
+  return rank !== 0 ? rank : a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+}
+
+/**
+ * One step's roles, already in `APPROVER_ROLE_ORDER`: "Finance", "Owner or Admin",
+ * "Land & legal, Finance or Admin".
+ */
 export function stepText(roleNames: readonly string[]): string {
   if (roleNames.length <= 1) return roleNames[0] ?? ''
   return `${roleNames.slice(0, -1).join(', ')} or ${roleNames[roleNames.length - 1]}`
@@ -165,6 +196,8 @@ export const APPROVAL_COPY = {
   expired: "This request expired. Ask again if it's still needed.",
   alreadyPending: "There's already a request waiting for this.",
   offline: "You're offline. Approve when you're back online.",
+  /** The Send for approval sheet's line while offline: what was typed stays. */
+  sendOffline: "You're offline. What you typed is kept; send when you're back online.",
   emailSecurity: 'For your security, approving happens in Vento Real Estate, not from this email.',
   sendTitle: 'Send for approval',
   whyPlaceholder: 'What should the approver know?',

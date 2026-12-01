@@ -60,7 +60,7 @@ import {
   RAN_AT_ONCE,
   type RegisteredPlugin,
 } from './plugin'
-import { loadRules, SYSTEM_ORDER } from './rules'
+import { APPROVER_ORDER, loadRules } from './rules'
 
 /**
  * Pending requests expire after 7 days without a decision (spec open question 5), counted on the
@@ -542,7 +542,7 @@ async function stepWords(tx: DbOrTx, requestId: string, position: number): Promi
     select ro.name from approval_request_step_roles sr
     join roles ro on ro.id = sr.role_id and ro.organization_id = sr.organization_id
     where sr.request_id = ${requestId} and sr.position = ${position}
-    order by array_position(${SYSTEM_ORDER}, ro.key) nulls last, lower(ro.name)
+    order by array_position(${APPROVER_ORDER}, ro.key), lower(ro.name)
   `)
   return stepText(result.rows.map((r) => r.name))
 }
