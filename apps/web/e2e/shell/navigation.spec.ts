@@ -138,7 +138,10 @@ for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
         await expect(tabLinks).toHaveText(['Home', ...tabs])
         const sheet = await openMore(page)
         const approvalsInMore = approves && !tabs.includes('Approvals') ? ['Approvals'] : []
-        const inMore = [...approvalsInMore, ...navItems.filter((label) => !(tabs as readonly string[]).includes(label))]
+        const inMore = [
+          ...approvalsInMore,
+          ...navItems.filter((label) => !(tabs as readonly string[]).includes(label)),
+        ]
         const links = sheet.getByRole('region', { name: 'Modules' }).getByRole('link')
         await expect
           .poll(async () => withoutFooter((await links.allTextContents()).map(stripSoon)))
