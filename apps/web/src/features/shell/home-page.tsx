@@ -61,9 +61,13 @@ export function HomePage() {
         ...(showsProjectsSection(access) ? (['projects'] as const) : []),
         ...(showsAttention(access) ? (['attention'] as const) : []),
       ]
-  // Phones: room at the foot of the page for Land & legal's sticky Upload document.
+  // Phones: room at the foot of the page for Land & legal's sticky Upload document, and the
+  // project manager's sticky Add diary entry.
   const stickyRoom =
-    landSection && access.roleKey === 'land_legal' && can(access.permissions, 'land', 'create')
+    (landSection && can(access.permissions, 'land', 'create')) ||
+    (showsProjectsSection(access) &&
+      access.features.has('projects.site_diary') &&
+      can(access.permissions, 'projects', 'create'))
 
   return (
     <div

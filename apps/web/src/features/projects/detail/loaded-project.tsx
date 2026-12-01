@@ -6,9 +6,10 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
+import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { todayInLagos } from '@/lib/format'
 import { useMediaQuery } from '@/lib/use-media-query'
-import { cn } from '@/lib/utils'
 import { PROJECTS_COPY } from '../project-words'
 import { preloadProjectSheet } from '../sheet/project-sheet-lazy'
 import { preloadDetailSheets } from './detail-sheets-lazy'
@@ -20,7 +21,9 @@ import { ProjectActivity } from './project-activity'
 import { ProjectBanners } from './project-banners'
 import { archiveProject, moveStatus, restoreProject, unlinkParcel } from './project-changes'
 import { ProjectHeader } from './project-header'
-import type { ProjectSearch } from './project-search'
+import type { ProjectSearch, ProjectTab } from './project-search'
+import { ProjectTabs } from './project-tabs'
+import { LazySiteTabs, preloadSiteTabs } from './site-tabs-lazy'
 import type { ProjectAddress } from './use-project-address'
 
 const WIDE = '(min-width: 1024px)'
@@ -37,7 +40,15 @@ export function LoadedProject({ project, search, address }: Props) {
   const [restoring, setRestoring] = useState(false)
   const [confirming, setConfirming] = useState<NextStatus | null>(null)
   const today = todayInLagos()
-  const tab = wide ? 'plan' : (search.tab ?? 'plan')
+  const diary = canViewDiary(access)
+  const canAdd = diary && canAddDiary(access) && project.readOnly === null
+  const tabs: ProjectTab[] = [
+    'plan',
+    ...(diary ? (['diary', 'issues'] as const) : []),
+    ...(wide ? [] : (['activity'] as const)),
+  ]
+  const tab: ProjectTab = search.tab && tabs.includes(search.tab) ? search.tab : 'plan'
+  const site = tab === 'diary' || tab === 'issues' ? tab : null
   const unfinished = project.phases.filter((p) => p.percentComplete < 100).length
 
   const onStatus = (next: NextStatus) =>
@@ -63,6 +74,7 @@ export function LoadedProject({ project, search, address }: Props) {
       )}
       <ProjectHeader
         project={project}
+        compactFacts={site !== null}
         abilities={abilities}
         primary={primary}
         onPrimary={onPrimary}
@@ -86,31 +98,23 @@ export function LoadedProject({ project, search, address }: Props) {
           ),
           onStatus: abilities.changeStatus ? onStatus : null,
           archive: abilities.archive ? () => void archiveProject(queryClient, project.id) : null,
+          diary: canAdd ? project.id : null,
         }}
       />
       <ProjectBanners project={project} canViewLand={canViewLand} />
-      {!wide && (
-        <div role="tablist" aria-label="Project" className="-mb-2 flex gap-1 border-b">
-          {(['plan', 'activity'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => address.tab(t)}
-              className={cn(
-                'min-h-11 border-b-2 px-2.5 font-semibold text-[13px] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring',
-                tab === t
-                  ? 'border-brand text-foreground'
-                  : 'border-transparent text-muted-foreground',
-              )}
-            >
-              {t === 'plan' ? 'Plan & milestones' : 'Activity'}
-            </button>
-          ))}
-        </div>
-      )}
+      <ProjectTabs tabs={tabs} current={tab} onTab={address.tab} onIntent={preloadSiteTabs} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
+        {site && (
+          <div className="min-w-0">
+            <LazySiteTabs
+              tab={site}
+              project={project}
+              search={search}
+              address={address}
+              canAdd={canAdd}
+            />
+          </div>
+        )}
         {tab === 'plan' && (
           <div className="flex min-w-0 flex-col gap-4">
             <section
@@ -141,28 +145,37 @@ export function LoadedProject({ project, search, address }: Props) {
         {(wide || tab === 'activity') && (
           <aside
             aria-label="Activity"
-            className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:px-5"
+            // Desktop: stays in view beside a long feed or plan. No inner scroll: a scrolling
+            // region would need its own tab stop, and the page's scroll reaches its end anyway.
+            className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:px-5 lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)]"
           >
             {wide && <h2 className="font-heading font-semibold text-[15px]">Activity</h2>}
             {activity}
           </aside>
         )}
       </div>
-      {primary && (
+      {tab === 'diary' && canAdd ? (
         <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
-          <Button
-            onClick={onPrimary}
-            onPointerDown={primary.kind === 'progress' ? preloadDetailSheets : undefined}
-            className="h-11 w-full shadow-lg"
-          >
-            {primary.kind === 'progress' ? (
-              <TrendingUpIcon aria-hidden />
-            ) : (
-              <FlagIcon aria-hidden />
-            )}
-            {primary.kind === 'progress' ? PROJECTS_COPY.updateProgress : primary.next.label}
-          </Button>
+          <AddEntryLink projectId={project.id} className="h-11 w-full shadow-lg" />
         </div>
+      ) : (
+        primary &&
+        tab !== 'issues' && (
+          <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
+            <Button
+              onClick={onPrimary}
+              onPointerDown={primary.kind === 'progress' ? preloadDetailSheets : undefined}
+              className="h-11 w-full shadow-lg"
+            >
+              {primary.kind === 'progress' ? (
+                <TrendingUpIcon aria-hidden />
+              ) : (
+                <FlagIcon aria-hidden />
+              )}
+              {primary.kind === 'progress' ? PROJECTS_COPY.updateProgress : primary.next.label}
+            </Button>
+          </div>
+        )
       )}
       <ConfirmDialog
         open={confirming !== null}

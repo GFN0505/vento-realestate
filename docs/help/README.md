@@ -48,5 +48,7 @@ docs/help/
 | [Record and clear an encumbrance](land-and-title/record-and-clear-an-encumbrance.md) | J-LND-03 | written |
 | [Create a project](projects/create-a-project.md) | J-PRJ-01 | written |
 | [Update a project's progress](projects/update-progress.md) | J-PRJ-05 | written |
+| [Log the site diary](projects/log-the-site-diary.md) | J-PRJ-02 | written |
+| [Resolve a site issue](projects/resolve-a-site-issue.md) | J-PRJ-06 | written |
 
 Status: `todo` · `written` · `published`

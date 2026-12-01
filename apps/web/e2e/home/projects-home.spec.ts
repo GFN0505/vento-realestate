@@ -29,7 +29,12 @@ test('the queue lists the late roof slab and the caveat blocking Abuja Heights, 
   const page = await signIn('pm')
   await openHome(page)
 
-  const items = page.getByRole('list', { name: 'Your queue' }).getByRole('listitem')
+  // The site diary adds "No diary yesterday" items on any day after a working day (none after a
+  // Sunday), so only the slice 1 items are counted here.
+  const items = page
+    .getByRole('list', { name: 'Your queue' })
+    .getByRole('listitem')
+    .filter({ hasNotText: 'No diary yesterday' })
   await expect(items).toHaveCount(2)
   const late = items.filter({ hasText: 'Roof slab · Block C is 12 days late' })
   await expect(late).toContainText(PROJECT_NAMES.victoria)

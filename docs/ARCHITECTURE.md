@@ -86,6 +86,12 @@ apps/
                            (land, projects, attention); each module chunk exports HomeTile and HomeSection.
                            features/shell/attention/ is owners' *Needs attention* (land blockers + late
                            milestones), its own lazy chunk; features/projects/ is lazy and forbidden in the entry
+      features/site-diary/ the site diary (slice 2): form/ (quick entry), outbox/ (IndexedDB queue and
+                           sync), photos/, chip/ (outbox chip, queue sheet), offline/ (offline start); feed/
+                           (the feed, the Site diary page, the entry sheet) and issues/ (the project's Issues
+                           tab and issue sheet), each sheet its own lazy chunk; the project page loads the
+                           Site diary and Issues tabs lazily (projects/detail/site-tabs-lazy.tsx). Lazy and
+                           forbidden in the entry, except feed/diary-search.ts (the route's address parser)
       components/          shared UI
       lib/orpc.ts          typed API client + TanStack Query helpers
     e2e/                   Playwright journeys (one spec per journey in docs/journeys)

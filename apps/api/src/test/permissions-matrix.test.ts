@@ -954,6 +954,11 @@ async function diaryMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, projectId:
       call: (x) => x.projects.diary.photoLink({ photoId: photoOf(viewed), disposition: 'inline' }),
     },
     { name: 'projects.issues.list', action: 'view', call: (x) => x.projects.issues.list({}) },
+    {
+      name: 'projects.issues.get',
+      action: 'view',
+      call: (x) => x.projects.issues.get({ id: resolving.id }),
+    },
     { name: 'projects.diary.setup', action: 'create', call: (x) => x.projects.diary.setup({}) },
     {
       name: 'projects.diary.create',

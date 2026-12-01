@@ -50,6 +50,7 @@ import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.in
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
+import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
 import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
@@ -272,6 +273,11 @@ const ConsoleReleasesKeyRoute = ConsoleReleasesKeyRouteImport.update({
   path: '/releases/$key',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AppShellDiaryIndexRoute = AppShellDiaryIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellDiaryRoute,
+} as any)
 const AppShellDiaryNewRoute = AppShellDiaryNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -405,6 +411,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/diary/': typeof AppShellDiaryIndexRoute
   '/land/': typeof AppShellLandIndexRoute
   '/projects/': typeof AppShellProjectsIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
@@ -428,7 +435,6 @@ export interface FileRoutesByTo {
   '/$': typeof AppShellSplatRoute
   '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
-  '/diary': typeof AppShellDiaryRouteWithChildren
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
   '/finance': typeof AppShellFinanceRoute
@@ -455,6 +461,7 @@ export interface FileRoutesByTo {
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/diary': typeof AppShellDiaryIndexRoute
   '/land': typeof AppShellLandIndexRoute
   '/projects': typeof AppShellProjectsIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
@@ -514,6 +521,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/_app/_shell/settings/security': typeof AppShellSettingsSecurityRoute
   '/_app/_shell/settings/team': typeof AppShellSettingsTeamRoute
+  '/_app/_shell/diary/': typeof AppShellDiaryIndexRoute
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
@@ -571,6 +579,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/security'
     | '/settings/team'
+    | '/diary/'
     | '/land/'
     | '/projects/'
     | '/settings/'
@@ -594,7 +603,6 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals'
     | '/compliance'
-    | '/diary'
     | '/documents'
     | '/estates'
     | '/finance'
@@ -621,6 +629,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/security'
     | '/settings/team'
+    | '/diary'
     | '/land'
     | '/projects'
     | '/settings'
@@ -679,6 +688,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/roles'
     | '/_app/_shell/settings/security'
     | '/_app/_shell/settings/team'
+    | '/_app/_shell/diary/'
     | '/_app/_shell/land/'
     | '/_app/_shell/projects/'
     | '/_app/_shell/settings/'
@@ -982,6 +992,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleReleasesKeyRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/_app/_shell/diary/': {
+      id: '/_app/_shell/diary/'
+      path: '/'
+      fullPath: '/diary/'
+      preLoaderRoute: typeof AppShellDiaryIndexRouteImport
+      parentRoute: typeof AppShellDiaryRoute
+    }
     '/_app/_shell/diary/new': {
       id: '/_app/_shell/diary/new'
       path: '/new'
@@ -1092,10 +1109,12 @@ declare module '@tanstack/react-router' {
 
 interface AppShellDiaryRouteChildren {
   AppShellDiaryNewRoute: typeof AppShellDiaryNewRoute
+  AppShellDiaryIndexRoute: typeof AppShellDiaryIndexRoute
 }
 
 const AppShellDiaryRouteChildren: AppShellDiaryRouteChildren = {
   AppShellDiaryNewRoute: AppShellDiaryNewRoute,
+  AppShellDiaryIndexRoute: AppShellDiaryIndexRoute,
 }
 
 const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(

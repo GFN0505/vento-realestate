@@ -1,4 +1,4 @@
-import { addDays, isSunday, lagosTodayIso } from '@vento/shared'
+import { addDays, isEntryDateAllowed, isSunday, lagosTodayIso } from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
@@ -10,7 +10,8 @@ import type { DbOrTx } from './client'
 import { diaryEntries, memberProjectLimits } from './schema'
 import { seedLand } from './seed-land'
 import { seedProjects } from './seed-projects'
-import { seedSiteDiary } from './seed-site-diary'
+import { seedSiteDiary, seedTimesOf } from './seed-site-diary'
+import { diarySeeds } from './seed-site-diary-data'
 
 async function world(tx: DbOrTx) {
   const org = await createOrganization(tx)
@@ -115,4 +116,37 @@ describe('seedSiteDiary', { timeout: 20_000 }, () => {
         .where(eq(diaryEntries.organizationId, w.org.id))
       expect(rows).toHaveLength(first)
     }))
+})
+
+// Lagos is UTC+1 all year. 00:05 and 00:59 are the hour the fixed "midnight plus a minute" broke.
+describe('seedTimesOf', () => {
+  it.each(['00:05', '00:59', '12:00', '23:59'])(
+    'keeps every entry saved and received in its window at %s Lagos',
+    (time) => {
+      const now = new Date(`2026-12-01T${time}:00+01:00`)
+      const today = lagosTodayIso(now)
+      for (const [index, spec] of diarySeeds(today).entries()) {
+        const { savedAt, receivedAt } = seedTimesOf(spec, now, index % 3)
+        const entryOn = addDays(today, -spec.daysAgo)
+        expect(savedAt.getTime()).toBeLessThanOrEqual(receivedAt.getTime())
+        expect(receivedAt.getTime()).toBeLessThanOrEqual(now.getTime())
+        expect(isEntryDateAllowed(entryOn, savedAt)).toBe(true)
+        if (spec.daysAgo === 0) {
+          expect([lagosTodayIso(savedAt), lagosTodayIso(receivedAt)]).toEqual([today, today])
+        }
+      }
+    },
+  )
+
+  it(
+    'seeds through the real services five minutes after Lagos midnight',
+    () =>
+      withRollback(async (tx) => {
+        const w = await world(tx)
+        const now = new Date(`${lagosTodayIso()}T00:05:00+01:00`)
+        const made = await seedSiteDiary(tx, { ...w.input, now })
+        expect(made).toBe(diarySeeds(lagosTodayIso(now)).length)
+      }),
+    20_000,
+  )
 })

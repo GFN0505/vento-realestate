@@ -703,6 +703,8 @@ export const projectsHome = z.object({
             project: z.object({ id, name: z.string() }),
             area: z.object({ id, name: z.string() }).nullable(),
             authorName: z.string(),
+            /** When it was written on the phone: the time the panel shows, as the feed does. */
+            savedOnDeviceAt: z.iso.datetime(),
             receivedAt: z.iso.datetime(),
             workers: z.number().int().min(0),
             delay: z

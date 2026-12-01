@@ -1,9 +1,11 @@
+import { Link } from '@tanstack/react-router'
 import type { NextStatus } from '@vento/shared'
 import {
   ArchiveIcon,
   EllipsisIcon,
   FlagIcon,
   ListChecksIcon,
+  NotebookPenIcon,
   PencilIcon,
   PlusIcon,
 } from 'lucide-react'
@@ -26,6 +28,8 @@ export type ProjectMenuActions = {
   statuses: readonly NextStatus[]
   onStatus: ((next: NextStatus) => void) | null
   archive: (() => void) | null
+  /** The project's id for **Add diary entry** (the quick-entry page), when the viewer may. */
+  diary: string | null
 }
 
 /** The header's ⋯ menu, loaded when someone heads for it (Radix stays out of the page chunk). */
@@ -35,7 +39,7 @@ export function ProjectMenu({
   actions,
 }: LazyMenuProps & { actions: ProjectMenuActions }) {
   const trigger = useAutoFocus<HTMLButtonElement>(autoFocus)
-  const { edit, phases, milestone, statuses, onStatus, archive } = actions
+  const { edit, phases, milestone, statuses, onStatus, archive, diary } = actions
   const item = 'max-md:min-h-11'
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
@@ -43,6 +47,14 @@ export function ProjectMenu({
         <EllipsisIcon aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
+        {diary && (
+          <DropdownMenuItem asChild className={item}>
+            <Link to="/diary/new" search={(prev) => ({ ...prev, project: diary })}>
+              <NotebookPenIcon aria-hidden />
+              Add diary entry
+            </Link>
+          </DropdownMenuItem>
+        )}
         {edit && (
           <DropdownMenuItem onSelect={edit} className={item}>
             <PencilIcon aria-hidden />

@@ -81,6 +81,22 @@ describe('projects.home: site diary parts', () => {
       expect(one.pm?.onSite?.workersToday).toBe(25)
     }))
 
+  it('gives each of today’s entries the time it was written on the phone', () =>
+    withRollback(async (tx) => {
+      const w = await diaryWorld(tx)
+      const savedOnDeviceAt = new Date(Date.now() - 2 * 60_000)
+      await createDiaryEntry(tx, w.org, w.vg, {
+        workers: 18,
+        savedOnDeviceAt,
+        receivedAt: new Date(),
+      })
+
+      const home = await projectsHome(await w.ctxOf(w.kunle.user), { view: 'pm' })
+
+      const entry = home.pm?.todayOnSite?.find((t) => t.workers === 18)
+      expect(entry?.savedOnDeviceAt).toBe(savedOnDeviceAt.toISOString())
+    }))
+
   it('owes a diary for yesterday only on projects in construction, and never for a Sunday', () =>
     withRollback(async (tx) => {
       const w = await diaryWorld(tx)

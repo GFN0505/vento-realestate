@@ -127,6 +127,7 @@ export function diaryCalls(ids: {
       (c) => c.projects.diary.hidePhoto({ photoId: ids.photo, reason: 'A face is visible' }),
     ],
     ['diary.restorePhoto', (c) => c.projects.diary.restorePhoto({ photoId: ids.photo })],
+    ['issues.get', (c) => c.projects.issues.get({ id: ids.issue })],
     ['issues.resolve', (c) => c.projects.issues.resolve({ id: ids.issue })],
     ['issues.reopen', (c) => c.projects.issues.reopen({ id: ids.issue })],
   ]

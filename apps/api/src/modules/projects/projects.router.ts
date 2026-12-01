@@ -12,7 +12,7 @@ import {
 } from './diary-changes.service'
 import { createDiaryEntry } from './diary-create.service'
 import { evidenceLink } from './evidence.service'
-import { listIssues, reopenIssue, resolveIssue } from './issues.service'
+import { getIssue, listIssues, reopenIssue, resolveIssue } from './issues.service'
 import {
   createMilestone,
   markMilestoneDone,
@@ -173,6 +173,9 @@ export const projectsRouter = {
     list: member.projects.issues.list
       .use(seeDiary)
       .handler(({ context, input }) => listIssues(serviceContext(context), input)),
+    get: member.projects.issues.get
+      .use(seeDiary)
+      .handler(({ context, input }) => getIssue(serviceContext(context), input.id)),
     resolve: member.projects.issues.resolve
       .use(resolveIssues)
       .handler(({ context, input }) => resolveIssue(serviceContext(context), input.id)),

@@ -1520,6 +1520,31 @@ async function createSiteDiaryFixture(option?: string) {
     projectIds: [vg],
   })
   const totpSecret = await turnOnTwoStep(halima.email)
+  // Tunde writes entries like Halima but holds Projects edit, not delete: within 24 hours he may
+  // change his own entries, after that only someone with delete can (J-PRJ-02 step 5).
+  const { defaultPermissions, defaultRole } = await import('@vento/shared')
+  const { createCustomRole } = await import('./factories')
+  const authorRole = await createCustomRole(db, org as Parameters<typeof createCustomRole>[1], {
+    name: 'Site author',
+    // No Approve anywhere (it would make two-step mandatory, decision 0024) and no Projects delete.
+    permissions: Object.fromEntries(
+      Object.entries(defaultPermissions(defaultRole('project_manager'))).map(
+        ([module, actions]) => [
+          module,
+          actions.filter(
+            (action) => action !== 'approve' && !(module === 'projects' && action === 'delete'),
+          ),
+        ],
+      ),
+    ) as PermissionSet,
+  })
+  const tunde = await passwordUser(db, 'Tunde Bello', 'e2e.diary.author')
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'viewer',
+    roleId: authorRole.id,
+    user: tunde,
+    projectIds: [vg],
+  })
   const pm = projectsFixture.members.pm
   const [kunle] = await db
     .select({ id: users.id, name: users.name, email: users.email })
@@ -1540,6 +1565,7 @@ async function createSiteDiaryFixture(option?: string) {
     members: {
       ...projectsFixture.members,
       engineer: { email: halima.email, name: halima.name, userId: halima.id, totpSecret },
+      author: { email: tunde.email, name: tunde.name, userId: tunde.id },
     },
     diaryEntries: entries,
   }

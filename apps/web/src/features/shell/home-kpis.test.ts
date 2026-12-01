@@ -76,6 +76,17 @@ describe('home numbers', () => {
         live: 'land_encumbrances',
       },
       { label: 'Project progress', icon: 'gauge', module: 'projects', live: 'projects_progress' },
+      { label: 'On site today', icon: 'hard-hat', module: 'projects', live: 'projects_on_site' },
+      { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
+    ])
+  })
+
+  it("puts the site diary's tiles in the project manager's slots 2 and 4", () => {
+    expect(HOME_KPIS.project_manager.map((k) => k.live ?? null)).toEqual([
+      'projects_progress',
+      'projects_on_site',
+      null,
+      'projects_issues',
     ])
   })
 

@@ -8,24 +8,52 @@ import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
 export const PROJECT_SHEETS = ['edit', 'progress', 'phases', 'milestone', 'parcel'] as const
 export type ProjectSheet = (typeof PROJECT_SHEETS)[number]
 
+/** Site diary and Issues arrive with `projects.site_diary` (slice 2). */
+export const PROJECT_TABS = ['activity', 'diary', 'issues'] as const
+export type ProjectTab = 'plan' | (typeof PROJECT_TABS)[number]
+
+const DIARY_FILTERS = ['delays', 'issues', 'mine'] as const
+const ISSUE_STATUSES = ['resolved', 'all'] as const
+const ISSUE_TYPES = ['safety', 'quality', 'other'] as const
+
 export type ProjectSearch = {
-  /** Phones and tablets: Activity is a tab below the plan; Plan & milestones is the bare address. */
-  tab?: 'activity'
+  /** Plan & milestones is the bare address; Activity is a tab below 1024 px only. */
+  tab?: (typeof PROJECT_TABS)[number]
   sheet?: ProjectSheet
   /** With `sheet=milestone`: the milestone to edit; absent is Add milestone. */
   milestone?: string
   /** The activity's page (newest first); page 1 is the bare address. */
   page?: number
+  /** Site diary: an entry's sheet over the feed. */
+  entry?: string
+  /** Issues: an issue's sheet over the list. */
+  issue?: string
+  /** Site diary's chip (All is the bare address). */
+  filter?: (typeof DIARY_FILTERS)[number]
+  /** Issues' chip (Open is the bare address). */
+  status?: (typeof ISSUE_STATUSES)[number]
+  type?: (typeof ISSUE_TYPES)[number]
+  /** The diary's or the issues' page, apart from the activity's (both show on desktop). */
+  listPage?: number
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
 
 export function validateProjectSearch(search: Record<string, unknown>): ProjectSearch {
   const sheet = oneOf(search.sheet, PROJECT_SHEETS)
+  const tab = oneOf(search.tab, PROJECT_TABS)
+  const diary = tab === 'diary'
+  const issues = tab === 'issues'
   return {
-    tab: search.tab === 'activity' ? 'activity' : undefined,
+    tab,
     sheet,
     milestone: sheet === 'milestone' ? uuidParam(search.milestone) : undefined,
     page: pageParam(search.page),
+    entry: diary || issues ? uuidParam(search.entry) : undefined,
+    issue: issues ? uuidParam(search.issue) : undefined,
+    filter: diary ? oneOf(search.filter, DIARY_FILTERS) : undefined,
+    status: issues ? oneOf(search.status, ISSUE_STATUSES) : undefined,
+    type: issues ? oneOf(search.type, ISSUE_TYPES) : undefined,
+    listPage: diary || issues ? pageParam(search.listPage) : undefined,
   }
 }

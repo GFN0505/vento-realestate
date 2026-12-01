@@ -186,6 +186,7 @@ export async function sitePart(
           areaId: diaryEntries.areaId,
           areaName: projectAreas.name,
           authorName: users.name,
+          savedOnDeviceAt: diaryEntries.savedOnDeviceAt,
           receivedAt: diaryEntries.receivedAt,
           workers: diaryEntries.workers,
           delayReason: diaryEntries.delayReason,
@@ -255,6 +256,7 @@ export async function sitePart(
       project: { id: r.projectId, name: r.projectName },
       area: r.areaId && r.areaName ? { id: r.areaId, name: r.areaName } : null,
       authorName: r.authorName,
+      savedOnDeviceAt: r.savedOnDeviceAt.toISOString(),
       receivedAt: r.receivedAt.toISOString(),
       workers: r.workers,
       delay:

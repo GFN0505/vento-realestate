@@ -32,6 +32,8 @@ type Props = {
   restoring: boolean
   menu: ProjectMenuActions
   onIntent: () => void
+  /** The Site diary and Issues tabs: the facts are one line on phones. */
+  compactFacts?: boolean
 }
 
 /**
@@ -48,6 +50,7 @@ export function ProjectHeader({
   restoring,
   menu,
   onIntent,
+  compactFacts,
 }: Props) {
   const badge = projectBadge(project)
   const schedule = showsSchedule(project) ? scheduleChip(project.schedule) : null
@@ -62,7 +65,7 @@ export function ProjectHeader({
     [],
   )
   const hasMenu =
-    Boolean(menu.edit || menu.phases || menu.milestone || menu.archive) ||
+    Boolean(menu.edit || menu.phases || menu.milestone || menu.archive || menu.diary) ||
     (menu.onStatus !== null && menu.statuses.length > 0)
   const where = [
     placeLine(project.location),
@@ -140,7 +143,7 @@ export function ProjectHeader({
           )}
         </div>
       </header>
-      <ProjectFacts project={project} />
+      <ProjectFacts project={project} compact={compactFacts} />
     </>
   )
 }

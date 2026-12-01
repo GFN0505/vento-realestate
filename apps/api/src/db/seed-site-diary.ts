@@ -25,6 +25,8 @@ export type SiteDiarySeedInput = {
   halima: Person
   kunle: Person
   storage: Storage
+  /** The run's clock; tests pin it to check the seed at any hour. */
+  now?: Date
 }
 
 const HOUR = 3_600_000
@@ -81,23 +83,41 @@ async function samplePhoto(tx: DbOrTx, input: SiteDiarySeedInput, by: Person, n:
   }
 }
 
+const MINUTE = 60_000
+/** Today's entries spread over the last hour once Lagos midnight is at least this far back. */
+const TODAY_SPAN = 70 * MINUTE
+
+export type SeedTimes = { savedAt: Date; receivedAt: Date }
+
 /**
- * When the entry reached Vento: 17:00 in Lagos on the day it was saved (16:00 UTC), or, for
- * today, a few minutes ago (never before Lagos midnight).
+ * When the entry was saved on the phone and when it reached Vento. A past day's entry reached
+ * Vento at 17:00 in Lagos on the day it was saved (16:00 UTC). Today's land in the last hour,
+ * squeezed into the time since Lagos midnight early in the day, so both instants stay today
+ * and never pass `now` at any hour (00:05 included).
  */
-function receivedAtOf(spec: DiarySeed, today: string, now: Date, index: number): Date {
+export function seedTimesOf(spec: DiarySeed, now: Date, index: number): SeedTimes {
+  const today = lagosTodayIso(now)
   const savedDay = addDays(today, -spec.daysAgo + (spec.loggedLate ?? 0))
-  if (savedDay !== today) return new Date(`${savedDay}T16:00:00Z`)
+  const queuedMs = (spec.queuedHours ?? 0.05) * HOUR
+  if (savedDay !== today) {
+    const receivedAt = new Date(`${savedDay}T16:00:00Z`)
+    return { receivedAt, savedAt: new Date(receivedAt.getTime() - queuedMs) }
+  }
   const midnight = Date.parse(`${today}T00:00:00+01:00`)
-  return new Date(
-    Math.max(now.getTime() - (60 - index * 10) * 60_000, midnight + 60_000 * (index + 1)),
-  )
+  const elapsed = now.getTime() - midnight
+  // The furthest back (index 0's save, 63 minutes) is at most 63/70 of the time since midnight.
+  // Today's seeds aren't queued, so the 3-minute cap only guards a future one that is.
+  const scale = Math.min(1, elapsed / TODAY_SPAN)
+  const back = (60 - index * 10) * MINUTE
+  const receivedAt = now.getTime() - back * scale
+  const savedAt = receivedAt - Math.min(queuedMs, 3 * MINUTE) * scale
+  return { receivedAt: new Date(receivedAt), savedAt: new Date(savedAt) }
 }
 
 export async function seedSiteDiary(db: DbOrTx, input: SiteDiarySeedInput): Promise<number> {
   assertLocalOnly({ ...env, CI: process.env.CI })
-  const today = lagosTodayIso()
-  const now = new Date()
+  const now = input.now ?? new Date()
+  const today = lagosTodayIso(now)
   const specs = diarySeeds(today)
   return db.transaction(async (tx) => {
     const stored = new Set(
@@ -139,8 +159,7 @@ export async function seedSiteDiary(db: DbOrTx, input: SiteDiarySeedInput): Prom
       const area = spec.area
         ? (areaRows.find((a) => a.projectId === project && a.name === spec.area)?.id ?? null)
         : null
-      const receivedAt = receivedAtOf(spec, today, now, index % 3)
-      const savedAt = new Date(receivedAt.getTime() - (spec.queuedHours ?? 0.05) * HOUR)
+      const { receivedAt, savedAt } = seedTimesOf(spec, now, index % 3)
       const photos = []
       for (let position = 0; position < (spec.photos ?? 0); position++) {
         photos.push({

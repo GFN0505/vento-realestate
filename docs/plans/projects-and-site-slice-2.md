@@ -39,7 +39,7 @@
 **What slice 2 ships** (behind `projects.site_diary`, still `internal`). Project limits are part of access and work whenever `projects` is available.
 - **Five tables:** `member_project_limits`, `invitation_project_limits`, `diary_entries`, `diary_photos` and `project_issues`. Plus two guards migrations, and the file purpose `site_photo`.
 - **One choke point for access:** `access/effective-limits.ts`. It holds the SQL for a member's effective companies and projects. `loadMembership`, `lockViewer`, approvals eligibility, approval-rule gaps, the manager picker, Team, company archive and encumbrance emails all use it in place of reading `member_entity_limits` directly. `projectScope` gains its project clause.
-- **About 12 new procedures** on `forFeature('projects.site_diary')`: `diary.setup`, `create`, `list`, `get`, `update`, `archive`, `restore`, `photoLink`, `hidePhoto`, `restorePhoto`, and `issues.list`, `resolve`, `reopen`. `projects.home` gains its slice 2 parts.
+- **About 12 new procedures** on `forFeature('projects.site_diary')`: `diary.setup`, `create`, `list`, `get`, `update`, `archive`, `restore`, `photoLink`, `hidePhoto`, `restorePhoto`, and `issues.list`, `get`, `resolve`, `reopen`. `projects.home` gains its slice 2 parts.
 - **Web:**
   - the quick-entry route `/diary/new`, on every screen size, which works offline;
   - the **outbox**: IndexedDB, compression on the phone, a sync engine, the top-bar chip, the queue sheet and the sign-out warning;
@@ -504,6 +504,7 @@ Everything is on `forFeature('projects.site_diary')` and goes through `projectSc
 | `projects.diary.hidePhoto` | `{ photoId, reason 3..300 }` | `diaryDetail` | FORBIDDEN; CONFLICT `photo_is_last_issue_photo` is **not** raised (a hidden issue photo simply isn't shown) |
 | `projects.diary.restorePhoto` | `{ photoId }` | `diaryDetail` | FORBIDDEN |
 | `projects.issues.list` | `paginationInput.extend({ projectId?, entityId?, status: 'open'\|'resolved'\|'all' = 'open', type? })` | `paginated(issueRow).extend({ counts: { open, safety, quality, other } })` | – |
+| `projects.issues.get` | `{ id }` | `issueRow` (as a list item; thumbnail link unless the photo is hidden, one audited link as the list; scoped like `diary.get`, so an issue on an archived entry still opens by link) | NOT_FOUND (outside scope or another organization) |
 | `projects.issues.resolve` / `reopen` | `{ id }` (idempotent) | `issueRow` | NOT_FOUND; CONFLICT `entry_archived` |
 
 **`projects.home` (existing)** gains its slice 2 parts in the `pm` view. Each part is `null` when `projects.site_diary` isn't available (`ctx.features.has`):
@@ -538,7 +539,7 @@ Everything is on `forFeature('projects.site_diary')` and goes through `projectSc
 
 | Procedure | Module × action ("Only … can ___") | Default roles |
 |---|---|---|
-| `diary.list`, `get`, `photoLink`, `issues.list`, `home` parts | projects.view ("see the site diary") | Owner, Admin, PM, Land & legal, Sales, Finance, Facility, Viewer |
+| `diary.list`, `get`, `photoLink`, `issues.list`, `issues.get`, `home` parts | projects.view ("see the site diary") | Owner, Admin, PM, Land & legal, Sales, Finance, Facility, Viewer |
 | `diary.setup`, `create`; `files.startUpload` with `site_photo` | projects.create ("add diary entries") | Owner, Admin, PM |
 | `diary.update` | projects.create, and the author within 24 h (service) | the author |
 | `diary.archive`, `restore`, `hidePhoto`, `restorePhoto` | projects.create in middleware. The service then needs the author within 24 h, or `projects.delete` | Author; Owner, Admin, PM (delete) |
