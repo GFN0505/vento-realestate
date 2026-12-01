@@ -77,9 +77,39 @@ test('the offline banner appears when the network drops and goes when it returns
   await page.goto('/')
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 
+  // Lazy parts of Home (project filter, toaster) may still be loading after the greeting shows;
+  // cutting the network then fails those loads rather than testing the banner.
+  await page.waitForLoadState('networkidle')
+  // The spec's "within 2 seconds" is measured in the page, from the browser's offline event to
+  // the banner being in the DOM. Timing it from the test side also counted the test runner's
+  // own scheduling, which under CI load sometimes took longer than the app did.
+  await page.evaluate(() => {
+    const w = window as unknown as { bannerAfterMs?: Promise<number> }
+    w.bannerAfterMs = new Promise((resolve) => {
+      window.addEventListener(
+        'offline',
+        () => {
+          const start = performance.now()
+          const look = () => {
+            const shown = [...document.querySelectorAll('[role="alert"]')].some((el) =>
+              el.textContent?.includes("You're offline."),
+            )
+            if (shown) resolve(performance.now() - start)
+            else setTimeout(look, 16)
+          }
+          look()
+        },
+        { once: true },
+      )
+    })
+  })
   await page.context().setOffline(true)
   const banner = page.getByRole('alert').filter({ hasText: "You're offline." })
-  await expect(banner).toBeVisible({ timeout: 2_000 })
+  await expect(banner).toBeVisible()
+  const afterMs = await page.evaluate(
+    () => (window as unknown as { bannerAfterMs: Promise<number> }).bannerAfterMs,
+  )
+  expect(afterMs).toBeLessThan(2_000)
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 
   await page.context().setOffline(false)
