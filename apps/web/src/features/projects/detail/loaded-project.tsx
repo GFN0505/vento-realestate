@@ -1,20 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { NextStatus, ProjectDetail } from '@vento/shared'
-import { FlagIcon, TrendingUpIcon } from 'lucide-react'
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
-import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { todayInLagos } from '@/lib/format'
+import { can } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
-import { PROJECTS_COPY } from '../project-words'
+import { LazyCostsTab, preloadCostsTab } from '../costs/costs-tabs-lazy'
 import { preloadProjectSheet } from '../sheet/project-sheet-lazy'
 import { preloadDetailSheets } from './detail-sheets-lazy'
 import { MilestoneList } from './milestone-list'
 import { ParcelsCard } from './parcels-card'
+import { PhoneAction } from './phone-action'
 import { PlanGantt } from './plan-gantt'
 import { primaryAction, projectAbilities } from './project-abilities'
 import { ProjectActivity } from './project-activity'
@@ -25,6 +24,7 @@ import type { ProjectSearch, ProjectTab } from './project-search'
 import { ProjectTabs } from './project-tabs'
 import { LazySiteTabs, preloadSiteTabs } from './site-tabs-lazy'
 import type { ProjectAddress } from './use-project-address'
+import { WeightsNote } from './weights-note'
 
 const WIDE = '(min-width: 1024px)'
 
@@ -42,13 +42,19 @@ export function LoadedProject({ project, search, address }: Props) {
   const today = todayInLagos()
   const diary = canViewDiary(access)
   const canAdd = diary && canAddDiary(access) && project.readOnly === null
+  // BoQ and budget: the server sends `costs` only where the organization has them.
+  const costs = project.costs !== null
+  const canAddItem =
+    costs && project.readOnly === null && can(access.permissions, 'projects', 'create')
   const tabs: ProjectTab[] = [
     'plan',
     ...(diary ? (['diary', 'issues'] as const) : []),
+    ...(costs ? (['boq', 'budget'] as const) : []),
     ...(wide ? [] : (['activity'] as const)),
   ]
   const tab: ProjectTab = search.tab && tabs.includes(search.tab) ? search.tab : 'plan'
   const site = tab === 'diary' || tab === 'issues' ? tab : null
+  const money = tab === 'boq' || tab === 'budget' ? tab : null
   const unfinished = project.phases.filter((p) => p.percentComplete < 100).length
 
   const onStatus = (next: NextStatus) =>
@@ -102,7 +108,12 @@ export function LoadedProject({ project, search, address }: Props) {
         }}
       />
       <ProjectBanners project={project} canViewLand={canViewLand} />
-      <ProjectTabs tabs={tabs} current={tab} onTab={address.tab} onIntent={preloadSiteTabs} />
+      <ProjectTabs
+        tabs={tabs}
+        current={tab}
+        onTab={address.tab}
+        onIntent={(t) => (t === 'boq' || t === 'budget' ? preloadCostsTab(t) : preloadSiteTabs())}
+      />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
         {site && (
           <div className="min-w-0">
@@ -115,6 +126,18 @@ export function LoadedProject({ project, search, address }: Props) {
             />
           </div>
         )}
+        {money && (
+          <div className="min-w-0">
+            <LazyCostsTab
+              tab={money}
+              project={project}
+              search={search}
+              address={address}
+              canAdd={canAddItem}
+              canEdit={abilities.edit}
+            />
+          </div>
+        )}
         {tab === 'plan' && (
           <div className="flex min-w-0 flex-col gap-4">
             <section
@@ -122,6 +145,7 @@ export function LoadedProject({ project, search, address }: Props) {
               className="flex flex-col gap-5 rounded-[10px] border bg-card p-4 sm:px-5 sm:py-5"
             >
               <PlanGantt project={project} today={today} />
+              <WeightsNote project={project} />
               <MilestoneList
                 project={project}
                 today={today}
@@ -154,29 +178,15 @@ export function LoadedProject({ project, search, address }: Props) {
           </aside>
         )}
       </div>
-      {tab === 'diary' && canAdd ? (
-        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
-          <AddEntryLink projectId={project.id} className="h-11 w-full shadow-lg" />
-        </div>
-      ) : (
-        primary &&
-        tab !== 'issues' && (
-          <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">
-            <Button
-              onClick={onPrimary}
-              onPointerDown={primary.kind === 'progress' ? preloadDetailSheets : undefined}
-              className="h-11 w-full shadow-lg"
-            >
-              {primary.kind === 'progress' ? (
-                <TrendingUpIcon aria-hidden />
-              ) : (
-                <FlagIcon aria-hidden />
-              )}
-              {primary.kind === 'progress' ? PROJECTS_COPY.updateProgress : primary.next.label}
-            </Button>
-          </div>
-        )
-      )}
+      <PhoneAction
+        tab={tab}
+        projectId={project.id}
+        primary={primary}
+        onPrimary={onPrimary}
+        onIntent={preloadDetailSheets}
+        addEntry={canAdd}
+        addItem={canAddItem ? () => address.openItem('new') : null}
+      />
       <ConfirmDialog
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}

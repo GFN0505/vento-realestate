@@ -33,4 +33,37 @@ describe('Project facts', () => {
 
     expect(container.querySelector('p')).toHaveTextContent(/^46%$/)
   })
+
+  it('adds Budget with BoQ and budget: compact, with the full figure and "Revised from"', () => {
+    const costs = {
+      budget: '3100000000.00',
+      originalTotal: '3050000000.00',
+      baselinedAt: '2026-10-01T09:00:00.000Z',
+      weightedBy: 'budget' as const,
+      unweightedPhases: [],
+    }
+    render(<ProjectFacts project={projectFixture({ costs })} />)
+
+    const fact = screen.getByText('Budget').closest('div')
+    expect(fact).toHaveTextContent('₦3.1bn')
+    expect(fact).toHaveTextContent('(₦3,100,000,000)')
+    expect(fact).toHaveTextContent('Revised from ₦3.05bn')
+    expect(screen.getByText('Planned units').closest('dl')).toHaveClass('sm:grid-cols-4')
+  })
+
+  it('says when there is no BoQ yet, and leaves Budget out without the feature', () => {
+    const costs = {
+      budget: '0.00',
+      originalTotal: null,
+      baselinedAt: null,
+      weightedBy: 'default' as const,
+      unweightedPhases: [],
+    }
+    const { unmount } = render(<ProjectFacts project={projectFixture({ costs })} />)
+    expect(screen.getByText('Budget').closest('div')).toHaveTextContent('—No BoQ yet')
+    unmount()
+
+    render(<ProjectFacts project={projectFixture()} />)
+    expect(screen.queryByText('Budget')).not.toBeInTheDocument()
+  })
 })

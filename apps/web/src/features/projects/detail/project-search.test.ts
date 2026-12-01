@@ -14,7 +14,7 @@ describe("a project's address", () => {
 
   it('drops unknown tabs, sheets and ids', () => {
     expect(
-      validateProjectSearch({ tab: 'budget', sheet: 'po', milestone: 'x', page: 'a' }),
+      validateProjectSearch({ tab: 'purchases', sheet: 'po', milestone: 'x', page: 'a' }),
     ).toEqual({
       tab: undefined,
       sheet: undefined,
@@ -35,6 +35,23 @@ describe("a project's address", () => {
       entry: undefined,
       issue: undefined,
       filter: undefined,
+    })
+  })
+
+  it('keeps the BoQ chip, search, page and item sheet only on the BoQ tab', () => {
+    expect(
+      validateProjectSearch({ tab: 'boq', phase: ID, q: ' cement ', listPage: '3', item: ID }),
+    ).toMatchObject({ tab: 'boq', phase: ID, q: 'cement', listPage: 3, item: ID })
+    expect(validateProjectSearch({ tab: 'boq', item: 'new' }).item).toBe('new')
+    expect(validateProjectSearch({ tab: 'boq', item: 'old', phase: 'x' })).toMatchObject({
+      item: undefined,
+      phase: undefined,
+    })
+    expect(validateProjectSearch({ tab: 'budget', phase: ID, item: ID, q: 'x' })).toMatchObject({
+      tab: 'budget',
+      phase: undefined,
+      item: undefined,
+      q: undefined,
     })
   })
 })

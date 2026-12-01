@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   MapPin,
   NotebookPen,
+  Package,
   Settings,
   ShieldCheck,
   Tag,
@@ -35,6 +36,7 @@ export type NavKey =
   | 'land'
   | 'projects'
   | 'diary'
+  | 'rates'
   | 'estates'
   | 'sales'
   | 'finance'
@@ -139,6 +141,18 @@ export const NAV: readonly NavItem[] = [
     to: '/diary',
     mobileTo: '/diary/new',
     icon: NotebookPen,
+    group: 'main',
+  },
+  {
+    // Slice 3: the organization's dated prices, inside Projects (phones: in More).
+    key: 'rates',
+    flag: 'projects.costs',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Material rates',
+    to: '/material-rates',
+    icon: Package,
     group: 'main',
   },
   {

@@ -29,7 +29,9 @@ const MODULES = EVERYTHING.filter((label) => !FOOTER.includes(label))
 // Pages inside a module (slice 2: Site diary in Projects). They follow their module's view
 // permission and are listed right after it in the sidebar, More and search, but they aren't
 // modules: Home's module cards and the 403 name only the module.
-const PAGES_IN: Partial<Record<Label, readonly string[]>> = { Projects: ['Site diary'] }
+const PAGES_IN: Partial<Record<Label, readonly string[]>> = {
+  Projects: ['Site diary', 'Material rates'],
+}
 const withPages = (labels: readonly Label[]): string[] =>
   labels.flatMap((label) => [label, ...(PAGES_IN[label] ?? [])])
 

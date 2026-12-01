@@ -3,6 +3,7 @@ import type { ProjectRow } from '@vento/shared'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
+import { compactNaira, isPositive, naira } from './costs/money-words'
 import { NextMilestone } from './next-milestone'
 import { ProgressBar } from './progress-bar'
 import { placeLine, projectBadge, projectTypeLabel } from './project-words'
@@ -22,14 +23,16 @@ type Props = {
 }
 
 /**
- * Projects (board Projects): Project · Company · Progress · Next milestone · PM (from 1280 px) ·
- * Status. Budget and Sales columns arrive with their slices. The whole row opens the project;
+ * Projects (board Projects): Project · Company · Progress · Budget (with BoQ and budget) · Next
+ * milestone · PM (from 1280 px) · Status. The Sales column arrives with Sales. The whole row opens the project;
  * its name is the link (preloaded on hover) and keyboard target.
  */
 export function ProjectsTable({ rows, search, today, onSort }: Props) {
   const navigate = useNavigate()
   const sort = search.sort ?? 'updated'
   const dir = sortDir(search)
+  // Slice 3: the server sends `budget` only where BoQ and budget are available.
+  const budget = rows.some((r) => r.budget !== null)
   const sortable = (column: ProjectsSort, label: string) => (
     <th
       scope="col"
@@ -61,12 +64,13 @@ export function ProjectsTable({ rows, search, today, onSort }: Props) {
         <colgroup>
           {/* Status is sized for its longest badge ("In construction"). Below 1280 px the PM
               column goes (it's on the project's page), and the others share its room. */}
-          <col className="w-[24%] xl:w-[22%]" />
-          <col className="w-[16%] xl:w-[15%]" />
-          <col className="w-[18%]" />
-          <col className="w-[22%] xl:w-[21%]" />
+          <col className={budget ? 'w-[22%] xl:w-[20%]' : 'w-[24%] xl:w-[22%]'} />
+          <col className={budget ? 'w-[14%] xl:w-[13%]' : 'w-[16%] xl:w-[15%]'} />
+          <col className={budget ? 'w-[16%]' : 'w-[18%]'} />
+          {budget && <col className="w-[10%] xl:w-[9%]" />}
+          <col className={budget ? 'w-[20%] xl:w-[18%]' : 'w-[22%] xl:w-[21%]'} />
           <col className="hidden xl:table-column xl:w-[11%]" />
-          <col className="w-[20%] xl:w-[13%]" />
+          <col className={budget ? 'w-[18%] xl:w-[13%]' : 'w-[20%] xl:w-[13%]'} />
         </colgroup>
         <thead className="border-b bg-muted/40">
           <tr>
@@ -75,6 +79,11 @@ export function ProjectsTable({ rows, search, today, onSort }: Props) {
               Company
             </th>
             {sortable('progress', 'Progress')}
+            {budget && (
+              <th scope="col" className={cn(th, 'text-right')}>
+                Budget
+              </th>
+            )}
             <th scope="col" className={th}>
               Next milestone
             </th>
@@ -122,6 +131,22 @@ export function ProjectsTable({ rows, search, today, onSort }: Props) {
                 <td className={td}>
                   <ProgressBar project={project} />
                 </td>
+                {budget && (
+                  <td
+                    className={cn(td, 'text-right font-medium tabular-nums')}
+                    title={
+                      project.budget && isPositive(project.budget)
+                        ? naira(project.budget)
+                        : undefined
+                    }
+                  >
+                    {project.budget && isPositive(project.budget) ? (
+                      compactNaira(project.budget)
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                )}
                 <td className={td}>
                   <NextMilestone project={project} today={today} />
                 </td>

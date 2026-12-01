@@ -5,6 +5,7 @@ import {
   addBoqItemInput,
   addRateInput,
   baselineBudgetInput,
+  boqItemRow,
   boqListOutput,
   boqRemoveOutput,
   boqWriteOutput,
@@ -66,6 +67,8 @@ export const projectRatesContract = {
 export const projectBoqContract = {
   /** projects.view. A page of items (phase order, then position) with the whole BoQ's summary. */
   list: costs.input(listBoqInput).output(boqListOutput),
+  /** projects.view. One item by id, on any page or phase (a shared link, Check the latest). */
+  getItem: costs.input(byId).output(boqItemRow),
   /**
    * projects.create. NOT_FOUND for a phase, area or material outside the project; CONFLICT
    * `project_archived`, `entity_archived`, `unit_mismatch`, `material_archived`,

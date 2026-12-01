@@ -161,11 +161,11 @@ export const projectsWhat = {
 
 const BOQ_VERBS: Record<string, string> = { added: 'Added', edited: 'Changed', removed: 'Removed' }
 
-/** "3050000000.00" → "₦3,050,000,000.00". */
+/** "3050000000.00" → "₦3,050,000,000", as the BoQ and budget pages show it. */
 function naira(amount: string): string {
   const [whole = '', fraction] = amount.split('.')
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `₦${grouped}${fraction === undefined ? '' : `.${fraction}`}`
+  return `₦${grouped}${fraction === undefined || fraction === '00' ? '' : `.${fraction}`}`
 }
 
 const SHORT_MONTHS = [

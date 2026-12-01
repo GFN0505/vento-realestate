@@ -88,15 +88,25 @@ const FORBIDDEN = [
   'features/site-diary/',
   'node_modules/idb/',
   'src/sw/',
+  // BoQ, material rates and budget (slice 3 plan §8): the tabs, the rates page, the import page
+  // and its spreadsheet reader all load lazily, the reader only after a file is chosen.
+  'features/projects/costs/',
+  'features/material-rates/',
+  'features/import/',
+  'read-excel-file',
+  'fflate',
+  'saxen',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
-// the entry by design (Land's parcel page, Projects' list and project page, the Site diary page).
+// the entry by design (Land's parcel page, Projects' list and project page, the Site diary page,
+// Material rates).
 const ALLOWED = [
   'features/land/detail/parcel-search.ts',
   'features/projects/projects-search.ts',
   'features/projects/detail/project-search.ts',
   'features/site-diary/feed/diary-search.ts',
+  'features/material-rates/rates-search.ts',
 ]
 const leaks = []
 for (const row of rows) {

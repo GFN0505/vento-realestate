@@ -12,6 +12,9 @@ const LIST_RESET = {
   status: undefined,
   type: undefined,
   listPage: undefined,
+  phase: undefined,
+  q: undefined,
+  item: undefined,
 } satisfies Partial<ProjectSearch>
 
 /** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
@@ -34,14 +37,20 @@ export function useProjectAddress() {
     /** A chip or the kind: the list starts again at page 1 (replacing, as filters do). */
     listFilter: (patch: Pick<ProjectSearch, 'filter' | 'status' | 'type'>) =>
       void go((prev) => ({ ...prev, ...patch, listPage: undefined }), true),
-    listPage: (page: number) =>
-      void go((prev) => ({ ...prev, listPage: page > 1 ? page : undefined })),
+    listPage: (page: number, replace = false) =>
+      void go((prev) => ({ ...prev, listPage: page > 1 ? page : undefined }), replace),
     /** An entry's sheet over the feed (or over Issues, from an issue's Open entry). */
     openEntry: (entry: string) =>
       overlay.opened(go((prev) => ({ ...prev, issue: undefined, entry }))),
     closeEntry: () => overlay.close(() => void go((prev) => ({ ...prev, entry: undefined }), true)),
     openIssue: (issue: string) => overlay.opened(go((prev) => ({ ...prev, issue }))),
     closeIssue: () => overlay.close(() => void go((prev) => ({ ...prev, issue: undefined }), true)),
+    /** BoQ: a phase's chip or the search; the list starts again at page 1. */
+    boqFilter: (patch: Pick<ProjectSearch, 'phase' | 'q'>) =>
+      void go((prev) => ({ ...prev, ...patch, listPage: undefined }), true),
+    /** BoQ: an item's sheet, or `new` for Add item. */
+    openItem: (item: string) => overlay.opened(go((prev) => ({ ...prev, tab: 'boq', item }))),
+    closeItem: () => overlay.close(() => void go((prev) => ({ ...prev, item: undefined }), true)),
   }
 }
 

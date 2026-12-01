@@ -1236,6 +1236,11 @@ async function costsMatrix(
       call: (x) => x.projects.boq.list({ projectId: viewed.id }),
     },
     {
+      name: 'projects.boq.getItem',
+      action: 'view',
+      call: (x) => x.projects.boq.getItem({ id: edited.id }),
+    },
+    {
       name: 'projects.budget.get',
       action: 'view',
       call: (x) => x.projects.budget.get({ projectId: viewed.id }),

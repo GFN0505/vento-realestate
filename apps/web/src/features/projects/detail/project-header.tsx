@@ -87,8 +87,11 @@ export function ProjectHeader({
             >
               {project.name}
             </h1>
-            <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
-            {schedule && <StatusBadge tone={schedule.tone}>{schedule.label}</StatusBadge>}
+            {/* Phones: the badges always take their own row under the title (U16). */}
+            <span className="flex flex-wrap items-center gap-2.5 max-sm:basis-full">
+              <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+              {schedule && <StatusBadge tone={schedule.tone}>{schedule.label}</StatusBadge>}
+            </span>
           </div>
           {/* Each part stays whole and keeps its "·", so a line never starts with one. */}
           <p className="text-[13px] text-muted-foreground">

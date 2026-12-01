@@ -19,6 +19,8 @@ type Props = {
   extra?: ReactNode
   /** Where focus starts instead of Cancel, e.g. the reason field in `extra`. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** Where focus goes back on close, when the dialog wasn't opened from a Radix trigger. */
+  returnFocus?: RefObject<HTMLElement | null>
   onConfirm: () => void
 }
 
@@ -38,6 +40,7 @@ export function ConfirmDialog({
   pending = false,
   extra,
   initialFocus,
+  returnFocus,
   onConfirm,
 }: Props) {
   return (
@@ -50,6 +53,14 @@ export function ConfirmDialog({
               ? (event) => {
                   event.preventDefault()
                   initialFocus.current?.focus()
+                }
+              : undefined
+          }
+          onCloseAutoFocus={
+            returnFocus
+              ? (event) => {
+                  event.preventDefault()
+                  returnFocus.current?.focus()
                 }
               : undefined
           }

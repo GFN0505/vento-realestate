@@ -532,7 +532,10 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   }
   if (key === 'percent' && typeof value === 'number') return `${value}%`
   if (typeof value === 'number') return String(value)
-  if (typeof value === 'string' && MONEY_KEYS.has(key)) return nairaText(value)
+  if (typeof value === 'string' && MONEY_KEYS.has(key)) {
+    // BoQ money reads as its pages do: kobo only when there are some ("₦2,500,000").
+    return key === 'acquisitionCost' ? nairaText(value) : wholeNairaText(value)
+  }
   if (typeof value === 'string' && key === 'quantity') return quantityText(value)
   if (typeof value === 'string' && AREA_KEYS.has(key)) return `${hectares(value)} ha`
   // The full beacons are the boundary's history; the change reads as their count.
@@ -576,6 +579,11 @@ function nairaText(amount: string): string {
   const [whole = '', fraction] = amount.split('.')
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return `₦${grouped}${fraction === undefined ? '' : `.${fraction}`}`
+}
+
+/** "2500000.00" → "₦2,500,000", "9812.50" → "₦9,812.50": as the BoQ and budget pages show it. */
+function wholeNairaText(amount: string): string {
+  return nairaText(amount).replace(/\.00$/, '')
 }
 
 /** "18400.000" → "18,400"; "12.500" → "12.5". */

@@ -1,5 +1,5 @@
 import type { MaterialGroup } from '@vento/shared'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { boqItems, materials, projectAreas, projectPhases, projects } from '@/db/schema'
@@ -100,18 +100,24 @@ export async function loadArea(
   areaId: string,
 ): Promise<{ id: string; name: string }> {
   const [row] = await db
-    .select({ id: projectAreas.id, name: projectAreas.name })
+    .select({ id: projectAreas.id, name: projectAreas.name, archivedAt: projectAreas.archivedAt })
     .from(projectAreas)
     .where(
       and(
         eq(projectAreas.organizationId, ctx.organizationId),
         eq(projectAreas.projectId, projectId),
         eq(projectAreas.id, areaId),
-        isNull(projectAreas.archivedAt),
       ),
     )
   if (!row) throw notFound()
-  return row
+  // Its own reason, so Undo of a removed item can bring it back without the area knowingly.
+  if (row.archivedAt) {
+    throw conflict(
+      'area_archived',
+      `${row.name} was removed from this project. Choose another area.`,
+    )
+  }
+  return { id: row.id, name: row.name }
 }
 
 /** The project a BoQ item belongs to, when that project is in scope; else NOT_FOUND. */

@@ -5,7 +5,8 @@ import { projectsHomeQuery } from '../projects-queries'
 
 /**
  * Home's loader starts `projects.home` through this small chunk, beside the page's own code:
- * the PM view for the PM's tile and section, the executive view for *Project completion*.
+ * the PM view for the PM's tile and section, the executive view for *Project completion* and
+ * *Budget variance*.
  */
 export function prefetchProjectsHome(
   queryClient: QueryClient,
@@ -15,10 +16,13 @@ export function prefetchProjectsHome(
   const entityId = uuidParam(deps.entity)
   const projectId = uuidParam(deps.project)
   const live = homeKpis(access, access.roleKey).map((k) => k.live)
-  if (showsProjectsSection(access) || live.includes('projects_progress')) {
+  const section = showsProjectsSection(access)
+  const pm = section && access.roleKey === 'project_manager'
+  if (pm || live.includes('projects_progress')) {
     void queryClient.prefetchQuery(projectsHomeQuery('pm', entityId, projectId))
   }
-  if (live.includes('projects_completion')) {
+  // The executives' *Budget variance* reads the same view as *Project completion*.
+  if (live.includes('projects_completion') || (section && !pm)) {
     void queryClient.prefetchQuery(projectsHomeQuery('executive', entityId, projectId))
   }
 }
