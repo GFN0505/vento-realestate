@@ -2,7 +2,7 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { assertLinkAllowed } from '@/modules/land/document-link.service'
 import { member } from '@/orpc'
-import { addBoqItem, listBoq, removeBoqItem, updateBoqItem } from './boq.service'
+import { addBoqItem, getBoqItem, listBoq, removeBoqItem, updateBoqItem } from './boq.service'
 import {
   addBoqImportRows,
   boqImportRows,
@@ -270,6 +270,9 @@ export const projectsRouter = {
     list: member.projects.boq.list
       .use(seeCosts)
       .handler(({ context, input }) => listBoq(serviceContext(context), input)),
+    getItem: member.projects.boq.getItem
+      .use(seeCosts)
+      .handler(({ context, input }) => getBoqItem(serviceContext(context), input.id)),
     addItem: member.projects.boq.addItem
       .use(addCosts)
       .handler(({ context, input }) => addBoqItem(serviceContext(context), input)),

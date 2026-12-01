@@ -2,12 +2,14 @@ import { Link } from '@tanstack/react-router'
 import type { ProjectRow } from '@vento/shared'
 import { ChevronRightIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
+import { compactNaira, isPositive } from './costs/money-words'
 import { NextMilestone } from './next-milestone'
 import { ProgressBar } from './progress-bar'
 import { placeLine, projectBadge, scheduleChip, showsSchedule } from './project-words'
 
 /**
- * Phones (board ProjectsMobile): one card per project. Name and status; company and place; the
+ * Phones (board ProjectsMobile): one card per project. Name and status; the budget (slice 3),
+ * company and place; the
  * phase and progress bar; then the next milestone. A tap opens it (preloaded on touch).
  */
 export function ProjectsCards({ rows, today }: { rows: readonly ProjectRow[]; today: string }) {
@@ -36,6 +38,11 @@ export function ProjectsCards({ rows, today }: { rows: readonly ProjectRow[]; to
                   <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                 </span>
                 <span className="truncate text-muted-foreground text-xs">
+                  {project.budget && isPositive(project.budget) && (
+                    <span className="font-medium text-foreground tabular-nums">
+                      {compactNaira(project.budget)} ·{' '}
+                    </span>
+                  )}
                   {project.entity.name} · {placeLine(project.location)}
                 </span>
                 <ProgressBar project={project} />

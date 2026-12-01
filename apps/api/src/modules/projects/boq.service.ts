@@ -94,6 +94,15 @@ export async function listBoq(
   return { ...toPage(await toItemRows(ctx.db, ctx, rows), input, count?.n ?? 0), summary }
 }
 
+/** One item by id, through projectScope: outside it, NOT_FOUND. */
+export async function getBoqItem(
+  ctx: ServiceContext,
+  id: string,
+): Promise<Awaited<ReturnType<typeof itemRow>>> {
+  await itemProjectId(ctx.db, ctx, id)
+  return itemRow(ctx.db, ctx, id)
+}
+
 type ItemWords = {
   description: string
   unit: string

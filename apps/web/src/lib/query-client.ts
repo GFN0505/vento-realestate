@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { watchAccess } from '@/lib/access-watch'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { orpc } from '@/lib/orpc'
@@ -51,6 +52,7 @@ export function createQueryClient() {
     },
   })
 
+  watchAccess(client)
   // Back online: reload whatever failed while we were away.
   connection.onReconnect(() => {
     void client.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' })

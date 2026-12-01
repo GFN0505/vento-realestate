@@ -45,6 +45,7 @@
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
  *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
+ *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
@@ -1585,6 +1586,105 @@ async function createSiteDiaryFixture(option?: string) {
   }
 }
 
+/**
+ * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
+ * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
+ * organization (a projects or site-diary fixture's), through the real services as its owner.
+ * - `unbaselined`: "Ikoyi Court", in construction with a three-item BoQ (₦1,250,000,000) and no
+ *   original budget, as a project that started before its BoQ (Keep as original budget).
+ */
+async function costsFixture(organizationId: string | undefined, scenario: string | undefined) {
+  if (!organizationId || scenario !== 'unbaselined') {
+    throw new Error('Use: costs <organizationId> unbaselined')
+  }
+  const { db } = await import('@/db/client')
+  const { createProjectInput, addBoqItemInput } = await import('@vento/shared')
+  const { members, roles, users, entities } = await import('@/db/schema')
+  const { and, eq, isNull } = await import('drizzle-orm')
+  const { contextFor } = await import('./factories')
+  const { createProject } = await import('@/modules/projects/project-create.service')
+  const { setProjectStatus } = await import('@/modules/projects/project-changes.service')
+  const { addBoqItem } = await import('@/modules/projects/boq.service')
+  const [owner] = await db
+    .select({ user: users })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .innerJoin(roles, eq(roles.id, members.roleId))
+    .where(
+      and(
+        eq(members.organizationId, organizationId),
+        eq(members.status, 'active'),
+        eq(roles.key, 'owner'),
+      ),
+    )
+    .limit(1)
+  const [company] = await db
+    .select({ id: entities.id })
+    .from(entities)
+    .where(and(eq(entities.organizationId, organizationId), isNull(entities.archivedAt)))
+    .limit(1)
+  if (!owner || !company) throw new Error('The organization needs an owner and a company')
+  const ctx = await contextFor(db, owner.user, { id: organizationId })
+  const { lagosIsoDate } = await import('@/lib/format')
+  const today = lagosIsoDate(new Date())
+  let project = await createProject(
+    ctx,
+    createProjectInput.parse({
+      name: 'Ikoyi Court',
+      entityId: company.id,
+      type: 'residential_estate',
+      state: 'Lagos',
+      lga: 'Eti-Osa',
+      area: 'Ikoyi',
+      plannedStartOn: today,
+      plannedHandoverOn: `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`,
+    }),
+  )
+  // Into construction with no BoQ, so nothing is kept (question 7); the BoQ comes after.
+  for (const status of ['approved', 'in_construction'] as const) {
+    project = await setProjectStatus(ctx, {
+      id: project.id,
+      expectedVersion: project.version,
+      status,
+    })
+  }
+  const phase = (key: string) => {
+    const found = project.phases.find((p) => p.phase === key)
+    if (!found) throw new Error(`Ikoyi Court has no ${key}`)
+    return found.id
+  }
+  const lines = [
+    {
+      phase: 'substructure',
+      description: 'Piling to 18 m',
+      unit: 'nr',
+      quantity: '120',
+      rate: '2500000',
+    },
+    {
+      phase: 'superstructure',
+      description: 'Reinforced concrete frame',
+      unit: 'm³',
+      quantity: '2500',
+      rate: '250000',
+    },
+    {
+      phase: 'finishing',
+      description: 'Finishes provisional sum',
+      unit: 'sum',
+      quantity: '1',
+      rate: '325000000',
+    },
+  ]
+  for (const { phase: key, ...line } of lines) {
+    await addBoqItem(
+      ctx,
+      addBoqItemInput.parse({ projectId: project.id, phaseId: phase(key), ...line }),
+    )
+  }
+  return { projectId: project.id, name: project.name, total: '1250000000.00' }
+}
+
 async function main() {
   const { assertLocalOnly } = await import('@/lib/local-only')
   const { env } = await import('@/env')
@@ -1636,6 +1736,7 @@ async function main() {
     land: () => createLandFixture(arg),
     projects: createProjectsFixture,
     'site-diary': () => createSiteDiaryFixture(arg),
+    costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

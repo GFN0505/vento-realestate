@@ -8,6 +8,8 @@ import {
   LoaderCircleIcon,
   MapPinIcon,
   NotebookPenIcon,
+  PackagePlusIcon,
+  TableIcon,
   TrendingUpIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
@@ -19,6 +21,7 @@ import { canViewModule } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'
+import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { projectOptionsQuery, projectQuery } from './projects-queries'
 
@@ -44,7 +47,8 @@ function useParcelPage() {
 }
 
 /**
- * Projects in ⌘K (plan §8): **New project**; with the site diary **Add diary entry** (on this
+ * Projects in ⌘K (plan §8; slice 3 plan §9): **New project**; with BoQ and budget **Add quote**,
+ * and **Add BoQ item** on a project's page; with the site diary **Add diary entry** (on this
  * project from its page) and **Open issues** (this project's, else all); on a project's page
  * **Update progress** and **Add milestone** when it allows them; on a parcel's page that can take one, **Start a project on
  * this parcel**; and a Projects group the server searches by name, within
@@ -62,6 +66,12 @@ export function ProjectCommands({ search, close }: Props) {
   const editable = page !== undefined && page.readOnly === null && page.can.edit
   const diary = viewable && canViewDiary(access)
   const addEntry = diary && canAddDiary(access) && (page === undefined || page.readOnly === null)
+  // Slice 3: Add quote anywhere, Add BoQ item on a project's page (projects.create).
+  const costs =
+    viewable &&
+    access.features.has('projects.costs') &&
+    can(access.permissions, 'projects', 'create')
+  const addItem = costs && projectId !== undefined && page?.costs != null && page.readOnly === null
   const parcel = useParcelPage()
   const overlay = useOverlayHistory()
   // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
@@ -90,7 +100,7 @@ export function ProjectCommands({ search, close }: Props) {
 
   return (
     <>
-      {(canCreate || (editable && projectId) || diary) && (
+      {(canCreate || (editable && projectId) || diary || costs) && (
         <CommandGroup heading="Projects">
           {canCreate && (
             <CommandItem
@@ -162,6 +172,39 @@ export function ProjectCommands({ search, close }: Props) {
             >
               <MapPinIcon aria-hidden />
               Start a project on this parcel
+            </CommandItem>
+          )}
+          {addItem && (
+            <CommandItem
+              value="project:boq-item"
+              keywords={['Add BoQ item', 'bill of quantities line quantity rate budget']}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/projects/$projectId',
+                    params: { projectId: projectId ?? '' },
+                    search: (prev) => ({
+                      entity: (prev as { entity?: string }).entity,
+                      tab: 'boq',
+                      item: 'new',
+                    }),
+                  }),
+              )}
+            >
+              <TableIcon aria-hidden />
+              Add BoQ item
+            </CommandItem>
+          )}
+          {costs && (
+            <CommandItem
+              value="rates:quote"
+              keywords={['Add quote', 'material rate price supplier cement rebar']}
+              onSelect={go(
+                () => void router.navigate({ to: '/material-rates', search: { sheet: 'quote' } }),
+              )}
+            >
+              <PackagePlusIcon aria-hidden />
+              Add quote
             </CommandItem>
           )}
           {editable && projectId && (

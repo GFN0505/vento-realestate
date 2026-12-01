@@ -1,4 +1,4 @@
-import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 
 /*
  * A project's address: `/projects/<id>?sheet=milestone&milestone=<id>`. Hand-written, not zod
@@ -8,8 +8,8 @@ import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
 export const PROJECT_SHEETS = ['edit', 'progress', 'phases', 'milestone', 'parcel'] as const
 export type ProjectSheet = (typeof PROJECT_SHEETS)[number]
 
-/** Site diary and Issues arrive with `projects.site_diary` (slice 2). */
-export const PROJECT_TABS = ['activity', 'diary', 'issues'] as const
+/** Site diary and Issues arrive with `projects.site_diary` (slice 2), BoQ and Budget vs actual with `projects.costs` (slice 3). */
+export const PROJECT_TABS = ['activity', 'diary', 'issues', 'boq', 'budget'] as const
 export type ProjectTab = 'plan' | (typeof PROJECT_TABS)[number]
 
 const DIARY_FILTERS = ['delays', 'issues', 'mine'] as const
@@ -33,8 +33,14 @@ export type ProjectSearch = {
   /** Issues' chip (Open is the bare address). */
   status?: (typeof ISSUE_STATUSES)[number]
   type?: (typeof ISSUE_TYPES)[number]
-  /** The diary's or the issues' page, apart from the activity's (both show on desktop). */
+  /** The diary's, the issues' or the BoQ's page, apart from the activity's (both show on desktop). */
   listPage?: number
+  /** BoQ: a phase's chip (All is the bare address). */
+  phase?: string
+  /** BoQ: the item search. */
+  q?: string
+  /** BoQ: an item's sheet, or `new` for Add item. */
+  item?: string
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -44,6 +50,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
   const tab = oneOf(search.tab, PROJECT_TABS)
   const diary = tab === 'diary'
   const issues = tab === 'issues'
+  const boq = tab === 'boq'
   return {
     tab,
     sheet,
@@ -54,6 +61,9 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     filter: diary ? oneOf(search.filter, DIARY_FILTERS) : undefined,
     status: issues ? oneOf(search.status, ISSUE_STATUSES) : undefined,
     type: issues ? oneOf(search.type, ISSUE_TYPES) : undefined,
-    listPage: diary || issues ? pageParam(search.listPage) : undefined,
+    listPage: diary || issues || boq ? pageParam(search.listPage) : undefined,
+    phase: boq ? uuidParam(search.phase) : undefined,
+    q: boq ? textParam(search.q, 80) : undefined,
+    item: boq ? (search.item === 'new' ? 'new' : uuidParam(search.item)) : undefined,
   }
 }

@@ -286,6 +286,8 @@ export const conflictReason = z.enum([
   'unit_mismatch',
   /** The material is archived: no new quotes or links until it's restored. */
   'material_archived',
+  /** The project's area was removed (archived) since the item was made: the item can't use it. */
+  'area_archived',
   /** A project already with 10,000 BoQ items. */
   'too_many_items',
   /** Removing a BoQ item a purchase order uses (slice 4). */

@@ -45,4 +45,20 @@ describe('Projects on a phone', () => {
     expect(screen.queryByText('12 days late')).not.toBeInTheDocument()
     expect(screen.getByText('48%')).toBeInTheDocument()
   })
+
+  it('leads the company line with the budget once there is a BoQ, and leaves it out without one', () => {
+    render(
+      <ProjectsCards
+        rows={[
+          row({ budget: '3100000000.00' }),
+          row({ id: '0193a000-0000-7000-8000-000000000003', name: 'Lekki Pearl', budget: '0.00' }),
+        ]}
+        today="2026-11-30"
+      />,
+    )
+
+    const [victoria, lekki] = screen.getAllByRole('listitem')
+    expect(victoria).toHaveTextContent('₦3.1bn · Victoria Gardens Dev. Ltd')
+    expect(lekki).not.toHaveTextContent('₦')
+  })
 })

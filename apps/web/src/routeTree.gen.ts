@@ -36,6 +36,7 @@ import { Route as AppShellFinanceRouteImport } from './routes/_app/_shell/financ
 import { Route as AppShellHelpRouteImport } from './routes/_app/_shell/help'
 import { Route as AppShellHrRouteImport } from './routes/_app/_shell/hr'
 import { Route as AppShellLandRouteImport } from './routes/_app/_shell/land'
+import { Route as AppShellMaterialRatesRouteImport } from './routes/_app/_shell/material-rates'
 import { Route as AppShellProjectsRouteImport } from './routes/_app/_shell/projects'
 import { Route as AppShellReportsRouteImport } from './routes/_app/_shell/reports'
 import { Route as AppShellSalesRouteImport } from './routes/_app/_shell/sales'
@@ -197,6 +198,11 @@ const AppShellHrRoute = AppShellHrRouteImport.update({
 const AppShellLandRoute = AppShellLandRouteImport.update({
   id: '/land',
   path: '/land',
+  getParentRoute: () => AppShellRoute,
+} as any)
+const AppShellMaterialRatesRoute = AppShellMaterialRatesRouteImport.update({
+  id: '/material-rates',
+  path: '/material-rates',
   getParentRoute: () => AppShellRoute,
 } as any)
 const AppShellProjectsRoute = AppShellProjectsRouteImport.update({
@@ -387,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
   '/land': typeof AppShellLandRouteWithChildren
+  '/material-rates': typeof AppShellMaterialRatesRoute
   '/projects': typeof AppShellProjectsRouteWithChildren
   '/reports': typeof AppShellReportsRoute
   '/sales': typeof AppShellSalesRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/finance': typeof AppShellFinanceRoute
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
+  '/material-rates': typeof AppShellMaterialRatesRoute
   '/reports': typeof AppShellReportsRoute
   '/sales': typeof AppShellSalesRoute
   '/onboarding/project': typeof AppOnboardingProjectRoute
@@ -496,6 +504,7 @@ export interface FileRoutesById {
   '/_app/_shell/help': typeof AppShellHelpRoute
   '/_app/_shell/hr': typeof AppShellHrRoute
   '/_app/_shell/land': typeof AppShellLandRouteWithChildren
+  '/_app/_shell/material-rates': typeof AppShellMaterialRatesRoute
   '/_app/_shell/projects': typeof AppShellProjectsRouteWithChildren
   '/_app/_shell/reports': typeof AppShellReportsRoute
   '/_app/_shell/sales': typeof AppShellSalesRoute
@@ -555,6 +564,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/hr'
     | '/land'
+    | '/material-rates'
     | '/projects'
     | '/reports'
     | '/sales'
@@ -608,6 +618,7 @@ export interface FileRouteTypes {
     | '/finance'
     | '/help'
     | '/hr'
+    | '/material-rates'
     | '/reports'
     | '/sales'
     | '/onboarding/project'
@@ -663,6 +674,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/help'
     | '/_app/_shell/hr'
     | '/_app/_shell/land'
+    | '/_app/_shell/material-rates'
     | '/_app/_shell/projects'
     | '/_app/_shell/reports'
     | '/_app/_shell/sales'
@@ -892,6 +904,13 @@ declare module '@tanstack/react-router' {
       path: '/land'
       fullPath: '/land'
       preLoaderRoute: typeof AppShellLandRouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/material-rates': {
+      id: '/_app/_shell/material-rates'
+      path: '/material-rates'
+      fullPath: '/material-rates'
+      preLoaderRoute: typeof AppShellMaterialRatesRouteImport
       parentRoute: typeof AppShellRoute
     }
     '/_app/_shell/projects': {
@@ -1199,6 +1218,7 @@ interface AppShellRouteChildren {
   AppShellHelpRoute: typeof AppShellHelpRoute
   AppShellHrRoute: typeof AppShellHrRoute
   AppShellLandRoute: typeof AppShellLandRouteWithChildren
+  AppShellMaterialRatesRoute: typeof AppShellMaterialRatesRoute
   AppShellProjectsRoute: typeof AppShellProjectsRouteWithChildren
   AppShellReportsRoute: typeof AppShellReportsRoute
   AppShellSalesRoute: typeof AppShellSalesRoute
@@ -1217,6 +1237,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellHelpRoute: AppShellHelpRoute,
   AppShellHrRoute: AppShellHrRoute,
   AppShellLandRoute: AppShellLandRouteWithChildren,
+  AppShellMaterialRatesRoute: AppShellMaterialRatesRoute,
   AppShellProjectsRoute: AppShellProjectsRouteWithChildren,
   AppShellReportsRoute: AppShellReportsRoute,
   AppShellSalesRoute: AppShellSalesRoute,

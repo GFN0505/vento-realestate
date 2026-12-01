@@ -119,7 +119,23 @@ describe("Home's module sections", () => {
   it('gives the project manager the projects section and its tile', () => {
     expect(showsProjectsSection(as('project_manager'))).toBe(true)
     expect(needsProjectsHome(as('project_manager'))).toBe(true)
-    expect(showsProjectsSection(as('owner'))).toBe(false)
+  })
+
+  it.each(['owner', 'admin', 'viewer'] as const)(
+    'gives %s the projects section (Budget variance) with BoQ and budget',
+    (key) => {
+      expect(showsProjectsSection(as(key))).toBe(true)
+      const noCosts = navAccess(perms(key), {
+        features: NAV_FLAGS.filter((f) => f !== 'projects.costs'),
+      })
+      expect(showsProjectsSection({ ...noCosts, roleKey: key })).toBe(false)
+    },
+  )
+
+  it('gives no one else the projects section', () => {
+    for (const key of ['land_legal', 'sales', 'finance', 'hr', 'facility'] as const) {
+      expect(showsProjectsSection(as(key))).toBe(false)
+    }
   })
 
   it('loads Projects for the executive set through Project completion', () => {

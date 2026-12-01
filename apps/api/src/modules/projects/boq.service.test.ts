@@ -163,6 +163,39 @@ describe('BoQ items', () => {
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
+  it('refuses an area removed from the project with its own reason, naming it', () =>
+    withRollback(async (tx) => {
+      const w = await costsWorld(tx)
+      const [area] = await tx
+        .insert(projectAreas)
+        .values({
+          organizationId: w.org.id,
+          projectId: w.vg.id,
+          name: 'Block D',
+          archivedAt: new Date(),
+        })
+        .returning()
+      await expect(
+        w.client.projects.boq.addItem(itemInput(w.vg, { areaId: area?.id })),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'area_archived' },
+        message: 'Block D was removed from this project. Choose another area.',
+      })
+    }))
+
+  it('reads one item by id, wherever it sits in the BoQ', () =>
+    withRollback(async (tx) => {
+      const w = await costsWorld(tx)
+      const item = await createBoqItem(tx, w.org, w.vg, { description: 'Last of many' })
+      await expect(w.client.projects.boq.getItem({ id: item.id })).resolves.toMatchObject({
+        id: item.id,
+        description: 'Last of many',
+        phaseId: item.phaseId,
+        version: 1,
+      })
+    }))
+
   it('refuses an amount too large to store', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)

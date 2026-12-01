@@ -32,6 +32,7 @@ import { showChecklist } from '@/features/checklist/checklist-visibility'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { ParcelCommands } from '@/features/land/parcel-commands'
+import { MaterialCommands } from '@/features/material-rates/material-commands'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { UpgradeHintRows } from '@/features/plan/upgrade-hint-rows'
 import {
@@ -202,6 +203,7 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
       </CommandGroup>
       <ParcelCommands search={search} close={close} />
       <ProjectCommands search={search} close={close} />
+      <MaterialCommands search={search} close={close} />
       {canSeeRoles && roles.length > 0 && (
         <CommandGroup heading="Roles">
           {roles.map((role) => (

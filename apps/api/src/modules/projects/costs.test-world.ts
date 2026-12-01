@@ -180,6 +180,7 @@ export function costsCalls(ids: {
     ['rates.withdraw', (c) => c.projects.rates.withdraw({ id: ids.rate, reason: 'Typed wrong' })],
     ['rates.restore', (c) => c.projects.rates.restore({ id: ids.rate })],
     ['boq.list', (c) => c.projects.boq.list({ projectId: ids.project })],
+    ['boq.getItem', (c) => c.projects.boq.getItem({ id: ids.item })],
     [
       'boq.addItem',
       (c) =>

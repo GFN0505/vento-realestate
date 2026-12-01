@@ -156,6 +156,71 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole('dialog', { name: 'Link parcel' })).toBeVisible()
     },
   },
+  // Slice 3: BoQ, budget and material rates.
+  {
+    name: "a project's BoQ tab",
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=boq')
+      await expect(page.getByText(/^At today's rates/)).toBeVisible()
+    },
+  },
+  {
+    name: 'a BoQ with nothing matching the search',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=boq&q=zzzz')
+      await expect(page.getByText('No items match this search.')).toBeVisible()
+    },
+  },
+  {
+    name: 'an empty BoQ',
+    open: async (page, f) => {
+      await page.goto(`/projects/${projectOf(f, PROJECT_NAMES.lekki)}?tab=boq`)
+      await expect(page.getByText(/^No BoQ yet\./)).toBeVisible()
+    },
+  },
+  {
+    name: 'the add BoQ item sheet with a problem showing',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=boq&item=new')
+      const sheet = page.getByRole('dialog', { name: 'Add BoQ item' })
+      await sheet.getByRole('button', { name: 'Save item' }).click()
+      await expect(sheet.getByText('Enter the quantity')).toBeVisible()
+    },
+  },
+  {
+    name: "a project's Budget vs actual tab",
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=budget')
+      await expect(page.getByText(/Revised from ₦3,050,000,000/)).toBeVisible()
+    },
+  },
+  {
+    name: 'the Material rates page',
+    open: async (page) => {
+      await page.goto('/material-rates')
+      await expect(page.getByText('Cement 42.5R').first()).toBeVisible()
+    },
+  },
+  {
+    name: "a material's sheet",
+    open: async (page) => {
+      await page.goto('/material-rates?q=Cement')
+      await page
+        .getByRole('button', { name: /^Cement 42\.5R/ })
+        .first()
+        .click()
+      await expect(page.getByRole('region', { name: 'Effect on projects' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the add quote sheet with a problem showing',
+    open: async (page) => {
+      await page.goto('/material-rates?sheet=quote')
+      const sheet = page.getByRole('dialog', { name: 'Add quote' })
+      await sheet.getByRole('button', { name: 'Save quote' }).click()
+      await expect(sheet.getByText('Choose a material, or create one')).toBeVisible()
+    },
+  },
   {
     name: "the project manager's Home",
     open: async (page) => {
@@ -169,12 +234,15 @@ const SCREENS: Screen[] = [
 
 const OWNER_SCREENS: Screen[] = [
   {
-    name: "the owner's Home with Project completion and Needs attention",
+    name: "the owner's Home with Project completion, Needs attention and Budget variance",
     open: async (page) => {
       await page.goto('/')
       await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
       await expect(page.getByRole('link', { name: /^Project completion/ })).toBeVisible()
       await expect(page.getByRole('list', { name: 'Needs attention' })).toContainText('Roof slab')
+      await expect(page.getByRole('region', { name: 'Budget variance' })).toContainText(
+        'Revised from',
+      )
     },
   },
 ]

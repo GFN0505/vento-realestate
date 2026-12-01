@@ -50,5 +50,8 @@ docs/help/
 | [Update a project's progress](projects/update-progress.md) | J-PRJ-05 | written |
 | [Log the site diary](projects/log-the-site-diary.md) | J-PRJ-02 | written |
 | [Resolve a site issue](projects/resolve-a-site-issue.md) | J-PRJ-06 | written |
+| [Edit a project's BoQ](projects/edit-the-boq.md) | J-PRJ-01 (step 4) | written |
+| [Keep your material rates current](projects/material-rates.md) | J-PRJ-01 (step 4) | written |
+| [Track budget vs actual](projects/budget-vs-actual.md) | J-PRJ-01, J-PRJ-05 | written |
 
 Status: `todo` · `written` · `published`

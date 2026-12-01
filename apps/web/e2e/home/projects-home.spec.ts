@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test'
+import { setReleaseOverride } from '../support/fixtures'
 import { expect, PROJECT_NAMES, projectOf, test } from '../support/projects'
 import { HOME_GREETING } from '../support/sign-in'
+
+const NOT_FOUND = "We can't find that page"
 
 // Projects slice 1 on Home: the project manager's tile, queue and Milestones next 30 days; the
 // owner's Project completion and Needs attention; and Land & legal's Home staying Land's.
@@ -74,6 +77,61 @@ test("the owner's Project completion tile counts active projects and those behin
   // Pearl, without one, weighs their average.
   await expect(tile).toContainText('43%')
   await expect(tile).toContainText('4 active · 1 behind plan')
+  await expect(tile).toHaveAccessibleName(/weighted by each project's budget/)
+})
+
+test("the owner's Budget variance shows each budget, what's spent and Revised from", async ({
+  fixture,
+  signIn,
+}) => {
+  const page = await signIn('owner')
+  await openHome(page)
+
+  const panel = page.getByRole('region', { name: 'Budget variance' })
+  const victoria = panel.getByRole('link', { name: new RegExp(PROJECT_NAMES.victoria) })
+  await expect(victoria).toContainText('₦0 of ₦3,100,000,000 spent · Revised from ₦3,050,000,000')
+  await expect(panel.getByRole('link', { name: /Parkview Residences/ })).toContainText(
+    '₦0 of ₦1,600,000,000 spent',
+  )
+  await expect(panel).not.toContainText(PROJECT_NAMES.lekki)
+  await expect(panel).toContainText(
+    'Spending shows once purchase orders and deliveries are recorded.',
+  )
+  await victoria.click()
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/${projectOf(fixture, PROJECT_NAMES.victoria)}\\?tab=budget`),
+  )
+  await expect(page.getByText('₦0 of ₦3,100,000,000 · ₦0 committed')).toBeVisible()
+})
+
+test('the project manager has no Budget variance', async ({ signIn }) => {
+  const page = await signIn('pm')
+  await openHome(page)
+
+  await expect(page.getByRole('region', { name: 'Milestones next 30 days' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Budget variance' })).toHaveCount(0)
+})
+
+test('without BoQ and budget, Home, the project page, navigation and ⌘K have none of it', async ({
+  fixture,
+  signIn,
+}) => {
+  setReleaseOverride(fixture.organizationId, 'projects.costs', 'off')
+  const page = await signIn('owner')
+  await openHome(page)
+  await expect(page.getByRole('link', { name: /^Project completion/ })).toContainText('4 active')
+  await expect(page.getByRole('region', { name: 'Budget variance' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Material rates' })).toHaveCount(0)
+
+  const victoria = projectOf(fixture, PROJECT_NAMES.victoria)
+  await page.goto(`/projects/${victoria}?tab=boq`)
+  await expect(page.getByRole('heading', { name: PROJECT_NAMES.victoria, level: 1 })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'BoQ' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Plan & milestones' })).toBeVisible()
+  await expect(page.getByText('Budget', { exact: true })).toHaveCount(0)
+
+  await page.goto('/material-rates')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(NOT_FOUND)
 })
 
 test("the owner's Needs attention shows the roof slab over 7 days late beside Land's blocked parcel", async ({

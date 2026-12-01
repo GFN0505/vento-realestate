@@ -144,6 +144,30 @@ describe('site diary', () => {
   })
 })
 
+describe('material rates', () => {
+  it('sits under Projects in the sidebar, after the Site diary, with BoQ and budget', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Material rates')).toBe(items.indexOf('Site diary') + 1)
+    expect(navItem('rates').to).toBe('/material-rates')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Material rates')
+      expect(labels(moreItems(perms(key), key))).toContain('Material rates')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Material rates')
+  })
+
+  it('shows nowhere without BoQ and budget, or without Projects view', () => {
+    const noCosts = NAV_FLAGS.filter((f) => f !== 'projects.costs')
+    expect(labels(visibleNav(navAccess(rolePerms('owner'), { features: noCosts })))).not.toContain(
+      'Material rates',
+    )
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Material rates')
+  })
+})
+
 describe('approvals', () => {
   const withApprovals = (key: SystemRoleKey) => navAccess(rolePerms(key), { approvals: true })
 
@@ -237,7 +261,8 @@ describe('availability', () => {
 
   it('shows unbuilt modules only to internal organizations', () => {
     const unbuilt = NAV_FLAGS.filter(
-      (f) => f !== 'land' && f !== 'projects' && f !== 'projects.site_diary',
+      (f) =>
+        f !== 'land' && f !== 'projects' && f !== 'projects.site_diary' && f !== 'projects.costs',
     )
     expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
@@ -249,6 +274,7 @@ describe('availability', () => {
       'Land & title',
       'Projects',
       'Site diary',
+      'Material rates',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

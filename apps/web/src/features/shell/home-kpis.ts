@@ -128,9 +128,18 @@ export function showsLandSection(access: HomeAccess): boolean {
   return access.roleKey === 'land_legal' && canViewModule(access, 'land')
 }
 
-/** The project manager's queue and *Milestones next 30 days* (plan §7). */
+/**
+ * Projects' part of Home: the project manager's queue and *Milestones next 30 days* (slice 1
+ * plan §7), or the executives' *Budget variance* with BoQ and budget (slice 3 plan §8).
+ */
 export function showsProjectsSection(access: HomeAccess): boolean {
-  return access.roleKey === 'project_manager' && canViewModule(access, 'projects')
+  const role = access.roleKey
+  return (
+    canViewModule(access, 'projects') &&
+    (role === 'project_manager' ||
+      ((role === 'owner' || role === 'admin' || role === 'viewer') &&
+        access.features.has('projects.costs')))
+  )
 }
 
 /**
