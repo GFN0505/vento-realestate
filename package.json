@@ -25,7 +25,8 @@
     "plans": "pnpm --silent --filter @vento/api plans",
     "superadmin": "pnpm --silent --filter @vento/api superadmin",
     "approvals": "pnpm --silent --filter @vento/api approvals",
-    "files": "pnpm --silent --filter @vento/api files"
+    "files": "pnpm --silent --filter @vento/api files",
+    "imports": "pnpm --silent --filter @vento/api imports"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

@@ -841,7 +841,7 @@ async function seedProjectLimits(): Promise<void> {
   })
 }
 
-/** Material rates and BoQs (seed-costs.ts): Kunle's quotes, Parkview's and Abuja Heights' BoQs. */
+/** Material rates and BoQs (seed-costs.ts): Kunle's quotes, the four BoQs bar Lekki Pearl's, Victoria Gardens Phase 2's imported. */
 async function seedVentoCosts() {
   const [org] = await db
     .select({ id: organizations.id })
@@ -853,7 +853,12 @@ async function seedVentoCosts() {
     .from(users)
     .where(eq(users.email, 'kunle@ventohomes.ng'))
   if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
-  return seedCosts(db, { organizationId: org.id, kunle, storage: seedStorage })
+  const [owner] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'olumide@ventohomes.ng'))
+  if (!owner) throw new Error('Seed person missing: olumide@ventohomes.ng')
+  return seedCosts(db, { organizationId: org.id, kunle, owner, storage: seedStorage })
 }
 
 /** The site diary (seed-site-diary.ts): Halima's and Kunle's entries and issues. */

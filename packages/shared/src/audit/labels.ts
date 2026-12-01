@@ -337,6 +337,8 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'projects.rate.withdrawn': s('projects', 'Withdrew a material rate', projectsWhat.rateWithdrawn),
   'projects.rate.restored': s('projects', 'Restored a material rate', projectsWhat.rateRestored),
   'projects.boq.item_changed': s('projects', 'Changed the BoQ', projectsWhat.boqItemChanged),
+  'projects.boq.imported': s('projects', 'Imported a BoQ', projectsWhat.boqImported),
+  'projects.boq.import_undone': s('projects', 'Undid a BoQ import', projectsWhat.boqImportUndone),
   'projects.budget.baselined': s(
     'projects',
     'Kept the original budget',

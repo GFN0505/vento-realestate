@@ -94,6 +94,13 @@ export const badRequestReason = z.enum([
   'amount_too_large',
   /** A rate of 0 or less on a quote ("Enter a rate above 0."). */
   'rate_positive',
+  // Projects & site (slice 3): BoQ import.
+  /** An import of more than 5,000 rows ("This file has 6,200 rows. Import up to 5,000 at a time."). */
+  'too_many_rows',
+  /** A column mapping without a description, and an amount or a unit, quantity and rate. */
+  'mapping_incomplete',
+  /** The staged rows of one import passing about 8 MB ("Split the file in two."). */
+  'import_too_large',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -291,6 +298,23 @@ export const conflictReason = z.enum([
   'empty_boq',
   /** Withdrawing a rate that came from a purchase order (slice 4). */
   'rate_from_po',
+  // Projects & site (slice 3): BoQ import.
+  /** The import was imported, undone or discarded already. */
+  'job_not_staged',
+  /** Check or Import before every declared row arrived. */
+  'rows_missing',
+  /** Import with rows still to fix ("3 rows still need fixing."). */
+  'rows_need_fixing',
+  /** A phase rows point at was removed from the project since the preview. */
+  'phase_removed',
+  /** Undo of an import whose items are on purchase orders (slice 4). */
+  'import_costed',
+  /** Undo of an import already undone. */
+  'already_undone',
+  /** Import with every row skipped: nothing would be added. */
+  'nothing_to_import',
+  /** Three imports already waiting for this person, or twenty in the organization. */
+  'too_many_imports',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -101,6 +101,10 @@ describe('discarding unfinished staff accounts', () => {
           'feature_releases.changed_by_user_id',
           // Uploads come only through `member` procedures, which staff accounts never reach.
           'files.uploaded_by_user_id',
+          // Imports (BoQ, slice 3) are started, imported and undone only through `member` procedures.
+          'import_jobs.created_by_user_id',
+          'import_jobs.imported_by_user_id',
+          'import_jobs.undone_by_user_id',
           'invitations.invited_by_user_id',
           'material_rates.entered_by_user_id',
           'material_rates.withdrawn_by_user_id',

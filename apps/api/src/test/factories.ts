@@ -52,6 +52,8 @@ import {
   entities,
   featureReleases,
   files,
+  importJobRows,
+  importJobs,
   invitationEntityLimits,
   invitationProjectLimits,
   invitations,
@@ -1449,4 +1451,69 @@ export async function createBoqItem(
   await refreshBudgets(db, ctx, project.id, [phaseId])
   await refreshProgress(db, ctx, project.id)
   return row
+}
+
+/**
+ * A BoQ import on the project, its rows staged as the browser sends them (a heading and one item
+ * by default), by `by` (the owner unless given). `imported` moves it on as Import would, without
+ * writing items (tests of Undo's bookkeeping add their own).
+ */
+export async function createImportJob(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: {
+    by?: Pick<TestUser, 'id'>
+    status?: 'staged' | 'imported'
+    rows?: Record<string, string>[]
+    rowCount?: number
+  } = {},
+) {
+  const rows = options.rows ?? [
+    { description: 'Bill No. 2: Substructure' },
+    { description: 'Excavation to reduced level', unit: 'm³', quantity: '400', rate: '3500' },
+  ]
+  const by = options.by ?? org.owner
+  const [job] = await db
+    .insert(importJobs)
+    .values({
+      organizationId: org.id,
+      kind: 'boq',
+      projectId: project.id,
+      fileName: 'VG2-BoQ-rev3.xlsx',
+      fileBytes: 48_213,
+      fileSha256: 'f'.repeat(64),
+      sheetName: 'Bill of quantities',
+      headerRow: 6,
+      mapping: { description: 'B', unit: 'C', quantity: 'D', rate: 'E' },
+      rowCount: options.rowCount ?? rows.length,
+      createdByUserId: by.id,
+    })
+    .returning()
+  if (!job) throw new Error('import job insert failed')
+  if (rows.length > 0) {
+    await db.insert(importJobRows).values(
+      rows.map((cells, i) => ({
+        organizationId: org.id,
+        jobId: job.id,
+        rowNumber: i + 7,
+        cells,
+      })),
+    )
+  }
+  if (options.status === 'imported') {
+    const importedAt = new Date()
+    await db
+      .update(importJobs)
+      .set({
+        status: 'imported',
+        importedAt,
+        importedByUserId: by.id,
+        // Exactly 168 hours on (the import_jobs_undo_until check).
+        undoUntil: new Date(importedAt.getTime() + 7 * 86_400_000),
+        summary: { items: 0 },
+      })
+      .where(eq(importJobs.id, job.id))
+  }
+  return job
 }

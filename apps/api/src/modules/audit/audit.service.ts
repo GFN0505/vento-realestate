@@ -62,6 +62,12 @@ export async function recordAudit(db: DbOrTx, input: AuditInput): Promise<void> 
   await db.insert(auditEvents).values(row(input))
 }
 
+/** Writes several events in one statement (an import creating many materials). */
+export async function recordAudits(db: DbOrTx, inputs: readonly AuditInput[]): Promise<void> {
+  if (inputs.length === 0) return
+  await db.insert(auditEvents).values(inputs.map(row))
+}
+
 /**
  * Events about a person's account (sign-ins, lockouts, password and two-step changes) are
  * written once per organization they're an active member of, so each one's owners see them.

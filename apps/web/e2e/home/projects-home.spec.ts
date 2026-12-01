@@ -69,9 +69,10 @@ test("the owner's Project completion tile counts active projects and those behin
   await openHome(page)
 
   const tile = page.getByRole('link', { name: /^Project completion/ })
-  // Weighted by budget (slice 3): 46.70% in the sums (seed-costs.test.ts), read as a whole
-  // number. Parkview's and Abuja Heights' BoQs weigh in; the two without one weigh their average.
-  await expect(tile).toContainText('47%')
+  // Weighted by budget (slice 3): 43.00% in the sums (seed-costs.test.ts), read as a whole
+  // number. Victoria Gardens Phase 2 (₦3.1bn), Parkview and Abuja Heights weigh their BoQs; Lekki
+  // Pearl, without one, weighs their average.
+  await expect(tile).toContainText('43%')
   await expect(tile).toContainText('4 active · 1 behind plan')
 })
 

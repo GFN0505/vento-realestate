@@ -31,9 +31,10 @@ import {
   phaseShare,
   WITHDRAWN_RATE,
 } from './seed-costs-data'
+import { seedVictoriaGardensBoq } from './seed-costs-import'
 
 // The golden thread's material rates and BoQs (plan §10), written through the real services as
-// Kunle Ojo, so the audit trail, budgets, weights and the original budget are exactly what the
+// Kunle Ojo (and the owner, for Victoria Gardens Phase 2's original budget), so the audit trail, budgets, weights and the original budget are exactly what the
 // app writes. Run after the projects and the site diary. Safe to run again: a material whose
 // name exists keeps its rates, and a project that has a BoQ is skipped.
 
@@ -41,23 +42,29 @@ type Person = { id: string; name: string; email: string }
 
 export type CostsSeedInput = {
   organizationId: string
-  /** Kunle Ojo: adds the quotes and the BoQ items. */
+  /** Kunle Ojo: adds the quotes and the BoQ items, and imports Victoria Gardens Phase 2's. */
   kunle: Person
+  /** An owner (Olumide Bankole): keeps Victoria Gardens Phase 2's original budget (decision 0035). */
+  owner: Person
   storage: Storage
   /** The run's clock; tests pin it. */
   now?: Date
 }
 
-async function contextOf(tx: DbOrTx, input: CostsSeedInput): Promise<ServiceContext> {
-  const membership = await loadMembership(tx, input.kunle.id, input.organizationId)
+async function contextOf(
+  tx: DbOrTx,
+  input: CostsSeedInput,
+  person: Person = input.kunle,
+): Promise<ServiceContext> {
+  const membership = await loadMembership(tx, person.id, input.organizationId)
   if (membership?.organizationId !== input.organizationId) {
-    throw new Error(`${input.kunle.name} is not a member of the seed organization`)
+    throw new Error(`${person.name} is not a member of the seed organization`)
   }
   return {
     db: tx,
     organizationId: input.organizationId,
     organizationName: membership.organizationName,
-    user: input.kunle,
+    user: person,
     member: membership.member,
     sessionId: null,
     features: await availabilityForOrganization(tx, input.organizationId),
@@ -236,6 +243,24 @@ export async function seedCosts(
         await baselineAtConstruction(tx, ctx, await projectDetail(tx, ctx, row.id))
       }
     }
+    const [vg] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(
+        and(
+          eq(projects.organizationId, input.organizationId),
+          eq(projects.name, 'Victoria Gardens Phase 2'),
+          isNull(projects.archivedAt),
+        ),
+      )
+    if (!vg) throw new Error('Seed project missing: Victoria Gardens Phase 2')
+    items += await seedVictoriaGardensBoq(
+      tx,
+      ctx,
+      await contextOf(tx, input, input.owner),
+      await projectDetail(tx, ctx, vg.id),
+      input.now ?? new Date(),
+    )
     return { materials: byName.size - (before[0]?.n ?? 0), rates, items }
   })
 }

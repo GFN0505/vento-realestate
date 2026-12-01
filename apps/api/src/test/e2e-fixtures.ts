@@ -1481,9 +1481,16 @@ async function createProjectsFixture() {
   })
   // Slice 3: material rates and the BoQs, so the owner's Home has budgets to weigh by.
   const { seedCosts } = await import('@/db/seed-costs')
+  const { users } = await import('@/db/schema')
+  const [owner] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, land.members.owner?.email ?? ''))
+  if (!owner) throw new Error('The land fixture has no owner')
   await seedCosts(db, {
     organizationId: land.organizationId,
     kunle: { id: kunle.id, name: kunle.name, email: kunle.email },
+    owner,
     storage: createStorage(env),
   })
   const rows = await db
