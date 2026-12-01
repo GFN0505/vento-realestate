@@ -116,6 +116,14 @@ Boundaries are typed in one of the coordinate systems in `coordinate_systems` (p
 - Rows are never deleted (the 0026 guards refuse it, and boundaries point at them).
 - **Never rely on `on conflict do nothing` over drafts.** A local or e2e database seeded before 0027 existed holds the drafts as version 1 of each code (unverified), and "do nothing" would keep them. 0027 inserts each row **as a new version** (the next after any existing row of its code), sets the drafts' `offered = false`, and closes an open draft default before opening its own (from 30 Nov 2026, or the day it runs if later, since a close can't be backdated). A draft whose parameters differ, a code already verified by someone else, or an unexpected verified default raises an exception, so the migration fails loudly and nothing in it is applied. Production holds no drafts and gets version 1. The seed no longer writes drafts: it uses 0027's rows. Tested on 30 Nov 2026 against a database with drafts at 0026, one with a mismatched draft (fails), and an empty one.
 
+### 11. Service worker caching headers (decision 0031)
+The site diary's service worker (`/sw.js`) keeps the app shell and the diary form on the phone so the form opens with no signal. It only finds a new build if the browser asks the host each time. On the web host or CDN:
+- Serve **`/sw.js`** and **`/index.html`** (and the SPA fallback that returns index.html for app paths) with `Cache-Control: no-cache`. Never a `max-age` or `immutable` on either: a cached `sw.js` keeps phones on the old build for up to 24 hours, and a cached index.html points at files that no longer exist.
+- Serve **`/assets/*`** (content-hashed names) with `Cache-Control: public, max-age=31536000, immutable`.
+- **A missing `/assets/` file must be a 404**, not index.html with a 200. The worker refuses to cache HTML under `/assets/`, but a 200 HTML fallback still breaks the page that asked for the file.
+- `Vary: Origin` on assets is fine: the worker matches its caches ignoring `Vary`.
+- Verify after each deploy: `curl -sI https://<host>/sw.js | grep -i cache-control` says `no-cache`, and the same for `/index.html` and `/diary/new`.
+
 ## Deploy notes per migration
 Checks to run against production **before** the release step, for migrations that add a constraint existing rows must already meet.
 

@@ -7,6 +7,7 @@ export const NAV_PATHS = [
   '/approvals',
   '/land',
   '/projects',
+  '/diary',
   '/estates',
   '/sales',
   '/finance',

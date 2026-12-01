@@ -38,6 +38,9 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
     keywords: ['construction', 'phases', 'site', 'diary', 'boq', 'contractors', 'purchase orders'],
     comingSoon: 'Run phases, budgets, BoQs, contractors, purchase orders and the site diary.',
   },
+  diary: {
+    keywords: ['site diary', 'daily log', 'workers on site', 'delays', 'site photos', 'issues'],
+  },
   estates: {
     keywords: ['facility', 'service charge', 'maintenance', 'residents'],
     comingSoon: 'Manage handed-over estates: service charge, utilities and maintenance.',

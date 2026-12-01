@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { chunkClosure } from './chunk-closure.mjs'
 
 const out = (text) => process.stdout.write(`${text}\n`)
 const BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB) || 200
@@ -33,18 +34,7 @@ for (const root of roots) {
 }
 
 /** Every chunk reachable through static imports, with its CSS. Dynamic imports are skipped. */
-const files = new Map()
-const seen = new Set()
-function visit(key) {
-  if (seen.has(key)) return
-  seen.add(key)
-  const chunk = manifest[key]
-  if (!chunk) throw new Error(`bundle-check: manifest has no "${key}"`)
-  files.set(chunk.file, key)
-  for (const css of chunk.css ?? []) files.set(css, key)
-  for (const next of chunk.imports ?? []) visit(next)
-}
-for (const root of roots) visit(root)
+const files = chunkClosure(manifest, roots)
 
 const rows = [...files.keys()].map((file) => {
   const bytes = gzipSync(readFileSync(join(dist, file))).length
@@ -93,6 +83,11 @@ const FORBIDDEN = [
   // owners' *Needs attention*.
   'features/projects/',
   'features/shell/attention/',
+  // Site diary (slice 2 plan §8): the form, outbox, photo pipeline and IndexedDB all load
+  // lazily, and the service worker is its own build.
+  'features/site-diary/',
+  'node_modules/idb/',
+  'src/sw/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in

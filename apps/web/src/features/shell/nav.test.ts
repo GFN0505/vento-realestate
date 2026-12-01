@@ -21,6 +21,7 @@ import {
   navItem,
   navTag,
   sidebarSections,
+  tabTarget,
   visibleNav,
   workspaceModules,
 } from './nav'
@@ -68,7 +69,7 @@ describe('mobile tabs', () => {
     owner: ['Home', 'Projects', 'Reports', 'Sales'],
     admin: ['Home', 'Projects', 'Reports', 'Sales'],
     land_legal: ['Home', 'Land & title', 'Documents', 'Compliance'],
-    project_manager: ['Home', 'Projects', 'Documents', 'Compliance'],
+    project_manager: ['Home', 'Site diary', 'Projects', 'Documents'],
     sales: ['Home', 'Sales', 'Documents', 'Compliance'],
     finance: ['Home', 'Finance', 'Sales', 'Reports'],
     hr: ['Home', 'HR & payroll', 'Documents'],
@@ -105,6 +106,41 @@ describe('mobile tabs', () => {
       const more = labels(moreItems(perms(key), key))
       expect([...tabs, ...more].sort()).toEqual(labels(visibleNav(perms(key))).sort())
     }
+  })
+})
+
+describe('site diary', () => {
+  const withoutDiary = NAV_FLAGS.filter((f) => f !== 'projects.site_diary')
+
+  it('gives project managers Home · Diary · Projects · Documents on phones', () => {
+    const tabs = mobileTabs(perms('project_manager'), 'project_manager')
+    expect(tabs.map((t) => t.mobileLabel ?? t.label)).toEqual([
+      'Home',
+      'Diary',
+      'Projects',
+      'Documents',
+    ])
+  })
+
+  it('opens a new entry from the Diary tab for those who add entries', () => {
+    expect(tabTarget(perms('project_manager'), navItem('diary'))).toBe('/diary/new')
+    expect(tabTarget(perms('viewer'), navItem('diary'))).toBe('/diary')
+    expect(tabTarget(perms('viewer'), navItem('projects'))).toBe('/projects')
+  })
+
+  it('shows nowhere without the site diary feature', () => {
+    const access = navAccess(rolePerms('project_manager'), { features: withoutDiary })
+    expect(labels(visibleNav(access))).not.toContain('Site diary')
+    expect(labels(mobileTabs(access, 'project_manager'))).toEqual([
+      'Home',
+      'Projects',
+      'Documents',
+      'Compliance',
+    ])
+  })
+
+  it("stays out of Home's workspace grid, which lists modules", () => {
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Site diary')
   })
 })
 
@@ -169,7 +205,7 @@ describe('sidebar footer', () => {
 
 describe('registry', () => {
   it('maps every permission module to exactly one entry', () => {
-    const modules = NAV.flatMap((i) => (i.module ? [i.module] : []))
+    const modules = NAV.flatMap((i) => (i.module && !i.sub ? [i.module] : []))
     expect(modules.sort()).toEqual([...PERMISSION_MODULES].sort())
   })
 
@@ -200,7 +236,9 @@ describe('availability', () => {
   })
 
   it('shows unbuilt modules only to internal organizations', () => {
-    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects')
+    const unbuilt = NAV_FLAGS.filter(
+      (f) => f !== 'land' && f !== 'projects' && f !== 'projects.site_diary',
+    )
     expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
       'Settings',
@@ -210,6 +248,7 @@ describe('availability', () => {
       'Home',
       'Land & title',
       'Projects',
+      'Site diary',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

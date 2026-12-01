@@ -5,12 +5,16 @@ import {
   DELAY_NOTE_MESSAGE,
   DIARY_BACK_DAYS,
   DIARY_DELAY_REASONS,
+  DIARY_NOTE_MAX,
   DIARY_PHRASE_KEYS,
+  DIARY_WORK_DONE_MAX,
   ENTRY_DATE_MESSAGE,
+  ISSUE_DESCRIPTION_MAX,
   ISSUE_STATUSES,
   ISSUE_TYPES,
   isEntryDateAllowed,
   isValidMinutesLost,
+  DIARY_MESSAGES as M,
   MAX_DIARY_PHOTOS,
   MAX_DIARY_WORKERS,
   PHOTO_LOCATION_SOURCES,
@@ -39,31 +43,28 @@ const distinct = <T>(list: readonly T[], key: (v: T) => unknown = (v) => v) =>
 export const diaryWorkDone = z
   .string()
   .trim()
-  .min(2, { message: 'Say what was done today' })
-  .max(2000, { message: 'Use 2,000 characters or fewer' })
+  .min(2, { message: M.workDone })
+  .max(DIARY_WORK_DONE_MAX, { message: M.workDoneLong })
   .refine(noHiddenInText, { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE })
 
 export const diaryWorkers = z
-  .number({ message: 'Enter the number of workers' })
-  .int({ message: 'Enter a whole number of workers' })
-  .min(0, { message: 'Enter 0 or more workers' })
-  .max(MAX_DIARY_WORKERS, { message: 'Enter 2,000 workers or fewer' })
+  .number({ message: M.workersNumber })
+  .int({ message: M.workersWhole })
+  .min(0, { message: M.workersMin })
+  .max(MAX_DIARY_WORKERS, { message: M.workersMax })
 
 export const diaryPhraseKeys = z
   .array(diaryPhraseKey)
   .max(DIARY_PHRASE_KEYS.length)
   .refine((v) => distinct(v), { message: 'Pick each phrase once' })
 
-export const minutesLost = z
-  .number()
-  .int()
-  .refine(isValidMinutesLost, { message: 'Pick the time lost, up to 24 hours in half hours' })
+export const minutesLost = z.number().int().refine(isValidMinutesLost, { message: M.timeLost })
 
 const delayNote = z
   .string()
   .trim()
   .min(3, { message: DELAY_NOTE_MESSAGE })
-  .max(300, { message: 'Use 300 characters or fewer' })
+  .max(DIARY_NOTE_MAX, { message: M.noteLong })
   .refine(noHiddenInText, { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE })
 
 export const diaryDelayInput = z
@@ -131,8 +132,8 @@ export const diaryIssueInput = z.strictObject({
   description: z
     .string()
     .trim()
-    .min(3, { message: 'Say what’s wrong, e.g. scaffold missing toe boards' })
-    .max(500, { message: 'Use 500 characters or fewer' })
+    .min(3, { message: M.issue })
+    .max(ISSUE_DESCRIPTION_MAX, { message: M.issueLong })
     .refine(noHiddenInText, { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
   /** One of the entry's photos, by its position. */
   photoPosition: z

@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const isCI = Boolean(process.env.CI)
+// The service worker only registers in a production build, so the offline specs need the built
+// web app. CI always serves it; locally, E2E_BUILD=1 (after `pnpm --filter @vento/web build`)
+// serves it from `vite preview` while the API still runs from source. Default local runs are
+// unchanged.
+const serveBuild = isCI || Boolean(process.env.E2E_BUILD)
 
 // Locally, e2e uses its own database so test accounts never land in development data.
 // The servers, fixtures and global setup all inherit this. CI sets DATABASE_URL itself.
@@ -66,7 +71,7 @@ export default defineConfig({
     },
     {
       // `vite preview` reuses the dev proxy settings, so /rpc still reaches the API.
-      command: isCI
+      command: serveBuild
         ? `pnpm --filter @vento/web preview --port ${webPort} --strictPort`
         : `pnpm --filter @vento/web dev --port ${webPort} --strictPort`,
       url: webOrigin,

@@ -56,6 +56,63 @@ the same queue, so the shape must hold beyond the diary.
   files) still fits beside a stray upload. On `too_many_uploads` the engine aborts its own
   abandoned uploads, then retries.
 
+## As built (slice 2 PR 3)
+- **Code:** `apps/web/src/features/site-diary/` (`outbox/` store, engine, runner and error
+  classes; `photos/`; `offline/`; `setup/`; `chip/`; `form/`), `src/sw/` and
+  `scripts/sw-precache.mjs`. `lib/site-diary-device.ts` is the only part on Home's first load
+  (who it's for, the offline-start rule and its sign-in key); Home grew 2.1 KB (194.4 → 196.5 KB).
+  `/diary` redirects from the diary route itself (no index route). The nav's `NotebookPen` icon
+  (about 0.2 KB) stays in the entry: loading it later would leave the Diary tab blank for a
+  moment, and offline unless precached.
+- **Who runs what:** the outbox runner (and the chip) start for members whose organization has
+  `projects.site_diary` and who can see Projects, so entries saved before a permission was removed
+  still show, sync or explain why not. The service worker and the snapshot are for those who can
+  add entries.
+- **The snapshot** is `me` itself with what the form doesn't need removed (email, plan, other
+  organizations, approvals), stored as `session/last` with the session's expiry (read from Better
+  Auth's `get-session` when the snapshot is saved; `me` doesn't carry it). A localStorage key
+  (`vento-site:user`) names whose offline start the phone holds; both must agree.
+- **When the offline start goes** (the snapshot and every cached setup; queued entries never):
+  sign-out (in a `finally`, even if `me` isn't cached or the request fails); any 401 or 403 from
+  `me`, in the app guard and in the boot watcher; an offline start after the session's expiry,
+  which shows the offline page with "Your sign-in on this phone has ended. Connect and sign in
+  again…"; and a fresh `me` for anyone else, which deletes the other person's snapshot and setup
+  even for members who don't use the diary (the key above avoids loading anything otherwise).
+  Person B never opens the form as person A.
+- **Retention:** an entry is deleted with its photos, for everyone on the phone, once it's older
+  than the server's 30-day limit (`DIARY_MAX_WAIT_DAYS`), and a refused entry 7 days after it was
+  refused (`refusal.at`). The engine checks before each run. The queue sheet and the sign-out
+  warning offer **Remove from this phone** (asked again: the entries never reached the server);
+  an entry being sent is left to finish. The save location is rounded on the phone to 4 decimals
+  and whole metres, as the server keeps it.
+- **Undo and sending:** the engine takes an entry (`waiting` → `sending`) in one transaction that
+  finds nothing if Undo removed it first, and then sends nothing for it. Another tab's change
+  during a run makes the runner look again; this tab's own changes don't.
+- **The form checks on the phone without zod:** the rules and words come from the zod-free
+  catalog (`DIARY_MESSAGES`, `isEntryDateAllowed`, `isValidMinutesLost`), which the shared schema
+  now uses too; a test proves both agree. This keeps the form's route at 36 KB gzipped (it was
+  123 KB with zod and decimal.js); calendar-day helpers moved to `projects/days.ts` for the same
+  reason.
+- **Precache:** Home's first load, `/diary/new`, the boot and runtime chunks, the chip, the queue
+  sheet, the offline start, the worker's registration, the desktop sidebar's resizer (a lazy part
+  the page mounts by itself: missing offline, it failed the whole page), Sonner, the photo worker
+  and Inter (Latin): about 83 files, 353 KB gzipped (the plan estimated 280 KB; Home alone is 196 KB). The worker is built by
+  `vite build -c vite.sw.config.ts` (library mode, one classic script); `pnpm build` runs both and
+  the precache step, which fails when the diary form's closure is missing. It's registered only in
+  production builds: `pnpm dev` (and the local e2e dev server) never runs it. Hosting must serve
+  `/sw.js` and `/index.html` with `Cache-Control: no-cache` (devops; RUNBOOK §11), so a new
+  version is found.
+- **Worker caches:** lookups ignore `Vary` (the server sends `Vary: Origin`, and the page's
+  `crossorigin` scripts and styles carry an Origin the precache requests didn't: with no signal
+  the shell opened blank). The version hashes the contents of index.html, every precached file and
+  the worker itself; both caches carry it (`vento-precache-<v>`, `vento-runtime-<v>`) and
+  activation deletes older ones. The precache is fetched with `cache: 'reload'`. A non-2xx or an
+  HTML response is never cached under `/assets/`.
+- **Refused, never dropped:** `waited_too_long` keeps the entry with the server's words, like any
+  refusal. Undo after sending has started says "It's already sending, so it can't be undone here."
+- **"Saved on phone · will sync when online"** also shows when online but the server took longer
+  than 3 s; the "N entries synced" toast follows when it lands.
+
 ## Consequences
 - The diary opens and saves with no signal after one visit online. Home and other pages don't
   work offline (beyond the existing offline page).

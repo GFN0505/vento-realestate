@@ -4,9 +4,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VentoMark } from '@/components/vento-mark'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
+import { usesSiteDiary } from '@/lib/site-diary-device'
 import { ApprovalsTopBarLink } from './approvals-count'
 import { EntitySwitcher } from './entity-switcher'
 import { NavSheet } from './nav-sheet'
+import { OfflineStrip } from './offline-banner'
 import { SearchButton } from './search-button'
 import { UserMenu } from './user-menu'
 
@@ -16,6 +18,11 @@ const ProjectFilter = lazy(() =>
   import('@/features/projects/filter/project-filter').then((m) => ({ default: m.ProjectFilter })),
 )
 
+// The site diary's outbox chip (decision 0031): lazy, and only for members who use the diary.
+const OutboxChip = lazy(() =>
+  import('@/features/site-diary/chip/outbox-chip').then((m) => ({ default: m.OutboxChip })),
+)
+
 /**
  * Board ExecutiveHome top bar: entity, search, account. Tablets add the menu button for the
  * sidebar sheet. Phones get the ExecutiveHomeMobile header: mark, organization, entity, search.
@@ -23,7 +30,9 @@ const ProjectFilter = lazy(() =>
 export function TopBar() {
   // Pages that don't follow the entity (route flag `orgWide`) hide the switcher.
   const organizationWide = useMatches({ select: (ms) => ms.some((m) => m.staticData?.orgWide) })
-  const organization = useMe().organization?.name ?? ''
+  const me = useMe()
+  const organization = me.organization?.name ?? ''
+  const outbox = usesSiteDiary(me)
   const access = useEffectiveAccess()
   const projects =
     useMatches({ select: (ms) => ms.some((m) => m.staticData?.projectFilter) }) &&
@@ -37,13 +46,18 @@ export function TopBar() {
       </Suspense>
     )
   return (
-    <header>
+    <header className="relative">
       <div className="flex h-(--topbar-height) items-center gap-2.5 border-b bg-card px-4 max-md:hidden lg:px-6">
         <NavSheet />
         {!organizationWide && <EntitySwitcher />}
         {filter(false)}
         <SearchButton variant="bar" />
         <div className="flex-1" />
+        {outbox && (
+          <Suspense fallback={null}>
+            <OutboxChip />
+          </Suspense>
+        )}
         <ApprovalsTopBarLink />
         <div className="lg:hidden">
           <UserMenu variant="topbar" />
@@ -62,8 +76,14 @@ export function TopBar() {
           <EntitySwitcher compact />
         )}
         {filter(true)}
+        {outbox && (
+          <Suspense fallback={null}>
+            <OutboxChip compact />
+          </Suspense>
+        )}
         <SearchButton variant="icon" />
       </div>
+      <OfflineStrip />
     </header>
   )
 }

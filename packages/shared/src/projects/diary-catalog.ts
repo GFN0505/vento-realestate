@@ -1,4 +1,4 @@
-import { addDays, lagosTodayIso } from './progress'
+import { addDays, lagosTodayIso } from './days'
 
 // Projects & site, slice 2 (plan §2): the site diary's fixed lists, product settings and pure
 // rules, shared by the forms, the outbox, the server and the tests. No zod here, so the light
@@ -120,6 +120,28 @@ export type PhotoTimeSource = (typeof PHOTO_TIME_SOURCES)[number]
 /** Where a photo's location came from; `none` is saved, never refused ("No location"). */
 export const PHOTO_LOCATION_SOURCES = ['photo', 'device', 'none'] as const
 export type PhotoLocationSource = (typeof PHOTO_LOCATION_SOURCES)[number]
+
+/** Work done and an issue's description: the lengths the schema and the phone's form check. */
+export const DIARY_WORK_DONE_MAX = 2000
+export const DIARY_NOTE_MAX = 300
+export const ISSUE_DESCRIPTION_MAX = 500
+
+/**
+ * The entry's words, shared by the schema and the quick-entry form, which checks them on the
+ * phone without zod (the form's chunk is precached and must stay small, plan §8).
+ */
+export const DIARY_MESSAGES = {
+  workDone: 'Say what was done today',
+  workDoneLong: 'Use 2,000 characters or fewer',
+  workersNumber: 'Enter the number of workers',
+  workersWhole: 'Enter a whole number of workers',
+  workersMin: 'Enter 0 or more workers',
+  workersMax: 'Enter 2,000 workers or fewer',
+  timeLost: 'Pick the time lost, up to 24 hours in half hours',
+  noteLong: 'Use 300 characters or fewer',
+  issue: 'Say what’s wrong, e.g. scaffold missing toe boards',
+  issueLong: 'Use 500 characters or fewer',
+} as const
 
 export const ENTRY_DATE_MESSAGE = 'Pick today or a day in the last week.'
 export const DELAY_NOTE_MESSAGE = 'Say what caused the delay.'

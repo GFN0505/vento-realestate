@@ -27,3 +27,13 @@ createRoot(root).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+// After the first paint: the site diary's outbox, offline start and service worker (decision
+// 0031), for members who use it. Nothing of it is on the first load.
+const whenIdle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 500))
+whenIdle(
+  () => void import('@/features/site-diary/boot').then((m) => m.bootSiteDiary(queryClient)),
+  {
+    timeout: 2000,
+  },
+)

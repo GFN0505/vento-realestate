@@ -26,6 +26,13 @@ type Label = (typeof EVERYTHING)[number]
 const FOOTER: readonly Label[] = ['Settings', 'Help']
 const MODULES = EVERYTHING.filter((label) => !FOOTER.includes(label))
 
+// Pages inside a module (slice 2: Site diary in Projects). They follow their module's view
+// permission and are listed right after it in the sidebar, More and search, but they aren't
+// modules: Home's module cards and the 403 name only the module.
+const PAGES_IN: Partial<Record<Label, readonly string[]>> = { Projects: ['Site diary'] }
+const withPages = (labels: readonly Label[]): string[] =>
+  labels.flatMap((label) => [label, ...(PAGES_IN[label] ?? [])])
+
 // Written out by hand from the spec's role table, not derived from the app's own registry.
 // `approves`: the role holds Approve somewhere, so Approvals (a queue across modules, brick 4)
 // follows Home. Owners and admins get it as a phone tab, in place of their third module tab; for
@@ -113,9 +120,11 @@ async function openMore(page: Page) {
 
 for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
   const modules = visible.filter((label) => !FOOTER.includes(label))
+  const navItems = withPages(modules)
   // Modules the role can't view: a typed link to one is a 403. Forbidden adds Settings.
   const hidden = MODULES.filter((label) => !visible.includes(label))
   const forbidden = EVERYTHING.filter((label) => !visible.includes(label) && label !== 'Help')
+  const forbiddenNav = withPages(forbidden)
 
   test.describe(`as ${role}`, () => {
     test(`${role} sees only permitted modules in the sidebar, tabs and More`, async ({
@@ -129,12 +138,15 @@ for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
         await expect(tabLinks).toHaveText(['Home', ...tabs])
         const sheet = await openMore(page)
         const approvalsInMore = approves && !tabs.includes('Approvals') ? ['Approvals'] : []
-        const inMore = [...approvalsInMore, ...modules.filter((label) => !tabs.includes(label))]
+        const inMore = [
+          ...approvalsInMore,
+          ...navItems.filter((label) => !(tabs as readonly string[]).includes(label)),
+        ]
         const links = sheet.getByRole('region', { name: 'Modules' }).getByRole('link')
         await expect
           .poll(async () => withoutFooter((await links.allTextContents()).map(stripSoon)))
           .toEqual(inMore)
-        for (const label of forbidden) {
+        for (const label of forbiddenNav) {
           await expect(links.filter({ hasText: startsWith(label) })).toHaveCount(0)
         }
       } else {
@@ -149,8 +161,8 @@ for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
               ),
             ),
           )
-          .toEqual(['Home', ...(approves ? ['Approvals'] : []), ...modules])
-        for (const label of forbidden) {
+          .toEqual(['Home', ...(approves ? ['Approvals'] : []), ...navItems])
+        for (const label of forbiddenNav) {
           await expect(links.filter({ hasText: startsWith(label) })).toHaveCount(0)
         }
       }
@@ -170,10 +182,10 @@ for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
       await openPalette(page)
       const goTo = page.getByRole('option', { name: /^Go to / })
       await expect(goTo.first()).toBeVisible()
-      for (const label of modules) {
+      for (const label of navItems) {
         await expect(goTo.filter({ hasText: startsWith(`Go to ${label}`) })).toHaveCount(1)
       }
-      for (const label of forbidden) {
+      for (const label of forbiddenNav) {
         await expect(goTo.filter({ hasText: startsWith(`Go to ${label}`) })).toHaveCount(0)
       }
       const word = hidden.map((l) => KEYWORD_OF[l]).find((w) => w !== undefined)

@@ -3,6 +3,7 @@ import { isUnauthorized, meQuery, NEXT_STEP_PATH } from '@/features/account/api'
 import { clearPreview, getPreview } from '@/features/preview/preview-role'
 import { canPreview, rolesQuery } from '@/features/preview/use-effective-permissions'
 import { NAV_PATHS } from '@/features/shell/nav-paths'
+import { deviceUser, endsSession, startsOffline } from '@/lib/site-diary-device'
 import { syncTabOrganization } from '@/lib/tab-organization'
 
 const SETUP_PATHS: Record<string, true> = { '/onboarding': true, '/two-step/setup': true }
@@ -19,10 +20,21 @@ export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
     const me = await context.queryClient
       .ensureQueryData({ ...meQuery(), revalidateIfStale: true })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
+        // The session is gone or refused: nobody may open the diary offline as this person.
+        if (endsSession(error) && deviceUser() !== null) {
+          void import('@/features/site-diary/setup/setup-cache')
+            .then((m) => m.forgetOfflineStart())
+            .catch(() => {})
+        }
         if (isUnauthorized(error)) {
           if (!isKnownPath(location.pathname)) throw notFound({ routeId: rootRouteId })
           throw redirect({ to: '/sign-in', search: { redirect: location.href } })
+        }
+        if (startsOffline(error, location.pathname)) {
+          const { offlineMe } = await import('@/features/site-diary/offline/offline-boot')
+          const last = await offlineMe(context.queryClient)
+          if (last) return last
         }
         throw error
       })

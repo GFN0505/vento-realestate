@@ -27,4 +27,10 @@ export { findLga, LGA_ALIASES, LGAS_BY_STATE } from './nigeria-lgas'
 export { ERROR_REFERENCE_PATTERN, errorReference } from './reference'
 export type { Currency, PaginationInput } from './schemas'
 export { currency, id, isoDate, MAX_PAGE, paginated, paginationInput } from './schemas'
-export { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters, joinNames } from './text'
+export {
+  HIDDEN_CHARACTERS_IN_TEXT_MESSAGE,
+  HIDDEN_CHARACTERS_MESSAGE,
+  hasHiddenCharacters,
+  hasHiddenCharactersInText,
+  joinNames,
+} from './text'

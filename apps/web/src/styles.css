@@ -322,6 +322,14 @@
   /* The phone tab bar: 1px border, 6px top padding, 48px tabs, then the home indicator. Bars that
      sit on it (save bars, sticky actions) use this one value, so they never float above it. */
   --tabbar-height: calc(55px + max(0.5rem, env(safe-area-inset-bottom)));
+  /* Bottom toasts (the site diary's) sit above the phone's tabs and a page's sticky Save bar
+     (52px button + 24px padding + 1px border, then a gap). From md, the usual 24px. */
+  --toast-bottom: calc(var(--tabbar-height) + 85px);
+}
+@media (width >= 48rem) {
+  :root {
+    --toast-bottom: 24px;
+  }
 }
 :root[data-sidebar="collapsed"] {
   --sidebar-width: 64px;

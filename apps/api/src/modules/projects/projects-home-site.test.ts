@@ -19,7 +19,11 @@ describe('projects.home: site diary parts', () => {
         name: 'Parkview Residences',
         status: 'in_construction',
       })
-      const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000)
+      // Spread over the time since Lagos midnight (Lagos is UTC+1, no DST) so every entry is
+      // today whatever the hour the suite runs; a fixed "5 hours ago" fell on yesterday before 05:00.
+      const now = Date.now()
+      const midnight = new Date(`${lagosTodayIso(new Date(now))}T00:00:00+01:00`).getTime()
+      const at = (minutesAgo: number) => new Date(now - ((now - midnight) * minutesAgo) / 300)
       const entries = [
         { areaId: w.area('Block A'), workers: 30, savedAt: at(300) },
         { areaId: w.area('Block A'), workers: 42, savedAt: at(60) },
