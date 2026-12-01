@@ -145,8 +145,14 @@ describe('projects home: executive', () => {
     withRollback(async (tx) => {
       const w = await homeWorld(tx)
       const home = await w.as(w.org.owner).projects.home({ view: 'executive' })
-      // (46 + 0 + 0 + 100) ÷ 4: Parkview Phase 1 has one phase, at 100%.
-      expect(home.executive?.completion).toEqual({ percent: '36.50', active: 4, behind: 1 })
+      // (46 + 0 + 0 + 100) ÷ 4: Parkview Phase 1 has one phase, at 100%. No BoQ anywhere, so the
+      // plain mean.
+      expect(home.executive?.completion).toEqual({
+        percent: '36.50',
+        active: 4,
+        behind: 1,
+        weightedBy: 'default',
+      })
       expect(home.executive?.attention.items).toMatchObject([
         { kind: 'milestone_late_major', milestoneName: 'Roof slab · Block C', days: 12 },
       ])
@@ -161,8 +167,9 @@ describe('projects home: executive', () => {
       const w = await homeWorld(tx)
       const home = await w.as(w.funmi.user).projects.home({ view: 'executive' })
       expect(home.executive).toEqual({
-        completion: { percent: '50.00', active: 2, behind: 0 },
+        completion: { percent: '50.00', active: 2, behind: 0, weightedBy: 'default' },
         attention: { items: [], total: 0 },
+        budget: { items: [], total: 0, costsFrom: 'none' },
       })
     }))
 })

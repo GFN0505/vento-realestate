@@ -1479,6 +1479,13 @@ async function createProjectsFixture() {
     manager: kunle,
     storage: createStorage(env),
   })
+  // Slice 3: material rates and the BoQs, so the owner's Home has budgets to weigh by.
+  const { seedCosts } = await import('@/db/seed-costs')
+  await seedCosts(db, {
+    organizationId: land.organizationId,
+    kunle: { id: kunle.id, name: kunle.name, email: kunle.email },
+    storage: createStorage(env),
+  })
   const rows = await db
     .select({ id: projects.id, name: projects.name })
     .from(projects)

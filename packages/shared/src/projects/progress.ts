@@ -26,18 +26,37 @@ export function inPhaseOrder<T extends { phase: ProjectPhase }>(rows: readonly T
   return [...rows].sort((a, b) => (ORDER.get(a.phase) ?? 0) - (ORDER.get(b.phase) ?? 0))
 }
 
+/** A phase as the weights read it: with its budget (its BoQ total, "0.00" without items). */
+type Weighable = { phase: ProjectPhase; budget: string }
+
+/** The project's BoQ total is above 0, so its phases weigh their budgets (decision 0034). */
+export function weighsByBudget(phases: readonly Weighable[]): boolean {
+  return phases.reduce((a, p) => a.plus(p.budget), new Decimal(0)).gt(0)
+}
+
 /**
- * Each present phase's weight. Default weights in slice 1; slice 3 swaps in budgets here and in
- * its SQL twin (project-progress-sql.ts), nowhere else.
+ * Each present phase's weight: its budget once the project's BoQ total is above 0 (a phase
+ * without items weighs 0), else the default weight. Its SQL twin is weightOf() in
+ * project-progress-sql.ts; the parity test keeps them equal.
  */
-export function phaseWeights(
-  phases: readonly { phase: ProjectPhase }[],
-): Map<ProjectPhase, Decimal> {
-  return new Map(phases.map((p) => [p.phase, new Decimal(DEFAULT_PHASE_WEIGHTS[p.phase])]))
+export function phaseWeights(phases: readonly Weighable[]): Map<ProjectPhase, Decimal> {
+  const byBudget = weighsByBudget(phases)
+  return new Map(
+    phases.map((p) => [
+      p.phase,
+      byBudget ? new Decimal(p.budget) : new Decimal(DEFAULT_PHASE_WEIGHTS[p.phase]),
+    ]),
+  )
+}
+
+/** The present phases that weigh nothing because they have no BoQ items (the plan tab's note). */
+export function unweightedPhases(phases: readonly Weighable[]): ProjectPhase[] {
+  if (!weighsByBudget(phases)) return []
+  return inPhaseOrder(phases.filter((p) => new Decimal(p.budget).isZero())).map((p) => p.phase)
 }
 
 function weightedPercent(
-  phases: readonly { phase: ProjectPhase }[],
+  phases: readonly Weighable[],
   share: (phase: ProjectPhase, index: number) => Decimal,
 ): string {
   const weights = phaseWeights(phases)
@@ -54,7 +73,7 @@ function weightedPercent(
 
 /** Project % = Σ(weight × %) ÷ Σ weight over the present phases, to 0.01 ("46.00"). */
 export function projectPercent(
-  phases: readonly { phase: ProjectPhase; percentComplete: number }[],
+  phases: readonly (Weighable & { percentComplete: number })[],
 ): string {
   return weightedPercent(phases, (_, i) => new Decimal(phases[i]?.percentComplete ?? 0).div(100))
 }
@@ -80,7 +99,7 @@ export function phasePlannedPercent(phase: PlannedDates, today: string): string 
 
 /** Planned % by today, weighted as the project % is (worked out on read: it moves daily). */
 export function plannedPercent(
-  phases: readonly ({ phase: ProjectPhase } & PlannedDates)[],
+  phases: readonly (Weighable & PlannedDates)[],
   today: string,
 ): string {
   return weightedPercent(phases, (_, i) => {

@@ -141,6 +141,25 @@ export const AUDIT_ACTIONS = [
   'projects.issue.resolved',
   /** Undo or Reopen. */
   'projects.issue.reopened',
+  // Projects & site (slice 3). Materials and rates target the material (`material`), so they stay
+  // out of a project's Activity; BoQ and budget events target the project.
+  /** Before and after: name, unit, group. */
+  'projects.material.created',
+  'projects.material.updated',
+  'projects.material.archived',
+  'projects.material.restored',
+  /** `metadata.rateId`, `rate`, `rateOn`, `source`, `supplierName`. */
+  'projects.rate.added',
+  /** `metadata.rateId`, `rate`, `reason`. */
+  'projects.rate.withdrawn',
+  'projects.rate.restored',
+  /**
+   * `metadata.change`: added, edited or removed; `itemId`, `description`. Before and after per
+   * field (description, unit, quantity, rate, amount, phase, material, area as words).
+   */
+  'projects.boq.item_changed',
+  /** `metadata.trigger`: construction_started or kept_by_person; `originalTotal`. */
+  'projects.budget.baselined',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

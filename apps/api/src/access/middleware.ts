@@ -181,7 +181,9 @@ export function requirePermission(
  * companies, making, editing or deleting roles) need access to every company. Runs after
  * requirePermission; the owner's name is looked up only on refusal.
  */
-export function requireAllEntities() {
+export function requireAllEntities(
+  message: (ownerName: string | null) => string = allEntitiesMessage,
+) {
   return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
     // A project limit derives company limits too, but it is refused on its own as well, so no
     // change to how companies are derived can open organization-wide pages to it (decision 0030).
@@ -189,7 +191,7 @@ export function requireAllEntities() {
       const owner = await firstOwner(context.db, context.organizationId, context.user.id)
       throw forbidden(
         'all_entities_required',
-        allEntitiesMessage(owner?.name ?? null),
+        message(owner?.name ?? null),
         owner ? { askName: owner.name, askRole: 'owner' } : undefined,
       )
     }

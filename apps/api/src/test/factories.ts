@@ -6,6 +6,7 @@ import type {
   EncumbranceType,
   FilePurpose,
   IssueType,
+  MaterialGroup,
   NigerianState,
   ParcelStatus,
   PermissionSet,
@@ -23,6 +24,7 @@ import {
   defaultPermissions,
   defaultStagesFor,
   lagosTodayIso,
+  lineAmount,
   normalisePermissions,
   PERMISSION_MODULES,
   PROJECT_PHASES,
@@ -41,6 +43,7 @@ import {
   approvalRuleStepRoles,
   approvalRuleSteps,
   approvalRules,
+  boqItems,
   coordinateSystemDefaults,
   coordinateSystems,
   diaryEntries,
@@ -52,6 +55,8 @@ import {
   invitationEntityLimits,
   invitationProjectLimits,
   invitations,
+  materialRates,
+  materials,
   memberEntityLimits,
   memberProjectLimits,
   members,
@@ -81,6 +86,7 @@ import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
+import { refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
@@ -1269,7 +1275,8 @@ export async function createProject(
       plannedHandoverOn: end,
       managerMemberId:
         options.managerMemberId === undefined ? org.ownerMemberId : options.managerMemberId,
-      progressPercent: projectPercent(seeds),
+      // A new project has no BoQ, so the default weights.
+      progressPercent: projectPercent(seeds.map((s) => ({ ...s, budget: '0.00' }))),
       createdByUserId: (options.createdBy ?? org.owner).id,
     })
     .returning()
@@ -1337,5 +1344,109 @@ export async function createMilestone(
     })
     .returning()
   if (!row) throw new Error('milestone insert failed')
+  return row
+}
+
+/** A material in the library (Cement 42.5R, per bag, unless given), straight to the table. */
+export async function createMaterial(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  options: { name?: string; unit?: string; group?: MaterialGroup; archived?: boolean } = {},
+) {
+  const [row] = await db
+    .insert(materials)
+    .values({
+      organizationId: org.id,
+      name: options.name ?? 'Cement 42.5R',
+      unit: options.unit ?? 'bag',
+      group: options.group ?? 'cement_concrete',
+      createdByUserId: org.owner.id,
+      ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
+    })
+    .returning()
+  if (!row) throw new Error('material insert failed')
+  return row
+}
+
+/** A rate on a material (₦9,800 entered today unless given; a quote when a supplier is given). */
+export async function createRate(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  material: { id: string },
+  options: {
+    rate?: string
+    rateOn?: string
+    supplierName?: string | null
+    withdrawnReason?: string
+    createdAt?: Date
+  } = {},
+) {
+  const supplierName = options.supplierName ?? null
+  const [row] = await db
+    .insert(materialRates)
+    .values({
+      organizationId: org.id,
+      materialId: material.id,
+      rate: options.rate ?? '9800.00',
+      rateOn: options.rateOn ?? lagosTodayIso(),
+      source: supplierName ? 'quote' : 'manual',
+      supplierName,
+      enteredByUserId: org.owner.id,
+      ...(options.createdAt && { createdAt: options.createdAt }),
+      ...(options.withdrawnReason && {
+        withdrawnAt: new Date(),
+        withdrawnByUserId: org.owner.id,
+        withdrawnReason: options.withdrawnReason,
+      }),
+    })
+    .returning()
+  if (!row) throw new Error('rate insert failed')
+  return row
+}
+
+/**
+ * A BoQ item in one of the project's phases (100 bags at ₦8,600 in superstructure unless given),
+ * written straight to the table with its phase budget and the project % refreshed, as the
+ * services leave them (the deferred budget check holds).
+ */
+export async function createBoqItem(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string; phaseOf: (phase: ProjectPhase) => { id: string } },
+  options: {
+    phase?: ProjectPhase
+    description?: string
+    unit?: string
+    quantity?: string
+    rate?: string
+    materialId?: string | null
+    areaId?: string | null
+    sortOrder?: number
+  } = {},
+) {
+  const phaseId = project.phaseOf(options.phase ?? 'superstructure').id
+  const quantity = options.quantity ?? '100'
+  const rate = options.rate ?? '8600'
+  const [row] = await db
+    .insert(boqItems)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      phaseId,
+      materialId: options.materialId ?? null,
+      areaId: options.areaId ?? null,
+      description: options.description ?? 'Cement 42.5R for blockwork',
+      unit: options.unit ?? 'bag',
+      quantity,
+      rate,
+      amount: lineAmount(quantity, rate),
+      sortOrder: options.sortOrder ?? 1,
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!row) throw new Error('BoQ item insert failed')
+  const ctx = { organizationId: org.id }
+  await refreshBudgets(db, ctx, project.id, [phaseId])
+  await refreshProgress(db, ctx, project.id)
   return row
 }

@@ -23,6 +23,7 @@ import {
   PROJECT_TYPES,
   SITE_WIDE_AREA,
 } from './catalog'
+import { COSTS_FROM } from './costs-catalog'
 import { DIARY_DELAY_REASONS, ISSUE_TYPES } from './diary-catalog'
 import { lagosTodayIso } from './progress'
 
@@ -369,6 +370,8 @@ export const evidenceLinkOutput = z.object({ url: z.url(), expiresAt: z.iso.date
 // Outputs
 
 const percentText = z.string().regex(/^\d{1,3}\.\d{2}$/)
+/** A stored amount, "3100000000.00". */
+const moneyText = z.string().regex(/^\d{1,12}\.\d{2}$/)
 
 export const nextMilestone = z.object({
   id,
@@ -397,6 +400,8 @@ export const projectRow = z.object({
   manager: z.object({ name: z.string() }).nullable(),
   plannedHandoverOn: isoDate.nullable(),
   archivedAt: z.iso.datetime().nullable(),
+  /** Σ phase budgets ("0.00" without a BoQ); null when BoQ and budget isn't available. */
+  budget: moneyText.nullable(),
 })
 export type ProjectRow = z.infer<typeof projectRow>
 
@@ -426,6 +431,8 @@ export const projectPhaseRow = z.object({
   actualEndOn: isoDate.nullable(),
   percentComplete: z.number().int().min(0).max(100),
   plannedPercentToday: percentText,
+  /** Its BoQ items' total; null when BoQ and budget isn't available. */
+  budget: moneyText.nullable(),
 })
 export type ProjectPhaseRow = z.infer<typeof projectPhaseRow>
 
@@ -512,6 +519,19 @@ export const projectDetail = projectRow.extend({
     z.object({ status: projectStatus, label: z.string(), needsConfirm: z.boolean() }),
   ),
   readOnly: z.enum(['archived', 'entity_archived']).nullable(),
+  /** Slice 3's budget facts; null when BoQ and budget isn't available. */
+  costs: z
+    .object({
+      budget: moneyText,
+      /** Σ original budgets; null until kept ("Revised from …" when it differs). */
+      originalTotal: moneyText.nullable(),
+      baselinedAt: z.iso.datetime().nullable(),
+      /** Phases weigh their budgets once the BoQ total is above 0 (decision 0034). */
+      weightedBy: z.enum(['budget', 'default']),
+      /** Present phases without BoQ items, which weigh nothing ("Handover has no BoQ items…"). */
+      unweightedPhases: z.array(projectPhase),
+    })
+    .nullable(),
 })
 export type ProjectDetail = z.infer<typeof projectDetail>
 
@@ -728,14 +748,41 @@ export const projectsHome = z.object({
     .nullable(),
   executive: z
     .object({
-      /** Mean progress over open and completed projects; null without any. */
+      /**
+       * Progress over open and completed projects, weighted by budget (a project without a BoQ
+       * weighs the average budget of those with one); the plain mean with no BoQ anywhere. null
+       * without any project.
+       */
       completion: z.object({
         percent: percentText.nullable(),
         active: z.number().int().min(0),
         behind: z.number().int().min(0),
+        weightedBy: z.enum(['budget', 'default']),
       }),
       /** Late over 7 days on open projects; with a project chosen, its blocked parcels too. */
       attention: z.object({ items: z.array(projectQueueItem), total: z.number().int().min(0) }),
+      /**
+       * Slice 3's *Budget variance* panel: projects with a BoQ, the largest overrun first, then
+       * the largest budget; at most 6. null when BoQ and budget isn't available.
+       */
+      budget: z
+        .object({
+          items: z.array(
+            z.object({
+              projectId: id,
+              name: z.string(),
+              budget: moneyText,
+              /** null until the original budget is kept. */
+              originalTotal: moneyText.nullable(),
+              spent: moneyText,
+              overBy: moneyText.nullable(),
+            }),
+          ),
+          /** Projects in view with a BoQ ("View all"). */
+          total: z.number().int().min(0),
+          costsFrom: z.enum(COSTS_FROM),
+        })
+        .nullable(),
     })
     .nullable(),
 })

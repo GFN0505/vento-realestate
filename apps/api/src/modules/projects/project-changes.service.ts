@@ -31,6 +31,7 @@ import { formatDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadActiveEntity } from '@/modules/land/land-access'
 import { assertWithinLimit } from '@/platform/limits'
+import { baselineOnConstruction } from './budget-writes'
 import {
   assertFresh,
   assertWritable,
@@ -300,13 +301,20 @@ export async function updateProject(
   })
 }
 
-/** Slice 3 saves the original budget here when construction starts; nothing in slice 1. */
+/**
+ * Slice 3: Start construction (from planning or approved) with a BoQ above ₦0 keeps the original
+ * budget, in the same transaction as the move (question 7). Back to construction from completed
+ * isn't a start, so it keeps nothing; and a kept original is never replaced.
+ */
 async function onStatusChanged(
-  _tx: DbOrTx,
-  _ctx: ServiceContext,
-  _project: ProjectRecord,
-  _to: ProjectStatus,
-): Promise<void> {}
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  project: ProjectRecord,
+  to: ProjectStatus,
+): Promise<void> {
+  const starting = project.status === 'planning' || project.status === 'approved'
+  if (to === 'in_construction' && starting) await baselineOnConstruction(tx, ctx, project)
+}
 
 const index = (s: ProjectStatus) => PROJECT_STATUSES.indexOf(s)
 

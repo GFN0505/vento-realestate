@@ -131,6 +131,14 @@ export type GuardName =
   | 'diary_photos_fixed'
   | 'diary_photos_purpose'
   | 'project_issues_fixed'
+  | 'phase_budget_matches'
+  | 'phase_original_budget_fixed'
+  | 'material_rates_append_only'
+  | 'materials_never_deleted'
+  | 'materials_unit_fixed'
+  | 'boq_items_same_unit'
+  | 'boq_items_fixed'
+  | 'projects_budget_baseline_fixed'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -139,6 +147,12 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** A CHECK constraint (not a guard trigger) refused the write: check_violation naming it. */
+export function isCheckViolation(error: unknown, constraint: string): boolean {
+  const e = findPgError(error)
+  return e?.code === '23514' && e.constraint === constraint
 }
 
 type PgError = { code?: string; constraint?: string }

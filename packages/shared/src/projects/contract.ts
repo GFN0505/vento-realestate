@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
+import {
+  projectBoqContract,
+  projectBudgetContract,
+  projectMaterialsContract,
+  projectRatesContract,
+} from './costs-contract'
 import { projectDiaryContract, projectIssuesContract } from './diary-contract'
 import {
   createMilestoneInput,
@@ -132,7 +138,8 @@ export const projectsContract = {
   activity: projects.input(projectActivityInput).output(paginated(projectTimelineEvent)),
   /**
    * projects.view. The PM or executive home's parts; an id outside scope gives empty parts. The
-   * PM's site diary parts are null when `projects.site_diary` isn't available.
+   * PM's site diary parts are null when `projects.site_diary` isn't available; the executive's
+   * budget part when `projects.costs` isn't.
    */
   home: projects.input(projectsHomeInput).output(projectsHome),
   parcels: projectParcelsContract,
@@ -142,4 +149,8 @@ export const projectsContract = {
   evidence: projectEvidenceContract,
   diary: projectDiaryContract,
   issues: projectIssuesContract,
+  materials: projectMaterialsContract,
+  rates: projectRatesContract,
+  boq: projectBoqContract,
+  budget: projectBudgetContract,
 }

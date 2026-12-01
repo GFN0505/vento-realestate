@@ -110,6 +110,43 @@ export const projectsWhat = {
   issueResolved: (e: Event): string => issueWords('Resolved', e),
   issueReopened: (e: Event): string =>
     issueWords(e.metadata?.undo === true ? 'Undid resolving' : 'Reopened', e),
+  // Slice 3: rates target the material, BoQ and budget events the project.
+  rateAdded: (e: Event): string => {
+    const rate = text(e, 'rate')
+    const kind = text(e, 'source') === 'quote' ? 'a quote' : 'a rate'
+    const words = e.targetLabel ? `Added ${kind} for ${e.targetLabel}` : `Added ${kind}`
+    return rate ? `${words} · ${naira(rate)}` : words
+  },
+  rateWithdrawn: (e: Event): string => {
+    const words = e.targetLabel ? `Withdrew a rate for ${e.targetLabel}` : 'Withdrew a rate'
+    const reason = text(e, 'reason')
+    return reason ? `${words} · ${reason}` : words
+  },
+  rateRestored: (e: Event): string =>
+    e.targetLabel ? `Restored a rate for ${e.targetLabel}` : 'Restored a rate',
+  boqItemChanged: (e: Event): string => {
+    const verb = BOQ_VERBS[text(e, 'change') ?? ''] ?? 'Changed'
+    const item = text(e, 'description')
+    return onProject(item ? `${verb} BoQ item ${item}` : `${verb} a BoQ item`, e)
+  },
+  budgetBaselined: (e: Event): string => {
+    const total = text(e, 'originalTotal')
+    const amount = total ? ` · ${naira(total)}` : ''
+    const words =
+      text(e, 'trigger') === 'construction_started'
+        ? 'Kept the original budget at construction start'
+        : 'Kept the original budget'
+    return onProject(`${words}${amount}`, e)
+  },
+}
+
+const BOQ_VERBS: Record<string, string> = { added: 'Added', edited: 'Changed', removed: 'Removed' }
+
+/** "3050000000.00" → "₦3,050,000,000.00". */
+function naira(amount: string): string {
+  const [whole = '', fraction] = amount.split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `₦${grouped}${fraction === undefined ? '' : `.${fraction}`}`
 }
 
 const SHORT_MONTHS = [

@@ -1,7 +1,9 @@
-import { requirePermission } from '@/access/middleware'
+import { requireAllEntities, requirePermission } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { assertLinkAllowed } from '@/modules/land/document-link.service'
 import { member } from '@/orpc'
+import { addBoqItem, listBoq, removeBoqItem, updateBoqItem } from './boq.service'
+import { getBudget, keepOriginalBudget } from './budget.service'
 import { diaryPhotoLink, diarySetup, getDiaryEntry, listDiary } from './diary.service'
 import {
   archiveDiaryEntry,
@@ -13,6 +15,15 @@ import {
 import { createDiaryEntry } from './diary-create.service'
 import { evidenceLink } from './evidence.service'
 import { getIssue, listIssues, reopenIssue, resolveIssue } from './issues.service'
+import {
+  archiveMaterial,
+  createMaterial,
+  getMaterial,
+  listMaterials,
+  materialOptions,
+  restoreMaterial,
+  updateMaterial,
+} from './materials.service'
 import {
   createMilestone,
   markMilestoneDone,
@@ -34,6 +45,7 @@ import { managerOptions } from './project-manager'
 import { linkParcel, parcelCandidates, unlinkParcel } from './project-parcels.service'
 import { getProject, listProjects, projectNameTaken, projectOptions } from './projects.service'
 import { projectsHome } from './projects-home.service'
+import { addRate, listRates, restoreRate, withdrawRate } from './rates.service'
 
 // Projects & site (plan §5). `member.projects.*` carries the `projects` feature gate (NOT_FOUND
 // when it isn't available), then each procedure checks its permission. Company scope (and, from
@@ -46,6 +58,23 @@ const progress = requirePermission('projects', 'edit', 'update progress')
 const seeDiary = requirePermission('projects', 'view', 'see the site diary')
 const addDiary = requirePermission('projects', 'create', 'add diary entries')
 const resolveIssues = requirePermission('projects', 'edit', 'resolve issues')
+// BoQ, material rates and budget (slice 3, plan §6).
+const seeCosts = requirePermission('projects', 'view', 'see budgets and rates')
+const addCosts = requirePermission('projects', 'create', 'add BoQ items and rates')
+const editCosts = requirePermission('projects', 'edit', 'edit the BoQ')
+const archiveMaterials = requirePermission('projects', 'delete', 'archive materials')
+// Owner decision A (decision 0035): keeping the original budget is an Owner or Admin act. Among
+// the default roles only they hold Settings edit (a project manager has Projects full, Approve
+// included), so it is the module × action that draws that line, custom roles included.
+const keepOriginal = requirePermission('settings', 'edit', 'keep the original budget')
+// Owner decision B: the library is shared by every company and project, so changing or
+// withdrawing what's in it needs access to all of them; anyone may still add to it.
+const wholeLibrary = requireAllEntities(
+  (owner) =>
+    `Only people with access to every company and project can change shared materials and rates. ${
+      owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
+    }`,
+)
 
 export const projectsRouter = {
   list: member.projects.list
@@ -182,5 +211,70 @@ export const projectsRouter = {
     reopen: member.projects.issues.reopen
       .use(resolveIssues)
       .handler(({ context, input }) => reopenIssue(serviceContext(context), input.id)),
+  },
+  materials: {
+    list: member.projects.materials.list
+      .use(seeCosts)
+      .handler(({ context, input }) => listMaterials(serviceContext(context), input)),
+    get: member.projects.materials.get
+      .use(seeCosts)
+      .handler(({ context, input }) => getMaterial(serviceContext(context), input.id)),
+    options: member.projects.materials.options
+      .use(seeCosts)
+      .handler(({ context, input }) => materialOptions(serviceContext(context), input)),
+    create: member.projects.materials.create
+      .use(addCosts)
+      .handler(({ context, input }) => createMaterial(serviceContext(context), input)),
+    update: member.projects.materials.update
+      .use(editCosts)
+      .use(wholeLibrary)
+      .handler(({ context, input }) => updateMaterial(serviceContext(context), input)),
+    archive: member.projects.materials.archive
+      .use(archiveMaterials)
+      .use(wholeLibrary)
+      .handler(({ context, input }) => archiveMaterial(serviceContext(context), input.id)),
+    restore: member.projects.materials.restore
+      .use(archiveMaterials)
+      .use(wholeLibrary)
+      .handler(({ context, input }) => restoreMaterial(serviceContext(context), input.id)),
+  },
+  rates: {
+    list: member.projects.rates.list
+      .use(seeCosts)
+      .handler(({ context, input }) => listRates(serviceContext(context), input)),
+    add: member.projects.rates.add
+      .use(addCosts)
+      .handler(({ context, input }) => addRate(serviceContext(context), input)),
+    withdraw: member.projects.rates.withdraw
+      .use(editCosts)
+      .use(wholeLibrary)
+      .handler(({ context, input }) => withdrawRate(serviceContext(context), input)),
+    restore: member.projects.rates.restore
+      .use(editCosts)
+      .use(wholeLibrary)
+      .handler(({ context, input }) => restoreRate(serviceContext(context), input.id)),
+  },
+  boq: {
+    list: member.projects.boq.list
+      .use(seeCosts)
+      .handler(({ context, input }) => listBoq(serviceContext(context), input)),
+    addItem: member.projects.boq.addItem
+      .use(addCosts)
+      .handler(({ context, input }) => addBoqItem(serviceContext(context), input)),
+    updateItem: member.projects.boq.updateItem
+      .use(editCosts)
+      .handler(({ context, input }) => updateBoqItem(serviceContext(context), input)),
+    removeItem: member.projects.boq.removeItem
+      .use(editCosts)
+      .handler(({ context, input }) => removeBoqItem(serviceContext(context), input)),
+  },
+  budget: {
+    get: member.projects.budget.get
+      .use(seeCosts)
+      .handler(({ context, input }) => getBudget(serviceContext(context), input)),
+    baseline: member.projects.budget.baseline
+      .use(editCosts)
+      .use(keepOriginal)
+      .handler(({ context, input }) => keepOriginalBudget(serviceContext(context), input)),
   },
 }

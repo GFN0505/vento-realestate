@@ -69,8 +69,9 @@ test("the owner's Project completion tile counts active projects and those behin
   await openHome(page)
 
   const tile = page.getByRole('link', { name: /^Project completion/ })
-  // 34.88% in the sums, read as a whole number.
-  await expect(tile).toContainText('35%')
+  // Weighted by budget (slice 3): 46.70% in the sums (seed-costs.test.ts), read as a whole
+  // number. Parkview's and Abuja Heights' BoQs weigh in; the two without one weigh their average.
+  await expect(tile).toContainText('47%')
   await expect(tile).toContainText('4 active · 1 behind plan')
 })
 

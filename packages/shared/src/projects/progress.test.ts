@@ -10,14 +10,16 @@ import {
   milestoneStatus,
   nextStatuses,
   phasePlannedPercent,
+  phaseWeights,
   plannedPercent,
   projectPercent,
   scheduleOf,
   suggestPhaseDates,
+  unweightedPhases,
 } from './progress'
 
 const at = (pairs: [ProjectPhase, number][]) =>
-  pairs.map(([phase, percentComplete]) => ({ phase, percentComplete }))
+  pairs.map(([phase, percentComplete]) => ({ phase, percentComplete, budget: '0.00' }))
 
 const SEED = at([
   ['site_prep', 100],
@@ -58,6 +60,66 @@ describe('project %', () => {
   })
 })
 
+describe('weights by budget (decision 0034)', () => {
+  const budgeted = (pairs: [ProjectPhase, number, string][]) =>
+    pairs.map(([phase, percentComplete, budget]) => ({ phase, percentComplete, budget }))
+
+  it('uses the default weights without a BoQ', () => {
+    const phases = budgeted([
+      ['site_prep', 100, '0.00'],
+      ['superstructure', 0, '0.00'],
+    ])
+    expect(phaseWeights(phases).get('site_prep')?.toString()).toBe('5')
+    // 5 ÷ 35.
+    expect(projectPercent(phases)).toBe('14.29')
+    expect(unweightedPhases(phases)).toEqual([])
+  })
+
+  it('weighs each phase by its budget once the BoQ total is above 0', () => {
+    const phases = budgeted([
+      ['site_prep', 100, '100000000.00'],
+      ['superstructure', 50, '300000000.00'],
+      ['handover', 0, '0.00'],
+    ])
+    // (100 × 100m + 50 × 300m) ÷ 400m; handover weighs 0.
+    expect(projectPercent(phases)).toBe('62.50')
+    expect(phaseWeights(phases).get('handover')?.toString()).toBe('0')
+    expect(unweightedPhases(phases)).toEqual(['handover'])
+  })
+
+  it('keeps the seeded 46% when budgets follow the default proportions', () => {
+    const shares: Record<ProjectPhase, string> = {
+      site_prep: '155000000.00',
+      substructure: '465000000.00',
+      superstructure: '930000000.00',
+      roofing: '310000000.00',
+      mep: '465000000.00',
+      finishing: '465000000.00',
+      external_works: '217000000.00',
+      handover: '93000000.00',
+    }
+    expect(projectPercent(SEED.map((p) => ({ ...p, budget: shares[p.phase] })))).toBe('46.00')
+  })
+
+  it('weights planned % the same way', () => {
+    const phases = [
+      {
+        phase: 'site_prep' as const,
+        plannedStartOn: '2026-01-01',
+        plannedEndOn: '2026-01-10',
+        budget: '100.00',
+      },
+      {
+        phase: 'superstructure' as const,
+        plannedStartOn: null,
+        plannedEndOn: null,
+        budget: '300.00',
+      },
+    ]
+    expect(plannedPercent(phases, '2026-02-01')).toBe('25.00')
+  })
+})
+
 describe('planned % by today', () => {
   const phase = { plannedStartOn: '2026-11-01', plannedEndOn: '2026-11-10' }
 
@@ -78,8 +140,18 @@ describe('planned % by today', () => {
 
   it('weights phases as the project % does', () => {
     const phases = [
-      { phase: 'site_prep' as const, plannedStartOn: '2026-01-01', plannedEndOn: '2026-01-10' },
-      { phase: 'superstructure' as const, plannedStartOn: null, plannedEndOn: null },
+      {
+        phase: 'site_prep' as const,
+        plannedStartOn: '2026-01-01',
+        plannedEndOn: '2026-01-10',
+        budget: '0.00',
+      },
+      {
+        phase: 'superstructure' as const,
+        plannedStartOn: null,
+        plannedEndOn: null,
+        budget: '0.00',
+      },
     ]
     // 5 × 1 ÷ 35
     expect(plannedPercent(phases, '2026-02-01')).toBe('14.29')

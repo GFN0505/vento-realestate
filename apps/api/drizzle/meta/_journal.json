@@ -239,6 +239,20 @@
       "when": 1796063879301,
       "tag": "0033_site_diary_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796091961342,
+      "tag": "0034_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796091961851,
+      "tag": "0035_costs_guards",
+      "breakpoints": true
     }
   ]
 }

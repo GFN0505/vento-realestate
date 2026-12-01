@@ -14,6 +14,7 @@ import { uniqueEmail, withRollback } from './db'
 import {
   archiveEntityRow,
   createApprovalRule,
+  createBoqItem,
   createBoundary,
   createCoordinateSystem,
   createCustomRole,
@@ -22,11 +23,13 @@ import {
   createEntity,
   createInvitation,
   createIssue,
+  createMaterial,
   createMember,
   createMilestone,
   createOrganization,
   createParcel,
   createProject,
+  createRate,
   createReadyFile,
   createTitleDocument,
   type TestOrg,
@@ -1062,6 +1065,232 @@ describe('permissions matrix: site diary', () => {
           expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
             procedure: c.name,
             result: 'allowed',
+          })
+        }
+      }
+    }))
+})
+
+/**
+ * BoQ, material rates and budget cases (plan §6) on a project under `entityId`: a material, rate,
+ * item or project per changing call, so one never spoils the next. Materials are named with the
+ * prefix: they are organization-wide, and names are unique.
+ */
+async function costsMatrix(
+  tx: DbOrTx,
+  org: TestOrg,
+  actor: TestUser,
+  entityId: string,
+  prefix = 'Costs',
+) {
+  const { client } = clientAs(tx, actor)
+  const tag = `${prefix} ${entityId.slice(-6)}`
+  let n = 0
+  const projectIds: string[] = []
+  const project = async () => {
+    n += 1
+    const made = await createProject(tx, org, {
+      entityId,
+      name: `${tag} estate ${n}`,
+      status: 'in_construction',
+    })
+    projectIds.push(made.id)
+    return made
+  }
+  const material = (name: string, archived = false) =>
+    createMaterial(tx, org, { name: `${tag} ${name}`, archived })
+  const viewed = await project()
+  const cement = await material('cement')
+  await createRate(tx, org, cement)
+  const [edited, removed] = [
+    await createBoqItem(tx, org, viewed, { description: 'Edited item' }),
+    await createBoqItem(tx, org, viewed, { description: 'Removed item', sortOrder: 2 }),
+  ]
+  const baselined = await project()
+  await createBoqItem(tx, org, baselined, { quantity: '1', rate: '100' })
+  const [renamed, archiving, restoring] = [
+    await material('renamed'),
+    await material('archiving'),
+    await material('restoring', true),
+  ]
+  const [withdrawing, unwithdrawing] = [
+    await createRate(tx, org, cement),
+    await createRate(tx, org, cement, { withdrawnReason: 'Typed wrong' }),
+  ]
+  const cases: LandCase[] = [
+    { name: 'projects.materials.list', action: 'view', call: (x) => x.projects.materials.list({}) },
+    {
+      name: 'projects.materials.get',
+      action: 'view',
+      call: (x) => x.projects.materials.get({ id: cement.id }),
+    },
+    {
+      name: 'projects.materials.options',
+      action: 'view',
+      call: (x) => x.projects.materials.options({}),
+    },
+    {
+      name: 'projects.rates.list',
+      action: 'view',
+      call: (x) => x.projects.rates.list({ materialId: cement.id }),
+    },
+    {
+      name: 'projects.boq.list',
+      action: 'view',
+      call: (x) => x.projects.boq.list({ projectId: viewed.id }),
+    },
+    {
+      name: 'projects.budget.get',
+      action: 'view',
+      call: (x) => x.projects.budget.get({ projectId: viewed.id }),
+    },
+    {
+      name: 'projects.materials.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.materials.create({ name: `${tag} diesel`, unit: 'litre', group: 'fuel' }),
+    },
+    {
+      name: 'projects.rates.add',
+      action: 'create',
+      call: (x) =>
+        x.projects.rates.add({ materialId: cement.id, rate: '9900', rateOn: lagosTodayIso() }),
+    },
+    {
+      name: 'projects.boq.addItem',
+      action: 'create',
+      call: (x) =>
+        x.projects.boq.addItem({
+          projectId: viewed.id,
+          phaseId: viewed.phaseOf('roofing').id,
+          description: 'Roofing sheet',
+          unit: 'm²',
+          quantity: '10',
+          rate: '1000',
+        }),
+    },
+    {
+      name: 'projects.materials.update',
+      action: 'edit',
+      call: (x) =>
+        x.projects.materials.update({
+          id: renamed.id,
+          expectedVersion: 1,
+          name: `${tag} renamed again`,
+        }),
+    },
+    {
+      name: 'projects.rates.withdraw',
+      action: 'edit',
+      call: (x) => x.projects.rates.withdraw({ id: withdrawing.id, reason: 'Typed wrong' }),
+    },
+    {
+      name: 'projects.rates.restore',
+      action: 'edit',
+      call: (x) => x.projects.rates.restore({ id: unwithdrawing.id }),
+    },
+    {
+      name: 'projects.boq.updateItem',
+      action: 'edit',
+      call: (x) => x.projects.boq.updateItem({ id: edited.id, expectedVersion: 1, quantity: '2' }),
+    },
+    {
+      name: 'projects.boq.removeItem',
+      action: 'edit',
+      call: (x) => x.projects.boq.removeItem({ id: removed.id, expectedVersion: 1 }),
+    },
+    {
+      name: 'projects.budget.baseline',
+      action: 'edit',
+      call: (x) => x.projects.budget.baseline({ projectId: baselined.id, expectedTotal: '100.00' }),
+    },
+    {
+      name: 'projects.materials.archive',
+      action: 'delete',
+      call: (x) => x.projects.materials.archive({ id: archiving.id }),
+    },
+    {
+      name: 'projects.materials.restore',
+      action: 'delete',
+      call: (x) => x.projects.materials.restore({ id: restoring.id }),
+    },
+  ]
+  return { client, cases, projectIds }
+}
+
+/** Reading and adding to the library: organization-wide, a limit doesn't narrow them (plan §6). */
+const LIBRARY_OPEN = new Set([
+  'projects.materials.list',
+  'projects.materials.get',
+  'projects.materials.options',
+  'projects.materials.create',
+  'projects.rates.list',
+  'projects.rates.add',
+])
+
+/** Changing or withdrawing what's in the library needs every company and project (owner, B). */
+const LIBRARY_WHOLE = new Set([
+  'projects.materials.update',
+  'projects.materials.archive',
+  'projects.materials.restore',
+  'projects.rates.withdraw',
+  'projects.rates.restore',
+])
+
+/** Keep as original budget: Projects edit and Settings edit, an Owner or Admin act (0035). */
+const KEEPS_ORIGINAL = 'projects.budget.baseline'
+
+describe('permissions matrix: BoQ, material rates and budget', () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const { client, cases } = await costsMatrix(tx, org, actor, parkview.id)
+      for (const c of cases) {
+        const allows =
+          [c.action].flat().some((a) => defaultRoleAllows(role, 'projects', a)) &&
+          (c.name !== KEEPS_ORIGINAL || defaultRoleAllows(role, 'settings', 'edit'))
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (Parkview only) and Halima (her project only) work on their BoQs and add to the library, but not change it', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const funmiOwn = await costsMatrix(tx, org, actor, parkview.id, 'Funmi own')
+      const funmiOther = await costsMatrix(tx, org, actor, victoria.id, 'Funmi other')
+      const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
+      const hers = await costsMatrix(tx, org, halima.user, victoria.id, 'Hers')
+      await limitTo(tx, org, halima.member.id, hers.projectIds)
+      const notHers = await costsMatrix(tx, org, halima.user, victoria.id, 'Not hers')
+      // Funmi is an admin (Settings edit); Halima a project manager (no Settings).
+      const expected = (name: string, own: boolean, admin: boolean) => {
+        if (LIBRARY_WHOLE.has(name)) return 'all_entities_required'
+        if (name === KEEPS_ORIGINAL && !admin) return 'permission'
+        if (own || LIBRARY_OPEN.has(name)) return 'allowed'
+        return 'NOT_FOUND'
+      }
+      const result = async (call: () => Promise<unknown>) => {
+        try {
+          return await reasonOf(call)
+        } catch (e) {
+          if ((e as { code?: string }).code === 'NOT_FOUND') return 'NOT_FOUND'
+          throw e
+        }
+      }
+      for (const [{ client, cases }, own, admin] of [
+        [funmiOwn, true, true],
+        [funmiOther, false, true],
+        [hers, true, false],
+        [notHers, false, false],
+      ] as const) {
+        for (const c of cases) {
+          expect({ procedure: c.name, result: await result(() => c.call(client)) }).toEqual({
+            procedure: c.name,
+            result: expected(c.name, own, admin),
           })
         }
       }

@@ -33,6 +33,7 @@ const row = (overrides: Partial<ProjectRow>): ProjectRow => ({
   manager: { name: 'Kunle Ojo' },
   plannedHandoverOn: '2027-07-28',
   archivedAt: null,
+  budget: null,
   ...overrides,
 })
 

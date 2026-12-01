@@ -81,7 +81,9 @@ describe('update progress', () => {
         milestones: [{ id: w.slab.id, doneOn: today, evidenceFileIds: [await w.evidence()] }],
       })
       const phases = saved.project.phases
-      expect(saved.project.progressPercent).toBe(projectPercent(phases))
+      expect(saved.project.progressPercent).toBe(
+        projectPercent(phases.map((ph) => ({ ...ph, budget: ph.budget ?? '0.00' }))),
+      )
       expect(saved.project.progressPercent).toBe('44.50')
       expect(phases.find((ph) => ph.phase === 'roofing')?.actualStartOn).toBe(today)
       const events = await tx

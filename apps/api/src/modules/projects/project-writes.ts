@@ -171,8 +171,8 @@ export function linkMetadata(
 }
 
 /**
- * After a plan change: the project % again from the phases (stored, so lists sort on it) and
- * plan_version + 1, under the project's lock. Returns the new plan version.
+ * After a plan change: the project % again from the phases and their budgets (stored, so lists
+ * sort on it) and plan_version + 1, under the project's lock. Returns the new plan version.
  */
 export async function refreshPlan(
   tx: DbOrTx,
@@ -180,7 +180,11 @@ export async function refreshPlan(
   project: Pick<ProjectRecord, 'id' | 'planVersion'>,
 ): Promise<number> {
   const phases = await tx
-    .select({ phase: projectPhases.phase, percentComplete: projectPhases.percentComplete })
+    .select({
+      phase: projectPhases.phase,
+      percentComplete: projectPhases.percentComplete,
+      budget: projectPhases.budget,
+    })
     .from(projectPhases)
     .where(
       and(
