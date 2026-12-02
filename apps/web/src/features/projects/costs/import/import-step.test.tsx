@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { projectFixture } from '../../detail/project.fixture'
@@ -19,6 +20,13 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
 }))
 
 beforeEach(() => vi.clearAllMocks())
+
+holdNetwork()
+// Typing without per-key timers: slow CI runners otherwise spend seconds per field.
+let user: UserEvent
+beforeEach(() => {
+  user = userEvent.setup({ delay: null })
+})
 
 const JOB = costId(800)
 const counts = {
@@ -100,13 +108,13 @@ describe('Import step on a project whose original budget is kept', () => {
       screen.getByText(/^They're added to the BoQ once the request is approved\./),
     ).toBeVisible()
     expect(screen.queryByText(/undo this whole import/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
+    await user.click(screen.getByRole('button', { name: 'Send for approval' }))
     const send = await screen.findByRole('dialog', { name: 'Send for approval' })
     expect(within(send).getByText(`Import 3 items into ${kept.name}`)).toBeVisible()
     expect(imports.commit).not.toHaveBeenCalled()
 
-    await userEvent.type(within(send).getByLabelText('Why?'), 'Bill 4 was missing')
-    await userEvent.click(within(send).getByRole('button', { name: 'Send for approval' }))
+    await user.type(within(send).getByLabelText('Why?'), 'Bill 4 was missing')
+    await user.click(within(send).getByRole('button', { name: 'Send for approval' }))
 
     expect(imports.commit).toHaveBeenCalledWith({ jobId: JOB, reason: 'Bill 4 was missing' })
     expect(toasts.success).toHaveBeenCalledWith('Sent to Olumide Bankole for approval')
@@ -125,7 +133,7 @@ describe('Import step on a project whose original budget is kept', () => {
 
     const button = await screen.findByRole('button', { name: 'Import 3 items' })
     await waitFor(() => expect(button).toBeEnabled())
-    await userEvent.click(button)
+    await user.click(button)
 
     expect(imports.commit).toHaveBeenCalledWith({ jobId: JOB })
     expect(toasts.success).toHaveBeenCalledWith('BoQ imported · 3 items', expect.anything())

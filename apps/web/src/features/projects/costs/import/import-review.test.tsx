@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react'
 import type { BoqImportRow } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { projectFixture } from '../../detail/project.fixture'
@@ -14,6 +15,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   Link: ({ children }: { children: ReactNode }) => <a href="/approvals">{children}</a>,
 }))
+
+holdNetwork()
 
 const project = projectFixture()
 const REQUEST = costId(900)
@@ -43,10 +46,19 @@ const row: BoqImportRow = {
   version: 1,
 }
 
+// The rows come through `orpc` query options, not `client`: answer them here, so the refusal
+// is the server's and never a network failure.
 const rows = vi.hoisted(() => ({ rows: vi.fn() }))
-vi.mock('@/lib/orpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/orpc')>()
-  return { ...actual, client: { projects: { boqImport: rows } } }
+vi.mock('./import-queries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./import-queries')>()
+  return {
+    ...actual,
+    importRowsQuery: (jobId: string, onlyErrors: boolean, page: number) => ({
+      ...actual.importRowsQuery(jobId, onlyErrors, page),
+      queryFn: () => rows.rows({ jobId, page }),
+      retry: false,
+    }),
+  }
 })
 
 function renderReview(seed: boolean) {
@@ -83,11 +95,7 @@ describe('a waiting import, read by its approver', () => {
     )
     renderReview(false)
     expect(
-      await screen.findByText(
-        /^This import isn't waiting for approval any more/,
-        {},
-        { timeout: 4000 },
-      ),
+      await screen.findByText(/^This import isn't waiting for approval any more/),
     ).toBeVisible()
   })
 })

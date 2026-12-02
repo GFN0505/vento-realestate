@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { projectFixture } from '../detail/project.fixture'
@@ -26,6 +27,13 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
 }))
 
 beforeEach(() => vi.clearAllMocks())
+
+holdNetwork()
+// Typing without per-key timers: slow CI runners otherwise spend seconds per field.
+let user: UserEvent
+beforeEach(() => {
+  user = userEvent.setup({ delay: null })
+})
 
 // Victoria Gardens Phase 2: the original budget is kept, so money moves wait (decision 0038).
 const project = projectFixture({
@@ -78,9 +86,9 @@ function renderSheet(pending = boqSummary().pending) {
 
 async function changeRate(value: string) {
   const rate = await screen.findByLabelText('Rate per bag')
-  await userEvent.clear(rate)
-  await userEvent.type(rate, value)
-  await userEvent.click(screen.getByRole('button', { name: 'Save item' }))
+  await user.clear(rate)
+  await user.type(rate, value)
+  await user.click(screen.getByRole('button', { name: 'Save item' }))
 }
 
 describe('BoQ item changes after the original budget is kept', () => {
@@ -104,8 +112,8 @@ describe('BoQ item changes after the original budget is kept', () => {
     )
     expect(api.updateItem).not.toHaveBeenCalled()
 
-    await userEvent.type(within(send).getByLabelText('Why?'), 'BUA raised the price')
-    await userEvent.click(within(send).getByRole('button', { name: 'Send for approval' }))
+    await user.type(within(send).getByLabelText('Why?'), 'BUA raised the price')
+    await user.click(within(send).getByRole('button', { name: 'Send for approval' }))
 
     expect(api.updateItem).toHaveBeenCalledWith(
       expect.objectContaining({ rate: '9800.00', reason: 'BUA raised the price' }),
@@ -119,8 +127,8 @@ describe('BoQ item changes after the original budget is kept', () => {
     renderSheet()
 
     const description = await screen.findByLabelText('Description')
-    await userEvent.type(description, ', Block C')
-    await userEvent.click(screen.getByRole('button', { name: 'Save item' }))
+    await user.type(description, ', Block C')
+    await user.click(screen.getByRole('button', { name: 'Save item' }))
 
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('Item saved'))
     expect(approvals.preview).not.toHaveBeenCalled()
@@ -150,7 +158,7 @@ describe('BoQ item changes after the original budget is kept', () => {
     expect(screen.getByRole('button', { name: 'Save item' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Remove item' })).toBeDisabled()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel request' }))
     expect(approvals.cancel).toHaveBeenCalledWith({ id: costId(900) })
   })
 
@@ -165,9 +173,9 @@ describe('BoQ item changes after the original budget is kept', () => {
     approvals.cancel.mockResolvedValue({ notice: 'Request cancelled' })
     renderSheet()
 
-    await userEvent.type(await screen.findByLabelText('Description'), ', Block C')
-    await userEvent.click(screen.getByRole('button', { name: 'Save item' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel request' }))
+    await user.type(await screen.findByLabelText('Description'), ', Block C')
+    await user.click(screen.getByRole('button', { name: 'Save item' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel request' }))
 
     expect(approvals.cancel).toHaveBeenCalledWith({ id: costId(901) })
   })
@@ -181,8 +189,8 @@ describe('BoQ item changes after the original budget is kept', () => {
     )
     renderSheet()
 
-    await userEvent.type(await screen.findByLabelText('Description'), ', Block C')
-    await userEvent.click(screen.getByRole('button', { name: 'Save item' }))
+    await user.type(await screen.findByLabelText('Description'), ', Block C')
+    await user.click(screen.getByRole('button', { name: 'Save item' }))
 
     expect(
       await screen.findByText(/^Someone else's change to this item is waiting for approval\./),
@@ -200,8 +208,8 @@ describe('BoQ item changes after the original budget is kept', () => {
     )
     renderSheet()
 
-    await userEvent.type(await screen.findByLabelText('Description'), ', Block C')
-    await userEvent.click(screen.getByRole('button', { name: 'Save item' }))
+    await user.type(await screen.findByLabelText('Description'), ', Block C')
+    await user.click(screen.getByRole('button', { name: 'Save item' }))
 
     expect(await screen.findByText(/^You have 50 changes to this BoQ/)).toBeVisible()
     expect(screen.getByRole('link', { name: 'See my requests' })).toBeVisible()
