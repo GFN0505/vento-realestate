@@ -88,7 +88,7 @@ import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
-import { refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
+import { baselineBudget, refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
@@ -1451,6 +1451,34 @@ export async function createBoqItem(
   await refreshBudgets(db, ctx, project.id, [phaseId])
   await refreshProgress(db, ctx, project.id)
   return row
+}
+
+/**
+ * Keeps the project's BoQ as its original budget (v1, decision 0038), as the owner's *Keep as
+ * original budget* does. Add the items first.
+ */
+export async function keepOriginalBudgetOf(
+  db: DbOrTx,
+  org: TestOrg,
+  project: { id: string; name: string; entityId: string },
+  trigger: 'construction_started' | 'kept_by_person' = 'kept_by_person',
+): Promise<string> {
+  return baselineBudget(db, await contextFor(db, org.owner, org), project, trigger)
+}
+
+/**
+ * Each phase's budget as *Supersede original budget* shows it (its `expectedPhases`), read now,
+ * in a fixed order.
+ */
+export async function phaseSplitOf(
+  db: DbOrTx,
+  project: { id: string },
+): Promise<{ phaseId: string; budget: string }[]> {
+  return db
+    .select({ phaseId: projectPhases.id, budget: projectPhases.budget })
+    .from(projectPhases)
+    .where(eq(projectPhases.projectId, project.id))
+    .orderBy(projectPhases.id)
 }
 
 /**

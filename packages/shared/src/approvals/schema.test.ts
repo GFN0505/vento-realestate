@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { requestOutcome } from './outcome'
-import { approvalChange, approvalRuleInput, decideInput, updateApprovalRuleInput } from './schema'
+import {
+  approvalChange,
+  approvalRuleInput,
+  approvalSummary,
+  decideInput,
+  updateApprovalRuleInput,
+} from './schema'
 
 const ROLE_A = '01900000-0000-7000-8000-00000000000a'
 const ROLE_B = '01900000-0000-7000-8000-00000000000b'
@@ -124,5 +130,24 @@ describe('approvalChange link', () => {
     ]) {
       expect(linked(link), link).toBe(false)
     }
+  })
+})
+
+describe('approvalSummary subjectRef', () => {
+  const base = {
+    title: 'Import',
+    recordLabel: 'Variation 1.xlsx',
+    recordLink: null,
+    amount: null,
+    changes: [],
+  }
+
+  it('reads a waiting import’s job, and older summaries without one', () => {
+    const ref = { kind: 'import_job', change: 'import', jobId: REQUEST, projectId: REQUEST }
+    expect(approvalSummary.parse({ ...base, subjectRef: ref }).subjectRef).toEqual(ref)
+    expect(approvalSummary.parse(base).subjectRef).toBeUndefined()
+    expect(
+      approvalSummary.safeParse({ ...base, subjectRef: { ...ref, kind: 'boq_item' } }).success,
+    ).toBe(false)
   })
 })

@@ -15,7 +15,7 @@ import {
   ruleActionKey,
   stepText,
 } from '@vento/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { loadMembership, type ServiceContext } from '@/access/context'
 import { actionAvailable } from '@/approvals/availability'
@@ -29,6 +29,7 @@ import {
 } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { isUniqueViolation, notFound } from '@/lib/errors'
+import { logger } from '@/lib/logger'
 import { type AuditActor, recordAudit } from '@/modules/audit/audit.service'
 import { lockOrganization } from '@/modules/organization/organization.service'
 import {
@@ -73,7 +74,14 @@ export const SYSTEM_ACTOR: AuditActor = { userId: null, name: 'System' }
 
 export type RequestOrRunResult<R extends ExecuteResult> =
   | { ran: true; result: R }
-  | { ran: false; requestId: string; notice: string; emails: EmailMessage[] }
+  | {
+      ran: false
+      requestId: string
+      notice: string
+      /** Who decides the first step: one or two names, else the step's roles ("Owner or Admin"). */
+      waitingOn: string
+      emails: EmailMessage[]
+    }
 
 type RequestRow = typeof approvalRequests.$inferSelect
 
@@ -93,6 +101,7 @@ export async function requestOrRun<P, R extends ExecuteResult>(
   const payload = plugin.payload.parse(input.payload)
   const meta = APPROVAL_ACTIONS[plugin.key]
   const described = await plugin.describe(tx, ctx, payload)
+  const projectId = described.projectId ?? null
   const amount = described.summary.amount
   const rules = await loadRules(tx, ctx.organizationId, ruleActionKey(plugin.key))
   const rule = matchRule(rules, {
@@ -117,6 +126,7 @@ export async function requestOrRun<P, R extends ExecuteResult>(
       steps: rule.steps.map((step) => step.map((r) => r.id)),
       module: meta.module,
       entityId: described.entityId,
+      projectId,
       makerUserId: ctx.user.id,
     },
     exclusions.map((e) => e.userId),
@@ -153,6 +163,7 @@ export async function requestOrRun<P, R extends ExecuteResult>(
     actionKey: plugin.key,
     module: meta.module,
     entityId: described.entityId,
+    projectId,
     subjectType: subject.type,
     subjectId: subject.id,
     payload,
@@ -190,6 +201,7 @@ export async function requestOrRun<P, R extends ExecuteResult>(
       actionKey: plugin.key,
       module: meta.module,
       entityId: described.entityId,
+      ...(projectId && { projectId }),
       reason,
       policy,
     },
@@ -205,7 +217,8 @@ export async function requestOrRun<P, R extends ExecuteResult>(
     to: approvers,
   })
   const firstText = stepText(firstStep.map((r) => r.name))
-  return { ran: false, requestId, notice: sentNotice(approvers, firstText), emails }
+  const waitingOn = waitingOnWords(approvers, firstText)
+  return { ran: false, requestId, notice: `Sent to ${waitingOn} for approval`, waitingOn, emails }
 }
 
 /**
@@ -224,12 +237,12 @@ export async function mayProceedWithoutApprover(
   return !(await hasOtherActiveOwner(db, ctx.organizationId, ctx.user.id))
 }
 
-/** "Sent to Aisha Bello for approval", or the step's roles when many people can approve it. */
-function sentNotice(approvers: readonly EligiblePerson[], stepWords: string): string {
+/** "Aisha Bello" (one or two people), or the step's roles when many people can approve it. */
+function waitingOnWords(approvers: readonly EligiblePerson[], stepWords: string): string {
   if (approvers.length > 0 && approvers.length <= 2) {
-    return `Sent to ${joinNames(approvers.map((a) => a.name))} for approval`
+    return joinNames(approvers.map((a) => a.name))
   }
-  return `Sent to ${stepWords} for approval`
+  return stepWords
 }
 
 async function entityName(
@@ -404,6 +417,7 @@ async function decideInTx(
 
   if (input.decision === 'reject') {
     await finish(tx, request, 'rejected')
+    await releaseHold(tx, request, new Date())
     await recordAudit(tx, {
       ...base,
       action: 'approval.rejected',
@@ -591,6 +605,7 @@ function auditBase(request: RequestRow, summary: ApprovalSummary) {
       actionKey: request.actionKey,
       module: request.module,
       entityId: request.entityId,
+      ...(request.projectId && { projectId: request.projectId }),
     } as Record<string, unknown>,
   }
 }
@@ -630,6 +645,25 @@ async function makerEmail(
 // ---------------------------------------------------------------------------------------------
 // Ending without a decision
 
+/**
+ * Tells the action's plug-in that its request ended without running, in the same transaction,
+ * so whatever the module held while it waited is let go (a waiting import is staged again). The
+ * registry is loaded here rather than imported: it imports every module's plug-in, and their
+ * services import this engine.
+ */
+async function releaseHold(
+  tx: DbOrTx,
+  request: Pick<RequestRow, 'id' | 'organizationId' | 'actionKey' | 'payload'>,
+  at: Date,
+): Promise<void> {
+  if (!isApprovalActionKey(request.actionKey)) return
+  const { approvalPlugins } = await import('./registry')
+  await approvalPlugins()[request.actionKey].released(tx, request.organizationId, request.payload, {
+    requestId: request.id,
+    at,
+  })
+}
+
 /** Marks a pending request ended and audits it once. */
 async function endRequest(
   tx: DbOrTx,
@@ -643,16 +677,22 @@ async function endRequest(
     | 'actionKey'
     | 'module'
     | 'entityId'
+    | 'projectId'
+    | 'payload'
   >,
   status: 'cancelled' | 'expired',
   endedReason: 'timeout' | 'stale' | 'maker_left' | 'maker',
   actor: AuditActor,
   note?: string,
+  /** When the module's hold counts as let go (the sweep's clock; the release's fresh hours). */
+  at: Date = new Date(),
 ): Promise<void> {
-  await tx
+  const ended = await tx
     .update(approvalRequests)
     .set({ status, endedReason, decidedAt: new Date() })
     .where(and(eq(approvalRequests.id, request.id), eq(approvalRequests.status, 'pending')))
+    .returning({ id: approvalRequests.id })
+  if (ended.length > 0) await releaseHold(tx, request, at)
   const summary = approvalSummary.parse(request.summary)
   await recordAudit(tx, {
     organizationId: request.organizationId,
@@ -664,6 +704,7 @@ async function endRequest(
       actionKey: request.actionKey,
       module: request.module,
       entityId: request.entityId,
+      ...(request.projectId && { projectId: request.projectId }),
       endedReason,
       ...(note && { note }),
     },
@@ -735,7 +776,9 @@ export const EXPIRE_BATCH = 500
 /**
  * Expires pending requests past their 7 days, oldest first, in batches; each one audited once.
  * Concurrent sweeps skip each other's rows. `organizationId` limits it to one organization (on
- * read); without it, it's the daily command.
+ * read); without it, it's the daily command. Each request ends in its own savepoint (security
+ * L4): if one can't (its module's `released` hook throws), it is logged and left pending for the
+ * next sweep, and the rest of the batch still expires.
  */
 export async function expireDue(
   db: DbOrTx,
@@ -743,8 +786,10 @@ export async function expireDue(
   organizationId?: string,
 ): Promise<number> {
   let total = 0
+  // Requests that failed this run, so a batch of failures never loops.
+  const failed: string[] = []
   for (;;) {
-    const n = await db.transaction(async (tx) => {
+    const { seen, ended } = await db.transaction(async (tx) => {
       const rows = await tx
         .select()
         .from(approvalRequests)
@@ -753,16 +798,33 @@ export async function expireDue(
             eq(approvalRequests.status, 'pending'),
             sql`${approvalRequests.expiresAt} <= ${now}`,
             organizationId ? eq(approvalRequests.organizationId, organizationId) : undefined,
+            failed.length > 0 ? notInArray(approvalRequests.id, failed) : undefined,
           ),
         )
         .orderBy(approvalRequests.expiresAt)
         .limit(EXPIRE_BATCH)
         .for('update', { skipLocked: true })
-      for (const row of rows) await endRequest(tx, row, 'expired', 'timeout', SYSTEM_ACTOR)
-      return rows.length
+      let n = 0
+      for (const row of rows) {
+        try {
+          await tx.transaction((sp) =>
+            endRequest(sp, row, 'expired', 'timeout', SYSTEM_ACTOR, undefined, now),
+          )
+          n += 1
+        } catch (error) {
+          failed.push(row.id)
+          logger.error('approval request could not expire', {
+            organizationId: row.organizationId,
+            approvalRequestId: row.id,
+            actionKey: row.actionKey,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        }
+      }
+      return { seen: rows.length, ended: n }
     })
-    total += n
-    if (n < EXPIRE_BATCH) return total
+    total += ended
+    if (seen < EXPIRE_BATCH) return total
   }
 }
 

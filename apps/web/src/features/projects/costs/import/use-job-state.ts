@@ -7,7 +7,7 @@ export type JobState =
   | { kind: 'none' }
   | { kind: 'loading' }
   | { kind: 'staged' }
-  /** Imported (or undone) already: its summary. */
+  /** Imported (or undone) already, or waiting for approval (decision 0038): its summary. */
   | { kind: 'imported' }
   /** Not this person's, not on this project, cancelled or gone: say so (S4, C3). */
   | { kind: 'gone'; message: string }
@@ -26,11 +26,13 @@ export function useJobState(projectId: string, job: string | undefined, active: 
   if (!on) return { kind: 'none' }
   const mine = waiting.data?.items.find((j) => j.id === job)
   const listed = history.data?.items.find((j) => j.id === job)
-  if (listed && (listed.status === 'imported' || listed.status === 'undone')) {
+  if (listed && ['imported', 'undone', 'waiting'].includes(listed.status)) {
     return { kind: 'imported' }
   }
   if (counts.isError) {
-    if (errorReason(counts.error) === 'job_not_staged') {
+    const reason = errorReason(counts.error)
+    // Moved on (or sent for approval): the history says where it went.
+    if (reason === 'job_not_staged' || reason === 'job_waiting') {
       return history.data ? { kind: 'gone', message: IMPORT_COPY.cancelled } : { kind: 'loading' }
     }
     if (isNotFound(counts.error)) return { kind: 'gone', message: IMPORT_COPY.elsewhere }

@@ -96,12 +96,14 @@ const WRITE_BATCH = 500
  * Reads every row of the job in file order (only the columns the check and its comparison need),
  * checks it, and stores the rows whose result changed, in batches: a one-cell fix on a 5,000-row
  * file writes that row (and any whose section or new material it changed). Returns the checked
- * rows and how many were written.
+ * rows and how many were written. `write: false` checks without storing: a job waiting for
+ * approval keeps its rows as they were asked (decision 0038).
  */
 export async function checkJobRows(
   tx: DbOrTx,
   ctx: OrgCtx,
   job: { id: string; projectId: string | null },
+  options: { write?: boolean } = {},
 ): Promise<CheckedBoqRow[] & { written?: number }> {
   if (!job.projectId) throw new Error('a BoQ import has a project')
   const stored = (await tx
@@ -132,6 +134,7 @@ export async function checkJobRows(
     await checkContext(tx, ctx, job.projectId),
   )
   const byNumber = new Map(stored.map((s) => [s.rowNumber, s]))
+  if (options.write === false) return Object.assign(checked, { written: 0 })
   const changed = checked.filter((c) => {
     const s = byNumber.get(c.rowNumber)
     return !s || !sameResult(s, c)

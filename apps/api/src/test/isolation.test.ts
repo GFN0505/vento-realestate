@@ -1,4 +1,4 @@
-import { emptyPermissionSet } from '@vento/shared'
+import { APPROVAL_ACTION_KEYS, APPROVAL_ACTIONS, emptyPermissionSet } from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
@@ -7,6 +7,7 @@ import {
   approvalRules,
   auditEvents,
   boqItems,
+  budgetBaselines,
   diaryEntries,
   diaryPhotos,
   encumbrances,
@@ -633,7 +634,7 @@ describe('organization isolation: approvals and audit (brick 4)', () => {
       ).toEqual([])
       expect(
         await tx.select().from(approvalRules).where(eq(approvalRules.organizationId, theirs.id)),
-      ).toHaveLength(3)
+      ).toHaveLength(APPROVAL_ACTION_KEYS.filter((k) => APPROVAL_ACTIONS[k].defaults.length).length)
     }))
 
   it("never lists, counts or previews another organization's approvals or audit", () =>
@@ -1348,6 +1349,14 @@ async function costsRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .select()
       .from(projectPhases)
       .where(eq(projectPhases.organizationId, organizationId)),
+    baselines: await tx
+      .select()
+      .from(budgetBaselines)
+      .where(eq(budgetBaselines.organizationId, organizationId)),
+    requests: await tx
+      .select()
+      .from(approvalRequests)
+      .where(eq(approvalRequests.organizationId, organizationId)),
     audit: await tx
       .select()
       .from(auditEvents)

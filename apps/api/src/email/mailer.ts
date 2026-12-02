@@ -15,6 +15,8 @@ export type EmailTag =
   | 'approval'
   /** Land & title alerts to owners (an encumbrance recorded). */
   | 'land_alert'
+  /** Projects alerts to owners (an original budget superseded). */
+  | 'projects_alert'
 
 export type EmailMessage = {
   to: string

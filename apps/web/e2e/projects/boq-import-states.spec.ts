@@ -240,7 +240,7 @@ test.describe('Check rows', () => {
     const history = page.getByRole('dialog', { name: 'Import history' })
     // Bug (medium): this is Lekki Pearl's history; the three waiting imports are elsewhere, so
     // the way out the message offers has nothing in it to cancel.
-    await expect(history.getByText('Waiting', { exact: true })).not.toHaveCount(0)
+    await expect(history.getByText('Not finished', { exact: true })).not.toHaveCount(0)
   })
 
   test('a waiting import of your own can be continued or cancelled from Import history', async ({
@@ -254,7 +254,7 @@ test.describe('Check rows', () => {
     await page.reload()
     const history = page.getByRole('dialog', { name: 'Import history' })
     await expect(history.getByText('waiting.csv')).toBeVisible()
-    await expect(history.getByText('Waiting', { exact: true })).toBeVisible()
+    await expect(history.getByText('Not finished', { exact: true })).toBeVisible()
     await history.getByRole('button', { name: 'Cancel import' }).click()
     // It asks first: the rows are discarded for good (UI review 9).
     await page

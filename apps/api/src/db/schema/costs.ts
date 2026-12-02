@@ -1,4 +1,9 @@
-import { MATERIAL_GROUPS, RATE_SOURCES } from '@vento/shared'
+import {
+  BASELINE_TRIGGERS,
+  type BaselinePhases,
+  MATERIAL_GROUPS,
+  RATE_SOURCES,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -8,6 +13,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -29,6 +35,7 @@ import { projectAreas, projectPhases, projects } from './projects'
 
 export const materialGroup = pgEnum('material_group', MATERIAL_GROUPS)
 export const rateSource = pgEnum('rate_source', RATE_SOURCES)
+export const baselineTrigger = pgEnum('baseline_trigger', BASELINE_TRIGGERS)
 
 const org = () =>
   uuid()
@@ -145,6 +152,11 @@ export const boqItems = pgTable(
     materialId: uuid(),
     /** The import that added it (PR 2): Undo removes exactly these. */
     importJobId: uuid(),
+    /**
+     * The phone-made id of the add that made it (decision 0038): a retried add, even one that
+     * waited for approval, finds this item instead of adding a second (security L7).
+     */
+    changeId: uuid(),
     itemRef: text(),
     section: text(),
     description: text().notNull(),
@@ -168,6 +180,7 @@ export const boqItems = pgTable(
     unique('boq_items_org_id_unique').on(t.organizationId, t.id),
     // Slice 4's PO lines point here with (organization_id, project_id, id).
     unique('boq_items_org_project_id_unique').on(t.organizationId, t.projectId, t.id),
+    unique('boq_items_org_change_id_unique').on(t.organizationId, t.changeId),
     foreignKey({
       name: 'boq_items_project_fk',
       columns: [t.organizationId, t.projectId],
@@ -226,5 +239,62 @@ export const boqItems = pgTable(
       sql`${t.section} is null or char_length(${t.section}) <= 120`,
     ),
     check('boq_items_version_positive', sql`${t.version} >= 1`),
+  ],
+)
+
+/**
+ * Every version of a project's original budget (decision 0038): v1 kept at Start construction or
+ * by a person, each later one superseding the last (an owner, with a reason). Append-only; the
+ * project points at its current version, and the phases' `original_budget` mirror it.
+ */
+export const budgetBaselines = pgTable(
+  'budget_baselines',
+  {
+    id: id(),
+    organizationId: org(),
+    projectId: uuid().notNull(),
+    version: integer().notNull(),
+    trigger: baselineTrigger().notNull(),
+    /** Σ phases' budgets as kept. */
+    total: numeric({ precision: 14, scale: 2 }).notNull(),
+    /** `[{ phaseId, phase, budget }]` as kept (shared `baselinePhases`). */
+    phases: jsonb().$type<BaselinePhases>().notNull(),
+    /** Why it was superseded; only a superseding version has one. */
+    reason: text(),
+    keptByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('budget_baselines_org_id_unique').on(t.organizationId, t.id),
+    // The project's pointer uses (organization_id, project_id, id): only its own versions.
+    unique('budget_baselines_org_project_id_unique').on(t.organizationId, t.projectId, t.id),
+    unique('budget_baselines_project_version_unique').on(t.projectId, t.version),
+    foreignKey({
+      name: 'budget_baselines_project_fk',
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+    }),
+    // The history, newest first.
+    index('budget_baselines_org_project_version_idx').on(
+      t.organizationId,
+      t.projectId,
+      t.version.desc(),
+    ),
+    index('budget_baselines_kept_by_idx').on(t.keptByUserId),
+    check('budget_baselines_version_positive', sql`${t.version} >= 1`),
+    check('budget_baselines_total_not_negative', sql`${t.total} >= 0`),
+    // v1 is kept; every later version supersedes (and only those have a reason).
+    check(
+      'budget_baselines_trigger_version',
+      sql`(${t.version} = 1) = (${t.trigger}::text <> 'superseded')`,
+    ),
+    check(
+      'budget_baselines_reason',
+      sql`(${t.trigger}::text = 'superseded') = (${t.reason} is not null)
+        and (${t.reason} is null or char_length(${t.reason}) between 10 and 300)`,
+    ),
+    check('budget_baselines_phases_array', sql`jsonb_typeof(${t.phases}) = 'array'`),
   ],
 )

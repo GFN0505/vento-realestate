@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { approvalReason } from '../approvals/outcome'
 import { money } from '../common/money'
 import { id, isoDate, paginated, paginationInput, quantity } from '../common/schemas'
 import {
@@ -9,11 +10,15 @@ import {
 } from '../common/text'
 import { PROJECT_PHASES } from './catalog'
 import {
+  BASELINE_TRIGGERS,
+  BOQ_CHANGE_KINDS,
   BOQ_PAGE_SIZE,
   COSTS_FROM,
   isAmountTooLarge,
   MATERIAL_GROUPS,
   RATE_SOURCES,
+  SUPERSEDE_REASON_MAX,
+  SUPERSEDE_REASON_MIN,
 } from './costs-catalog'
 import { lagosTodayIso } from './days'
 
@@ -149,8 +154,23 @@ const boqFields = {
 
 const AMOUNT_TOO_LARGE = 'Quantity × rate is too large. Check both.'
 
+/**
+ * On a project whose original budget is kept, a change that moves money waits for approval
+ * (decision 0038). `reason` is the approver's **Why?**: asked (BAD_REQUEST `reason_required`)
+ * only when a rule applies. `changeId` is made on the phone, so a retried add finds the request
+ * already waiting instead of asking twice.
+ */
+const changeFields = { reason: approvalReason.optional() }
+
 export const addBoqItemInput = z
-  .strictObject({ projectId: id, phaseId: id, ...boqFields })
+  .strictObject({
+    projectId: id,
+    phaseId: id,
+    ...boqFields,
+    /** Any UUID, as the diary's `clientId`. */
+    changeId: z.uuid().optional(),
+    ...changeFields,
+  })
   .refine((v) => !isAmountTooLarge(v.quantity, v.rate), {
     path: ['rate'],
     message: AMOUNT_TOO_LARGE,
@@ -172,6 +192,7 @@ export const updateBoqItemInput = z
     areaId: boqFields.areaId,
     itemRef: boqFields.itemRef,
     section: boqFields.section,
+    ...changeFields,
   })
   .refine((v) => !v.quantity || !v.rate || !isAmountTooLarge(v.quantity, v.rate), {
     path: ['rate'],
@@ -179,7 +200,7 @@ export const updateBoqItemInput = z
   })
 export type UpdateBoqItemInput = z.input<typeof updateBoqItemInput>
 
-export const removeBoqItemInput = z.strictObject({ id, expectedVersion })
+export const removeBoqItemInput = z.strictObject({ id, expectedVersion, ...changeFields })
 
 export const listBoqInput = paginationInput.extend({
   projectId: id,
@@ -197,6 +218,29 @@ export const baselineBudgetInput = z.strictObject({
   /** The total the page showed: if the BoQ moved since, the keep is refused as stale. */
   expectedTotal: money,
 })
+
+/** Supersede original budget (owners only, decision 0038): the BoQ as it is now becomes the original. */
+export const supersedeBudgetInput = z.strictObject({
+  projectId: id,
+  /** The total the dialog showed: if the BoQ moved since, it's refused as stale. */
+  expectedTotal: money,
+  /**
+   * Each phase's budget as the dialog showed it: money moved between phases at the same total
+   * is refused as stale too (review 9).
+   */
+  expectedPhases: z
+    .array(z.strictObject({ phaseId: id, budget: money }))
+    .max(PROJECT_PHASES.length),
+  reason: z
+    .string()
+    .trim()
+    .min(SUPERSEDE_REASON_MIN, {
+      message: `Say why in at least ${SUPERSEDE_REASON_MIN} characters, e.g. the QS's revised BoQ was signed`,
+    })
+    .max(SUPERSEDE_REASON_MAX, { message: `Use ${SUPERSEDE_REASON_MAX} characters or fewer` })
+    .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
+})
+export type SupersedeBudgetInput = z.input<typeof supersedeBudgetInput>
 
 // ---------------------------------------------------------------------------------------------
 // Outputs
@@ -303,6 +347,41 @@ export const boqItemRow = z.object({
 })
 export type BoqItemRow = z.infer<typeof boqItemRow>
 
+/** A BoQ change waiting for approval on the project (decision 0038), for its strip and row. */
+export const boqPendingChange = z.object({
+  requestId: id,
+  kind: z.enum(BOQ_CHANGE_KINDS),
+  /** The item's description, or the import's file name. */
+  description: z.string(),
+  /** The item's phase (for an edit, where it is now); null for an import or its Undo. */
+  phaseId: id.nullable(),
+  /** The item an edit or removal is about; null for an add, an import or its Undo. */
+  itemId: id.nullable(),
+  /**
+   * The import an import or its Undo is about. A waiting import's job is its maker's (and its
+   * approvers', who may read its rows); anyone else gets null (security L6).
+   */
+  jobId: id.nullable(),
+  /** The money it moves. */
+  amount: moneyText,
+  /**
+   * What it does to the budget, signed: new minus old amount for an edit, + for an add or an
+   * import, − for a removal or an Undo ("-10900000.00").
+   */
+  delta: z.string().regex(/^-?\d{1,12}\.\d{2}$/),
+  /**
+   * An edit's main money change, as the approver reads it: "Rate ₦8,600 → ₦9,800", "Quantity
+   * 18,400 bag → 18,400 tonne", with "and 1 more" when other fields change too. null for the
+   * other kinds.
+   */
+  line: z.string().nullable(),
+  /** Who decides it now: "Olumide Bankole", or the step's roles ("Owner or Admin"). */
+  waitingOn: z.string(),
+  /** The viewer asked for it, so **Cancel request** shows. */
+  mine: z.boolean(),
+})
+export type BoqPendingChange = z.infer<typeof boqPendingChange>
+
 export const boqSummary = z.object({
   total: moneyText,
   /** null until the original budget is kept. */
@@ -322,13 +401,39 @@ export const boqSummary = z.object({
     }),
   ),
   itemCount: z.number().int().min(0),
+  /** Changes waiting for approval, oldest first (decision 0038), at most 50. */
+  pending: z.array(boqPendingChange),
+  /** Every change waiting on the project; more than `pending.length` when the list is cut. */
+  pendingTotal: z.number().int().min(0),
 })
 export type BoqSummary = z.infer<typeof boqSummary>
 
 export const boqListOutput = paginated(boqItemRow).extend({ summary: boqSummary })
 export type BoqListOutput = z.infer<typeof boqListOutput>
 
-export const boqWriteOutput = z.object({ item: boqItemRow, summary: boqSummary })
+/** A change sent for approval instead of made (decision 0038); null when it ran. */
+export const boqWaiting = z.object({
+  requestId: id,
+  /** Who decides it now: "Olumide Bankole", or the step's roles ("Owner or Admin"). */
+  waitingOn: z.string(),
+  /** "Sent to Olumide Bankole for approval". */
+  notice: z.string(),
+})
+export type BoqWaiting = z.infer<typeof boqWaiting>
+
+/** Edit item: the item as it is now (unchanged while the edit waits). */
+export const boqWriteOutput = z.object({
+  item: boqItemRow,
+  summary: boqSummary,
+  waiting: boqWaiting.nullable(),
+})
+
+/** Add item: no item yet while the add waits (it shows in the phase's pending strip). */
+export const boqAddOutput = z.object({
+  item: boqItemRow.nullable(),
+  summary: boqSummary,
+  waiting: boqWaiting.nullable(),
+})
 
 /** What the web's Undo sends back to addItem. */
 export const removedBoqItem = z.object({
@@ -345,7 +450,12 @@ export const removedBoqItem = z.object({
   section: z.string().nullable(),
 })
 
-export const boqRemoveOutput = z.object({ summary: boqSummary, removed: removedBoqItem })
+/** Remove item: `removed` (what Undo sends back) is null while the removal waits. */
+export const boqRemoveOutput = z.object({
+  summary: boqSummary,
+  removed: removedBoqItem.nullable(),
+  waiting: boqWaiting.nullable(),
+})
 
 const overByShape = z.object({ amount: moneyText, percent: percentChange.nullable() }).nullable()
 
@@ -369,13 +479,34 @@ const budgetFigures = {
   overBy: overByShape,
 }
 
+/** What a version of the original budget kept per phase (`budget_baselines.phases`). */
+export const baselinePhases = z.array(z.object({ phaseId: id, phase: phaseKey, budget: moneyText }))
+export type BaselinePhases = z.infer<typeof baselinePhases>
+
+/** One version of the original budget, for the history (decision 0038). */
+export const budgetBaseline = z.object({
+  version: z.number().int().min(1),
+  trigger: z.enum(BASELINE_TRIGGERS),
+  total: moneyText,
+  /** Only a superseding version has one. */
+  reason: z.string().nullable(),
+  by: z.object({ name: z.string() }),
+  at: z.iso.datetime(),
+})
+export type BudgetBaseline = z.infer<typeof budgetBaseline>
+
 export const budgetView = z.object({
   phases: z.array(z.object({ phaseId: id, phase: phaseKey, ...budgetFigures })),
   totals: z.object(budgetFigures),
+  /** When and by whom the current version of the original budget was kept. */
   baselinedAt: z.iso.datetime().nullable(),
   baselinedBy: z.object({ name: z.string() }).nullable(),
   /** Keep as original budget is offered: in construction or later, not kept, a BoQ above ₦0. */
   canBaseline: z.boolean(),
   costsFrom: z.enum(COSTS_FROM),
+  /** Every version, newest first; empty until the original budget is kept. */
+  baselines: z.array(budgetBaseline),
+  /** Supersede original budget is offered: an owner who can edit projects, on a kept, writable project. */
+  canSupersede: z.boolean(),
 })
 export type BudgetView = z.infer<typeof budgetView>

@@ -12,20 +12,23 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { boqItems, materials, projectAreas, projectPhases, projects } from '@/db/schema'
+import { pendingChanges } from './boq-pending'
 import { latestRates } from './materials-read'
 
 // How the BoQ reads (plan §5, §8): one summary query grouped by phase, and a page's rows with
 // their materials' latest rates in one DISTINCT ON query, never one per item.
 
 type OrgCtx = Pick<ServiceContext, 'organizationId'>
+type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member'>
 
 /**
  * The whole BoQ's facts: each present phase's budget, original, item count and *At today's
- * rates*, and the totals. Latest rates are read once per material the project uses.
+ * rates*, the totals, and the changes waiting for approval. Latest rates are read once per
+ * material the project uses.
  */
-export async function boqSummary(db: DbOrTx, ctx: OrgCtx, projectId: string): Promise<BoqSummary> {
+export async function boqSummary(db: DbOrTx, ctx: ReadCtx, projectId: string): Promise<BoqSummary> {
   const org = ctx.organizationId
-  const [phases, counts, [project]] = await runQueries(db, [
+  const [phases, counts, [project], pending] = await runQueries(db, [
     () =>
       db
         .select({
@@ -60,6 +63,7 @@ export async function boqSummary(db: DbOrTx, ctx: OrgCtx, projectId: string): Pr
         .select({ baselinedAt: projects.budgetBaselinedAt })
         .from(projects)
         .where(and(eq(projects.organizationId, org), eq(projects.id, projectId))),
+    () => pendingChanges(db, ctx, projectId),
   ])
   const byPhase = new Map(counts.rows.map((r) => [r.phase_id, r]))
   const baselined = Boolean(project?.baselinedAt)
@@ -83,6 +87,8 @@ export async function boqSummary(db: DbOrTx, ctx: OrgCtx, projectId: string): Pr
     atTodayRates: displayMoney(today),
     phases: rows,
     itemCount: rows.reduce((a, r) => a + r.itemCount, 0),
+    pending: pending.pending,
+    pendingTotal: pending.pendingTotal,
   }
 }
 

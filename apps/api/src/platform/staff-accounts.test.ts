@@ -90,6 +90,7 @@ describe('discarding unfinished staff accounts', () => {
           // only through `member` procedures.
           'boq_items.created_by_user_id',
           'boq_items.updated_by_user_id',
+          'budget_baselines.kept_by_user_id',
           // The site diary, like the rest of Projects, is written only through `member` procedures.
           'diary_entries.archived_by_user_id',
           'diary_entries.author_user_id',

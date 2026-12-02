@@ -58,7 +58,7 @@ test('Leave and discard really discards: the history no longer shows it waiting'
   await expect(
     history.getByText('No imports yet. Imported BoQs show here with Undo for 7 days.'),
   ).toBeVisible()
-  await expect(history.getByText('Waiting', { exact: true })).toHaveCount(0)
+  await expect(history.getByText('Not finished', { exact: true })).toHaveCount(0)
 })
 
 test('your own waiting import opened on another project says so and offers a fresh start', async ({

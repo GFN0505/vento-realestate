@@ -4,8 +4,10 @@ import {
   atTodayRates,
   changePercent,
   completionFromSums,
+  editMovesMoney,
   isAmountTooLarge,
   lineAmount,
+  movedByEdit,
   overBy,
   phaseBudgets,
   projectCompletion,
@@ -146,5 +148,28 @@ describe('MD project completion', () => {
         { percent: '90.00', budget: '0.00' },
       ]),
     )
+  })
+})
+
+describe('budget changes after the baseline (decision 0038)', () => {
+  const item = { quantity: '18400.000', rate: '8600.00', phaseId: 'superstructure', unit: 'bag' }
+
+  it('moves money only on a new quantity, rate, unit or phase, however numbers are written', () => {
+    expect(editMovesMoney(item, {})).toBe(false)
+    expect(editMovesMoney(item, { quantity: '18400', rate: '8600.00' })).toBe(false)
+    expect(editMovesMoney(item, { phaseId: 'superstructure' })).toBe(false)
+    expect(editMovesMoney(item, { quantity: '18400.001' })).toBe(true)
+    expect(editMovesMoney(item, { rate: '9800' })).toBe(true)
+    expect(editMovesMoney(item, { phaseId: 'roofing' })).toBe(true)
+    expect(editMovesMoney(item, { unit: 'bag' })).toBe(false)
+    expect(editMovesMoney(item, { unit: 'tonne' })).toBe(true)
+  })
+
+  it('counts |new − old| within a phase and the larger amount across phases', () => {
+    const before = { amount: '158240000.00', phaseId: 'a' }
+    expect(movedByEdit(before, { amount: '180320000.00', phaseId: 'a' })).toBe('22080000.00')
+    expect(movedByEdit(before, { amount: '150000000.00', phaseId: 'a' })).toBe('8240000.00')
+    expect(movedByEdit(before, { amount: '150000000.00', phaseId: 'b' })).toBe('158240000.00')
+    expect(movedByEdit(before, { amount: '158240000.00', phaseId: 'a' })).toBe('0.00')
   })
 })

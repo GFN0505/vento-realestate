@@ -22,6 +22,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
+import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { materials } from './costs'
 import { organizations } from './organization'
@@ -71,10 +72,36 @@ export const importJobs = pgTable(
     undoneAt: timestamptz(),
     undoneByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
     discardedAt: timestamptz(),
+    /**
+     * The `projects.boq.change` request it waits for (`waiting`, decision 0038), kept once it
+     * runs; cleared when the request ends without running and the job is staged again.
+     */
+    approvalRequestId: uuid(),
+    /**
+     * The request that last ended without running (rejected, expired or cancelled), set when the
+     * job is staged again so its maker sees why; cleared when it's sent again.
+     */
+    lastApprovalRequestId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('import_jobs_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'import_jobs_approval_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    foreignKey({
+      name: 'import_jobs_last_approval_request_fk',
+      columns: [t.organizationId, t.lastApprovalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('import_jobs_last_approval_request_idx')
+      .on(t.organizationId, t.lastApprovalRequestId)
+      .where(sql`${t.lastApprovalRequestId} is not null`),
+    index('import_jobs_approval_request_idx')
+      .on(t.organizationId, t.approvalRequestId)
+      .where(sql`${t.approvalRequestId} is not null`),
     // BoQ items point here with (organization_id, project_id, import_job_id).
     unique('import_jobs_org_project_id_unique').on(t.organizationId, t.projectId, t.id),
     foreignKey({
@@ -115,7 +142,7 @@ export const importJobs = pgTable(
     // Status and its timestamps agree.
     check(
       'import_jobs_status_fields',
-      sql`(${t.status} = 'staged' and ${t.importedAt} is null and ${t.undoneAt} is null and ${t.discardedAt} is null)
+      sql`(${t.status}::text in ('staged', 'waiting') and ${t.importedAt} is null and ${t.undoneAt} is null and ${t.discardedAt} is null)
         or (${t.status} = 'imported' and ${t.importedAt} is not null and ${t.undoneAt} is null and ${t.discardedAt} is null)
         or (${t.status} = 'undone' and ${t.importedAt} is not null and ${t.undoneAt} is not null and ${t.discardedAt} is null)
         or (${t.status} = 'discarded' and ${t.importedAt} is null and ${t.undoneAt} is null and ${t.discardedAt} is not null)`,
@@ -127,6 +154,13 @@ export const importJobs = pgTable(
         and (${t.importedAt} is null) = (${t.summary} is null)`,
     ),
     check('import_jobs_undone_pair', sql`(${t.undoneAt} is null) = (${t.undoneByUserId} is null)`),
+    // Waiting means a request; staged or discarded never has one. `::text`: 'waiting' is added to
+    // the enum in the same migration.
+    check(
+      'import_jobs_waiting_request',
+      sql`(${t.status}::text <> 'waiting' or ${t.approvalRequestId} is not null)
+        and (${t.status}::text not in ('staged', 'discarded') or ${t.approvalRequestId} is null)`,
+    ),
   ],
 )
 

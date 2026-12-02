@@ -34,3 +34,10 @@ export function formatDate(date: Date): string {
 export function lagosIsoDate(date: Date): string {
   return isoDateFormat.format(date)
 }
+
+/** "3050000000.00" → "₦3,050,000,000"; kobo shown only when there are any. No floats. */
+export function formatNaira(amount: string): string {
+  const [whole = '', fraction = '00'] = amount.split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `₦${grouped}${fraction === '00' ? '' : `.${fraction}`}`
+}

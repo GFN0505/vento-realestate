@@ -1,4 +1,6 @@
 import {
+  APPROVAL_ACTIONS,
+  type ApprovalActionKey,
   type ApprovalAmount,
   type ApprovalRequestRow,
   type ApprovalRequestStep,
@@ -93,4 +95,21 @@ export function stepWords(
 /** The comment box's hint: who reads it. */
 export function commentPlaceholder(makerName: string): string {
   return `Visible to ${makerName} and kept in the audit log`
+}
+
+const NEEDS = ' needs approval by '
+
+/**
+ * The rule under a request, without the rule's name (the title already says what it is):
+ * "Needs approval by Owner or Admin.", "Over ₦5,000,000 needs approval by Finance, then MD."
+ * Policies are stored at request time, so one written under an older name still loses it.
+ */
+export function policyLine(actionKey: ApprovalActionKey, policy: string): string {
+  const at = policy.indexOf(NEEDS)
+  if (at < 0) return policy
+  const label = APPROVAL_ACTIONS[actionKey]?.label
+  const condition = label && policy.startsWith(label) ? policy.slice(label.length, at).trim() : ''
+  const rest = policy.slice(at + 1)
+  const line = condition ? `${condition} ${rest}` : rest
+  return `${line[0]?.toUpperCase() ?? ''}${line.slice(1)}`
 }

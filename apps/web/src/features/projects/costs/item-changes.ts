@@ -17,7 +17,7 @@ import { invalidateCosts } from './costs-queries'
 
 const UNDO_MS = 8000
 
-type Removed = Awaited<ReturnType<typeof client.projects.boq.removeItem>>['removed']
+type Removed = NonNullable<Awaited<ReturnType<typeof client.projects.boq.removeItem>>['removed']>
 
 /**
  * Adds the removed item back. A material archived meanwhile (`material_archived`) or an area
@@ -76,25 +76,26 @@ export async function restore(
   }
 }
 
-/** "Item removed · Undo". Returns whether it went. */
-export async function removeItem(
+type RemoveOutput = Awaited<ReturnType<typeof client.projects.boq.removeItem>>
+
+/**
+ * After **Remove item**: "Item removed · Undo", or, when the removal waits for approval
+ * (decision 0038), the engine's "Sent to Olumide Bankole for approval": nothing went yet, so
+ * there's nothing to undo.
+ */
+export function afterRemove(
   queryClient: QueryClient,
   projectId: string,
   item: BoqItemRow,
-): Promise<{ ok: true } | { ok: false; error: unknown }> {
-  if (!connection.isOnline()) return { ok: false, error: new Error(OFFLINE_SAVE_ERROR) }
-  try {
-    const { removed } = await client.projects.boq.removeItem({
-      id: item.id,
-      expectedVersion: item.version,
-    })
-    invalidateCosts(queryClient, projectId)
-    toast.success('Item removed', {
-      duration: UNDO_MS,
-      action: { label: 'Undo', onClick: () => void restore(queryClient, projectId, item, removed) },
-    })
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error }
+  { removed, waiting }: RemoveOutput,
+): void {
+  invalidateCosts(queryClient, projectId)
+  if (!removed) {
+    toast.success(waiting?.notice ?? 'Sent for approval')
+    return
   }
+  toast.success('Item removed', {
+    duration: UNDO_MS,
+    action: { label: 'Undo', onClick: () => void restore(queryClient, projectId, item, removed) },
+  })
 }

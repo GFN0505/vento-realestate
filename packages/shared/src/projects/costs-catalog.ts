@@ -88,6 +88,83 @@ export const BUDGET_PANEL_LIMIT = 6
 /** Statuses that can keep an original budget: construction has started (question 7). */
 export const BASELINE_STATUSES = ['in_construction', 'completed', 'handed_over'] as const
 
+/**
+ * How a version of the original budget came about (decision 0038): v1 is kept at Start
+ * construction or by a person; every later version supersedes the one before, by an owner.
+ */
+export const BASELINE_TRIGGERS = ['construction_started', 'kept_by_person', 'superseded'] as const
+export type BaselineTrigger = (typeof BASELINE_TRIGGERS)[number]
+
+/** A superseding baseline's reason, in characters. */
+export const SUPERSEDE_REASON_MIN = 10
+export const SUPERSEDE_REASON_MAX = 300
+
+/**
+ * A BoQ change that waits for approval on a baselined project (decision 0038): adding, editing
+ * (quantity, unit, rate or phase), or removing an item, an import, and an import's Undo.
+ */
+export const BOQ_CHANGE_KINDS = ['add', 'edit', 'remove', 'import', 'undo'] as const
+export type BoqChangeKind = (typeof BOQ_CHANGE_KINDS)[number]
+
+export function isBoqChangeKind(value: string): value is BoqChangeKind {
+  return (BOQ_CHANGE_KINDS as readonly string[]).includes(value)
+}
+
+/**
+ * Whether an edit moves money (decision 0038): a new quantity, rate, unit or phase. A new unit
+ * makes the same number mean another amount of work, so it counts. Wording (description,
+ * specification, ref, section), the area and the material link run at once.
+ */
+export function editMovesMoney(
+  before: { quantity: string; rate: string; phaseId: string; unit: string },
+  after: { quantity?: string; rate?: string; phaseId?: string; unit?: string },
+): boolean {
+  const differs = (a: string | undefined, b: string) => a !== undefined && !new Decimal(a).eq(b)
+  return (
+    differs(after.quantity, before.quantity) ||
+    differs(after.rate, before.rate) ||
+    (after.unit !== undefined && after.unit !== before.unit) ||
+    (after.phaseId !== undefined && after.phaseId !== before.phaseId)
+  )
+}
+
+/**
+ * What a `projects.boq.change` request is about (its subject's type, decision 0038). A new item
+ * has no id yet, so its request is about the change id made on the phone (`add`).
+ */
+export const BOQ_APPROVAL_SUBJECT = {
+  add: 'boq_change',
+  item: 'boq_item',
+  job: 'import_job',
+} as const
+
+/**
+ * The record `approvals.preview` is asked about for a BoQ change: the project for an add or an
+ * import, the item for an edit or removal, the import for its Undo. The server reads the
+ * project (and so its company) from the record, never from the caller.
+ */
+export type BoqPreviewSubject = {
+  type: 'project' | typeof BOQ_APPROVAL_SUBJECT.item | typeof BOQ_APPROVAL_SUBJECT.job
+  id: string
+}
+
+/** At most this many changes waiting per person per project (security M2). */
+export const MAX_WAITING_BOQ_CHANGES = 50
+
+/**
+ * The money a BoQ change moves (decision 0038): an edit within its phase moves |new − old|; a
+ * phase move moves the larger of the two amounts out of one phase and into another.
+ */
+export function movedByEdit(
+  before: { amount: string; phaseId: string },
+  after: { amount: string; phaseId: string },
+): string {
+  if (before.phaseId !== after.phaseId) {
+    return toMoneyString(Decimal.max(before.amount, after.amount))
+  }
+  return toMoneyString(new Decimal(after.amount).minus(before.amount).abs())
+}
+
 const ZERO = new Decimal(0)
 
 /**

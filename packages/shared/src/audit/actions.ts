@@ -164,6 +164,11 @@ export const AUDIT_ACTIONS = [
   'projects.boq.imported',
   /** `metadata.jobId`, `fileName`, `items` (removed), `editedSince`. */
   'projects.boq.import_undone',
+  /**
+   * An owner superseded the original budget (decision 0038): `metadata.version` (the new one),
+   * `fromTotal`, `toTotal`, `reason`; before and after `originalTotal`.
+   */
+  'projects.budget.superseded',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

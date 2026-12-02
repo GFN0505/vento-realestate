@@ -1,4 +1,4 @@
-import type { BoqItemRow, BoqSummary } from '@vento/shared'
+import type { BoqItemRow, BoqSummary, BudgetView } from '@vento/shared'
 
 /** Victoria Gardens Phase 2's BoQ as the seed writes it, for unit tests. */
 
@@ -54,6 +54,49 @@ export function boqSummary(overrides: Partial<BoqSummary> = {}): BoqSummary {
       },
     ],
     itemCount: 612,
+    pending: [],
+    pendingTotal: 0,
+    ...overrides,
+  }
+}
+
+const figures = (budget: string, original: string) => ({
+  budget,
+  originalBudget: original,
+  committed: '0.00',
+  actual: '0.00',
+  spent: '0.00',
+  remaining: budget,
+  usedPercent: '0.0',
+  overBy: null,
+})
+
+/** Victoria Gardens Phase 2's Budget vs actual: ₦3,100,000,000, kept at ₦3,050,000,000. */
+export function budgetView(overrides: Partial<BudgetView> = {}): BudgetView {
+  return {
+    phases: [
+      {
+        phaseId: costId(103),
+        phase: 'superstructure',
+        ...figures('930000000.00', '880000000.00'),
+      },
+    ],
+    totals: figures('3100000000.00', '3050000000.00'),
+    baselinedAt: '2026-10-01T09:00:00.000Z',
+    baselinedBy: { name: 'Olumide Bankole' },
+    canBaseline: false,
+    costsFrom: 'none',
+    baselines: [
+      {
+        version: 1,
+        trigger: 'construction_started',
+        total: '3050000000.00',
+        reason: null,
+        by: { name: 'Olumide Bankole' },
+        at: '2026-10-01T09:00:00.000Z',
+      },
+    ],
+    canSupersede: true,
     ...overrides,
   }
 }

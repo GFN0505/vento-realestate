@@ -1,21 +1,23 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import type { ProjectDetail } from '@vento/shared'
-import { LoaderCircleIcon } from 'lucide-react'
-import { useId, useState } from 'react'
-import { toast } from 'sonner'
+import { LoaderCircleIcon, ShieldIcon } from 'lucide-react'
+import { useId } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SendForApprovalSheet } from '@/features/approvals/send/send-for-approval-sheet'
 import { apiErrorMessage } from '@/lib/api-errors'
 import { useOnline } from '@/lib/connection'
-import { client, orpc } from '@/lib/orpc'
+import { CHANGE_COPY, importSummary } from '../budget-change-words'
+import { ChangeSummaryView } from '../change-summary'
 import { boqListQuery } from '../costs-queries'
 import { naira } from '../money-words'
-import { refreshAfterImport, undoImport } from './import-actions'
-import { importCountsQuery, importedPhasesKey } from './import-queries'
+import { importCountsQuery } from './import-queries'
 import { addedToLine, IMPORT_COPY, itemsText, undoFromToday } from './import-words'
 import { StepBar } from './step-footer'
 import { StepTitle } from './step-title'
+import { useCommitImport } from './use-commit-import'
 
 type Props = {
   project: ProjectDetail
@@ -29,19 +31,17 @@ type Props = {
 /**
  * Import (board ImportWizard, step 4): what will be added, in full, and the one button that
  * writes it, "Import 612 items". One transaction on the server; nothing else saves before it.
+ * On a project whose original budget is kept the button is **Send for approval** (decision 0038).
  */
 export function ImportStep({ project, jobId, onCommitting, onImported, onBack }: Props) {
   const id = useId()
-  const queryClient = useQueryClient()
   const online = useOnline()
   const counts = useQuery(importCountsQuery(jobId))
   const c = counts.data
   // What's on the BoQ already (unfiltered page 1, the tab's own cache): the import adds to it.
   const boq = useQuery(boqListQuery({ projectId: project.id, page: 1 })).data?.summary
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-  // Undo is Projects edit (question 12): someone who can only add items gets no toast button.
-  const canUndo = project.readOnly === null && project.can.edit
+  const commit = useCommitImport({ project, jobId, counts: c, onCommitting, onImported })
+  const gate = commit.gate
 
   if (!c) {
     return counts.isError ? (
@@ -53,45 +53,18 @@ export function ImportStep({ project, jobId, onCommitting, onImported, onBack }:
     )
   }
 
-  const off = pending || !online || c.needsFix > 0 || c.ready === 0
-
-  async function commit() {
-    setError(null)
-    setPending(true)
-    onCommitting(true)
-    try {
-      const { job } = await client.projects.boqImport.commit({ jobId })
-      // The staged job is gone: no Back into a live preview of it (C2).
-      // The summary lists the phases this import added to (UI review polish).
-      queryClient.setQueryData(importedPhasesKey(jobId), c?.perPhase.map((p) => p.phase) ?? [])
-      queryClient.removeQueries({ queryKey: importCountsQuery(jobId).queryKey })
-      queryClient.removeQueries({
-        queryKey: orpc.projects.boqImport.rows.key({ input: { jobId } }),
-      })
-      refreshAfterImport(queryClient, project.id)
-      const count = job.itemCount
-      toast.success(`BoQ imported · ${itemsText(count)}`, {
-        duration: 8000,
-        ...(canUndo && {
-          action: {
-            label: 'Undo',
-            onClick: () => void undoImport(queryClient, project.id, jobId, count),
-          },
-        }),
-      })
-      onImported()
-    } catch (caught) {
-      onCommitting(false)
-      setError(caught)
-    } finally {
-      setPending(false)
-    }
-  }
+  const asks = gate?.ask === true
+  const blocked = gate?.ask ? gate.blocked : null
+  const off =
+    commit.pending || !online || c.needsFix > 0 || c.ready === 0 || gate === null || !!blocked
 
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+    // Phones: room under the last line for the sticky step bar.
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4 max-md:pb-24">
       <StepTitle id={`${id}-title`}>
-        Ready to import {itemsText(c.ready)} into {project.name}
+        {asks
+          ? IMPORT_COPY.sendTitle(itemsText(c.ready))
+          : `Ready to import ${itemsText(c.ready)} into ${project.name}`}
       </StepTitle>
       <dl className="grid gap-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-3">
         <div>
@@ -111,27 +84,70 @@ export function ImportStep({ project, jobId, onCommitting, onImported, onBack }:
         <p className="text-sm">{addedToLine(c.ready, boq.itemCount, boq.total)}</p>
       )}
       <p className="text-muted-foreground text-sm">
-        Phase budgets and progress weights will update. You can undo this whole import until{' '}
-        {undoFromToday()}.
+        {asks ? (
+          // Nothing happens yet: no Undo window to promise.
+          IMPORT_COPY.addedOnceApproved
+        ) : (
+          <>
+            Phase budgets and progress weights will update. You can undo this whole import until{' '}
+            {undoFromToday()}.
+          </>
+        )}
       </p>
-      <SaveErrorAlert error={error} />
+      {gate?.ask && (
+        <p className="flex items-start gap-2 text-sm">
+          <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <span>
+            {CHANGE_COPY.importNote}
+            {gate.chain && <span className="text-muted-foreground"> {gate.chain}</span>}
+          </span>
+        </p>
+      )}
+      {blocked && (
+        <Alert variant="destructive">
+          <AlertDescription>{blocked}</AlertDescription>
+        </Alert>
+      )}
+      {!commit.asking && <SaveErrorAlert error={commit.error} />}
       <StepBar>
-        <Button variant="outline" onClick={onBack} disabled={pending} className="max-md:h-11">
+        <Button
+          variant="outline"
+          onClick={onBack}
+          disabled={commit.pending}
+          className="max-md:h-11"
+        >
           Back
         </Button>
         <span id={`${id}-why`} role="status" className="flex-1 text-muted-foreground text-sm">
           {online ? '' : IMPORT_COPY.offline}
         </span>
         <Button
-          onClick={() => void commit()}
+          onClick={commit.start}
           disabled={off}
           aria-describedby={off && !online ? `${id}-why` : undefined}
           className="max-md:h-11"
         >
-          {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-          Import {itemsText(c.ready)}
+          {(commit.pending || gate === null) && (
+            <LoaderCircleIcon aria-hidden className="animate-spin" />
+          )}
+          {asks ? CHANGE_COPY.sendForApproval : `Import ${itemsText(c.ready)}`}
         </Button>
       </StepBar>
+      <SendForApprovalSheet
+        open={commit.asking}
+        onOpenChange={(open) => !open && commit.closeAsking()}
+        summary={
+          <ChangeSummaryView
+            note={CHANGE_COPY.importNote}
+            summary={importSummary(itemsText(c.ready), c.total, project.name)}
+          />
+        }
+        chain={gate?.ask ? gate.chain : null}
+        blocked={blocked}
+        pending={commit.pending}
+        error={commit.error}
+        onSend={commit.send}
+      />
     </section>
   )
 }

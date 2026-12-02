@@ -5,6 +5,7 @@ import {
   addBoqItemInput,
   addRateInput,
   baselineBudgetInput,
+  boqAddOutput,
   boqItemRow,
   boqListOutput,
   boqRemoveOutput,
@@ -21,6 +22,7 @@ import {
   materialRow,
   rateRow,
   removeBoqItemInput,
+  supersedeBudgetInput,
   updateBoqItemInput,
   updateMaterialInput,
   withdrawRateInput,
@@ -73,11 +75,26 @@ export const projectBoqContract = {
    * projects.create. NOT_FOUND for a phase, area or material outside the project; CONFLICT
    * `project_archived`, `entity_archived`, `unit_mismatch`, `material_archived`,
    * `too_many_items`; BAD_REQUEST `amount_too_large`.
+   *
+   * Decision 0038: on a project whose original budget is kept, adds, removals and edits of
+   * quantity, unit, rate or phase go through `projects.boq.change`. When a rule applies, nothing
+   * changes yet and `waiting` says who decides (BAD_REQUEST `reason_required` without a reason;
+   * CONFLICT `approval_pending` for a retried `changeId` still waiting, `no_approver`,
+   * `too_many_waiting` at 50 of the caller's changes waiting on the project). A retried
+   * `changeId` that already ran answers with its item. Wording-only edits and projects without
+   * one run at once (`waiting: null`). TOO_MANY_REQUESTS past 30 BoQ changes a minute.
    */
-  addItem: costs.input(addBoqItemInput).output(boqWriteOutput),
-  /** projects.edit. As addItem, plus CONFLICT `stale` (changedByName). */
+  addItem: costs.input(addBoqItemInput).output(boqAddOutput),
+  /**
+   * projects.edit. As addItem, plus CONFLICT `stale` (changedByName) and
+   * `waiting_for_approval` (a change to this item already waits; any edit is refused; its
+   * `requestId` only for the request's maker).
+   */
   updateItem: costs.input(updateBoqItemInput).output(boqWriteOutput),
-  /** projects.edit. `removed` is what Undo sends back to addItem. CONFLICT `stale`. */
+  /**
+   * projects.edit. `removed` is what Undo sends back to addItem (null while it waits). CONFLICT
+   * `stale`, `waiting_for_approval`.
+   */
   removeItem: costs.input(removeBoqItemInput).output(boqRemoveOutput),
 }
 
@@ -89,4 +106,12 @@ export const projectBudgetContract = {
    * `empty_boq`, `stale` (the total moved since the page loaded), `project_archived`.
    */
   baseline: costs.input(baselineBudgetInput).output(budgetView),
+  /**
+   * projects.edit and an owner (decision 0038). The BoQ as it is now becomes a new version of
+   * the original budget, with the reason; the old one stays in `baselines`, and every other
+   * active owner is emailed. CONFLICT `not_baselined`, `stale` (the total or any phase's budget
+   * moved since the dialog opened: send `expectedPhases` as shown), `nothing_to_supersede`
+   * (every phase equals its original), `empty_boq`, `project_archived`; FORBIDDEN `owner_only`.
+   */
+  supersede: costs.input(supersedeBudgetInput).output(budgetView),
 }

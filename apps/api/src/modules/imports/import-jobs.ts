@@ -51,10 +51,17 @@ export async function loadJob(
 
 /**
  * The caller's own job, still staged. Someone else's is NOT_FOUND (a staged import is its
- * creator's alone); the caller's own that moved on is CONFLICT `job_not_staged`.
+ * creator's alone); the caller's own waiting for approval is CONFLICT `job_waiting` (its rows
+ * are frozen until the request ends, decision 0038); one that moved on is `job_not_staged`.
  */
 export function assertOwnStaged(job: ImportJob, ctx: Pick<ServiceContext, 'user'>): void {
   if (job.createdByUserId !== ctx.user.id) throw notFound()
+  if (job.status === 'waiting') {
+    throw conflict(
+      'job_waiting',
+      'This import is waiting for approval. Cancel the request to change it, or wait for the decision.',
+    )
+  }
   if (job.status !== 'staged') {
     throw conflict(
       'job_not_staged',
@@ -142,8 +149,12 @@ export async function discardUnused(
 }
 
 /**
- * CONFLICT `too_many_imports` when the person already has 3 imports waiting in this
- * organization, or the organization 20 (security H1). The caller has discarded what it replaces.
+ * CONFLICT `too_many_imports` when the person already has 3 imports staged or waiting for
+ * approval in this organization, or the organization 20 staged (security H1). A person's
+ * imports waiting for approval hold their rows too, so they count toward their own 3, and they
+ * can free one by cancelling its request. They don't count toward the organization's 20 (security
+ * L3): a request can wait up to 7 days, and a few slow approvals mustn't stop everyone else
+ * importing. The caller has discarded what it replaces.
  */
 export async function assertRoomForImport(
   tx: DbOrTx,
@@ -152,17 +163,22 @@ export async function assertRoomForImport(
   const [row] = await tx
     .select({
       mine: sql<number>`(count(*) filter (where ${importJobs.createdByUserId} = ${ctx.user.id}))::int`,
-      all: sql<number>`count(*)::int`,
+      staged: sql<number>`(count(*) filter (where ${importJobs.status} = 'staged'))::int`,
     })
     .from(importJobs)
-    .where(and(eq(importJobs.organizationId, ctx.organizationId), eq(importJobs.status, 'staged')))
+    .where(
+      and(
+        eq(importJobs.organizationId, ctx.organizationId),
+        inArray(importJobs.status, ['staged', 'waiting']),
+      ),
+    )
   if ((row?.mine ?? 0) >= MAX_STAGED_PER_PERSON) {
     throw conflict(
       'too_many_imports',
       `You have ${MAX_STAGED_PER_PERSON} imports waiting. Import or cancel one first.`,
     )
   }
-  if ((row?.all ?? 0) >= MAX_STAGED_PER_ORGANIZATION) {
+  if ((row?.staged ?? 0) >= MAX_STAGED_PER_ORGANIZATION) {
     throw conflict(
       'too_many_imports',
       `${MAX_STAGED_PER_ORGANIZATION} imports are waiting in this organization. Ask colleagues to import or cancel theirs, or try again tomorrow.`,
@@ -191,8 +207,9 @@ export async function assertStagedSize(tx: DbOrTx, job: Pick<ImportJob, 'id' | '
 /**
  * The daily `imports sweep`, in batches of 500 a transaction (as `approvals expire`): discards
  * staged jobs unused for 24 hours in every organization, then deletes jobs discarded over 7 days
- * ago (their rows go with them). Imported and undone jobs are kept. Concurrent sweeps skip each
- * other's rows.
+ * ago (their rows go with them). Imported and undone jobs are kept, and so are jobs waiting for
+ * approval (decision 0038): they're never staged, so never discarded, until their request ends
+ * and gives them 24 fresh hours. Concurrent sweeps skip each other's rows.
  */
 export async function sweepImports(
   db: DbOrTx,

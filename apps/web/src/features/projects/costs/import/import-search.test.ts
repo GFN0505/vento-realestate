@@ -17,4 +17,13 @@ describe('the Import BoQ address', () => {
     expect(validateImportSearch({ step: 'upload', job: 'x', errors: 'yes' })).toEqual({})
     expect(validateImportSearch({ step: 'done' })).toEqual({})
   })
+
+  it('keeps the request an approver reads a waiting import from', () => {
+    expect(validateImportSearch({ review: JOB, job: JOB, page: '2' })).toEqual({
+      review: JOB,
+      job: JOB,
+      page: 2,
+    })
+    expect(validateImportSearch({ review: 'not-an-id' })).toEqual({})
+  })
 })

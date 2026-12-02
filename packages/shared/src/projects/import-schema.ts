@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { approvalReason } from '../approvals/outcome'
 import { id, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters } from '../common/text'
 import {
@@ -94,6 +95,12 @@ export const addBoqImportRowsInput = z.strictObject({
 })
 
 export const boqImportJobInput = z.strictObject({ jobId: id })
+
+/**
+ * Import and Undo: on a project whose original budget is kept they wait for approval (decision
+ * 0038), and `reason` is the approver's **Why?**, asked only when a rule applies.
+ */
+export const boqImportChangeInput = z.strictObject({ jobId: id, reason: approvalReason.optional() })
 
 export const boqImportRowsInput = paginationInput.extend({
   jobId: id,
@@ -193,11 +200,44 @@ export const boqImportJob = z.object({
   itemCount: z.number().int().min(0),
   /** What it imported, from its summary; null while staged. */
   total: displayMoney.nullable(),
+  /**
+   * What Undo would remove now: the sum of its items as they are (edits included), which is the
+   * amount an Undo's approval is asked for (review 5). null unless it's imported.
+   */
+  undoTotal: displayMoney.nullable(),
   undoUntil: z.iso.datetime().nullable(),
   /** Imported, within 7 days, and the viewer may edit the BoQ. */
   canUndo: z.boolean(),
   /** Its items changed by hand since (Undo removes them too, question 12). */
   editedSince: z.number().int().min(0),
+  /**
+   * The approval request it waits for (status `waiting`, decision 0038), or the one that
+   * approved it; null otherwise. A rejected, expired or cancelled request returns it to `staged`.
+   */
+  approvalRequestId: id.nullable(),
+  /**
+   * What it asks (or last asked) approval to add, from the request: set while it's `waiting`, and
+   * while it's `staged` with `lastRequest`; null otherwise. `itemCount` and `total` stay what's
+   * on the BoQ and what was imported, so they read 0 and null until it's imported.
+   */
+  requestedItems: z.number().int().min(0).nullable(),
+  requestedTotal: displayMoney.nullable(),
+  /**
+   * Why a staged import is staged again: the approval request it last waited on, which ended
+   * without running. Only while it's staged, and only to its maker; null otherwise.
+   */
+  lastRequest: z
+    .object({
+      requestId: id,
+      status: z.enum(['rejected', 'expired', 'cancelled']),
+      /** Who rejected or cancelled it; null when it ran out (or its maker left). */
+      by: z.object({ name: z.string() }).nullable(),
+      /** The rejecting approver's comment, if any. */
+      comment: z.string().nullable(),
+      /** When it ended. */
+      at: z.iso.datetime(),
+    })
+    .nullable(),
 })
 export type BoqImportJob = z.infer<typeof boqImportJob>
 
@@ -206,6 +246,8 @@ export const boqImportJobs = paginated(boqImportJob)
 /** One of the caller's own waiting imports, on any project in their scope (the way out of too_many_imports). */
 export const boqWaitingImport = z.object({
   id,
+  /** `waiting`: sent for approval; cancel the request from Approvals to free its place. */
+  status: z.enum(['staged', 'waiting']),
   fileName: z.string(),
   createdAt: z.iso.datetime(),
   projectId: id,

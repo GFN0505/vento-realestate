@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   addBoqItemInput,
   addRateInput,
+  boqAddOutput,
+  boqPendingChange,
+  boqWaiting,
+  budgetBaseline,
   createMaterialInput,
+  removeBoqItemInput,
+  supersedeBudgetInput,
   updateBoqItemInput,
   withdrawRateInput,
 } from './costs-schema'
@@ -80,5 +86,72 @@ describe('material and rate inputs', () => {
     expect(messageOf(withdrawRateInput.safeParse({ id: ID, reason: 'no' }))).toEqual([
       'Say why, e.g. typed 98,000 for 9,800',
     ])
+  })
+})
+
+describe('budget controls (decision 0038)', () => {
+  it('takes a phone-made change id and the approver’s why on BoQ changes', () => {
+    expect(
+      addBoqItemInput.parse({ ...item, changeId: ID, reason: '  QS added columns  ' }),
+    ).toMatchObject({ changeId: ID, reason: 'QS added columns' })
+    expect(removeBoqItemInput.parse({ id: ID, expectedVersion: 1 }).reason).toBeUndefined()
+    expect(
+      messageOf(updateBoqItemInput.safeParse({ id: ID, expectedVersion: 1, reason: '   ' })),
+    ).toEqual(['Tell the approver why.'])
+  })
+
+  it('asks a superseding owner why, in 10 to 300 characters', () => {
+    const input = {
+      projectId: ID,
+      expectedTotal: '3100000000',
+      expectedPhases: [{ phaseId: ID, budget: '3100000000' }],
+      reason: 'Bank signed',
+    }
+    expect(supersedeBudgetInput.parse(input)).toMatchObject({
+      expectedTotal: '3100000000.00',
+      expectedPhases: [{ phaseId: ID, budget: '3100000000.00' }],
+      reason: 'Bank signed',
+    })
+    const { expectedPhases: _, ...withoutPhases } = input
+    expect(supersedeBudgetInput.safeParse(withoutPhases).success).toBe(false)
+    expect(messageOf(supersedeBudgetInput.safeParse({ ...input, reason: 'Too short' }))).toEqual([
+      "Say why in at least 10 characters, e.g. the QS's revised BoQ was signed",
+    ])
+    expect(
+      messageOf(supersedeBudgetInput.safeParse({ ...input, reason: 'x'.repeat(301) })),
+    ).toEqual(['Use 300 characters or fewer'])
+    expect(supersedeBudgetInput.safeParse({ ...input, extra: true }).success).toBe(false)
+  })
+
+  it('reads a waiting change, the pending strip and the baseline history', () => {
+    const waiting = { requestId: ID, waitingOn: 'Olumide Bankole', notice: 'Sent' }
+    expect(boqAddOutput.shape.item.safeParse(null).success).toBe(true)
+    expect(boqWaiting.parse(waiting)).toEqual(waiting)
+    expect(
+      boqPendingChange.parse({
+        requestId: ID,
+        kind: 'add',
+        description: 'Additional columns, Block C',
+        phaseId: ID,
+        itemId: null,
+        jobId: null,
+        amount: '50000000.00',
+        delta: '50000000.00',
+        line: null,
+        waitingOn: 'Olumide Bankole',
+        mine: true,
+      }).kind,
+    ).toBe('add')
+    expect(
+      budgetBaseline.parse({
+        version: 2,
+        trigger: 'superseded',
+        total: '3100000000.00',
+        reason: 'The bank signed the revised BoQ',
+        by: { name: 'Olumide Bankole' },
+        at: '2026-12-02T09:00:00.000Z',
+      }).version,
+    ).toBe(2)
+    expect(budgetBaseline.shape.trigger.safeParse('edited').success).toBe(false)
   })
 })

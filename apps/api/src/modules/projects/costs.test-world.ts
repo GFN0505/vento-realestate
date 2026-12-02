@@ -1,4 +1,9 @@
-import { type AddBoqItemInput, addBoqItemInput, lagosTodayIso } from '@vento/shared'
+import {
+  type AddBoqItemInput,
+  addBoqItemInput,
+  type BoqItemRow,
+  lagosTodayIso,
+} from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { importJobRows, importJobs } from '@/db/schema'
@@ -11,6 +16,7 @@ import {
   createOrganization,
   createProject,
   createRate,
+  keepOriginalBudgetOf,
   type TestOrg,
   type TestUser,
 } from '@/test/factories'
@@ -89,13 +95,18 @@ export function itemInput(
   }
 }
 
-/** Adds an item through the service as `user`. */
-export async function addItemAs(
-  w: CostsWorld,
-  user: TestUser,
-  input: AddBoqItemInput,
-): Promise<Awaited<ReturnType<typeof addBoqItem>>> {
-  return addBoqItem(await w.ctxOf(user), addBoqItemInput.parse(input))
+/** An add that ran (no original budget kept, or no rule): its item is there. */
+export async function ran<T extends { item: BoqItemRow | null }>(
+  added: Promise<T>,
+): Promise<T & { item: BoqItemRow }> {
+  const result = await added
+  if (!result.item) throw new Error('The add is waiting for approval')
+  return { ...result, item: result.item }
+}
+
+/** Adds an item through the service as `user` (on a project where it runs at once). */
+export async function addItemAs(w: CostsWorld, user: TestUser, input: AddBoqItemInput) {
+  return ran(addBoqItem(await w.ctxOf(user), addBoqItemInput.parse(input)))
 }
 
 /**
@@ -203,6 +214,28 @@ export function costsCalls(ids: {
       'budget.baseline',
       (c) => c.projects.budget.baseline({ projectId: ids.project, expectedTotal: '1.00' }),
     ],
+    [
+      'budget.supersede',
+      (c) =>
+        c.projects.budget.supersede({
+          projectId: ids.project,
+          expectedTotal: '860000.00',
+          expectedPhases: [],
+          reason: 'The bank signed the revised BoQ',
+        }),
+    ],
+    // Budget controls (decision 0038): the preview reads the record's project, so theirs is
+    // NOT_FOUND whichever way it's named.
+    ...(
+      [
+        ['project', ids.project],
+        ['boq_item', ids.item],
+        ...(ids.job ? [['import_job', ids.job]] : []),
+      ] as const
+    ).map(([type, id]): [string, (c: ProjectsClient) => Promise<unknown>] => [
+      `approvals.preview (${type})`,
+      (c) => c.approvals.preview({ actionKey: 'projects.boq.change', subject: { type, id } }),
+    ]),
   ]
 }
 
@@ -217,6 +250,8 @@ export async function costsFixture(
   const material = await createMaterial(tx, org, { name: `Cement for ${name}` })
   const rate = await createRate(tx, org, material)
   const item = await createBoqItem(tx, org, project, { materialId: material.id })
+  // Kept as the original budget (decision 0038), so its BoQ changes would wait for approval.
+  await keepOriginalBudgetOf(tx, org, project)
   // An imported job with one staged-then-kept row: every import call has a real target.
   const [job] = await tx
     .insert(importJobs)

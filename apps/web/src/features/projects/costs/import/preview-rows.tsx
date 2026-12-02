@@ -8,7 +8,12 @@ import { PreviewCell } from './preview-cell'
 import { hasFixes } from './row-actions'
 import type { ImportFixes } from './use-fixes'
 
-type Props = { rows: readonly BoqImportRow[]; project: ProjectDetail; fixes: ImportFixes }
+type Props = {
+  rows: readonly BoqImportRow[]
+  project: ProjectDetail
+  /** Without fixes the rows only read: an approver's look at a waiting import (decision 0038). */
+  fixes?: ImportFixes
+}
 
 /** "Ready", "Needs fixing", "Heading", "Subtotal skipped", "Skipped": in words and colour. */
 function badge(row: BoqImportRow) {
@@ -60,7 +65,7 @@ export function PreviewTable({ rows, project, fixes }: Props) {
         <tbody>
           {rows.map((row) => {
             const b = badge(row)
-            const showFixes = hasFixes(row, fixes.kept.has(row.rowNumber))
+            const showFixes = fixes !== undefined && hasFixes(row, fixes.kept.has(row.rowNumber))
             return (
               <Fragment key={row.rowNumber}>
                 <tr
@@ -103,7 +108,7 @@ export function PreviewTable({ rows, project, fixes }: Props) {
                     <StatusBadge tone={b.tone}>{b.label}</StatusBadge>
                   </td>
                 </tr>
-                {showFixes && (
+                {showFixes && fixes && (
                   <tr data-import-fixes={row.rowNumber}>
                     <td />
                     <td colSpan={7} className="px-3 pb-3 last:pr-4">
@@ -156,7 +161,7 @@ export function PreviewCards({ rows, project, fixes }: Props) {
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            <RowFixes row={row} project={project} fixes={fixes} />
+            {fixes && <RowFixes row={row} project={project} fixes={fixes} />}
           </li>
         )
       })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageText, amountText, requestState, stepWords } from './approval-words'
+import { ageText, amountText, policyLine, requestState, stepWords } from './approval-words'
 
 const now = new Date('2026-11-27T12:00:00.000Z')
 const ago = (ms: number) => new Date(now.getTime() - ms).toISOString()
@@ -58,5 +58,28 @@ describe('approval words', () => {
     )
     expect(words.title).toBe('Finance review — Aisha Bello')
     expect(words.spoken).toBe('Finance review, approved by Aisha Bello, 40 minutes ago')
+  })
+})
+
+describe('policyLine', () => {
+  it('drops the rule’s name and keeps who approves, and when', () => {
+    expect(
+      policyLine(
+        'projects.boq.change',
+        'Change the BoQ after the original budget is kept needs approval by Owner or Admin.',
+      ),
+    ).toBe('Needs approval by Owner or Admin.')
+    expect(
+      policyLine(
+        'access.role.update',
+        "Change a role's permissions over ₦5,000,000 needs approval by Finance, then MD.",
+      ),
+    ).toBe('Over ₦5,000,000 needs approval by Finance, then MD.')
+    expect(
+      policyLine(
+        'projects.boq.change',
+        'Change a baselined budget needs approval by Owner or Admin.',
+      ),
+    ).toBe('Needs approval by Owner or Admin.')
   })
 })

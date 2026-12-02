@@ -5,7 +5,7 @@ import { withRollback } from '@/test/db'
 import { createBoqItem, setOverride } from '@/test/factories'
 import { commitBoqImport, startBoqImport, undoBoqImport } from './boq-import.service'
 import { MAPPING, SAMPLE, SHA, stage } from './boq-import.test-world'
-import { checkBudgetsNow, costsWorld, itemInput } from './costs.test-world'
+import { checkBudgetsNow, costsWorld, itemInput, ran } from './costs.test-world'
 
 const DAY = 86_400_000
 
@@ -176,7 +176,9 @@ describe('importing', () => {
   it('refuses while rows need fixing, then imports in one go with one audit event', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const hand = await w.client.projects.boq.addItem(itemInput(w.vg, { description: 'By hand' }))
+      const hand = await ran(
+        w.client.projects.boq.addItem(itemInput(w.vg, { description: 'By hand' })),
+      )
       const jobId = await stage(w.client, w.vg.id)
       await expect(w.client.projects.boqImport.commit({ jobId })).rejects.toMatchObject({
         data: { reason: 'rows_need_fixing' },
@@ -295,7 +297,7 @@ describe('importing', () => {
       await expect(w.client.projects.boqImport.list({ projectId: w.vg.id })).rejects.toMatchObject({
         code: 'NOT_FOUND',
       })
-      expect((await w.client.projects.boq.addItem(itemInput(w.vg))).summary.itemCount).toBe(1)
+      expect((await ran(w.client.projects.boq.addItem(itemInput(w.vg)))).summary.itemCount).toBe(1)
     }))
 })
 

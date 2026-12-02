@@ -7,6 +7,7 @@ import { apiErrorMessage, OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-er
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client, orpc } from '@/lib/orpc'
+import { BOQ_CHANGE } from './boq-import-rows'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -21,12 +22,25 @@ export function refreshApprovals(queryClient: QueryClient) {
 
 /**
  * Records that show "Waiting for approval" (the role page, Team, a parcel's encumbrances): an
- * approval can change them, a cancel or reject clears their status.
+ * approval can change them, a cancel or reject clears their status. A BoQ change (decision 0038)
+ * also moves the project's BoQ, budget, import history, its figures and the rates page; only that
+ * action refreshes them, not every project read (review 12).
  */
-export function refreshRecords(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: orpc.roles.key() })
-  void queryClient.invalidateQueries({ queryKey: orpc.team.key() })
-  void queryClient.invalidateQueries({ queryKey: orpc.land.key() })
+export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
+  const keys = [orpc.roles.key(), orpc.team.key(), orpc.land.key()]
+  if (actionKey === BOQ_CHANGE) {
+    keys.push(
+      orpc.projects.boq.key(),
+      orpc.projects.budget.key(),
+      orpc.projects.boqImport.key(),
+      orpc.projects.materials.key(),
+      orpc.projects.get.key(),
+      orpc.projects.activity.key(),
+      orpc.projects.list.key(),
+      orpc.projects.home.key(),
+    )
+  }
+  for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
 /** Takes a decided request out of every cached Waiting for me page, so the list moves at once. */
@@ -51,7 +65,10 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
  * expired request says what happened ("Aisha Bello approved this a moment ago.") and moves on
  * too. Offline nothing is sent or queued; the buttons say why they're off.
  */
-export function useDecide(onDone: () => void, words: { title: string; makerName: string }) {
+export function useDecide(
+  onDone: () => void,
+  words: { title: string; makerName: string; actionKey: string },
+) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: DecideInput) => {
@@ -65,7 +82,7 @@ export function useDecide(onDone: () => void, words: { title: string; makerName:
       dropFromWaiting(queryClient, input.requestId)
       refreshApprovals(queryClient)
       // Every decision moves the record on: it ran, it ended, or it now waits for the next step.
-      refreshRecords(queryClient)
+      refreshRecords(queryClient, words.actionKey)
       onDone()
     },
     onError: (error, input) => {
@@ -75,7 +92,7 @@ export function useDecide(onDone: () => void, words: { title: string; makerName:
         dropFromWaiting(queryClient, input.requestId)
         refreshApprovals(queryClient)
         // Whoever decided first (or the expiry) changed the record too.
-        refreshRecords(queryClient)
+        refreshRecords(queryClient, words.actionKey)
         onDone()
         return
       }

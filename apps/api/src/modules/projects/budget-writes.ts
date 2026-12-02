@@ -1,10 +1,21 @@
-import { Decimal, MONEY_LIMIT, projectPercent, sumMoney, toMoneyString } from '@vento/shared'
+import {
+  type BaselinePhases,
+  type BaselineTrigger,
+  Decimal,
+  inPhaseOrder,
+  MONEY_LIMIT,
+  projectPercent,
+  sumMoney,
+  toMoneyString,
+} from '@vento/shared'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { boqItems, projectPhases, projects } from '@/db/schema'
+import { boqItems, budgetBaselines, projectPhases, projects } from '@/db/schema'
+import type { EmailMessage } from '@/email/mailer'
 import { badRequest } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { supersededAlerts } from './budget-emails'
 import { type ProjectRecord, projectTarget } from './project-access'
 import { projectBudgetSql } from './project-progress-sql'
 
@@ -92,17 +103,23 @@ export async function budgetState(
   return { total: toMoneyString(row?.total ?? 0), baselinedAt: row?.baselinedAt ?? null }
 }
 
-export type BaselineTrigger = 'construction_started' | 'kept_by_person'
+/** The phases' budgets as a version keeps them, in catalog order. */
+function keptPhases(
+  rows: readonly { id: string; phase: BaselinePhases[number]['phase']; budget: string }[],
+): BaselinePhases {
+  return inPhaseOrder(rows).map((r) => ({ phaseId: r.id, phase: r.phase, budget: r.budget }))
+}
 
 /**
- * Keeps every phase's budget as its original, once (decision 0034). The caller holds the
- * project's lock and has checked it isn't kept yet and the total is above 0.
+ * Keeps every phase's budget as its original, once (decision 0034), and writes it as version 1
+ * of the original budget (decision 0038). The caller holds the project's lock and has checked it
+ * isn't kept yet and the total is above 0.
  */
 export async function baselineBudget(
   tx: DbOrTx,
   ctx: ServiceContext,
   project: Pick<ProjectRecord, 'id' | 'name' | 'entityId'>,
-  trigger: BaselineTrigger,
+  trigger: Exclude<BaselineTrigger, 'superseded'>,
 ): Promise<string> {
   const kept = await tx
     .update(projectPhases)
@@ -114,10 +131,28 @@ export async function baselineBudget(
         isNull(projectPhases.originalBudget),
       ),
     )
-    .returning({ budget: projectPhases.budget })
+    .returning({ id: projectPhases.id, phase: projectPhases.phase, budget: projectPhases.budget })
+  const originalTotal = sumMoney(kept.map((k) => k.budget))
+  const [version] = await tx
+    .insert(budgetBaselines)
+    .values({
+      organizationId: ctx.organizationId,
+      projectId: project.id,
+      version: 1,
+      trigger,
+      total: originalTotal,
+      phases: keptPhases(kept),
+      keptByUserId: ctx.user.id,
+    })
+    .returning({ id: budgetBaselines.id })
+  if (!version) throw new Error('Budget baseline insert returned nothing')
   await tx
     .update(projects)
-    .set({ budgetBaselinedAt: new Date(), budgetBaselinedByUserId: ctx.user.id })
+    .set({
+      budgetBaselinedAt: new Date(),
+      budgetBaselinedByUserId: ctx.user.id,
+      budgetBaselineId: version.id,
+    })
     .where(
       and(
         eq(projects.organizationId, ctx.organizationId),
@@ -125,15 +160,100 @@ export async function baselineBudget(
         isNull(projects.budgetBaselinedAt),
       ),
     )
-  const originalTotal = sumMoney(kept.map((k) => k.budget))
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'projects.budget.baselined',
     actor: actorOf(ctx),
     target: projectTarget(project),
-    metadata: { entityId: project.entityId, trigger, originalTotal },
+    metadata: { entityId: project.entityId, trigger, originalTotal, version: 1 },
   })
   return originalTotal
+}
+
+/**
+ * Supersede original budget (decision 0038): the BoQ as it is now becomes the next version, with
+ * the owner's reason; every phase's original is rewritten to its budget in this same transaction
+ * (the 0039 guard allows it only here), and the project points at the new version. The old one
+ * stays in the history. The caller holds the project's lock and has checked it's kept already.
+ */
+export async function supersedeBaseline(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  project: Pick<ProjectRecord, 'id' | 'name' | 'entityId'>,
+  reason: string,
+): Promise<{ version: number; fromTotal: string; toTotal: string; emails: EmailMessage[] }> {
+  const phases = await tx
+    .select({
+      id: projectPhases.id,
+      phase: projectPhases.phase,
+      budget: projectPhases.budget,
+      originalBudget: projectPhases.originalBudget,
+    })
+    .from(projectPhases)
+    .where(
+      and(
+        eq(projectPhases.organizationId, ctx.organizationId),
+        eq(projectPhases.projectId, project.id),
+      ),
+    )
+  const fromTotal = sumMoney(phases.map((p) => p.originalBudget ?? '0.00'))
+  const toTotal = sumMoney(phases.map((p) => p.budget))
+  const [last] = await tx
+    .select({ version: sql<number>`coalesce(max(${budgetBaselines.version}), 0)::int` })
+    .from(budgetBaselines)
+    .where(
+      and(
+        eq(budgetBaselines.organizationId, ctx.organizationId),
+        eq(budgetBaselines.projectId, project.id),
+      ),
+    )
+  const version = (last?.version ?? 0) + 1
+  const [row] = await tx
+    .insert(budgetBaselines)
+    .values({
+      organizationId: ctx.organizationId,
+      projectId: project.id,
+      version,
+      trigger: 'superseded',
+      total: toTotal,
+      phases: keptPhases(phases),
+      reason,
+      keptByUserId: ctx.user.id,
+    })
+    .returning({ id: budgetBaselines.id })
+  if (!row) throw new Error('Budget baseline insert returned nothing')
+  await tx
+    .update(projectPhases)
+    .set({ originalBudget: sql`${projectPhases.budget}` })
+    .where(
+      and(
+        eq(projectPhases.organizationId, ctx.organizationId),
+        eq(projectPhases.projectId, project.id),
+      ),
+    )
+  await tx
+    .update(projects)
+    .set({ budgetBaselineId: row.id })
+    .where(and(eq(projects.organizationId, ctx.organizationId), eq(projects.id, project.id)))
+  // Nobody approves it (question 4), so every other owner hears of it (security L8).
+  const emails = await supersededAlerts(tx, ctx, project, { version, fromTotal, toTotal, reason })
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'projects.budget.superseded',
+    actor: actorOf(ctx),
+    target: projectTarget(project),
+    before: { originalTotal: fromTotal },
+    after: { originalTotal: toTotal },
+    metadata: {
+      entityId: project.entityId,
+      version,
+      fromTotal,
+      toTotal,
+      reason,
+      ownersAlerted: emails.length,
+    },
+  })
+  return { version, fromTotal, toTotal, emails }
 }
 
 /** After a status change: entering construction with a BoQ keeps the original budget (question 7). */

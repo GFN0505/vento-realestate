@@ -90,6 +90,12 @@ describe('audit action labels', () => {
 })
 
 describe('auditFieldChanges', () => {
+  it('reads a superseded original budget as naira, not stored decimals', () => {
+    expect(
+      auditFieldChanges({ originalTotal: '3050000000.00' }, { originalTotal: '3112900000.00' }),
+    ).toEqual([{ label: 'Original budget', before: '₦3,050,000,000', after: '₦3,112,900,000' }])
+  })
+
   it('labels known fields and words their values', () => {
     expect(
       auditFieldChanges(

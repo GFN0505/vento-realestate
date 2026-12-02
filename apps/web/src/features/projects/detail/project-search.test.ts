@@ -60,4 +60,10 @@ describe("a project's address", () => {
     expect(validateProjectSearch({ tab: 'boq', imports: '1' }).imports).toBe(true)
     expect(validateProjectSearch({ tab: 'budget', imports: 1 }).imports).toBeUndefined()
   })
+
+  it('opens Supersede original budget from ?supersede=1 on the Budget vs actual tab only', () => {
+    expect(validateProjectSearch({ tab: 'budget', supersede: '1' }).supersede).toBe(true)
+    expect(validateProjectSearch({ tab: 'boq', supersede: 1 }).supersede).toBeUndefined()
+    expect(validateProjectSearch({ tab: 'budget', supersede: 'yes' }).supersede).toBeUndefined()
+  })
 })

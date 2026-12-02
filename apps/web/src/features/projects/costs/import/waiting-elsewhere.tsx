@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BoqWaitingImport } from '@vento/shared'
 import { useState } from 'react'
-import { formatDateTime } from '@/lib/format-more'
+import { formatDateTimeYear } from '@/lib/format-more'
 import { CancelImportDialog, HistoryRow, WaitingActions } from './history-row'
 import { discardImport } from './import-actions'
 import { waitingImportsQuery } from './import-queries'
+import { IMPORT_COPY } from './import-words'
 
 /**
  * Your waiting imports on other projects (C4): a person may have three waiting at once across
@@ -43,15 +44,20 @@ export function WaitingElsewhere({ projectId, open }: { projectId: string; open:
       <ul className="flex flex-col divide-y rounded-lg border">
         {jobs.map((job) => {
           const gone = cancelled.has(job.id)
+          // Sent for approval (decision 0038): its place frees up once the request is cancelled.
+          const approval = job.status === 'waiting'
           return (
             <HistoryRow
               key={job.id}
               title={job.fileName}
-              tone={gone ? 'slate' : 'amber'}
-              status={gone ? 'Cancelled' : 'Waiting'}
-              meta={`${job.projectName} · ${formatDateTime(job.createdAt)}`}
+              tone={approval ? 'amber' : 'slate'}
+              status={
+                gone ? 'Cancelled' : approval ? 'Waiting for approval' : IMPORT_COPY.notFinishedChip
+              }
+              meta={`${job.projectName} · ${formatDateTimeYear(job.createdAt)}`}
+              note={approval && 'Cancel its request in Approvals to free its place.'}
               actions={
-                gone ? undefined : (
+                gone || approval ? undefined : (
                   <WaitingActions
                     projectId={job.projectId}
                     jobId={job.id}

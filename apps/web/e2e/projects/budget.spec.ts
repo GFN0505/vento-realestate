@@ -50,6 +50,7 @@ test('an owner keeps the BoQ as the original budget of a project that started be
 
   await expect(toastOf(page, 'Original budget kept')).toBeVisible()
   await expect(page.getByText(/started construction before it had a BoQ/)).toHaveCount(0)
+  // Just kept, there's nothing to supersede, so no card: the line under the bars says who and when.
   await expect(page.getByText(/Original budget kept .* by /)).toBeVisible()
 })
 

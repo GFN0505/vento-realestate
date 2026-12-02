@@ -17,6 +17,8 @@ import type { CostsTabProps } from './costs-tabs-lazy'
 import { COSTS_COPY } from './costs-words'
 import { LazyImportHistory } from './import/import-history-lazy'
 import { LazyItemSheet, preloadItemSheet } from './item-sheet-lazy'
+import { groupPending, NO_PENDING } from './pending-groups'
+import { PendingStrip } from './pending-strip'
 
 /**
  * A project's BoQ (board ProjectDetail, BoQ table; plan §9): the summary strip, the phase chips
@@ -39,6 +41,10 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
   const imports = useEffectiveAccess().features.has('platform.import')
   const importTo = imports && canAdd ? project.id : null
   const last = data ? Math.max(1, Math.ceil(data.total / BOQ_PAGE_SIZE)) : 1
+  const pending = data ? groupPending(data.summary.pending, data.items, phaseId) : NO_PENDING
+  const phaseOf = (id: string) => project.phases.find((p) => p.id === id)?.phase
+  // Past the 50 the BoQ lists; counted in the strip above the table (unfiltered only).
+  const more = data && !phaseId ? data.summary.pendingTotal - data.summary.pending.length : 0
   // A page past the end (an old link, or removals emptied it) moves to the last page.
   useEffect(() => {
     if (data && !list.isPlaceholderData && page > last) address.listPage(last, true)
@@ -57,6 +63,14 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
 
   return (
     <section aria-label="BoQ" className="flex flex-col gap-4">
+      {summary.itemCount === 0 && (
+        <PendingStrip
+          changes={pending.loose}
+          projectId={project.id}
+          phaseOf={phaseOf}
+          more={more}
+        />
+      )}
       {summary.itemCount === 0 ? (
         // Phones: Import BoQ is the sticky bar's one primary, Add item a quiet second here.
         <BoqEmpty
@@ -88,6 +102,12 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
             q={search.q}
             onFilter={address.boqFilter}
           />
+          <PendingStrip
+            changes={pending.loose}
+            projectId={project.id}
+            phaseOf={phaseOf}
+            more={more}
+          />
           <div
             aria-busy={list.isFetching || undefined}
             className={cn(
@@ -105,6 +125,8 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
               <BoqCards
                 items={data.items}
                 summary={summary}
+                pending={pending}
+                projectId={project.id}
                 onOpen={open}
                 onIntent={preloadItemSheet}
               />
@@ -112,6 +134,8 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
               <BoqTable
                 items={data.items}
                 summary={summary}
+                pending={pending}
+                projectId={project.id}
                 onOpen={open}
                 onIntent={preloadItemSheet}
               />
@@ -138,6 +162,7 @@ export function BoqTab({ project, search, address, canAdd, canEdit }: CostsTabPr
         item={(search.item === 'new' ? canAdd : canEdit) ? search.item : undefined}
         defaultPhaseId={phaseId}
         canEdit={canEdit}
+        pending={summary.pending}
         onClose={address.closeItem}
       />
     </section>

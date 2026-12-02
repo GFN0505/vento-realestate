@@ -18,6 +18,11 @@ export type ImportSearch = {
   page?: number
   /** Import history, open over the page (the way out of "3 imports waiting"). */
   imports?: true
+  /**
+   * An approver reading a waiting import's rows, read-only, from its approval request (decision
+   * 0038): the request's id, for the way back; the import is `job`.
+   */
+  review?: string
 }
 
 export function validateImportSearch(search: Record<string, unknown>): ImportSearch {
@@ -28,5 +33,6 @@ export function validateImportSearch(search: Record<string, unknown>): ImportSea
     errors: [true, 1, '1'].includes(search.errors as never) ? true : undefined,
     page: pageParam(search.page),
     imports: [true, 1, '1'].includes(search.imports as never) ? true : undefined,
+    review: uuidParam(search.review),
   }
 }

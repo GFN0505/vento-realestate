@@ -35,6 +35,7 @@ export function ItemSheet({
   item: itemId,
   defaultPhaseId,
   canEdit,
+  pending = [],
   onClose,
 }: ItemSheetProps) {
   const queryClient = useQueryClient()
@@ -86,6 +87,7 @@ export function ItemSheet({
             item={item}
             defaultPhaseId={undefined}
             canEdit={canEdit}
+            waiting={pending.find((p) => p.itemId === item.id)}
             guard={guard}
             onClose={onClose}
           />
