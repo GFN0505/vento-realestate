@@ -1,4 +1,4 @@
-import type { ProjectDetail } from '@vento/shared'
+import type { BoqPendingChange, ProjectDetail } from '@vento/shared'
 import { lazy, Suspense } from 'react'
 
 /*
@@ -30,6 +30,8 @@ export type ItemSheetProps = {
   defaultPhaseId: string | undefined
   /** projects.edit: Save and Remove on an existing item. */
   canEdit: boolean
+  /** The project's BoQ changes waiting for approval: an item with one can't change meanwhile. */
+  pending?: readonly BoqPendingChange[]
   onClose: () => void
 }
 

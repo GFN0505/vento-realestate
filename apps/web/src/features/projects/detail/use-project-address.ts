@@ -16,6 +16,7 @@ const LIST_RESET = {
   q: undefined,
   item: undefined,
   imports: undefined,
+  supersede: undefined,
 } satisfies Partial<ProjectSearch>
 
 /** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
@@ -56,6 +57,11 @@ export function useProjectAddress() {
     openImports: () => overlay.opened(go((prev) => ({ ...prev, tab: 'boq', imports: true }))),
     closeImports: () =>
       overlay.close(() => void go((prev) => ({ ...prev, imports: undefined }), true)),
+    /** Budget vs actual: Supersede original budget (owners). */
+    openSupersede: () =>
+      overlay.opened(go((prev) => ({ ...prev, tab: 'budget', supersede: true }))),
+    closeSupersede: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, supersede: undefined }), true)),
   }
 }
 

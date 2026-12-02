@@ -33,6 +33,8 @@ import {
   createRate,
   createReadyFile,
   createTitleDocument,
+  keepOriginalBudgetOf,
+  phaseSplitOf,
   type TestOrg,
   type TestUser,
 } from './factories'
@@ -1120,6 +1122,13 @@ async function costsMatrix(
   ]
   const baselined = await project()
   await createBoqItem(tx, org, baselined, { quantity: '1', rate: '100' })
+  // Kept already, for Supersede original budget (decision 0038).
+  const superseding = await project()
+  await createBoqItem(tx, org, superseding, { quantity: '1', rate: '100' })
+  await keepOriginalBudgetOf(tx, org, superseding)
+  // A revision since, so there's something to supersede (review 9).
+  await createBoqItem(tx, org, superseding, { quantity: '1', rate: '100', sortOrder: 2 })
+  const supersedingSplit = await phaseSplitOf(tx, superseding)
   const [renamed, archiving, restoring] = [
     await material('renamed'),
     await material('archiving'),
@@ -1322,6 +1331,17 @@ async function costsMatrix(
       call: (x) => x.projects.budget.baseline({ projectId: baselined.id, expectedTotal: '100.00' }),
     },
     {
+      name: SUPERSEDES,
+      action: 'edit',
+      call: (x) =>
+        x.projects.budget.supersede({
+          projectId: superseding.id,
+          expectedTotal: '200.00',
+          expectedPhases: supersedingSplit,
+          reason: 'The bank signed the revised BoQ',
+        }),
+    },
+    {
       name: 'projects.materials.archive',
       action: 'delete',
       call: (x) => x.projects.materials.archive({ id: archiving.id }),
@@ -1358,6 +1378,8 @@ const LIBRARY_WHOLE = new Set([
 
 /** Keep as original budget: Projects edit and Settings edit, an Owner or Admin act (0035). */
 const KEEPS_ORIGINAL = 'projects.budget.baseline'
+/** Supersede original budget: Projects edit and an owner (decision 0038). */
+const SUPERSEDES = 'projects.budget.supersede'
 
 describe('permissions matrix: BoQ, material rates and budget', MATRIX, () => {
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
@@ -1368,6 +1390,15 @@ describe('permissions matrix: BoQ, material rates and budget', MATRIX, () => {
         const allows =
           [c.action].flat().some((a) => defaultRoleAllows(role, 'projects', a)) &&
           (c.name !== KEEPS_ORIGINAL || defaultRoleAllows(role, 'settings', 'edit'))
+        if (c.name === SUPERSEDES) {
+          // Edit first (permission), then the owner check (owner_only).
+          const expected = !allows ? 'permission' : role === 'owner' ? 'allowed' : 'owner_only'
+          expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+            procedure: c.name,
+            result: expected,
+          })
+          continue
+        }
         expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
           procedure: c.name,
           result: allows ? 'allowed' : 'denied',
@@ -1395,6 +1426,8 @@ describe('permissions matrix: BoQ, material rates and budget', MATRIX, () => {
       const expected = (name: string, own: boolean, admin: boolean) => {
         if (LIBRARY_WHOLE.has(name)) return 'all_entities_required'
         if (name === KEEPS_ORIGINAL && !admin) return 'permission'
+        // Neither Funmi (admin) nor Halima (project manager) is an owner.
+        if (name === SUPERSEDES) return 'owner_only'
         if (own || LIBRARY_OPEN.has(name)) return 'allowed'
         return 'NOT_FOUND'
       }

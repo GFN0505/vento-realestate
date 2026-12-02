@@ -7,8 +7,12 @@ import { z } from 'zod'
 export const IMPORT_KINDS = ['boq'] as const
 export type ImportKind = (typeof IMPORT_KINDS)[number]
 
-/** staged → imported → undone, or staged → discarded (cancelled, replaced or unused 24 h). */
-export const IMPORT_STATUSES = ['staged', 'imported', 'undone', 'discarded'] as const
+/**
+ * `staged → imported → undone`, or `staged → discarded` (cancelled, replaced or unused 24 h).
+ * On a project whose original budget is kept, `staged → waiting → imported | staged` (decision
+ * 0038): a waiting job waits for approval, and the 24-hour sweep leaves it alone.
+ */
+export const IMPORT_STATUSES = ['staged', 'waiting', 'imported', 'undone', 'discarded'] as const
 export type ImportStatus = (typeof IMPORT_STATUSES)[number]
 
 export const IMPORT_ROW_KINDS = ['item', 'heading', 'subtotal'] as const

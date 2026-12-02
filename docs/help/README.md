@@ -54,5 +54,6 @@ docs/help/
 | [Edit a project's BoQ](projects/edit-the-boq.md) | J-PRJ-01 (step 4) | written |
 | [Keep your material rates current](projects/material-rates.md) | J-PRJ-01 (step 4) | written |
 | [Track budget vs actual](projects/budget-vs-actual.md) | J-PRJ-01, J-PRJ-05 | written |
+| [Change the BoQ after the original budget is kept](projects/budget-changes-after-the-baseline.md) | J-PRJ-01 (step 4), J-PRJ-03 | written |
 
 Status: `todo` · `written` · `published`

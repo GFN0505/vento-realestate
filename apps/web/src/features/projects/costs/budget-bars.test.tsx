@@ -31,6 +31,8 @@ function view(): BudgetView {
     baselinedBy: null,
     canBaseline: false,
     costsFrom: 'purchasing',
+    baselines: [],
+    canSupersede: false,
   }
 }
 

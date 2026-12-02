@@ -157,6 +157,12 @@ export const projectsWhat = {
         : 'Kept the original budget'
     return onProject(`${words}${amount}`, e)
   },
+  budgetSuperseded: (e: Event): string => {
+    const from = text(e, 'fromTotal')
+    const to = text(e, 'toTotal')
+    const amounts = from && to ? ` · ${naira(from)} → ${naira(to)}` : ''
+    return onProject(`Superseded the original budget${amounts}`, e)
+  },
 }
 
 const BOQ_VERBS: Record<string, string> = { added: 'Added', edited: 'Changed', removed: 'Removed' }

@@ -21,6 +21,12 @@ export const IMPORT_COPY = {
   elsewhere: "This import isn't on this project. Choose the file to start one here.",
   notFound: "This import isn't on this project, or it was cancelled. Nothing was imported.",
   notFinished: "This import isn't finished. Nothing has been added to the BoQ yet.",
+  /** Step 4 on a kept budget: "Send 3 items for approval". */
+  sendTitle: (items: string) => `Send ${items} for approval`,
+  addedOnceApproved:
+    "They're added to the BoQ once the request is approved. Phase budgets and progress weights update then.",
+  /** Import history's chip for an import not yet imported or sent for approval. */
+  notFinishedChip: 'Not finished',
   notAllowed: 'You need permission to add BoQ items. Ask an owner or admin.',
   hiddenName:
     'The file name has hidden characters. Rename the file without them, then choose it again.',
@@ -43,6 +49,15 @@ export const IMPORT_COPY = {
   undoTitle: 'Undo this import?',
   keepImport: 'Keep import',
   undone: 'Import undone',
+} as const
+
+/** A waiting import's rows, read-only, from its approval request (decision 0038). */
+export const REVIEW_COPY = {
+  back: 'Back to the request',
+  title: 'Rows waiting for approval',
+  line: "Every row of the file as it will be imported. Nothing is added to the BoQ until it's approved.",
+  notWaiting:
+    "This import isn't waiting for approval any more, so its rows aren't shown here. The request says what happened.",
 } as const
 
 export const steps = [

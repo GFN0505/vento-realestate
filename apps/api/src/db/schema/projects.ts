@@ -19,6 +19,7 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { members } from './access'
 import { users } from './auth'
+import { budgetBaselines } from './costs'
 import { files } from './files'
 import { parcels } from './land'
 import { entities, organizations } from './organization'
@@ -35,6 +36,16 @@ const org = () =>
   uuid()
     .notNull()
     .references(() => organizations.id, { onDelete: 'restrict' })
+
+/**
+ * budget_baselines (organization_id, project_id, id). Typed, so the two tables' keys to each
+ * other don't make TypeScript infer each table from the other.
+ */
+const baselineKey = (): [AnyPgColumn, AnyPgColumn, AnyPgColumn] => [
+  budgetBaselines.organizationId,
+  budgetBaselines.projectId,
+  budgetBaselines.id,
+]
 
 export const projects = pgTable(
   'projects',
@@ -71,6 +82,8 @@ export const projects = pgTable(
     budgetBaselinedByUserId: uuid().references((): AnyPgColumn => users.id, {
       onDelete: 'restrict',
     }),
+    /** The current version of the original budget (decision 0038); moves only forward. */
+    budgetBaselineId: uuid(),
     ...timestamps,
   },
   (t) => [
@@ -87,6 +100,12 @@ export const projects = pgTable(
       name: 'projects_manager_fk',
       columns: [t.organizationId, t.managerMemberId],
       foreignColumns: [members.organizationId, members.id],
+    }),
+    // One of this project's own versions.
+    foreignKey({
+      name: 'projects_budget_baseline_fk',
+      columns: [t.organizationId, t.id, t.budgetBaselineId],
+      foreignColumns: baselineKey(),
     }),
     uniqueIndex('projects_org_name_unique')
       .on(t.organizationId, sql`lower(${t.name})`)
@@ -126,6 +145,10 @@ export const projects = pgTable(
     check(
       'projects_budget_baselined_paired',
       sql`(${t.budgetBaselinedAt} is null) = (${t.budgetBaselinedByUserId} is null)`,
+    ),
+    check(
+      'projects_budget_baseline_only_baselined',
+      sql`${t.budgetBaselineId} is null or ${t.budgetBaselinedAt} is not null`,
     ),
   ],
 )

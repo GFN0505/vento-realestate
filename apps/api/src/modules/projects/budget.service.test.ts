@@ -1,8 +1,11 @@
+import { supersedeBudgetInput } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { auditEvents, boqItems, projectPhases, projects } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import { createBoqItem, createMember, createProject } from '@/test/factories'
+import { createBoqItem, createMember, createProject, phaseSplitOf } from '@/test/factories'
+import { supersedeOriginalBudget } from './budget.service'
+import { refreshBudgets } from './budget-writes'
 import { costsWorld } from './costs.test-world'
 
 const originals = async (tx: Parameters<Parameters<typeof withRollback>[0]>[0], id: string) =>
@@ -227,5 +230,161 @@ describe('original budget', () => {
         data: { reason: 'phase_in_use' },
         message: 'Roofing has an original budget, so it stays.',
       })
+    }))
+})
+
+describe('superseding the original budget (decision 0038)', () => {
+  const REASON = 'The bank signed the revised BoQ on 1 Dec'
+  type Tx = Parameters<Parameters<typeof withRollback>[0]>[0]
+
+  async function revised(tx: Tx) {
+    const w = await costsWorld(tx)
+    await createBoqItem(tx, w.org, w.vg, { quantity: '100', rate: '8600' })
+    await w
+      .as(w.org.owner)
+      .projects.budget.baseline({ projectId: w.vg.id, expectedTotal: '860000' })
+    // A revision after the baseline: the budget is now ₦1,360,000, the original ₦860,000.
+    await createBoqItem(tx, w.org, w.vg, { phase: 'roofing', quantity: '10', rate: '50000' })
+    const asked = async (overrides: { expectedTotal?: string; reason?: string } = {}) => ({
+      projectId: w.vg.id,
+      expectedTotal: '1360000',
+      expectedPhases: await phaseSplitOf(tx, w.vg),
+      reason: REASON,
+      ...overrides,
+    })
+    return { ...w, owner: w.as(w.org.owner), asked }
+  }
+
+  it('keeps the BoQ as it is now as version 2, rewrites the originals and keeps version 1', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      const view = await w.owner.projects.budget.supersede(await w.asked())
+      expect(view.totals).toMatchObject({ budget: '1360000.00', originalBudget: '1360000.00' })
+      expect(await originals(tx, w.vg.id)).toMatchObject({
+        superstructure: '860000.00',
+        roofing: '500000.00',
+      })
+      expect(view.baselines).toMatchObject([
+        { version: 2, trigger: 'superseded', total: '1360000.00', reason: REASON },
+        { version: 1, trigger: 'kept_by_person', total: '860000.00', reason: null },
+      ])
+      expect(view.baselinedBy).toEqual({ name: 'Olumide Bankole' })
+      // Every phase now equals its original: nothing more to supersede until the BoQ moves.
+      expect(view.canSupersede).toBe(false)
+      const [project] = await tx.select().from(projects).where(eq(projects.id, w.vg.id))
+      const [event] = await tx
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.targetId, w.vg.id),
+            eq(auditEvents.action, 'projects.budget.superseded'),
+          ),
+        )
+      expect(event).toMatchObject({
+        before: { originalTotal: '860000.00' },
+        after: { originalTotal: '1360000.00' },
+        metadata: { version: 2, fromTotal: '860000.00', toTotal: '1360000.00', reason: REASON },
+      })
+      expect(project?.budgetBaselineId).not.toBeNull()
+    }))
+
+  it('emails every other active owner, and the audit says how many were told', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      const other = await createMember(tx, w.org, { role: 'owner', name: 'Ngozi Eze' })
+      const { emails } = await supersedeOriginalBudget(
+        await w.ctxOf(w.org.owner),
+        supersedeBudgetInput.parse(await w.asked()),
+      )
+      expect(emails.map((e) => e.to)).toEqual([other.user.email])
+      expect(emails[0]).toMatchObject({
+        tag: 'projects_alert',
+        subject:
+          'Vento Real Estate: Olumide Bankole superseded the original budget of Victoria Gardens Phase 2',
+      })
+      expect(emails[0]?.text).toContain('₦860,000 → ₦1,360,000 (version 2)')
+      expect(emails[0]?.text).toContain(REASON)
+      const [event] = await tx
+        .select({ metadata: auditEvents.metadata })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.targetId, w.vg.id),
+            eq(auditEvents.action, 'projects.budget.superseded'),
+          ),
+        )
+      expect(event?.metadata).toMatchObject({ ownersAlerted: 1 })
+    }))
+
+  it('is the owners’ alone: an admin or project manager is refused, and only owners are offered it', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      const admin = await createMember(tx, w.org, { role: 'admin', name: 'Ope Martins' })
+      const input = await w.asked()
+      for (const user of [admin.user, w.kunle.user]) {
+        await expect(w.as(user).projects.budget.supersede(input)).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          data: { reason: 'owner_only' },
+          message: 'Only owners can supersede the original budget.',
+        })
+        expect((await w.as(user).projects.budget.get({ projectId: w.vg.id })).canSupersede).toBe(
+          false,
+        )
+      }
+      expect((await w.owner.projects.budget.get({ projectId: w.vg.id })).canSupersede).toBe(true)
+    }))
+
+  it('refuses a stale total, a project with no original budget, and a reason under 10 characters', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      await expect(
+        w.owner.projects.budget.supersede(await w.asked({ expectedTotal: '860000' })),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'stale' } })
+      await createBoqItem(tx, w.org, w.pv, { quantity: '1', rate: '100' })
+      await expect(
+        w.owner.projects.budget.supersede({
+          projectId: w.pv.id,
+          expectedTotal: '100',
+          expectedPhases: await phaseSplitOf(tx, w.pv),
+          reason: REASON,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'not_baselined' } })
+      await expect(
+        w.owner.projects.budget.supersede(await w.asked({ reason: 'Bank' })),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    }))
+
+  it('refuses money moved between phases at the same total as stale', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      const shown = await w.asked()
+      // ₦100,000 moves from Roofing to Superstructure while the dialog is open.
+      const [roofing] = await tx
+        .select()
+        .from(boqItems)
+        .where(eq(boqItems.phaseId, w.vg.phaseOf('roofing').id))
+      await tx
+        .update(boqItems)
+        .set({ quantity: '8.000', amount: '400000.00' })
+        .where(eq(boqItems.id, roofing?.id ?? ''))
+      await createBoqItem(tx, w.org, w.vg, { quantity: '1', rate: '100000', sortOrder: 2 })
+      await refreshBudgets(tx, { organizationId: w.org.id }, w.vg.id, [w.vg.phaseOf('roofing').id])
+      expect((await w.owner.projects.budget.get({ projectId: w.vg.id })).totals.budget).toBe(
+        '1360000.00',
+      )
+      await expect(w.owner.projects.budget.supersede(shown)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'stale' },
+      })
+    }))
+
+  it('refuses to supersede when every phase already equals its original', () =>
+    withRollback(async (tx) => {
+      const w = await revised(tx)
+      await w.owner.projects.budget.supersede(await w.asked())
+      await expect(
+        w.owner.projects.budget.supersede(await w.asked({ reason: `${REASON}, again` })),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'nothing_to_supersede' } })
     }))
 })

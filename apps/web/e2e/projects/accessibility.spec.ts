@@ -16,6 +16,7 @@ import {
   feedEntries,
   openEntryWith,
   openTab,
+  rpc,
   SAFETY_ISSUE,
 } from '../support/site-diary-feed'
 
@@ -39,14 +40,46 @@ async function expectNoSeriousViolations(page: Page, scope: 'all' | 'gantt' = 'a
   ).toEqual([])
 }
 
+/**
+ * As Kunle, through the API: a rate change to the cement item and a new item, both waiting for
+ * Olumide (Victoria Gardens Phase 2's original budget is kept, decision 0038).
+ */
+async function sendBoqChanges(page: Page, projectId: string) {
+  await page.goto('/')
+  const list = await rpc<{
+    items: { id: string; version: number; quantity: string }[]
+    summary: { phases: { phaseId: string }[] }
+  }>(page, 'projects/boq/list', { projectId, page: 1, search: 'Cement for columns' })
+  const cement = list.items[0]
+  if (!cement) throw new Error('The seed has no cement item')
+  await rpc(page, 'projects/boq/updateItem', {
+    id: cement.id,
+    expectedVersion: cement.version,
+    quantity: cement.quantity,
+    rate: '9800',
+    reason: 'BUA raised the price',
+  })
+  await rpc(page, 'projects/boq/addItem', {
+    projectId,
+    phaseId: list.summary.phases[0]?.phaseId,
+    changeId: crypto.randomUUID(),
+    description: 'Extra hoarding to the site boundary',
+    unit: 'm',
+    quantity: '100',
+    rate: '15000',
+    reason: 'The LGA asked for a taller hoarding',
+  })
+}
+
 type Screen = { name: string; open: (page: Page, fixture: ProjectsFixture) => Promise<void> }
 
 const victoria = (f: ProjectsFixture) => projectOf(f, PROJECT_NAMES.victoria)
 
 async function openOnVictoria(page: Page, f: ProjectsFixture, search = '') {
   await page.goto(`/projects/${victoria(f)}${search}`)
-  // Behind an open sheet the page is inert, and its heading leaves the accessibility tree.
-  if (!search.includes('sheet=')) {
+  // Behind an open sheet or dialog the page is inert, and its heading leaves the accessibility
+  // tree (the supersede confirm can open before the heading is checked).
+  if (!/sheet=|supersede=/.test(search)) {
     await expect(
       page.getByRole('heading', { name: PROJECT_NAMES.victoria, level: 1 }),
     ).toBeVisible()
@@ -196,6 +229,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    // Slice 4 PR 1 (decision 0038): the row, its Cancel request and the pending strip.
+    name: 'the BoQ with a change and an add waiting for approval',
+    open: async (page, f) => {
+      await sendBoqChanges(page, victoria(f))
+      await openOnVictoria(page, f, '?tab=boq&q=Cement%20for%20columns')
+      await expect(
+        page.getByText('Change waiting for approval by Olumide Bankole').first(),
+      ).toBeVisible()
+    },
+  },
+  {
     name: 'the Material rates page',
     open: async (page) => {
       await page.goto('/material-rates')
@@ -273,6 +317,15 @@ const SCREENS: Screen[] = [
 ]
 
 const OWNER_SCREENS: Screen[] = [
+  {
+    name: 'Supersede original budget over the original budget history',
+    open: async (page, f) => {
+      await openOnVictoria(page, f, '?tab=budget&supersede=1')
+      await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
+        'Make ₦3,100,000,000 the original budget?',
+      )
+    },
+  },
   {
     name: "the owner's Home with Project completion, Needs attention and Budget variance",
     open: async (page) => {

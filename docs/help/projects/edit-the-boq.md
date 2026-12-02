@@ -12,6 +12,7 @@ The BoQ (bill of quantities) lists every item a project needs, with its quantity
 - Click an item to open it. Change any field, or choose another **Phase** to move it, then **Save item**.
 - **Remove item** takes it out at once, with **Undo** on the message. If its material was archived or its area removed meanwhile, Undo brings the item back without that link and says so.
 - Undo adds the item back as a new item: it goes to the end of its phase, it no longer counts as part of an imported BoQ (so undoing that import won't remove it), and the project's **Activity** shows it removed and then added.
+- Once the project's original budget is kept, adding, removing, or changing an item's quantity, unit, rate or phase is sent for approval first. See *Change the BoQ after the original budget is kept*.
 
 **Read the BoQ**
 - The strip at the top shows the total and the number of items, and "Revised from …" once the BoQ has moved from the original budget.
@@ -24,4 +25,4 @@ The BoQ (bill of quantities) lists every item a project needs, with its quantity
 - When you're offline, saving is off until you're back.
 - Every change is in the project's **Activity**, with before → after.
 
-Related: *Keep your material rates current*, *Track budget vs actual*
+Related: *Keep your material rates current*, *Track budget vs actual*, *Change the BoQ after the original budget is kept*

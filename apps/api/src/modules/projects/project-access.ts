@@ -90,8 +90,10 @@ export const projectColumns = {
  * company `for share`: every write under a project locks it first (then its company, parcels FOR
  * SHARE, phases, milestones), so changes to one project run one at a time and none commits while
  * its company is being archived. Archiving a company locks the organization and then the company
- * FOR UPDATE and never touches a project, and no project write locks the organization, so the
- * two orders can't cross.
+ * FOR UPDATE and never touches a project. A project write either takes no organization lock, or
+ * (a BoQ change run by its last approval, decision 0038) takes it first, before the request and
+ * the project: approvals.decide locks the organization, then the request, then the project and
+ * its company. Both orders take the organization before the company, so they can't cross.
  */
 export async function loadProject(
   db: DbOrTx,

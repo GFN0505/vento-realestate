@@ -36,6 +36,22 @@ describe('costs scope', () => {
       await expect(
         halima.projects.budget.baseline({ projectId: w.pv.id, expectedTotal: '1.00' }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN', data: { reason: 'permission' } })
+      // Superseding it is the owners' alone (decision 0038), refused before scope too.
+      await expect(
+        halima.projects.budget.supersede({
+          projectId: w.pv.id,
+          expectedTotal: '1.00',
+          expectedPhases: [],
+          reason: 'The bank signed the revised BoQ',
+        }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', data: { reason: 'owner_only' } })
+      // Nor can she ask whether a change to their BoQ needs approval.
+      await expect(
+        halima.approvals.preview({
+          actionKey: 'projects.boq.change',
+          subject: { type: 'boq_item', id: theirs.id },
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
       const pv = await w.client.projects.boq.list({ projectId: w.pv.id })
       expect(pv.summary.itemCount).toBe(1)
     }))

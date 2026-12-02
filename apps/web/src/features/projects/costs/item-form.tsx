@@ -1,21 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { BoqItemRow, ProjectDetail } from '@vento/shared'
-import { LoaderCircleIcon } from 'lucide-react'
+import type { BoqItemRow, BoqPendingChange, ProjectDetail } from '@vento/shared'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
+import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { useOnline } from '@/lib/connection'
 import { isNotFound } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDiscard } from '../detail/use-discard'
 import { boqItemQuery, invalidateCosts } from './costs-queries'
-import { removeItem } from './item-changes'
+import { ItemApproval, ItemWaiting } from './item-approval'
+import { afterRemove } from './item-changes'
 import { ItemFieldset } from './item-fields'
-import { ItemSaveProblem } from './item-save-problem'
+import { ItemFormFooter, type Pressed } from './item-form-footer'
+import { addGate, editGate, removeGate } from './item-gates'
 import {
   addInput,
   blankFields,
@@ -33,6 +31,8 @@ type Props = {
   item: BoqItemRow | null
   defaultPhaseId: string | undefined
   canEdit: boolean
+  /** A change to this item waiting for approval (decision 0038): the item can't change meanwhile. */
+  waiting?: BoqPendingChange
   guard: Guard
   onClose: () => void
 }
@@ -52,10 +52,17 @@ function unitProblem(f: ItemFields): string | undefined {
   return `${m.name} is priced per ${m.unit}; this item is in ${f.unit.trim()}. Change the unit or choose another material.`
 }
 
-export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClose }: Props) {
+export function ItemForm({
+  project,
+  item,
+  defaultPhaseId,
+  canEdit,
+  waiting,
+  guard,
+  onClose,
+}: Props) {
   const id = useId()
   const queryClient = useQueryClient()
-  const online = useOnline()
   const canCreateMaterial = can(useEffectiveAccess().permissions, 'projects', 'create')
   const [base, setBase] = useState(item)
   const [initial, setInitial] = useState(() =>
@@ -63,11 +70,9 @@ export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClos
   )
   const [fields, setFields] = useState(initial)
   const [problems, setProblems] = useState<FieldProblems>({})
-  const [removing, setRemoving] = useState(false)
   const [resets, setResets] = useState(0)
-  // Which button was pressed, so its own spinner turns (N5).
-  const [pressed, setPressed] = useState<'save' | 'another'>('save')
-  const save = useItemSave()
+  const [pressed, setPressed] = useState<Pressed>('save')
+  const save = useItemSave(project.id)
   const dirty = !sameFields(fields, initial)
   const discard = useDiscard(dirty, guard, onClose, 'item')
   const set = (patch: Partial<ItemFields>) => setFields((f) => ({ ...f, ...patch }))
@@ -86,15 +91,19 @@ export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClos
       return
     }
     setProblems({})
+    const input = parsed.input
+    // Made once per press, so a retried send finds the request already waiting.
+    const changeId = crypto.randomUUID()
     void save.run(
-      () =>
-        'projectId' in parsed.input
-          ? client.projects.boq.addItem(parsed.input)
-          : client.projects.boq.updateItem(parsed.input),
+      (reason) =>
+        'projectId' in input
+          ? client.projects.boq.addItem({ ...input, changeId, ...(reason && { reason }) })
+          : client.projects.boq.updateItem({ ...input, ...(reason && { reason }) }),
       (saved) => {
-        queryClient.setQueryData(boqItemQuery(saved.item.id).queryKey, saved.item)
+        // A change sent for approval (decision 0038) has no new item to cache yet.
+        if (saved.item) queryClient.setQueryData(boqItemQuery(saved.item.id).queryKey, saved.item)
         invalidateCosts(queryClient, project.id)
-        toast.success(base ? 'Item saved' : 'Item added')
+        toast.success(saved.waiting?.notice ?? (base ? 'Item saved' : 'Item added'))
         if (another) {
           // Save and add another: same phase and bill section, the rest fresh.
           const next = blankFields(fields.phaseId, fields.section)
@@ -107,6 +116,7 @@ export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClos
         discard.saved()
         onClose()
       },
+      'projectId' in input ? addGate(project, input) : base && editGate(project, base, input),
     )
   }
 
@@ -128,23 +138,26 @@ export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClos
     })
   }
 
-  async function remove() {
+  function remove() {
     if (!base) return
-    setRemoving(true)
-    const result = await removeItem(queryClient, project.id, base)
-    setRemoving(false)
-    if (result.ok) {
-      discard.saved()
-      onClose()
-    } else {
-      void save.run(
-        () => Promise.reject(result.error),
-        () => {},
-      )
-    }
+    setPressed('remove')
+    void save.run(
+      (reason) =>
+        client.projects.boq.removeItem({
+          id: base.id,
+          expectedVersion: base.version,
+          ...(reason && { reason }),
+        }),
+      (out) => {
+        afterRemove(queryClient, project.id, base, out)
+        discard.saved()
+        onClose()
+      },
+      removeGate(project, base),
+    )
   }
 
-  const busy = save.pending || removing || save.checking
+  const pristine = base !== null && !dirty
   return (
     <>
       <form
@@ -156,69 +169,41 @@ export function ItemForm({ project, item, defaultPhaseId, canEdit, guard, onClos
         }}
         className="flex flex-1 flex-col gap-4"
       >
-        <ItemFieldset
-          id={id}
-          project={project}
-          fields={fields}
-          set={set}
-          problems={problems}
-          adding={!base}
-          canCreateMaterial={canCreateMaterial}
-          resetKey={resets}
-        />
-        {base !== null && !dirty && (
+        {waiting && <ItemWaiting change={waiting} projectId={project.id} />}
+        {/* Disabled as one while a change waits: every field, the pickers and links. */}
+        <fieldset disabled={waiting !== undefined} className="contents">
+          <ItemFieldset
+            id={id}
+            project={project}
+            fields={fields}
+            set={set}
+            problems={problems}
+            adding={!base}
+            canCreateMaterial={canCreateMaterial}
+            resetKey={resets}
+          />
+        </fieldset>
+        {pristine && !waiting && (
           <p id={`${id}-pristine`} className="text-muted-foreground text-sm">
             No changes to save yet. Change a field to save the item.
           </p>
         )}
-        <SheetFooter>
-          <ItemSaveProblem save={save} onCheck={() => void checkLatest()} />
-          {!online && <p className="text-sm text-muted-foreground">{OFFLINE_SAVE_ERROR}</p>}
-          <div className="flex flex-wrap items-center gap-2">
-            {base && canEdit && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy || !online}
-                onClick={() => void remove()}
-                className="text-destructive max-md:h-11"
-              >
-                {removing && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-                Remove item
-              </Button>
-            )}
-            <span className="flex-1" />
-            <Button type="button" variant="ghost" onClick={discard.cancel} className="max-md:h-11">
-              Cancel
-            </Button>
-            {!base && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || !online}
-                onClick={() => submit(true)}
-                className="max-md:h-11"
-              >
-                {save.pending && pressed === 'another' && (
-                  <LoaderCircleIcon aria-hidden className="animate-spin" />
-                )}
-                Save and add another
-              </Button>
-            )}
-            <Button
-              type="submit"
-              aria-describedby={base !== null && !dirty ? `${id}-pristine` : undefined}
-              disabled={busy || !online || (base !== null && !dirty)}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              {save.pending && pressed === 'save' && (
-                <LoaderCircleIcon aria-hidden className="animate-spin" />
-              )}
-              Save item
-            </Button>
-          </div>
-        </SheetFooter>
+        <ItemFormFooter
+          save={save}
+          projectId={project.id}
+          pressed={pressed}
+          adding={!base}
+          canRemove={base !== null && canEdit}
+          saveOff={pristine || waiting !== undefined}
+          describedBy={pristine && !waiting ? `${id}-pristine` : undefined}
+          waiting={waiting !== undefined}
+          onCheck={() => void checkLatest()}
+          onRemove={remove}
+          onCancel={discard.cancel}
+          onAnother={() => submit(true)}
+        />
       </form>
+      <ItemApproval save={save} />
       {discard.dialog}
     </>
   )

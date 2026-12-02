@@ -4,40 +4,31 @@ import {
   type BoqImportJob,
   type BoqImportRow,
   type BoqSummary,
+  type BoqWaiting,
+  type boqImportChangeInput,
   type boqImportRowsInput,
   type CheckedBoqRow,
   countBoqImport,
   type fixBoqImportRowInput,
   type fixBoqImportSectionInput,
-  hasPermission,
-  MAX_BOQ_ITEMS,
   MAX_IMPORT_ROWS,
   mappingProblem,
   type ProjectPhase,
   type startBoqImportInput,
-  UNDO_DAYS,
 } from '@vento/shared'
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
-import { actorOf, type ServiceContext } from '@/access/context'
+import type { ServiceContext } from '@/access/context'
+import { viewerStanding } from '@/approvals/eligibility'
+import { expireOnRead, requestOrRun } from '@/approvals/engine'
+import { RAN_AT_ONCE } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
-import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
-import {
-  boqItems,
-  importJobRows,
-  importJobs,
-  materials,
-  projectAreas,
-  projectPhases,
-  projects,
-  users,
-} from '@/db/schema'
+import { importJobRows, importJobs, materials, projectAreas, projects } from '@/db/schema'
+import type { EmailMessage } from '@/email/mailer'
 import { badRequest, conflict, notFound } from '@/lib/errors'
-import { formatDate } from '@/lib/format'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { recordAudit } from '@/modules/audit/audit.service'
 import {
   assertImportAvailable,
   assertOwnStaged,
@@ -50,38 +41,32 @@ import {
   receivedRows,
   touchJob,
 } from '@/modules/imports/import-jobs'
-import { checkJobRows, type StoredFixes } from './boq-import-check'
-import { boqSummary, itemCount } from './boq-read'
-import { refreshBudgets, refreshProgress } from './budget-writes'
-import { insertMaterials } from './materials.service'
+import { ranAs, waitingOf } from './boq.service'
+import { boqChangePlugin } from './boq-change.approvals'
 import {
-  assertWritable,
-  loadProject,
-  type ProjectRecord,
-  projectScope,
-  projectTarget,
-  readOnlyReason,
-} from './project-access'
+  prepareCommit,
+  prepareUndo,
+  readyRowsHash,
+  writeCommit,
+  writeUndo,
+} from './boq-import-apply'
+import { checkJobRows, type StoredFixes } from './boq-import-check'
+import {
+  assertAllArrived,
+  jobQuery,
+  jobRow,
+  lockProjectAndJob,
+  plural,
+  toJob,
+} from './boq-import-read'
+import { assertNotWaiting, assertRoomToAsk, BOQ_SUBJECT } from './boq-pending'
+import { boqSummary } from './boq-read'
+import { assertWritable, loadProject, projectScope } from './project-access'
 
 // Import BoQ (plan §2, §5, decision 0033). The browser reads the file and sends the mapped cells
 // as text; the server stages them, checks every row with the shared rules, and writes nothing to
 // the BoQ until Import, which runs in one transaction. Undo, within 7 days, removes exactly the
 // items the import added (question 12). Every procedure needs `platform.import` as well.
-
-const INSERT_BATCH = 500
-const DAY = 86_400_000
-
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('en-NG')} ${n === 1 ? one : many}`
-
-/** The job's project, writable, locked first (every BoQ write locks the project, then the job). */
-async function lockProjectAndJob(tx: DbOrTx, ctx: ServiceContext, jobId: string) {
-  const peek = await loadJob(tx, ctx, 'boq', jobId)
-  if (!peek.projectId) throw notFound()
-  const project = await loadProject(tx, ctx, peek.projectId, { lock: true })
-  const job = await loadJob(tx, ctx, 'boq', jobId, { lock: true })
-  return { project, job }
-}
 
 /** The caller's staged job, locked, on a project in scope. */
 async function ownStaged(tx: DbOrTx, ctx: ServiceContext, jobId: string) {
@@ -211,15 +196,6 @@ export async function addBoqImportRows(
   })
 }
 
-function assertAllArrived(received: number, job: Pick<ImportJob, 'rowCount'>): void {
-  if (received < job.rowCount) {
-    throw conflict(
-      'rows_missing',
-      `Only ${received.toLocaleString('en-NG')} of ${plural(job.rowCount, 'row', 'rows')} arrived. Send the file again.`,
-    )
-  }
-}
-
 /** Check (projects.create): every row read again, in order; the preview's counts. */
 export async function checkBoqImport(
   ctx: ServiceContext,
@@ -236,14 +212,34 @@ export async function checkBoqImport(
   })
 }
 
-/** A job the caller may read: their own staged one, or an imported or undone one in scope. */
+/**
+ * A job the caller may read: their own staged or waiting one, a waiting one whose request they
+ * can see as an approver (read-only, so they see every row they're asked to approve, security
+ * M1; the request's `summary.subjectRef` names the job), or an imported or undone one in scope.
+ */
 async function readableJob(db: DbOrTx, ctx: ServiceContext, jobId: string) {
   const job = await loadJob(db, ctx, 'boq', jobId)
   if (job.status === 'discarded') throw notFound()
-  if (job.status === 'staged' && job.createdByUserId !== ctx.user.id) throw notFound()
+  const mine = job.createdByUserId === ctx.user.id
+  // Staged, an import is still its creator's alone.
+  if (job.status === 'staged' && !mine) throw notFound()
+  if (job.status === 'waiting' && !mine && !(await approvesJob(db, ctx, job))) throw notFound()
   if (!job.projectId) throw notFound()
   await loadProject(db, ctx, job.projectId)
   return job
+}
+
+/**
+ * The viewer is an approver of the request this job waits on, as approvals.get decides who sees
+ * it: eligible for its step now (company and project limits included), or decided an earlier one.
+ */
+async function approvesJob(db: DbOrTx, ctx: ServiceContext, job: ImportJob): Promise<boolean> {
+  if (!job.approvalRequestId) return false
+  const standing = await viewerStanding(db, ctx.organizationId, job.approvalRequestId, {
+    memberId: ctx.member.id,
+    userId: ctx.user.id,
+  })
+  return Boolean(standing && (standing.couldApprove || standing.decided))
 }
 
 const materialName = alias(materials, 'row_material')
@@ -484,292 +480,77 @@ export async function discardBoqImport(
   now: Date = new Date(),
 ): Promise<{ ok: true }> {
   assertImportAvailable(ctx)
+  // A request past its 7 days stages its job again first, so it can be cancelled (review 3).
+  await expireOnRead(ctx.db, ctx.organizationId)
   return ctx.db.transaction(async (tx) => {
     const job = await loadJob(tx, ctx, 'boq', input.jobId, { lock: true })
     if (job.createdByUserId !== ctx.user.id) throw notFound()
     // Its project in scope, as for every BoQ call.
     if (job.projectId) await loadProject(tx, ctx, job.projectId)
+    if (job.status === 'waiting') assertOwnStaged(job, ctx)
     if (job.status === 'staged') await discardJobs(tx, ctx.organizationId, [job.id], now)
     return { ok: true as const }
   })
 }
 
-type Summary = {
-  items: number
-  materialsCreated: number
-  skipped: number
-  total: string
-  fileTotal: string
-  perPhase: { phase: ProjectPhase; items: number; total: string }[]
-}
+const WAITING_UNDO =
+  'Undoing this import is waiting for approval. Cancel the request first, or wait for the decision.'
 
-/** The materials the ready rows need: existing ones locked FOR SHARE, new names created. */
-async function materialsFor(
-  tx: DbOrTx,
-  ctx: ServiceContext,
-  rows: readonly CheckedBoqRow[],
-): Promise<{ ids: Map<string, string>; created: number }> {
-  const linked = [
-    ...new Set(rows.flatMap((r) => (r.material && 'id' in r.material ? [r.material.id] : []))),
-  ].sort()
-  if (linked.length > 0) {
-    // FOR SHARE: their unit and archive state hold until these items commit.
-    const live = await tx
-      .select({ id: materials.id })
-      .from(materials)
-      .where(
-        and(
-          eq(materials.organizationId, ctx.organizationId),
-          inArray(materials.id, linked),
-          isNull(materials.archivedAt),
-        ),
-      )
-      .orderBy(asc(materials.id))
-      .for('share')
-    if (live.length !== linked.length) {
-      throw conflict('material_archived', 'A material these rows use was archived. Check again.')
-    }
-  }
-  // The new names, once each (first spelling and unit win, as the preview showed).
-  const wanted = new Map<string, { name: string; unit: string }>()
-  for (const r of rows) {
-    if (!r.material || !('newName' in r.material)) continue
-    const key = r.material.newName.toLowerCase()
-    if (!wanted.has(key))
-      wanted.set(key, { name: r.material.newName, unit: r.values.unit ?? 'item' })
-  }
-  const ids = new Map<string, string>()
-  if (wanted.size === 0) return { ids, created: 0 }
-  // Someone may have added some since the preview: link those rather than make a second.
-  const existing = await tx
-    .select({ id: materials.id, name: materials.name })
-    .from(materials)
-    .where(
-      and(
-        eq(materials.organizationId, ctx.organizationId),
-        isNull(materials.archivedAt),
-        inArray(sql`lower(${materials.name})`, [...wanted.keys()]),
-      ),
-    )
-  for (const m of existing) ids.set(m.name.toLowerCase(), m.id)
-  const fresh = [...wanted].filter(([key]) => !ids.has(key)).map(([, m]) => m)
-  const made = await insertMaterials(tx, ctx, fresh)
-  for (const m of made) ids.set(m.name.toLowerCase(), m.id)
-  const created = made.length
-  return { ids, created }
+type ImportOutput = { job: BoqImportJob; summary: BoqSummary; waiting: BoqWaiting | null } & {
+  emails: EmailMessage[]
 }
 
 /**
  * Import (projects.create), one transaction: lock the project and the job, check every row
  * against the project as it is now, create new materials, add the items in file order after each
- * phase's existing ones, refresh the budgets and the stored %, and audit once.
+ * phase's existing ones, refresh the budgets and the stored %, and audit once. On a baselined
+ * project it goes through `projects.boq.change` with the import's total: while it waits the job
+ * is `waiting` (its rows frozen, the sweep leaving it alone) and nothing is added.
  */
 export async function commitBoqImport(
   ctx: ServiceContext,
-  input: { jobId: string },
+  input: z.output<typeof boqImportChangeInput>,
   now: Date = new Date(),
-): Promise<{ job: BoqImportJob; summary: BoqSummary }> {
+): Promise<ImportOutput> {
   assertImportAvailable(ctx)
+  // Before any lock: a request past its 7 days stages its job again, so it can be sent again.
+  await expireOnRead(ctx.db, ctx.organizationId)
   return ctx.db.transaction(async (tx) => {
     const { project: p, job } = await lockProjectAndJob(tx, ctx, input.jobId)
     assertOwnStaged(job, ctx)
     assertWritable(p)
-    assertAllArrived(await receivedRows(tx, job), job)
-    const rows = await checkJobRows(tx, ctx, job)
-    const toFix = rows.filter((r) => r.status === 'needs_fix')
-    if (toFix.some((r) => r.problems.some((x) => x.code === 'phase_not_on_project'))) {
-      throw conflict(
-        'phase_removed',
-        'A phase these rows use was removed from the project. Pick a phase for them.',
-      )
+    const prepared = await prepareCommit(tx, ctx, p, job, { write: true })
+    if (!p.budgetBaselinedAt) {
+      const done = await writeCommit(tx, ctx, p, job, prepared, now, RAN_AT_ONCE)
+      return { job: done.job, summary: done.summary, waiting: null, emails: [] }
     }
-    if (toFix.length > 0) {
-      throw conflict(
-        'rows_need_fixing',
-        `${plural(toFix.length, 'row still needs', 'rows still need')} fixing.`,
-      )
-    }
-    const ready = rows.filter((r) => r.kind === 'item' && r.status === 'ready')
-    if (ready.length === 0) {
-      throw conflict(
-        'nothing_to_import',
-        "There's nothing to import: every row is skipped. Bring back a row, or cancel.",
-      )
-    }
-    const after = (await itemCount(tx, ctx, p.id)) + ready.length
-    if (after > MAX_BOQ_ITEMS) {
-      throw conflict(
-        'too_many_items',
-        `${p.name} would have ${after.toLocaleString('en-NG')} BoQ items. Keep it to ${MAX_BOQ_ITEMS.toLocaleString('en-NG')}.`,
-      )
-    }
-    const { ids, created } = await materialsFor(tx, ctx, ready)
-    const phases = await tx
-      .select({
-        id: projectPhases.id,
-        phase: projectPhases.phase,
-        last: sql<number>`(select coalesce(max(b.sort_order), 0)::int from boq_items b
-          where b.organization_id = ${qualified(projectPhases.organizationId)}
-            and b.phase_id = ${qualified(projectPhases.id)})`,
-      })
-      .from(projectPhases)
-      .where(
-        and(
-          eq(projectPhases.organizationId, ctx.organizationId),
-          eq(projectPhases.projectId, p.id),
-        ),
-      )
-    const phaseOf = new Map(phases.map((ph) => [ph.phase, { id: ph.id, next: ph.last }]))
-    const values = ready.map((r) => {
-      const ph = r.phase ? phaseOf.get(r.phase) : undefined
-      if (!ph || !r.values.quantity || !r.values.rate || !r.values.amount || !r.values.unit) {
-        throw new Error('a ready row has a phase, unit, quantity, rate and amount')
-      }
-      ph.next += 1
-      const materialId = !r.material
-        ? null
-        : 'id' in r.material
-          ? r.material.id
-          : (ids.get(r.material.newName.toLowerCase()) ?? null)
-      return {
-        organizationId: ctx.organizationId,
+    await assertRoomToAsk(tx, ctx, p.id)
+    const outcome = await requestOrRun(tx, ctx, boqChangePlugin, {
+      payload: {
+        kind: 'import',
+        jobId: job.id,
         projectId: p.id,
-        phaseId: ph.id,
-        areaId: r.areaId,
-        materialId,
-        importJobId: job.id,
-        itemRef: r.values.itemRef,
-        section: r.values.section,
-        description: r.values.description ?? '',
-        specification: r.values.specification,
-        unit: r.values.unit,
-        quantity: r.values.quantity,
-        rate: r.values.rate,
-        amount: r.values.amount,
-        sortOrder: ph.next,
-        createdByUserId: ctx.user.id,
-      }
+        total: prepared.counts.total,
+        items: prepared.ready.length,
+        rowsHash: readyRowsHash(prepared.ready),
+      },
+      reason: input.reason,
     })
-    for (let i = 0; i < values.length; i += INSERT_BATCH) {
-      await tx.insert(boqItems).values(values.slice(i, i + INSERT_BATCH))
-    }
-    const touched = [...new Set(values.map((v) => v.phaseId))]
-    await refreshBudgets(tx, ctx, p.id, touched)
-    await refreshProgress(tx, ctx, p.id)
-    const c = countBoqImport(rows)
-    const summary: Summary = {
-      items: values.length,
-      materialsCreated: created,
-      skipped: c.skipped,
-      total: c.total,
-      fileTotal: c.fileTotal,
-      perPhase: c.perPhase,
+    if (outcome.ran) {
+      const done = ranAs(outcome.result, 'import')
+      return { job: done.job, summary: done.summary, waiting: null, emails: done.emails }
     }
     await tx
       .update(importJobs)
-      .set({
-        status: 'imported',
-        importedAt: now,
-        importedByUserId: ctx.user.id,
-        undoUntil: new Date(now.getTime() + UNDO_DAYS * DAY),
-        summary,
-      })
+      .set({ status: 'waiting', approvalRequestId: outcome.requestId, lastApprovalRequestId: null })
       .where(and(eq(importJobs.organizationId, ctx.organizationId), eq(importJobs.id, job.id)))
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'projects.boq.imported',
-      actor: actorOf(ctx),
-      target: projectTarget(p),
-      metadata: {
-        entityId: p.entityId,
-        jobId: job.id,
-        fileName: job.fileName,
-        items: values.length,
-        materialsCreated: created,
-        total: c.total,
-      },
-    })
     return {
       job: await jobRow(tx, ctx, p, job.id, now),
       summary: await boqSummary(tx, ctx, p.id),
+      waiting: waitingOf(outcome),
+      emails: outcome.emails,
     }
   })
-}
-
-const createdBy = alias(users, 'import_created_by')
-const importedBy = alias(users, 'import_imported_by')
-const undoneBy = alias(users, 'import_undone_by')
-
-function jobQuery(db: DbOrTx) {
-  return db
-    .select({
-      id: importJobs.id,
-      fileName: importJobs.fileName,
-      status: importJobs.status,
-      createdByName: createdBy.name,
-      createdAt: importJobs.createdAt,
-      importedAt: importJobs.importedAt,
-      importedByName: importedBy.name,
-      undoneAt: importJobs.undoneAt,
-      undoneByName: undoneBy.name,
-      undoUntil: importJobs.undoUntil,
-      total: sql<string | null>`${importJobs.summary}->>'total'`,
-      itemCount: sql<number>`(select count(*)::int from boq_items b
-        where b.organization_id = ${qualified(importJobs.organizationId)}
-          and b.import_job_id = ${qualified(importJobs.id)})`,
-      editedSince: sql<number>`(select count(*)::int from boq_items b
-        where b.organization_id = ${qualified(importJobs.organizationId)}
-          and b.import_job_id = ${qualified(importJobs.id)} and b.version > 1)`,
-    })
-    .from(importJobs)
-    .innerJoin(createdBy, eq(createdBy.id, importJobs.createdByUserId))
-    .leftJoin(importedBy, eq(importedBy.id, importJobs.importedByUserId))
-    .leftJoin(undoneBy, eq(undoneBy.id, importJobs.undoneByUserId))
-}
-
-type JobRecord = Awaited<ReturnType<typeof jobQuery>>[number]
-
-function toJob(
-  r: JobRecord,
-  ctx: Pick<ServiceContext, 'member'>,
-  p: Pick<ProjectRecord, 'archivedAt' | 'entityArchived'>,
-  now: Date,
-): BoqImportJob {
-  return {
-    id: r.id,
-    fileName: r.fileName,
-    status: r.status,
-    createdBy: { name: r.createdByName },
-    createdAt: r.createdAt.toISOString(),
-    importedAt: r.importedAt?.toISOString() ?? null,
-    importedBy: r.importedByName ? { name: r.importedByName } : null,
-    undoneAt: r.undoneAt?.toISOString() ?? null,
-    undoneBy: r.undoneByName ? { name: r.undoneByName } : null,
-    itemCount: r.itemCount,
-    total: r.total,
-    undoUntil: r.undoUntil?.toISOString() ?? null,
-    canUndo:
-      r.status === 'imported' &&
-      r.undoUntil !== null &&
-      now <= r.undoUntil &&
-      readOnlyReason(p) === null &&
-      hasPermission(ctx.member.permissions, 'projects', 'edit'),
-    editedSince: r.editedSince,
-  }
-}
-
-async function jobRow(
-  db: DbOrTx,
-  ctx: ServiceContext,
-  p: ProjectRecord,
-  id: string,
-  now: Date,
-): Promise<BoqImportJob> {
-  const [row] = await jobQuery(db).where(
-    and(eq(importJobs.organizationId, ctx.organizationId), eq(importJobs.id, id)),
-  )
-  if (!row) throw notFound()
-  return toJob(row, ctx, p, now)
 }
 
 /** Import history (projects.view): imported and undone ones, and the caller's own staged one. */
@@ -779,6 +560,8 @@ export async function listBoqImports(
   now: Date = new Date(),
 ) {
   assertImportAvailable(ctx)
+  // So the history never shows "waiting" for a request that has run out (review 3).
+  await expireOnRead(ctx.db, ctx.organizationId)
   const p = await loadProject(ctx.db, ctx, input.projectId)
   const where = and(
     eq(importJobs.organizationId, ctx.organizationId),
@@ -786,7 +569,10 @@ export async function listBoqImports(
     eq(importJobs.projectId, p.id),
     or(
       inArray(importJobs.status, ['imported', 'undone']),
-      and(eq(importJobs.status, 'staged'), eq(importJobs.createdByUserId, ctx.user.id)),
+      and(
+        inArray(importJobs.status, ['staged', 'waiting']),
+        eq(importJobs.createdByUserId, ctx.user.id),
+      ),
     ),
   )
   const { limit, offset } = pageOffset(input)
@@ -818,7 +604,7 @@ export async function listWaitingBoqImports(
   const where = and(
     eq(importJobs.organizationId, ctx.organizationId),
     eq(importJobs.kind, 'boq'),
-    eq(importJobs.status, 'staged'),
+    inArray(importJobs.status, ['staged', 'waiting']),
     eq(importJobs.createdByUserId, ctx.user.id),
     projectScope(ctx),
   )
@@ -832,6 +618,7 @@ export async function listWaitingBoqImports(
       ctx.db
         .select({
           id: importJobs.id,
+          status: importJobs.status,
           fileName: importJobs.fileName,
           createdAt: importJobs.createdAt,
           projectId: projects.id,
@@ -851,7 +638,12 @@ export async function listWaitingBoqImports(
         .where(where),
   ])
   return toPage(
-    rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    rows.map((r) => ({
+      ...r,
+      // The where clause keeps only these two.
+      status: r.status === 'waiting' ? ('waiting' as const) : ('staged' as const),
+      createdAt: r.createdAt.toISOString(),
+    })),
     input,
     count?.n ?? 0,
   )
@@ -860,73 +652,37 @@ export async function listWaitingBoqImports(
 /**
  * Undo (projects.edit), one transaction, within 7 days: removes exactly the items the import
  * added, edited ones included (question 12). Hand-added items, the materials it created and the
- * original budget stay. Slice 4's PO lines will refuse it with their restrict key.
+ * original budget stay. On a baselined project it goes through `projects.boq.change` with what it
+ * would remove. Slice 4's PO lines will refuse it with their restrict key.
  */
 export async function undoBoqImport(
   ctx: ServiceContext,
-  input: { jobId: string },
+  input: z.output<typeof boqImportChangeInput>,
   now: Date = new Date(),
-): Promise<{ job: BoqImportJob; summary: BoqSummary }> {
+): Promise<ImportOutput> {
   assertImportAvailable(ctx)
   return ctx.db.transaction(async (tx) => {
     const { project: p, job } = await lockProjectAndJob(tx, ctx, input.jobId)
-    if (job.status === 'undone') {
-      const on = job.undoneAt ? ` on ${formatDate(job.undoneAt)}` : ''
-      throw conflict('already_undone', `This import was undone${on}.`)
+    const { items, total } = await prepareUndo(tx, ctx, p, job, now)
+    if (!p.budgetBaselinedAt) {
+      const done = await writeUndo(tx, ctx, p, job, items, now, RAN_AT_ONCE)
+      return { job: done.job, summary: done.summary, waiting: null, emails: [] }
     }
-    if (job.status !== 'imported' || !job.undoUntil) throw notFound()
-    if (now > job.undoUntil) {
-      throw conflict('undo_expired', `Undo was available until ${formatDate(job.undoUntil)}.`)
-    }
-    assertWritable(p)
-    const items = await tx
-      .select({
-        id: boqItems.id,
-        phaseId: boqItems.phaseId,
-        version: boqItems.version,
-        description: boqItems.description,
-        quantity: boqItems.quantity,
-        rate: boqItems.rate,
-        amount: boqItems.amount,
-      })
-      .from(boqItems)
-      .where(and(eq(boqItems.organizationId, ctx.organizationId), eq(boqItems.importJobId, job.id)))
-    await tx
-      .delete(boqItems)
-      .where(and(eq(boqItems.organizationId, ctx.organizationId), eq(boqItems.importJobId, job.id)))
-    await refreshBudgets(tx, ctx, p.id, [...new Set(items.map((i) => i.phaseId))])
-    await refreshProgress(tx, ctx, p.id)
-    await tx
-      .update(importJobs)
-      .set({ status: 'undone', undoneAt: now, undoneByUserId: ctx.user.id })
-      .where(and(eq(importJobs.organizationId, ctx.organizationId), eq(importJobs.id, job.id)))
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'projects.boq.import_undone',
-      actor: actorOf(ctx),
-      target: projectTarget(p),
-      metadata: {
-        entityId: p.entityId,
-        jobId: job.id,
-        fileName: job.fileName,
-        items: items.length,
-        editedSince: items.filter((i) => i.version > 1).length,
-        // Exactly what went (security L2): every id, and what the edited ones read before Undo.
-        itemIds: items.map((i) => i.id),
-        edited: items
-          .filter((i) => i.version > 1)
-          .map((i) => ({
-            id: i.id,
-            description: i.description,
-            quantity: i.quantity,
-            rate: i.rate,
-            amount: i.amount,
-          })),
-      },
+    await assertNotWaiting(tx, ctx, { type: BOQ_SUBJECT.job, id: job.id }, WAITING_UNDO)
+    await assertRoomToAsk(tx, ctx, p.id)
+    const outcome = await requestOrRun(tx, ctx, boqChangePlugin, {
+      payload: { kind: 'undo', jobId: job.id, projectId: p.id, total, items: items.length },
+      reason: input.reason,
     })
+    if (outcome.ran) {
+      const done = ranAs(outcome.result, 'undo')
+      return { job: done.job, summary: done.summary, waiting: null, emails: done.emails }
+    }
     return {
       job: await jobRow(tx, ctx, p, job.id, now),
       summary: await boqSummary(tx, ctx, p.id),
+      waiting: waitingOf(outcome),
+      emails: outcome.emails,
     }
   })
 }

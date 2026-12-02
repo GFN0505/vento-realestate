@@ -11,7 +11,8 @@ import { projectQuery } from '../../projects-queries'
 import { discardImport } from './import-actions'
 import type { Draft } from './import-draft'
 import { LazyImportHistory } from './import-history-lazy'
-import { importCountsQuery } from './import-queries'
+import { importCountsQuery, importsQuery } from './import-queries'
+import { ImportReview } from './import-review'
 import type { ImportSearch, ImportStep as Step } from './import-search'
 import { ImportStep } from './import-step'
 import { IMPORT_COPY, steps } from './import-words'
@@ -57,6 +58,10 @@ export function BoqImportPage() {
   const step: Step = search.step ?? 'upload'
   const job = search.job
   const state = useJobState(projectId, job, step === 'preview' || step === 'import')
+  // A summary whose job is staged again (rejected, expired or cancelled): Import isn't done, so
+  // the steps don't tick it. The summary's own read (shared cache).
+  const history = useQuery({ ...importsQuery(projectId), enabled: step === 'summary' && !!job })
+  const staged = history.data?.items.find((j) => j.id === job)?.status === 'staged'
   // The counts the preview keeps current (shared cache; read only here).
   const needsFix = useQuery({ ...importCountsQuery(job ?? ''), enabled: false }).data?.needsFix
   const go = (patch: ImportSearch, replace = false) =>
@@ -85,6 +90,21 @@ export function BoqImportPage() {
     )
   }
   if (!p) return <ProjectSkeleton />
+  if (search.review && job) {
+    // An approver's read-only look at a waiting import: no steps, nothing to leave or discard.
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <PageHeader title={IMPORT_COPY.title} />
+        <ImportReview
+          project={p}
+          requestId={search.review}
+          jobId={job}
+          page={search.page ?? 1}
+          onPage={(page) => void go({ page: page > 1 ? page : undefined })}
+        />
+      </div>
+    )
+  }
   const allowed = p.readOnly === null && can(access.permissions, 'projects', 'create')
   const sending = starting.sending !== null
   // A job that isn't this person's waiting import here, or a step that needs one (S4, C3): said
@@ -95,7 +115,7 @@ export function BoqImportPage() {
       : (step === 'preview' || step === 'import') && !job
         ? IMPORT_COPY.pickAgain
         : null
-  const shown: Step = gone ? 'upload' : step
+  const shown: Step = gone ? 'upload' : step === 'summary' && staged ? 'import' : step
 
   async function check(confirmed = false) {
     if (!draft) return

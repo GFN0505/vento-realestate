@@ -41,5 +41,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0033](0033-spreadsheet-import-parsed-in-the-browser.md) | Spreadsheet import: parsed in the browser, staged and checked on the server, saved only on Import, undone by job | accepted (server side built in Projects slice 3 PR 2; the browser side in PR 4) |
 | [0034](0034-phase-budgets-are-stored-sums-of-the-boq.md) | Phase budgets are stored sums of the BoQ; budgets weight progress; the original budget is kept once | accepted (built in Projects slice 3 PR 1; amended by 0035) |
 | [0035](0035-original-budget-kept-by-owner-or-admin.md) | The original budget is kept by an Owner or Admin; approvals for post-baseline BoQ changes and an owner-only superseding baseline come before purchasing or Finance read budgets | accepted (amends 0034; built in Projects slice 3 PR 1) |
+| [0038](0038-budget-changes-after-baseline-wait-for-approval.md) | Budget changes after the baseline wait for approval; an owner can supersede the baseline | accepted (builds 0035's follow-ups; built in Projects slice 4 PR 1) |
 
 Template: [0000-template.md](0000-template.md)

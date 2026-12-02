@@ -1,5 +1,11 @@
-import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
+import {
+  requireAllEntities,
+  requireOwner,
+  requirePermission,
+  userRateLimit,
+} from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
+import { type EmailMessage, type Mailer, sendAll } from '@/email/mailer'
 import { assertLinkAllowed } from '@/modules/land/document-link.service'
 import { member } from '@/orpc'
 import { addBoqItem, getBoqItem, listBoq, removeBoqItem, updateBoqItem } from './boq.service'
@@ -16,7 +22,7 @@ import {
   startBoqImport,
   undoBoqImport,
 } from './boq-import.service'
-import { getBudget, keepOriginalBudget } from './budget.service'
+import { getBudget, keepOriginalBudget, supersedeOriginalBudget } from './budget.service'
 import { diaryPhotoLink, diarySetup, getDiaryEntry, listDiary } from './diary.service'
 import {
   archiveDiaryEntry,
@@ -82,6 +88,25 @@ const archiveMaterials = requirePermission('projects', 'delete', 'archive materi
 const keepOriginal = requirePermission('settings', 'edit', 'keep the original budget')
 // Owner decision B: the library is shared by every company and project, so changing or
 // withdrawing what's in it needs access to all of them; anyone may still add to it.
+// Decision 0038: superseding the original budget is the owners' alone, with a reason.
+const supersedeOriginal = requireOwner('Only owners can supersede the original budget.')
+// Every BoQ change may email approvers (decision 0038), so they share one limit per person a
+// minute (security M2): plenty for typing in a BoQ, too few to flood an inbox.
+const boqChanges = userRateLimit('boq.change', 30)
+
+/**
+ * A BoQ change sent for approval tells its approvers by email once the transaction committed, so
+ * a mail failure never undoes it (decision 0024).
+ */
+async function mailAfter<T extends { emails: EmailMessage[] }>(
+  context: { mailer: Mailer },
+  run: Promise<T>,
+): Promise<Omit<T, 'emails'>> {
+  const { emails, ...result } = await run
+  await sendAll(context.mailer, emails)
+  return result
+}
+
 const wholeLibrary = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change shared materials and rates. ${
@@ -276,13 +301,22 @@ export const projectsRouter = {
       .handler(({ context, input }) => getBoqItem(serviceContext(context), input.id)),
     addItem: member.projects.boq.addItem
       .use(addCosts)
-      .handler(({ context, input }) => addBoqItem(serviceContext(context), input)),
+      .use(boqChanges)
+      .handler(({ context, input }) =>
+        mailAfter(context, addBoqItem(serviceContext(context), input)),
+      ),
     updateItem: member.projects.boq.updateItem
       .use(editCosts)
-      .handler(({ context, input }) => updateBoqItem(serviceContext(context), input)),
+      .use(boqChanges)
+      .handler(({ context, input }) =>
+        mailAfter(context, updateBoqItem(serviceContext(context), input)),
+      ),
     removeItem: member.projects.boq.removeItem
       .use(editCosts)
-      .handler(({ context, input }) => removeBoqItem(serviceContext(context), input)),
+      .use(boqChanges)
+      .handler(({ context, input }) =>
+        mailAfter(context, removeBoqItem(serviceContext(context), input)),
+      ),
   },
   budget: {
     get: member.projects.budget.get
@@ -292,6 +326,14 @@ export const projectsRouter = {
       .use(editCosts)
       .use(keepOriginal)
       .handler(({ context, input }) => keepOriginalBudget(serviceContext(context), input)),
+    supersede: member.projects.budget.supersede
+      .use(editCosts)
+      .use(supersedeOriginal)
+      .handler(({ context, input }) =>
+        mailAfter(context, supersedeOriginalBudget(serviceContext(context), input)).then(
+          (r) => r.view,
+        ),
+      ),
   },
   // Import BoQ (PR 2): `platform.import` is checked in the service (NOT_FOUND without it). The
   // heavy calls are limited per person a minute (security H1): a 5,000-row file is 10 batches
@@ -321,7 +363,10 @@ export const projectsRouter = {
       .handler(({ context, input }) => fixBoqImportSection(serviceContext(context), input)),
     commit: member.projects.boqImport.commit
       .use(addCosts)
-      .handler(({ context, input }) => commitBoqImport(serviceContext(context), input)),
+      .use(boqChanges)
+      .handler(({ context, input }) =>
+        mailAfter(context, commitBoqImport(serviceContext(context), input)),
+      ),
     discard: member.projects.boqImport.discard
       .use(addCosts)
       .handler(({ context, input }) => discardBoqImport(serviceContext(context), input)),
@@ -333,6 +378,9 @@ export const projectsRouter = {
       .handler(({ context, input }) => listWaitingBoqImports(serviceContext(context), input)),
     undo: member.projects.boqImport.undo
       .use(editCosts)
-      .handler(({ context, input }) => undoBoqImport(serviceContext(context), input)),
+      .use(boqChanges)
+      .handler(({ context, input }) =>
+        mailAfter(context, undoBoqImport(serviceContext(context), input)),
+      ),
   },
 }

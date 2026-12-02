@@ -6,6 +6,7 @@ import { approvalDecidedEmail } from '@/email/templates/approval-decided'
 import { approvalNeededEmail } from '@/email/templates/approval-needed'
 import { approvalNoApproverEmail } from '@/email/templates/approval-no-approver'
 import { approvalRuleChangedEmail } from '@/email/templates/approval-rule-changed'
+import { budgetSupersededEmail } from '@/email/templates/budget-superseded'
 import { encumbranceRecordedEmail } from '@/email/templates/encumbrance-recorded'
 import { invitationEmail } from '@/email/templates/invitation'
 import type { RenderedEmail } from '@/email/templates/layout'
@@ -210,6 +211,20 @@ const EMAILS: [string, RenderedEmail][] = [
       title: 'Make Aisha Bello an owner',
       at: '14:30',
       on: '27 Nov 2026',
+      url: 'http://x',
+    }),
+  ],
+  [
+    'budgetSupersededEmail',
+    budgetSupersededEmail({
+      ownerName: 'Olumide Bankole',
+      organizationName: 'Vento Homes Ltd',
+      projectName: 'Victoria Gardens Phase 2',
+      fromTotal: '₦3,050,000,000',
+      toTotal: '₦3,100,000,000',
+      version: 2,
+      reason: 'The bank signed the revised BoQ',
+      ...at,
       url: 'http://x',
     }),
   ],

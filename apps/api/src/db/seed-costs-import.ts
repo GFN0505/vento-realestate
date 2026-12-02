@@ -14,6 +14,8 @@ import {
 } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
+import { decide } from '@/approvals/engine'
+import { approvalPlugins } from '@/approvals/registry'
 import { addBoqItem } from '@/modules/projects/boq.service'
 import {
   addBoqImportRows,
@@ -28,13 +30,15 @@ import { boqItems, importJobs } from './schema'
 // Victoria Gardens Phase 2's BoQ (plan §10, PR 2): the QS's 612-item file imported through the
 // real import path as Kunle, 60 days ago (so Undo has expired); kept as the original budget by
 // the owner (₦3,050,000,000, decision 0035); then "Additional columns, Block C" (₦50,000,000)
-// added by hand, so the page reads "Revised from ₦3,050,000,000". Budgets end in the default
-// proportions (₦3.1bn split 5/15/30/10/15/15/7/3), so the seeded 46% holds.
+// added by hand through approval (Kunle asks, Olumide approves: decision 0038), so the page reads
+// "Revised from ₦3,050,000,000". Budgets end in the default proportions (₦3.1bn split
+// 5/15/30/10/15/15/7/3), so the seeded 46% holds. The baseline history shows v1.
 
 export const VG_FILE = 'VG2-BoQ-rev3.xlsx'
 /** Fixed per project: a rerun finds the imported job and stops. */
 export const VG_SHA = createHash('sha256').update('golden thread · VG2-BoQ-rev3').digest('hex')
 export const VG_REVISION = 'Additional columns, Block C'
+export const VG_REVISION_REASON = 'The structural engineer added 20 columns to Block C'
 
 /** What the import brings per phase (superstructure is ₦880m; the hand-added ₦50m follows). */
 const TARGETS: Record<ProjectPhase, string> = {
@@ -250,7 +254,9 @@ export async function seedVictoriaGardensBoq(
   if (!revised) {
     const superstructure = project.phases.find((p) => p.phase === 'superstructure')
     if (!superstructure) throw new Error('Victoria Gardens Phase 2 has no superstructure')
-    await addBoqItem(
+    // After the baseline, so it goes through projects.boq.change (decision 0038): Kunle asks,
+    // Olumide approves. Without the default rule (an organization that removed it) it runs at once.
+    const sent = await addBoqItem(
       kunle,
       addBoqItemInput.parse({
         projectId: project.id,
@@ -260,8 +266,20 @@ export async function seedVictoriaGardensBoq(
         quantity: '20',
         rate: '2500000',
         section: BILLS.superstructure,
+        reason: VG_REVISION_REASON,
       }),
     )
+    if (sent.waiting) {
+      await decide(
+        owner,
+        {
+          requestId: sent.waiting.requestId,
+          decision: 'approve',
+          comment: 'Matches the structural engineer’s drawing',
+        },
+        approvalPlugins(),
+      )
+    }
     added += 1
   }
   return added

@@ -34,7 +34,8 @@ const WIDTH: Record<Editable, string> = {
 type Props = {
   row: BoqImportRow
   field: Editable
-  fixes: ImportFixes
+  /** Without fixes the cell only reads (an approver looking at a waiting import). */
+  fixes?: ImportFixes
   className?: string
 }
 
@@ -58,6 +59,7 @@ export function PreviewCell({ row, field, fixes, className }: Props) {
   }, [display])
 
   const editable =
+    fixes !== undefined &&
     row.kind === 'item' &&
     row.status !== 'skipped' &&
     (row.status === 'needs_fix' || fixes.kept.has(row.rowNumber))
@@ -73,12 +75,13 @@ export function PreviewCell({ row, field, fixes, className }: Props) {
     )
   }
 
-  const pending = fixes.pending.has(row.rowNumber)
+  const fixer = fixes
+  const pending = fixer.pending.has(row.rowNumber)
   function commit(raw: string) {
     const text = raw.trim()
     if (pending || text === display || text === sent.current) return
     sent.current = text
-    void fixes.fixRow(row, { [field]: text } as RowSet, true).then(
+    void fixer.fixRow(row, { [field]: text } as RowSet, true).then(
       // Only if focus fell off the page (a control vanished): back into this row.
       (ok) => {
         if (ok) void focusAfterFix({ row: row.rowNumber, origin: null })

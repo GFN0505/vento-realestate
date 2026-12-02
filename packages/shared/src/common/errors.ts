@@ -317,6 +317,17 @@ export const conflictReason = z.enum([
   'nothing_to_import',
   /** Three imports already waiting for this person, or twenty in the organization. */
   'too_many_imports',
+  // Projects & site (slice 4 PR 1): budget controls (decision 0038).
+  /** A change to this BoQ item (or an Undo of this import) already waits for approval. */
+  'waiting_for_approval',
+  /** Supersede original budget on a project whose original budget isn't kept yet. */
+  'not_baselined',
+  /** Import again (or change the preview) while the import waits for approval. */
+  'job_waiting',
+  /** Fifty BoQ changes already waiting for this person on this project (security M2). */
+  'too_many_waiting',
+  /** Supersede original budget when every phase already equals its original (review 9). */
+  'nothing_to_supersede',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -400,7 +411,10 @@ export const errorMap = {
        */
       next: z.enum(['end_trial', 'change_ai_budget', 'resend_invitation']).optional(),
       invitationId: id.optional(),
-      /** `approval_pending`: the request already waiting for this record and action. */
+      /**
+       * `approval_pending`: the request already waiting for this record and action;
+       * `waiting_for_approval`: the BoQ change waiting on this item or import (Cancel request).
+       */
       requestId: id.optional(),
       /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */
       count: z.number().int().min(0).optional(),

@@ -78,9 +78,18 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 }
 
 /**
+ * Postgres foreign_key_violation, optionally on a named constraint: a restrict key refused a
+ * delete (slice 4: a BoQ item on a purchase order), or a reference to a row that's gone.
+ */
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
+  const e = findPgError(error)
+  return e?.code === '23503' && (!constraint || e.constraint === constraint)
+}
+
+/**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
- * diary), named in CONSTRAINT.
+ * diary, 0035 and 0037 costs and imports, 0039 budget controls), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -143,6 +152,8 @@ export type GuardName =
   | 'import_jobs_never_deleted'
   | 'import_job_rows_staged_only'
   | 'boq_items_import_staged'
+  | 'budget_baselines_append_only'
+  | 'projects_budget_baseline_forward'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

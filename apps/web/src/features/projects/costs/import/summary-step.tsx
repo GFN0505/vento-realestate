@@ -1,23 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { PHASE_LABELS, type ProjectDetail } from '@vento/shared'
-import { CheckCircle2Icon } from 'lucide-react'
-import { type ReactNode, useId, useRef, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { CheckCircle2Icon, LoaderCircleIcon } from 'lucide-react'
+import { type ReactNode, useId, useRef } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate } from '@/lib/format'
-import { formatDateTime } from '@/lib/format-more'
+import { formatDateTimeYear } from '@/lib/format-more'
 import { boqListQuery } from '../costs-queries'
 import { naira } from '../money-words'
-import { undoImport } from './import-actions'
 import { importedPhasesKey, importsQuery } from './import-queries'
-import { IMPORT_COPY, itemsText, undoBody, undoUntilLine } from './import-words'
+import { IMPORT_COPY, undoUntilLine } from './import-words'
+import { LastRequestNote } from './last-request'
 import { StepTitle } from './step-title'
+import { UndoWaiting, WaitingSummary } from './summary-waiting'
+import { useUndoImport } from './use-undo-import'
 
 /**
  * Summary (board ImportWizard, step 5): what was added, each phase's budget now, **View BoQ**
  * and **Undo import** for 7 days (it removes exactly what this import added, edited or not).
+ * An import sent for approval (decision 0038) shows *Waiting for approval* instead.
  */
 export function SummaryStep({ project, jobId }: { project: ProjectDetail; jobId: string }) {
   const id = useId()
@@ -25,12 +27,15 @@ export function SummaryStep({ project, jobId }: { project: ProjectDetail; jobId:
   const list = useQuery(importsQuery(project.id))
   const job = list.data?.items.find((j) => j.id === jobId)
   const boq = useQuery(boqListQuery({ projectId: project.id, page: 1 })).data
-  const [asking, setAsking] = useState(false)
-  const [pending, setPending] = useState(false)
   // After Undo the dialog closes onto the heading, now "Import undone" (UI review 1).
   const heading = useRef<HTMLHeadingElement>(null)
-  // The confirm's words as it opened: undoing makes the job's count 0 while it closes.
-  const [asked, setAsked] = useState({ items: 0, edited: 0 })
+  const undo = useUndoImport({
+    projectId: project.id,
+    kept: Boolean(project.costs?.baselinedAt),
+    returnFocus: heading,
+  })
+  const waitingOn = (kind: 'import' | 'undo') =>
+    boq?.summary.pending.find((p) => p.kind === kind && p.jobId === jobId)
   // The phases this import added to (kept at commit); after a reload, the phases with items.
   const added = queryClient.getQueryData<string[]>(importedPhasesKey(jobId))
 
@@ -45,19 +50,40 @@ export function SummaryStep({ project, jobId }: { project: ProjectDetail; jobId:
   if (job.status === 'staged') {
     return (
       <SummaryNote>
-        {IMPORT_COPY.notFinished}{' '}
-        <Link
-          to="/projects/$projectId/import-boq"
-          params={{ projectId: project.id }}
-          search={{ step: 'preview', job: job.id }}
-          className="font-semibold text-link underline-offset-4 hover:underline"
-        >
-          Continue the import
-        </Link>
+        {job.lastRequest && (
+          <LastRequestNote last={job.lastRequest} className="mb-1.5 font-medium" />
+        )}
+        {/* Its own paragraph: what ended the request, then where the import stands. */}
+        <p>
+          {IMPORT_COPY.notFinished}{' '}
+          <Link
+            to="/projects/$projectId/import-boq"
+            params={{ projectId: project.id }}
+            search={{ step: 'preview', job: job.id }}
+            className="font-semibold text-link underline-offset-4 hover:underline"
+          >
+            Continue the import
+          </Link>
+        </p>
       </SummaryNote>
     )
   }
+  if (job.status === 'waiting') {
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+        <WaitingSummary
+          job={job}
+          change={waitingOn('import')}
+          projectId={project.id}
+          titleId={`${id}-title`}
+          heading={heading}
+        />
+        <ViewBoq projectId={project.id} />
+      </section>
+    )
+  }
   const undone = job.status === 'undone'
+  const undoWaiting = waitingOn('undo')
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <div className="flex items-start gap-3">
@@ -68,7 +94,7 @@ export function SummaryStep({ project, jobId }: { project: ProjectDetail; jobId:
           </StepTitle>
           <p className="text-muted-foreground text-sm">
             {job.fileName} · by {job.importedBy?.name ?? job.createdBy.name}
-            {job.importedAt && ` · ${formatDateTime(job.importedAt)}`}
+            {job.importedAt && ` · ${formatDateTimeYear(job.importedAt)}`}
           </p>
         </div>
       </div>
@@ -108,50 +134,39 @@ export function SummaryStep({ project, jobId }: { project: ProjectDetail; jobId:
           )}
         </>
       )}
+      {undoWaiting && <UndoWaiting change={undoWaiting} projectId={project.id} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/projects/$projectId"
-          params={{ projectId: project.id }}
-          search={{ tab: 'boq' }}
-          className={buttonVariants({ className: 'max-md:h-11' })}
-        >
-          View BoQ
-        </Link>
-        {job.canUndo && !undone && (
+        <ViewBoq projectId={project.id} />
+        {job.canUndo && !undone && !undoWaiting && (
           <Button
             variant="outline"
-            onClick={() => {
-              setAsked({ items: job.itemCount, edited: job.editedSince })
-              setAsking(true)
-            }}
+            onClick={() => undo.start(job)}
+            disabled={undo.checking === job.id}
             className="max-md:h-11"
           >
+            {undo.checking === job.id && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             Undo import
           </Button>
         )}
       </div>
-      {job.undoUntil && !undone && (
+      {job.undoUntil && !undone && !undoWaiting && (
         <p className="text-muted-foreground text-sm">{undoUntilLine(job.undoUntil)}</p>
       )}
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title={IMPORT_COPY.undoTitle}
-        cancelLabel={IMPORT_COPY.keepImport}
-        confirmLabel={`Remove ${itemsText(asked.items)}`}
-        returnFocus={heading}
-        destructive
-        pending={pending}
-        onConfirm={async () => {
-          setPending(true)
-          await undoImport(queryClient, project.id, job.id, asked.items)
-          setPending(false)
-          setAsking(false)
-        }}
-      >
-        {undoBody(asked.items, asked.edited)}
-      </ConfirmDialog>
+      {undo.dialogs}
     </section>
+  )
+}
+
+function ViewBoq({ projectId }: { projectId: string }) {
+  return (
+    <Link
+      to="/projects/$projectId"
+      params={{ projectId }}
+      search={{ tab: 'boq' }}
+      className={buttonVariants({ className: 'max-md:h-11 self-start' })}
+    >
+      View BoQ
+    </Link>
   )
 }
 

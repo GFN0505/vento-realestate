@@ -1,14 +1,25 @@
-import { type BoqItemRow, type BoqSummary, PHASE_LABELS } from '@vento/shared'
-import { ChevronRightIcon } from 'lucide-react'
+import {
+  type BoqItemRow,
+  type BoqPendingChange,
+  type BoqSummary,
+  PHASE_LABELS,
+} from '@vento/shared'
+import { ChevronRightIcon, Clock3Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { itemDetails, workingLine } from './boq-words'
+import { editLine, itemWaitingLine } from './budget-change-words'
 import { naira } from './money-words'
+import type { PendingGroups } from './pending-groups'
+import { CancelRequest } from './pending-parts'
+import { PendingStrip } from './pending-strip'
 import { RateNews } from './rate-cell'
 
 type Props = {
   items: readonly BoqItemRow[]
   summary: BoqSummary
+  pending: PendingGroups
+  projectId: string
   onOpen: ((id: string) => void) | null
   onIntent: () => void
 }
@@ -17,7 +28,7 @@ type Props = {
  * Phones (plan §9): one card per item under its phase's heading and total: the description,
  * "18,400 bag × ₦8,600" and the amount, then the material's latest price. A tap opens it.
  */
-export function BoqCards({ items, summary, onOpen, onIntent }: Props) {
+export function BoqCards({ items, summary, pending, projectId, onOpen, onIntent }: Props) {
   const groups: { phaseId: string; items: BoqItemRow[] }[] = []
   for (const item of items) {
     const last = groups.at(-1)
@@ -43,12 +54,28 @@ export function BoqCards({ items, summary, onOpen, onIntent }: Props) {
                 <span className="tabular-nums">{naira(phase.budget)}</span>
               </h3>
             )}
+            <PendingStrip
+              changes={pending.byPhase.get(group.phaseId) ?? []}
+              projectId={projectId}
+            />
             <ul className="flex flex-col gap-2">
-              {group.items.map((item) => (
-                <li key={item.id}>
-                  <Card item={item} onOpen={onOpen} onIntent={onIntent} />
-                </li>
-              ))}
+              {group.items.map((item) => {
+                const waiting = pending.byItem.get(item.id)
+                return (
+                  <li key={item.id} className="flex flex-col gap-1.5">
+                    <Card item={item} waiting={waiting} onOpen={onOpen} onIntent={onIntent} />
+                    {/* Its own button, never inside the card's (one control each). */}
+                    {waiting?.mine && (
+                      <CancelRequest
+                        requestId={waiting.requestId}
+                        projectId={projectId}
+                        label={`Cancel request for ${item.description}`}
+                        className="self-end"
+                      />
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )
@@ -59,9 +86,13 @@ export function BoqCards({ items, summary, onOpen, onIntent }: Props) {
 
 function Card({
   item,
+  waiting,
   onOpen,
   onIntent,
-}: { item: BoqItemRow } & Pick<Props, 'onOpen' | 'onIntent'>) {
+}: { item: BoqItemRow; waiting: BoqPendingChange | undefined } & Pick<
+  Props,
+  'onOpen' | 'onIntent'
+>) {
   const details = itemDetails(item)
   const body: ReactNode = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -72,9 +103,19 @@ function Card({
       <span className="text-muted-foreground text-xs tabular-nums">{workingLine(item)}</span>
       {details && <span className="truncate text-muted-foreground text-xs">{details}</span>}
       <RateNews item={item} className="text-xs" />
+      {waiting && (
+        <span className="inline-flex items-start gap-1.5 font-semibold text-status-amber-fg text-xs">
+          <Clock3Icon aria-hidden className="mt-px size-3.5 shrink-0" />
+          {itemWaitingLine(waiting)}
+        </span>
+      )}
+      {waiting?.line && <span className="text-xs tabular-nums">{editLine(waiting)}</span>}
     </span>
   )
-  const box = 'flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left'
+  const box = cn(
+    'flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left',
+    waiting && 'border-status-amber-border',
+  )
   if (!onOpen) return <div className={box}>{body}</div>
   return (
     <button

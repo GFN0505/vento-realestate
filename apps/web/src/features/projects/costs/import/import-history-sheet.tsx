@@ -1,35 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BoqImportJob } from '@vento/shared'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import type { StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SheetFrame } from '@/features/team/sheet-frame'
-import { formatDate, formatDayMonth } from '@/lib/format'
-import { formatDateTime } from '@/lib/format-more'
+import { formatDate } from '@/lib/format'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
-import { naira } from '../money-words'
+import { projectQuery } from '../../projects-queries'
+import { boqListQuery } from '../costs-queries'
+import { HistoryApproval } from './history-approval'
+import { historyMeta, historyStatus } from './history-meta'
 import { CancelImportDialog, HistoryRow, WaitingActions } from './history-row'
-import { discardImport, undoImport } from './import-actions'
+import { discardImport } from './import-actions'
 import type { ImportHistoryProps } from './import-history-lazy'
 import { importsQuery } from './import-queries'
-import { IMPORT_COPY, itemsText, undoBody } from './import-words'
-import { useLast } from './use-last'
+import { LastRequestNote } from './last-request'
+import { useUndoImport } from './use-undo-import'
 import { WaitingElsewhere } from './waiting-elsewhere'
-
-function status(job: BoqImportJob): { tone: StatusTone; label: string } {
-  if (job.status === 'imported') return { tone: 'emerald', label: 'Imported' }
-  if (job.status === 'undone')
-    return {
-      tone: 'slate',
-      // Short, so it sits under the name on a phone; who undid it is in the line below.
-      label: `Undone${job.undoneAt ? ` ${formatDayMonth(job.undoneAt)}` : ''}`,
-    }
-  if (job.status === 'staged') return { tone: 'amber', label: 'Waiting' }
-  return { tone: 'slate', label: 'Cancelled' }
-}
 
 /**
  * The project's imports (`?imports=1`; board ImportWizard's history link): file · by · date ·
@@ -40,8 +28,11 @@ export function ImportHistorySheet({ projectId, open, onClose, canUndo }: Import
   const queryClient = useQueryClient()
   const height = useVisualViewportHeight(open)
   const list = useQuery({ ...importsQuery(projectId), enabled: open })
-  const [undoing, setUndoing] = useState<BoqImportJob | null>(null)
-  const [pending, setPending] = useState(false)
+  // Imports and Undos waiting for approval (decision 0038), from the BoQ's own read.
+  const changes = useQuery({ ...boqListQuery({ projectId, page: 1 }), enabled: open }).data?.summary
+    .pending
+  const kept = Boolean(useQuery(projectQuery(projectId)).data?.costs?.baselinedAt)
+  const undo = useUndoImport({ projectId, kept })
   // A cancelled waiting import leaves the server's list; keep it here, marked, until closed.
   const [cancelled, setCancelled] = useState<BoqImportJob[]>([])
   const listed = list.data?.items ?? []
@@ -52,7 +43,9 @@ export function ImportHistorySheet({ projectId, open, onClose, canUndo }: Import
   // Dialogs keep the last job while they close, so their words don't flicker (UI review polish).
   const [cancelling, setCancelling] = useState<BoqImportJob | null>(null)
   const [cancelPending, setCancelPending] = useState(false)
-  const shownUndo = useLast(undoing)
+
+  const waiting = (jobId: string, kind: 'import' | 'undo') =>
+    changes?.find((c) => c.jobId === jobId && c.kind === kind)
 
   async function cancel() {
     if (!cancelling) return
@@ -93,35 +86,39 @@ export function ImportHistorySheet({ projectId, open, onClose, canUndo }: Import
         ) : (
           <ul className="flex flex-col divide-y rounded-lg border">
             {jobs.map((job) => {
-              const s = status(job)
+              const s = historyStatus(job)
               return (
                 <HistoryRow
                   key={job.id}
                   title={job.fileName}
                   tone={s.tone}
                   status={s.label}
-                  meta={[
-                    job.undoneBy && `Undone by ${job.undoneBy.name}`,
-                    job.importedBy?.name ?? job.createdBy.name,
-                    formatDateTime(job.importedAt ?? job.createdAt),
-                    job.status === 'imported' && itemsText(job.itemCount),
-                    job.total && naira(job.total),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  meta={historyMeta(job)}
                   note={
-                    job.status === 'imported' &&
-                    job.undoUntil &&
-                    !job.canUndo &&
-                    `Undo was available until ${formatDate(job.undoUntil)}.`
+                    job.status === 'staged' && job.lastRequest ? (
+                      <LastRequestNote last={job.lastRequest} />
+                    ) : (
+                      job.status === 'imported' &&
+                      job.undoUntil &&
+                      !job.canUndo &&
+                      `Undo was available until ${formatDate(job.undoUntil)}.`
+                    )
                   }
                   actions={
-                    job.status === 'imported' && job.canUndo && canUndo ? (
+                    job.status === 'waiting' || waiting(job.id, 'undo') ? (
+                      <HistoryApproval
+                        job={job}
+                        change={waiting(job.id, job.status === 'waiting' ? 'import' : 'undo')}
+                        projectId={projectId}
+                      />
+                    ) : job.status === 'imported' && job.canUndo && canUndo ? (
                       <Button
                         variant="outline"
                         size="sm"
                         className="max-md:h-11 md:text-sm"
-                        onClick={() => setUndoing(job)}
+                        disabled={undo.checking === job.id}
+                        aria-busy={undo.checking === job.id || undefined}
+                        onClick={() => undo.start(job)}
                       >
                         Undo
                       </Button>
@@ -139,24 +136,7 @@ export function ImportHistorySheet({ projectId, open, onClose, canUndo }: Import
           </ul>
         )}
       </SheetFrame>
-      <ConfirmDialog
-        open={undoing !== null}
-        onOpenChange={(o) => !o && setUndoing(null)}
-        title={IMPORT_COPY.undoTitle}
-        cancelLabel={IMPORT_COPY.keepImport}
-        confirmLabel={shownUndo ? `Remove ${itemsText(shownUndo.itemCount)}` : 'Remove'}
-        destructive
-        pending={pending}
-        onConfirm={async () => {
-          if (!undoing) return
-          setPending(true)
-          await undoImport(queryClient, projectId, undoing.id, undoing.itemCount)
-          setPending(false)
-          setUndoing(null)
-        }}
-      >
-        {shownUndo ? undoBody(shownUndo.itemCount, shownUndo.editedSince) : ''}
-      </ConfirmDialog>
+      {undo.dialogs}
       <CancelImportDialog
         open={cancelling !== null}
         onOpenChange={(o) => !o && setCancelling(null)}

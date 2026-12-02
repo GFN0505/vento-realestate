@@ -43,6 +43,8 @@ export type ProjectSearch = {
   item?: string
   /** BoQ: the import history sheet. */
   imports?: true
+  /** Budget vs actual: the owner's Supersede original budget dialog (decision 0038). */
+  supersede?: true
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -53,6 +55,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
   const diary = tab === 'diary'
   const issues = tab === 'issues'
   const boq = tab === 'boq'
+  const yes = (value: unknown) => [true, 1, '1'].includes(value as never)
   return {
     tab,
     sheet,
@@ -67,6 +70,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     phase: boq ? uuidParam(search.phase) : undefined,
     q: boq ? textParam(search.q, 80) : undefined,
     item: boq ? (search.item === 'new' ? 'new' : uuidParam(search.item)) : undefined,
-    imports: boq && [true, 1, '1'].includes(search.imports as never) ? true : undefined,
+    imports: boq && yes(search.imports) ? true : undefined,
+    supersede: tab === 'budget' && yes(search.supersede) ? true : undefined,
   }
 }

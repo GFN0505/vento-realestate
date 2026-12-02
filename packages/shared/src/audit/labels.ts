@@ -344,6 +344,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Kept the original budget',
     projectsWhat.budgetBaselined,
   ),
+  'projects.budget.superseded': s(
+    'projects',
+    'Superseded the original budget',
+    projectsWhat.budgetSuperseded,
+  ),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -474,6 +479,8 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   itemRef: 'Item ref',
   section: 'Bill section',
   material: 'Material',
+  // Budget controls (slice 4 PR 1): a superseded original budget, as a stored decimal.
+  originalTotal: 'Original budget',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -554,7 +561,7 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
 }
 
 const AREA_KEYS = new Set(['areaSqm', 'surveyPlanAreaSqm'])
-const MONEY_KEYS = new Set(['acquisitionCost', 'rate', 'amount'])
+const MONEY_KEYS = new Set(['acquisitionCost', 'rate', 'amount', 'originalTotal'])
 
 const DATE_KEYS = new Set([
   'acquiredOn',

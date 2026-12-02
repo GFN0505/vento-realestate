@@ -70,6 +70,7 @@ export const APPROVAL_ACTION_KEYS = [
   'access.member.make_owner',
   'access.invitation.owner',
   'land.encumbrance.clear',
+  'projects.boq.change',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -136,6 +137,24 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => s.actionLabel ?? 'Clear encumbrance',
     defaults: [{ minAmount: null, steps: [['land_legal', 'finance', 'admin'], ['owner']] }],
+  },
+  // Projects & site slice 4 PR 1 (decision 0038): once a project's original budget is kept, a
+  // BoQ change that moves money waits. Owners can narrow or remove the rule (`run`); a developer
+  // with one owner can still work (`sole_owner`).
+  'projects.boq.change': {
+    module: 'projects',
+    feature: 'projects.costs',
+    label: 'Change the BoQ after the original budget is kept',
+    doing: 'Changing the BoQ after the original budget is kept',
+    chip: 'Budget',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'run',
+    extraCondition: 'Only changes that move money, once the original budget is kept',
+    rulesFrom: null,
+    approveLabel: (s) => s.actionLabel ?? 'Approve budget change',
+    defaults: [{ minAmount: null, steps: [['owner', 'admin']] }],
   },
 }
 

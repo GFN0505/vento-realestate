@@ -10,14 +10,16 @@ import {
   createProject,
   createRate,
 } from '@/test/factories'
-import { addItemAs, checkBudgetsNow, costsWorld, itemInput } from './costs.test-world'
+import { addItemAs, checkBudgetsNow, costsWorld, itemInput, ran } from './costs.test-world'
 
 describe('BoQ items', () => {
   it('adds an item with its amount, the phase budget and the summary, and audits it', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item, summary } = await w.client.projects.boq.addItem(
-        itemInput(w.vg, { materialId: w.cement.id, itemRef: '2.1.3' }),
+      const { item, summary } = await ran(
+        w.client.projects.boq.addItem(
+          itemInput(w.vg, { materialId: w.cement.id, itemRef: '2.1.3' }),
+        ),
       )
       expect(item).toMatchObject({
         quantity: '18400.000',
@@ -61,7 +63,7 @@ describe('BoQ items', () => {
       const w = await costsWorld(tx)
       const before = await w.client.projects.get({ id: w.vg.id })
       // All the budget in superstructure: the project % follows it alone.
-      await w.client.projects.boq.addItem(itemInput(w.vg))
+      await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       const after = await w.client.projects.get({ id: w.vg.id })
       expect(after.planVersion).toBe(before.planVersion)
       expect(after.costs).toMatchObject({ weightedBy: 'budget', budget: '158240000.00' })
@@ -77,7 +79,7 @@ describe('BoQ items', () => {
   it('edits, moves and removes an item, refreshing both phases, with Undo data', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.vg))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       const moved = await w.client.projects.boq.updateItem({
         id: item.id,
         expectedVersion: 1,
@@ -96,14 +98,15 @@ describe('BoQ items', () => {
         rate: '8600.00',
       })
       await checkBudgetsNow(tx)
-      const undone = await w.client.projects.boq.addItem(removed.removed)
+      if (!removed.removed) throw new Error('The removal ran at once')
+      const undone = await ran(w.client.projects.boq.addItem(removed.removed))
       expect(undone.summary.total).toBe('860000.00')
     }))
 
   it('names who saved the item when the version is stale', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.vg))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       await w
         .as(w.org.owner)
         .projects.boq.updateItem({ id: item.id, expectedVersion: 1, rate: '9000' })
@@ -136,8 +139,8 @@ describe('BoQ items', () => {
   it('keeps an unchanged link to a material archived since', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(
-        itemInput(w.vg, { materialId: w.cement.id }),
+      const { item } = await ran(
+        w.client.projects.boq.addItem(itemInput(w.vg, { materialId: w.cement.id })),
       )
       await w.client.projects.materials.archive({ id: w.cement.id })
       const edited = await w.client.projects.boq.updateItem({
@@ -295,15 +298,15 @@ describe('figures past what a budget can hold', () => {
   it('shows at-today’s-rates above ₦999,999,999,999.99 without failing a read or a write', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(
-        itemInput(w.vg, { materialId: w.cement.id }),
+      const { item } = await ran(
+        w.client.projects.boq.addItem(itemInput(w.vg, { materialId: w.cement.id })),
       )
       await createRate(tx, w.org, w.cement, { rate: '9800000000.00' })
       // (9,800,000,000 − 8,600) × 18,400.
       const list = await w.client.projects.boq.list({ projectId: w.vg.id })
       expect(list.summary.atTodayRates).toBe('180319841760000.00')
-      const added = await w.client.projects.boq.addItem(
-        itemInput(w.vg, { materialId: w.cement.id, quantity: '1' }),
+      const added = await ran(
+        w.client.projects.boq.addItem(itemInput(w.vg, { materialId: w.cement.id, quantity: '1' })),
       )
       expect(added.summary.total).toBe('158248600.00')
       const edited = await w.client.projects.boq.updateItem({
@@ -333,8 +336,8 @@ describe('figures past what a budget can hold', () => {
         rate: '0',
         materialId: water.id,
       })
-      await w.client.projects.boq.addItem(huge)
-      const second = await w.client.projects.boq.addItem(huge)
+      await ran(w.client.projects.boq.addItem(huge))
+      const second = await ran(w.client.projects.boq.addItem(huge))
       expect(second.summary).toMatchObject({
         total: '0.00',
         atTodayRates: '19999999999800.00',

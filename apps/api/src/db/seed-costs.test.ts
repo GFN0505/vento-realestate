@@ -4,14 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { listBoqImports } from '@/modules/projects/boq-import.service'
 import { boqSummary } from '@/modules/projects/boq-read'
+import { budgetView } from '@/modules/projects/budget.service'
 import { listMaterials, materialDetail } from '@/modules/projects/materials.service'
+import { loadProject } from '@/modules/projects/project-access'
 import { listProjects } from '@/modules/projects/projects.service'
 import { projectsHome } from '@/modules/projects/projects-home.service'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { contextFor, createEntity, createMember, createOrganization } from '@/test/factories'
 import type { DbOrTx } from './client'
-import { materialRates, materials, projects } from './schema'
+import { approvalRequests, materialRates, materials, projects } from './schema'
 import { seedCosts } from './seed-costs'
 import { seedLand } from './seed-land'
 import { seedProjects } from './seed-projects'
@@ -143,6 +145,20 @@ describe('seedCosts', { timeout: 30_000 }, () => {
         external_works: '217000000.00',
         handover: '93000000.00',
       })
+      // The ₦50m revision went through projects.boq.change: Kunle asked, Olumide approved.
+      const [revision] = await tx
+        .select({ status: approvalRequests.status, makerName: approvalRequests.makerName })
+        .from(approvalRequests)
+        .where(
+          and(
+            eq(approvalRequests.organizationId, w.org.id),
+            eq(approvalRequests.actionKey, 'projects.boq.change'),
+          ),
+        )
+      expect(revision).toEqual({ status: 'approved', makerName: 'Kunle Ojo' })
+      expect(
+        (await budgetView(tx, kunle, await loadProject(tx, kunle, vg))).baselines,
+      ).toMatchObject([{ version: 1, trigger: 'kept_by_person', total: '3050000000.00' }])
       const history = await listBoqImports(kunle, { projectId: vg, page: 1, pageSize: 10 })
       // Imported 60 days ago: Undo has expired.
       expect(history.items).toEqual([

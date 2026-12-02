@@ -15,7 +15,7 @@ import {
   createProject,
 } from '@/test/factories'
 import { refreshBudgets, refreshProgress } from './budget-writes'
-import { checkBudgetsNow, costsWorld, itemInput } from './costs.test-world'
+import { checkBudgetsNow, costsWorld, itemInput, ran } from './costs.test-world'
 
 // Gaps the first pass left (plan §12): money to the kobo through the services, archived-project
 // refusals on every write, the baseline's edges, budget weights with a rate-only BoQ, and the
@@ -32,8 +32,8 @@ describe('BoQ money', () => {
   ])('rounds %s × ₦%s to ₦%s half up, in the item and the phase budget', (quantity, rate, amount) =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item, summary } = await w.client.projects.boq.addItem(
-        itemInput(w.vg, { unit: 'bag', quantity, rate }),
+      const { item, summary } = await ran(
+        w.client.projects.boq.addItem(itemInput(w.vg, { unit: 'bag', quantity, rate })),
       )
       expect(item.amount).toBe(amount)
       expect(summary.total).toBe(amount)
@@ -109,7 +109,7 @@ describe('writes on an archived project or company', () => {
   it('refuses edit, remove and keep-as-original once the project is archived', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.vg))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       await w.as(w.org.owner).projects.archive({ id: w.vg.id })
       await expect(
         w.client.projects.boq.updateItem({ id: item.id, expectedVersion: 1, quantity: '2' }),
@@ -129,7 +129,7 @@ describe('writes on an archived project or company', () => {
   it('refuses edit, remove and keep-as-original once the company is archived', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.pv))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.pv)))
       await archiveEntityRow(tx, w.parkview, w.org.owner)
       await expect(
         w.client.projects.boq.updateItem({ id: item.id, expectedVersion: 1, quantity: '2' }),
@@ -147,7 +147,7 @@ describe('writes on an archived project or company', () => {
   it('still lets the BoQ and budget be read on an archived project', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      await w.client.projects.boq.addItem(itemInput(w.vg))
+      await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       await w.as(w.org.owner).projects.archive({ id: w.vg.id })
       expect((await w.client.projects.boq.list({ projectId: w.vg.id })).summary.itemCount).toBe(1)
       expect((await w.client.projects.budget.get({ projectId: w.vg.id })).totals.budget).toBe(
@@ -160,7 +160,7 @@ describe('the original budget', () => {
   it('stays as first kept when items are edited or removed afterwards', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.vg))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       await w.as(w.org.owner).projects.budget.baseline({
         projectId: w.vg.id,
         expectedTotal: '158240000.00',
@@ -246,7 +246,7 @@ describe('budget-weighted progress', () => {
   it('returns to the default weights when the last priced item is removed', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
-      const { item } = await w.client.projects.boq.addItem(itemInput(w.vg))
+      const { item } = await ran(w.client.projects.boq.addItem(itemInput(w.vg)))
       expect((await w.client.projects.get({ id: w.vg.id })).costs?.weightedBy).toBe('budget')
       await w.client.projects.boq.removeItem({ id: item.id, expectedVersion: 1 })
       expect((await w.client.projects.get({ id: w.vg.id })).costs?.weightedBy).toBe('default')

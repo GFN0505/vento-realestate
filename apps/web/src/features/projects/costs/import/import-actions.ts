@@ -11,21 +11,25 @@ export function refreshAfterImport(queryClient: QueryClient, projectId: string):
   void queryClient.invalidateQueries({ queryKey: orpc.projects.boqImport.list.key() })
 }
 
-/** Undo a whole import (question 12): exactly the items it added, edited or not. */
+/**
+ * Undo a whole import (question 12): exactly the items it added, edited or not. On a project
+ * whose original budget is kept it may wait for approval instead (decision 0038), with `reason`
+ * as the approver's Why?. Refusals come back for the caller to show where they belong.
+ */
 export async function undoImport(
   queryClient: QueryClient,
   projectId: string,
   jobId: string,
   /** The items it had before Undo: the toast says how many went (T3). */
   items: number,
-): Promise<boolean> {
+  reason?: string,
+): Promise<{ ok: true } | { ok: false; error: unknown }> {
   try {
-    await client.projects.boqImport.undo({ jobId })
-    toast.success(`Import undone · ${itemsText(items)} left the BoQ`)
-    return true
+    const { waiting } = await client.projects.boqImport.undo({ jobId, ...(reason && { reason }) })
+    toast.success(waiting?.notice ?? `Import undone · ${itemsText(items)} left the BoQ`)
+    return { ok: true }
   } catch (error) {
-    toastApiError(error)
-    return false
+    return { ok: false, error }
   } finally {
     refreshAfterImport(queryClient, projectId)
   }

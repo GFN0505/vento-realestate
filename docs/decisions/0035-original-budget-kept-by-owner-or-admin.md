@@ -50,3 +50,6 @@ maker-checker plug-in now would have nothing to approve against and no correctio
 - A maker-checker plug-in now: nothing to correct a wrong keep with, and spec question 9 deferred
   budget approvals; the two pieces come together before budgets drive money.
 - Leave it with Projects edit: one person shapes and freezes the baseline (the security finding).
+
+## As built (Projects slice 4 PR 1, 2 Dec 2026)
+Both follow-ups are built, in the order this record asked, ahead of purchasing. Decision 0038 has the details: the `projects.boq.change` approvals plug-in, and the owner-only superseding baseline in `budget_baselines`.

@@ -120,6 +120,21 @@ describe('approvals catalog', () => {
       'access.role.update',
       'access.member.make_owner',
       'land.encumbrance.clear',
+      'projects.boq.change',
+    ])
+  })
+
+  it('waits for an owner or admin on any budget change after the baseline (decision 0038)', () => {
+    expect(APPROVAL_ACTIONS['projects.boq.change']).toMatchObject({
+      module: 'projects',
+      feature: 'projects.costs',
+      hasAmount: true,
+      whenNoRule: 'run',
+      // A developer with one owner can still change its BoQ (marked in the audit).
+      whenNoApprover: 'sole_owner',
+    })
+    expect(APPROVAL_ACTIONS['projects.boq.change'].defaults).toEqual([
+      { minAmount: null, steps: [['owner', 'admin']] },
     ])
   })
 
