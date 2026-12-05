@@ -24,6 +24,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
+import { vendorProfiles } from './contacts'
 import { importJobs } from './imports'
 import { organizations } from './organization'
 import { projectAreas, projectPhases, projects } from './projects'
@@ -90,8 +91,10 @@ export const materialRates = pgTable(
     currency: char({ length: 3 }).notNull().default('NGN'),
     rateOn: date({ mode: 'string' }).notNull(),
     source: rateSource().notNull(),
-    /** A typed name until slice 4's vendors (question 9). */
+    /** A typed name, or the vendor's name when `vendor_id` is set (slice 4). */
     supplierName: text(),
+    /** The vendor the quote came from (slice 4): the contact's id, through its vendor profile. */
+    vendorId: uuid(),
     note: text(),
     enteredByUserId: uuid()
       .notNull()
@@ -108,6 +111,15 @@ export const materialRates = pgTable(
       columns: [t.organizationId, t.materialId],
       foreignColumns: [materials.organizationId, materials.id],
     }),
+    foreignKey({
+      name: 'material_rates_vendor_fk',
+      columns: [t.organizationId, t.vendorId],
+      foreignColumns: [vendorProfiles.organizationId, vendorProfiles.contactId],
+    }),
+    // A vendor's latest price per material (the PO's rate pre-fill and vendor picker).
+    index('material_rates_vendor_idx')
+      .on(t.organizationId, t.vendorId, t.materialId, t.rateOn.desc(), t.createdAt.desc())
+      .where(sql`${t.withdrawnAt} is null`),
     // Latest and the 6-month line: the live rates, newest first.
     index('material_rates_latest_idx')
       .on(t.organizationId, t.materialId, t.rateOn.desc(), t.createdAt.desc())
@@ -121,6 +133,11 @@ export const materialRates = pgTable(
     check(
       'material_rates_quote_supplier',
       sql`${t.source} <> 'quote' or ${t.supplierName} is not null`,
+    ),
+    // A vendor's price carries its name as the supplier, so typed and linked rows read alike.
+    check(
+      'material_rates_vendor_named',
+      sql`${t.vendorId} is null or ${t.supplierName} is not null`,
     ),
     check(
       'material_rates_supplier_length',

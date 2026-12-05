@@ -101,6 +101,11 @@ export const badRequestReason = z.enum([
   'mapping_incomplete',
   /** The staged rows of one import passing about 8 MB ("Split the file in two."). */
   'import_too_large',
+  // Projects & site (slice 4 PR 2): vendors.
+  /** A registration with body *Other* and no name for it ("Name the body, e.g. NIOB"). */
+  'body_other_needed',
+  /** A TIN on a person (kind individual): their tax ID is their NIN, not stored yet (NDPA). */
+  'tin_not_for_people',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -328,6 +333,15 @@ export const conflictReason = z.enum([
   'too_many_waiting',
   /** Supersede original budget when every phase already equals its original (review 9). */
   'nothing_to_supersede',
+  // Projects & site (slice 4 PR 2): vendors and statutory rules.
+  /** The vendor is archived: restore it before changing it or adding registrations. */
+  'vendor_archived',
+  /** Archiving a vendor with open or waiting POs ("… has 2 open POs. Close or cancel them …"). */
+  'vendor_has_open_pos',
+  /** Removing a registration that was removed already. */
+  'already_removed',
+  /** No `vat.standard_rate` rule covers the date (platform configuration missing). */
+  'vat_rule_missing',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -416,6 +430,8 @@ export const errorMap = {
        * `waiting_for_approval`: the BoQ change waiting on this item or import (Cancel request).
        */
       requestId: id.optional(),
+      /** `name_taken` / `rc_number_taken` on vendors: the live vendor to open instead. */
+      vendor: z.object({ id, name: z.string() }).optional(),
       /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */
       count: z.number().int().min(0).optional(),
     }),

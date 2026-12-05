@@ -12,25 +12,32 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
-import { materialRates, materials, users } from '@/db/schema'
+import { contacts, materialRates, materials, users } from '@/db/schema'
 import { badRequest, conflict, isCheckViolation, notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadMaterial, materialArchivedConflict } from './costs-access'
+import { loadVendor, vendorArchivedConflict } from './vendors-access'
 
 // Material rates (plan §2): dated NGN prices, append-only. A wrong one is withdrawn with a reason
 // and can be restored (Undo); it never changes a BoQ item or a PO. `po` rates are written only
 // by slice 4's PO approval, so people add `quote` (with a supplier) or `manual` ("Entered").
+// A quote may name a vendor from the vendors list (slice 4): its supplier is then the vendor's
+// name, and the vendor link shows only while `projects.procurement` is available.
 
 type AddInput = Pick<z.output<typeof addRateInput>, 'materialId' | 'rate' | 'rateOn'> & {
   supplierName?: string | null
+  vendorId?: string
   note?: string | null
 }
+
+type RateCtx = Pick<ServiceContext, 'organizationId' | 'features'>
 
 const futureDate = () => badRequest('future_date', 'Enter a date on or before today.')
 
 const enteredBy = alias(users, 'entered_by')
 const withdrawnBy = alias(users, 'withdrawn_by')
+const vendorContact = alias(contacts, 'vendor_contact')
 
 const rateColumns = {
   id: materialRates.id,
@@ -38,6 +45,8 @@ const rateColumns = {
   rateOn: materialRates.rateOn,
   source: materialRates.source,
   supplierName: materialRates.supplierName,
+  vendorId: materialRates.vendorId,
+  vendorName: vendorContact.name,
   note: materialRates.note,
   createdAt: materialRates.createdAt,
   enteredByName: enteredBy.name,
@@ -52,6 +61,8 @@ type RateRecord = {
   rateOn: string
   source: RateRow['source']
   supplierName: string | null
+  vendorId: string | null
+  vendorName: string | null
   note: string | null
   createdAt: Date
   enteredByName: string
@@ -60,7 +71,8 @@ type RateRecord = {
   withdrawnByName: string | null
 }
 
-function toRateRow(r: RateRecord): RateRow {
+/** `vendors`: whether the vendors list is available, so a link to one may show. */
+function toRateRow(r: RateRecord, vendors: boolean): RateRow {
   return {
     id: r.id,
     rate: r.rate,
@@ -68,6 +80,7 @@ function toRateRow(r: RateRecord): RateRow {
     rateOn: r.rateOn,
     source: r.source,
     supplierName: r.supplierName,
+    vendor: vendors && r.vendorId && r.vendorName ? { id: r.vendorId, name: r.vendorName } : null,
     note: r.note,
     enteredBy: { name: r.enteredByName },
     createdAt: r.createdAt.toISOString(),
@@ -88,14 +101,24 @@ function rateQuery(db: DbOrTx) {
     .from(materialRates)
     .innerJoin(enteredBy, eq(enteredBy.id, materialRates.enteredByUserId))
     .leftJoin(withdrawnBy, eq(withdrawnBy.id, materialRates.withdrawnByUserId))
+    .leftJoin(
+      vendorContact,
+      and(
+        eq(vendorContact.organizationId, materialRates.organizationId),
+        eq(vendorContact.id, materialRates.vendorId),
+      ),
+    )
 }
 
-async function rateRow(db: DbOrTx, organizationId: string, id: string): Promise<RateRow> {
+const vendorsShown = (ctx: Pick<ServiceContext, 'features'>) =>
+  ctx.features.has('projects.procurement')
+
+async function rateRow(db: DbOrTx, ctx: RateCtx, id: string): Promise<RateRow> {
   const [row] = await rateQuery(db).where(
-    and(eq(materialRates.organizationId, organizationId), eq(materialRates.id, id)),
+    and(eq(materialRates.organizationId, ctx.organizationId), eq(materialRates.id, id)),
   )
   if (!row) throw notFound()
-  return toRateRow(row)
+  return toRateRow(row, vendorsShown(ctx))
 }
 
 /** A material's price history, newest first, withdrawn ones included (struck through). */
@@ -118,12 +141,36 @@ export async function listRates(
         .offset(offset),
     () => ctx.db.select({ n: sql<number>`count(*)::int` }).from(materialRates).where(where),
   ])
-  return toPage(rows.map(toRateRow), input, count?.n ?? 0)
+  const vendors = vendorsShown(ctx)
+  return toPage(
+    rows.map((r) => toRateRow(r, vendors)),
+    input,
+    count?.n ?? 0,
+  )
 }
 
 /**
- * Add quote: a dated price for a live material. With a supplier it's a quote, without one it's
- * "Entered". `today` is Lagos's (tests pin it); the date can't be after it.
+ * The quote's vendor, when one is named: a live vendor of this organization while the vendors
+ * list is available (else NOT_FOUND, as the vendors procedures answer), locked for share so it
+ * isn't archived or renamed until the rate commits.
+ */
+async function quoteVendor(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  vendorId: string | undefined,
+): Promise<{ id: string; name: string } | null> {
+  if (!vendorId) return null
+  if (!vendorsShown(ctx)) throw notFound()
+  const v = await loadVendor(tx, ctx, vendorId, { lock: 'share' })
+  if (v.archivedAt) throw vendorArchivedConflict(v.name)
+  return { id: v.id, name: v.name }
+}
+
+/**
+ * Add quote: a dated price for a live material. With a supplier (typed, or a vendor's name) it's
+ * a quote, without one it's "Entered". `today` is Lagos's (tests pin it); the date can't be
+ * after it. CONFLICT `material_archived`, `vendor_archived`; NOT_FOUND for a vendor that isn't
+ * this organization's.
  */
 export async function addRate(
   ctx: ServiceContext,
@@ -138,7 +185,8 @@ export async function addRate(
     // FOR SHARE: the material's unit and archive state hold until this rate commits.
     const m = await loadMaterial(tx, ctx, input.materialId, { lock: 'share' })
     if (m.archivedAt) throw materialArchivedConflict(m.name)
-    const supplierName = input.supplierName ?? null
+    const vendor = await quoteVendor(tx, ctx, input.vendorId)
+    const supplierName = vendor?.name ?? input.supplierName ?? null
     const [row] = await tx
       .insert(materialRates)
       .values({
@@ -148,6 +196,7 @@ export async function addRate(
         rateOn: input.rateOn,
         source: supplierName ? 'quote' : 'manual',
         supplierName,
+        vendorId: vendor?.id ?? null,
         note: input.note ?? null,
         enteredByUserId: ctx.user.id,
       })
@@ -169,9 +218,10 @@ export async function addRate(
         rateOn: input.rateOn,
         source: row.source,
         supplierName,
+        ...(vendor && { vendorId: vendor.id }),
       },
     })
-    return rateRow(tx, ctx.organizationId, row.id)
+    return rateRow(tx, ctx, row.id)
   })
 }
 
@@ -239,7 +289,7 @@ export async function withdrawRate(
         metadata: { rateId: r.id, rate: r.rate, reason: input.reason },
       })
     }
-    return rateRow(tx, ctx.organizationId, r.id)
+    return rateRow(tx, ctx, r.id)
   })
 }
 
@@ -266,6 +316,6 @@ export async function restoreRate(ctx: ServiceContext, id: string): Promise<Rate
         metadata: { rateId: r.id, rate: r.rate },
       })
     }
-    return rateRow(tx, ctx.organizationId, r.id)
+    return rateRow(tx, ctx, r.id)
   })
 }

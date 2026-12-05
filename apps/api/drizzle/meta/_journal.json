@@ -281,6 +281,20 @@
       "when": 1796181171605,
       "tag": "0039_budget_controls_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796513306434,
+      "tag": "0040_vendors",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796513307260,
+      "tag": "0041_vendors_guards",
+      "breakpoints": true
     }
   ]
 }

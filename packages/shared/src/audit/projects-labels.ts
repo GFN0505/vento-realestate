@@ -85,6 +85,11 @@ export const projectsWhat = {
     return reason ? `${onProject(words, e)} · ${reason}` : onProject(words, e)
   },
   linkIssued: (e: Event): string => {
+    if (text(e, 'purpose') === 'vendor_certificate') {
+      const verb = text(e, 'disposition') === 'inline' ? 'Previewed' : 'Downloaded'
+      const vendor = e.targetLabel ? ` · ${e.targetLabel}` : ''
+      return `${verb} a vendor certificate${vendor}`
+    }
     if (text(e, 'purpose') === 'site_photo') {
       const n = e.metadata?.count
       const photos = typeof n === 'number' && n !== 1 ? `${n} site photos` : 'a site photo'
@@ -156,6 +161,15 @@ export const projectsWhat = {
         ? 'Kept the original budget at construction start'
         : 'Kept the original budget'
     return onProject(`${words}${amount}`, e)
+  },
+  // Slice 4: vendors target the vendor, so the sentence names it ("· BUA Distributors Ltd").
+  registrationChanged: (e: Event): string => {
+    const body = text(e, 'body')
+    const what = body ? `${body} registration` : 'a registration'
+    const words = text(e, 'change') === 'removed' ? `Removed ${what}` : `Added ${what}`
+    const reason = text(e, 'reason')
+    const named = e.targetLabel ? `${words} · ${e.targetLabel}` : words
+    return reason ? `${named} · ${reason}` : named
   },
   budgetSuperseded: (e: Event): string => {
     const from = text(e, 'fromTotal')

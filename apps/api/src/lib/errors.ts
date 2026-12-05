@@ -89,7 +89,8 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
 /**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
- * diary, 0035 and 0037 costs and imports, 0039 budget controls), named in CONSTRAINT.
+ * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
+ * rules), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -154,6 +155,14 @@ export type GuardName =
   | 'boq_items_import_staged'
   | 'budget_baselines_append_only'
   | 'projects_budget_baseline_forward'
+  | 'contacts_never_deleted'
+  | 'vendor_profiles_never_deleted'
+  | 'contacts_roles_kept'
+  | 'vendor_registrations_append_only'
+  | 'vendor_registrations_purpose'
+  | 'statutory_rules_no_overlap'
+  | 'statutory_rules_fixed'
+  | 'statutory_rules_no_truncate'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

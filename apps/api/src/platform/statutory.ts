@@ -1,0 +1,73 @@
+import { auditDateText, NIGERIA, type StatutoryCode, type StatutoryUnit } from '@vento/shared'
+import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import type { DbOrTx } from '@/db/client'
+import { statutoryRules } from '@/db/schema'
+import { conflict } from '@/lib/errors'
+
+// Statutory rules (decision 0005, platform configuration under 0015): the one reader. Callers
+// pass the day the rule must hold on (a PO's date in Lagos), never "now", so a document worked
+// out yesterday reads yesterday's rule.
+
+export type StatutoryRule = {
+  id: string
+  code: string
+  jurisdiction: string
+  /** numeric(9,4) as text, e.g. "7.5000". */
+  value: string
+  unit: StatutoryUnit
+  effectiveFrom: string
+  effectiveTo: string | null
+  source: string
+  /** null until someone checked it against the gazetted text. */
+  verifiedAt: Date | null
+}
+
+/** What the person sees when Vento Real Estate has no rule for the day: platform data is missing. */
+const MISSING: Record<StatutoryCode, (day: string) => string> = {
+  'vat.standard_rate': (day) =>
+    `Vento Real Estate has no VAT rate for ${auditDateText(day)} yet, so this can't be worked out. Contact Vento Real Estate support.`,
+}
+
+const MISSING_REASON = { 'vat.standard_rate': 'vat_rule_missing' } as const satisfies Record<
+  StatutoryCode,
+  string
+>
+
+/**
+ * The rule for `code` in force on `onDate` ("YYYY-MM-DD"): effective from on or before it, and
+ * not yet ended (the end date is exclusive). None is CONFLICT `vat_rule_missing` (for VAT): a
+ * platform gap, never NOT_FOUND, which would read as the caller's record being missing.
+ */
+export async function ruleOn(
+  db: DbOrTx,
+  code: StatutoryCode,
+  onDate: string,
+  jurisdiction: string = NIGERIA,
+): Promise<StatutoryRule> {
+  const [row] = await db
+    .select({
+      id: statutoryRules.id,
+      code: statutoryRules.code,
+      jurisdiction: statutoryRules.jurisdiction,
+      value: statutoryRules.value,
+      unit: statutoryRules.unit,
+      effectiveFrom: statutoryRules.effectiveFrom,
+      effectiveTo: statutoryRules.effectiveTo,
+      source: statutoryRules.source,
+      verifiedAt: statutoryRules.verifiedAt,
+    })
+    .from(statutoryRules)
+    .where(
+      and(
+        eq(statutoryRules.code, code),
+        eq(statutoryRules.jurisdiction, jurisdiction),
+        lte(statutoryRules.effectiveFrom, onDate),
+        or(isNull(statutoryRules.effectiveTo), gt(statutoryRules.effectiveTo, onDate)),
+      ),
+    )
+    // The overlap guard keeps it to one; the order only makes the answer certain regardless.
+    .orderBy(desc(statutoryRules.effectiveFrom))
+    .limit(1)
+  if (!row) throw conflict(MISSING_REASON[code], MISSING[code](onDate))
+  return row
+}

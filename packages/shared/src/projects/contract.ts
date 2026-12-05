@@ -41,6 +41,7 @@ import {
   updateProgressInput,
   updateProjectInput,
 } from './schema'
+import { projectVendorsContract } from './vendors-contract'
 
 // Projects & site, slice 1 (plan §4). Every procedure is gated on `projects` (unavailable →
 // NOT_FOUND), then checks its permission. Every read and write goes through projectScope: a
@@ -155,4 +156,5 @@ export const projectsContract = {
   boq: projectBoqContract,
   budget: projectBudgetContract,
   boqImport: projectBoqImportContract,
+  vendors: projectVendorsContract,
 }

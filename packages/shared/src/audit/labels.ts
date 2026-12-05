@@ -349,6 +349,31 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Superseded the original budget',
     projectsWhat.budgetSuperseded,
   ),
+  'projects.vendor.created': s(
+    'projects',
+    'Added a vendor',
+    named('Added vendor', 'Added a vendor'),
+  ),
+  'projects.vendor.updated': s(
+    'projects',
+    'Changed a vendor',
+    named('Changed vendor', 'Changed a vendor'),
+  ),
+  'projects.vendor.archived': s(
+    'projects',
+    'Archived a vendor',
+    named('Archived vendor', 'Archived a vendor'),
+  ),
+  'projects.vendor.restored': s(
+    'projects',
+    'Restored a vendor',
+    named('Restored vendor', 'Restored a vendor'),
+  ),
+  'projects.vendor.registration_changed': s(
+    'projects',
+    "Changed a vendor's registration",
+    projectsWhat.registrationChanged,
+  ),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -481,6 +506,13 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   material: 'Material',
   // Budget controls (slice 4 PR 1): a superseded original budget, as a stored decimal.
   originalTotal: 'Original budget',
+  // Vendors (slice 4 PR 2), stored as words: "Company" or "Person", role and trade labels.
+  kind: 'Company or person',
+  roles: 'Vendor or contractor',
+  trades: 'Trades',
+  phone: 'Phone',
+  address: 'Address',
+  paymentTerms: 'Payment terms',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'

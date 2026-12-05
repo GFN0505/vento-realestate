@@ -27,6 +27,8 @@ apps/
       platform/            feature flags and plans: availability resolver, in-memory snapshot store, plan limits,
                            operations (stage, group, overrides, plans, trials, add-ons, super-admins; shared previews,
                            describe.ts, impact.ts), platform-error.ts, explain.ts (the console's "why" per feature),
+                           statutory.ts (ruleOn: the statutory rule in force on a date, decision 0005;
+                           the rules are platform configuration in `statutory_rules`),
                            staff-accounts.ts (a staff account's state: active, joining or closed; closing; discarding
                            unfinished sign-ups), staff-account-events.ts (a staff person's account events to the platform
                            trail, channel `account`), operations/staff-invitations.ts (invite, resend, withdraw, join;
@@ -72,7 +74,11 @@ apps/
                            slice 3: costs-access.ts, budget-writes.ts (refreshBudgets,
                            refreshProgress, the baseline), phase-costs.ts (the costs seam),
                            materials/rates/boq/budget services, materials-read.ts, boq-read.ts;
-                           boq-import.service.ts and boq-import-check.ts (PR 2)
+                           boq-import.service.ts and boq-import-check.ts (PR 2);
+                           slice 4: vendors-access.ts (loadVendor, the name lock), vendors.service.ts
+                           (contacts with the vendor role, registrations, certificates),
+                           vendors-read.ts (list, profile, picker; vendorStats is the scorecard
+                           and open-POs seam purchasing fills)
       modules/imports/     import-jobs.ts: kind-neutral staging, discard and the sweep (decision 0033)
       test/                env setup, global setup, factories, rollback helper, HTTP and router clients;
                            coordinate-systems.ts mirrors 0027's rows for tests

@@ -8,6 +8,7 @@ import {
   auditEvents,
   boqItems,
   budgetBaselines,
+  contacts,
   diaryEntries,
   diaryPhotos,
   encumbrances,
@@ -36,6 +37,8 @@ import {
   titleDocumentVersions,
   titleStages,
   users,
+  vendorProfiles,
+  vendorRegistrations,
 } from '@/db/schema'
 import { lagosIsoDate } from '@/lib/format'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
@@ -47,6 +50,7 @@ import { landWorld } from '@/modules/land/land.test-world'
 import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
+import { vendorCalls } from '@/modules/projects/vendors.test-world'
 import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
@@ -58,15 +62,18 @@ import {
   createEncumbrance,
   createEntity,
   createInvitation,
+  createMaterial,
   createMember,
   createOrganization,
   createParcel,
   createProject,
   createReadyFile,
+  createRegistration,
   createSession,
   createSuperAdmin,
   createTitleDocument,
   createUser,
+  createVendor,
   setOverride,
   setStage,
 } from './factories'
@@ -1357,6 +1364,80 @@ async function costsRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .select()
       .from(approvalRequests)
       .where(eq(approvalRequests.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: vendors (slice 4 PR 2)', () => {
+  it('answers not found for their vendors and registrations, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const vendor = await createVendor(tx, theirs, { rcNumber: 'RC 7000001' })
+      const registration = await createRegistration(tx, theirs, vendor)
+      const myCement = await createMaterial(tx, mine)
+      const { client, storage } = clientAs(tx, mine.owner)
+      // My own certificate upload: only their vendor stands between me and attaching it.
+      const file = await createReadyFile(tx, mine, {
+        uploadedBy: mine.owner,
+        purpose: 'vendor_certificate',
+        storage,
+      })
+      const before = await vendorRowsOf(tx, theirs.id)
+      const calls = vendorCalls({
+        vendor: vendor.id,
+        registration: registration.id,
+        material: myCement.id,
+        file: file.id,
+      })
+      for (const [name, call] of calls) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await vendorRowsOf(tx, theirs.id)).toEqual(before)
+      // My upload was never attached to anything.
+      const [still] = await tx.select().from(files).where(eq(files.id, file.id))
+      expect(still?.attachedAt).toBeNull()
+    }))
+
+  it("never lists another organization's vendors, and their names and RC numbers are free here", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await createVendor(tx, theirs, { rcNumber: 'RC 7000002' })
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.vendors.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.vendors.options({})).toMatchObject({ items: [], total: 0 })
+      await expect(
+        client.projects.vendors.create({
+          kind: 'company',
+          name: 'BUA Distributors Ltd',
+          roles: ['vendor'],
+          trades: ['cement_blocks'],
+          rcNumber: 'RC 7000002',
+        }),
+      ).resolves.toMatchObject({ name: 'BUA Distributors Ltd', rcNumber: 'RC 7000002' })
+    }))
+})
+
+/** Every vendor row of an organization, to prove an attempt wrote nothing. */
+async function vendorRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    contacts: await tx.select().from(contacts).where(eq(contacts.organizationId, organizationId)),
+    profiles: await tx
+      .select()
+      .from(vendorProfiles)
+      .where(eq(vendorProfiles.organizationId, organizationId)),
+    registrations: await tx
+      .select()
+      .from(vendorRegistrations)
+      .where(eq(vendorRegistrations.organizationId, organizationId)),
+    rates: await tx
+      .select()
+      .from(materialRates)
+      .where(eq(materialRates.organizationId, organizationId)),
     audit: await tx
       .select()
       .from(auditEvents)

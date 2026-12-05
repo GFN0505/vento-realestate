@@ -91,6 +91,10 @@ describe('discarding unfinished staff accounts', () => {
           'boq_items.created_by_user_id',
           'boq_items.updated_by_user_id',
           'budget_baselines.kept_by_user_id',
+          // Vendors (slice 4), like the rest of Projects, are written only through `member`
+          // procedures.
+          'contacts.archived_by_user_id',
+          'contacts.created_by_user_id',
           // The site diary, like the rest of Projects, is written only through `member` procedures.
           'diary_entries.archived_by_user_id',
           'diary_entries.author_user_id',
@@ -146,6 +150,9 @@ describe('discarding unfinished staff accounts', () => {
           'title_document_versions.uploaded_by_user_id',
           'title_documents.created_by_user_id',
           'title_stages.updated_by_user_id',
+          'vendor_profiles.archived_by_user_id',
+          'vendor_registrations.added_by_user_id',
+          'vendor_registrations.removed_by_user_id',
         ].sort(),
       )
     }))

@@ -80,7 +80,8 @@ export const FEATURES = {
 
   // Projects and site work
   'projects.costs': feature('BoQ and budget', ['projects']),
-  'projects.procurement': feature('Procurement', ['projects']),
+  // Purchasing posts committed and actual costs against the BoQ, so it needs it (slice 4).
+  'projects.procurement': feature('Procurement', ['projects.costs']),
   'projects.site_diary': feature('Site diary', ['projects']),
 
   // Sales

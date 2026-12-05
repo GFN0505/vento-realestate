@@ -121,6 +121,11 @@ export const addRateInput = z.strictObject({
     .refine((v) => v === '' || v.length >= 2, { message: 'Enter at least 2 characters' })
     .transform((v) => (v === '' ? null : v))
     .nullish(),
+  /**
+   * A vendor from the vendors list (slice 4, `projects.procurement`): the quote is theirs and its
+   * supplier is their name, whatever `supplierName` says.
+   */
+  vendorId: id.optional(),
   note: optionalText(300),
 })
 export type AddRateInput = z.input<typeof addRateInput>
@@ -313,6 +318,8 @@ export const rateRow = z.object({
   rateOn: isoDate,
   source: rateSource,
   supplierName: z.string().nullable(),
+  /** The vendor the quote came from (slice 4); null for typed suppliers or without procurement. */
+  vendor: z.object({ id, name: z.string() }).nullable(),
   note: z.string().nullable(),
   enteredBy: z.object({ name: z.string() }),
   createdAt: z.iso.datetime(),
