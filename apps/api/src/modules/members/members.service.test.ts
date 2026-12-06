@@ -389,6 +389,7 @@ describe('members from the Team page', () => {
             eq(auditEvents.action, 'member.access_changed'),
           ),
         )
+        .orderBy(auditEvents.createdAt, auditEvents.id)
       expect(events.map((e) => e.after)).toEqual([
         { role: 'Sales', entities: 'all' },
         { role: 'Finance', entities: 'all' },

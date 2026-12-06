@@ -53,6 +53,7 @@ describe('projects.diary.create', () => {
             inArray(auditEvents.action, ['projects.diary.created', 'projects.issue.raised']),
           ),
         )
+        .orderBy(auditEvents.createdAt, auditEvents.id)
       expect(actions).toEqual([
         { action: 'projects.diary.created', targetType: 'diary_entry' },
         { action: 'projects.issue.raised', targetType: 'project_issue' },

@@ -228,12 +228,14 @@ async function trailOf(tx: DbOrTx, f: Fixture) {
     .select()
     .from(platformAuditEvents)
     .where(eq(platformAuditEvents.actorUserId, f.admin.id))
+    .orderBy(platformAuditEvents.createdAt, platformAuditEvents.id)
   const notices = await tx
     .select()
     .from(auditEvents)
     .where(
       and(eq(auditEvents.organizationId, f.org.id), eq(auditEvents.actorName, 'Vento Real Estate')),
     )
+    .orderBy(auditEvents.createdAt, auditEvents.id)
   return {
     channels: rows.map((r) => r.channel),
     platform: normalise(
