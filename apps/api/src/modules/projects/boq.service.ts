@@ -36,6 +36,7 @@ import {
 } from './boq-change-apply'
 import { assertNotWaiting, assertRoomToAsk, BOQ_SUBJECT } from './boq-pending'
 import { boqSummary, itemOrder, itemQuery, itemRow, toItemRows } from './boq-read'
+import { assertItemNotCosted } from './costed'
 import { itemProjectId, loadPhase, lockItem } from './costs-access'
 import { loadProject } from './project-access'
 
@@ -226,8 +227,8 @@ export async function updateBoqItem(
 
 /**
  * Remove item (projects.edit). Returns what the web's Undo sends back to addItem (null while the
- * removal waits for approval on a baselined project). Slice 4's PO lines will refuse it with
- * their restrict key (`item_costed`).
+ * removal waits for approval on a baselined project). An item a PO or request names stays
+ * (CONFLICT `item_costed`; the restrict keys back it up).
  */
 export async function removeBoqItem(
   ctx: ServiceContext,
@@ -240,6 +241,8 @@ export async function removeBoqItem(
     const p = await lockWritable(tx, ctx, projectId)
     const item = await lockItem(tx, ctx, p.id, input.id)
     await assertItemFresh(tx, item, input.expectedVersion)
+    // Before asking anyone to approve a removal that can't run (slice 4, `item_costed`).
+    await assertItemNotCosted(tx, ctx.organizationId, item.id)
     if (!p.budgetBaselinedAt) {
       const done = await writeRemove(tx, ctx, p, item, RAN_AT_ONCE)
       return { summary: done.summary, removed: done.removed, waiting: null, emails: [] }

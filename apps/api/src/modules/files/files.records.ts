@@ -1,4 +1,5 @@
-import { DOWNLOAD_URL_SECONDS, FILE_KINDS, type FilePurpose } from '@vento/shared'
+import { createHash } from 'node:crypto'
+import { DOWNLOAD_URL_SECONDS, FILE_KINDS, type FilePurpose, isUploadable } from '@vento/shared'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -152,6 +153,45 @@ async function keepCopy(storage: Storage, from: string, to: string, sizeBytes: n
   if ((await storage.head(to))?.sizeBytes !== sizeBytes) {
     throw new Error('The kept copy does not match the upload')
   }
+}
+
+/**
+ * A file the server made itself (a document, decision 0037), stored once and held by the record
+ * in the caller's transaction: written straight to `kept/` and recorded ready and attached, with
+ * its hash. Only purposes marked `uploadable: false` take this path, so no upload can pose as a
+ * generated document and no generated document skips the upload checks by another purpose. If the
+ * transaction rolls back, the bytes are an orphan nothing points at (as attachFile's copy).
+ */
+export async function storeGenerated(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'user'> & { storage: Storage },
+  file: { purpose: FilePurpose; bytes: Uint8Array; contentType: string; name: string },
+): Promise<{ id: string }> {
+  if (isUploadable(file.purpose)) {
+    throw new Error(`${file.purpose} files come from uploads, not the server`)
+  }
+  const { rows } = await tx.execute<{ id: string }>(sql`select uuidv7() as id`)
+  const id = rows[0]?.id
+  if (!id) throw new Error('uuidv7() returned nothing')
+  const key = keptKey(ctx.organizationId, id)
+  await ctx.storage.putObject(key, file.bytes, file.contentType)
+  const now = new Date()
+  await tx.insert(files).values({
+    id,
+    organizationId: ctx.organizationId,
+    purpose: file.purpose,
+    status: 'ready',
+    objectKey: key,
+    originalName: file.name,
+    declaredType: file.contentType,
+    contentType: file.contentType,
+    sizeBytes: file.bytes.byteLength,
+    sha256: createHash('sha256').update(file.bytes).digest('hex'),
+    uploadedByUserId: ctx.user.id,
+    completedAt: now,
+    attachedAt: now,
+  })
+  return { id }
 }
 
 export type DownloadLink = { url: string; expiresAt: string }

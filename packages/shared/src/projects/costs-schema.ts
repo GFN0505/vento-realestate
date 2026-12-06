@@ -350,6 +350,11 @@ export const boqItemRow = z.object({
   area: z.object({ id, name: z.string() }).nullable(),
   /** The import that added it; null for items added by hand. */
   importJobId: id.nullable(),
+  /**
+   * Slice 4: goods accepted against it (not reversed) and that as a % of its quantity; null
+   * without purchasing.
+   */
+  used: z.object({ quantity: displayQuantityText, percent: z.string() }).nullable(),
   version: z.number().int().min(1),
 })
 export type BoqItemRow = z.infer<typeof boqItemRow>

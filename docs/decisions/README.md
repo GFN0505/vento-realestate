@@ -42,6 +42,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0034](0034-phase-budgets-are-stored-sums-of-the-boq.md) | Phase budgets are stored sums of the BoQ; budgets weight progress; the original budget is kept once | accepted (built in Projects slice 3 PR 1; amended by 0035) |
 | [0035](0035-original-budget-kept-by-owner-or-admin.md) | The original budget is kept by an Owner or Admin; approvals for post-baseline BoQ changes and an owner-only superseding baseline come before purchasing or Finance read budgets | accepted (amends 0034; built in Projects slice 3 PR 1) |
 | [0036](0036-one-contacts-table-with-roles.md) | One contacts table with roles; each role's details in its own table | accepted (built in Projects slice 4 PR 2: vendors and contractors) |
+| [0037](0037-documents-rendered-to-pdf-on-the-server.md) | Documents are rendered to PDF on the server from a snapshot taken at issue, stored once, served by short link | accepted (built in Projects slice 4 PR 4: the purchase order PDF) |
 | [0038](0038-budget-changes-after-baseline-wait-for-approval.md) | Budget changes after the baseline wait for approval; an owner can supersede the baseline | accepted (builds 0035's follow-ups; built in Projects slice 4 PR 1) |
 
 Template: [0000-template.md](0000-template.md)

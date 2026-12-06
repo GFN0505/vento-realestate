@@ -739,6 +739,44 @@ export async function cancelRequest(ctx: ServiceContext, id: string): Promise<{ 
 }
 
 /**
+ * The record itself went away while its request waited (a draft PO cancelled): the pending
+ * request for it is cancelled in the caller's transaction, audited as the person who did it. The
+ * caller takes the organization lock before the record's, as decide does, so the two can't
+ * cross. Returns whether one was pending.
+ */
+export async function cancelPendingFor(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
+  actionKey: ApprovalActionKey,
+  subject: { type: string; id: string },
+  note: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select()
+    .from(approvalRequests)
+    .where(
+      and(
+        eq(approvalRequests.organizationId, ctx.organizationId),
+        eq(approvalRequests.actionKey, actionKey),
+        eq(approvalRequests.subjectType, subject.type),
+        eq(approvalRequests.subjectId, subject.id),
+        eq(approvalRequests.status, 'pending'),
+      ),
+    )
+    .for('update')
+  if (!row) return false
+  await endRequest(
+    tx,
+    row,
+    'cancelled',
+    'stale',
+    { userId: ctx.user.id, name: ctx.user.name },
+    note,
+  )
+  return true
+}
+
+/**
  * The maker left the organization: their pending requests are cancelled ("Cancelled because
  * Grace Umeh left") in the removal's own transaction, audited as the person who removed them.
  */

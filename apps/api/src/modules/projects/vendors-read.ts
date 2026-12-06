@@ -1,6 +1,8 @@
 import {
   addDays,
+  Decimal,
   EXPIRY_WARNING_DAYS,
+  hasHistory,
   hasPermission,
   lagosTodayIso,
   type listVendorsInput,
@@ -14,7 +16,7 @@ import {
   type VendorScorecard,
   type vendorOptionsInput,
 } from '@vento/shared'
-import { and, asc, eq, ilike, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
@@ -24,6 +26,8 @@ import { runQueries } from '@/db/run-queries'
 import { contacts, users, vendorProfiles, vendorRegistrations } from '@/db/schema'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { recentPosOf } from './po-read'
+import { projectScope } from './project-access'
 import { loadVendor, type VendorRecord, vendorJoin } from './vendors-access'
 
 // The vendors list, profile and picker (plan §5). Registrations' states are worked out from the
@@ -45,26 +49,104 @@ const NO_STATS: VendorStats = {
   openPos: { count: 0, total: '0.00' },
 }
 
+const OPEN_OR_WAITING = sql`(po.status in ('approved', 'partially_received') or (po.status = 'draft'
+  and exists (select 1 from approval_requests ar where ar.organization_id = po.organization_id
+    and ar.action_key = 'projects.po.approve' and ar.subject_type = 'purchase_order'
+    and ar.subject_id = po.id and ar.status = 'pending')))`
+
+const ISSUED = sql`po.status in ('approved', 'partially_received', 'received', 'closed')`
+
 /**
- * Each vendor's scorecard and open POs over the projects in the viewer's scope. No purchase
- * orders exist before PR 4 (and no deliveries before PR 6), so every vendor has none yet: "Not
- * enough history" and no open POs, with no query. PR 4 fills `openPos` and `basedOn` here with
- * one grouped query over `purchase_orders` joined through projectScope(ctx), and PR 6 adds the
- * on-time and accepted shares from `goods_receipts`; the measures stay null under
- * SCORECARD_MIN_POS. The signature is the seam: callers already pass the viewer and the page.
+ * The PO (`po`) is on a project in the viewer's scope. A subquery, so projectScope's columns
+ * resolve to `projects` whether or not Drizzle qualifies them.
+ */
+export const inScope = (ctx: ReadCtx) =>
+  sql`exists (select 1 from projects where projects.organization_id = po.organization_id
+    and projects.id = po.project_id and ${projectScope(ctx)})`
+
+type StatsRow = {
+  vendor_id: string
+  open_count: number
+  open_total: string
+  based_on: number
+  price: string | null
+}
+
+const percentText = (v: string | null) => (v === null ? null : new Decimal(v).toFixed(1))
+
+/**
+ * Each vendor's scorecard and open POs over the projects in the viewer's scope (plan §2
+ * *Scorecard*, §6 *Scope*), in one grouped read for the page. Open POs are approved or partly
+ * received ones and drafts waiting for approval. The scorecard counts issued POs that weren't
+ * cancelled; its price measure compares their lines' rates with the library rate captured at
+ * approval (Σ amount × (rate ÷ library − 1) ÷ Σ amount). On time and accepted need goods
+ * received (PR 6), which also narrows `basedOn` to POs with a delivery. Measures stay null
+ * under SCORECARD_MIN_POS.
  */
 export async function vendorStats(
-  _db: DbOrTx,
-  _ctx: ReadCtx,
+  db: DbOrTx,
+  ctx: ReadCtx,
   vendorIds: readonly string[],
 ): Promise<Map<string, VendorStats>> {
-  return new Map(vendorIds.map((id) => [id, NO_STATS]))
+  if (vendorIds.length === 0) return new Map()
+  const ids = sql.join(
+    vendorIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )
+  const { rows } = await db.execute<StatsRow>(sql`
+    with scoped as (
+      select po.id, po.vendor_id, po.total, ${OPEN_OR_WAITING} as open, ${ISSUED} as issued
+      from purchase_orders po
+      where po.organization_id = ${ctx.organizationId} and po.vendor_id in (${ids})
+        and ${inScope(ctx)}
+    ), price as (
+      select s.vendor_id,
+        round(100 * sum(l.amount * (l.rate / l.library_rate - 1)) / nullif(sum(l.amount), 0), 1)
+          as price
+      from scoped s
+      join purchase_order_lines l on l.organization_id = ${ctx.organizationId}
+        and l.purchase_order_id = s.id
+      where s.issued and l.library_rate is not null
+      group by s.vendor_id
+    )
+    select s.vendor_id, (count(*) filter (where s.open))::int as open_count,
+      coalesce(sum(s.total) filter (where s.open), 0)::numeric(14, 2)::text as open_total,
+      (count(*) filter (where s.issued))::int as based_on, max(p.price)::text as price
+    from scoped s left join price p on p.vendor_id = s.vendor_id
+    group by s.vendor_id`)
+  const byVendor = new Map(rows.map((r) => [r.vendor_id, r]))
+  return new Map(
+    vendorIds.map((id) => {
+      const r = byVendor.get(id)
+      if (!r) return [id, NO_STATS]
+      const enough = hasHistory({ basedOn: r.based_on })
+      return [
+        id,
+        {
+          scorecard: {
+            basedOn: r.based_on,
+            onTimePercent: null,
+            priceVsLibraryPercent: enough ? percentText(r.price) : null,
+            acceptedPercent: null,
+          },
+          openPos: { count: r.open_count, total: r.open_total },
+        },
+      ]
+    }),
+  )
 }
 
 /** Open or waiting POs to this vendor anywhere in the organization (archive refuses them). */
-export async function openPoCount(_db: DbOrTx, _organizationId: string, _vendorId: string) {
-  // PR 4: approved or partly received POs, and drafts with a pending approval request.
-  return 0
+export async function openPoCount(
+  db: DbOrTx,
+  organizationId: string,
+  vendorId: string,
+): Promise<number> {
+  const { rows } = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from purchase_orders po
+    where po.organization_id = ${organizationId} and po.vendor_id = ${vendorId}
+      and ${OPEN_OR_WAITING}`)
+  return rows[0]?.n ?? 0
 }
 
 type CurrentRow = {
@@ -319,6 +401,7 @@ export async function vendorDetail(
     tin: v.tin,
     paymentTerms: v.paymentTerms,
     registrations: await registrationsOf(db, ctx.organizationId, v.id, today),
+    recentPos: await recentPosOf(db, ctx, v.id),
     version: v.version,
     can: {
       edit: whole && hasPermission(perms, 'projects', 'edit'),
@@ -334,7 +417,7 @@ export async function getVendor(ctx: ServiceContext, id: string): Promise<Vendor
 type LatestRow = { vendor_id: string; material_id: string; rate: string; rate_on: string }
 
 /** Each vendor's latest live rate per material, for the asked-for materials only. */
-async function vendorLatestRates(
+export async function vendorLatestRates(
   db: DbOrTx,
   organizationId: string,
   vendorIds: readonly string[],
@@ -360,6 +443,51 @@ async function vendorLatestRates(
     out.set(r.vendor_id, held)
   }
   return out
+}
+
+/** Picker options for these vendors, in the order given: registration, scorecard, latest rates. */
+export async function vendorOptionsFor(
+  db: DbOrTx,
+  ctx: ReadCtx,
+  vendorIds: readonly string[],
+  materialIds: readonly string[],
+  today: string,
+): Promise<VendorOption[]> {
+  if (vendorIds.length === 0) return []
+  const [rows, registrations, stats, latest] = await runQueries(db, [
+    () =>
+      db
+        .select({
+          id: contacts.id,
+          name: contacts.name,
+          vatRegistered: contacts.vatRegistered,
+          hasTin: sql<boolean>`${contacts.tin} is not null`,
+        })
+        .from(contacts)
+        .innerJoin(vendorProfiles, vendorJoin)
+        .where(
+          and(
+            eq(contacts.organizationId, ctx.organizationId),
+            inArray(contacts.id, [...vendorIds]),
+          ),
+        ),
+    () => currentRegistrations(db, ctx.organizationId, vendorIds, today),
+    () => vendorStats(db, ctx, vendorIds),
+    () => vendorLatestRates(db, ctx.organizationId, vendorIds, materialIds),
+  ])
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return vendorIds.flatMap((id) => {
+    const r = byId.get(id)
+    if (!r) return []
+    return [
+      {
+        ...r,
+        registration: registrations.get(id) ?? null,
+        scorecard: (stats.get(id) ?? NO_STATS).scorecard,
+        latest: latest.get(id) ?? [],
+      },
+    ]
+  })
 }
 
 /** Live vendors for the PO and quote pickers, by name, with their latest rates. */

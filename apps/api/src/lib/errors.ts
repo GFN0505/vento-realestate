@@ -78,19 +78,22 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 }
 
 /**
- * Postgres foreign_key_violation, optionally on a named constraint: a restrict key refused a
- * delete (slice 4: a BoQ item on a purchase order), or a reference to a row that's gone.
+ * A foreign key refused the write, optionally a named one: foreign_key_violation (23503, a
+ * reference to a row that's gone, or a NO ACTION key) or restrict_violation (23001, an ON DELETE
+ * or ON UPDATE RESTRICT key: slice 4's BoQ item on a purchase order, a project's company).
  */
 export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
   const e = findPgError(error)
-  return e?.code === '23503' && (!constraint || e.constraint === constraint)
+  return (
+    (e?.code === '23503' || e?.code === '23001') && (!constraint || e.constraint === constraint)
+  )
 }
 
 /**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
  * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
- * rules), named in CONSTRAINT.
+ * rules, 0043 requests and purchase orders), named in CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -163,6 +166,14 @@ export type GuardName =
   | 'statutory_rules_no_overlap'
   | 'statutory_rules_fixed'
   | 'statutory_rules_no_truncate'
+  | 'purchase_orders_flow'
+  | 'purchase_orders_approved_by_engine'
+  | 'purchase_orders_fixed_after_draft'
+  | 'purchase_orders_never_deleted'
+  | 'purchase_order_lines_draft_only'
+  | 'purchase_order_subtotal_matches'
+  | 'material_requests_never_deleted'
+  | 'material_request_lines_fixed'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

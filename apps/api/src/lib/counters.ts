@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 
 /** Kinds of per-organization record numbers. Receipts and POs add theirs here. */
-export type CounterKind = 'parcel'
+export type CounterKind = 'parcel' | 'material_request' | 'purchase_order'
 
 /**
  * The next number of this kind for the organization: 1, 2, 3… One upsert, so two creates at once

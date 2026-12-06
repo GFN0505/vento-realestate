@@ -189,8 +189,10 @@ describe('statutory rules', () => {
   it('refuses TRUNCATE on the rules', () =>
     withRollback(async (tx) => {
       expect(await truncateGuardedTables(tx)).toContain('statutory_rules')
+      // CASCADE: purchase orders point at the rules (slice 4), and a plain TRUNCATE stops at that
+      // key before any trigger; the rules' own guard still answers first.
       await refused(tx, 'statutory_rules_no_truncate', (i) =>
-        i.execute(sql`truncate statutory_rules`),
+        i.execute(sql`truncate statutory_rules cascade`),
       )
     }))
 })

@@ -58,6 +58,7 @@ import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
+import { seedPurchasing } from './seed-purchasing'
 import { seedSiteDiary } from './seed-site-diary'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
@@ -554,6 +555,7 @@ async function seed() {
   const diaryCount = await seedVentoSiteDiary()
   const costs = await seedVentoCosts()
   const procurement = await seedVentoProcurement()
+  const purchasing = await seedVentoPurchasing()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -576,6 +578,8 @@ async function seed() {
     boqItems: costs.items,
     vendors: procurement.vendors,
     quotesLinkedToVendors: procurement.relinked,
+    purchaseOrders: purchasing.purchaseOrders,
+    materialRequests: purchasing.requests,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -878,6 +882,34 @@ async function seedVentoProcurement() {
     .where(eq(users.email, 'kunle@ventohomes.ng'))
   if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
   return seedProcurement(db, { organizationId: org.id, kunle, storage: seedStorage })
+}
+
+/**
+ * Requests and purchase orders (seed-purchasing.ts): the history POs, MR-0012 by Halima and
+ * PO-0007 through Aisha's and Olumide's approvals, after the vendors exist.
+ */
+async function seedVentoPurchasing() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedPurchasing(db, {
+    organizationId: org.id,
+    kunle: await person('kunle@ventohomes.ng'),
+    halima: await person('halima@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    owner: await person('olumide@ventohomes.ng'),
+    storage: seedStorage,
+  })
 }
 
 /** The site diary (seed-site-diary.ts): Halima's and Kunle's entries and issues. */

@@ -18,8 +18,22 @@ import { latestRates } from './materials-read'
 // How the BoQ reads (plan §5, §8): one summary query grouped by phase, and a page's rows with
 // their materials' latest rates in one DISTINCT ON query, never one per item.
 
-type OrgCtx = Pick<ServiceContext, 'organizationId'>
-type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member'>
+type OrgCtx = Pick<ServiceContext, 'organizationId' | 'features'>
+type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member' | 'features'>
+
+/**
+ * Slice 4: what's still to buy of an item (`b`), for *At today's rates*: its quantity less what
+ * issued POs ordered (closed ones count what arrived, nothing before goods received in PR 6),
+ * never below 0. The whole quantity without purchasing.
+ */
+function unorderedSql(ctx: Pick<ServiceContext, 'features'>) {
+  if (!ctx.features.has('projects.procurement')) return sql`b.quantity`
+  return sql`greatest(b.quantity - coalesce((select sum(pl.quantity) from purchase_order_lines pl
+      join purchase_orders po on po.organization_id = pl.organization_id
+        and po.id = pl.purchase_order_id
+      where pl.organization_id = b.organization_id and pl.boq_item_id = b.id
+        and po.status in ('approved', 'partially_received', 'received')), 0), 0)`
+}
 
 /**
  * The whole BoQ's facts: each present phase's budget, original, item count and *At today's
@@ -53,7 +67,7 @@ export async function boqSummary(db: DbOrTx, ctx: ReadCtx, projectId: string): P
           order by r.material_id, r.rate_on desc, r.created_at desc, r.id desc
         )
         select b.phase_id, count(*)::int as items,
-          coalesce(sum((l.rate - b.rate) * b.quantity), 0)::text as today
+          coalesce(sum((l.rate - b.rate) * ${unorderedSql(ctx)}), 0)::text as today
         from boq_items b
         left join latest l on l.material_id = b.material_id
         where b.organization_id = ${org} and b.project_id = ${projectId}
@@ -183,6 +197,9 @@ export async function toItemRows(
           : null,
       area: r.areaId && r.areaName ? { id: r.areaId, name: r.areaName } : null,
       importJobId: r.importJobId,
+      // Slice 4: goods accepted against the item. Nothing is received before goods received
+      // (PR 6), which reads it here; null without purchasing.
+      used: ctx.features.has('projects.procurement') ? { quantity: '0.000', percent: '0' } : null,
       version: r.version,
     }
   })

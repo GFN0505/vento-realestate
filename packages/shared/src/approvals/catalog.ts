@@ -71,6 +71,7 @@ export const APPROVAL_ACTION_KEYS = [
   'access.invitation.owner',
   'land.encumbrance.clear',
   'projects.boq.change',
+  'projects.po.approve',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -155,6 +156,27 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => s.actionLabel ?? 'Approve budget change',
     defaults: [{ minAmount: null, steps: [['owner', 'admin']] }],
+  },
+  // Projects & site slice 4 PR 4: a purchase order commits money to a vendor. Owners can narrow
+  // or remove the rules (`run`: under the lowest threshold a PO is issued at once); a PO never
+  // goes out on the maker's word when a rule applies and nobody else can approve (`refuse`).
+  'projects.po.approve': {
+    module: 'projects',
+    feature: 'projects.procurement',
+    label: 'Approve a purchase order',
+    doing: 'Issuing a purchase order',
+    chip: 'Purchase order',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever sent it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} PO` : 'Approve PO'),
+    defaults: [
+      { minAmount: '5000000.00', steps: [['finance']] },
+      { minAmount: '20000000.00', steps: [['finance'], ['owner']] },
+    ],
   },
 }
 

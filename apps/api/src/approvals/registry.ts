@@ -3,6 +3,7 @@ import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
 import { makeOwnerPlugin } from '@/modules/members/approvals'
 import { boqChangePlugin } from '@/modules/projects/boq-change.approvals'
+import { poApprovePlugin } from '@/modules/projects/po.approvals'
 import { roleUpdatePlugin } from '@/modules/roles/approvals'
 import { type RegisteredPlugin, registerPlugin } from './plugin'
 
@@ -17,5 +18,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'access.invitation.owner': registerPlugin(ownerInvitationPlugin),
     'land.encumbrance.clear': registerPlugin(encumbranceClearPlugin),
     'projects.boq.change': registerPlugin(boqChangePlugin),
+    'projects.po.approve': registerPlugin(poApprovePlugin),
   }
 }

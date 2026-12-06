@@ -21,6 +21,7 @@ import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { diff, lockOrganization } from '@/modules/organization/organization.service'
+import { openPoInCompany } from '@/modules/projects/costed'
 import { assertWithinLimit } from '@/platform/limits'
 
 type EntityRow = typeof entities.$inferSelect
@@ -279,6 +280,12 @@ export async function archiveEntity(ctx: ServiceContext, id: string): Promise<En
     }
     if ((await activeEntityCount(tx, ctx.organizationId)) <= 1) {
       throw conflict('last_entity', `${ctx.organizationName} needs at least one active company.`)
+    }
+    // Projects slice 4 (risk 8): an archived company's projects are read-only, so its open POs
+    // could never be received or closed.
+    const openPo = await openPoInCompany(tx, ctx.organizationId, id)
+    if (openPo) {
+      throw conflict('po_open', `Close or cancel ${openPo} before archiving ${entity.name}.`)
     }
     const limitedMembers = await membersOnlyThisEntity(tx, ctx.organizationId, id)
     const [row] = await tx

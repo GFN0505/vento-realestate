@@ -18,6 +18,8 @@ import {
   importJobs,
   invitations,
   materialRates,
+  materialRequestLines,
+  materialRequests,
   materials,
   members,
   milestoneEvidence,
@@ -31,6 +33,8 @@ import {
   projectParcels,
   projectPhases,
   projects,
+  purchaseOrderLines,
+  purchaseOrders,
   roles,
   sessions,
   titleDocuments,
@@ -56,6 +60,7 @@ import {
   addAddOnRow,
   archiveEntityRow,
   contextFor,
+  createBoqItem,
   createBoundary,
   createCoordinateSystem,
   createCustomRole,
@@ -63,10 +68,12 @@ import {
   createEntity,
   createInvitation,
   createMaterial,
+  createMaterialRequest,
   createMember,
   createOrganization,
   createParcel,
   createProject,
+  createPurchaseOrder,
   createReadyFile,
   createRegistration,
   createSession,
@@ -641,7 +648,9 @@ describe('organization isolation: approvals and audit (brick 4)', () => {
       ).toEqual([])
       expect(
         await tx.select().from(approvalRules).where(eq(approvalRules.organizationId, theirs.id)),
-      ).toHaveLength(APPROVAL_ACTION_KEYS.filter((k) => APPROVAL_ACTIONS[k].defaults.length).length)
+      ).toHaveLength(
+        APPROVAL_ACTION_KEYS.reduce((n, k) => n + APPROVAL_ACTIONS[k].defaults.length, 0),
+      )
     }))
 
   it("never lists, counts or previews another organization's approvals or audit", () =>
@@ -1421,6 +1430,119 @@ describe('organization isolation: vendors (slice 4 PR 2)', () => {
       ).resolves.toMatchObject({ name: 'BUA Distributors Ltd', rcNumber: 'RC 7000002' })
     }))
 })
+
+describe('organization isolation: requests and purchase orders (slice 4 PR 4)', () => {
+  it('answers not found for their requests, request lines, POs and PO lines, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const project = await createProject(tx, theirs, { status: 'in_construction' })
+      const item = await createBoqItem(tx, theirs, project, { phase: 'substructure' })
+      const vendor = await createVendor(tx, theirs)
+      const request = await createMaterialRequest(tx, theirs, project, {
+        lines: [{ boqItemId: item.id }],
+      })
+      const draft = await createPurchaseOrder(tx, theirs, project, vendor)
+      const issued = await createPurchaseOrder(tx, theirs, project, vendor, { status: 'approved' })
+      // My own project, vendor and material: only their ids stand in the way.
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const { client } = clientAs(tx, mine.owner)
+      const before = await purchasingRowsOf(tx, theirs.id)
+      const phaseId = myProject.phaseOf('substructure').id
+      const line = { phaseId, description: 'Sand', unit: 'tonne', quantity: '1', rate: '1000' }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['requests.get', () => client.projects.requests.get({ id: request.id })],
+        [
+          'requests.cancel',
+          () => client.projects.requests.cancel({ id: request.id, reason: 'Mine' }),
+        ],
+        [
+          'requests.create (their item)',
+          () =>
+            client.projects.requests.create({
+              projectId: myProject.id,
+              neededBy: '2099-01-01',
+              lines: [{ boqItemId: item.id, quantity: '1' }],
+            }),
+        ],
+        ['po.get', () => client.projects.po.get({ id: issued.id })],
+        [
+          'po.update',
+          () =>
+            client.projects.po.update({ id: draft.id, expectedVersion: 1, paymentTerms: 'Cash' }),
+        ],
+        ['po.send', () => client.projects.po.send({ id: draft.id, expectedVersion: 1 })],
+        ['po.close', () => client.projects.po.close({ id: issued.id, reason: 'Mine now' })],
+        ['po.cancel', () => client.projects.po.cancel({ id: draft.id, reason: 'Mine now' })],
+        ['po.pdfLink', () => client.projects.po.pdfLink({ id: issued.id })],
+        [
+          'po.suggest (their project)',
+          () =>
+            client.projects.po.suggest({ projectId: project.id, lines: [{ boqItemId: item.id }] }),
+        ],
+        [
+          'po.create (their vendor)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: vendor.id,
+              deliverBy: '2099-01-01',
+              lines: [line],
+            }),
+        ],
+        [
+          'po.create (their request line)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: myVendor.id,
+              deliverBy: '2099-01-01',
+              lines: [{ ...line, requestLineId: request.lines[0]?.id }],
+            }),
+        ],
+        [
+          'po.create (their BoQ item)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: myVendor.id,
+              deliverBy: '2099-01-01',
+              lines: [{ ...line, boqItemId: item.id }],
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await purchasingRowsOf(tx, theirs.id)).toEqual(before)
+      expect((await client.projects.po.list({})).total).toBe(0)
+      expect((await client.projects.requests.list({})).total).toBe(0)
+      expect((await client.projects.po.list({ vendorId: vendor.id })).total).toBe(0)
+    }))
+})
+
+/** Every request and PO row of an organization, to prove an attempt wrote nothing. */
+async function purchasingRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    requests: await tx
+      .select()
+      .from(materialRequests)
+      .where(eq(materialRequests.organizationId, organizationId)),
+    requestLines: await tx
+      .select()
+      .from(materialRequestLines)
+      .where(eq(materialRequestLines.organizationId, organizationId)),
+    pos: await tx
+      .select()
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.organizationId, organizationId)),
+    poLines: await tx
+      .select()
+      .from(purchaseOrderLines)
+      .where(eq(purchaseOrderLines.organizationId, organizationId)),
+  }
+}
 
 /** Every vendor row of an organization, to prove an attempt wrote nothing. */
 async function vendorRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {

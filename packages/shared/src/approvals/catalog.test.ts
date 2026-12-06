@@ -121,7 +121,26 @@ describe('approvals catalog', () => {
       'access.member.make_owner',
       'land.encumbrance.clear',
       'projects.boq.change',
+      'projects.po.approve',
     ])
+  })
+
+  it('sends POs over ₦5m to Finance, and over ₦20m to Finance then Owner (plan §7)', () => {
+    const meta = APPROVAL_ACTIONS['projects.po.approve']
+    expect(meta).toMatchObject({
+      module: 'projects',
+      feature: 'projects.procurement',
+      hasAmount: true,
+      whenNoRule: 'run',
+      whenNoApprover: 'refuse',
+    })
+    expect(meta.defaults).toEqual([
+      { minAmount: '5000000.00', steps: [['finance']] },
+      { minAmount: '20000000.00', steps: [['finance'], ['owner']] },
+    ])
+    expect(
+      meta.approveLabel({ title: 'PO-0007', recordLabel: 'PO-0007', amountText: '₦21,070,000' }),
+    ).toBe('Approve ₦21,070,000 PO')
   })
 
   it('waits for an owner or admin on any budget change after the baseline (decision 0038)', () => {

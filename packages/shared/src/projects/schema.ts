@@ -530,6 +530,10 @@ export const projectDetail = projectRow.extend({
       weightedBy: z.enum(['budget', 'default']),
       /** Present phases without BoQ items, which weigh nothing ("Handover has no BoQ items…"). */
       unweightedPhases: z.array(projectPhase),
+      /** Slice 4: approved POs not yet received ('0.00' without purchasing). */
+      committed: moneyText,
+      /** Slice 4: goods received at PO rates ('0.00' without purchasing). */
+      actual: moneyText,
     })
     .nullable(),
 })
@@ -649,6 +653,65 @@ export const siteQueueItem = z.discriminatedUnion('kind', [
 ])
 export type SiteQueueItem = z.infer<typeof siteQueueItem>
 
+const procurementBase = {
+  /** request_waiting: needed by; delivery_due: deliver by; po_rejected: the decision day. */
+  due: isoDate,
+  tone: z.enum(['rose', 'amber', 'slate']),
+}
+
+/**
+ * Slice 4's PM queue items (plan §8): their own list, as `siteQueueItem`, merged by the web with
+ * `byDueThenImpact`. Each leaves once its record changes.
+ */
+export const procurementQueueItem = z.discriminatedUnion('kind', [
+  /** A request not yet on a PO: rose once past its needed-by, amber within 2 days. */
+  z.object({
+    kind: z.literal('request_waiting'),
+    ...procurementBase,
+    projectId: id,
+    projectName: z.string(),
+    requestId: id,
+    reference: z.string(),
+    /** "2,000 bag · Cement 42.5R" (+ more lines). */
+    summary: z.string(),
+    lineCount: z.number().int().min(1),
+  }),
+  /** An approved PO due today or overdue and still open; rose once past. */
+  z.object({
+    kind: z.literal('delivery_due'),
+    ...procurementBase,
+    projectId: id,
+    projectName: z.string(),
+    poId: id,
+    reference: z.string(),
+    vendorName: z.string(),
+    summary: z.string(),
+  }),
+  /** A draft whose last request was rejected (or expired); leaves once it's edited or sent. */
+  z.object({
+    kind: z.literal('po_rejected'),
+    ...procurementBase,
+    projectId: id,
+    projectName: z.string(),
+    poId: id,
+    reference: z.string(),
+    outcome: z.enum(['rejected', 'expired']),
+    byName: z.string().nullable(),
+  }),
+  /** A vendor with a recent or open PO in view whose registration expires within 30 days. */
+  z.object({
+    kind: z.literal('registration_expiring'),
+    ...procurementBase,
+    vendorId: id,
+    vendorName: z.string(),
+    body: z.string(),
+    expiresOn: isoDate,
+    /** Days left (negative once expired). */
+    days: z.number().int(),
+  }),
+])
+export type ProcurementQueueItem = z.infer<typeof procurementQueueItem>
+
 const TONE_ORDER = { rose: 0, amber: 1, slate: 2 } as const
 
 /**
@@ -732,6 +795,33 @@ export const projectsHome = z.object({
               .nullable(),
           }),
         )
+        .nullable(),
+      /** Slice 4: POs and requests; null when purchasing isn't available. */
+      procurement: z
+        .object({
+          /** The *POs in approval* tile: drafts waiting in view. */
+          inApproval: z.object({
+            count: z.number().int().min(0),
+            total: moneyText,
+            /** The only one, or the oldest. */
+            focus: z.object({ poId: id, reference: z.string(), waitingOn: z.string() }).nullable(),
+          }),
+          queue: z.object({
+            items: z.array(procurementQueueItem),
+            total: z.number().int().min(0),
+          }),
+          /** Approved POs due today or overdue, for *Today on site*; at most 8. */
+          deliveriesToday: z.array(
+            z.object({
+              poId: id,
+              reference: z.string(),
+              project: z.object({ id, name: z.string() }),
+              vendorName: z.string(),
+              summary: z.string(),
+              deliverBy: isoDate,
+            }),
+          ),
+        })
         .nullable(),
       /** Not done, forecast within 30 days, late first; at most 8. */
       upcoming: z.array(

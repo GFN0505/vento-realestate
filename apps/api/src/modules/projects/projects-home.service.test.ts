@@ -169,7 +169,7 @@ describe('projects home: executive', () => {
       expect(home.executive).toEqual({
         completion: { percent: '50.00', active: 2, behind: 0, weightedBy: 'default' },
         attention: { items: [], total: 0 },
-        budget: { items: [], total: 0, costsFrom: 'none' },
+        budget: { items: [], total: 0, costsFrom: 'purchasing' },
       })
     }))
 })

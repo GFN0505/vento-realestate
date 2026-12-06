@@ -24,6 +24,7 @@ export function boqItem(overrides: Partial<BoqItemRow> = {}): BoqItemRow {
     },
     area: null,
     importJobId: null,
+    used: null,
     version: 2,
     ...overrides,
   }

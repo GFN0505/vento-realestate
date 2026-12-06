@@ -90,6 +90,10 @@ export const projectsWhat = {
       const vendor = e.targetLabel ? ` · ${e.targetLabel}` : ''
       return `${verb} a vendor certificate${vendor}`
     }
+    if (text(e, 'purpose') === 'purchase_order_pdf') {
+      const verb = text(e, 'disposition') === 'inline' ? 'Opened' : 'Downloaded'
+      return onProject(numbered(`${verb} the PDF of`, e), e)
+    }
     if (text(e, 'purpose') === 'site_photo') {
       const n = e.metadata?.count
       const photos = typeof n === 'number' && n !== 1 ? `${n} site photos` : 'a site photo'
@@ -171,12 +175,49 @@ export const projectsWhat = {
     const named = e.targetLabel ? `${words} · ${e.targetLabel}` : words
     return reason ? `${named} · ${reason}` : named
   },
+  // Slice 4 PR 4: requests and POs target the project and name their number.
+  requestCreated: (e: Event): string => onProject(numbered('Sent material request', e), e),
+  requestCancelled: (e: Event): string =>
+    withReason(onProject(numbered('Cancelled material request', e), e), e),
+  poCreated: (e: Event): string => onProject(withVendor(numbered('Drafted PO', e), e), e),
+  poUpdated: (e: Event): string => onProject(numbered('Changed draft PO', e), e),
+  poSent: (e: Event): string => {
+    const words =
+      text(e, 'outcome') === 'waiting'
+        ? numbered('Sent PO', e, ' for approval')
+        : numbered('Issued PO', e)
+    return onProject(withTotal(words, e), e)
+  },
+  poApproved: (e: Event): string => onProject(withTotal(numbered('Approved PO', e), e), e),
+  poClosed: (e: Event): string => withReason(onProject(numbered('Closed PO', e), e), e),
+  poCancelled: (e: Event): string => withReason(onProject(numbered('Cancelled PO', e), e), e),
   budgetSuperseded: (e: Event): string => {
     const from = text(e, 'fromTotal')
     const to = text(e, 'toTotal')
     const amounts = from && to ? ` · ${naira(from)} → ${naira(to)}` : ''
     return onProject(`Superseded the original budget${amounts}`, e)
   },
+}
+
+/** "Sent material request MR-0012", or without a number when the trail doesn't hold one. */
+function numbered(words: string, e: Event, tail = ''): string {
+  const ref = text(e, 'reference')
+  return ref ? `${words} ${ref}${tail}` : `${words}${tail}`
+}
+
+function withVendor(words: string, e: Event): string {
+  const vendor = text(e, 'vendorName')
+  return vendor ? `${words} to ${vendor}` : words
+}
+
+function withTotal(words: string, e: Event): string {
+  const total = text(e, 'total')
+  return total ? `${words} · ${naira(total)}` : words
+}
+
+function withReason(words: string, e: Event): string {
+  const reason = text(e, 'reason')
+  return reason ? `${words} · ${reason}` : words
 }
 
 const BOQ_VERBS: Record<string, string> = { added: 'Added', edited: 'Changed', removed: 'Removed' }

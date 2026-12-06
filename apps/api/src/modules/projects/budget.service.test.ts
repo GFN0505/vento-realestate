@@ -39,7 +39,12 @@ describe('budget vs actual', () => {
       expect(view.phases.find((p) => p.phase === 'handover')?.usedPercent).toBeNull()
       expect(view.totals).toMatchObject({ budget: '1360000.00', remaining: '1360000.00' })
       // Keep as original budget is an Owner or Admin act (decision 0035).
-      expect(view).toMatchObject({ costsFrom: 'none', baselinedAt: null, canBaseline: false })
+      // Purchasing is available here (internal), with no POs: ₦0 from the purchasing seam.
+      expect(view).toMatchObject({
+        costsFrom: 'purchasing',
+        baselinedAt: null,
+        canBaseline: false,
+      })
       const owner = await w.as(w.org.owner).projects.budget.get({ projectId: w.vg.id })
       expect(owner.canBaseline).toBe(true)
     }))

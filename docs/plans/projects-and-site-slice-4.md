@@ -752,7 +752,7 @@ Files: `packages/shared/src/contacts/` (kind, roles, `contactBase`), `packages/s
 **PR 6: Goods received API (~3 days)**
 - `packages/shared/src/projects/goods-schema.ts` (+ test), `goods-contract.ts`; `procurement-catalog.ts` (`GOODS_MESSAGES`, `leftOnLine` in milli-units); audit labels.
 - `apps/api/src/db/schema/procurement.ts`; `drizzle/0044_receiving.sql`, `0045_receiving_guards.sql`.
-- `apps/api/src/modules/projects/`: `goods.service.ts` (+ test: receive, replay, reverse, setup), `goods-read.ts`, `goods-billing.ts` (`isBilled` seam), **`phase-costs.ts`** (the receipts join), `vendors-read.ts` (scorecard on-time and quality), `boq-read.ts` (`used`), `projects-home-procurement.ts` (deliveries), `po-read.ts` (received); `receiving.guards.test.ts`, `receiving.concurrency.test.ts` (two receipts racing for the last 400 bags), `receiving.scope.test.ts`.
+- `apps/api/src/modules/projects/`: `goods.service.ts` (+ test: receive, replay, reverse, setup), `goods-read.ts`, `goods-billing.ts` (`isBilled` seam), **`phase-costs.ts`** (the receipts join), `vendors-read.ts` (scorecard on-time and quality; `basedOn` switches from PR 4's issued, not-cancelled POs to those with at least one delivery, per §2), `boq-read.ts` (`used`), `projects-home-procurement.ts` (deliveries), `po-read.ts` (received); `receiving.guards.test.ts`, `receiving.concurrency.test.ts` (two receipts racing for the last 400 bags), `receiving.scope.test.ts`.
 - Factories, isolation, matrix; seed GRNs; `e2e/home/projects-home.spec.ts`.
 - Docs: DOMAIN (*Goods received*), 0031 *As built* note (second kind, server side).
 
@@ -873,7 +873,7 @@ About **26.5 developer-days** in seven PRs. Each one is shippable alone behind i
 
 The owner works one session at a time, so the order is PR 1 → 2 → 3 → 4 → 5 → 6 → 7, each merged before the next. A session can hand off after any PR.
 
-**Follow-ups (not planned):** a Statutory rules screen (Finance or the console); per-PO VAT treatment set by Finance; quotes as records with comparison; vendor email of the PDF (Documents); background sync of the outbox; a shared Contacts screen and duplicate merging (Sales); verify links on documents (Documents); vendor bills from goods received (Finance, J-FIN-06), which fills `isBilled`; Reports exports of POs and receipts through the CSV neutraliser.
+**Follow-ups (not planned):** POs split to stay under an approval threshold (owner, 6 Dec 2026): flag "N POs to this vendor this week" to approvers; a Statutory rules screen (Finance or the console); per-PO VAT treatment set by Finance; quotes as records with comparison; vendor email of the PDF (Documents); background sync of the outbox; a shared Contacts screen and duplicate merging (Sales); verify links on documents (Documents); vendor bills from goods received (Finance, J-FIN-06), which fills `isBilled`; Reports exports of POs and receipts through the CSV neutraliser.
 
 ---
 

@@ -27,6 +27,7 @@ import { users } from './auth'
 import { vendorProfiles } from './contacts'
 import { importJobs } from './imports'
 import { organizations } from './organization'
+import { purchaseOrderLines } from './procurement'
 import { projectAreas, projectPhases, projects } from './projects'
 
 // Projects & site, slice 3 (plan §4): the material library and the BoQ. Organization-scoped with
@@ -42,6 +43,12 @@ const org = () =>
   uuid()
     .notNull()
     .references(() => organizations.id, { onDelete: 'restrict' })
+
+/** purchase_order_lines (organization_id, id), typed so the two files' keys don't cycle in TS. */
+const poLineKey = (): [AnyPgColumn, AnyPgColumn] => [
+  purchaseOrderLines.organizationId,
+  purchaseOrderLines.id,
+]
 
 /** Master data: archived, never deleted. Its unit is fixed once a rate or item points at it. */
 export const materials = pgTable(
@@ -95,6 +102,8 @@ export const materialRates = pgTable(
     supplierName: text(),
     /** The vendor the quote came from (slice 4): the contact's id, through its vendor profile. */
     vendorId: uuid(),
+    /** A `po` rate's PO line (slice 4 PR 4); only `po` rates have one. */
+    purchaseOrderLineId: uuid(),
     note: text(),
     enteredByUserId: uuid()
       .notNull()
@@ -116,6 +125,17 @@ export const materialRates = pgTable(
       columns: [t.organizationId, t.vendorId],
       foreignColumns: [vendorProfiles.organizationId, vendorProfiles.contactId],
     }),
+    // Typed: purchase_order_lines points back at materials and boq_items through this file.
+    foreignKey({
+      name: 'material_rates_po_line_fk',
+      columns: [t.organizationId, t.purchaseOrderLineId],
+      foreignColumns: poLineKey(),
+    }),
+    unique('material_rates_po_line_unique').on(t.purchaseOrderLineId),
+    check(
+      'material_rates_po_line',
+      sql`(${t.source} = 'po') = (${t.purchaseOrderLineId} is not null)`,
+    ),
     // A vendor's latest price per material (the PO's rate pre-fill and vendor picker).
     index('material_rates_vendor_idx')
       .on(t.organizationId, t.vendorId, t.materialId, t.rateOn.desc(), t.createdAt.desc())

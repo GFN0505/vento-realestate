@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { materialRates } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import { createMaterial, createRate } from '@/test/factories'
+import { createMaterial, createPurchaseOrder, createRate, createVendor } from '@/test/factories'
 import { costsWorld } from './costs.test-world'
 import { addRate } from './rates.service'
 
@@ -136,18 +136,17 @@ describe('material rates', () => {
   it('refuses to withdraw a price that came from a purchase order', () =>
     withRollback(async (tx) => {
       const w = await costsWorld(tx)
+      // Slice 4: an approved PO adds its rate to the library, tied to its line.
+      const bua = await createVendor(tx, w.org)
+      const order = await createPurchaseOrder(tx, w.org, w.vg, bua, {
+        status: 'approved',
+        lines: [{ materialId: w.cement.id, rate: '9700' }],
+      })
       const [po] = await tx
-        .insert(materialRates)
-        .values({
-          organizationId: w.org.id,
-          materialId: w.cement.id,
-          rate: '9700.00',
-          rateOn: lagosTodayIso(),
-          source: 'po',
-          supplierName: 'Okafor Cement Depot',
-          enteredByUserId: w.org.owner.id,
-        })
-        .returning()
+        .select()
+        .from(materialRates)
+        .where(eq(materialRates.purchaseOrderLineId, order.lines[0]?.id ?? ''))
+      expect(po).toMatchObject({ source: 'po', rate: '9700.00', supplierName: bua.name })
       await expect(
         w.client.projects.rates.withdraw({ id: po?.id ?? '', reason: 'Wrong' }),
       ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'rate_from_po' } })
