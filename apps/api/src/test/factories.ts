@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import type {
   ApprovalActionKey,
   Beacon,
+  ContactKind,
+  ContactRole,
   DiaryDelayReason,
   EncumbranceType,
   FilePurpose,
@@ -12,12 +14,15 @@ import type {
   PermissionSet,
   ProjectPhase,
   ProjectStatus,
+  RegistrationBody,
   SystemRoleKey,
   TitleDocumentType,
   TitleStageStatus,
   TitleStageType,
+  VendorTrade,
 } from '@vento/shared'
 import {
+  addDays,
   boundaryAreaSqm,
   customRolePluralName,
   DEFAULT_ROLES,
@@ -44,6 +49,7 @@ import {
   approvalRuleSteps,
   approvalRules,
   boqItems,
+  contacts,
   coordinateSystemDefaults,
   coordinateSystems,
   diaryEntries,
@@ -83,6 +89,8 @@ import {
   titleDocumentVersions,
   titleStages,
   users,
+  vendorProfiles,
+  vendorRegistrations,
 } from '@/db/schema'
 import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
@@ -1544,4 +1552,98 @@ export async function createImportJob(
       .where(eq(importJobs.id, job.id))
   }
   return job
+}
+
+/**
+ * A vendor (decision 0036): a contact with the vendor role and its profile, written straight to
+ * the tables (no audit). BUA Distributors Ltd, VAT registered, cement and blocks, unless given.
+ */
+export async function createVendor(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  options: {
+    name?: string
+    kind?: ContactKind
+    roles?: ContactRole[]
+    trades?: VendorTrade[]
+    rcNumber?: string | null
+    tin?: string | null
+    vatRegistered?: boolean
+    paymentTerms?: string | null
+    archived?: boolean
+  } = {},
+) {
+  const [contact] = await db
+    .insert(contacts)
+    .values({
+      organizationId: org.id,
+      kind: options.kind ?? 'company',
+      name: options.name ?? 'BUA Distributors Ltd',
+      rcNumber: options.rcNumber ?? null,
+      tin: options.tin ?? null,
+      vatRegistered: options.vatRegistered ?? true,
+      roles: options.roles ?? ['vendor'],
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!contact) throw new Error('contact insert failed')
+  const [profile] = await db
+    .insert(vendorProfiles)
+    .values({
+      organizationId: org.id,
+      contactId: contact.id,
+      trades: options.trades ?? ['cement_blocks'],
+      paymentTerms: options.paymentTerms ?? null,
+      ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
+    })
+    .returning()
+  if (!profile) throw new Error('vendor profile insert failed')
+  return { ...contact, profile }
+}
+
+/**
+ * A registration with an attached certificate (a PDF `vendor_certificate` by the owner): COREN
+ * R.12345, expiring a year from today in Lagos unless given. `removedReason` removes it.
+ */
+export async function createRegistration(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  vendor: { id: string },
+  options: {
+    body?: RegistrationBody
+    bodyOther?: string | null
+    number?: string
+    expiresOn?: string
+    removedReason?: string
+    storage?: Storage
+  } = {},
+) {
+  const file = await createReadyFile(db, org, {
+    uploadedBy: org.owner,
+    purpose: 'vendor_certificate',
+    attached: true,
+    originalName: 'COREN certificate.pdf',
+    ...(options.storage && { storage: options.storage }),
+  })
+  const body = options.body ?? 'coren'
+  const [row] = await db
+    .insert(vendorRegistrations)
+    .values({
+      organizationId: org.id,
+      contactId: vendor.id,
+      body,
+      bodyOther: body === 'other' ? (options.bodyOther ?? 'NIOB') : null,
+      number: options.number ?? 'R.12345',
+      expiresOn: options.expiresOn ?? addDays(lagosTodayIso(), 365),
+      certificateFileId: file.id,
+      addedByUserId: org.owner.id,
+      ...(options.removedReason && {
+        removedAt: new Date(),
+        removedByUserId: org.owner.id,
+        removedReason: options.removedReason,
+      }),
+    })
+    .returning()
+  if (!row) throw new Error('registration insert failed')
+  return row
 }

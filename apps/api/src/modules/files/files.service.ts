@@ -8,8 +8,10 @@ import {
   FILE_PURPOSES,
   type FileKind,
   type FilePurpose,
+  type FilePurposeDef,
   fileProblem,
   hasPermission,
+  isUploadable,
   MAX_UPLOADS_IN_PROGRESS,
   PART_URL_SECONDS,
   partBytes,
@@ -23,7 +25,7 @@ import {
 import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
-import { whoCanGrant } from '@/access/who-can-grant'
+import { firstOwner, whoCanGrant } from '@/access/who-can-grant'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/errors'
@@ -57,8 +59,13 @@ const TOO_MANY_UPLOADS = `You have ${MAX_UPLOADS_IN_PROGRESS} uploads in progres
  */
 async function requirePurposeAccess(ctx: FilesContext, purpose: FilePurpose): Promise<void> {
   const def = FILE_PURPOSES[purpose]
+  // Generated documents (a PO's PDF, decision 0037) are only ever written by the server.
+  if (!isUploadable(purpose)) throw notFound()
   if (!ctx.features.has(def.feature)) throw notFound()
-  if (hasPermission(ctx.member.permissions, def.module, def.action)) return
+  if (hasPermission(ctx.member.permissions, def.module, def.action)) {
+    await requireWholeOrganization(ctx, def)
+    return
+  }
   const advice = await whoCanGrant(ctx.db, {
     organizationId: ctx.organizationId,
     module: def.module,
@@ -72,6 +79,20 @@ async function requirePurposeAccess(ctx: FilesContext, purpose: FilePurpose): Pr
     advice.askName && advice.askRole
       ? { askName: advice.askName, askRole: advice.askRole }
       : undefined,
+  )
+}
+
+/** A purpose whose record needs every company and project refuses members with limits. */
+async function requireWholeOrganization(ctx: FilesContext, def: FilePurposeDef): Promise<void> {
+  if (!def.wholeOrganization) return
+  if (ctx.member.entityIds === null && ctx.member.projectIds === null) return
+  const owner = await firstOwner(ctx.db, ctx.organizationId, ctx.user.id)
+  throw forbidden(
+    'all_entities_required',
+    `Only people with access to every company and project can ${def.doing}. ${
+      owner ? `Ask ${owner.name} (owner).` : 'Ask an owner.'
+    }`,
+    owner ? { askName: owner.name, askRole: 'owner' } : undefined,
   )
 }
 

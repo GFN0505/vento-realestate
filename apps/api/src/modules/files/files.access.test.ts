@@ -9,8 +9,10 @@ import { createMemoryStorage } from '@/storage/memory-driver'
 import { truncateGuardedTables, withRollback } from '@/test/db'
 import {
   contextFor,
+  createEntity,
   createMember,
   createOrganization,
+  createProject,
   createReadyFile,
   SAMPLE_PDF,
   setStage,
@@ -163,12 +165,81 @@ describe('files procedures: feature, then permission', () => {
       await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
+  it('answers vendor certificates by procurement: NOT_FOUND while unavailable, FORBIDDEN without Edit', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, purpose: 'vendor_certificate' } as const
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'permission' },
+      })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      // Procurement needs the BoQ: either off, and the purpose reads as missing.
+      await setStage(tx, 'projects.costs', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('refuses vendor certificates to members limited to companies or projects (decision B)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const parkview = await createEntity(tx, w.org)
+      const project = await createProject(tx, w.org, { entityId: parkview.id })
+      const start = { ...START, purpose: 'vendor_certificate' } as const
+      for (const limit of [{ entityIds: [parkview.id] }, { projectIds: [project.id] }]) {
+        const pm = await createMember(tx, w.org, { role: 'project_manager', ...limit })
+        await expect(
+          clientAs(tx, pm.user, { storage: w.storage }).client.files.startUpload(start),
+        ).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message:
+            'Only people with access to every company and project can add vendor certificates. Ask Olumide Bankole (owner).',
+          data: { reason: 'all_entities_required' },
+        })
+      }
+    }))
+
+  it('answers delivery note photos by procurement, for those who can receive goods', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      const start = {
+        ...START,
+        name: 'note.jpg',
+        type: 'image/jpeg',
+        purpose: 'delivery_note',
+      } as const
+      await expect(
+        clientAs(tx, viewer.user, { storage: w.storage }).client.files.startUpload(start),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'projects.procurement', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('never takes an upload for a purpose only the server writes (a PO PDF)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const start = { ...START, purpose: 'purchase_order_pdf' } as const
+      // The owner holds every permission, and procurement is available: still missing.
+      const asOwner = clientAs(tx, w.org.owner, { storage: w.storage }).client
+      await expect(asOwner.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
   it('keeps the same order in the service for every purpose in the registry', () => {
     // A new purpose needs its own cases above; this fails to remind whoever adds one.
     expect(Object.keys(FILE_PURPOSES)).toEqual([
       'title_document',
       'milestone_evidence',
       'site_photo',
+      'vendor_certificate',
+      'delivery_note',
+      'purchase_order_pdf',
     ])
   })
 })

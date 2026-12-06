@@ -32,7 +32,9 @@ import {
   createProject,
   createRate,
   createReadyFile,
+  createRegistration,
   createTitleDocument,
+  createVendor,
   keepOriginalBudgetOf,
   phaseSplitOf,
   type TestOrg,
@@ -1453,6 +1455,173 @@ describe('permissions matrix: BoQ, material rates and budget', MATRIX, () => {
             result: expected(c.name, own, admin),
           })
         }
+      }
+    }))
+})
+
+/**
+ * The vendors' cases (slice 4 PR 2, plan §6): a vendor per changing call, so one never spoils the
+ * next, named with the prefix (vendor names are unique per organization). The certificate is the
+ * actor's own upload, as attaching requires. Vendors are organization-wide: `entityId` is unused.
+ */
+async function vendorsMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, prefix = 'Vendors') {
+  const { client, storage } = clientAs(tx, actor)
+  const vendor = (name: string, archived = false) =>
+    createVendor(tx, org, { name: `${prefix} ${name} Ltd`, archived })
+  const viewed = await vendor('viewed')
+  const registered = await createRegistration(tx, org, viewed)
+  const [edited, archiving, restoring, registering, unregistering] = [
+    await vendor('edited'),
+    await vendor('archiving'),
+    await vendor('restoring', true),
+    await vendor('registering'),
+    await vendor('unregistering'),
+  ]
+  const removable = await createRegistration(tx, org, unregistering)
+  const certificate = await createReadyFile(tx, org, {
+    uploadedBy: actor,
+    purpose: 'vendor_certificate',
+    storage,
+  })
+  const cement = await createMaterial(tx, org, { name: `${prefix} cement` })
+  const cases: (LandCase & { allEntities?: boolean })[] = [
+    { name: 'projects.vendors.list', action: 'view', call: (x) => x.projects.vendors.list({}) },
+    {
+      name: 'projects.vendors.get',
+      action: 'view',
+      call: (x) => x.projects.vendors.get({ id: viewed.id }),
+    },
+    {
+      name: 'projects.vendors.options',
+      action: 'view',
+      call: (x) => x.projects.vendors.options({ materialIds: [cement.id] }),
+    },
+    {
+      name: 'projects.vendors.certificateLink',
+      action: 'view',
+      call: (x) =>
+        x.projects.vendors.certificateLink({
+          registrationId: registered.id,
+          disposition: 'attachment',
+        }),
+    },
+    {
+      name: 'projects.vendors.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.vendors.create({
+          kind: 'company',
+          name: `${prefix} new Ltd`,
+          roles: ['vendor'],
+          trades: ['steel'],
+        }),
+    },
+    {
+      name: 'projects.rates.add (vendor)',
+      action: 'create',
+      call: (x) =>
+        x.projects.rates.add({
+          materialId: cement.id,
+          rate: '9800',
+          rateOn: lagosTodayIso(),
+          vendorId: viewed.id,
+        }),
+    },
+    {
+      name: 'projects.vendors.update',
+      action: 'edit',
+      allEntities: true,
+      call: (x) =>
+        x.projects.vendors.update({
+          id: edited.id,
+          expectedVersion: 1,
+          paymentTerms: 'On delivery',
+        }),
+    },
+    {
+      name: 'projects.vendors.addRegistration',
+      action: 'edit',
+      allEntities: true,
+      call: (x) =>
+        x.projects.vendors.addRegistration({
+          vendorId: registering.id,
+          body: 'corbon',
+          number: 'CB-0001',
+          expiresOn: '2027-12-31',
+          certificateFileId: certificate.id,
+        }),
+    },
+    {
+      name: 'projects.vendors.removeRegistration',
+      action: 'edit',
+      allEntities: true,
+      call: (x) =>
+        x.projects.vendors.removeRegistration({ id: removable.id, reason: 'Wrong certificate' }),
+    },
+    {
+      name: 'projects.vendors.archive',
+      action: 'delete',
+      allEntities: true,
+      call: (x) => x.projects.vendors.archive({ id: archiving.id }),
+    },
+    {
+      name: 'projects.vendors.restore',
+      action: 'delete',
+      allEntities: true,
+      call: (x) => x.projects.vendors.restore({ id: restoring.id }),
+    },
+  ]
+  return { client, cases }
+}
+
+describe('permissions matrix: vendors and contractors', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, actor } = await projectsActor(tx, role)
+      const { client, cases } = await vendorsMatrix(tx, org, actor)
+      for (const c of cases) {
+        const allows = [c.action].flat().some((a) => defaultRoleAllows(role, 'projects', a))
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (an admin limited to Parkview) and Halima (a PM limited to her project) see and add vendors, but not change them', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor: funmi } = await projectsActor(tx, 'funmi')
+      const vg = await createProject(tx, org, { entityId: parkview.id, name: 'Hers' })
+      const halima = await createMember(tx, org, {
+        role: 'project_manager',
+        name: 'Halima Yusuf',
+        projectIds: [vg.id],
+      })
+      for (const [who, prefix] of [
+        [funmi, 'Funmi'],
+        [halima.user, 'Halima'],
+      ] as const) {
+        const { client, cases } = await vendorsMatrix(tx, org, who, prefix)
+        for (const c of cases) {
+          expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+            procedure: c.name,
+            result: c.allEntities ? 'all_entities_required' : 'allowed',
+          })
+        }
+      }
+    }))
+
+  it('lets Aisha (Finance) see vendors and certificates, and nothing more', () =>
+    withRollback(async (tx) => {
+      const { org } = await projectsActor(tx, 'owner')
+      const aisha = await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
+      const { client, cases } = await vendorsMatrix(tx, org, aisha.user, 'Aisha')
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: c.action === 'view' ? 'allowed' : 'denied',
+        })
       }
     }))
 })

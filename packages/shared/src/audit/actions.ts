@@ -169,6 +169,18 @@ export const AUDIT_ACTIONS = [
    * `fromTotal`, `toTotal`, `reason`; before and after `originalTotal`.
    */
   'projects.budget.superseded',
+  // Projects & site (slice 4 PR 2). Vendors target the vendor (`vendor`, the contact's id), so
+  // they stay out of every project's Activity.
+  /** Before and after: name, kind, roles, trades, phone, email, address, RC, TIN, VAT, terms. */
+  'projects.vendor.created',
+  'projects.vendor.updated',
+  'projects.vendor.archived',
+  'projects.vendor.restored',
+  /**
+   * `metadata.change`: added or removed; `registrationId`, `body` (its name), `number`,
+   * `expiresOn`; `reason` when removed.
+   */
+  'projects.vendor.registration_changed',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

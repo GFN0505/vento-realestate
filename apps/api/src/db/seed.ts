@@ -56,6 +56,7 @@ import {
 } from './schema'
 import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
 import { seedSiteDiary } from './seed-site-diary'
 
@@ -552,6 +553,7 @@ async function seed() {
   await seedProjectLimits()
   const diaryCount = await seedVentoSiteDiary()
   const costs = await seedVentoCosts()
+  const procurement = await seedVentoProcurement()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -572,6 +574,8 @@ async function seed() {
     materials: costs.materials,
     materialRates: costs.rates,
     boqItems: costs.items,
+    vendors: procurement.vendors,
+    quotesLinkedToVendors: procurement.relinked,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -859,6 +863,21 @@ async function seedVentoCosts() {
     .where(eq(users.email, 'olumide@ventohomes.ng'))
   if (!owner) throw new Error('Seed person missing: olumide@ventohomes.ng')
   return seedCosts(db, { organizationId: org.id, kunle, owner, storage: seedStorage })
+}
+
+/** Vendors and contractors (seed-procurement.ts), as Kunle Ojo, after the library exists. */
+async function seedVentoProcurement() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'kunle@ventohomes.ng'))
+  if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
+  return seedProcurement(db, { organizationId: org.id, kunle, storage: seedStorage })
 }
 
 /** The site diary (seed-site-diary.ts): Halima's and Kunle's entries and issues. */

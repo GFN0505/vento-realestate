@@ -68,10 +68,28 @@ export type FilePurposeDef = {
    * re-encodes site photos without it, so one that has it skipped that step (decision 0032).
    */
   rejectMetadata?: true
+  /**
+   * `false`: only the server writes files for this purpose (a generated document, decision
+   * 0037); starting an upload for it is NOT_FOUND.
+   */
+  uploadable?: false
+  /**
+   * The record it goes on needs access to every company and project (a vendor's certificate,
+   * decision B), so members with limits can't upload one either: FORBIDDEN
+   * `all_entities_required`.
+   */
+  wholeOrganization?: true
 }
 
 // Append only: each is a value of the `file_purpose` enum.
-export const FILE_PURPOSE_KEYS = ['title_document', 'milestone_evidence', 'site_photo'] as const
+export const FILE_PURPOSE_KEYS = [
+  'title_document',
+  'milestone_evidence',
+  'site_photo',
+  'vendor_certificate',
+  'delivery_note',
+  'purchase_order_pdf',
+] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
 export const FILE_PURPOSES = {
@@ -108,7 +126,48 @@ export const FILE_PURPOSES = {
     kindMessage: 'Add a photo (JPG).',
     rejectMetadata: true,
   },
+  /** A vendor's COREN, CORBON, ARCON or other certificate (slice 4); adding one is edit. */
+  vendor_certificate: {
+    feature: 'projects.procurement',
+    module: 'projects',
+    action: 'edit',
+    doing: 'add vendor certificates',
+    wholeOrganization: true,
+    maxBytes: 25 * MIB,
+    kinds: ['pdf', 'jpeg', 'png', 'heic'],
+    kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',
+  },
+  /**
+   * A photo of a delivery note (slice 4), compressed on the phone like site photos (decision
+   * 0032): JPEG only, without camera metadata. Receiving goods is create.
+   */
+  delivery_note: {
+    feature: 'projects.procurement',
+    module: 'projects',
+    action: 'create',
+    doing: 'receive goods',
+    maxBytes: 4 * MIB,
+    kinds: ['jpeg'],
+    kindMessage: 'Add a photo (JPG).',
+    rejectMetadata: true,
+  },
+  /** A purchase order's PDF, rendered and stored by the server (decision 0037), never uploaded. */
+  purchase_order_pdf: {
+    feature: 'projects.procurement',
+    module: 'projects',
+    action: 'view',
+    doing: 'download purchase orders',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Purchase order PDFs are made by Vento Real Estate.',
+    uploadable: false,
+  },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
+
+/** Whether people may upload files for this purpose (generated documents aren't). */
+export function isUploadable(purpose: FilePurpose): boolean {
+  return (FILE_PURPOSES[purpose] as FilePurposeDef).uploadable !== false
+}
 
 /** The largest file any purpose accepts (the contract's outer bound). */
 export const MAX_FILE_BYTES = Math.max(...Object.values(FILE_PURPOSES).map((p) => p.maxBytes))

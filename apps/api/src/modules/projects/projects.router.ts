@@ -65,6 +65,16 @@ import { linkParcel, parcelCandidates, unlinkParcel } from './project-parcels.se
 import { getProject, listProjects, projectNameTaken, projectOptions } from './projects.service'
 import { projectsHome } from './projects-home.service'
 import { addRate, listRates, restoreRate, withdrawRate } from './rates.service'
+import {
+  addRegistration,
+  archiveVendor,
+  certificateLink,
+  createVendor,
+  removeRegistration,
+  restoreVendor,
+  updateVendor,
+} from './vendors.service'
+import { getVendor, listVendors, vendorOptions } from './vendors-read'
 
 // Projects & site (plan §5). `member.projects.*` carries the `projects` feature gate (NOT_FOUND
 // when it isn't available), then each procedure checks its permission. Company scope (and, from
@@ -110,6 +120,19 @@ async function mailAfter<T extends { emails: EmailMessage[] }>(
 const wholeLibrary = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change shared materials and rates. ${
+      owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
+    }`,
+)
+
+// Vendors and contractors (slice 4 PR 2, plan §6). Organization-wide like the library: anyone
+// who can create may add one; changing one needs every company and project (question 6).
+const seeVendors = requirePermission('projects', 'view', 'see vendors')
+const addVendors = requirePermission('projects', 'create', 'add vendors')
+const editVendors = requirePermission('projects', 'edit', 'change vendors')
+const archiveVendors = requirePermission('projects', 'delete', 'archive vendors')
+const wholeVendors = requireAllEntities(
+  (owner) =>
+    `Only people with access to every company and project can change vendors. ${
       owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
     }`,
 )
@@ -334,6 +357,48 @@ export const projectsRouter = {
           (r) => r.view,
         ),
       ),
+  },
+  vendors: {
+    list: member.projects.vendors.list
+      .use(seeVendors)
+      .handler(({ context, input }) => listVendors(serviceContext(context), input)),
+    get: member.projects.vendors.get
+      .use(seeVendors)
+      .handler(({ context, input }) => getVendor(serviceContext(context), input.id)),
+    options: member.projects.vendors.options
+      .use(seeVendors)
+      .handler(({ context, input }) => vendorOptions(serviceContext(context), input)),
+    create: member.projects.vendors.create
+      .use(addVendors)
+      .handler(({ context, input }) => createVendor(serviceContext(context), input)),
+    update: member.projects.vendors.update
+      .use(editVendors)
+      .use(wholeVendors)
+      .handler(({ context, input }) => updateVendor(serviceContext(context), input)),
+    archive: member.projects.vendors.archive
+      .use(archiveVendors)
+      .use(wholeVendors)
+      .handler(({ context, input }) => archiveVendor(serviceContext(context), input.id)),
+    restore: member.projects.vendors.restore
+      .use(archiveVendors)
+      .use(wholeVendors)
+      .handler(({ context, input }) => restoreVendor(serviceContext(context), input.id)),
+    addRegistration: member.projects.vendors.addRegistration
+      .use(editVendors)
+      .use(wholeVendors)
+      .handler(({ context, input }) => addRegistration(serviceContext(context), input)),
+    removeRegistration: member.projects.vendors.removeRegistration
+      .use(editVendors)
+      .use(wholeVendors)
+      .handler(({ context, input }) => removeRegistration(serviceContext(context), input)),
+    certificateLink: member.projects.vendors.certificateLink
+      .use(seeVendors)
+      .handler(({ context, input }) => {
+        const ctx = serviceContext(context)
+        // Land's limiter: one budget of signed links per person, whatever the module.
+        assertLinkAllowed(context.rateLimiter, ctx)
+        return certificateLink(ctx, input)
+      }),
   },
   // Import BoQ (PR 2): `platform.import` is checked in the service (NOT_FOUND without it). The
   // heavy calls are limited per person a minute (security H1): a 5,000-row file is 10 batches
