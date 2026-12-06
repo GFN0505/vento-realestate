@@ -44,5 +44,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0036](0036-one-contacts-table-with-roles.md) | One contacts table with roles; each role's details in its own table | accepted (built in Projects slice 4 PR 2: vendors and contractors) |
 | [0037](0037-documents-rendered-to-pdf-on-the-server.md) | Documents are rendered to PDF on the server from a snapshot taken at issue, stored once, served by short link | accepted (built in Projects slice 4 PR 4: the purchase order PDF) |
 | [0038](0038-budget-changes-after-baseline-wait-for-approval.md) | Budget changes after the baseline wait for approval; an owner can supersede the baseline | accepted (builds 0035's follow-ups; built in Projects slice 4 PR 1) |
+| [0039](0039-own-class-merge-instead-of-tailwind-merge.md) | Our own class merge in `cn` instead of tailwind-merge (Home's first load 199.8 → 193.9 KB) | accepted |
 
 Template: [0000-template.md](0000-template.md)
