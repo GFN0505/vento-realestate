@@ -46,7 +46,7 @@
  *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
- *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today) and cancelled
+ *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1631,7 +1631,10 @@ async function createVendorsFixture() {
  * - `rejected`: 600 bags, ₦6,321,000; Aisha rejected it with a comment.
  * - `approved`: 300 bags, issued at once, deliver by `today`.
  * - `cancelled`: 50 bags, cancelled while a draft.
- * Partly received and received need goods received (PR 6), so they are left out.
+ * - `partlyReceived`: 400 bags, issued at once, deliver by `today`; Halima received 150 (GRN-0001).
+ * - `received`: 200 bags, issued at once, deliver by `today`; Halima received all of it (GRN-0002).
+ * Victoria Gardens' spending is then ₦8,820,000: ₦2,940,000 + ₦2,450,000 committed on the
+ * approved and partly received POs, ₦1,470,000 + ₦1,960,000 received.
  */
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
@@ -1647,6 +1650,7 @@ async function createProcurementFixture() {
   const f = await import('./factories')
   const { createRequest } = await import('@/modules/projects/requests.service')
   const { cancelPo, createPo, sendPo } = await import('@/modules/projects/po.service')
+  const { lagosIsoDate } = await import('@/lib/format')
 
   const org = {
     id: fixture.organizationId,
@@ -1758,6 +1762,34 @@ async function createProcurementFixture() {
   const issued = await send(toApprove)
   const toCancel = await draftPo('50')
   await cancelPo(kunle, { id: toCancel.id, reason: 'Ordered by phone instead' })
+  const partly = await draftPo('400', 0)
+  await send(partly)
+  const whole = await draftPo('200', 0)
+  await send(whole)
+  const { receiveGoodsInput } = await import('@vento/shared')
+  const { randomUUID } = await import('node:crypto')
+  const { receiveGoods } = await import('@/modules/projects/goods.service')
+  const { deliveryNotePhoto } = await import('@/db/seed-receiving')
+  const receiveOn = async (po: { id: string; lines: { id: string }[] }, accepted: string) => {
+    const now = new Date()
+    return receiveGoods(
+      halima,
+      receiveGoodsInput.parse({
+        clientId: randomUUID(),
+        expectedUserId: halima.user.id,
+        purchaseOrderId: po.id,
+        receivedOn: lagosIsoDate(now),
+        savedOnDeviceAt: now.toISOString(),
+        queued: false,
+        signedForBy: halima.user.name,
+        lines: [{ poLineId: po.lines[0]?.id ?? '', accepted }],
+        photos: [await deliveryNotePhoto(db, halima)],
+      }),
+      now,
+    )
+  }
+  const partlyGot = await receiveOn(partly, '150')
+  const wholeGot = await receiveOn(whole, '200')
   return {
     ...fixture,
     members: { ...fixture.members, viewer: { email: viewer.email, name: viewer.name } },
@@ -1770,6 +1802,18 @@ async function createProcurementFixture() {
       rejected: { id: toReject.id, reference: toReject.reference, total: rejectSent.po.total },
       approved: { id: toApprove.id, reference: toApprove.reference, total: issued.po.total },
       cancelled: { id: toCancel.id, reference: toCancel.reference },
+      partlyReceived: {
+        id: partly.id,
+        reference: partly.reference,
+        total: partlyGot.po.total,
+        receipt: partlyGot.receipt.reference,
+      },
+      received: {
+        id: whole.id,
+        reference: whole.reference,
+        total: wholeGot.po.total,
+        receipt: wholeGot.receipt.reference,
+      },
     },
   }
 }

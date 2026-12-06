@@ -199,6 +199,12 @@ export const AUDIT_ACTIONS = [
   'projects.po.closed',
   /** `metadata.reason`; `requestCancelled` when a waiting request went with it. */
   'projects.po.cancelled',
+  // Projects & site (slice 4 PR 6). Goods received target the project, with `metadata.poId`,
+  // `receiptId`, `reference` (GRN-0003) and `poReference`.
+  /** `metadata.value`, `lines`, `queued`, `poStatus`. */
+  'projects.goods.received',
+  /** `metadata.reason`, `value`, `poStatus`. */
+  'projects.goods.reversed',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

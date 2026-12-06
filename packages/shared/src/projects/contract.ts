@@ -8,6 +8,7 @@ import {
   projectRatesContract,
 } from './costs-contract'
 import { projectDiaryContract, projectIssuesContract } from './diary-contract'
+import { projectGoodsContract } from './goods-contract'
 import { projectBoqImportContract } from './import-contract'
 import { projectPoContract, projectRequestsContract } from './procurement-contract'
 import {
@@ -160,4 +161,5 @@ export const projectsContract = {
   vendors: projectVendorsContract,
   requests: projectRequestsContract,
   po: projectPoContract,
+  goods: projectGoodsContract,
 }

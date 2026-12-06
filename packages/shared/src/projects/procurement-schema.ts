@@ -10,6 +10,7 @@ import {
 } from '../common/text'
 import { PROJECT_PHASES } from './catalog'
 import { isAmountTooLarge } from './costs-catalog'
+import { grnRow } from './goods-schema'
 import { poRow } from './po-row'
 import {
   MATERIAL_REQUEST_STATUSES,
@@ -32,7 +33,7 @@ export { type PoRow, poRow, purchaseOrderStatus } from './po-row'
 
 // Material requests and purchase orders (slice 4 PR 4, plan §5). Inputs are strict and their
 // messages are the forms'; money in outputs is 2-dp text and quantities 3-dp text. Goods received
-// (PR 6) adds its own schema; `received` on a PO reads 0 until then.
+// (PR 6) has its own schema; a PO's detail lists its receipts.
 
 export const materialRequestStatus = z.enum(MATERIAL_REQUEST_STATUSES)
 export const poLineKind = z.enum(PO_LINE_KINDS, { message: 'Choose goods or work' })
@@ -282,6 +283,8 @@ export const poLine = z.object({
   boqRate: moneyText.nullable(),
   /** The library rate captured at approval (the scorecard's price measure). */
   libraryRate: moneyText.nullable(),
+  /** Accepted on receipts not reversed. */
+  acceptedQuantity: quantityText,
   /** Ordered − accepted. */
   leftQuantity: quantityText,
   /** "₦1,200 above BoQ". */
@@ -303,6 +306,10 @@ export const poDetail = poRow.extend({
   paymentTerms: z.string().nullable(),
   /** The request its lines came from (the first, when several). */
   request: z.object({ id, reference: z.string() }).nullable(),
+  /** Its newest goods-received notes (up to 20), reversed ones included. */
+  receipts: z.array(grnRow),
+  /** How many it has in all: past 20, the rest are `goods.list({ purchaseOrderId })`. */
+  receiptsTotal: z.number().int().min(0),
   approvedBy: z.array(z.object({ name: z.string(), at: z.iso.datetime() })),
   approvalBasis: poApprovalBasis.nullable(),
   approvedAt: z.iso.datetime().nullable(),

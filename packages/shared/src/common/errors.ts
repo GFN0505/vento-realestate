@@ -111,6 +111,15 @@ export const badRequestReason = z.enum([
   'needed_by_past',
   /** A PO to deliver before its PO date. */
   'deliver_by_past',
+  // Projects & site (slice 4 PR 6): goods received.
+  /** A receipt without a photo of the delivery note ("Add a photo of the delivery note."). */
+  'photo_needed',
+  /** Rejected quantity without a reason, or *Other* without a note. */
+  'reject_reason_needed',
+  /** Received on after today, or further back than 7 days (30 when it waited offline). */
+  'date_out_of_window',
+  /** Received on before the PO was approved. */
+  'before_approval',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -372,6 +381,15 @@ export const conflictReason = z.enum([
   'po_open',
   /** Moving a project with purchase orders to another company. */
   'project_has_pos',
+  // Projects & site (slice 4 PR 6): goods received.
+  /** More accepted than is left on a PO line ("Only 400 bags are left on PO-0007 for …"). */
+  'over_receipt',
+  /** Reversing a receipt that was reversed already. */
+  'already_reversed',
+  /** Reversing a receipt on a closed PO. */
+  'po_closed',
+  /** Reversing a delivery Finance has billed (unreachable until vendor bills). */
+  'goods_billed',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -464,6 +482,9 @@ export const errorMap = {
       vendor: z.object({ id, name: z.string() }).optional(),
       /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */
       count: z.number().int().min(0).optional(),
+      /** `over_receipt`: the PO line over, and what's left on it, so the form marks that line. */
+      poLineId: id.optional(),
+      left: z.string().optional(),
     }),
   },
   TOO_MANY_REQUESTS: {

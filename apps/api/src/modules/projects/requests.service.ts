@@ -35,6 +35,7 @@ import { loadArea } from './costs-access'
 import { requestProjectId } from './po-access'
 import { lineSummary } from './po-values'
 import { projectScope, projectTarget } from './project-access'
+import { orderedOnSql } from './received-sql'
 
 // Material requests (plan §2, §5): a site asks for materials from the BoQ or typed; no approval
 // (spec question 8). A PM turns its lines into PO lines; it's `ordered` once every line is on a
@@ -103,7 +104,7 @@ type LineRow = {
 
 /**
  * Every line of these requests, with its BoQ rate, the item's quantity left (BoQ quantity −
- * ordered on issued POs; closed POs count what was accepted, nothing before PR 6) and its PO.
+ * ordered on issued POs; closed POs count what was accepted) and its PO.
  */
 async function linesOf(db: DbOrTx, org: string, requestIds: readonly string[]) {
   if (requestIds.length === 0) return new Map<string, LineRow[]>()
@@ -115,11 +116,10 @@ async function linesOf(db: DbOrTx, org: string, requestIds: readonly string[]) {
     select rl.id, rl.request_id, rl.boq_item_id, rl.description, rl.unit,
       rl.quantity::text as quantity, b.rate::text as boq_rate,
       case when b.id is null then null else (b.quantity - coalesce((
-        select sum(pl.quantity) from purchase_order_lines pl
-        join purchase_orders po on po.organization_id = pl.organization_id
-          and po.id = pl.purchase_order_id
+        select sum(${orderedOnSql('pl', 'opo')}) from purchase_order_lines pl
+        join purchase_orders opo on opo.organization_id = pl.organization_id
+          and opo.id = pl.purchase_order_id
         where pl.organization_id = b.organization_id and pl.boq_item_id = b.id
-          and po.status in ('approved', 'partially_received', 'received')
       ), 0))::numeric(14, 3)::text end as quantity_left,
       po.id as po_id, po.reference as po_reference
     from material_request_lines rl

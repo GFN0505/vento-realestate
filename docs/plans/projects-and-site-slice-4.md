@@ -873,7 +873,7 @@ About **26.5 developer-days** in seven PRs. Each one is shippable alone behind i
 
 The owner works one session at a time, so the order is PR 1 → 2 → 3 → 4 → 5 → 6 → 7, each merged before the next. A session can hand off after any PR.
 
-**Follow-ups (not planned):** POs split to stay under an approval threshold (owner, 6 Dec 2026): flag "N POs to this vendor this week" to approvers; a Statutory rules screen (Finance or the console); per-PO VAT treatment set by Finance; quotes as records with comparison; vendor email of the PDF (Documents); background sync of the outbox; a shared Contacts screen and duplicate merging (Sales); verify links on documents (Documents); vendor bills from goods received (Finance, J-FIN-06), which fills `isBilled`; Reports exports of POs and receipts through the CSV neutraliser.
+**Follow-ups (not planned):** POs split to stay under an approval threshold (owner, 6 Dec 2026): flag "N POs to this vendor this week" to approvers; a Statutory rules screen (Finance or the console); per-PO VAT treatment set by Finance; quotes as records with comparison; vendor email of the PDF (Documents); background sync of the outbox; a shared Contacts screen and duplicate merging (Sales); verify links on documents (Documents); vendor bills from goods received (Finance, J-FIN-06), which fills `isBilled`; Reports exports of POs and receipts through the CSV neutraliser. Finance billing: decide how per-receipt rounding drift against the PO line amount is settled (last receipt takes the remainder, or a rounding account).
 
 ---
 

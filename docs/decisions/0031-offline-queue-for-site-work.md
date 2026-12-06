@@ -134,3 +134,17 @@ the same queue, so the shape must hold beyond the diary.
 - localStorage: 5 MB, strings only, synchronous: no Blobs.
 - Persisting TanStack Query's cache: oRPC reads are POSTs and the cache holds far more than the
   diary needs, so a dedicated `setup` read is smaller and explicit.
+
+## As built (slice 4 PR 6: goods received, server side)
+- **A second kind:** `projects.goods.receive` follows the diary's contract: a phone-made
+  `clientId` (unique per organization), `expectedUserId` (anyone else signed in is refused with
+  `other_person`), `savedOnDeviceAt` clamped as the diary's, and `queued`. A retry by the same
+  person returns the stored receipt with `replayed: true`; another person's id is
+  `client_id_taken`. The lookup runs first, again after the PO's lock, and the photos (two
+  `delivery_note` uploads each) are kept before the transaction and attached inside it, refusing
+  with `file_unavailable` and the ids to upload again, as diary photos do.
+- **Window:** received on is on or before the Lagos day the receipt reaches Vento, never before
+  the PO's approval day, and at most 7 days back, or 30 when it waited in the outbox.
+- **Refusals on sync** the outbox must keep with **Edit and send again** (PR 7): `over_receipt`
+  (someone received the rest first; `data.poLineId` and `data.left` name the line), `po_not_open`
+  (closed or cancelled while queued), `date_out_of_window`, `before_approval`.

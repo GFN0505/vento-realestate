@@ -14,6 +14,7 @@ import { runQueries } from '@/db/run-queries'
 import { boqItems, materials, projectAreas, projectPhases, projects } from '@/db/schema'
 import { pendingChanges } from './boq-pending'
 import { latestRates } from './materials-read'
+import { orderedOnSql } from './received-sql'
 
 // How the BoQ reads (plan §5, §8): one summary query grouped by phase, and a page's rows with
 // their materials' latest rates in one DISTINCT ON query, never one per item.
@@ -23,16 +24,45 @@ type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member' | 'features'>
 
 /**
  * Slice 4: what's still to buy of an item (`b`), for *At today's rates*: its quantity less what
- * issued POs ordered (closed ones count what arrived, nothing before goods received in PR 6),
- * never below 0. The whole quantity without purchasing.
+ * issued POs ordered (closed ones count what was accepted), never below 0. The whole quantity
+ * without purchasing.
  */
 function unorderedSql(ctx: Pick<ServiceContext, 'features'>) {
   if (!ctx.features.has('projects.procurement')) return sql`b.quantity`
-  return sql`greatest(b.quantity - coalesce((select sum(pl.quantity) from purchase_order_lines pl
+  return sql`greatest(b.quantity - coalesce((select sum(${orderedOnSql('pl', 'po')})
+      from purchase_order_lines pl
       join purchase_orders po on po.organization_id = pl.organization_id
         and po.id = pl.purchase_order_id
-      where pl.organization_id = b.organization_id and pl.boq_item_id = b.id
-        and po.status in ('approved', 'partially_received', 'received')), 0), 0)`
+      where pl.organization_id = b.organization_id and pl.boq_item_id = b.id), 0), 0)`
+}
+
+/** Goods accepted (not reversed) against each of these BoQ items, by item id. */
+async function usedByItem(
+  db: DbOrTx,
+  org: string,
+  itemIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (itemIds.length === 0) return new Map()
+  const ids = sql.join(
+    itemIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )
+  const { rows } = await db.execute<{ boq_item_id: string; used: string }>(sql`
+    select l.boq_item_id, sum(gl.quantity_accepted)::numeric(14, 3)::text as used
+    from purchase_order_lines l
+    join goods_receipt_lines gl on gl.organization_id = l.organization_id
+      and gl.purchase_order_line_id = l.id
+    join goods_receipts gr on gr.organization_id = gl.organization_id and gr.id = gl.receipt_id
+    where l.organization_id = ${org} and l.boq_item_id in (${ids}) and gr.reversed_at is null
+    group by l.boq_item_id`)
+  return new Map(rows.map((r) => [r.boq_item_id, r.used]))
+}
+
+/** Used and "6.5": used as a % of the item's quantity, to 1 decimal. */
+function usedOf(used: string, quantity: string): { quantity: string; percent: string } {
+  const q = new Decimal(quantity)
+  const percent = q.isZero() ? '0.0' : new Decimal(used).div(q).times(100).toFixed(1)
+  return { quantity: new Decimal(used).toFixed(3), percent }
 }
 
 /**
@@ -168,11 +198,23 @@ export async function toItemRows(
   ctx: OrgCtx,
   rows: readonly ItemRecord[],
 ): Promise<BoqItemRow[]> {
-  const latest = await latestRates(
-    db,
-    ctx.organizationId,
-    rows.flatMap((r) => (r.materialId ? [r.materialId] : [])),
-  )
+  const purchasing = ctx.features.has('projects.procurement')
+  const [latest, used] = await runQueries(db, [
+    () =>
+      latestRates(
+        db,
+        ctx.organizationId,
+        rows.flatMap((r) => (r.materialId ? [r.materialId] : [])),
+      ),
+    () =>
+      purchasing
+        ? usedByItem(
+            db,
+            ctx.organizationId,
+            rows.map((r) => r.id),
+          )
+        : Promise.resolve(new Map<string, string>()),
+  ])
   return rows.map((r) => {
     const l = r.materialId ? latest.get(r.materialId) : undefined
     return {
@@ -197,9 +239,8 @@ export async function toItemRows(
           : null,
       area: r.areaId && r.areaName ? { id: r.areaId, name: r.areaName } : null,
       importJobId: r.importJobId,
-      // Slice 4: goods accepted against the item. Nothing is received before goods received
-      // (PR 6), which reads it here; null without purchasing.
-      used: ctx.features.has('projects.procurement') ? { quantity: '0.000', percent: '0' } : null,
+      // Slice 4: goods accepted against the item (not reversed); null without purchasing.
+      used: purchasing ? usedOf(used.get(r.id) ?? '0.000', r.quantity) : null,
       version: r.version,
     }
   })

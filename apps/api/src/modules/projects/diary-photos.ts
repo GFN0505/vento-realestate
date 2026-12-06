@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { type DiaryPhotoInput, DOWNLOAD_URL_SECONDS } from '@vento/shared'
+import { type DiaryPhotoInput, DOWNLOAD_URL_SECONDS, type FilePurpose } from '@vento/shared'
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -25,17 +25,18 @@ export const isFileUnavailable = (e: unknown): boolean =>
 
 /**
  * Copies every file to `kept/` before the transaction. Any that isn't the caller's finished,
- * unattached site photo (another purpose, another uploader, swept) is BAD_REQUEST
- * `file_unavailable` with all such ids, so the outbox uploads just those again.
+ * unattached upload for `purpose` (a site photo; a delivery note's for goods received) is
+ * BAD_REQUEST `file_unavailable` with all such ids, so the outbox uploads just those again.
  */
 export async function keepPhotos(
   ctx: ServiceContext,
   photos: readonly Pick<DiaryPhotoInput, 'fileId' | 'thumbFileId'>[],
+  purpose: FilePurpose = 'site_photo',
 ): Promise<void> {
   const missing: string[] = []
   for (const fileId of fileIdsOf(photos)) {
     try {
-      await keepUpload(ctx, fileId, 'site_photo')
+      await keepUpload(ctx, fileId, purpose)
     } catch (e) {
       if (!isFileUnavailable(e)) throw e
       missing.push(fileId)
@@ -52,9 +53,10 @@ export async function attachPhotos(
   tx: DbOrTx,
   ctx: ServiceContext,
   photos: readonly Pick<DiaryPhotoInput, 'fileId' | 'thumbFileId'>[],
+  purpose: FilePurpose = 'site_photo',
 ): Promise<void> {
   const wanted = fileIdsOf(photos)
-  const attached = await attachKeptFiles(tx, ctx, wanted, 'site_photo')
+  const attached = await attachKeptFiles(tx, ctx, wanted, purpose)
   const missing = wanted.filter((id) => !attached.has(id))
   if (missing.length) throw badRequest('file_unavailable', FILE_UNAVAILABLE, { fileIds: missing })
 }

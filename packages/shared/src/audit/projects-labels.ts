@@ -191,6 +191,14 @@ export const projectsWhat = {
   poApproved: (e: Event): string => onProject(withTotal(numbered('Approved PO', e), e), e),
   poClosed: (e: Event): string => withReason(onProject(numbered('Closed PO', e), e), e),
   poCancelled: (e: Event): string => withReason(onProject(numbered('Cancelled PO', e), e), e),
+  // Slice 4 PR 6: goods received, "Received GRN-0003 on PO-0007 · ₦11,760,000".
+  goodsReceived: (e: Event): string =>
+    onProject(withValue(onPo(numbered('Received', e, '', 'goods'), e), e), e),
+  goodsReversed: (e: Event): string =>
+    withReason(
+      onProject(withValue(onPo(numbered('Reversed', e, '', 'goods received'), e), e), e),
+      e,
+    ),
   budgetSuperseded: (e: Event): string => {
     const from = text(e, 'fromTotal')
     const to = text(e, 'toTotal')
@@ -199,10 +207,24 @@ export const projectsWhat = {
   },
 }
 
-/** "Sent material request MR-0012", or without a number when the trail doesn't hold one. */
-function numbered(words: string, e: Event, tail = ''): string {
+/**
+ * "Sent material request MR-0012", or without a number when the trail doesn't hold one (then
+ * `fallback`, when given: "Received goods").
+ */
+function numbered(words: string, e: Event, tail = '', fallback?: string): string {
   const ref = text(e, 'reference')
-  return ref ? `${words} ${ref}${tail}` : `${words}${tail}`
+  if (ref) return `${words} ${ref}${tail}`
+  return fallback ? `${words} ${fallback}${tail}` : `${words}${tail}`
+}
+
+function onPo(words: string, e: Event): string {
+  const po = text(e, 'poReference')
+  return po ? `${words} on ${po}` : words
+}
+
+function withValue(words: string, e: Event): string {
+  const value = text(e, 'value')
+  return value ? `${words} · ${naira(value)}` : words
 }
 
 function withVendor(words: string, e: Event): string {

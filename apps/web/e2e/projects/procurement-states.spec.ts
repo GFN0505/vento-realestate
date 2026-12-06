@@ -216,7 +216,7 @@ test('⌘K offers neither purchasing action to a viewer', async ({ fixture, sign
   await expect(tobi.getByRole('option', { name: 'Request materials' })).toHaveCount(0)
 })
 
-test('the Budget used and Committed facts count the approved PO, and the BoQ shows Used', async ({
+test('the Budget used and Committed facts count the open POs, and the BoQ shows what arrived', async ({
   fixture,
   signIn,
 }) => {
@@ -225,8 +225,8 @@ test('the Budget used and Committed facts count the approved PO, and the BoQ sho
   await expect(kunle.getByText('Committed', { exact: true })).toBeVisible()
   await expect(kunle.getByText('Budget used', { exact: true })).toBeVisible()
   await kunle.goto(`/projects/${projectOf(fixture)}?tab=boq&q=Cement for foundations, Block A (1)`)
-  // Used counts what has arrived, so it is 0 until goods received (PR 7); the column is there.
-  await expect(kunle.getByText(/Used 0 of 411 bag · 0%/).first()).toBeAttached()
+  // Used counts what has arrived: the fixture received 150 and 200 bags on two POs.
+  await expect(kunle.getByText(/Used 350 of 411 bag · 85%/).first()).toBeAttached()
 })
 
 test('a request with two items is raised in parts: Raise PO for 1 opens a form with only that item', async ({
@@ -417,7 +417,8 @@ test('retrying a send that failed does not create a second PO', async ({ fixture
     page: 1,
     pageSize: 20,
   })
-  expect(list.total).toBe(6)
+  // The fixture's seven POs and this one.
+  expect(list.total).toBe(8)
 })
 
 test('a PO rate in the library links to its PO from the rate history', async ({

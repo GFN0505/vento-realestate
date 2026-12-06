@@ -33,16 +33,19 @@ import {
   purchaseOrders,
   users,
 } from '@/db/schema'
+import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { hasLiveReceipt, receiptsOfPo } from './goods-read'
 import { PO_SUBJECT, poProjectId } from './po-access'
 import { projectScope, readOnlyReason } from './project-access'
+import { acceptedOnSql } from './received-sql'
 import { currentRegistrations } from './vendors-read'
 
-// How purchase orders read (plan §5): a page of rows with their first line, line count, waiting
-// request and last decision in one grouped query each, never one per PO; the detail adds its
-// lines, approvers and what the viewer may do. Nothing is received before PR 6, so `received`
-// and each line's left read from the ordered quantities.
+// How purchase orders read (plan §5): a page of rows with their first line, line count, received
+// quantities, waiting request and last decision in one grouped query each, never one per PO; the
+// detail adds its lines (with what's left), receipts, approvers and what the viewer may do.
+// Received counts accepted quantities on receipts not reversed.
 
 type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member'>
 
@@ -119,22 +122,32 @@ type LineAgg = {
   n: number
   units: number
   ordered: string
+  accepted: string
   description: string
   quantity: string
   unit: string
 }
 
-/** Each PO's first line, line count and (one unit only) ordered total. */
+/** Each PO's first line, line count and (one unit only) ordered and accepted totals. */
 async function lineAggregates(db: DbOrTx, org: string, ids: readonly string[]) {
   if (ids.length === 0) return new Map<string, LineAgg>()
   const { rows } = await db.execute<LineAgg>(sql`
+    with received as (
+      select gl.purchase_order_line_id as line_id, sum(gl.quantity_accepted) as qty
+      from goods_receipt_lines gl
+      join goods_receipts gr on gr.organization_id = gl.organization_id and gr.id = gl.receipt_id
+      where gl.organization_id = ${org} and gl.purchase_order_id in (${uuidList(ids)})
+        and gr.reversed_at is null
+      group by 1)
     select l.purchase_order_id as po_id, count(*)::int as n,
       count(distinct lower(l.unit))::int as units,
       sum(l.quantity)::numeric(14, 3)::text as ordered,
+      coalesce(sum(r.qty), 0)::numeric(14, 3)::text as accepted,
       (array_agg(l.description order by l.position))[1] as description,
       (array_agg(l.quantity::text order by l.position))[1] as quantity,
       (array_agg(l.unit order by l.position))[1] as unit
     from purchase_order_lines l
+    left join received r on r.line_id = l.id
     where l.organization_id = ${org} and l.purchase_order_id in (${uuidList(ids)})
     group by l.purchase_order_id`)
   return new Map(rows.map((r) => [r.po_id, r]))
@@ -220,8 +233,7 @@ export async function poRows(db: DbOrTx, ctx: ReadCtx, rows: readonly BaseRow[])
         unit: l?.unit ?? '',
       },
       lineCount: Math.max(l?.n ?? 1, 1),
-      // Goods received arrive in PR 6: nothing is accepted yet.
-      received: l && l.units === 1 ? { accepted: '0.000', of: l.ordered, unit: l.unit } : null,
+      received: l && l.units === 1 ? { accepted: l.accepted, of: l.ordered, unit: l.unit } : null,
       poDate: r.poDate,
       deliverBy: r.deliverBy,
     }
@@ -368,6 +380,7 @@ async function detailLines(
       amount: purchaseOrderLines.amount,
       boqRate: purchaseOrderLines.boqRate,
       libraryRate: purchaseOrderLines.libraryRate,
+      accepted: sql<string>`${acceptedOnSql('purchase_order_lines')}::numeric(14, 3)::text`,
       requestLineId: sql<string | null>`(select rl.id from material_request_lines rl
         where rl.organization_id = ${org}
           and rl.purchase_order_line_id = ${qualified(purchaseOrderLines.id)})`,
@@ -407,8 +420,8 @@ async function detailLines(
     amount: l.amount,
     boqRate: l.boqRate,
     libraryRate: l.libraryRate,
-    // Goods received arrive in PR 6: everything ordered is still to come.
-    leftQuantity: leftOnLine(l.quantity, '0'),
+    acceptedQuantity: l.accepted,
+    leftQuantity: leftOnLine(l.quantity, l.accepted),
     aboveBoq: aboveBoq(l.rate, l.boqRate),
     notInBoq: l.boqItemId === null,
   }))
@@ -508,12 +521,14 @@ export async function poDetail(
     .leftJoin(cancelledBy, eq(cancelledBy.id, purchaseOrders.cancelledByUserId))
     .where(and(eq(purchaseOrders.organizationId, ctx.organizationId), eq(purchaseOrders.id, id)))
   if (!extra) throw new Error('PO detail missing')
-  const [[row], lines, approvedBy, request, registrations] = await runQueries(db, [
+  const [[row], lines, approvedBy, request, registrations, receipts, live] = await runQueries(db, [
     () => poRows(db, ctx, [base]),
     () => detailLines(db, ctx.organizationId, id),
     () => approversOf(db, ctx.organizationId, extra.approvalRequestId),
     () => sourceRequest(db, ctx.organizationId, id),
     () => currentRegistrations(db, ctx.organizationId, [base.vendorId], today),
+    () => receiptsOfPo(db, ctx, id),
+    () => hasLiveReceipt(db, ctx.organizationId, id),
   ])
   if (!row) throw new Error('PO row missing')
   let senderIsViewer = false
@@ -554,6 +569,8 @@ export async function poDetail(
     },
     paymentTerms: extra.paymentTerms,
     request,
+    receipts: receipts.items,
+    receiptsTotal: receipts.total,
     approvedBy,
     approvalBasis: extra.approvalBasis,
     approvedAt: extra.approvedAt?.toISOString() ?? null,
@@ -579,14 +596,26 @@ export async function poDetail(
       edit: draftFree && hasPermission(perms, 'projects', 'create'),
       send: draftFree && canEdit,
       close: open && writable && canEdit,
-      // Nothing is received before PR 6, so an approved PO can still be cancelled whole.
-      cancel: writable && canEdit && (base.status === 'draft' || base.status === 'approved'),
+      // An approved PO is cancelled whole only while nothing has arrived on it.
+      cancel:
+        writable && canEdit && (base.status === 'draft' || (base.status === 'approved' && !live)),
       cancelRequest: senderIsViewer,
       receive: open && writable && hasPermission(perms, 'projects', 'create'),
       download: extra.approvedAt !== null,
     },
     version: base.version,
   }
+}
+
+/** One PO's row (after a receipt or a reversal), in scope; NOT_FOUND outside it. */
+export async function poRowOf(db: DbOrTx, ctx: ReadCtx, id: string): Promise<PoRow> {
+  const [base] = await poQuery(db)
+    .where(and(projectScope(ctx), eq(purchaseOrders.id, id)))
+    .limit(1)
+  if (!base) throw notFound()
+  const [row] = await poRows(db, ctx, [base])
+  if (!row) throw notFound()
+  return row
 }
 
 export async function getPo(ctx: ServiceContext, id: string): Promise<PoDetail> {
