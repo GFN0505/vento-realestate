@@ -81,18 +81,26 @@ describe('seedPurchasing', { timeout: 60_000 }, () => {
   it('raises PO-0007 from MR-0012 at ₦21,070,000, approved by Aisha then Olumide, once', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
-      expect(await seedPurchasing(tx, w.input)).toEqual({ purchaseOrders: 7, requests: 1 })
-      expect(await seedPurchasing(tx, w.input)).toEqual({ purchaseOrders: 0, requests: 0 })
+      expect(await seedPurchasing(tx, w.input)).toEqual({
+        purchaseOrders: 7,
+        requests: 1,
+        receipts: 4,
+      })
+      expect(await seedPurchasing(tx, w.input)).toEqual({
+        purchaseOrders: 0,
+        requests: 0,
+        receipts: 0,
+      })
       const kunle = await contextFor(tx, w.kunle.user, w.org, w.storage)
       const list = await listPos(kunle, listPosInput.parse({ pageSize: 50 }))
       expect(list.items.map((p) => [p.reference, p.vendor.name, p.status])).toEqual([
-        ['PO-0007', 'BUA Distributors Ltd', 'approved'],
+        ['PO-0007', 'BUA Distributors Ltd', 'received'],
         ['PO-0006', 'Lagos Roofing Co.', 'cancelled'],
         ['PO-0005', 'African Steel Mills', 'approved'],
         ['PO-0004', 'Lekki Building Supplies', 'approved'],
         ['PO-0003', 'BUA Distributors Ltd', 'closed'],
-        ['PO-0002', 'BUA Distributors Ltd', 'approved'],
-        ['PO-0001', 'BUA Distributors Ltd', 'approved'],
+        ['PO-0002', 'BUA Distributors Ltd', 'partially_received'],
+        ['PO-0001', 'BUA Distributors Ltd', 'received'],
       ])
       const po7 = await poDetail(tx, kunle, list.items[0]?.id ?? '', '2026-12-02')
       expect(po7).toMatchObject({
@@ -104,9 +112,16 @@ describe('seedPurchasing', { timeout: 60_000 }, () => {
         deliverTo: { siteContactName: 'Halima Yusuf' },
       })
       expect(po7.approvedBy.map((a) => a.name)).toEqual(['Aisha Bello', 'Olumide Bankole'])
+      // GRN-0003 waited on Halima's phone; GRN-0004 is the other 800 bags, by Kunle.
+      expect(
+        po7.receipts.map((r) => [r.reference, r.recordedBy.name, r.queued, r.value]).reverse(),
+      ).toEqual([
+        ['GRN-0003', 'Halima Yusuf', true, '11760000.00'],
+        ['GRN-0004', 'Kunle Ojo', false, '7840000.00'],
+      ])
     }))
 
-  it('commits the open POs in their phases, makes PO-0007’s rate the cement’s latest, and shows BUA’s price', () =>
+  it('commits the open POs in their phases, makes PO-0007’s rate the cement’s latest, and shows BUA’s scorecard', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
       await seedPurchasing(tx, w.input)
@@ -116,9 +131,10 @@ describe('seedPurchasing', { timeout: 60_000 }, () => {
         .select({ id: projectPhases.id })
         .from(projectPhases)
         .where(and(eq(projectPhases.projectId, w.vg), eq(projectPhases.phase, 'substructure')))
-      // PO-0001 ₦3,760,000 + PO-0002 ₦4,320,000 + sand ₦3,500,000 + steel ₦5,000,000 + PO-0007
-      // ₦19,600,000, before VAT; PO-0003 was closed and PO-0006 (roofing) cancelled.
-      expect(costs.get(sub?.id ?? '')).toEqual({ committed: '36180000.00', actual: '0.00' })
+      // Received: PO-0001 ₦3,760,000 + 440 bags of PO-0002 ₦4,224,000 + PO-0007 ₦19,600,000.
+      // Still expected: PO-0002's 10 rejected bags ₦96,000 + sand ₦3,500,000 + steel ₦5,000,000.
+      // PO-0003 was closed and PO-0006 (roofing) cancelled; all before VAT.
+      expect(costs.get(sub?.id ?? '')).toEqual({ committed: '8596000.00', actual: '27584000.00' })
       const [cement] = await tx
         .select({ id: materials.id })
         .from(materials)
@@ -132,7 +148,16 @@ describe('seedPurchasing', { timeout: 60_000 }, () => {
           and(eq(contacts.organizationId, w.org.id), eq(contacts.name, 'BUA Distributors Ltd')),
         )
       const detail = await vendorDetail(tx, kunle, bua?.id ?? '', '2026-12-02')
-      expect(detail.scorecard.basedOn).toBe(4)
+      // PO-0001 (on time), PO-0002 (late, 10 torn bags) and PO-0007 have deliveries; PO-0003
+      // closed with none. PO-0007 is due 5 Dec 2026 (three days after the pinned EVENING), but
+      // its deliveries follow its real approval, which is never before 6 Dec 2026 (when this
+      // test was written): both are late on any run, so 1 of 4 deliveries is on time.
+      expect(detail.scorecard).toMatchObject({
+        basedOn: 3,
+        onTimePercent: '25.0',
+        acceptedPercent: '99.6',
+      })
+      expect(detail.scorecard.priceVsLibraryPercent).not.toBeNull()
       expect(detail.recentPos).toHaveLength(4)
     }))
 

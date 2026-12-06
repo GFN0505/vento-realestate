@@ -70,6 +70,8 @@ type StatsRow = {
   open_total: string
   based_on: number
   price: string | null
+  on_time: string | null
+  accepted: string | null
 }
 
 const percentText = (v: string | null) => (v === null ? null : new Decimal(v).toFixed(1))
@@ -77,11 +79,12 @@ const percentText = (v: string | null) => (v === null ? null : new Decimal(v).to
 /**
  * Each vendor's scorecard and open POs over the projects in the viewer's scope (plan §2
  * *Scorecard*, §6 *Scope*), in one grouped read for the page. Open POs are approved or partly
- * received ones and drafts waiting for approval. The scorecard counts issued POs that weren't
- * cancelled; its price measure compares their lines' rates with the library rate captured at
- * approval (Σ amount × (rate ÷ library − 1) ÷ Σ amount). On time and accepted need goods
- * received (PR 6), which also narrows `basedOn` to POs with a delivery. Measures stay null
- * under SCORECARD_MIN_POS.
+ * received ones and drafts waiting for approval. The scorecard is based on issued POs (not
+ * cancelled) with at least one delivery that wasn't reversed. On time is the share of those
+ * deliveries received on or before the PO's deliver-by date; accepted is Σ accepted ÷ Σ
+ * (accepted + rejected) on them; price compares those POs' lines' rates with the library rate
+ * captured at approval (Σ amount × (rate ÷ library − 1) ÷ Σ amount). Measures stay null under
+ * SCORECARD_MIN_POS.
  */
 export async function vendorStats(
   db: DbOrTx,
@@ -95,7 +98,8 @@ export async function vendorStats(
   )
   const { rows } = await db.execute<StatsRow>(sql`
     with scoped as (
-      select po.id, po.vendor_id, po.total, ${OPEN_OR_WAITING} as open, ${ISSUED} as issued
+      select po.id, po.vendor_id, po.total, po.deliver_by, ${OPEN_OR_WAITING} as open,
+        ${ISSUED} as issued
       from purchase_orders po
       where po.organization_id = ${ctx.organizationId} and po.vendor_id in (${ids})
         and ${inScope(ctx)}
@@ -107,12 +111,39 @@ export async function vendorStats(
       join purchase_order_lines l on l.organization_id = ${ctx.organizationId}
         and l.purchase_order_id = s.id
       where s.issued and l.library_rate is not null
+        and exists (select 1 from goods_receipts gr
+          where gr.organization_id = ${ctx.organizationId} and gr.purchase_order_id = s.id
+            and gr.reversed_at is null)
       group by s.vendor_id
+    ), deliveries as (
+      select s.vendor_id, s.id as po_id, gr.id as receipt_id,
+        gr.received_on <= s.deliver_by as on_time
+      from scoped s
+      join goods_receipts gr on gr.organization_id = ${ctx.organizationId}
+        and gr.purchase_order_id = s.id and gr.reversed_at is null
+      where s.issued
+    ), timing as (
+      select d.vendor_id, count(distinct d.po_id)::int as delivered,
+        round(100.0 * count(*) filter (where d.on_time) / count(*), 1) as on_time
+      from deliveries d
+      group by d.vendor_id
+    ), quality as (
+      select d.vendor_id,
+        round(100 * sum(gl.quantity_accepted)
+          / nullif(sum(gl.quantity_accepted + gl.quantity_rejected), 0), 1) as accepted
+      from deliveries d
+      join goods_receipt_lines gl on gl.organization_id = ${ctx.organizationId}
+        and gl.receipt_id = d.receipt_id
+      group by d.vendor_id
     )
     select s.vendor_id, (count(*) filter (where s.open))::int as open_count,
       coalesce(sum(s.total) filter (where s.open), 0)::numeric(14, 2)::text as open_total,
-      (count(*) filter (where s.issued))::int as based_on, max(p.price)::text as price
-    from scoped s left join price p on p.vendor_id = s.vendor_id
+      coalesce(max(t.delivered), 0)::int as based_on, max(p.price)::text as price,
+      max(t.on_time)::text as on_time, max(q.accepted)::text as accepted
+    from scoped s
+    left join price p on p.vendor_id = s.vendor_id
+    left join timing t on t.vendor_id = s.vendor_id
+    left join quality q on q.vendor_id = s.vendor_id
     group by s.vendor_id`)
   const byVendor = new Map(rows.map((r) => [r.vendor_id, r]))
   return new Map(
@@ -125,9 +156,9 @@ export async function vendorStats(
         {
           scorecard: {
             basedOn: r.based_on,
-            onTimePercent: null,
+            onTimePercent: enough ? percentText(r.on_time) : null,
             priceVsLibraryPercent: enough ? percentText(r.price) : null,
-            acceptedPercent: null,
+            acceptedPercent: enough ? percentText(r.accepted) : null,
           },
           openPos: { count: r.open_count, total: r.open_total },
         },

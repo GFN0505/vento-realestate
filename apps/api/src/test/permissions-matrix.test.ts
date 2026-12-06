@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { memberProjectLimits, milestoneEvidence, projects } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
 import {
   archiveEntityRow,
@@ -22,6 +23,7 @@ import {
   createDiaryEntry,
   createEncumbrance,
   createEntity,
+  createGoodsReceipt,
   createImportJob,
   createInvitation,
   createIssue,
@@ -31,6 +33,7 @@ import {
   createMilestone,
   createOrganization,
   createParcel,
+  createPhotoFiles,
   createProject,
   createPurchaseOrder,
   createRate,
@@ -1786,5 +1789,97 @@ describe('permissions matrix: requests and purchase orders', MATRIX, () => {
         allowed.push(await outcome(() => c.call(client)))
       }
       expect(allowed).toEqual(['allowed', 'allowed'])
+    }))
+})
+
+/**
+ * Goods received (slice 4 PR 6, plan §6): setup and receive need Create, list and get View,
+ * reverse Delete. A fresh receipt or PO for each changing call, so one never spoils the next.
+ */
+async function goodsMatrix(
+  tx: DbOrTx,
+  org: TestOrg,
+  actor: TestUser,
+  entityId: string,
+  prefix = 'Receiving',
+) {
+  const storage = createMemoryStorage()
+  const { client } = clientAs(tx, actor, { storage })
+  const project = await createProject(tx, org, {
+    entityId,
+    name: `${prefix} Estate`,
+    status: 'in_construction',
+  })
+  const vendor = await createVendor(tx, org, { name: `${prefix} Supplies Ltd` })
+  const open = await createPurchaseOrder(tx, org, project, vendor, { status: 'approved' })
+  const viewed = await createGoodsReceipt(tx, org, open, { lines: [{ accepted: '100' }] })
+  const reversing = await createGoodsReceipt(tx, org, open, { lines: [{ accepted: '100' }] })
+  const now = new Date()
+  const cases: (Case & { action: PermissionAction })[] = [
+    { name: 'projects.goods.setup', action: 'create', call: (x) => x.projects.goods.setup({}) },
+    {
+      name: 'projects.goods.receive',
+      action: 'create',
+      call: async (x) =>
+        x.projects.goods.receive({
+          clientId: crypto.randomUUID(),
+          expectedUserId: actor.id,
+          purchaseOrderId: open.id,
+          receivedOn: lagosTodayIso(now),
+          savedOnDeviceAt: now.toISOString(),
+          queued: false,
+          signedForBy: 'Site storekeeper',
+          lines: [{ poLineId: open.lines[0]?.id ?? '', accepted: '10' }],
+          photos: [
+            await createPhotoFiles(tx, org, {
+              uploadedBy: actor,
+              storage,
+              purpose: 'delivery_note',
+            }),
+          ],
+        }),
+    },
+    { name: 'projects.goods.list', action: 'view', call: (x) => x.projects.goods.list({}) },
+    {
+      name: 'projects.goods.get',
+      action: 'view',
+      call: (x) => x.projects.goods.get({ id: viewed.id }),
+    },
+    {
+      name: 'projects.goods.reverse',
+      action: 'delete',
+      call: (x) =>
+        x.projects.goods.reverse({ id: reversing.id, reason: 'Entered on the wrong PO' }),
+    },
+  ]
+  return { client, cases }
+}
+
+describe('permissions matrix: goods received', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, victoria, actor } = await projectsActor(tx, role)
+      const { client, cases } = await goodsMatrix(tx, org, actor, victoria.id)
+      for (const c of cases) {
+        const allows = defaultRoleAllows(role, 'projects', c.action)
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Aisha (Finance) see deliveries but neither record nor reverse one', () =>
+    withRollback(async (tx) => {
+      const { org, victoria } = await projectsActor(tx, 'owner')
+      const aisha = await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
+      const { client, cases } = await goodsMatrix(tx, org, aisha.user, victoria.id, 'Aisha')
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: c.action === 'view' ? 'allowed' : 'denied',
+        })
+      }
     }))
 })

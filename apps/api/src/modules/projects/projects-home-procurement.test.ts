@@ -8,7 +8,13 @@ import {
   createVendor,
 } from '@/test/factories'
 import { createPo, sendPo, updatePo } from './po.service'
-import { cementPo, defaultPoRules, procurementWorld, TODAY } from './procurement.test-world'
+import {
+  cementPo,
+  defaultPoRules,
+  procurementWorld,
+  receive,
+  TODAY,
+} from './procurement.test-world'
 import { projectsHome } from './projects-home.service'
 
 // The PM Home's purchasing parts (plan §8): the *POs in approval* tile, the four queue items and
@@ -96,6 +102,25 @@ describe('PM Home: purchasing', () => {
         [late.reference, 'BUA Distributors Ltd', '2,000 bag · Cement 42.5R'],
         [today.reference, 'BUA Distributors Ltd', '2,000 bag · Cement 42.5R'],
       ])
+    }))
+
+  it('keeps a delivery due while part has arrived, and drops it once all of it has', () =>
+    withRollback(async (tx) => {
+      const w = await procurementWorld(tx)
+      const po = await createPurchaseOrder(tx, w.org, w.vg, w.bua, {
+        status: 'approved',
+        poDate: '2026-11-28',
+        deliverBy: TODAY,
+      })
+      const due = async () => {
+        const part = await home(w)
+        return [part?.queue.items.map((i) => i.kind), part?.deliveriesToday.length]
+      }
+      const poLine = po.lines[0]?.id ?? ''
+      await receive(w, po, { lines: [{ poLineId: poLine, accepted: '1200' }] })
+      expect(await due()).toEqual([['delivery_due'], 1])
+      await receive(w, po, { lines: [{ poLineId: poLine, accepted: '800' }] })
+      expect(await due()).toEqual([[], 0])
     }))
 
   it('queues a rejected PO with who rejected it, until it is edited', () =>

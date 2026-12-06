@@ -1,4 +1,10 @@
-import type { createPoInput } from '@vento/shared'
+import { randomUUID } from 'node:crypto'
+import {
+  type createPoInput,
+  lagosTodayIso,
+  type ReceiveGoodsOutput,
+  receiveGoodsInput,
+} from '@vento/shared'
 import type { z } from 'zod'
 import type { DbOrTx } from '@/db/client'
 import { createMemoryStorage } from '@/storage/memory-driver'
@@ -10,6 +16,7 @@ import {
   createMaterial,
   createMember,
   createOrganization,
+  createPhotoFiles,
   createProject,
   createRate,
   createRegistration,
@@ -18,6 +25,7 @@ import {
   type TestUser,
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
+import { receiveGoods } from './goods.service'
 import type { ProjectsClient } from './projects.test-world'
 
 // The requests and POs tests' shared world (plan §12): Victoria Gardens Phase 2 (Victoria
@@ -134,4 +142,57 @@ export async function defaultPoRules(tx: DbOrTx, org: TestOrg): Promise<void> {
     minAmount: '20000000.00',
     steps: [['finance'], ['owner']],
   })
+}
+
+type ReceiveLine = z.input<typeof receiveGoodsInput>['lines'][number]
+
+/** An hour after the PO was approved: "now" for receipts, never the Lagos wall clock. */
+export function afterApproval(po: { approvedAt: Date | null }, days = 0): Date {
+  if (!po.approvedAt) throw new Error('The PO is not approved')
+  return new Date(po.approvedAt.getTime() + 3_600_000 + days * 86_400_000)
+}
+
+/**
+ * Goods received on `po` through the real service as `user` (default Kunle): every line in full
+ * unless `lines` says otherwise, one delivery-note photo uploaded by `user`, received on the Lagos
+ * day of `now` (default an hour after approval). The receive path tester-written factories can
+ * build on.
+ */
+export async function receive(
+  w: ProcurementWorld,
+  po: { id: string; approvedAt: Date | null; lines: readonly { id: string; quantity: string }[] },
+  options: {
+    user?: TestUser
+    lines?: ReceiveLine[]
+    now?: Date
+    /** When the phone saved it (default `now`). */
+    savedAt?: Date
+    receivedOn?: string
+    queued?: boolean
+    clientId?: string
+    photos?: { fileId: string; thumbFileId: string }[]
+  } = {},
+): Promise<ReceiveGoodsOutput> {
+  const user = options.user ?? w.kunle.user
+  const now = options.now ?? afterApproval(po)
+  const photos = options.photos ?? [
+    await createPhotoFiles(w.tx, w.org, {
+      uploadedBy: user,
+      storage: w.storage,
+      purpose: 'delivery_note',
+    }),
+  ]
+  const ctx = await w.ctxOf(user)
+  const input = receiveGoodsInput.parse({
+    clientId: options.clientId ?? randomUUID(),
+    expectedUserId: user.id,
+    purchaseOrderId: po.id,
+    receivedOn: options.receivedOn ?? lagosTodayIso(now),
+    savedOnDeviceAt: (options.savedAt ?? now).toISOString(),
+    queued: options.queued ?? false,
+    signedForBy: user.name,
+    lines: options.lines ?? po.lines.map((l) => ({ poLineId: l.id, accepted: l.quantity })),
+    photos,
+  })
+  return receiveGoods(ctx, input, now)
 }

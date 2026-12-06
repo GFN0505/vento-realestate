@@ -4,6 +4,15 @@
 // the run day. Under ₦5,000,000 a PO is
 // issued at once; the steel order (over) waits for Finance.
 
+/** A delivery from before Vento (PR 6): days after the deliver-by date (negative: early). */
+export type HistoryReceipt = {
+  daysAfterDeliverBy: number
+  accepted: string
+  rejected?: string
+  rejectReason?: 'damaged' | 'wrong_item' | 'short'
+  deliveryNote: string
+}
+
 export type HistoryPo = {
   vendor: string
   /** The BoQ item bought against (as Victoria Gardens' import names it), or a typed line. */
@@ -18,6 +27,8 @@ export type HistoryPo = {
   reason?: string
   /** Approval steps to take when a rule applies (1: Finance; 2: Finance then Owner). */
   steps?: 1 | 2
+  /** Its delivery, when one arrived (BUA's scorecard: one on time, one late). */
+  received?: HistoryReceipt
 }
 
 export const HISTORY_POS: readonly HistoryPo[] = [
@@ -29,6 +40,7 @@ export const HISTORY_POS: readonly HistoryPo[] = [
     rate: '9400',
     daysAgo: 50,
     paymentTerms: '30 days after delivery',
+    received: { daysAfterDeliverBy: -2, accepted: '400', deliveryNote: 'BUA/DN/41877' },
   },
   {
     vendor: 'BUA Distributors Ltd',
@@ -38,6 +50,13 @@ export const HISTORY_POS: readonly HistoryPo[] = [
     rate: '9600',
     daysAgo: 36,
     paymentTerms: '30 days after delivery',
+    received: {
+      daysAfterDeliverBy: 3,
+      accepted: '440',
+      rejected: '10',
+      rejectReason: 'damaged',
+      deliveryNote: 'BUA/DN/42690',
+    },
   },
   {
     vendor: 'BUA Distributors Ltd',

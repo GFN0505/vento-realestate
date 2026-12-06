@@ -386,6 +386,8 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'projects.po.approved': s('projects', 'Approved a purchase order', projectsWhat.poApproved),
   'projects.po.closed': s('projects', 'Closed a purchase order', projectsWhat.poClosed),
   'projects.po.cancelled': s('projects', 'Cancelled a purchase order', projectsWhat.poCancelled),
+  'projects.goods.received': s('projects', 'Received goods', projectsWhat.goodsReceived),
+  'projects.goods.reversed': s('projects', 'Reversed goods received', projectsWhat.goodsReversed),
 }
 
 export function isAuditAction(value: string): value is AuditAction {

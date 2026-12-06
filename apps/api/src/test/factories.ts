@@ -28,6 +28,7 @@ import {
   DEFAULT_ROLES,
   defaultPermissions,
   defaultStagesFor,
+  grnReference,
   lagosTodayIso,
   lineAmount,
   normalisePermissions,
@@ -62,6 +63,9 @@ import {
   entities,
   featureReleases,
   files,
+  goodsReceiptLines,
+  goodsReceiptPhotos,
+  goodsReceipts,
   importJobRows,
   importJobs,
   invitationEntityLimits,
@@ -689,7 +693,7 @@ export async function createReadyFile(
     purpose?: FilePurpose
   },
 ) {
-  const photo = options.purpose === 'site_photo'
+  const photo = options.purpose === 'site_photo' || options.purpose === 'delivery_note'
   const bytes = options.bytes ?? (photo ? SAMPLE_JPEG : SAMPLE_PDF)
   const contentType = photo ? 'image/jpeg' : 'application/pdf'
   const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
@@ -723,13 +727,22 @@ export async function createReadyFile(
 /** A canvas-like JPEG (JFIF, no camera metadata), as the phone uploads site photos. */
 export const SAMPLE_JPEG = sampleJpeg([150, 150, 150], 16, 16)
 
-/** A finished site-photo pair (full and thumbnail) by `uploadedBy`, ready to attach. */
+/**
+ * A finished photo pair (full and thumbnail) by `uploadedBy`, ready to attach: a site photo, or
+ * a delivery note's (`purpose: 'delivery_note'`).
+ */
 export async function createPhotoFiles(
   db: DbOrTx,
   org: Pick<TestOrg, 'id'>,
-  options: { uploadedBy: Pick<TestUser, 'id'>; storage?: Storage; attached?: boolean },
+  options: {
+    uploadedBy: Pick<TestUser, 'id'>
+    storage?: Storage
+    attached?: boolean
+    purpose?: 'site_photo' | 'delivery_note'
+  },
 ): Promise<{ fileId: string; thumbFileId: string }> {
-  const make = () => createReadyFile(db, org, { ...options, purpose: 'site_photo' })
+  const { purpose = 'site_photo', ...rest } = options
+  const make = () => createReadyFile(db, org, { ...rest, purpose })
   return { fileId: (await make()).id, thumbFileId: (await make()).id }
 }
 
@@ -1806,4 +1819,110 @@ export async function createPurchaseOrder(
   const [after] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, po.id))
   if (!after) throw new Error('PO missing after approval')
   return { ...after, lines }
+}
+
+type ReceiptLineSeed = {
+  /** Default: the PO's first line. */
+  poLineId?: string
+  accepted: string
+  rejected?: string
+  rejectReason?: 'damaged' | 'wrong_item' | 'short' | 'other'
+  rejectNote?: string
+}
+
+/**
+ * Goods received on an approved PO, written straight to the three tables (no audit, no PO status
+ * change, no cost refresh): the whole first line unless `lines` says otherwise, at each PO line's
+ * own rate, one delivery-note photo pair by `recordedBy` (default the owner), received at
+ * `receivedAt` (default now) on its Lagos day. `reversed` writes the reversal too.
+ */
+export async function createGoodsReceipt(
+  db: DbOrTx,
+  org: TestOrg,
+  po: {
+    id: string
+    entityId: string
+    projectId: string
+    vendorId: string
+    lines: readonly { id: string; quantity: string; rate: string }[]
+  },
+  options: {
+    lines?: ReceiptLineSeed[]
+    recordedBy?: Pick<TestUser, 'id'>
+    receivedAt?: Date
+    receivedOn?: string
+    clientId?: string
+    queued?: boolean
+    photos?: number
+    reversed?: { by?: Pick<TestUser, 'id'>; reason?: string }
+  } = {},
+) {
+  const recordedBy = options.recordedBy ?? org.owner
+  const receivedAt = options.receivedAt ?? new Date()
+  const seeds = options.lines ?? [{ accepted: po.lines[0]?.quantity ?? '1' }]
+  const [receipt] = await db
+    .insert(goodsReceipts)
+    .values({
+      organizationId: org.id,
+      entityId: po.entityId,
+      projectId: po.projectId,
+      purchaseOrderId: po.id,
+      vendorId: po.vendorId,
+      reference: grnReference(await nextNumber(db, org.id, 'goods_receipt')),
+      clientId: options.clientId ?? crypto.randomUUID(),
+      receivedOn: options.receivedOn ?? lagosTodayIso(receivedAt),
+      signedForBy: 'Site storekeeper',
+      recordedByUserId: recordedBy.id,
+      savedOnDeviceAt: receivedAt,
+      receivedAt,
+      queued: options.queued ?? false,
+    })
+    .returning()
+  if (!receipt) throw new Error('goods receipt insert failed')
+  const lines = await db
+    .insert(goodsReceiptLines)
+    .values(
+      seeds.map((s) => {
+        const poLine = po.lines.find((l) => l.id === (s.poLineId ?? po.lines[0]?.id))
+        if (!poLine) throw new Error('the receipt names a line the PO does not have')
+        return {
+          organizationId: org.id,
+          receiptId: receipt.id,
+          purchaseOrderId: po.id,
+          purchaseOrderLineId: poLine.id,
+          quantityAccepted: s.accepted,
+          quantityRejected: s.rejected ?? '0',
+          rejectReason: s.rejectReason ?? null,
+          rejectNote: s.rejectNote ?? null,
+          rate: poLine.rate,
+          value: lineAmount(s.accepted, poLine.rate),
+        }
+      }),
+    )
+    .returning()
+  const photos = []
+  for (let position = 0; position < (options.photos ?? 1); position++) {
+    const pair = await createPhotoFiles(db, org, {
+      uploadedBy: recordedBy,
+      purpose: 'delivery_note',
+      attached: true,
+    })
+    photos.push(
+      ...(await db
+        .insert(goodsReceiptPhotos)
+        .values({ organizationId: org.id, receiptId: receipt.id, position, ...pair })
+        .returning()),
+    )
+  }
+  if (!options.reversed) return { ...receipt, lines, photos }
+  const [reversed] = await db
+    .update(goodsReceipts)
+    .set({
+      reversedAt: receivedAt,
+      reversedByUserId: (options.reversed.by ?? recordedBy).id,
+      reversedReason: options.reversed.reason ?? 'Wrong delivery note',
+    })
+    .where(eq(goodsReceipts.id, receipt.id))
+    .returning()
+  return { ...(reversed ?? receipt), lines, photos }
 }

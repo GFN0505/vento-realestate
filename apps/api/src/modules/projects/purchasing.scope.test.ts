@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import { createMaterialRequest, createPurchaseOrder, createVendor } from '@/test/factories'
-import { procurementWorld } from './procurement.test-world'
+import { procurementWorld, receive } from './procurement.test-world'
 import type { ProjectsClient } from './projects.test-world'
 
 // Requests and POs reach scope through their project (plan §6 *Scope*): Funmi (limited to
@@ -93,16 +93,17 @@ describe('requests and POs for members limited to companies or projects', () => 
       expect(recent.recentPos.map((p) => p.project.name)).toEqual(['Victoria Gardens Phase 2'])
     }))
 
-  it('shows the price measure from 3 issued POs, from the viewer’s projects only', () =>
+  it('shows the price measure from 3 POs with a delivery, from the viewer’s projects only', () =>
     withRollback(async (tx) => {
       const w = await procurementWorld(tx)
       // Library ₦9,800; BUA charges ₦10,094 (+3.0%). Each approval adds its rate to the library
       // first, so the next PO compares with ₦10,094 (0%): four equal POs average +0.75%.
       for (const project of [w.vg, w.vg, w.vg, w.pv]) {
-        await createPurchaseOrder(tx, w.org, project, w.bua, {
+        const po = await createPurchaseOrder(tx, w.org, project, w.bua, {
           status: 'approved',
           lines: [{ materialId: w.cement.id, rate: '10094' }],
         })
+        await receive(w, po)
       }
       const kunle = await w.as(w.kunle.user).projects.vendors.get({ id: w.bua.id })
       expect(kunle.scorecard).toMatchObject({ basedOn: 4, priceVsLibraryPercent: '0.8' })

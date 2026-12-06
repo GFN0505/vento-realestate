@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { setReleaseOverride } from '../support/fixtures'
-import { api, openPo, test as procurementTest } from '../support/procurement'
+import { api, openPo, test as procurementTest, VICTORIA } from '../support/procurement'
 import { expect, PROJECT_NAMES, projectOf, test } from '../support/projects'
 import { HOME_GREETING } from '../support/sign-in'
 
@@ -302,6 +302,40 @@ procurementTest.describe('purchasing on Home', () => {
           `Delivery due · ${fixture.pos.approved.reference} · BUA Distributors Ltd · 300 bag`,
         ),
       ).toBeVisible()
+    },
+  )
+
+  procurementTest(
+    'a delivery stays due while part has arrived and leaves once all of it has',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openHome(page)
+      const { partlyReceived, received } = fixture.pos
+      await expect(
+        page.getByText(
+          `Delivery due · ${partlyReceived.reference} · BUA Distributors Ltd · 400 bag`,
+        ),
+      ).toBeVisible()
+      const items = page.getByRole('list', { name: 'Your queue' }).getByRole('listitem')
+      await expect(
+        items.filter({ hasText: `Delivery due today · ${partlyReceived.reference}` }),
+      ).toHaveCount(1)
+      await expect(items.filter({ hasText: received.reference })).toHaveCount(0)
+      await expect(page.getByText(`Delivery due · ${received.reference}`)).toHaveCount(0)
+    },
+  )
+
+  procurementTest(
+    "the owner's Budget variance counts what's committed and what's been received as spent",
+    async ({ signIn }) => {
+      const page = await signIn('owner')
+      await openHome(page)
+      // ₦2,940,000 and ₦2,450,000 still expected, ₦1,470,000 and ₦1,960,000 received (fixture).
+      await expect(
+        page
+          .getByRole('region', { name: 'Budget variance' })
+          .getByRole('link', { name: new RegExp(VICTORIA) }),
+      ).toContainText('₦8,820,000 of ₦3,100,000,000 spent')
     },
   )
 

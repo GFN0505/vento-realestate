@@ -1,4 +1,9 @@
-import { APPROVAL_ACTION_KEYS, APPROVAL_ACTIONS, emptyPermissionSet } from '@vento/shared'
+import {
+  APPROVAL_ACTION_KEYS,
+  APPROVAL_ACTIONS,
+  emptyPermissionSet,
+  lagosTodayIso,
+} from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,6 +19,9 @@ import {
   encumbrances,
   entities,
   files,
+  goodsReceiptLines,
+  goodsReceiptPhotos,
+  goodsReceipts,
   importJobRows,
   importJobs,
   invitations,
@@ -55,6 +63,7 @@ import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { vendorCalls } from '@/modules/projects/vendors.test-world'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
@@ -66,12 +75,14 @@ import {
   createCustomRole,
   createEncumbrance,
   createEntity,
+  createGoodsReceipt,
   createInvitation,
   createMaterial,
   createMaterialRequest,
   createMember,
   createOrganization,
   createParcel,
+  createPhotoFiles,
   createProject,
   createPurchaseOrder,
   createReadyFile,
@@ -1521,6 +1532,126 @@ describe('organization isolation: requests and purchase orders (slice 4 PR 4)', 
       expect((await client.projects.po.list({ vendorId: vendor.id })).total).toBe(0)
     }))
 })
+
+describe('organization isolation: goods received (slice 4 PR 6)', () => {
+  it('answers not found for their receipts, lines, photos and PO lines, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirVendor = await createVendor(tx, theirs)
+      const theirPo = await createPurchaseOrder(tx, theirs, theirProject, theirVendor, {
+        status: 'approved',
+      })
+      const receipt = await createGoodsReceipt(tx, theirs, theirPo, {
+        lines: [{ accepted: '500' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const myPo = await createPurchaseOrder(tx, mine, myProject, myVendor, { status: 'approved' })
+      const storage = createMemoryStorage()
+      const { client } = clientAs(tx, mine.owner, { storage })
+      const before = await goodsRowsOf(tx, theirs.id)
+      const myPhotos = () =>
+        createPhotoFiles(tx, mine, { uploadedBy: mine.owner, storage, purpose: 'delivery_note' })
+      const receive = async (purchaseOrderId: string, poLineId: string) =>
+        client.projects.goods.receive({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          purchaseOrderId,
+          receivedOn: lagosTodayIso(),
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          signedForBy: 'Site storekeeper',
+          lines: [{ poLineId, accepted: '10' }],
+          photos: [await myPhotos()],
+        })
+      const calls: [string, () => Promise<unknown>][] = [
+        ['goods.get', () => client.projects.goods.get({ id: receipt.id })],
+        [
+          'goods.get (their line id)',
+          () => client.projects.goods.get({ id: receipt.lines[0]?.id ?? '' }),
+        ],
+        [
+          'goods.get (their photo id)',
+          () => client.projects.goods.get({ id: receipt.photos[0]?.id ?? '' }),
+        ],
+        [
+          'goods.reverse',
+          () =>
+            client.projects.goods.reverse({ id: receipt.id, reason: 'Entered on the wrong PO' }),
+        ],
+        ['goods.receive (their PO)', () => receive(theirPo.id, theirPo.lines[0]?.id ?? '')],
+        [
+          'goods.receive (their PO line on my PO)',
+          () => receive(myPo.id, theirPo.lines[0]?.id ?? ''),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await goodsRowsOf(tx, theirs.id)).toEqual(before)
+      expect(await goodsRowsOf(tx, mine.id)).toEqual({ receipts: [], lines: [], photos: [] })
+      expect(await client.projects.goods.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.goods.list({ purchaseOrderId: theirPo.id })).toMatchObject({
+        items: [],
+        total: 0,
+      })
+      const setup = await client.projects.goods.setup({})
+      expect(setup.openPos.map((p) => p.id)).toEqual([myPo.id])
+    }))
+
+  it('treats their delivery-note photos as unavailable, never attaching them', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirVendor = await createVendor(tx, theirs)
+      const theirPo = await createPurchaseOrder(tx, theirs, theirProject, theirVendor, {
+        status: 'approved',
+      })
+      const theirs1 = await createGoodsReceipt(tx, theirs, theirPo, {
+        lines: [{ accepted: '500' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const myPo = await createPurchaseOrder(tx, mine, myProject, myVendor, { status: 'approved' })
+      const { client } = clientAs(tx, mine.owner, { storage: createMemoryStorage() })
+      const stolen = theirs1.photos[0]
+      await expect(
+        client.projects.goods.receive({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          purchaseOrderId: myPo.id,
+          receivedOn: lagosTodayIso(),
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          signedForBy: 'Site storekeeper',
+          lines: [{ poLineId: myPo.lines[0]?.id ?? '', accepted: '10' }],
+          photos: [{ fileId: stolen?.fileId ?? '', thumbFileId: stolen?.thumbFileId ?? '' }],
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect((await goodsRowsOf(tx, mine.id)).receipts).toEqual([])
+    }))
+})
+
+/** Every goods-received row of an organization, to prove an attempt wrote nothing. */
+async function goodsRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    receipts: await tx
+      .select()
+      .from(goodsReceipts)
+      .where(eq(goodsReceipts.organizationId, organizationId)),
+    lines: await tx
+      .select()
+      .from(goodsReceiptLines)
+      .where(eq(goodsReceiptLines.organizationId, organizationId)),
+    photos: await tx
+      .select()
+      .from(goodsReceiptPhotos)
+      .where(eq(goodsReceiptPhotos.organizationId, organizationId)),
+  }
+}
 
 /** Every request and PO row of an organization, to prove an attempt wrote nothing. */
 async function purchasingRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
