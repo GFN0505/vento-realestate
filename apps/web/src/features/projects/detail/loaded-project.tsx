@@ -3,6 +3,7 @@ import type { NextStatus, ProjectDetail } from '@vento/shared'
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { LazyPurchasesTab, preloadPurchasesTab } from '@/features/procurement/purchases-tab-lazy'
 import { canViewModule } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { todayInLagos } from '@/lib/format'
@@ -46,10 +47,14 @@ export function LoadedProject({ project, search, address }: Props) {
   const costs = project.costs !== null
   const canAddItem =
     costs && project.readOnly === null && can(access.permissions, 'projects', 'create')
+  // Purchases (slice 4): purchasing needs BoQ and budget; requests and drafts need create.
+  const purchasing = costs && access.features.has('projects.procurement')
+  const canRequest = canAddItem && purchasing
   const tabs: ProjectTab[] = [
     'plan',
     ...(diary ? (['diary', 'issues'] as const) : []),
     ...(costs ? (['boq', 'budget'] as const) : []),
+    ...(purchasing ? (['purchases'] as const) : []),
     ...(wide ? [] : (['activity'] as const)),
   ]
   const tab: ProjectTab = search.tab && tabs.includes(search.tab) ? search.tab : 'plan'
@@ -81,6 +86,7 @@ export function LoadedProject({ project, search, address }: Props) {
       <ProjectHeader
         project={project}
         compactFacts={site !== null}
+        purchasing={purchasing}
         abilities={abilities}
         primary={primary}
         onPrimary={onPrimary}
@@ -105,6 +111,13 @@ export function LoadedProject({ project, search, address }: Props) {
           onStatus: abilities.changeStatus ? onStatus : null,
           archive: abilities.archive ? () => void archiveProject(queryClient, project.id) : null,
           diary: canAdd ? project.id : null,
+          request: canRequest
+            ? () => {
+                preloadPurchasesTab()
+                address.openRequest('new')
+              }
+            : null,
+          raisePo: canRequest ? project.id : null,
         }}
       />
       <ProjectBanners project={project} canViewLand={canViewLand} />
@@ -112,7 +125,13 @@ export function LoadedProject({ project, search, address }: Props) {
         tabs={tabs}
         current={tab}
         onTab={address.tab}
-        onIntent={(t) => (t === 'boq' || t === 'budget' ? preloadCostsTab(t) : preloadSiteTabs())}
+        onIntent={(t) =>
+          t === 'boq' || t === 'budget'
+            ? preloadCostsTab(t)
+            : t === 'purchases'
+              ? preloadPurchasesTab()
+              : preloadSiteTabs()
+        }
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
         {site && (
@@ -135,6 +154,16 @@ export function LoadedProject({ project, search, address }: Props) {
               address={address}
               canAdd={canAddItem}
               canEdit={abilities.edit}
+            />
+          </div>
+        )}
+        {tab === 'purchases' && (
+          <div className="min-w-0">
+            <LazyPurchasesTab
+              project={project}
+              search={search}
+              address={address}
+              canRequest={canRequest}
             />
           </div>
         )}
@@ -187,6 +216,7 @@ export function LoadedProject({ project, search, address }: Props) {
         addEntry={canAdd}
         addItem={canAddItem ? () => address.openItem('new') : null}
         importTo={canAddItem && access.features.has('platform.import') ? project.id : null}
+        request={canRequest ? () => address.openRequest('new') : null}
       />
       <ConfirmDialog
         open={confirming !== null}

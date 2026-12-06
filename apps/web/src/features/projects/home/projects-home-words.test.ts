@@ -1,5 +1,6 @@
-import type { ProjectQueueItem, SiteQueueItem } from '@vento/shared'
+import type { ProcurementQueueItem, ProjectQueueItem, SiteQueueItem } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
+import { posInApprovalDetail, procurementQueueRow } from './procurement-home-words'
 import {
   behindOfText,
   completionDetail,
@@ -155,5 +156,123 @@ describe("the site diary's parts of the PM's Home", () => {
       'Yesterday 79 · no delays this week',
     )
     expect(issuesDetail({ safety: 1, quality: 2, other: 0 })).toBe('1 safety, 2 quality')
+  })
+
+  it('turns a waiting request into Raise PO from it, rose once its needed-by is past', () => {
+    const item: ProcurementQueueItem = {
+      kind: 'request_waiting',
+      ...base,
+      due: '2026-11-28',
+      tone: 'rose',
+      requestId: base.projectId,
+      reference: 'MR-0012',
+      summary: '2,000 bag · Cement 42.5R',
+      lineCount: 1,
+    }
+    expect(procurementQueueRow(item, TODAY)).toMatchObject({
+      title: 'MR-0012 waiting for a PO',
+      meta: '2,000 bag · Cement 42.5R · Victoria Gardens Phase 2',
+      due: { text: 'Needed by 28 Nov', tone: 'rose', badge: 'Late' },
+      action: 'Raise PO',
+      link: { kind: 'raise_po', projectId: base.projectId, requestId: base.projectId },
+    })
+  })
+
+  it('sends a delivery due today to its PO until goods received ships', () => {
+    const item: ProcurementQueueItem = {
+      kind: 'delivery_due',
+      ...base,
+      due: TODAY,
+      tone: 'amber',
+      poId: base.projectId,
+      reference: 'PO-0007',
+      vendorName: 'BUA Distributors Ltd',
+      summary: '2,000 bag · Cement 42.5R',
+    }
+    expect(procurementQueueRow(item, TODAY)).toMatchObject({
+      title: 'Delivery due today · PO-0007, 2,000 bag · Cement 42.5R',
+      meta: 'BUA Distributors Ltd · Victoria Gardens Phase 2',
+      due: { text: 'Today', badge: 'Delivery' },
+      action: 'Open PO',
+      link: { kind: 'po', poId: base.projectId },
+    })
+  })
+
+  it('names who rejected a PO, and says when a registration expires or has expired', () => {
+    const rejected: ProcurementQueueItem = {
+      kind: 'po_rejected',
+      ...base,
+      due: '2026-11-29',
+      tone: 'amber',
+      poId: base.projectId,
+      reference: 'PO-0007',
+      outcome: 'rejected',
+      byName: 'Aisha Bello',
+    }
+    expect(procurementQueueRow(rejected, TODAY)).toMatchObject({
+      title: 'PO-0007 rejected by Aisha Bello',
+      action: 'Open PO',
+    })
+    const expiring: ProcurementQueueItem = {
+      kind: 'registration_expiring',
+      due: '2026-12-17',
+      tone: 'amber',
+      vendorId: base.projectId,
+      vendorName: 'Ikeja Piling',
+      body: 'COREN',
+      expiresOn: '2026-12-17',
+      days: 17,
+    }
+    expect(procurementQueueRow(expiring, TODAY)).toMatchObject({
+      title: "Ikeja Piling's COREN expires in 17 days",
+      action: 'Open vendor',
+      link: { kind: 'vendor', vendorId: base.projectId },
+    })
+    expect(procurementQueueRow({ ...expiring, days: -3 }, TODAY).title).toBe(
+      "Ikeja Piling's COREN expired 3 days ago",
+    )
+  })
+
+  it("merges purchasing's items into the PM's queue by due date and counts them", () => {
+    const request: ProcurementQueueItem = {
+      kind: 'request_waiting',
+      ...base,
+      due: '2026-12-01',
+      tone: 'amber',
+      requestId: base.projectId,
+      reference: 'MR-0012',
+      summary: '2,000 bag · Cement 42.5R',
+      lineCount: 1,
+    }
+    const { rows, total } = pmQueue(
+      {
+        queue: { items: [], total: 0 },
+        siteQueue: null,
+        procurement: {
+          inApproval: { count: 0, total: '0.00', focus: null },
+          queue: { items: [request], total: 3 },
+          deliveriesToday: [],
+        },
+      },
+      TODAY,
+      true,
+    )
+    expect(rows.map((r) => r.action)).toEqual(['Raise PO'])
+    expect(total).toBe(3)
+  })
+
+  it('says who holds the POs in approval', () => {
+    const focus = { poId: base.projectId, reference: 'PO-0007', waitingOn: 'Olumide Bankole' }
+    expect(posInApprovalDetail({ count: 0, total: '0.00', focus: null })).toBe('Nothing waiting')
+    expect(posInApprovalDetail({ count: 1, total: '21070000.00', focus })).toBe(
+      'PO-0007 with Olumide Bankole',
+    )
+    expect(
+      posInApprovalDetail({
+        count: 3,
+        total: '41000000.00',
+        focus: { ...focus, reference: 'PO-0005', waitingOn: 'Finance' },
+      }),
+    ).toBe('3 POs · oldest PO-0005 with Finance')
   })
 })

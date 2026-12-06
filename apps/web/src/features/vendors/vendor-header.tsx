@@ -1,5 +1,12 @@
+import { Link } from '@tanstack/react-router'
 import { type RegistrationSummary, registrationBodyName, type VendorDetail } from '@vento/shared'
-import { ArchiveRestoreIcon, EllipsisIcon, LoaderCircleIcon, PencilIcon } from 'lucide-react'
+import {
+  ArchiveRestoreIcon,
+  ClipboardPlusIcon,
+  EllipsisIcon,
+  LoaderCircleIcon,
+  PencilIcon,
+} from 'lucide-react'
 import { type ComponentType, useCallback, useRef } from 'react'
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -15,18 +22,28 @@ type Props = {
   onEdit: (() => void) | null
   onArchive: (() => void) | null
   onRestore: (() => void) | null
+  /** **New purchase order** for those who draft POs on a live vendor (slice 4 PR 5). */
+  newPo?: boolean
   busy: string | null
   onIntent: () => void
 }
 
 /**
  * The profile's header (board ContractorProfile): name and the registration's state first, then
- * trades, roles, RC number, TIN and VAT. **Edit vendor** beside ⋯ (an icon on phones), which
- * holds **Archive**; an archived
- * vendor shows **Restore vendor** instead. No **New purchase order** until purchase orders
- * exist (PR 5), and no **Contact** (the details card has the phone and email).
+ * trades, roles, RC number, TIN and VAT. **New purchase order** is the primary (off, with why,
+ * while the registration is expired), then **Edit vendor** beside ⋯ (icons on phones), which
+ * holds **Archive**; an archived vendor shows **Restore vendor** instead. No **Contact** (the
+ * details card has the phone and email).
  */
-export function VendorHeader({ vendor: v, onEdit, onArchive, onRestore, busy, onIntent }: Props) {
+export function VendorHeader({
+  vendor: v,
+  onEdit,
+  onArchive,
+  onRestore,
+  newPo = false,
+  busy,
+  onIntent,
+}: Props) {
   const badge = headerBadge(v)
   const onIntentRef = useRef(onIntent)
   onIntentRef.current = onIntent
@@ -85,6 +102,7 @@ export function VendorHeader({ vendor: v, onEdit, onArchive, onRestore, busy, on
             <span className="max-md:hidden">Edit vendor</span>
           </Button>
         )}
+        {newPo && <NewPoButton vendor={v} />}
         {onArchive && (
           <LazyMenu load={loadMenu} className={menuTrigger} label="More actions">
             <EllipsisIcon aria-hidden className="size-4" />
@@ -92,6 +110,52 @@ export function VendorHeader({ vendor: v, onEdit, onArchive, onRestore, busy, on
         )}
       </div>
     </header>
+  )
+}
+
+/**
+ * New purchase order for this vendor: the PO page asks which project. An expired registration
+ * refuses new POs (plan §2), so the button is off and its title says why.
+ */
+function NewPoButton({ vendor: v }: { vendor: VendorDetail }) {
+  const r = v.registration
+  const expired =
+    r?.state === 'expired'
+      ? `${v.name}'s ${registrationBodyName(r.body, r.bodyOther)} registration expired on ${formatDate(r.expiresOn)}. Upload the renewed certificate to raise a PO.`
+      : null
+  const label = (
+    <>
+      <ClipboardPlusIcon aria-hidden />
+      <span className="max-md:hidden">New purchase order</span>
+    </>
+  )
+  if (expired) {
+    return (
+      <Button
+        disabled
+        aria-label="New purchase order"
+        aria-describedby="new-po-off"
+        className="max-md:size-11"
+      >
+        {label}
+        <span id="new-po-off" className="sr-only">
+          {expired}
+        </span>
+      </Button>
+    )
+  }
+  return (
+    <Button asChild className="max-md:size-11">
+      <Link
+        to="/purchase-orders/$poId"
+        params={{ poId: 'new' }}
+        search={{ vendor: v.id }}
+        aria-label="New purchase order"
+        title="New purchase order"
+      >
+        {label}
+      </Link>
+    </Button>
   )
 }
 

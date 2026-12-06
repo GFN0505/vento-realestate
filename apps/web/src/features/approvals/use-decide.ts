@@ -9,6 +9,9 @@ import { errorReason } from '@/lib/error-data'
 import { client, orpc } from '@/lib/orpc'
 import { BOQ_CHANGE } from './boq-import-rows'
 
+/** Spelt out (not the procurement chunk's constant), so the inbox doesn't load purchasing code. */
+const PO_APPROVE = 'projects.po.approve'
+
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
 
@@ -23,8 +26,8 @@ export function refreshApprovals(queryClient: QueryClient) {
 /**
  * Records that show "Waiting for approval" (the role page, Team, a parcel's encumbrances): an
  * approval can change them, a cancel or reject clears their status. A BoQ change (decision 0038)
- * also moves the project's BoQ, budget, import history, its figures and the rates page; only that
- * action refreshes them, not every project read (review 12).
+ * also moves the project's BoQ, budget, import history, its figures and the rates page, and a PO
+ * decision its purchases; only those actions refresh them, not every project read (review 12).
  */
 export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   const keys = [orpc.roles.key(), orpc.team.key(), orpc.land.key()]
@@ -38,6 +41,22 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
       orpc.projects.activity.key(),
       orpc.projects.list.key(),
       orpc.projects.home.key(),
+    )
+  }
+  if (actionKey === PO_APPROVE) {
+    // An approval issues the PO: its page, the project's Purchases and committed cost, Home,
+    // the vendor's open POs and the rates it adds; a rejection sends it back to draft.
+    keys.push(
+      orpc.projects.po.key(),
+      orpc.projects.requests.key(),
+      orpc.projects.get.key(),
+      orpc.projects.budget.key(),
+      orpc.projects.home.key(),
+      orpc.projects.vendors.key(),
+      orpc.projects.materials.key(),
+      orpc.projects.rates.key(),
+      orpc.projects.boq.key(),
+      orpc.projects.activity.key(),
     )
   }
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })

@@ -8,6 +8,7 @@ const LABELS: Record<ProjectTab, string> = {
   issues: 'Issues',
   boq: 'BoQ',
   budget: 'Budget vs actual',
+  purchases: 'Purchases',
   activity: 'Activity',
 }
 
@@ -15,14 +16,14 @@ type Props = {
   tabs: readonly ProjectTab[]
   current: ProjectTab
   onTab: (tab: ProjectTab) => void
-  /** Hover or focus on a lazy tab (Site diary, Issues, BoQ, Budget vs actual) starts its code. */
+  /** Hover or focus on a lazy tab (any but Plan & milestones and Activity) starts its code. */
   onIntent: (tab: ProjectTab) => void
 }
 
 /**
  * The project's tabs (board ProjectDetail): Plan & milestones, then Site diary and Issues with
- * the diary, BoQ and Budget vs actual with BoQ and budget, and Activity below 1024 px (a side
- * column above). Phones scroll them sideways.
+ * the diary, BoQ and Budget vs actual with BoQ and budget, Purchases with purchasing, and
+ * Activity below 1024 px (a side column above). Phones scroll them sideways.
  */
 export function ProjectTabs({ tabs, current, onTab, onIntent }: Props) {
   const list = useRef<HTMLDivElement>(null)

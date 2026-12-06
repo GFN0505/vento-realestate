@@ -33,7 +33,9 @@ export function useCurrentProject() {
     found !== undefined &&
     found.archivedAt === null &&
     (entityId === undefined || found.entity.id === entityId)
-  const options = inView ? [{ id: found.id, name: found.name }, ...listed] : listed
+  // `found` can come from the cache (a page that read the project) even when it's listed: only a
+  // missing one is added, never twice.
+  const options = inView && missing ? [{ id: found.id, name: found.name }, ...listed] : listed
   const checking = capped && missing && lookup.isPending
   const status = checking ? 'pending' : query.status
   const view =

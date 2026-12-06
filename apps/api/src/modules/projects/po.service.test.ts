@@ -332,6 +332,16 @@ describe('projects.po.suggest and list', () => {
         null,
       ])
       expect(out.vendors.map((v) => v.name)).toEqual(['BUA Distributors Ltd'])
+      expect(out.vendors[0]?.vatRegistered).toBe(true)
+      expect(out.vatRate).toBe('7.5000')
+    }))
+
+  it('gives no VAT rate when no rule covers the day, rather than refusing', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const input = { projectId: w.vg.id, lines: [{ boqItemId: w.cementItem.id }] }
+      // The seeded 7.5% rule starts on 1 Jan 2026.
+      expect((await suggestPo(w.maker, input, '2025-12-31')).vatRate).toBeNull()
     }))
 
   it('lists POs newest first, finds one by number or vendor, and splits drafts from waiting', () =>

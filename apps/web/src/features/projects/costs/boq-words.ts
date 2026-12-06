@@ -13,6 +13,16 @@ export function quantityText(quantity: string): string {
 export const workingLine = (item: Pick<BoqItemRow, 'quantity' | 'unit' | 'rate'>) =>
   `${quantityText(item.quantity)} ${item.unit} × ${naira(item.rate)}`
 
+/**
+ * *Used* (slice 4): goods accepted against the item, "1,200 of 18,400 bag · 7%"; null without
+ * purchasing (the API sends `used: null`), so the column stays away.
+ */
+export function usedText(item: Pick<BoqItemRow, 'used' | 'quantity' | 'unit'>): string | null {
+  if (!item.used) return null
+  const pct = Math.round(Number(item.used.percent))
+  return `${quantityText(item.used.quantity)} of ${quantityText(item.quantity)} ${item.unit} · ${pct}%`
+}
+
 export type RateNews = { latest: string; change: Change; text: string }
 
 /**

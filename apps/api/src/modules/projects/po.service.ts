@@ -39,6 +39,7 @@ import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 import { lockOrganization } from '@/modules/organization/organization.service'
+import { findRuleOn } from '@/platform/statutory'
 import { lockWritable } from './boq-change-apply'
 import { assertLinkable, loadArea } from './costs-access'
 import { latestRates } from './materials-read'
@@ -802,7 +803,7 @@ export async function suggestPo(
     return { materialId: l.materialId, boqRate: null }
   })
   const materialIds = [...new Set(asked.flatMap((a) => (a.materialId ? [a.materialId] : [])))]
-  const [library, own, candidates, [last]] = await runQueries(ctx.db, [
+  const [library, own, candidates, [last], vat] = await runQueries(ctx.db, [
     () => latestRates(ctx.db, org, materialIds),
     () =>
       input.vendorId
@@ -821,6 +822,8 @@ export async function suggestPo(
         .where(and(eq(purchaseOrders.organizationId, org), eq(purchaseOrders.projectId, p.id)))
         .orderBy(desc(purchaseOrders.createdAt), desc(purchaseOrders.id))
         .limit(1),
+    // The rate createPo would use today; whether it applies depends on the vendor picked.
+    () => findRuleOn(ctx.db, 'vat.standard_rate', today),
   ])
   const ownRates = new Map(
     (input.vendorId ? (own.get(input.vendorId) ?? []) : []).map(
@@ -841,6 +844,7 @@ export async function suggestPo(
     lines,
     vendors: await vendorOptionsFor(ctx.db, ctx, candidates, materialIds, today),
     lastDeliverTo: last ?? null,
+    vatRate: vat?.value ?? null,
   }
 }
 

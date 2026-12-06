@@ -169,8 +169,35 @@ describe('the vendor profile page', () => {
     expect(screen.getByRole('button', { name: 'Add details' })).toBeVisible()
   })
 
-  it('counts open POs on the card', async () => {
-    renderProfile(vendorFixture({ openPos: { count: 2, total: '31400000.00' } }))
-    expect(await screen.findByText('2 open POs · ₦31.4m')).toBeVisible()
+  it('counts open POs on the card and lists the recent ones', async () => {
+    renderProfile(
+      vendorFixture({
+        openPos: { count: 2, total: '31400000.00' },
+        recentPos: [
+          {
+            id: '0193a000-0000-7000-8000-000000000777',
+            reference: 'PO-0007',
+            project: { id: '0193a000-0000-7000-8000-000000000101', name: 'Victoria Gardens Ph 2' },
+            entity: {
+              id: '0193a000-0000-7000-8000-000000000201',
+              name: 'Victoria Gardens Dev. Ltd',
+            },
+            vendor: { id: '0193a000-0000-7000-8000-000000000301', name: 'BUA Distributors Ltd' },
+            status: 'draft',
+            waiting: { requestId: '0193a000-0000-7000-8000-000000000401', waitingOn: 'Finance' },
+            lastDecision: null,
+            total: '21070000.00',
+            firstLine: { description: 'Cement 42.5R', quantity: '2000.000', unit: 'bag' },
+            lineCount: 1,
+            received: null,
+            poDate: '2026-11-25',
+            deliverBy: '2026-12-05',
+          },
+        ],
+      }),
+    )
+    expect(await screen.findByText('2 open · ₦31.4m')).toBeVisible()
+    expect(screen.getByRole('link', { name: /PO-0007 · Victoria Gardens Ph 2/ })).toBeVisible()
+    expect(screen.getByText('Waiting for approval')).toBeVisible()
   })
 })

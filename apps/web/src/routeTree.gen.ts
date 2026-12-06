@@ -57,6 +57,7 @@ import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
 import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/projects/index'
 import { Route as AppShellProjectsProjectIdRouteImport } from './routes/_app/_shell/projects/$projectId'
+import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_shell/purchase-orders.$poId'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
 import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
 import { Route as AppShellSettingsAuditLogRouteImport } from './routes/_app/_shell/settings/audit-log'
@@ -312,6 +313,12 @@ const AppShellProjectsProjectIdRoute =
     path: '/$projectId',
     getParentRoute: () => AppShellProjectsRoute,
   } as any)
+const AppShellPurchaseOrdersPoIdRoute =
+  AppShellPurchaseOrdersPoIdRouteImport.update({
+    id: '/purchase-orders/$poId',
+    path: '/purchase-orders/$poId',
+    getParentRoute: () => AppShellRoute,
+  } as any)
 const AppShellSettingsIndexRoute = AppShellSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -425,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/diary/new': typeof AppShellDiaryNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
@@ -479,6 +487,7 @@ export interface FileRoutesByTo {
   '/diary/new': typeof AppShellDiaryNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
@@ -541,6 +550,7 @@ export interface FileRoutesById {
   '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/_app/_shell/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/_app/_shell/settings/companies': typeof AppShellSettingsCompaniesRoute
@@ -602,6 +612,7 @@ export interface FileRouteTypes {
     | '/diary/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
+    | '/purchase-orders/$poId'
     | '/settings/approval-rules'
     | '/settings/audit-log'
     | '/settings/companies'
@@ -656,6 +667,7 @@ export interface FileRouteTypes {
     | '/diary/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
+    | '/purchase-orders/$poId'
     | '/settings/approval-rules'
     | '/settings/audit-log'
     | '/settings/companies'
@@ -717,6 +729,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/diary/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
+    | '/_app/_shell/purchase-orders/$poId'
     | '/_app/_shell/settings/approval-rules'
     | '/_app/_shell/settings/audit-log'
     | '/_app/_shell/settings/companies'
@@ -1079,6 +1092,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellProjectsProjectIdRouteImport
       parentRoute: typeof AppShellProjectsRoute
     }
+    '/_app/_shell/purchase-orders/$poId': {
+      id: '/_app/_shell/purchase-orders/$poId'
+      path: '/purchase-orders/$poId'
+      fullPath: '/purchase-orders/$poId'
+      preLoaderRoute: typeof AppShellPurchaseOrdersPoIdRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/settings/': {
       id: '/_app/_shell/settings/'
       path: '/'
@@ -1267,6 +1287,7 @@ interface AppShellRouteChildren {
   AppShellSalesRoute: typeof AppShellSalesRoute
   AppShellSettingsRoute: typeof AppShellSettingsRouteWithChildren
   AppShellIndexRoute: typeof AppShellIndexRoute
+  AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
   AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
 }
 
@@ -1287,6 +1308,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSalesRoute: AppShellSalesRoute,
   AppShellSettingsRoute: AppShellSettingsRouteWithChildren,
   AppShellIndexRoute: AppShellIndexRoute,
+  AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
   AppShellVendorsChar123VendorIdChar125Route:
     AppShellVendorsChar123VendorIdChar125Route,
 }

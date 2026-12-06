@@ -14,7 +14,7 @@ describe("a project's address", () => {
 
   it('drops unknown tabs, sheets and ids', () => {
     expect(
-      validateProjectSearch({ tab: 'purchases', sheet: 'po', milestone: 'x', page: 'a' }),
+      validateProjectSearch({ tab: 'payroll', sheet: 'po', milestone: 'x', page: 'a' }),
     ).toEqual({
       tab: undefined,
       sheet: undefined,
@@ -65,5 +65,19 @@ describe("a project's address", () => {
     expect(validateProjectSearch({ tab: 'budget', supersede: '1' }).supersede).toBe(true)
     expect(validateProjectSearch({ tab: 'boq', supersede: 1 }).supersede).toBeUndefined()
     expect(validateProjectSearch({ tab: 'budget', supersede: 'yes' }).supersede).toBeUndefined()
+  })
+
+  it('keeps the PO chip, page and request sheet only on the Purchases tab', () => {
+    expect(
+      validateProjectSearch({ tab: 'purchases', pos: 'waiting', listPage: '2', request: ID }),
+    ).toMatchObject({ tab: 'purchases', pos: 'waiting', listPage: 2, request: ID })
+    expect(validateProjectSearch({ tab: 'purchases', request: 'new' }).request).toBe('new')
+    expect(
+      validateProjectSearch({ tab: 'purchases', pos: 'resolved', request: 'x' }),
+    ).toMatchObject({ pos: undefined, request: undefined })
+    expect(validateProjectSearch({ tab: 'issues', pos: 'waiting', request: ID })).toMatchObject({
+      pos: undefined,
+      request: undefined,
+    })
   })
 })

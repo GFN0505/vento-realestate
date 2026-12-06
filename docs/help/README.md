@@ -56,5 +56,7 @@ docs/help/
 | [Track budget vs actual](projects/budget-vs-actual.md) | J-PRJ-01, J-PRJ-05 | written |
 | [Change the BoQ after the original budget is kept](projects/budget-changes-after-the-baseline.md) | J-PRJ-01 (step 4), J-PRJ-03 | written |
 | [Keep your vendors and contractors](projects/vendors.md) | Projects spec, slice 4 (vendors) | written |
+| [Request materials from site](projects/request-materials.md) | J-PRJ-03 (request) | written |
+| [Raise and issue a purchase order](projects/purchase-orders.md) | J-PRJ-03 (PO, approval, PDF) | written |
 
 Status: `todo` · `written` · `published`

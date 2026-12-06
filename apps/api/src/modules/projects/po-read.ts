@@ -22,6 +22,7 @@ import type { DbOrTx } from '@/db/client'
 import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
 import {
+  approvalRequests,
   contacts,
   entities,
   materials,
@@ -332,6 +333,15 @@ export async function waitingOnFor(
   return people.length > 0 && people.length <= 2 ? joinNames(people.map((p) => p.name)) : stepWords
 }
 
+/** Who sent a pending request (its maker), the one member cancelRequest accepts. */
+async function requestMaker(db: DbOrTx, org: string, requestId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ maker: approvalRequests.makerMemberId })
+    .from(approvalRequests)
+    .where(and(eq(approvalRequests.organizationId, org), eq(approvalRequests.id, requestId)))
+  return row?.maker ?? null
+}
+
 const closedBy = alias(users, 'po_closed_by')
 const cancelledBy = alias(users, 'po_cancelled_by')
 const createdBy = alias(users, 'po_created_by')
@@ -506,14 +516,17 @@ export async function poDetail(
     () => currentRegistrations(db, ctx.organizationId, [base.vendorId], today),
   ])
   if (!row) throw new Error('PO row missing')
+  let senderIsViewer = false
   if (row.waiting) {
+    const { requestId, waitingOn } = row.waiting
     // The page names who decides now ("Waiting for approval by Aisha Bello").
-    row.waiting.waitingOn = await waitingOnFor(
-      db,
-      ctx.organizationId,
-      row.waiting.requestId,
-      row.waiting.waitingOn,
-    )
+    const [words, sender] = await runQueries(db, [
+      () => waitingOnFor(db, ctx.organizationId, requestId, waitingOn),
+      () => requestMaker(db, ctx.organizationId, requestId),
+    ])
+    row.waiting.waitingOn = words
+    // The engine lets only the sender cancel their request; anyone else is refused.
+    senderIsViewer = sender === ctx.member.id
   }
   const warnings: PoWarning[] = []
   if (extra.vendorKind === 'company' && !extra.vendorTin) warnings.push('no_tin')
@@ -568,6 +581,7 @@ export async function poDetail(
       close: open && writable && canEdit,
       // Nothing is received before PR 6, so an approved PO can still be cancelled whole.
       cancel: writable && canEdit && (base.status === 'draft' || base.status === 'approved'),
+      cancelRequest: senderIsViewer,
       receive: open && writable && hasPermission(perms, 'projects', 'create'),
       download: extra.approvedAt !== null,
     },

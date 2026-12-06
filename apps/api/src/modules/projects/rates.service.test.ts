@@ -156,4 +156,26 @@ describe('material rates', () => {
         .where(eq(materialRates.id, po?.id ?? ''))
       expect(still?.withdrawnAt).toBeNull()
     }))
+
+  it('links a PO’s rate to its PO for viewers who can open it, in the list and one by one', () =>
+    withRollback(async (tx) => {
+      const w = await costsWorld(tx)
+      const bua = await createVendor(tx, w.org)
+      const order = await createPurchaseOrder(tx, w.org, w.vg, bua, {
+        status: 'approved',
+        lines: [{ materialId: w.cement.id, rate: '9700' }],
+      })
+      const list = await w.client.projects.rates.list({ materialId: w.cement.id })
+      const link = { id: order.id, reference: order.reference }
+      expect(list.items.map((r) => [r.source, r.purchaseOrder])).toEqual([
+        ['po', link],
+        ['quote', null],
+      ])
+      // Funmi is limited to Parkview: the PO is on Victoria Gardens, so no link to a dead end.
+      const funmi = await w.as(w.funmi.user).projects.rates.list({ materialId: w.cement.id })
+      expect(funmi.items.map((r) => r.purchaseOrder)).toEqual([null, null])
+      const quote = list.items[1]?.id ?? ''
+      await w.client.projects.rates.withdraw({ id: quote, reason: 'Old' })
+      expect((await w.client.projects.rates.restore({ id: quote })).purchaseOrder).toBeNull()
+    }))
 })

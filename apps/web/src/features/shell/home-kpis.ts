@@ -17,6 +17,7 @@ export type LiveKpi =
   | 'projects_completion'
   | 'projects_on_site'
   | 'projects_issues'
+  | 'projects_pos'
 
 export type HomeKpi = {
   label: string
@@ -56,7 +57,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
   project_manager: [
     { label: 'Project progress', icon: 'gauge', module: 'projects', live: 'projects_progress' },
     { label: 'On site today', icon: 'hard-hat', module: 'projects', live: 'projects_on_site' },
-    { label: 'POs in approval', icon: 'clipboard-check', module: 'projects' },
+    { label: 'POs in approval', icon: 'clipboard-check', module: 'projects', live: 'projects_pos' },
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
   sales: [

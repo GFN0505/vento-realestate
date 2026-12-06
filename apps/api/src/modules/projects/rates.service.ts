@@ -12,18 +12,29 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
-import { contacts, materialRates, materials, users } from '@/db/schema'
+import {
+  contacts,
+  materialRates,
+  materials,
+  projects,
+  purchaseOrderLines,
+  purchaseOrders,
+  users,
+} from '@/db/schema'
 import { badRequest, conflict, isCheckViolation, notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadMaterial, materialArchivedConflict } from './costs-access'
+import { inProjectScope } from './project-access'
 import { loadVendor, vendorArchivedConflict } from './vendors-access'
 
 // Material rates (plan §2): dated NGN prices, append-only. A wrong one is withdrawn with a reason
 // and can be restored (Undo); it never changes a BoQ item or a PO. `po` rates are written only
 // by slice 4's PO approval, so people add `quote` (with a supplier) or `manual` ("Entered").
 // A quote may name a vendor from the vendors list (slice 4): its supplier is then the vendor's
-// name, and the vendor link shows only while `projects.procurement` is available.
+// name, and the vendor link shows only while `projects.procurement` is available. A `po` rate
+// links to its PO under the same flag, and only when the PO's project is in the viewer's scope
+// (a link they couldn't open would be a dead end and would name a PO they may not see).
 
 type AddInput = Pick<z.output<typeof addRateInput>, 'materialId' | 'rate' | 'rateOn'> & {
   supplierName?: string | null
@@ -31,7 +42,8 @@ type AddInput = Pick<z.output<typeof addRateInput>, 'materialId' | 'rate' | 'rat
   note?: string | null
 }
 
-type RateCtx = Pick<ServiceContext, 'organizationId' | 'features'>
+type RateCtx = Pick<ServiceContext, 'organizationId' | 'features' | 'member'>
+type ShowCtx = Pick<ServiceContext, 'features' | 'member'>
 
 const futureDate = () => badRequest('future_date', 'Enter a date on or before today.')
 
@@ -47,6 +59,10 @@ const rateColumns = {
   supplierName: materialRates.supplierName,
   vendorId: materialRates.vendorId,
   vendorName: vendorContact.name,
+  poId: purchaseOrders.id,
+  poReference: purchaseOrders.reference,
+  poProjectId: projects.id,
+  poEntityId: projects.entityId,
   note: materialRates.note,
   createdAt: materialRates.createdAt,
   enteredByName: enteredBy.name,
@@ -63,6 +79,10 @@ type RateRecord = {
   supplierName: string | null
   vendorId: string | null
   vendorName: string | null
+  poId: string | null
+  poReference: string | null
+  poProjectId: string | null
+  poEntityId: string | null
   note: string | null
   createdAt: Date
   enteredByName: string
@@ -71,8 +91,15 @@ type RateRecord = {
   withdrawnByName: string | null
 }
 
-/** `vendors`: whether the vendors list is available, so a link to one may show. */
-function toRateRow(r: RateRecord, vendors: boolean): RateRow {
+function poLink(r: RateRecord, ctx: ShowCtx): RateRow['purchaseOrder'] {
+  if (!r.poId || !r.poReference || !r.poProjectId || !r.poEntityId) return null
+  if (!vendorsShown(ctx)) return null
+  const project = { id: r.poProjectId, entityId: r.poEntityId }
+  return inProjectScope(ctx.member, project) ? { id: r.poId, reference: r.poReference } : null
+}
+
+function toRateRow(r: RateRecord, ctx: ShowCtx): RateRow {
+  const vendors = vendorsShown(ctx)
   return {
     id: r.id,
     rate: r.rate,
@@ -81,6 +108,7 @@ function toRateRow(r: RateRecord, vendors: boolean): RateRow {
     source: r.source,
     supplierName: r.supplierName,
     vendor: vendors && r.vendorId && r.vendorName ? { id: r.vendorId, name: r.vendorName } : null,
+    purchaseOrder: poLink(r, ctx),
     note: r.note,
     enteredBy: { name: r.enteredByName },
     createdAt: r.createdAt.toISOString(),
@@ -108,6 +136,27 @@ function rateQuery(db: DbOrTx) {
         eq(vendorContact.id, materialRates.vendorId),
       ),
     )
+    .leftJoin(
+      purchaseOrderLines,
+      and(
+        eq(purchaseOrderLines.organizationId, materialRates.organizationId),
+        eq(purchaseOrderLines.id, materialRates.purchaseOrderLineId),
+      ),
+    )
+    .leftJoin(
+      purchaseOrders,
+      and(
+        eq(purchaseOrders.organizationId, purchaseOrderLines.organizationId),
+        eq(purchaseOrders.id, purchaseOrderLines.purchaseOrderId),
+      ),
+    )
+    .leftJoin(
+      projects,
+      and(
+        eq(projects.organizationId, purchaseOrders.organizationId),
+        eq(projects.id, purchaseOrders.projectId),
+      ),
+    )
 }
 
 const vendorsShown = (ctx: Pick<ServiceContext, 'features'>) =>
@@ -118,7 +167,7 @@ async function rateRow(db: DbOrTx, ctx: RateCtx, id: string): Promise<RateRow> {
     and(eq(materialRates.organizationId, ctx.organizationId), eq(materialRates.id, id)),
   )
   if (!row) throw notFound()
-  return toRateRow(row, vendorsShown(ctx))
+  return toRateRow(row, ctx)
 }
 
 /** A material's price history, newest first, withdrawn ones included (struck through). */
@@ -141,9 +190,8 @@ export async function listRates(
         .offset(offset),
     () => ctx.db.select({ n: sql<number>`count(*)::int` }).from(materialRates).where(where),
   ])
-  const vendors = vendorsShown(ctx)
   return toPage(
-    rows.map((r) => toRateRow(r, vendors)),
+    rows.map((r) => toRateRow(r, ctx)),
     input,
     count?.n ?? 0,
   )

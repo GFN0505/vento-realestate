@@ -1,8 +1,11 @@
-import type { VendorDetail } from '@vento/shared'
+import { Link } from '@tanstack/react-router'
+import { type PoRow, PURCHASE_ORDER_STATUS_LABELS, type VendorDetail } from '@vento/shared'
 import { ClipboardListIcon, PlusIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { compactNaira } from '@/features/projects/costs/money-words'
+import { compactNaira, naira } from '@/features/projects/costs/money-words'
+import { formatDate } from '@/lib/format'
 
 const link =
   'font-medium text-link underline-offset-4 hover:underline max-md:-my-3 max-md:inline-block max-md:py-3'
@@ -77,9 +80,8 @@ export function VendorDetails({
 }
 
 /**
- * Purchase orders to this vendor on the viewer's projects. Purchase orders arrive with the next
- * part of this slice; until then the card says what will show here, from the open POs the list
- * already counts.
+ * Purchase orders to this vendor on the viewer's projects (board ContractorProfile): the latest
+ * 10, newest first, each opening its PO, with how many are open and what they hold.
  */
 export function VendorPurchaseOrders({ vendor: v }: { vendor: VendorDetail }) {
   const { count, total } = v.openPos
@@ -87,18 +89,65 @@ export function VendorPurchaseOrders({ vendor: v }: { vendor: VendorDetail }) {
     <section aria-labelledby="pos-title" className="flex flex-col rounded-[10px] border bg-card">
       <h2
         id="pos-title"
-        className="border-b px-4 py-3 font-heading font-semibold text-[15px] sm:px-5"
+        className="flex items-baseline justify-between gap-3 border-b px-4 py-3 font-heading font-semibold text-[15px] sm:px-5"
       >
         Purchase orders
+        {count > 0 && (
+          <span className="font-normal font-sans text-muted-foreground text-xs tabular-nums">
+            {count === 1 ? '1 open' : `${count} open`} · {compactNaira(total)}
+          </span>
+        )}
       </h2>
-      <div className="flex items-start gap-3 px-4 py-4 text-[13px] sm:px-5">
-        <ClipboardListIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <p className="text-pretty text-muted-foreground">
-          {count === 0
-            ? `No purchase orders to ${v.name} on your projects yet.`
-            : `${count === 1 ? '1 open PO' : `${count} open POs`} · ${compactNaira(total)}`}
-        </p>
-      </div>
+      {v.recentPos.length === 0 ? (
+        <div className="flex items-start gap-3 px-4 py-4 text-[13px] sm:px-5">
+          <ClipboardListIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <p className="text-pretty text-muted-foreground">
+            No purchase orders to {v.name} on your projects yet.
+          </p>
+        </div>
+      ) : (
+        <ul className="flex flex-col divide-y">
+          {v.recentPos.map((po) => (
+            <li key={po.id}>
+              <Link
+                to="/purchase-orders/$poId"
+                params={{ poId: po.id }}
+                preload="intent"
+                className="flex min-h-12 items-center gap-3 px-4 py-2.5 outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium text-[13px]">
+                    <span className="font-semibold">{po.reference}</span> · {po.project.name}
+                  </span>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {naira(po.total)} · {formatDate(po.poDate)}
+                  </span>
+                </span>
+                <StatusBadge tone={poTone(po)}>{poLabel(po)}</StatusBadge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
+}
+
+/** The PO's status on the profile (the procurement words stay in their own chunk). */
+function poLabel(po: PoRow): string {
+  if (po.status === 'draft') return po.waiting ? 'Waiting for approval' : 'Draft'
+  return PURCHASE_ORDER_STATUS_LABELS[po.status]
+}
+
+function poTone(po: PoRow): StatusTone {
+  if (po.status === 'draft') return po.waiting ? 'amber' : 'slate'
+  return (
+    {
+      approved: 'blue',
+      partially_received: 'amber',
+      received: 'emerald',
+      closed: 'slate',
+      cancelled: 'rose',
+    } as const
+  )[po.status]
 }

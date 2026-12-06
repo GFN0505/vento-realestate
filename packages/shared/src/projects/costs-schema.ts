@@ -320,6 +320,11 @@ export const rateRow = z.object({
   supplierName: z.string().nullable(),
   /** The vendor the quote came from (slice 4); null for typed suppliers or without procurement. */
   vendor: z.object({ id, name: z.string() }).nullable(),
+  /**
+   * The PO whose approval added a `po` rate ("PO-0007"); null for other sources, without
+   * procurement, or when the PO's project is outside the viewer's scope.
+   */
+  purchaseOrder: z.object({ id, reference: z.string() }).nullable(),
   note: z.string().nullable(),
   enteredBy: z.object({ name: z.string() }),
   createdAt: z.iso.datetime(),

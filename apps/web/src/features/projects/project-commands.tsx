@@ -19,6 +19,7 @@ import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { PoCommands, ProcurementCommands } from '@/features/procurement/po-commands'
 import { canView, canViewModule, navItem } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { VendorCommands } from '@/features/vendors/vendor-commands'
@@ -55,7 +56,8 @@ function useParcelPage() {
  * project from its page) and **Open issues** (this project's, else all); on a project's page
  * **Update progress** and **Add milestone** when it allows them; on a parcel's page that can take one, **Start a project on
  * this parcel**; and a Projects group the server searches by name, within
- * the switcher's company; with procurement **Add vendor** and vendors found by name (slice 4).
+ * the switcher's company; with procurement **Add vendor**, **New purchase order**, **Request
+ * materials** on a project's page, and vendors and POs found by name or number (slice 4).
  * ("Go to Projects" and "Go to Vendors" come from the navigation registry.)
  */
 export function ProjectCommands({ search, close }: Props) {
@@ -80,6 +82,11 @@ export function ProjectCommands({ search, close }: Props) {
   // Slice 4: Add vendor wherever the Vendors page is (projects.create, limits or not).
   const addVendor =
     canView(access, navItem('vendors')) && can(access.permissions, 'projects', 'create')
+  // Slice 4: New purchase order anywhere (its page asks which project), Request materials on a
+  // project's page that can take one (both projects.create).
+  const newPo = addVendor
+  const requestHere =
+    newPo && projectId !== undefined && page?.costs != null && page.readOnly === null
   const parcel = useParcelPage()
   const overlay = useOverlayHistory()
   // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
@@ -108,7 +115,7 @@ export function ProjectCommands({ search, close }: Props) {
 
   return (
     <>
-      {(canCreate || (editable && projectId) || diary || costs || addVendor) && (
+      {(canCreate || (editable && projectId) || diary || costs || addVendor || newPo) && (
         <CommandGroup heading="Projects">
           {canCreate && (
             <CommandItem
@@ -253,6 +260,12 @@ export function ProjectCommands({ search, close }: Props) {
               Add vendor
             </CommandItem>
           )}
+          <ProcurementCommands
+            newPo={newPo}
+            requestOn={requestHere ? projectId : undefined}
+            projectId={projectId}
+            close={close}
+          />
           {editable && projectId && (
             <>
               <CommandItem
@@ -307,6 +320,7 @@ export function ProjectCommands({ search, close }: Props) {
         </CommandGroup>
       )}
       <VendorCommands search={search} close={close} />
+      <PoCommands search={search} close={close} />
     </>
   )
 }

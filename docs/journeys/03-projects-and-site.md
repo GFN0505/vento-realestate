@@ -60,16 +60,17 @@ Spec: [projects-and-site](../specs/projects-and-site.md). Slice 1 (projects, pha
 
 ## J-PRJ-03 · Request materials, raise and receive a PO
 **Who / how often:** Site engineer requests; PM orders; weekly.
+**Starts from:** a project's *Purchases* tab (or ⋯ **Request materials**, ⌘K).
 
 **Steps**
-1. Site engineer: *Material request:* items and quantities from the BoQ, needed-by date. Submit. Requests under the PM's limit (default ₦5m) go straight to purchasing, and the sheet says so before sending.
-2. PM: opens the request, "Create purchase order", picks a vendor (scorecard shown), prices pre-filled from material rates. Submit for approval.
-3. Approver (per approval rules and amount): approves from the *Approvals inbox*. PO status `approved` → "Mark as ordered" → PO PDF sent to the vendor.
-4. On delivery: *Goods received:* quantities received per line, photo of the waybill. PO becomes `partially_received` or `received`.
+1. Site engineer: *Purchases* → **Request materials**: items from the BoQ (each with what it holds and its rate) or typed ("Not in the BoQ"), quantities, "Needed on site by" (3 days out), area, note; the estimate at BoQ rates shows underneath. **Send request** → "MR-0012 sent to Kunle Ojo". No approval and no limit line: approval happens on the PO (spec question 8).
+2. PM: Home's queue "MR-0012 waiting for a PO · needed by 5 Dec" → **Raise PO** (or the request's **Raise PO**, ticking lines to order in parts). *New purchase order* opens pre-filled: vendors who priced the items best recent price first with their scorecard, rates from the vendor's last price → library → BoQ ("₦1,200 above BoQ" amber), VAT for a VAT-registered vendor, the approval line from the rules. **Send for approval** (or **Issue PO** under the lowest threshold) → **Why?** → **Send for approval**.
+3. Approver (per approval rules and the total with VAT; whoever drafted or changed the PO can't approve it): approves from the *Approvals inbox* (**Approve ₦21,070,000 PO**). The PO is `approved` (issued: no "Mark as ordered"), its rates join the library, and **Download PDF** / **Share** send it to the vendor. A rejection leaves a draft with the comment and **Send again**.
+4. On delivery: *Goods received:* quantities received per line, photo of the delivery note. PO becomes `partially_received` or `received`. (Slice 4 PR 7.)
 
-**Behind the scenes:** received value updates the phase's actual cost and budget variance; vendor scorecard updates (timeliness, price vs library); a vendor bill can be created from the PO (J-FIN-06); price far above the library rate raises an anomaly flag.
-**Watch for:** over-receipt (warn); cancelled PO after partial receipt; PO for a vendor with missing TIN (WHT warning); a contractor whose COREN/CORBON registration has expired can't get new contracts or large payments (warning from 30 days before). The same four-step indicator (request → order → receive → bill) shows on each screen.
-**Test:** `e2e/projects/purchase-order.spec.ts` **Status:** draft
+**Behind the scenes:** an issued PO's lines count as committed cost per phase (Budget vs actual, the project's *Budget used* and *Committed* facts); received value moves committed to actual (PR 6–7); vendor scorecard updates (timeliness, price vs library); a vendor bill can be created from the PO (J-FIN-06); price far above the library rate raises an anomaly flag (AI, later).
+**Watch for:** over-receipt (refused, PR 6); close a PO with a reason to release what won't come; cancel only before anything arrives (its library rates are withdrawn, its request's lines wait again); PO for a vendor with no TIN (WHT warning on the PO); a vendor whose COREN/CORBON registration has expired gets no new PO (disabled in the picker with why; amber from 30 days before). The same four-step indicator (request → order → receive → bill) shows on each screen.
+**Test:** `e2e/projects/purchase-order.spec.ts` **Status:** changed (steps 1–3 built in slice 4 PR 5; step 4 in PR 7)
 
 ## J-PRJ-04 · Complete a milestone that bills buyers
 **Who / how often:** PM, at each construction-linked milestone.

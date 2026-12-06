@@ -14,6 +14,8 @@ const NO_MENU = {
   onStatus: null,
   archive: null,
   diary: null,
+  request: null,
+  raisePo: null,
 }
 
 function renderHeader(project: ProjectDetail, menu = NO_MENU) {

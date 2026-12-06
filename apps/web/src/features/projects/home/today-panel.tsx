@@ -1,10 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import type { ProjectsHome } from '@vento/shared'
+import { TruckIcon } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HomePanel, HomePanelNote } from '@/features/shell/home-panel'
+import { deliveryText } from './procurement-home-words'
 import { PROJECTS_HOME_COPY, todayDelayText } from './projects-home-words'
 
 type Today = NonNullable<NonNullable<ProjectsHome['pm']>['todayOnSite']>
+type Deliveries = NonNullable<NonNullable<ProjectsHome['pm']>['procurement']>['deliveriesToday']
 
 const time = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
@@ -20,20 +23,30 @@ const viewAll =
  * *Today on site* (spec "Role homes", PM panel; board HomePM's second panel): today's diary
  * entries, newest first, up to 8: the time written on the phone (as the feed shows it), author,
  * project and area, workers and any delay. Each
- * opens its entry on the Site diary page.
+ * opens its entry on the Site diary page. With purchasing, deliveries due today (or overdue and
+ * still open) follow the entries, each opening its PO (Receive goods arrives with goods
+ * received). Without the site diary (`items` null) only the deliveries show.
  */
-export function TodayPanel({ items }: { items: Today }) {
+export function TodayPanel({
+  items,
+  deliveries = [],
+}: {
+  items: Today | null
+  deliveries?: Deliveries
+}) {
   return (
     <HomePanel
       title={PROJECTS_HOME_COPY.todayTitle}
       flush
       aside={
-        <Link to="/diary" preload="intent" className={viewAll}>
-          {PROJECTS_HOME_COPY.viewDiary}
-        </Link>
+        items && (
+          <Link to="/diary" preload="intent" className={viewAll}>
+            {PROJECTS_HOME_COPY.viewDiary}
+          </Link>
+        )
       }
     >
-      {items.length === 0 ? (
+      {items === null ? null : items.length === 0 ? (
         <div className="px-4 py-4 sm:px-5">
           <HomePanelNote>{PROJECTS_HOME_COPY.todayEmpty}</HomePanelNote>
         </div>
@@ -71,6 +84,28 @@ export function TodayPanel({ items }: { items: Today }) {
                     {' '}
                     on site
                   </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {deliveries.length > 0 && (
+        <ul aria-label="Deliveries due" className="divide-y border-t">
+          {deliveries.map((d) => (
+            <li key={d.poId}>
+              <Link
+                to="/purchase-orders/$poId"
+                params={{ poId: d.poId }}
+                preload="intent"
+                className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+              >
+                <span className="flex w-10 shrink-0 justify-center">
+                  <TruckIcon aria-hidden className="size-4 text-muted-foreground" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium text-[13px]">{deliveryText(d)}</span>
+                  <span className="truncate text-muted-foreground text-xs">{d.project.name}</span>
                 </span>
               </Link>
             </li>

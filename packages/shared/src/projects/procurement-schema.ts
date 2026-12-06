@@ -206,7 +206,8 @@ export const suggestLineInput = z.union([
 export const suggestPoInput = z.strictObject({
   projectId: id,
   vendorId: id.optional(),
-  lines: z.array(suggestLineInput).min(1).max(MAX_PO_LINES),
+  /** May be empty: a PO of typed lines still needs the VAT rate and the last site contact. */
+  lines: z.array(suggestLineInput).max(MAX_PO_LINES),
 })
 
 export const pdfLinkInput = z.strictObject({
@@ -318,6 +319,8 @@ export const poDetail = poRow.extend({
     send: z.boolean(),
     close: z.boolean(),
     cancel: z.boolean(),
+    /** Cancel the waiting approval request: only its sender, as the approvals engine allows. */
+    cancelRequest: z.boolean(),
     receive: z.boolean(),
     download: z.boolean(),
   }),
@@ -351,6 +354,11 @@ export const poSuggestOutput = z.object({
   lastDeliverTo: z
     .object({ siteContactName: z.string().nullable(), siteContactPhone: z.string().nullable() })
     .nullable(),
+  /**
+   * The `vat.standard_rate` rule in force today ("7.5000"), as createPo would price it; it
+   * applies only when the chosen vendor is VAT registered. null when no rule covers today.
+   */
+  vatRate: rateText.nullable(),
 })
 export type PoSuggestOutput = z.infer<typeof poSuggestOutput>
 

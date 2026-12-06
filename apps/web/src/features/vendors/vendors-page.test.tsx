@@ -203,8 +203,8 @@ describe('the vendors list', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Expired 1 Oct 2026')).toBeVisible())
     expect(screen.getByText('On time 92% · Price +3% · Accepted 99%')).toBeVisible()
-    // Open POs waits for purchase orders (PR 5); a score without history is a dash, explained once.
-    expect(screen.queryByText('2 · ₦31.4m')).not.toBeInTheDocument()
+    // Open POs shows from purchase orders (PR 5); a score without history is a dash, explained once.
+    expect(screen.getAllByText(/2 · ₦31\.4m/).length).toBeGreaterThan(0)
     expect(screen.getByText('Not enough history')).toHaveClass('sr-only')
     expect(
       screen.getByText(

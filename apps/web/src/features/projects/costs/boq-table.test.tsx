@@ -173,4 +173,32 @@ describe('BoQ table', () => {
       'and 2 more·Open Approvals',
     )
   })
+
+  it('adds Used only when purchasing sends it: "1,200 of 18,400 bag · 7%"', () => {
+    const items = [boqItem({ used: { quantity: '1200.000', percent: '6.5' } })]
+    const { rerender } = render(
+      <BoqTable
+        items={items}
+        summary={boqSummary()}
+        pending={NO_PENDING}
+        projectId={PROJECT}
+        onOpen={null}
+        onIntent={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('columnheader', { name: 'Used' })).toBeInTheDocument()
+    expect(screen.getAllByText(/1,200 of 18,400 bag · 7%/)).not.toHaveLength(0)
+
+    rerender(
+      <BoqTable
+        items={[boqItem()]}
+        summary={boqSummary()}
+        pending={NO_PENDING}
+        projectId={PROJECT}
+        onOpen={null}
+        onIntent={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('columnheader', { name: 'Used' })).not.toBeInTheDocument()
+  })
 })

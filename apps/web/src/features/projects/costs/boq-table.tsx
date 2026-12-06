@@ -6,7 +6,7 @@ import {
 } from '@vento/shared'
 import { Fragment } from 'react'
 import { cn } from '@/lib/utils'
-import { itemDetails, quantityText } from './boq-words'
+import { itemDetails, quantityText, usedText } from './boq-words'
 import { itemCount } from './costs-words'
 import { naira } from './money-words'
 import type { PendingGroups } from './pending-groups'
@@ -36,6 +36,9 @@ type Props = {
  * keyboard target.
  */
 export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent }: Props) {
+  // *Used* (slice 4): only where purchasing sends it.
+  const used = items.some((i) => i.used !== null)
+  const span = used ? 6 : 5
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <table className="w-full table-fixed text-sm">
@@ -46,6 +49,7 @@ export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent 
           <col className="w-16" />
           <col className="w-24" />
           <col className="w-[22%]" />
+          {used && <col className="w-[18%] max-2xl:collapse" />}
           <col className="w-40" />
         </colgroup>
         <thead className="border-b bg-muted/40">
@@ -62,6 +66,11 @@ export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent 
             <th scope="col" className={cn(th, 'text-right')}>
               Rate
             </th>
+            {used && (
+              <th scope="col" className={cn(th, 'text-right')}>
+                Used
+              </th>
+            )}
             <th scope="col" className={cn(th, 'text-right')}>
               Amount
             </th>
@@ -76,7 +85,11 @@ export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent 
               <Fragment key={item.id}>
                 {starts && phase && (
                   <tr className="border-b bg-muted/40">
-                    <th scope="rowgroup" colSpan={4} className={cn(td, 'text-left font-semibold')}>
+                    <th
+                      scope="rowgroup"
+                      colSpan={span - 1}
+                      className={cn(td, 'text-left font-semibold')}
+                    >
                       {PHASE_LABELS[phase.phase]}
                       <span className="font-normal text-muted-foreground">
                         {' '}
@@ -90,13 +103,14 @@ export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent 
                 )}
                 {strip && (
                   <tr className="border-b">
-                    <td colSpan={5} className="px-5 py-2.5">
+                    <td colSpan={span} className="px-5 py-2.5">
                       <PendingStrip changes={strip} projectId={projectId} />
                     </td>
                   </tr>
                 )}
                 <Row
                   item={item}
+                  used={used}
                   waiting={pending.byItem.get(item.id)}
                   projectId={projectId}
                   onOpen={onOpen}
@@ -113,12 +127,14 @@ export function BoqTable({ items, summary, pending, projectId, onOpen, onIntent 
 
 function Row({
   item,
+  used,
   waiting,
   projectId,
   onOpen,
   onIntent,
 }: {
   item: BoqItemRow
+  used: boolean
   waiting: BoqPendingChange | undefined
   projectId: string
   onOpen: Props['onOpen']
@@ -153,6 +169,12 @@ function Row({
               <span className="font-medium">{item.description}</span>
             )}
             {details && <span className="text-muted-foreground text-xs">{details}</span>}
+            {/* Below 1536 px the Used column steps aside; its words sit under the item. */}
+            {item.used && (
+              <span className="text-muted-foreground text-xs tabular-nums 2xl:hidden">
+                Used {usedText(item)}
+              </span>
+            )}
           </span>
         </td>
         <td className={cn(td, 'text-muted-foreground')}>{item.unit}</td>
@@ -161,6 +183,11 @@ function Row({
           {naira(item.rate)}
           <RateNews item={item} />
         </td>
+        {used && (
+          <td className={cn(td, 'text-right text-muted-foreground tabular-nums')}>
+            {usedText(item) ?? '—'}
+          </td>
+        )}
         <td className={cn(td, 'pr-5 text-right font-semibold tabular-nums')}>
           {naira(item.amount)}
         </td>
@@ -168,7 +195,7 @@ function Row({
       {/* The full width under the row, so the note and Cancel request don't wrap in one cell. */}
       {waiting && (
         <tr className="border-b bg-status-amber-bg/40 last:border-b-0">
-          <td colSpan={5} className="px-5 pt-0 pb-2.5">
+          <td colSpan={used ? 6 : 5} className="px-5 pt-0 pb-2.5">
             <WaitingLine
               change={waiting}
               projectId={projectId}
