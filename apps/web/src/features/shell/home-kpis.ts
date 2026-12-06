@@ -106,17 +106,13 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
 }
 
 /**
- * "Numbers appear as Finance and Sales go live." Module names come from the tiles still waiting.
- * A module with a live tile is live: its other tiles arrive with its next slice, unannounced.
+ * The modules Home's numbers still wait for, in tile order. A module with a live tile is live:
+ * its other tiles arrive with its next slice, unannounced. The note's words (kpi-note.tsx) load
+ * lazily; this test stays here so Home keeps the note's line from the first paint.
  */
-export function kpiNote(kpis: readonly HomeKpi[], labelOf: (m: PermissionModule) => string) {
+export function waitingModules(kpis: readonly HomeKpi[]): PermissionModule[] {
   const live = new Set(kpis.filter((k) => k.live).map((k) => k.module))
-  const waiting = kpis.filter((k) => !live.has(k.module))
-  const names = [...new Set(waiting.map((k) => labelOf(k.module)))]
-  if (names.length === 0) return null
-  const list =
-    names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-  return `Numbers appear as ${list} ${names.length === 1 ? 'goes' : 'go'} live.`
+  return [...new Set(kpis.filter((k) => !live.has(k.module)).map((k) => k.module))]
 }
 
 export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import type { PermissionModule } from '@vento/shared'
+import { type ComponentType, lazy, Suspense } from 'react'
 import { StatCard } from '@/components/stat-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { canSeeChecklist } from '@/features/checklist/checklist-queries'
@@ -13,16 +14,27 @@ import { type HomeDoor, LazyHomeSection, LazyHomeTile } from './home-doors'
 import { HomeHero } from './home-hero'
 import {
   homeKpis,
-  kpiNote,
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  waitingModules,
 } from './home-kpis'
 import { KpiIcon } from './kpi-icon'
-import { navItemForModule, workspaceModules } from './nav'
+import { workspaceModules } from './nav'
 import { usePageTitle } from './use-page-title'
 
 import { WorkspaceGrid } from './workspace-grid'
+
+// The words under the numbers: the line is kept from the first paint, the sentence follows. A
+// failed download (offline) keeps the line, empty, rather than breaking Home or moving it.
+const KpiNote = lazy(() =>
+  import('./kpi-note').then(
+    (m): { default: ComponentType<{ modules: readonly PermissionModule[] }> } => ({
+      default: m.KpiNote,
+    }),
+    () => ({ default: () => <p aria-hidden className="h-4" /> }),
+  ),
+)
 
 // Rare (every company of theirs archived): its code loads only then.
 const NoCompanyCard = lazy(() =>
@@ -42,7 +54,7 @@ export function HomePage() {
   usePageTitle('Home')
 
   const kpis = homeKpis(access, access.roleKey)
-  const note = kpiNote(kpis, (m) => navItemForModule(m)?.label ?? m)
+  const waiting = waitingModules(kpis)
   const modules = workspaceModules(access)
 
   const entityLabel =
@@ -110,7 +122,11 @@ export function HomePage() {
               ),
             )}
           </div>
-          {note && <p className="text-muted-foreground text-xs">{note}</p>}
+          {waiting.length > 0 && (
+            <Suspense fallback={<p aria-hidden className="h-4" />}>
+              <KpiNote modules={waiting} />
+            </Suspense>
+          )}
         </section>
       )}
       {sections.map((door) => (

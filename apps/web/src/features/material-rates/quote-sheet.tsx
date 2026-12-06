@@ -10,8 +10,11 @@ import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { SheetFrame } from '@/features/team/sheet-frame'
+import { VendorPicker } from '@/features/vendors/vendor-picker'
+import { invalidateVendors } from '@/features/vendors/vendors-queries'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection, useOnline } from '@/lib/connection'
 import { todayInLagos } from '@/lib/format'
@@ -69,6 +72,8 @@ function QuoteForm({ preset, guard, onClose }: FormProps) {
   const id = useId()
   const queryClient = useQueryClient()
   const online = useOnline()
+  // With procurement, the supplier can be a vendor from the vendors list (slice 4).
+  const vendors = useEffectiveAccess().features.has('projects.procurement')
   const today = todayInLagos()
   const [initial] = useState(() =>
     blankQuote(today, preset && { id: preset.id, name: preset.name, unit: preset.unit }),
@@ -97,6 +102,8 @@ function QuoteForm({ preset, guard, onClose }: FormProps) {
     try {
       await client.projects.rates.add(parsed.input)
       invalidateRates(queryClient)
+      // A vendor's latest prices come with it in the pickers.
+      if (parsed.input.vendorId) invalidateVendors(queryClient)
       toast.success(`Quote saved · ${fields.material?.name} ${naira(parsed.input.rate)}`)
       discard.saved()
       onClose()
@@ -158,19 +165,35 @@ function QuoteForm({ preset, guard, onClose }: FormProps) {
             <FieldError>{problems.rateOn}</FieldError>
           </Field>
         </div>
-        <Field data-invalid={!!problems.supplierName}>
-          <FieldLabel htmlFor={`${id}-supplier`}>Supplier</FieldLabel>
-          <Input
-            id={`${id}-supplier`}
-            name="organization"
-            autoComplete="organization"
-            value={fields.supplierName}
-            placeholder="BUA Distributors"
-            aria-invalid={!!problems.supplierName}
-            onChange={(e) => set({ supplierName: e.target.value })}
-          />
-          <FieldDescription>Leave blank for a price you've checked yourself.</FieldDescription>
-          <FieldError>{problems.supplierName}</FieldError>
+        <Field data-invalid={!!(problems.supplierName || problems.vendor)}>
+          <FieldLabel htmlFor={`${id}-supplier`}>Supplier (optional)</FieldLabel>
+          {vendors ? (
+            <VendorPicker
+              id={`${id}-supplier`}
+              text={fields.supplierName}
+              onText={(supplierName) => set({ supplierName })}
+              vendor={fields.vendor}
+              onVendor={(vendor) => set({ vendor })}
+              invalid={!!(problems.supplierName || problems.vendor)}
+              placeholder="BUA Distributors Ltd"
+            />
+          ) : (
+            <Input
+              id={`${id}-supplier`}
+              name="organization"
+              autoComplete="organization"
+              value={fields.supplierName}
+              placeholder="BUA Distributors"
+              aria-invalid={!!problems.supplierName}
+              onChange={(e) => set({ supplierName: e.target.value })}
+            />
+          )}
+          <FieldDescription>
+            {vendors
+              ? 'Pick a vendor or type a name.'
+              : "Leave blank for a price you've checked yourself."}
+          </FieldDescription>
+          <FieldError>{problems.supplierName ?? problems.vendor}</FieldError>
         </Field>
         <Field data-invalid={!!problems.note}>
           <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>

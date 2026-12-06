@@ -38,3 +38,26 @@ describe('Add quote values', () => {
     })
   })
 })
+
+describe('Add quote with a vendor (procurement)', () => {
+  it("sends the vendor's id, with its name as the supplier", () => {
+    const today = todayInLagos()
+    const bua = { id: '0193a000-0000-7000-8000-000000000700', name: 'BUA Distributors Ltd' }
+    const result = quoteInput({ ...blankQuote(today, cement), rate: '9800', vendor: bua })
+    expect(result).toEqual({
+      ok: true,
+      input: expect.objectContaining({ vendorId: bua.id, supplierName: 'BUA Distributors Ltd' }),
+    })
+  })
+
+  it('keeps a typed supplier when no vendor is picked', () => {
+    const today = todayInLagos()
+    const result = quoteInput({
+      ...blankQuote(today, cement),
+      rate: '9800',
+      supplierName: 'Dangote',
+    })
+    expect(result.ok && result.input).toMatchObject({ supplierName: 'Dangote' })
+    expect(result.ok && 'vendorId' in result.input).toBe(false)
+  })
+})

@@ -65,6 +65,7 @@ import { Route as AppShellSettingsOrganizationRouteImport } from './routes/_app/
 import { Route as AppShellSettingsRolesRouteImport } from './routes/_app/_shell/settings/roles'
 import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_shell/settings/security'
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
+import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
 import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_shell/settings/roles/index'
 import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_shell/settings/roles/$roleId'
@@ -356,6 +357,12 @@ const AppShellSettingsTeamRoute = AppShellSettingsTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellVendorsChar123VendorIdChar125Route =
+  AppShellVendorsChar123VendorIdChar125RouteImport.update({
+    id: '/vendors/{-$vendorId}',
+    path: '/vendors/{-$vendorId}',
+    getParentRoute: () => AppShellRoute,
+  } as any)
 const AppShellProjectsProjectIdImportBoqRoute =
   AppShellProjectsProjectIdImportBoqRouteImport.update({
     id: '/$projectId_/import-boq',
@@ -425,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/diary/': typeof AppShellDiaryIndexRoute
   '/land/': typeof AppShellLandIndexRoute
   '/projects/': typeof AppShellProjectsIndexRoute
@@ -477,6 +485,7 @@ export interface FileRoutesByTo {
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/diary': typeof AppShellDiaryIndexRoute
   '/land': typeof AppShellLandIndexRoute
   '/projects': typeof AppShellProjectsIndexRoute
@@ -539,6 +548,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
   '/_app/_shell/settings/security': typeof AppShellSettingsSecurityRoute
   '/_app/_shell/settings/team': typeof AppShellSettingsTeamRoute
+  '/_app/_shell/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/_app/_shell/diary/': typeof AppShellDiaryIndexRoute
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
@@ -599,6 +609,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/security'
     | '/settings/team'
+    | '/vendors/{-$vendorId}'
     | '/diary/'
     | '/land/'
     | '/projects/'
@@ -651,6 +662,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/security'
     | '/settings/team'
+    | '/vendors/{-$vendorId}'
     | '/diary'
     | '/land'
     | '/projects'
@@ -712,6 +724,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/roles'
     | '/_app/_shell/settings/security'
     | '/_app/_shell/settings/team'
+    | '/_app/_shell/vendors/{-$vendorId}'
     | '/_app/_shell/diary/'
     | '/_app/_shell/land/'
     | '/_app/_shell/projects/'
@@ -1122,6 +1135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsTeamRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/vendors/{-$vendorId}': {
+      id: '/_app/_shell/vendors/{-$vendorId}'
+      path: '/vendors/{-$vendorId}'
+      fullPath: '/vendors/{-$vendorId}'
+      preLoaderRoute: typeof AppShellVendorsChar123VendorIdChar125RouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/projects/$projectId_/import-boq': {
       id: '/_app/_shell/projects/$projectId_/import-boq'
       path: '/$projectId/import-boq'
@@ -1247,6 +1267,7 @@ interface AppShellRouteChildren {
   AppShellSalesRoute: typeof AppShellSalesRoute
   AppShellSettingsRoute: typeof AppShellSettingsRouteWithChildren
   AppShellIndexRoute: typeof AppShellIndexRoute
+  AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
 }
 
 const AppShellRouteChildren: AppShellRouteChildren = {
@@ -1266,6 +1287,8 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSalesRoute: AppShellSalesRoute,
   AppShellSettingsRoute: AppShellSettingsRouteWithChildren,
   AppShellIndexRoute: AppShellIndexRoute,
+  AppShellVendorsChar123VendorIdChar125Route:
+    AppShellVendorsChar123VendorIdChar125Route,
 }
 
 const AppShellRouteWithChildren = AppShellRoute._addFileChildren(

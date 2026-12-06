@@ -13,13 +13,15 @@ import {
   TableIcon,
   TrendingUpIcon,
   TriangleAlertIcon,
+  UserPlusIcon,
 } from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
-import { canViewModule } from '@/features/shell/nav'
+import { canView, canViewModule, navItem } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
+import { VendorCommands } from '@/features/vendors/vendor-commands'
 import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
@@ -53,7 +55,8 @@ function useParcelPage() {
  * project from its page) and **Open issues** (this project's, else all); on a project's page
  * **Update progress** and **Add milestone** when it allows them; on a parcel's page that can take one, **Start a project on
  * this parcel**; and a Projects group the server searches by name, within
- * the switcher's company. ("Go to Projects" comes from the navigation registry.)
+ * the switcher's company; with procurement **Add vendor** and vendors found by name (slice 4).
+ * ("Go to Projects" and "Go to Vendors" come from the navigation registry.)
  */
 export function ProjectCommands({ search, close }: Props) {
   const access = useEffectiveAccess()
@@ -74,6 +77,9 @@ export function ProjectCommands({ search, close }: Props) {
     can(access.permissions, 'projects', 'create')
   const addItem = costs && projectId !== undefined && page?.costs != null && page.readOnly === null
   const importBoq = addItem && access.features.has('platform.import')
+  // Slice 4: Add vendor wherever the Vendors page is (projects.create, limits or not).
+  const addVendor =
+    canView(access, navItem('vendors')) && can(access.permissions, 'projects', 'create')
   const parcel = useParcelPage()
   const overlay = useOverlayHistory()
   // Same rule as the parcel's ⋯ item: an archived parcel can't be linked.
@@ -102,7 +108,7 @@ export function ProjectCommands({ search, close }: Props) {
 
   return (
     <>
-      {(canCreate || (editable && projectId) || diary || costs) && (
+      {(canCreate || (editable && projectId) || diary || costs || addVendor) && (
         <CommandGroup heading="Projects">
           {canCreate && (
             <CommandItem
@@ -230,6 +236,23 @@ export function ProjectCommands({ search, close }: Props) {
               Add quote
             </CommandItem>
           )}
+          {addVendor && (
+            <CommandItem
+              value="vendor:new"
+              keywords={['Add vendor', 'new supplier contractor subcontractor coren']}
+              onSelect={go(
+                () =>
+                  void router.navigate({
+                    to: '/vendors/{-$vendorId}',
+                    params: { vendorId: undefined },
+                    search: { sheet: 'new' },
+                  }),
+              )}
+            >
+              <UserPlusIcon aria-hidden />
+              Add vendor
+            </CommandItem>
+          )}
           {editable && projectId && (
             <>
               <CommandItem
@@ -283,6 +306,7 @@ export function ProjectCommands({ search, close }: Props) {
           ))}
         </CommandGroup>
       )}
+      <VendorCommands search={search} close={close} />
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { footerNav, type NavItem, type NavTag, navTag, sidebarSections } from '@/features/shell/nav'
+import { navHref } from '@/features/shell/nav-paths'
 import { cn } from '@/lib/utils'
 import { CountPill, useApprovalsWaiting, waitingWords } from './approvals-count'
 
@@ -91,7 +92,7 @@ function SidebarLink({
   const copy = tag ? TAG_COPY[tag] : null
   return (
     <Link
-      to={item.to}
+      to={navHref(item.to)}
       activeOptions={{ exact: item.to === '/', includeSearch: false }}
       onClick={onNavigate}
       // Collapsed: the label shows on hover (no tooltip library in the first load).

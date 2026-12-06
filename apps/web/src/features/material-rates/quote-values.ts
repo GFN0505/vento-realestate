@@ -1,4 +1,5 @@
 import { type AddRateInput, addRateInput } from '@vento/shared'
+import type { PickedVendor } from '@/features/vendors/vendor-picker'
 import type { PickedMaterial } from './material-picker'
 
 /** Add quote: the fields as typed, checked with the shared schema before sending. */
@@ -8,6 +9,8 @@ export type QuoteFields = {
   rate: string
   rateOn: string
   supplierName: string
+  /** A vendor from the vendors list (with procurement); its name is the supplier. */
+  vendor: PickedVendor | null
   note: string
 }
 
@@ -18,6 +21,7 @@ export const blankQuote = (today: string, material: PickedMaterial | null = null
   rate: '',
   rateOn: today,
   supplierName: '',
+  vendor: null,
   note: '',
 })
 
@@ -31,12 +35,19 @@ export function quoteInput(
     materialId: f.material?.id ?? '',
     rate: f.rate,
     rateOn: f.rateOn,
-    supplierName: f.supplierName,
+    supplierName: f.vendor ? f.vendor.name : f.supplierName,
+    ...(f.vendor && { vendorId: f.vendor.id }),
     note: f.note,
   })
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
-      const key = issue.path[0] === 'materialId' ? 'material' : (issue.path[0] as keyof QuoteFields)
+      const path = issue.path[0]
+      const key =
+        path === 'materialId'
+          ? 'material'
+          : path === 'vendorId'
+            ? 'vendor'
+            : (path as keyof QuoteFields)
       if (key && !problems[key])
         problems[key] =
           key === 'rateOn' && !f.rateOn ? 'Enter the date of the price' : issue.message

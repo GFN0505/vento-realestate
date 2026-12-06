@@ -3,6 +3,7 @@ import { ArrowRightIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { type NavAccess, type NavItem, navTag } from './nav'
+import { navHref } from './nav-paths'
 
 /**
  * "Your workspace": the modules this member can open (decision 12: only those) as cards, each
@@ -41,7 +42,7 @@ export function WorkspaceGrid({
           return (
             <li key={item.key} className="flex">
               <Link
-                to={item.to}
+                to={navHref(item.to)}
                 className="group relative flex w-full items-center gap-3.5 rounded-xl border bg-card p-4 outline-hidden transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-input-hover hover:shadow-lift focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5"
               >
                 <span

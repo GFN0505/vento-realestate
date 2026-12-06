@@ -44,6 +44,9 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
   rates: {
     keywords: ['materials', 'prices', 'quotes', 'cement', 'rebar', 'suppliers', 'boq rate'],
   },
+  vendors: {
+    keywords: ['contractors', 'suppliers', 'coren', 'corbon', 'arcon', 'registration', 'scorecard'],
+  },
   estates: {
     keywords: ['facility', 'service charge', 'maintenance', 'residents'],
     comingSoon: 'Manage handed-over estates: service charge, utilities and maintenance.',

@@ -168,6 +168,31 @@ describe('material rates', () => {
   })
 })
 
+describe('vendors', () => {
+  it('sits under Projects in the sidebar, after Material rates', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Vendors')).toBe(items.indexOf('Material rates') + 1)
+    expect(navItem('vendors').to).toBe('/vendors')
+    expect(NAV_PATHS).toContain('/vendors')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Vendors')
+      expect(labels(moreItems(perms(key), key))).toContain('Vendors')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Vendors')
+  })
+
+  it('shows nowhere without procurement, or without Projects view', () => {
+    const noProcurement = NAV_FLAGS.filter((f) => f !== 'projects.procurement')
+    expect(
+      labels(visibleNav(navAccess(rolePerms('owner'), { features: noProcurement }))),
+    ).not.toContain('Vendors')
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Vendors')
+  })
+})
+
 describe('approvals', () => {
   const withApprovals = (key: SystemRoleKey) => navAccess(rolePerms(key), { approvals: true })
 
@@ -262,7 +287,11 @@ describe('availability', () => {
   it('shows unbuilt modules only to internal organizations', () => {
     const unbuilt = NAV_FLAGS.filter(
       (f) =>
-        f !== 'land' && f !== 'projects' && f !== 'projects.site_diary' && f !== 'projects.costs',
+        f !== 'land' &&
+        f !== 'projects' &&
+        f !== 'projects.site_diary' &&
+        f !== 'projects.costs' &&
+        f !== 'projects.procurement',
     )
     expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
@@ -275,6 +304,7 @@ describe('availability', () => {
       'Projects',
       'Site diary',
       'Material rates',
+      'Vendors',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

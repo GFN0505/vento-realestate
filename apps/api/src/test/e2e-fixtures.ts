@@ -45,6 +45,7 @@
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
  *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
+ *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1587,6 +1588,38 @@ async function createSiteDiaryFixture(option?: string) {
 }
 
 /**
+ * Vendors and contractors (slice 4 PR 3): the site-diary fixture's people (Halima limited to
+ * Victoria Gardens Phase 2) with no diary, plus the golden thread's six vendors through the real
+ * services as Kunle (seed-procurement.ts): BUA with a TIN and a ₦9,800 cement quote, Lekki
+ * Building Supplies with no TIN, Lagos Roofing Co.'s COREN valid, Bayo Finishes' CORBON
+ * expiring in 10 days and Ikeja Piling's COREN expired 60 days ago. `today` is the server's
+ * Lagos day the expiries count from, so specs never read the clock.
+ */
+async function createVendorsFixture() {
+  const fixture = await createSiteDiaryFixture('empty')
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedProcurement } = await import('@/db/seed-procurement')
+  const { lagosIsoDate } = await import('@/lib/format')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, fixture.members.pm.email))
+  if (!kunle) throw new Error('Kunle Ojo is missing')
+  const now = new Date()
+  await seedProcurement(db, {
+    organizationId: fixture.organizationId,
+    kunle,
+    storage: createStorage(env),
+    now,
+  })
+  return { ...fixture, today: lagosIsoDate(now) }
+}
+
+/**
  * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
  * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
  * organization (a projects or site-diary fixture's), through the real services as its owner.
@@ -1736,6 +1769,7 @@ async function main() {
     land: () => createLandFixture(arg),
     projects: createProjectsFixture,
     'site-diary': () => createSiteDiaryFixture(arg),
+    vendors: createVendorsFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

@@ -37,6 +37,7 @@ export type NavKey =
   | 'projects'
   | 'diary'
   | 'rates'
+  | 'vendors'
   | 'estates'
   | 'sales'
   | 'finance'
@@ -153,6 +154,20 @@ export const NAV: readonly NavItem[] = [
     label: 'Material rates',
     to: '/material-rates',
     icon: Package,
+    group: 'main',
+  },
+  {
+    // Slice 4: vendors and contractors, inside Projects (phones: in More). Users, an icon
+    // already in Home's first load (owner, 6 Dec: no new icon for the budget); HR & payroll
+    // shares it until HR ships its own.
+    key: 'vendors',
+    flag: 'projects.procurement',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Vendors',
+    to: '/vendors',
+    icon: Users,
     group: 'main',
   },
   {
