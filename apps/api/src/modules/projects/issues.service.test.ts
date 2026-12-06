@@ -46,6 +46,7 @@ describe('projects.issues', () => {
             like(auditEvents.action, 'projects.issue.%'),
           ),
         )
+        .orderBy(auditEvents.createdAt, auditEvents.id)
       expect(events.map((e) => e.action)).toEqual([
         'projects.issue.resolved',
         'projects.issue.reopened',

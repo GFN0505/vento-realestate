@@ -179,6 +179,7 @@ describe('projects.diary.archive and restore', () => {
         .select({ action: auditEvents.action })
         .from(auditEvents)
         .where(eq(auditEvents.targetId, entry.id))
+        .orderBy(auditEvents.createdAt, auditEvents.id)
       expect(events.map((e) => e.action).filter((a) => /archived|restored/.test(a))).toEqual([
         'projects.diary.archived',
         'projects.diary.restored',
