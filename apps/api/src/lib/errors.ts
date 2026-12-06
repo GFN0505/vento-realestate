@@ -174,6 +174,14 @@ export type GuardName =
   | 'purchase_order_subtotal_matches'
   | 'material_requests_never_deleted'
   | 'material_request_lines_fixed'
+  | 'goods_receipts_append_only'
+  | 'goods_receipts_po_open'
+  | 'goods_receipts_vendor_matches'
+  | 'goods_receipt_lines_fixed'
+  | 'goods_receipt_lines_rate_matches'
+  | 'goods_receipt_within_order'
+  | 'goods_receipt_photos_fixed'
+  | 'goods_receipt_photos_purpose'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

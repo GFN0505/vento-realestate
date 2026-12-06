@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest'
+import { Decimal } from '../common/decimal'
 import {
   EXPIRY_WARNING_DAYS,
+  fromMilli,
+  GOODS_BACK_DAYS,
+  GOODS_QUEUED_BACK_DAYS,
+  grnReference,
   hasHistory,
+  leftOnLine,
+  overReceiptMessage,
   poTotals,
   priceWords,
+  receivedOnWindow,
   registrationBodyName,
   registrationState,
   SCORECARD_MIN_POS,
   scoreWords,
+  toMilli,
 } from './procurement-catalog'
 
 // Dates are passed in, never read from the clock: these hold at any hour in Lagos.
@@ -99,5 +108,63 @@ describe('PO totals', () => {
     const lines = Array.from({ length: 100 }, () => ({ quantity: '0.1', rate: '0.10' }))
     // Each line is 0.01; a float sum of 0.1 × 0.1 a hundred times is not 1.
     expect(poTotals(lines, null).subtotal).toBe('1.00')
+  })
+})
+
+describe('what’s left on a PO line, in whole thousandths', () => {
+  const samples: [string, string][] = [
+    ['2000.000', '1200.000'],
+    ['12.5', '0.125'],
+    ['0.003', '0.001'],
+    ['99999999999.999', '0.001'],
+    ['18400', '18399.999'],
+    ['1.000', '1.000'],
+    ['5', '7.25'],
+  ]
+
+  it('equals Decimal on every sample, never below 0', () => {
+    for (const [quantity, accepted] of samples) {
+      const exact = Decimal.max(new Decimal(quantity).minus(accepted), 0).toFixed(3)
+      expect(leftOnLine(quantity, accepted)).toBe(exact)
+    }
+  })
+
+  it('reads and writes 3-decimal text without floats', () => {
+    expect(toMilli('12.5')).toBe(12500)
+    expect(toMilli('0.001')).toBe(1)
+    expect(toMilli('-3.25')).toBe(-3250)
+    expect(fromMilli(12500)).toBe('12.500')
+    expect(fromMilli(-1)).toBe('-0.001')
+    expect(() => toMilli('1.2345')).toThrow()
+  })
+})
+
+describe('goods received', () => {
+  it('numbers receipts GRN-0001', () => {
+    expect(grnReference(3)).toBe('GRN-0003')
+    expect(grnReference(12345)).toBe('GRN-12345')
+  })
+
+  it('names the line and what’s left when more is received than ordered', () => {
+    expect(
+      overReceiptMessage({ description: 'Cement 42.5R', unit: 'bag' }, '400.000', 'PO-0007'),
+    ).toBe('Only 400 bags are left on PO-0007 for Cement 42.5R. Raise another PO for the extra.')
+    expect(overReceiptMessage({ description: 'Sand', unit: 'tonne' }, '1250.500', 'PO-0008')).toBe(
+      'Only 1,250.5 tonnes are left on PO-0008 for Sand. Raise another PO for the extra.',
+    )
+    expect(overReceiptMessage({ description: 'Sand', unit: 'tonne' }, '1.000', 'PO-0008')).toBe(
+      'Only 1 tonne is left on PO-0008 for Sand. Raise another PO for the extra.',
+    )
+  })
+
+  it('lets a delivery be dated back 7 days, 30 when it waited offline, never before approval', () => {
+    expect(GOODS_BACK_DAYS).toBe(7)
+    expect(GOODS_QUEUED_BACK_DAYS).toBe(30)
+    expect(receivedOnWindow(TODAY, false, '2026-10-01')).toEqual({
+      from: '2026-11-25',
+      to: TODAY,
+    })
+    expect(receivedOnWindow(TODAY, true, '2026-10-01')).toEqual({ from: '2026-11-02', to: TODAY })
+    expect(receivedOnWindow(TODAY, true, '2026-11-30')).toEqual({ from: '2026-11-30', to: TODAY })
   })
 })

@@ -383,25 +383,42 @@ async function budgetPart(
   counted: SQL,
 ): Promise<NonNullable<NonNullable<ProjectsHome['executive']>['budget']>> {
   const withBoq = and(counted, sql`${projectBudgetSql} > 0`)
-  const spent = projectSpentSql(ctx)
-  const overBySql = sql`greatest(${spent} - ${projectBudgetSql}, 0)`
+  // Spent is worked out once per project: OFFSET 0 keeps Postgres from inlining the sub-select
+  // into the ordering, which would sum each project's PO lines twice.
+  const scored = db
+    .select({
+      projectId: sql<string>`${projects.id}`.as('project_id'),
+      name: sql<string>`${projects.name}`.as('name'),
+      budget: sql<string>`${projectBudgetSql}`.as('budget'),
+      baselinedAt: sql<string | null>`${projects.budgetBaselinedAt}`.as('baselined_at'),
+      spent: sql<string>`${projectSpentSql(ctx)}::numeric(14, 2)`.as('spent'),
+      originalTotal: sql<string>`(select coalesce(sum(po.original_budget), 0)::numeric(14, 2)
+        from project_phases po
+        where po.organization_id = ${qualified(projects.organizationId)}
+          and po.project_id = ${qualified(projects.id)})`.as('original_total'),
+    })
+    .from(projects)
+    .where(withBoq)
+    .offset(0)
+    .as('scored')
   const [rows, [count]] = await runQueries(db, [
     () =>
       db
         .select({
-          projectId: projects.id,
-          name: projects.name,
-          budget: projectBudgetSql,
-          baselinedAt: projects.budgetBaselinedAt,
-          spent: sql<string>`${spent}::numeric(14, 2)::text`,
-          originalTotal: sql<string>`(select coalesce(sum(po.original_budget), 0)::numeric(14, 2)
-            from project_phases po
-            where po.organization_id = ${qualified(projects.organizationId)}
-              and po.project_id = ${qualified(projects.id)})`,
+          projectId: scored.projectId,
+          name: scored.name,
+          // Numerics arrive as text; no casts here, or ORDER BY "budget" would sort the text.
+          budget: scored.budget,
+          baselinedAt: scored.baselinedAt,
+          spent: scored.spent,
+          originalTotal: scored.originalTotal,
         })
-        .from(projects)
-        .where(withBoq)
-        .orderBy(desc(overBySql), desc(projectBudgetSql), asc(projects.id))
+        .from(scored)
+        .orderBy(
+          desc(sql`greatest(${scored.spent} - ${scored.budget}, 0)`),
+          desc(scored.budget),
+          asc(scored.projectId),
+        )
         .limit(BUDGET_PANEL_LIMIT),
     () => db.select({ n: sql<number>`count(*)::int` }).from(projects).where(withBoq),
   ])

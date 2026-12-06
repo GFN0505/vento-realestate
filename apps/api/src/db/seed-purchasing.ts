@@ -22,12 +22,14 @@ import {
   vendorProfiles,
 } from './schema'
 import { HISTORY_POS, type HistoryPo } from './seed-purchasing-data'
+import { seedReceiving } from './seed-receiving'
 
 // The golden thread's requests and purchase orders (plan §10, PR 4): six history POs on Victoria
 // Gardens Phase 2 (BUA ×3, one closed short; steel through Finance; sand; roofing cancelled),
 // then MR-0012 by Halima and PO-0007 to BUA, sent by Kunle and approved by Aisha then Olumide.
 // Through the real services and the approvals engine, dated back from the run day. Run after
-// seed-procurement.ts. Idempotent: stops when PO-0007 exists.
+// seed-procurement.ts. Idempotent: stops when PO-0007 exists. Goods received follow
+// (seed-receiving.ts), idempotent on their own.
 
 type Person = { id: string; name: string; email: string }
 
@@ -192,10 +194,17 @@ async function historyPo(
 export async function seedPurchasing(
   db: DbOrTx,
   input: PurchasingSeedInput,
-): Promise<{ purchaseOrders: number; requests: number }> {
+): Promise<{ purchaseOrders: number; requests: number; receipts: number }> {
   assertLocalOnly({ ...env, CI: process.env.CI })
-  const today = lagosIsoDate(input.now ?? new Date())
+  const now = input.now ?? new Date()
+  const today = lagosIsoDate(now)
   return db.transaction(async (tx) => {
+    const ctx: Contexts = {
+      kunle: await contextOf(tx, input, input.kunle),
+      halima: await contextOf(tx, input, input.halima),
+      aisha: await contextOf(tx, input, input.aisha),
+      owner: await contextOf(tx, input, input.owner),
+    }
     const [done] = await tx
       .select({ id: purchaseOrders.id })
       .from(purchaseOrders)
@@ -205,13 +214,8 @@ export async function seedPurchasing(
           eq(purchaseOrders.reference, 'PO-0007'),
         ),
       )
-    if (done) return { purchaseOrders: 0, requests: 0 }
-    const ctx: Contexts = {
-      kunle: await contextOf(tx, input, input.kunle),
-      halima: await contextOf(tx, input, input.halima),
-      aisha: await contextOf(tx, input, input.aisha),
-      owner: await contextOf(tx, input, input.owner),
-    }
+    // A database seeded before goods received (PR 6) still gets its deliveries.
+    if (done) return { purchaseOrders: 0, requests: 0, receipts: await seedReceiving(tx, ctx) }
     const vg = await idOf(tx, input.organizationId, 'project', PROJECT)
     for (const spec of HISTORY_POS) await historyPo(tx, ctx, input, vg, spec, today)
     // MR-0012: the eleven before it were raised by phone before Vento (the golden thread's number).
@@ -255,6 +259,7 @@ export async function seedPurchasing(
       today,
     )
     if (sent.po.waiting) await approveAll(sent.po.waiting.requestId, [ctx.aisha, ctx.owner])
-    return { purchaseOrders: HISTORY_POS.length + 1, requests: 1 }
+    const receipts = await seedReceiving(tx, ctx)
+    return { purchaseOrders: HISTORY_POS.length + 1, requests: 1, receipts }
   })
 }

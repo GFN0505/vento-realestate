@@ -33,6 +33,8 @@ import {
 } from './diary-changes.service'
 import { createDiaryEntry } from './diary-create.service'
 import { evidenceLink } from './evidence.service'
+import { receiveGoods, reverseGoods } from './goods.service'
+import { getGoods, goodsSetup, listGoods } from './goods-read'
 import { getIssue, listIssues, reopenIssue, resolveIssue } from './issues.service'
 import {
   archiveMaterial,
@@ -147,6 +149,8 @@ const seePurchases = requirePermission('projects', 'view', 'see purchases')
 const requestMaterials = requirePermission('projects', 'create', 'request materials')
 const draftPos = requirePermission('projects', 'create', 'draft purchase orders')
 const sendPos = requirePermission('projects', 'edit', 'send and close purchase orders')
+const receiveGoodsPermission = requirePermission('projects', 'create', 'receive goods')
+const reverseGoodsPermission = requirePermission('projects', 'delete', 'reverse goods received')
 
 export const projectsRouter = {
   list: member.projects.list
@@ -457,6 +461,24 @@ export const projectsRouter = {
       assertLinkAllowed(context.rateLimiter, ctx)
       return poPdfLink(ctx, input)
     }),
+  },
+  // Goods received (PR 6): saved on phones and sent by the outbox, so receive is idempotent.
+  goods: {
+    setup: member.projects.goods.setup
+      .use(receiveGoodsPermission)
+      .handler(({ context }) => goodsSetup(serviceContext(context))),
+    receive: member.projects.goods.receive
+      .use(receiveGoodsPermission)
+      .handler(({ context, input }) => receiveGoods(serviceContext(context), input)),
+    list: member.projects.goods.list
+      .use(seePurchases)
+      .handler(({ context, input }) => listGoods(serviceContext(context), input)),
+    get: member.projects.goods.get
+      .use(seePurchases)
+      .handler(({ context, input }) => getGoods(serviceContext(context), input.id)),
+    reverse: member.projects.goods.reverse
+      .use(reverseGoodsPermission)
+      .handler(({ context, input }) => reverseGoods(serviceContext(context), input)),
   },
   // Import BoQ (PR 2): `platform.import` is checked in the service (NOT_FOUND without it). The
   // heavy calls are limited per person a minute (security H1): a 5,000-row file is 10 batches

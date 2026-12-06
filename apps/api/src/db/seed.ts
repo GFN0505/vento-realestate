@@ -580,6 +580,7 @@ async function seed() {
     quotesLinkedToVendors: procurement.relinked,
     purchaseOrders: purchasing.purchaseOrders,
     materialRequests: purchasing.requests,
+    goodsReceipts: purchasing.receipts,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(

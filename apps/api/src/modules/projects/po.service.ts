@@ -42,6 +42,7 @@ import { lockOrganization } from '@/modules/organization/organization.service'
 import { findRuleOn } from '@/platform/statutory'
 import { lockWritable } from './boq-change-apply'
 import { assertLinkable, loadArea } from './costs-access'
+import { hasLiveReceipt, poLinesWithAccepted } from './goods-read'
 import { latestRates } from './materials-read'
 import { poApprovePlugin } from './po.approvals'
 import {
@@ -639,10 +640,10 @@ export async function closePo(
     if (!(OPEN_PO_STATUSES as readonly string[]).includes(po.status)) {
       throw conflict('po_not_open', `${po.reference} isn't open, so there's nothing to close.`)
     }
-    // Nothing is accepted before goods received (PR 6): every line's quantity is still to come.
+    // What's still to come leaves committed cost: ordered − accepted (not reversed), per line.
     const released = toMoneyString(
-      (await linesOf(tx, ctx.organizationId, po.id)).reduce(
-        (a, l) => a.plus(committedOnLine(l.quantity, '0', l.rate)),
+      (await poLinesWithAccepted(tx, ctx.organizationId, po.id)).reduce(
+        (a, l) => a.plus(committedOnLine(l.quantity, l.accepted, l.rate)),
         new Decimal(0),
       ),
     )
@@ -684,7 +685,12 @@ export async function cancelPo(
     await lockOrganization(tx, ctx.organizationId)
     const p = await lockWritable(tx, ctx, projectId)
     const po = await lockPo(tx, ctx, p.id, input.id)
-    if (po.status === 'partially_received' || po.status === 'received') {
+    // A receipt of rejected goods only leaves the PO approved, but something still arrived.
+    if (
+      po.status === 'partially_received' ||
+      po.status === 'received' ||
+      (po.status === 'approved' && (await hasLiveReceipt(tx, ctx.organizationId, po.id)))
+    ) {
       throw conflict('po_partly_received', 'Part of this order has arrived. Close it instead.')
     }
     if (po.status !== 'draft' && po.status !== 'approved') {

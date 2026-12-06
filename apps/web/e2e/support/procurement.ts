@@ -10,7 +10,8 @@ import type { VendorsFixture } from './vendors'
  * Victoria Gardens Phase 2, Aisha in Finance, Olumide the owner) plus Tobi the viewer, the
  * organization's default PO rules (over ₦5m Finance; over ₦20m Finance, then Owner), one open
  * request by Halima and Victoria Gardens Phase 2's POs in draft, waiting, rejected (with a
- * comment), approved (deliver by `today`) and cancelled. Dates count from the fixture's `today`.
+ * comment), approved (deliver by `today`), cancelled, partly received (150 of 400 bags) and
+ * received (all 200), both due `today`. Dates count from the fixture's `today`.
  */
 
 export { expect }
@@ -30,6 +31,10 @@ export type ProcurementFixture = Omit<VendorsFixture, 'members'> & {
     rejected: PoSeed
     approved: PoSeed
     cancelled: { id: string; reference: string }
+    /** 400 bags, deliver by `today`; 150 received (its receipt's number). */
+    partlyReceived: PoSeed & { receipt: string }
+    /** 200 bags, deliver by `today`; all received. */
+    received: PoSeed & { receipt: string }
   }
 }
 
