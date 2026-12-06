@@ -629,7 +629,7 @@ Files: `packages/shared/src/contacts/` (kind, roles, `contactBase`), `packages/s
 
 **Loading:** procurement home parts ride the projects home chunk (`projects-home.ts` → `pm-section.tsx`). `projects.home` stays one read (the procurement part runs in the same `runQueries` batch).
 
-**Bundle (Home's first load, gzipped): from ~199.2 KB, never above 199.8 KB**, reported before and after in PRs 1, 3, 5 and 7. Entry-side additions only:
+**Bundle (Home's first load, gzipped): from ~199.2 KB, never above 199.8 KB**, reported before and after in PRs 1, 3, 5 and 7. *Update 6 Dec 2026:* after PR 3 it measured 199.8 KB; replacing tailwind-merge with our own class merge (decision 0039) brought it to 193.9 KB, so PRs 5 and 7 have 5.9 KB under the 199.8 KB ceiling. Entry-side additions only:
 - route-tree entries for `/vendors`, `/vendors/$vendorId`, `/purchase-orders/new`, `/purchase-orders/$poId`, `/goods/new` (five; requests are sheets on the project page, not routes) and their search parsers in `ALLOWED` (reusing the shared `pageSearch` parser, so no new code);
 - `purchases` in `PROJECT_TABS` and its params; the *Vendors* nav item reusing an icon already in the entry (`ClipboardCheck`, the tile's icon); the `projects_pos` live key; the boot rule's `/goods/new` path. **Estimate: +0.4–0.5 KB.**
 - **If the measured total passes 199.8 KB, trim in this order** (each is a known saving, decided in the PR, logged in CHANGES.md if user-visible): (1) `/purchase-orders/new` becomes `/purchase-orders/$poId` with `$poId = 'new'` (one route entry fewer, ~90 B); (2) the vendor profile becomes a sheet on `/vendors` (`?vendor=`), as the material sheet is (~90 B; a departure from the ContractorProfile page); (3) `kpiNote`'s module list moves into the lazy home chunk (~150 B). If all three aren't enough, stop and ask the owner (question 20).
@@ -844,7 +844,7 @@ The ui-designer then reviews the vendors list, profile and sheets, the Purchases
 ## 14. Risks and open questions
 
 1. **The VAT rule isn't verified.** The seed (7.5% from 1 Jan 2026, Nigeria Tax Act 2025) matches published summaries, but the charging section number isn't confirmed. `verified_at` stays null until finance checks the gazetted text, and procurement can't leave `internal` before then (question 9).
-2. **Bundle headroom is 0.6 KB.** The trims in §8 are pre-agreed and measured in PRs 3, 5 and 7.
+2. **Bundle headroom was 0.6 KB.** The trims in §8 are pre-agreed and measured in PRs 3, 5 and 7. After PR 3 it was 12 B; the tailwind-merge trim (decision 0039, 6 Dec 2026) brought Home to 193.9 KB, about 5.9 KB of headroom.
 3. **React in the API** (decision 0037). It's server only, but it is a new dependency surface: render time and memory are measured in PR 4. A render failure answers "We couldn't make the PDF. Try again." and never blocks approval.
 4. **Costed BoQ items are permanent.** Any PO line, even on a cancelled PO, keeps its item, because the restrict FK is unconditional. Accepted (history wins). The `item_costed` copy says to change the quantity instead.
 5. **Offline receipts can race.** Two people receiving the same PO is resolved at sync by the PO lock. The loser keeps their entry with **Edit and send again** (question 14).

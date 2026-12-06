@@ -43,5 +43,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0035](0035-original-budget-kept-by-owner-or-admin.md) | The original budget is kept by an Owner or Admin; approvals for post-baseline BoQ changes and an owner-only superseding baseline come before purchasing or Finance read budgets | accepted (amends 0034; built in Projects slice 3 PR 1) |
 | [0036](0036-one-contacts-table-with-roles.md) | One contacts table with roles; each role's details in its own table | accepted (built in Projects slice 4 PR 2: vendors and contractors) |
 | [0038](0038-budget-changes-after-baseline-wait-for-approval.md) | Budget changes after the baseline wait for approval; an owner can supersede the baseline | accepted (builds 0035's follow-ups; built in Projects slice 4 PR 1) |
+| [0039](0039-own-class-merge-instead-of-tailwind-merge.md) | Our own class merge in `cn` instead of tailwind-merge (Home's first load 199.8 → 193.9 KB) | accepted |
 
 Template: [0000-template.md](0000-template.md)
