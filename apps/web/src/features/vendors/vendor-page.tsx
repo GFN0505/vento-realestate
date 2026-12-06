@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { VendorDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { useOverlayHistory } from '@/lib/overlay-history'
+import { can } from '@/lib/permissions'
 import { ExpiryBanner } from './expiry-banner'
 import { RegistrationCard } from './registration-card'
 import { Scorecard } from './scorecard'
@@ -80,6 +82,7 @@ type LoadedProps = {
  */
 function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
   const actions = useVendorActions(vendor)
+  const canDraft = can(useEffectiveAccess().permissions, 'projects', 'create')
   const live = !vendor.archivedAt
   const canEdit = vendor.can.edit && live
   const canArchive = vendor.can.archive
@@ -93,6 +96,7 @@ function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
         onEdit={canEdit ? () => open({ sheet: 'edit' }) : null}
         onArchive={canArchive && live ? () => void actions.archive() : null}
         onRestore={canArchive && !live ? () => void actions.restore() : null}
+        newPo={live && canDraft}
         busy={actions.busy}
         onIntent={preloadVendorSheet}
       />

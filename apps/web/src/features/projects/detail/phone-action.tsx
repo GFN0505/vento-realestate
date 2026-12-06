@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { FlagIcon, PlusIcon, TrendingUpIcon } from 'lucide-react'
+import { FlagIcon, PackagePlusIcon, PlusIcon, TrendingUpIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
 import { ImportBoqLink } from '../costs/boq-states'
@@ -20,6 +20,8 @@ type Props = {
   addItem: (() => void) | null
   /** The project, when the viewer may import a BoQ (Excel import in the plan). */
   importTo: string | null
+  /** Purchases' Request materials, where the viewer may. */
+  request: (() => void) | null
 }
 
 // A strip behind the button, so the page's last row reads clearly under it (UI review U12).
@@ -34,7 +36,8 @@ const BAR =
 
 /**
  * Phones: the project's one sticky action above the tabs, following the tab: **Add diary entry**
- * on the Site diary, **Add item** on the BoQ, nothing on Issues, else the header's primary.
+ * on the Site diary, **Add item** on the BoQ, **Request materials** on Purchases, nothing on
+ * Issues, else the header's primary.
  */
 export function PhoneAction({
   tab,
@@ -45,6 +48,7 @@ export function PhoneAction({
   addEntry,
   addItem,
   importTo,
+  request,
 }: Props) {
   const boqEmpty = useBoqEmpty(projectId, tab === 'boq' && importTo !== null)
   if (tab === 'diary' && addEntry) {
@@ -68,6 +72,16 @@ export function PhoneAction({
         <Button onClick={addItem} className="h-11 w-full shadow-lg">
           <PlusIcon aria-hidden />
           Add item
+        </Button>
+      </div>
+    ) : null
+  }
+  if (tab === 'purchases') {
+    return request ? (
+      <div className={BAR}>
+        <Button onClick={request} className="h-11 w-full shadow-lg">
+          <PackagePlusIcon aria-hidden />
+          Request materials
         </Button>
       </div>
     ) : null

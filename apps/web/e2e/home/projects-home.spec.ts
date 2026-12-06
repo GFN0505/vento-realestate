@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { setReleaseOverride } from '../support/fixtures'
+import { api, openPo, test as procurementTest } from '../support/procurement'
 import { expect, PROJECT_NAMES, projectOf, test } from '../support/projects'
 import { HOME_GREETING } from '../support/sign-in'
 
@@ -173,3 +174,165 @@ test('Sales has no project parts on Home', async ({ signIn }) => {
   await expect(page.getByRole('link', { name: /^Project (progress|completion)/ })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Needs attention' })).toHaveCount(0)
 })
+
+// Slice 4 PR 5: purchasing on the project manager's Home (the procurement fixture: one request,
+// a rejected PO, one waiting for Aisha then Olumide, one approved to arrive today).
+procurementTest.describe('purchasing on Home', () => {
+  procurementTest.describe.configure({ timeout: 180_000 })
+
+  procurementTest(
+    'POs in approval shows the total and who has it, and lists the waiting PO first',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openHome(page)
+      const tile = page.getByRole('link', { name: /^POs in approval/ })
+      await expect(tile).toContainText('₦21.1m')
+      await expect(tile).toContainText(`${fixture.pos.waiting.reference} with`)
+    },
+  )
+
+  procurementTest(
+    'POs in approval reads Nothing waiting with New purchase order once the request is cancelled',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openPo(page, fixture.pos.waiting)
+      await page.getByRole('button', { name: 'Cancel request' }).click()
+      await expect(page.getByText('Waiting for approval by')).toHaveCount(0)
+      await openHome(page)
+      await expect(page.getByText('Nothing waiting')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'New purchase order' })).toBeVisible()
+    },
+  )
+
+  procurementTest(
+    'POs in approval counts several and names the oldest',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await page.goto('/')
+      const vendors = await api<{ items: { id: string; name: string }[] }>(
+        page,
+        'projects/vendors/options',
+        { search: 'BUA', materialIds: [], page: 1, pageSize: 6 },
+      )
+      const created = await api<{ id: string; version: number }>(page, 'projects/po/create', {
+        projectId: fixture.projects['Victoria Gardens Phase 2'],
+        vendorId: vendors.items[0]?.id,
+        deliverBy: fixture.today,
+        lines: [
+          {
+            phaseId: await phaseOf(page, fixture.projects['Victoria Gardens Phase 2'] ?? ''),
+            description: 'Cement',
+            unit: 'bag',
+            quantity: '700',
+            rate: '9800',
+          },
+        ],
+      })
+      await api(page, 'projects/po/send', {
+        id: created.id,
+        expectedVersion: created.version,
+        reason: 'Second pour',
+      })
+      await openHome(page)
+      const tile = page.getByRole('link', { name: /^POs in approval/ })
+      await expect(tile).toContainText(`2 POs · oldest ${fixture.pos.waiting.reference} with`)
+    },
+  )
+
+  procurementTest(
+    'the queue offers Raise PO for the request and Open PO for the rejected PO and today’s delivery',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openHome(page)
+      const items = page.getByRole('list', { name: 'Your queue' }).getByRole('listitem')
+      const request = items.filter({ hasText: `${fixture.request.reference} waiting for a PO` })
+      await expect(request).toContainText('Needed by')
+      await expect(
+        items.filter({ hasText: `${fixture.pos.rejected.reference} rejected by Aisha Bello` }),
+      ).toContainText('Open PO')
+      await expect(
+        items.filter({ hasText: `Delivery due today · ${fixture.pos.approved.reference}` }),
+      ).toContainText('Open PO')
+      // Ikeja Piling's COREN has expired but nobody has a PO with them: no queue row.
+      await expect(items.filter({ hasText: 'Ikeja Piling' })).toHaveCount(0)
+      await request.getByRole('link', { name: /^Raise PO/ }).click()
+      await expect(
+        page.getByRole('heading', {
+          name: `New purchase order from ${fixture.request.reference}`,
+          level: 1,
+        }),
+      ).toBeVisible()
+    },
+  )
+
+  procurementTest(
+    'Open PO on the rejected item opens that PO, and the request leaves the queue once it has a PO',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openHome(page)
+      const items = page.getByRole('list', { name: 'Your queue' }).getByRole('listitem')
+      await items
+        .filter({ hasText: `${fixture.pos.rejected.reference} rejected` })
+        .getByRole('link', { name: /^Open PO/ })
+        .click()
+      await expect(
+        page.getByRole('heading', { name: fixture.pos.rejected.reference, level: 1 }),
+      ).toBeVisible()
+      await api(page, 'projects/requests/cancel', {
+        id: fixture.request.id,
+        reason: 'Ordered by phone already',
+      })
+      await openHome(page)
+      await expect(
+        page
+          .getByRole('list', { name: 'Your queue' })
+          .getByRole('listitem')
+          .filter({ hasText: `${fixture.request.reference} waiting` }),
+      ).toHaveCount(0)
+    },
+  )
+
+  procurementTest(
+    'Today on site lists the delivery due today with its PO, vendor and quantity',
+    async ({ fixture, signIn }) => {
+      const page = await signIn('pm')
+      await openHome(page)
+      await expect(
+        page.getByText(
+          `Delivery due · ${fixture.pos.approved.reference} · BUA Distributors Ltd · 300 bag`,
+        ),
+      ).toBeVisible()
+    },
+  )
+
+  procurementTest(
+    'Halima, limited to Victoria Gardens, has the same figures for her project and no other project’s POs',
+    async ({ signIn }) => {
+      const page = await signIn('engineer')
+      await openHome(page)
+      await expect(page.getByRole('link', { name: /^POs in approval/ })).toContainText('₦21.1m')
+      await expect(page.getByText('Parkview Residences')).toHaveCount(0)
+    },
+  )
+
+  procurementTest(
+    'with purchasing off, the tile is the placeholder and the queue has no purchasing items',
+    async ({ fixture, signIn }) => {
+      setReleaseOverride(fixture.organizationId, 'projects.procurement', 'off')
+      const page = await signIn('pm')
+      await openHome(page)
+      await expect(page.getByRole('link', { name: /^POs in approval/ })).toHaveCount(0)
+      const queue = page.getByRole('list', { name: 'Your queue' })
+      await expect(queue).not.toContainText(fixture.request.reference)
+      await expect(queue).not.toContainText(fixture.pos.rejected.reference)
+      await expect(page.getByText(/Delivery due/)).toHaveCount(0)
+      await page.goto(`/purchase-orders/${fixture.pos.draft.id}`)
+      await expect(page.getByRole('heading', { name: fixture.pos.draft.reference })).toHaveCount(0)
+    },
+  )
+})
+
+async function phaseOf(page: Page, projectId: string): Promise<string> {
+  const project = await api<{ phases: { id: string }[] }>(page, 'projects/get', { id: projectId })
+  return project.phases[0]?.id ?? ''
+}

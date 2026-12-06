@@ -192,6 +192,17 @@ describe('a request that ended, or a rule that changed', () => {
       expect(again.po.waiting?.requestId).not.toBe(requestId)
     }))
 
+  it('offers Cancel request to the sender only, and drops it once the request ends', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const { po, requestId } = await sent(w, '600')
+      expect((await getPo(w.maker, po.id)).can.cancelRequest).toBe(true)
+      const other = await getPo(await w.ctxOf(w.halima.user), po.id)
+      expect(other.can).toMatchObject({ cancel: true, cancelRequest: false })
+      await w.as(w.kunle.user).approvals.cancel({ id: requestId })
+      expect((await getPo(w.maker, po.id)).can.cancelRequest).toBe(false)
+    }))
+
   it('cannot be approved after the maker cancelled it, and the PO is a draft again', () =>
     withRollback(async (tx) => {
       const w = await world(tx)

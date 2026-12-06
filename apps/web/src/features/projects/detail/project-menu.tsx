@@ -2,10 +2,12 @@ import { Link } from '@tanstack/react-router'
 import type { NextStatus } from '@vento/shared'
 import {
   ArchiveIcon,
+  ClipboardPlusIcon,
   EllipsisIcon,
   FlagIcon,
   ListChecksIcon,
   NotebookPenIcon,
+  PackagePlusIcon,
   PencilIcon,
   PlusIcon,
 } from 'lucide-react'
@@ -30,6 +32,10 @@ export type ProjectMenuActions = {
   archive: (() => void) | null
   /** The project's id for **Add diary entry** (the quick-entry page), when the viewer may. */
   diary: string | null
+  /** Slice 4: **Request materials** (the Purchases tab's sheet), when the viewer may. */
+  request: (() => void) | null
+  /** Slice 4: the project's id for **Raise PO** (a new purchase order on it). */
+  raisePo: string | null
 }
 
 /** The header's ⋯ menu, loaded when someone heads for it (Radix stays out of the page chunk). */
@@ -39,7 +45,7 @@ export function ProjectMenu({
   actions,
 }: LazyMenuProps & { actions: ProjectMenuActions }) {
   const trigger = useAutoFocus<HTMLButtonElement>(autoFocus)
-  const { edit, phases, milestone, statuses, onStatus, archive, diary } = actions
+  const { edit, phases, milestone, statuses, onStatus, archive, diary, request, raisePo } = actions
   const item = 'max-md:min-h-11'
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
@@ -52,6 +58,24 @@ export function ProjectMenu({
             <Link to="/diary/new" search={(prev) => ({ ...prev, project: diary })}>
               <NotebookPenIcon aria-hidden />
               Add diary entry
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {request && (
+          <DropdownMenuItem onSelect={request} className={item}>
+            <PackagePlusIcon aria-hidden />
+            Request materials
+          </DropdownMenuItem>
+        )}
+        {raisePo && (
+          <DropdownMenuItem asChild className={item}>
+            <Link
+              to="/purchase-orders/$poId"
+              params={{ poId: 'new' }}
+              search={{ project: raisePo }}
+            >
+              <ClipboardPlusIcon aria-hidden />
+              Raise PO
             </Link>
           </DropdownMenuItem>
         )}

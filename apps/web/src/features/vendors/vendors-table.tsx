@@ -3,7 +3,7 @@ import { CONTACT_KIND_LABELS, type VendorRow } from '@vento/shared'
 import { StatusBadge } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
 import { RegistrationCell, ScoreCell } from './vendor-cells'
-import { rolesLine, tradesLine, vendorStatus } from './vendor-words'
+import { openPosLine, rolesLine, tradesLine, vendorStatus } from './vendor-words'
 
 const th =
   'h-10 px-3 text-left align-middle font-semibold text-xs text-muted-foreground uppercase tracking-[0.04em] first:pl-5 last:pr-5'
@@ -11,8 +11,8 @@ const td = 'h-[60px] px-3 align-middle first:pl-5 last:pr-5'
 
 /**
  * Vendors and contractors (board Contractors): Vendor (kind and role under it) · Trade ·
- * Registration · Score (from 1280 px) · Status. The name is a link (keyboard and preload); the
- * whole row opens the profile. Open POs joins when purchase orders ship (PR 5).
+ * Registration · Score (from 1280 px) · Open POs ("2 · ₦31.4m", from 1024 px) · Status. The name
+ * is a link (keyboard and preload); the whole row opens the profile.
  */
 export function VendorsTable({ rows }: { rows: readonly VendorRow[] }) {
   return (
@@ -24,6 +24,7 @@ export function VendorsTable({ rows }: { rows: readonly VendorRow[] }) {
           <col className="w-[22%]" />
           <col className="w-[20%]" />
           <col className="hidden xl:table-column xl:w-[20%]" />
+          <col className="hidden lg:table-column lg:w-28" />
           <col className="w-28" />
         </colgroup>
         <thead className="border-b bg-muted/40">
@@ -39,6 +40,9 @@ export function VendorsTable({ rows }: { rows: readonly VendorRow[] }) {
             </th>
             <th scope="col" className={cn(th, 'max-xl:hidden')}>
               Score
+            </th>
+            <th scope="col" className={cn(th, 'text-right max-lg:hidden')}>
+              Open POs
             </th>
             <th scope="col" className={th}>
               Status
@@ -83,6 +87,9 @@ function Row({ vendor: v }: { vendor: VendorRow }) {
       </td>
       <td className={cn(td, 'truncate max-xl:hidden')}>
         <ScoreCell scorecard={v.scorecard} />
+      </td>
+      <td className={cn(td, 'text-right tabular-nums max-lg:hidden')}>
+        {openPosLine(v.openPos) ?? <span className="text-muted-foreground">—</span>}
       </td>
       <td className={td}>
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>

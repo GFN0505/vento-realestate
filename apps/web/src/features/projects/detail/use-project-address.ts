@@ -17,6 +17,8 @@ const LIST_RESET = {
   item: undefined,
   imports: undefined,
   supersede: undefined,
+  request: undefined,
+  pos: undefined,
 } satisfies Partial<ProjectSearch>
 
 /** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
@@ -62,6 +64,17 @@ export function useProjectAddress() {
       overlay.opened(go((prev) => ({ ...prev, tab: 'budget', supersede: true }))),
     closeSupersede: () =>
       overlay.close(() => void go((prev) => ({ ...prev, supersede: undefined }), true)),
+    /** Purchases: a PO chip; the list starts again at page 1. */
+    poFilter: (pos: ProjectSearch['pos']) =>
+      void go((prev) => ({ ...prev, pos, listPage: undefined }), true),
+    /** Purchases: Request materials (`new`) or a request's sheet, over the tab. */
+    openRequest: (request: string) =>
+      overlay.opened(go((prev) => ({ ...prev, tab: 'purchases', request }))),
+    /** A request just sent replaces Request materials, so Back doesn't reopen an empty form. */
+    showRequest: (request: string) =>
+      void go((prev) => ({ ...prev, tab: 'purchases', request }), true),
+    closeRequest: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, request: undefined }), true)),
   }
 }
 

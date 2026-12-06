@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { RATE_SOURCE_LABELS, type RateRow } from '@vento/shared'
 import { useRef, useState } from 'react'
 import { StatusBadge } from '@/components/status-badge'
@@ -67,9 +68,23 @@ export function RateHistory({ materialId, canChange }: { materialId: string; can
                   </span>
                 </span>
                 <span className="text-muted-foreground text-xs">
+                  {/* A rate a PO added links to that PO (slice 4 PR 5): "PO-0007 · BUA". */}
+                  {r.purchaseOrder && (
+                    <>
+                      <Link
+                        to="/purchase-orders/$poId"
+                        params={{ poId: r.purchaseOrder.id }}
+                        preload="intent"
+                        className="font-semibold text-link underline-offset-4 hover:underline max-md:inline-block max-md:py-2"
+                      >
+                        {r.purchaseOrder.reference}
+                      </Link>
+                      {' · '}
+                    </>
+                  )}
                   {[
                     r.supplierName ?? RATE_SOURCE_LABELS[r.source],
-                    r.supplierName && RATE_SOURCE_LABELS[r.source],
+                    !r.purchaseOrder && r.supplierName && RATE_SOURCE_LABELS[r.source],
                     r.enteredBy.name,
                     r.note,
                   ]

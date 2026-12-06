@@ -16,6 +16,7 @@ import {
   createRequestInput,
   listPosInput,
   poLineInput,
+  poSuggestOutput,
 } from './procurement-schema'
 
 const ID = '0193a000-0000-7000-8000-000000000001'
@@ -127,5 +128,19 @@ describe('request and PO inputs', () => {
   it('accepts the list chips and refuses an unknown one', () => {
     expect(listPosInput.parse({ status: 'waiting' }).status).toBe('waiting')
     expect(listPosInput.safeParse({ status: 'ordered' }).success).toBe(false)
+  })
+})
+
+describe('poSuggestOutput', () => {
+  const base = { lines: [], vendors: [], lastDeliverTo: null }
+
+  it('carries the VAT rule’s rate as stored, or null without a rule', () => {
+    expect(poSuggestOutput.parse({ ...base, vatRate: '7.5000' }).vatRate).toBe('7.5000')
+    expect(poSuggestOutput.parse({ ...base, vatRate: null }).vatRate).toBeNull()
+  })
+
+  it('refuses a rate that isn’t the rule’s 4-decimal text', () => {
+    expect(poSuggestOutput.safeParse({ ...base, vatRate: '7.5' }).success).toBe(false)
+    expect(poSuggestOutput.safeParse(base).success).toBe(false)
   })
 })

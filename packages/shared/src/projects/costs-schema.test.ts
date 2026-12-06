@@ -7,6 +7,7 @@ import {
   boqWaiting,
   budgetBaseline,
   createMaterialInput,
+  rateRow,
   removeBoqItemInput,
   supersedeBudgetInput,
   updateBoqItemInput,
@@ -153,5 +154,31 @@ describe('budget controls (decision 0038)', () => {
       }).version,
     ).toBe(2)
     expect(budgetBaseline.shape.trigger.safeParse('edited').success).toBe(false)
+  })
+})
+
+describe('rateRow', () => {
+  const row = {
+    id: '01930000-0000-7000-8000-000000000001',
+    rate: '9700.00',
+    currency: 'NGN',
+    rateOn: '2026-11-26',
+    source: 'po',
+    supplierName: 'BUA Distributors Ltd',
+    vendor: null,
+    note: null,
+    enteredBy: { name: 'Kunle Ojo' },
+    createdAt: '2026-11-26T09:00:00.000Z',
+    withdrawn: null,
+  }
+
+  it('links a rate to the PO that added it, or to none', () => {
+    const purchaseOrder = { id: '01930000-0000-7000-8000-000000000002', reference: 'PO-0007' }
+    expect(rateRow.parse({ ...row, purchaseOrder }).purchaseOrder).toEqual(purchaseOrder)
+    expect(rateRow.parse({ ...row, purchaseOrder: null }).purchaseOrder).toBeNull()
+  })
+
+  it('requires the link field, so a missing join can’t pass silently', () => {
+    expect(rateRow.safeParse(row).success).toBe(false)
   })
 })

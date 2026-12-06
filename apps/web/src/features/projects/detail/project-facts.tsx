@@ -24,11 +24,21 @@ export function compactFactsParts(project: ProjectDetail): { text: string; amber
 }
 
 /**
- * Progress, Budget (with BoQ and budget), Planned units, Handover. Phones: Progress across the top, the other two side by side
- * under it, so the three stay one short block. `compact` (the Site diary and Issues tabs): below
- * md, one line instead, so the first entry or issue shows without scrolling.
+ * Progress, Budget (with BoQ and budget), Planned units, Handover; with purchasing (slice 4,
+ * spec *Detail* facts) Budget becomes **Budget used** and **Committed** joins it. Phones:
+ * Progress across the top, the others side by side under it. `compact` (the Site diary and
+ * Issues tabs): below md, one line instead, so the first entry or issue shows without scrolling.
  */
-export function ProjectFacts({ project, compact }: { project: ProjectDetail; compact?: boolean }) {
+export function ProjectFacts({
+  project,
+  compact,
+  purchasing = false,
+}: {
+  project: ProjectDetail
+  compact?: boolean
+  /** `projects.procurement`: committed and actual are real (the API sends ₦0 without it). */
+  purchasing?: boolean
+}) {
   return (
     <>
       {compact && (
@@ -41,7 +51,11 @@ export function ProjectFacts({ project, compact }: { project: ProjectDetail; com
           ))}
         </p>
       )}
-      <FactGrid project={project} className={cn(compact && 'max-md:hidden')} />
+      <FactGrid
+        project={project}
+        purchasing={purchasing}
+        className={cn(compact && 'max-md:hidden')}
+      />
     </>
   )
 }
@@ -57,13 +71,56 @@ export function budgetFact(costs: NonNullable<ProjectDetail['costs']>) {
   }
 }
 
-function FactGrid({ project, className }: { project: ProjectDetail; className?: string }) {
-  const budget = project.costs ? budgetFact(project.costs) : null
+/** Kobo from the API's 2-dp text, for the sum and % below (no floats, no decimal library). */
+const kobo = (amount: string) => {
+  const [w = '0', f = ''] = amount.split('.')
+  return BigInt(`${w}${`${f}00`.slice(0, 2)}`)
+}
+const money = (k: bigint) => `${k / BigInt(100)}.${(k % BigInt(100)).toString().padStart(2, '0')}`
+
+/**
+ * Budget used (slice 4): spent (committed + actual, as Budget vs actual counts it) and its share
+ * of the budget, "₦1.2bn" · "39% of ₦3.1bn"; rose once over.
+ */
+export function budgetUsedFact(costs: NonNullable<ProjectDetail['costs']>) {
+  const spent = kobo(costs.committed) + kobo(costs.actual)
+  const budget = kobo(costs.budget)
+  const percent = budget > BigInt(0) ? (spent * BigInt(100) + budget / BigInt(2)) / budget : null
+  return {
+    value: compactNaira(money(spent)),
+    title: naira(money(spent)),
+    note:
+      percent === null ? 'No BoQ yet' : `${percent.toString()}% of ${compactNaira(costs.budget)}`,
+    rose: spent > budget && budget > BigInt(0),
+  }
+}
+
+/** Committed (slice 4): approved POs not yet received, "₦186m" · "On open POs". */
+export function committedFact(costs: NonNullable<ProjectDetail['costs']>) {
+  return {
+    value: compactNaira(costs.committed),
+    title: naira(costs.committed),
+    note: 'On open POs',
+  }
+}
+
+function FactGrid({
+  project,
+  purchasing,
+  className,
+}: {
+  project: ProjectDetail
+  purchasing: boolean
+  className?: string
+}) {
+  const costs = project.costs
+  const used = costs && purchasing ? budgetUsedFact(costs) : null
+  const budget = costs && !used ? budgetFact(costs) : null
   return (
     <dl
       className={cn(
         'grid grid-cols-2 gap-3',
-        budget ? 'sm:grid-cols-4' : 'sm:grid-cols-3',
+        used ? 'sm:grid-cols-3 lg:grid-cols-5' : budget ? 'sm:grid-cols-4' : 'sm:grid-cols-3',
         className,
       )}
     >
@@ -76,6 +133,12 @@ function FactGrid({ project, className }: { project: ProjectDetail; className?: 
       />
       {budget && (
         <Fact label="Budget" value={budget.value} note={budget.note} title={budget.title} />
+      )}
+      {used && costs && (
+        <>
+          <Fact label="Budget used" {...used} />
+          <Fact label="Committed" {...committedFact(costs)} />
+        </>
       )}
       <Fact
         label="Planned units"

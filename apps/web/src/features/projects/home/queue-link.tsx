@@ -4,7 +4,8 @@ import type { QueueLink } from './projects-home-words'
 
 /**
  * A Projects queue row's one action: the project (on Update progress), the parcel, a new diary
- * entry on the project, or the issue's sheet on the project's Issues tab.
+ * entry on the project, the issue's sheet on the project's Issues tab, and with purchasing a PO,
+ * a new PO from a request (**Raise PO**) or a vendor.
  */
 export function QueueRowLink({ link, ...props }: QueueLinkProps & { link: QueueLink }) {
   switch (link.kind) {
@@ -32,6 +33,33 @@ export function QueueRowLink({ link, ...props }: QueueLinkProps & { link: QueueL
           to="/projects/$projectId"
           params={{ projectId: link.projectId }}
           search={{ tab: 'issues', issue: link.issueId }}
+          preload="intent"
+          {...props}
+        />
+      )
+    case 'po':
+      return (
+        <Link
+          to="/purchase-orders/$poId"
+          params={{ poId: link.poId }}
+          preload="intent"
+          {...props}
+        />
+      )
+    case 'raise_po':
+      return (
+        <Link
+          to="/purchase-orders/$poId"
+          params={{ poId: 'new' }}
+          search={{ project: link.projectId, request: link.requestId }}
+          {...props}
+        />
+      )
+    case 'vendor':
+      return (
+        <Link
+          to="/vendors/{-$vendorId}"
+          params={{ vendorId: link.vendorId }}
           preload="intent"
           {...props}
         />

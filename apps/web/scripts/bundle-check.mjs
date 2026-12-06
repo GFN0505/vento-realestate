@@ -115,6 +115,7 @@ const ALLOWED = [
   'features/material-rates/rates-search.ts',
   'features/projects/costs/import/import-search.ts',
   'features/vendors/vendors-search.ts',
+  'features/procurement/po-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -158,6 +159,22 @@ const CHUNK_BUDGETS = [
   },
   { name: 'Vendor sheet', roots: ['src/features/vendors/vendor-sheet.tsx'], kb: 15 },
   { name: 'Registration sheet', roots: ['src/features/vendors/registration-sheet.tsx'], kb: 15 },
+  // Slice 4 PR 5: `/purchase-orders/new` ≤ 45 KB and `/purchase-orders/$id` ≤ 35 KB (one route
+  // and one pages chunk serve both, so the tighter applies); the Purchases tab ≤ 25 KB with its
+  // request sheets (≤ 18 KB on their own), which ride in its chunk.
+  {
+    name: 'New purchase order and PO page',
+    roots: [
+      'src/routes/_app/_shell/purchase-orders.$poId.tsx?tsr-split=component---loader',
+      'src/features/procurement/po-pages-impl.tsx',
+    ],
+    kb: 35,
+  },
+  {
+    name: 'Purchases tab and request sheets',
+    roots: ['src/features/procurement/purchases-tab.tsx'],
+    kb: 25,
+  },
 ]
 const over = []
 out('\nLazy chunks, gzipped:')

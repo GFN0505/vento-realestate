@@ -7,7 +7,7 @@ import {
 import { ChevronRightIcon, Clock3Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { itemDetails, workingLine } from './boq-words'
+import { itemDetails, usedText, workingLine } from './boq-words'
 import { editLine, itemWaitingLine } from './budget-change-words'
 import { naira } from './money-words'
 import type { PendingGroups } from './pending-groups'
@@ -101,6 +101,9 @@ function Card({
         <span className="shrink-0 font-semibold text-sm tabular-nums">{naira(item.amount)}</span>
       </span>
       <span className="text-muted-foreground text-xs tabular-nums">{workingLine(item)}</span>
+      {item.used && (
+        <span className="text-muted-foreground text-xs tabular-nums">Used {usedText(item)}</span>
+      )}
       {details && <span className="truncate text-muted-foreground text-xs">{details}</span>}
       <RateNews item={item} className="text-xs" />
       {waiting && (

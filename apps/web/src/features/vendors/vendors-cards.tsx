@@ -3,12 +3,12 @@ import { hasHistory, type VendorRow } from '@vento/shared'
 import { ChevronRightIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { RegistrationCell, ScoreCell } from './vendor-cells'
-import { rolesLine, tradesLine, vendorStatus } from './vendor-words'
+import { openPosLine, rolesLine, tradesLine, vendorStatus } from './vendor-words'
 
 /**
  * Phones (board ContractorsMobile): one card per vendor. Name and status; role and trades (as
  * the table); the registration; the score once there's history (the list explains the dash
- * once, under the cards). A tap opens the profile. Open POs joins with purchase orders (PR 5).
+ * once, under the cards) and open POs when there are any. A tap opens the profile.
  */
 export function VendorsCards({ rows }: { rows: readonly VendorRow[] }) {
   return (
@@ -34,6 +34,9 @@ export function VendorsCards({ rows }: { rows: readonly VendorRow[] }) {
                 <RegistrationCell registration={v.registration} className="text-xs" />
                 {hasHistory(v.scorecard) && (
                   <ScoreCell scorecard={v.scorecard} className="text-xs" />
+                )}
+                {v.openPos.count > 0 && (
+                  <span className="text-xs tabular-nums">Open POs {openPosLine(v.openPos)}</span>
                 )}
               </span>
               <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

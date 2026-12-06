@@ -28,6 +28,8 @@ export type Figure = {
   tab?: 'issues'
   behind?: boolean
   diary?: { filter?: 'issues' }
+  /** Slice 4: a purchase order's page (the *POs in approval* tile's oldest). */
+  po?: string
   still?: boolean
 }
 
@@ -113,6 +115,18 @@ export function ProjectsStatTile({ label, icon, view, figure }: Props) {
     />
   )
   if (shown.still) return card
+  if (shown.po) {
+    return (
+      <Link
+        to="/purchase-orders/$poId"
+        params={{ poId: shown.po }}
+        preload="intent"
+        className={tileClass}
+      >
+        {card}
+      </Link>
+    )
+  }
   if (shown.diary) {
     return (
       <Link

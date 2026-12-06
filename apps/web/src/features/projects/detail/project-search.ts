@@ -8,13 +8,19 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 export const PROJECT_SHEETS = ['edit', 'progress', 'phases', 'milestone', 'parcel'] as const
 export type ProjectSheet = (typeof PROJECT_SHEETS)[number]
 
-/** Site diary and Issues arrive with `projects.site_diary` (slice 2), BoQ and Budget vs actual with `projects.costs` (slice 3). */
-export const PROJECT_TABS = ['activity', 'diary', 'issues', 'boq', 'budget'] as const
+/**
+ * Site diary and Issues arrive with `projects.site_diary` (slice 2), BoQ and Budget vs actual
+ * with `projects.costs` (slice 3), Purchases with `projects.procurement` (slice 4).
+ */
+export const PROJECT_TABS = ['activity', 'diary', 'issues', 'boq', 'budget', 'purchases'] as const
 export type ProjectTab = 'plan' | (typeof PROJECT_TABS)[number]
 
 const DIARY_FILTERS = ['delays', 'issues', 'mine'] as const
 const ISSUE_STATUSES = ['resolved', 'all'] as const
 const ISSUE_TYPES = ['safety', 'quality', 'other'] as const
+/** Purchases: the purchase orders' chip (All is the bare address). */
+export const PO_CHIPS = ['waiting', 'open', 'received', 'closed'] as const
+export type PoChip = (typeof PO_CHIPS)[number]
 
 export type ProjectSearch = {
   /** Plan & milestones is the bare address; Activity is a tab below 1024 px only. */
@@ -33,7 +39,7 @@ export type ProjectSearch = {
   /** Issues' chip (Open is the bare address). */
   status?: (typeof ISSUE_STATUSES)[number]
   type?: (typeof ISSUE_TYPES)[number]
-  /** The diary's, the issues' or the BoQ's page, apart from the activity's (both show on desktop). */
+  /** The diary's, issues', BoQ's or POs' page, apart from the activity's (both on desktop). */
   listPage?: number
   /** BoQ: a phase's chip (All is the bare address). */
   phase?: string
@@ -45,6 +51,10 @@ export type ProjectSearch = {
   imports?: true
   /** Budget vs actual: the owner's Supersede original budget dialog (decision 0038). */
   supersede?: true
+  /** Purchases: the purchase orders' chip (All is the bare address). */
+  pos?: PoChip
+  /** Purchases: Request materials (`new`) or a request's sheet. */
+  request?: string
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -55,6 +65,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
   const diary = tab === 'diary'
   const issues = tab === 'issues'
   const boq = tab === 'boq'
+  const purchases = tab === 'purchases'
   const yes = (value: unknown) => [true, 1, '1'].includes(value as never)
   return {
     tab,
@@ -65,12 +76,14 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     issue: issues ? uuidParam(search.issue) : undefined,
     filter: diary ? oneOf(search.filter, DIARY_FILTERS) : undefined,
     status: issues ? oneOf(search.status, ISSUE_STATUSES) : undefined,
+    pos: purchases ? oneOf(search.pos, PO_CHIPS) : undefined,
     type: issues ? oneOf(search.type, ISSUE_TYPES) : undefined,
-    listPage: diary || issues || boq ? pageParam(search.listPage) : undefined,
+    listPage: diary || issues || boq || purchases ? pageParam(search.listPage) : undefined,
     phase: boq ? uuidParam(search.phase) : undefined,
     q: boq ? textParam(search.q, 80) : undefined,
     item: boq ? (search.item === 'new' ? 'new' : uuidParam(search.item)) : undefined,
     imports: boq && yes(search.imports) ? true : undefined,
     supersede: tab === 'budget' && yes(search.supersede) ? true : undefined,
+    request: purchases ? (search.request === 'new' ? 'new' : uuidParam(search.request)) : undefined,
   }
 }

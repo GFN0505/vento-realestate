@@ -44,6 +44,18 @@ export async function ruleOn(
   onDate: string,
   jurisdiction: string = NIGERIA,
 ): Promise<StatutoryRule> {
+  const row = await findRuleOn(db, code, onDate, jurisdiction)
+  if (!row) throw conflict(MISSING_REASON[code], MISSING[code](onDate))
+  return row
+}
+
+/** As `ruleOn`, but null when no rule covers the day: for previews that show the gap, not refuse. */
+export async function findRuleOn(
+  db: DbOrTx,
+  code: StatutoryCode,
+  onDate: string,
+  jurisdiction: string = NIGERIA,
+): Promise<StatutoryRule | null> {
   const [row] = await db
     .select({
       id: statutoryRules.id,
@@ -68,6 +80,5 @@ export async function ruleOn(
     // The overlap guard keeps it to one; the order only makes the answer certain regardless.
     .orderBy(desc(statutoryRules.effectiveFrom))
     .limit(1)
-  if (!row) throw conflict(MISSING_REASON[code], MISSING[code](onDate))
-  return row
+  return row ?? null
 }

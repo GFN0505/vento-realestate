@@ -16,8 +16,9 @@ import { useHomeFilter } from './use-home-filter'
 
 /**
  * The project manager's home work (boards HomePM, HomePMMobile): the queue (late and due
- * milestones, blocked parcels, and with the site diary a missing diary and open issues) beside
- * *Milestones next 30 days* and *Today on site*. Follows the company and project filters, like
+ * milestones, blocked parcels, with the site diary a missing diary and open issues, and with
+ * purchasing requests, deliveries, rejected POs and expiring registrations) beside *Milestones
+ * next 30 days* and *Today on site* (with purchasing, deliveries due). Follows the company and project filters, like
  * the tiles above it. Phones get a sticky **Add diary entry** for those who add entries.
  */
 export function PmSection() {
@@ -40,6 +41,7 @@ export function PmSection() {
   const canViewLand = canViewModule(access, 'land')
   const { rows, total } = pm ? pmQueue(pm, today, canViewLand) : { rows: [], total: 0 }
   const sticky = pm?.onSite != null && can(access.permissions, 'projects', 'create')
+  const deliveries = pm?.procurement?.deliveriesToday ?? []
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -55,7 +57,9 @@ export function PmSection() {
       <div className="flex min-w-0 flex-col gap-5">
         {pm ? <MilestonesPanel items={pm.upcoming} today={today} /> : <MilestonesSkeleton />}
         {pm
-          ? pm.todayOnSite && <TodayPanel items={pm.todayOnSite} />
+          ? (pm.todayOnSite || deliveries.length > 0) && (
+              <TodayPanel items={pm.todayOnSite} deliveries={deliveries} />
+            )
           : canViewDiary(access) && <TodaySkeleton />}
       </div>
       {sticky && (

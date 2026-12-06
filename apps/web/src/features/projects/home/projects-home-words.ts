@@ -12,6 +12,7 @@ import {
 } from '@vento/shared'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
 import { daysText, shortDate } from '../project-words'
+import { procurementQueueRow } from './procurement-home-words'
 
 /*
  * Projects' words on Home (spec "Role homes"): the PM's queue, *Needs attention* items and the
@@ -23,6 +24,9 @@ export type QueueLink =
   | { kind: 'parcel'; parcelId: string }
   | { kind: 'new_entry'; projectId: string }
   | { kind: 'issue'; projectId: string; issueId: string }
+  | { kind: 'po'; poId: string }
+  | { kind: 'raise_po'; projectId: string; requestId: string }
+  | { kind: 'vendor'; vendorId: string }
 
 export type ProjectQueueRow = HomeQueueItem & { link: QueueLink; sortOn: string | null }
 
@@ -141,22 +145,24 @@ export function siteQueueRow(item: SiteQueueItem, today: string): ProjectQueueRo
 type Pm = NonNullable<ProjectsHome['pm']>
 
 /**
- * The PM's queue: slice 1's items and the site diary's in one list, by due date, then impact
- * (plan §8, the shared `byDueThenImpact`), with how many are open in all.
+ * The PM's queue: slice 1's items, the site diary's and purchasing's in one list, by due date,
+ * then impact (plan §8, the shared `byDueThenImpact`), with how many are open in all.
  */
 export function pmQueue(
-  pm: Pick<Pm, 'queue' | 'siteQueue'>,
+  pm: Pick<Pm, 'queue' | 'siteQueue'> & { procurement?: Pm['procurement'] },
   today: string,
   canViewLand: boolean,
 ): { rows: ProjectQueueRow[]; total: number } {
   const site = pm.siteQueue
+  const buying = pm.procurement?.queue
   const rows = [
     ...pm.queue.items.map((item) => ({ item, row: projectQueueRow(item, today, canViewLand) })),
     ...(site?.items ?? []).map((item) => ({ item, row: siteQueueRow(item, today) })),
+    ...(buying?.items ?? []).map((item) => ({ item, row: procurementQueueRow(item, today) })),
   ]
     .sort((a, b) => byDueThenImpact(a.item, b.item))
     .map((r) => r.row)
-  return { rows, total: pm.queue.total + (site?.total ?? 0) }
+  return { rows, total: pm.queue.total + (site?.total ?? 0) + (buying?.total ?? 0) }
 }
 
 /** *On site today*: "Yesterday 79 · 2 delays this week". */
@@ -218,4 +224,6 @@ export const PROJECTS_HOME_COPY = {
   addEntry: 'Add diary entry',
   noIssues: 'No open issues',
   viewAll: 'View all',
+  nothingWaiting: 'Nothing waiting',
+  newPo: 'New purchase order',
 } as const

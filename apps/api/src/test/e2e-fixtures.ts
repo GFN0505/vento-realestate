@@ -46,6 +46,7 @@
  *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
+ *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today) and cancelled
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1620,6 +1621,160 @@ async function createVendorsFixture() {
 }
 
 /**
+ * Requests and POs (slice 4 PR 5): the vendors fixture, a viewer, the organization's own
+ * default rules on `projects.po.approve` (over ₦5m Finance; over ₦20m Finance, then Owner) and, through the real
+ * services on Victoria Gardens Phase 2's "Cement for foundations, Block A" item (BUA's ₦9,800 a bag against
+ * the BoQ's ₦8,600): one open request by Halima (1,200 bags, needed in 3 days, Block A) and
+ * Kunle's POs:
+ * - `draft`: 100 bags, not sent.
+ * - `waiting`: 2,000 bags, ₦21,070,000 with VAT, waiting for Aisha, then Olumide.
+ * - `rejected`: 600 bags, ₦6,321,000; Aisha rejected it with a comment.
+ * - `approved`: 300 bags, issued at once, deliver by `today`.
+ * - `cancelled`: 50 bags, cancelled while a draft.
+ * Partly received and received need goods received (PR 6), so they are left out.
+ */
+async function createProcurementFixture() {
+  const fixture = await createVendorsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { addDays, createPoInput, createRequestInput } = await import('@vento/shared')
+  const { decide } = await import('@/approvals/engine')
+  const { approvalPlugins } = await import('@/approvals/registry')
+  const { approvalRequests, boqItems, contacts, projectAreas, users } = await import('@/db/schema')
+  const { and, eq, like } = await import('drizzle-orm')
+  const f = await import('./factories')
+  const { createRequest } = await import('@/modules/projects/requests.service')
+  const { cancelPo, createPo, sendPo } = await import('@/modules/projects/po.service')
+
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  // Aisha is in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const viewer = await passwordUser(db, 'Tobi Adams', 'e2e.procurement.viewer')
+  await f.createMember(db, org as Parameters<typeof f.createMember>[1], {
+    role: 'viewer',
+    user: viewer,
+  })
+  const storage = createStorage(env)
+  const ctxOf = async (email: string) => {
+    const [u] = await db.select().from(users).where(eq(users.email, email))
+    if (!u) throw new Error(`${email} is missing`)
+    return f.contextFor(db, u, org, storage)
+  }
+  const kunle = await ctxOf(fixture.members.pm.email)
+  const halima = await ctxOf(fixture.members.engineer.email)
+  const aisha = await ctxOf(people.finance?.email ?? '')
+
+  const vgId = fixture.projects['Victoria Gardens Phase 2']
+  if (!vgId) throw new Error('Victoria Gardens Phase 2 is missing')
+  const [cement] = await db
+    .select({
+      id: boqItems.id,
+      phaseId: boqItems.phaseId,
+      quantity: boqItems.quantity,
+      description: boqItems.description,
+      unit: boqItems.unit,
+    })
+    .from(boqItems)
+    // The import adds the block to each description: "Cement for foundations, Block A (1)".
+    .where(and(eq(boqItems.projectId, vgId), like(boqItems.description, 'Cement for foundations%')))
+    .orderBy(boqItems.description)
+    .limit(1)
+  const [bua] = await db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(and(eq(contacts.organizationId, org.id), eq(contacts.name, 'BUA Distributors Ltd')))
+  if (!cement || !bua) throw new Error('The cement item or BUA is missing')
+  const [blockA] = await db
+    .select({ id: projectAreas.id })
+    .from(projectAreas)
+    .where(and(eq(projectAreas.projectId, vgId), eq(projectAreas.name, 'Block A')))
+
+  const request = await createRequest(
+    halima,
+    createRequestInput.parse({
+      projectId: vgId,
+      neededBy: addDays(fixture.today, 3),
+      areaId: blockA?.id ?? null,
+      note: 'For the Block A raft',
+      lines: [{ boqItemId: cement.id, quantity: '1200' }],
+    }),
+    fixture.today,
+  )
+  const draftPo = (quantity: string, deliverInDays = 5) =>
+    createPo(
+      kunle,
+      createPoInput.parse({
+        projectId: vgId,
+        vendorId: bua.id,
+        deliverBy: addDays(fixture.today, deliverInDays),
+        lines: [
+          {
+            boqItemId: cement.id,
+            phaseId: cement.phaseId,
+            kind: 'goods',
+            description: cement.description,
+            unit: cement.unit,
+            quantity,
+            rate: '9800',
+          },
+        ],
+      }),
+      fixture.today,
+    )
+  const send = (po: { id: string; version: number }) =>
+    sendPo(
+      kunle,
+      { id: po.id, expectedVersion: po.version, reason: 'Needed for the Block A raft' },
+      fixture.today,
+    )
+  const draft = await draftPo('100')
+  const waiting = await draftPo('2000')
+  const waitingSent = await send(waiting)
+  const toReject = await draftPo('600')
+  const rejectSent = await send(toReject)
+  const [pending] = await db
+    .select({ id: approvalRequests.id })
+    .from(approvalRequests)
+    .where(
+      and(eq(approvalRequests.organizationId, org.id), eq(approvalRequests.subjectId, toReject.id)),
+    )
+  if (!pending) throw new Error('The PO to reject has no approval request')
+  await decide(
+    aisha,
+    {
+      requestId: pending.id,
+      decision: 'reject',
+      comment: 'Ask Lekki Building Supplies for a price first',
+    },
+    approvalPlugins(),
+  )
+  const toApprove = await draftPo('300', 0)
+  const issued = await send(toApprove)
+  const toCancel = await draftPo('50')
+  await cancelPo(kunle, { id: toCancel.id, reason: 'Ordered by phone instead' })
+  return {
+    ...fixture,
+    members: { ...fixture.members, viewer: { email: viewer.email, name: viewer.name } },
+    boqItemId: cement.id,
+    cementBoqQuantity: cement.quantity,
+    request: { id: request.id, reference: request.reference, quantity: '1200' },
+    pos: {
+      draft: { id: draft.id, reference: draft.reference, total: draft.total },
+      waiting: { id: waiting.id, reference: waiting.reference, total: waitingSent.po.total },
+      rejected: { id: toReject.id, reference: toReject.reference, total: rejectSent.po.total },
+      approved: { id: toApprove.id, reference: toApprove.reference, total: issued.po.total },
+      cancelled: { id: toCancel.id, reference: toCancel.reference },
+    },
+  }
+}
+
+/**
  * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
  * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
  * organization (a projects or site-diary fixture's), through the real services as its owner.
@@ -1770,6 +1925,7 @@ async function main() {
     projects: createProjectsFixture,
     'site-diary': () => createSiteDiaryFixture(arg),
     vendors: createVendorsFixture,
+    procurement: createProcurementFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

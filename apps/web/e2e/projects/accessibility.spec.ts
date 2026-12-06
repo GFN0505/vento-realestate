@@ -2,6 +2,14 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { openImport, pickFile, QS_FILE, XLSX_TYPE } from '../support/boq-import'
 import {
+  openPo,
+  openPurchases,
+  type ProcurementFixture,
+  test as procurementTest,
+  VICTORIA,
+  visible,
+} from '../support/procurement'
+import {
   expect,
   openProgressSheet,
   PROJECT_NAMES,
@@ -536,5 +544,108 @@ vendorsTest.describe('vendors', () => {
         },
       )
     }
+  }
+})
+
+// Slice 4 PR 5: requests and purchase orders, in both themes. One organization per theme (the
+// slowest fixture), the screens walked in turn on one signed-in page.
+const PROCUREMENT_SCREENS: {
+  name: string
+  open: (page: Page, f: ProcurementFixture) => Promise<void>
+}[] = [
+  {
+    name: 'the Purchases tab',
+    open: async (page, f) => {
+      await openPurchases(page, f)
+      await expect(page.getByText(f.pos.waiting.reference).first()).toBeVisible()
+    },
+  },
+  {
+    name: 'the Request materials sheet with problems showing',
+    open: async (page, f) => {
+      await openPurchases(page, f, '&request=new')
+      const sheet = page.getByRole('dialog', { name: 'Request materials' })
+      await sheet.getByRole('button', { name: 'Send request' }).click()
+      await expect(sheet.getByText('Add at least one item')).toBeVisible()
+    },
+  },
+  {
+    name: "a request's sheet",
+    open: async (page, f) => {
+      await openPurchases(page, f, `&request=${f.request.id}`)
+      await expect(page.getByRole('link', { name: 'Raise PO' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the New purchase order form with problems showing',
+    open: async (page, f) => {
+      await page.goto(`/purchase-orders/new?project=${f.projects[VICTORIA]}`)
+      await visible(page, 'Send for approval').or(visible(page, 'Issue PO')).click()
+      await expect(page.getByRole('alert').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'a draft PO',
+    open: (page, f) => openPo(page, f.pos.draft),
+  },
+  {
+    name: 'a PO waiting for approval',
+    open: async (page, f) => {
+      await openPo(page, f.pos.waiting)
+      await expect(page.getByText('Waiting for approval by').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'a rejected PO',
+    open: async (page, f) => {
+      await openPo(page, f.pos.rejected)
+      // The rose note on the draft (the history repeats who rejected it).
+      await expect(page.getByText(/^Rejected by .* on /)).toBeVisible()
+    },
+  },
+  {
+    name: 'an approved PO',
+    open: async (page, f) => {
+      await openPo(page, f.pos.approved)
+      await expect(page.getByText('Approved · awaiting delivery')).toBeVisible()
+    },
+  },
+  {
+    name: 'the Close PO dialog',
+    open: async (page, f) => {
+      // The open dialog hides the page's heading from assistive tech, so wait for the dialog.
+      await page.goto(`/purchase-orders/${f.pos.approved.id}?dialog=close`)
+      await expect(
+        page.getByRole('alertdialog', { name: `Close ${f.pos.approved.reference}?` }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'a cancelled PO',
+    open: (page, f) => openPo(page, f.pos.cancelled),
+  },
+]
+
+procurementTest.describe('requests and purchase orders', () => {
+  procurementTest.describe.configure({ timeout: 300_000 })
+  for (const theme of ['light', 'dark'] as const) {
+    procurementTest(
+      `every purchasing screen has no serious accessibility violations in ${theme} mode`,
+      async ({ fixture, signIn }) => {
+        const page = await signIn('pm')
+        if (theme === 'dark') {
+          await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+        }
+        for (const screen of PROCUREMENT_SCREENS) {
+          await procurementTest.step(screen.name, async () => {
+            await screen.open(page, fixture)
+            await expect(page.locator('html')).toHaveClass(
+              theme === 'dark' ? /dark/ : /^(?!.*dark)/,
+            )
+            await expectNoSeriousViolations(page)
+          })
+        }
+      },
+    )
   }
 })
