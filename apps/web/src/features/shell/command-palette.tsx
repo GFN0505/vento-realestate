@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandInput, CommandList } from '@/components/u
 import { Kbd } from '@/components/ui/kbd'
 import { commandScore } from './command-filter'
 import { CommandResults } from './command-results'
+import { navHref } from './nav-paths'
 import { shellUi, useOverlay } from './shell-ui'
 
 /**
@@ -81,7 +82,7 @@ export function CommandPalette() {
                 close={() => onOpenChange(false)}
                 navigate={(to) => {
                   onOpenChange(false)
-                  void navigate({ to })
+                  void navigate({ to: navHref(to) })
                 }}
               />
             </ResultsList>

@@ -19,6 +19,13 @@ import {
   rpc,
   SAFETY_ISSUE,
 } from '../support/site-diary-feed'
+import {
+  addVendorButton,
+  openVendor,
+  openVendors,
+  VENDORS,
+  test as vendorsTest,
+} from '../support/vendors'
 
 // Serious and critical axe violations fail the build on Projects, in both themes. The phone
 // project is 375 px wide and the desktop project 1280 px, so each runs both widths.
@@ -472,3 +479,62 @@ for (const width of ['project width', '375 px'] as const) {
     }
   })
 }
+
+// Slice 4 PR 3: vendors and contractors, with the golden thread's vendors, in both themes.
+const VENDOR_SCREENS: { name: string; open: (page: Page) => Promise<void> }[] = [
+  {
+    name: 'the Vendors list',
+    open: async (page) => {
+      await openVendors(page)
+      await expect(page.getByText(/^6 vendors/)).toBeVisible()
+    },
+  },
+  {
+    name: "an expired contractor's page with its banner",
+    open: async (page) => {
+      await openVendor(page, VENDORS.ikeja)
+      await expect(page.getByRole('region', { name: 'Registration expiry' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the Add vendor sheet with problems showing',
+    open: async (page) => {
+      await openVendors(page)
+      await addVendorButton(page).click()
+      const sheet = page.getByRole('dialog', { name: 'Add vendor' })
+      await sheet.getByRole('button', { name: 'Save vendor' }).click()
+      await expect(sheet.getByText('Choose at least one trade')).toBeVisible()
+    },
+  },
+  {
+    name: 'the Add registration sheet with problems showing',
+    open: async (page) => {
+      await openVendor(page, VENDORS.bua)
+      await page.getByRole('button', { name: 'Add registration' }).click()
+      const sheet = page.getByRole('dialog', { name: 'Add registration' })
+      await sheet.getByRole('button', { name: 'Save registration' }).click()
+      await expect(sheet.getByText('Choose a body')).toBeVisible()
+    },
+  },
+]
+
+// Each test builds an organization with the vendors (the slowest fixture): the vendors spec's time.
+vendorsTest.describe('vendors', () => {
+  vendorsTest.describe.configure({ timeout: 120_000 })
+  for (const theme of ['light', 'dark'] as const) {
+    for (const screen of VENDOR_SCREENS) {
+      vendorsTest(
+        `${screen.name} has no serious accessibility violations in ${theme} mode`,
+        async ({ signIn }) => {
+          const page = await signIn('pm')
+          if (theme === 'dark') {
+            await page.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+          }
+          await screen.open(page)
+          await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/)
+          await expectNoSeriousViolations(page)
+        },
+      )
+    }
+  }
+})

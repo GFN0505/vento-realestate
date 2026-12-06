@@ -5,13 +5,14 @@ import {
   HOME_KPIS,
   homeHasProjectParts,
   homeKpis,
-  kpiNote,
   needsLandHome,
   needsProjectsHome,
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  waitingModules,
 } from './home-kpis'
+import { kpiNote } from './kpi-note'
 
 const perms = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => defaultPermissions(defaultRole(key))
 // An internal organization with every module: the 3a behaviour.
@@ -53,10 +54,12 @@ describe('home numbers', () => {
   })
 
   it('names the modules the numbers wait for', () => {
-    const label = (m: string) => (m === 'finance' ? 'Finance' : 'Sales')
-    expect(kpiNote(HOME_KPIS.owner, label)).toBe('Numbers appear as Finance and Sales go live.')
-    expect(kpiNote(HOME_KPIS.sales, label)).toBe('Numbers appear as Sales goes live.')
-    expect(kpiNote([], label)).toBeNull()
+    expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance', 'sales'])
+    expect(waitingModules(HOME_KPIS.sales)).toEqual(['sales'])
+    expect(waitingModules([])).toEqual([])
+    expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
+    expect(kpiNote(['Sales'])).toBe('Numbers appear as Sales goes live.')
+    expect(kpiNote([])).toBeNull()
   })
 
   it('fills the live numbers from Land & title and Projects', () => {
@@ -98,10 +101,9 @@ describe('home numbers', () => {
   })
 
   it('stops naming a module once one of its tiles is live', () => {
-    const label = (m: string) => (m === 'land' ? 'Land & title' : 'Documents')
-    expect(kpiNote(HOME_KPIS.land_legal, label)).toBe('Numbers appear as Documents goes live.')
+    expect(waitingModules(HOME_KPIS.land_legal)).toEqual(['documents'])
     const landOnly = HOME_KPIS.land_legal.filter((k) => k.module === 'land')
-    expect(kpiNote(landOnly, label)).toBeNull()
+    expect(waitingModules(landOnly)).toEqual([])
   })
 })
 

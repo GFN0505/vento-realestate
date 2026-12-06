@@ -96,6 +96,12 @@ const FORBIDDEN = [
   'read-excel-file',
   'fflate',
   'saxen',
+  // Vendors and procurement (slice 4 plan §8): the pages, sheets, pickers and ⌘K groups all load
+  // lazily; the PDF renderer is the API's alone (decision 0037) and must never reach the web.
+  'features/vendors/',
+  'features/procurement/',
+  'features/goods/',
+  '@react-pdf',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -108,6 +114,7 @@ const ALLOWED = [
   'features/site-diary/feed/diary-search.ts',
   'features/material-rates/rates-search.ts',
   'features/projects/costs/import/import-search.ts',
+  'features/vendors/vendors-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -133,5 +140,44 @@ if (leaks.length > 0) {
   process.stderr.write(
     `\nbundle-check: later-screen code reached Home's first load:\n  ${leaks.join('\n  ')}\n`,
   )
+  process.exit(1)
+}
+
+// Lazy chunks with budgets of their own (gzipped JS): the chunks' own code, as Vite reports a
+// route's size. Libraries they share with other screens (zod, Radix) are not counted.
+// Slice 4 plan §8: `/vendors` ≤ 35 KB and `/vendors/$id` ≤ 30 KB (one route and one pages chunk
+// serve both, so the tighter applies), the vendor and registration sheets ≤ 15 KB each.
+const CHUNK_BUDGETS = [
+  {
+    name: 'Vendors list and vendor page',
+    roots: [
+      'src/routes/_app/_shell/vendors.{-$vendorId}.tsx?tsr-split=component---loader',
+      'src/features/vendors/vendors-pages-impl.tsx',
+    ],
+    kb: 30,
+  },
+  { name: 'Vendor sheet', roots: ['src/features/vendors/vendor-sheet.tsx'], kb: 15 },
+  { name: 'Registration sheet', roots: ['src/features/vendors/registration-sheet.tsx'], kb: 15 },
+]
+const over = []
+out('\nLazy chunks, gzipped:')
+for (const budget of CHUNK_BUDGETS) {
+  const missing = budget.roots.find((root) => !manifest[root])
+  if (missing) {
+    process.stderr.write(
+      `bundle-check: "${missing}" is not in the manifest. Update CHUNK_BUDGETS.\n`,
+    )
+    process.exit(2)
+  }
+  const own = new Set(budget.roots.map((root) => manifest[root].file))
+  const bytes = [...own].reduce(
+    (sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length,
+    0,
+  )
+  out(`  ${kb(bytes).padStart(7)} KB  ${budget.name} (budget ${budget.kb} KB)`)
+  if (bytes > budget.kb * 1000) over.push(`${budget.name}: ${kb(bytes)} KB, budget ${budget.kb} KB`)
+}
+if (over.length > 0) {
+  process.stderr.write(`\nbundle-check: lazy chunks over budget:\n  ${over.join('\n  ')}\n`)
   process.exit(1)
 }
