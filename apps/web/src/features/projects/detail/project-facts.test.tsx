@@ -41,6 +41,8 @@ describe('Project facts', () => {
       baselinedAt: '2026-10-01T09:00:00.000Z',
       weightedBy: 'budget' as const,
       unweightedPhases: [],
+      committed: '0.00',
+      actual: '0.00',
     }
     render(<ProjectFacts project={projectFixture({ costs })} />)
 
@@ -58,6 +60,8 @@ describe('Project facts', () => {
       baselinedAt: null,
       weightedBy: 'default' as const,
       unweightedPhases: [],
+      committed: '0.00',
+      actual: '0.00',
     }
     const { unmount } = render(<ProjectFacts project={projectFixture({ costs })} />)
     expect(screen.getByText('Budget').closest('div')).toHaveTextContent('—No BoQ yet')

@@ -32,6 +32,7 @@ import { checkJobRows } from './boq-import-check'
 import { assertAllArrived, jobRow, lockProjectAndJob, plural } from './boq-import-read'
 import { boqSummary, itemCount } from './boq-read'
 import { refreshBudgets, refreshProgress } from './budget-writes'
+import { assertImportNotCosted, importCostedRace } from './costed'
 import { insertMaterials } from './materials.service'
 import { assertWritable, type ProjectRecord, projectTarget } from './project-access'
 
@@ -375,6 +376,8 @@ export async function prepareUndo(
     throw conflict('undo_expired', `Undo was available until ${formatDate(job.undoUntil)}.`)
   }
   assertWritable(p)
+  // One check over every item, before asking anyone (slice 4; the restrict keys back it up).
+  await assertImportNotCosted(tx, ctx.organizationId, job.id)
   const items = await tx
     .select({
       id: boqItems.id,
@@ -403,6 +406,7 @@ export async function writeUndo(
   await tx
     .delete(boqItems)
     .where(and(eq(boqItems.organizationId, ctx.organizationId), eq(boqItems.importJobId, job.id)))
+    .catch(importCostedRace)
   await refreshBudgets(tx, ctx, p.id, [...new Set(items.map((i) => i.phaseId))])
   await refreshProgress(tx, ctx, p.id)
   await tx

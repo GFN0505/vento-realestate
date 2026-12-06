@@ -63,7 +63,8 @@ describe('projects home: budgets', () => {
           },
         ],
         total: 2,
-        costsFrom: 'none',
+        // Purchasing is available to this (internal) organization, so the seam reads POs.
+        costsFrom: 'purchasing',
       })
     }))
 

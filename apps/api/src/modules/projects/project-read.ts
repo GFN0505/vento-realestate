@@ -36,6 +36,7 @@ import {
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { actorFor, actorStandingOf } from '@/modules/audit/audit-read.service'
+import { NO_COST, type PhaseCost, phaseCosts } from './phase-costs'
 import {
   loadProject,
   type ProjectRecord,
@@ -328,12 +329,15 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
   const today = lagosTodayIso()
   const p = await loadProject(db, ctx, id)
   const org = ctx.organizationId
-  const [phases, milestones, areas, manager, parcels] = await runQueries(db, [
+  const [phases, milestones, areas, manager, parcels, costs] = await runQueries(db, [
     async (): Promise<PhaseFact[]> => (await phasesOf(db, org, [id])).get(id) ?? [],
     () => milestonesOf(db, org, id),
     () => areasOf(db, org, id),
     () => managerOf(db, org, p.managerMemberId),
     () => parcelPart(db, ctx, p),
+    // Slice 4's facts: committed and actual through the costs seam (₦0 without purchasing).
+    () =>
+      costsOn(ctx) ? phaseCosts(db, ctx, [id]) : Promise.resolve(new Map<string, PhaseCost>()),
   ])
   const evidence = await evidenceOf(
     db,
@@ -431,7 +435,7 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
     nextStatuses: readOnly || !canEdit ? [] : nextStatuses(p.status, phases),
     readOnly,
     budget: withCosts ? sumMoney(phases.map((ph) => ph.budget)) : null,
-    costs: withCosts ? costsPart(p, phases) : null,
+    costs: withCosts ? costsPart(p, phases, costs) : null,
   }
 }
 
@@ -439,9 +443,13 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
 function costsPart(
   p: Pick<ProjectRecord, 'budgetBaselinedAt'>,
   phases: readonly PhaseFact[],
+  costs: ReadonlyMap<string, PhaseCost>,
 ): NonNullable<ProjectDetail['costs']> {
   const baselined = p.budgetBaselinedAt !== null
+  const sum = (k: keyof PhaseCost) => sumMoney(phases.map((ph) => (costs.get(ph.id) ?? NO_COST)[k]))
   return {
+    committed: sum('committed'),
+    actual: sum('actual'),
     budget: sumMoney(phases.map((ph) => ph.budget)),
     originalTotal: baselined ? sumMoney(phases.map((ph) => ph.originalBudget ?? '0.00')) : null,
     baselinedAt: p.budgetBaselinedAt?.toISOString() ?? null,

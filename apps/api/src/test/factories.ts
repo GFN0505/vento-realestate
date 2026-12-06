@@ -33,13 +33,17 @@ import {
   normalisePermissions,
   PERMISSION_MODULES,
   PROJECT_PHASES,
+  poReference,
+  poTotals,
   projectPercent,
+  requestReference,
   suggestPhaseDates,
 } from '@vento/shared'
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
+import { RAN_AT_ONCE } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import { sampleJpeg } from '@/db/sample-files'
 import {
@@ -64,6 +68,8 @@ import {
   invitationProjectLimits,
   invitations,
   materialRates,
+  materialRequestLines,
+  materialRequests,
   materials,
   memberEntityLimits,
   memberProjectLimits,
@@ -81,6 +87,8 @@ import {
   projectParcels,
   projectPhases,
   projects,
+  purchaseOrderLines,
+  purchaseOrders,
   rolePermissions,
   roles,
   sessions,
@@ -97,10 +105,12 @@ import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
 import { baselineBudget, refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
+import { applyPoApproval } from '@/modules/projects/po-approve'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
 import { availabilityForOrganization } from '@/platform/snapshot'
+import { ruleOn } from '@/platform/statutory'
 import { incomingKey, keptKey, type Storage } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { SEEDED_COORDINATE_SYSTEMS, type SeededSystemCode, systemRow } from './coordinate-systems'
@@ -1646,4 +1656,154 @@ export async function createRegistration(
     .returning()
   if (!row) throw new Error('registration insert failed')
   return row
+}
+
+/** A material request straight to the tables (MR-000n), open, needed in 3 days unless given. */
+export async function createMaterialRequest(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: {
+    lines?: { boqItemId?: string | null; description?: string; unit?: string; quantity?: string }[]
+    neededBy?: string
+    requestedBy?: Pick<TestUser, 'id'>
+  } = {},
+) {
+  const [row] = await db
+    .insert(materialRequests)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      reference: requestReference(await nextNumber(db, org.id, 'material_request')),
+      neededBy: options.neededBy ?? addDays(lagosTodayIso(), 3),
+      requestedByUserId: (options.requestedBy ?? org.owner).id,
+    })
+    .returning()
+  if (!row) throw new Error('request insert failed')
+  const lines = await db
+    .insert(materialRequestLines)
+    .values(
+      (options.lines ?? [{}]).map((l, i) => ({
+        organizationId: org.id,
+        projectId: project.id,
+        requestId: row.id,
+        position: i + 1,
+        boqItemId: l.boqItemId ?? null,
+        description: l.description ?? 'Cement 42.5R',
+        unit: l.unit ?? 'bag',
+        quantity: l.quantity ?? '2000',
+      })),
+    )
+    .returning()
+  return { ...row, lines }
+}
+
+type PoLineSeed = {
+  phase?: ProjectPhase
+  /** A phase by id (an imported item's), over `phase`. */
+  phaseId?: string
+  kind?: 'goods' | 'work'
+  description?: string
+  unit?: string
+  quantity?: string
+  rate?: string
+  materialId?: string | null
+  boqItemId?: string | null
+  boqRate?: string | null
+}
+
+/**
+ * A purchase order (PO-000n) straight to the tables: a draft of 2,000 bags at ₦9,800 in
+ * substructure unless given, priced with VAT from the rule on its date when the vendor is VAT
+ * registered. `approved` (and `closed`, `cancelled` after it) runs the real approval with no rule,
+ * as the owner, so the organization must have no PO rule that covers it.
+ */
+export async function createPurchaseOrder(
+  db: DbOrTx,
+  org: TestOrg,
+  project: { id: string; entityId: string; phaseOf: (phase: ProjectPhase) => { id: string } },
+  vendor: { id: string; vatRegistered: boolean },
+  options: {
+    lines?: PoLineSeed[]
+    status?: 'draft' | 'approved' | 'closed' | 'cancelled'
+    poDate?: string
+    deliverBy?: string
+    createdBy?: TestUser
+  } = {},
+) {
+  const poDate = options.poDate ?? lagosTodayIso()
+  const seeds = (options.lines ?? [{}]).map((l) => ({
+    phaseId: l.phaseId ?? project.phaseOf(l.phase ?? 'substructure').id,
+    kind: l.kind ?? 'goods',
+    description: l.description ?? 'Cement 42.5R',
+    unit: l.unit ?? 'bag',
+    quantity: l.quantity ?? '2000',
+    rate: l.rate ?? '9800',
+    materialId: l.materialId ?? null,
+    boqItemId: l.boqItemId ?? null,
+    boqRate: l.boqRate ?? null,
+  }))
+  const rule = vendor.vatRegistered ? await ruleOn(db, 'vat.standard_rate', poDate) : null
+  const money = poTotals(seeds, rule?.value ?? null)
+  const createdBy = options.createdBy ?? org.owner
+  const [po] = await db
+    .insert(purchaseOrders)
+    .values({
+      organizationId: org.id,
+      entityId: project.entityId,
+      projectId: project.id,
+      reference: poReference(await nextNumber(db, org.id, 'purchase_order')),
+      vendorId: vendor.id,
+      poDate,
+      deliverBy: options.deliverBy ?? addDays(poDate, 3),
+      ...money,
+      vatRuleId: rule?.id ?? null,
+      vatRate: rule?.value ?? null,
+      createdByUserId: createdBy.id,
+    })
+    .returning()
+  if (!po) throw new Error('PO insert failed')
+  const lines = await db
+    .insert(purchaseOrderLines)
+    .values(
+      seeds.map((l, i) => ({
+        organizationId: org.id,
+        projectId: project.id,
+        purchaseOrderId: po.id,
+        position: i + 1,
+        ...l,
+        amount: lineAmount(l.quantity, l.rate),
+      })),
+    )
+    .returning()
+  const status = options.status ?? 'draft'
+  if (status === 'draft') return { ...po, lines }
+  if (status !== 'cancelled') {
+    const ctx = await contextFor(db, createdBy, org)
+    await applyPoApproval(
+      db,
+      ctx,
+      { poId: po.id, projectId: project.id, version: po.version, total: po.total },
+      RAN_AT_ONCE,
+    )
+  }
+  if (status === 'closed' || status === 'cancelled') {
+    const at = new Date()
+    await db
+      .update(purchaseOrders)
+      .set(
+        status === 'closed'
+          ? { status, closedAt: at, closedByUserId: createdBy.id, closedReason: 'Closed in a test' }
+          : {
+              status,
+              cancelledAt: at,
+              cancelledByUserId: createdBy.id,
+              cancelledReason: 'Cancelled in a test',
+            },
+      )
+      .where(eq(purchaseOrders.id, po.id))
+  }
+  const [after] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, po.id))
+  if (!after) throw new Error('PO missing after approval')
+  return { ...after, lines }
 }

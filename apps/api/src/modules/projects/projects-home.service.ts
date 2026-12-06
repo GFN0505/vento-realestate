@@ -3,7 +3,6 @@ import {
   BUDGET_PANEL_LIMIT,
   byDueThenImpact,
   completionFromSums,
-  Decimal,
   DUE_SOON_DAYS,
   daysBetween,
   lagosTodayIso,
@@ -14,7 +13,6 @@ import {
   type ProjectQueueItem,
   type ProjectsHome,
   type projectsHomeInput,
-  toMoneyString,
 } from '@vento/shared'
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -24,8 +22,7 @@ import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
 import { parcels, projectMilestones, projectParcels, projects } from '@/db/schema'
 import { blockedParcels, blockedSince } from '@/modules/land/sales-block'
-import { phaseIdsOf } from './budget-writes'
-import { COSTS_SOURCE, NO_COST, phaseCosts } from './phase-costs'
+import { costsSource, projectSpentSql } from './phase-costs'
 import { projectScope } from './project-access'
 import { seesParcel } from './project-parcels-read'
 import {
@@ -34,6 +31,7 @@ import {
   plannedPercentSql,
   projectBudgetSql,
 } from './project-progress-sql'
+import { procurementPart } from './projects-home-procurement'
 import { sitePart } from './projects-home-site'
 
 // The Projects parts of Home (plan §7): the PM's Project progress tile, queue and Milestones
@@ -217,70 +215,76 @@ async function pmPart(
   today: string,
 ): Promise<NonNullable<ProjectsHome['pm']>> {
   const openInView = and(where, open)
-  const [[counts], [focus], lateList, dueList, blocked, upcoming, site] = await runQueries(db, [
-    () =>
-      db
-        .select({
-          count: sql<number>`count(*)::int`,
-          behind: sql<number>`(count(*) filter (where ${behindSql(today)}))::int`,
-        })
-        .from(projects)
-        .where(openInView),
-    () =>
-      db
-        .select({
-          id: projects.id,
-          name: projects.name,
-          progressPercent: projects.progressPercent,
-          plannedPercent: plannedPercentSql(today),
-          behind: behindSql(today),
-          daysBehind: daysBehindSql(today),
-        })
-        .from(projects)
-        .where(openInView)
-        // The furthest behind: behind first, most days late, then most points behind plan.
-        .orderBy(
-          desc(behindSql(today)),
-          sql`${daysBehindSql(today)} desc nulls last`,
-          desc(sql`${plannedPercentSql(today)} - ${projects.progressPercent}`),
-          asc(projects.id),
-        )
-        .limit(1),
-    () => lateMilestones(db, where, today, 0),
-    () => dueMilestones(db, where, today),
-    () => blockedItems(db, ctx, where),
-    () =>
-      db
-        .select({
-          milestoneId: projectMilestones.id,
-          name: projectMilestones.name,
-          projectId: projects.id,
-          projectName: projects.name,
-          plannedOn: projectMilestones.plannedOn,
-          forecastOn: projectMilestones.forecastOn,
-          isLate: sql<boolean>`${late(today)}`,
-        })
-        .from(projectMilestones)
-        .innerJoin(projects, milestoneJoin)
-        .where(
-          and(
-            openInView,
-            isNull(projectMilestones.doneOn),
-            sql`${projectMilestones.forecastOn} <= ${addDays(today, UPCOMING_DAYS)}::date`,
-          ),
-        )
-        .orderBy(
-          desc(sql`${late(today)}`),
-          asc(projectMilestones.forecastOn),
-          asc(projectMilestones.id),
-        )
-        .limit(UPCOMING_LIMIT),
-    // The site numbers in the same batch: side by side on the pool, not after it.
-    () =>
-      ctx.features.has('projects.site_diary')
-        ? sitePart(db, ctx, where, today)
-        : Promise.resolve(NO_SITE),
-  ])
+  const [[counts], [focus], lateList, dueList, blocked, upcoming, site, procurement] =
+    await runQueries(db, [
+      () =>
+        db
+          .select({
+            count: sql<number>`count(*)::int`,
+            behind: sql<number>`(count(*) filter (where ${behindSql(today)}))::int`,
+          })
+          .from(projects)
+          .where(openInView),
+      () =>
+        db
+          .select({
+            id: projects.id,
+            name: projects.name,
+            progressPercent: projects.progressPercent,
+            plannedPercent: plannedPercentSql(today),
+            behind: behindSql(today),
+            daysBehind: daysBehindSql(today),
+          })
+          .from(projects)
+          .where(openInView)
+          // The furthest behind: behind first, most days late, then most points behind plan.
+          .orderBy(
+            desc(behindSql(today)),
+            sql`${daysBehindSql(today)} desc nulls last`,
+            desc(sql`${plannedPercentSql(today)} - ${projects.progressPercent}`),
+            asc(projects.id),
+          )
+          .limit(1),
+      () => lateMilestones(db, where, today, 0),
+      () => dueMilestones(db, where, today),
+      () => blockedItems(db, ctx, where),
+      () =>
+        db
+          .select({
+            milestoneId: projectMilestones.id,
+            name: projectMilestones.name,
+            projectId: projects.id,
+            projectName: projects.name,
+            plannedOn: projectMilestones.plannedOn,
+            forecastOn: projectMilestones.forecastOn,
+            isLate: sql<boolean>`${late(today)}`,
+          })
+          .from(projectMilestones)
+          .innerJoin(projects, milestoneJoin)
+          .where(
+            and(
+              openInView,
+              isNull(projectMilestones.doneOn),
+              sql`${projectMilestones.forecastOn} <= ${addDays(today, UPCOMING_DAYS)}::date`,
+            ),
+          )
+          .orderBy(
+            desc(sql`${late(today)}`),
+            asc(projectMilestones.forecastOn),
+            asc(projectMilestones.id),
+          )
+          .limit(UPCOMING_LIMIT),
+      // The site numbers in the same batch: side by side on the pool, not after it.
+      () =>
+        ctx.features.has('projects.site_diary')
+          ? sitePart(db, ctx, where, today)
+          : Promise.resolve(NO_SITE),
+      // Slice 4: purchasing, only where the organization has it (plan §6 *Flag behaviour*).
+      () =>
+        ctx.features.has('projects.procurement')
+          ? procurementPart(db, ctx, where, today)
+          : Promise.resolve(null),
+    ])
   const items: ProjectQueueItem[] = [
     ...lateList.rows.map(
       (r): ProjectQueueItem => ({
@@ -310,6 +314,7 @@ async function pmPart(
   ].sort(byDueThenImpact)
   return {
     ...site,
+    procurement,
     progress: {
       count: counts?.count ?? 0,
       behind: counts?.behind ?? 0,
@@ -368,10 +373,9 @@ async function completionPart(db: DbOrTx, counted: SQL, today: string) {
 }
 
 /**
- * Slice 3's *Budget variance* panel: counted projects with a BoQ, with what's spent against each
- * through the costs seam. The largest overrun first, then the largest budget, at most 6. While
- * nothing is spent (slice 3) that is simply the largest budgets, read in SQL; slice 4 moves the
- * overrun into the ordering query when phaseCosts becomes SQL.
+ * The *Budget variance* panel: counted projects with a BoQ, with what's spent against each
+ * through the costs seam. The largest overrun first, then the largest budget, at most 6, all
+ * ordered in SQL (plan §5 hook 2), so a small project that overran is never left unread.
  */
 async function budgetPart(
   db: DbOrTx,
@@ -379,6 +383,8 @@ async function budgetPart(
   counted: SQL,
 ): Promise<NonNullable<NonNullable<ProjectsHome['executive']>['budget']>> {
   const withBoq = and(counted, sql`${projectBudgetSql} > 0`)
+  const spent = projectSpentSql(ctx)
+  const overBySql = sql`greatest(${spent} - ${projectBudgetSql}, 0)`
   const [rows, [count]] = await runQueries(db, [
     () =>
       db
@@ -387,6 +393,7 @@ async function budgetPart(
           name: projects.name,
           budget: projectBudgetSql,
           baselinedAt: projects.budgetBaselinedAt,
+          spent: sql<string>`${spent}::numeric(14, 2)::text`,
           originalTotal: sql<string>`(select coalesce(sum(po.original_budget), 0)::numeric(14, 2)
             from project_phases po
             where po.organization_id = ${qualified(projects.organizationId)}
@@ -394,38 +401,20 @@ async function budgetPart(
         })
         .from(projects)
         .where(withBoq)
-        .orderBy(desc(projectBudgetSql), asc(projects.id))
+        .orderBy(desc(overBySql), desc(projectBudgetSql), asc(projects.id))
         .limit(BUDGET_PANEL_LIMIT),
     () => db.select({ n: sql<number>`count(*)::int` }).from(projects).where(withBoq),
   ])
-  const ids = rows.map((r) => r.projectId)
-  const [phases, costs] = await runQueries(db, [
-    () => phaseIdsOf(db, ctx, ids),
-    () => phaseCosts(db, ctx.organizationId, ids),
-  ])
-  const spentOf = new Map<string, Decimal>()
-  for (const ph of phases) {
-    const c = costs.get(ph.id) ?? NO_COST
-    const was = spentOf.get(ph.projectId) ?? new Decimal(0)
-    spentOf.set(ph.projectId, was.plus(c.committed).plus(c.actual))
-  }
-  const items = rows.map((r) => {
-    const spent = toMoneyString(spentOf.get(r.projectId) ?? 0)
-    return {
-      projectId: r.projectId,
-      name: r.name,
-      budget: r.budget,
-      originalTotal: r.baselinedAt ? r.originalTotal : null,
-      spent,
-      overBy: overBy(spent, r.budget)?.amount ?? null,
-    }
-  })
-  items.sort(
-    (a, b) =>
-      new Decimal(b.overBy ?? 0).comparedTo(a.overBy ?? 0) ||
-      new Decimal(b.budget).comparedTo(a.budget),
-  )
-  return { items, total: count?.n ?? 0, costsFrom: COSTS_SOURCE }
+  const items = rows.map((r) => ({
+    projectId: r.projectId,
+    name: r.name,
+    budget: r.budget,
+    originalTotal: r.baselinedAt ? r.originalTotal : null,
+    spent: r.spent,
+    // The shared Decimal rule, so the panel's words match the Budget tab's.
+    overBy: overBy(r.spent, r.budget)?.amount ?? null,
+  }))
+  return { items, total: count?.n ?? 0, costsFrom: costsSource(ctx) }
 }
 
 async function executivePart(

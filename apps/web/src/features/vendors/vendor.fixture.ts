@@ -17,6 +17,7 @@ export function vendorFixture(patch: Partial<VendorDetail> = {}): VendorDetail {
       acceptedPercent: null,
     },
     openPos: { count: 0, total: '0.00' },
+    recentPos: [],
     archivedAt: null,
     phone: '0803 000 4101',
     email: 'sales@bua.ng',

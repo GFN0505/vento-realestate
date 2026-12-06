@@ -374,6 +374,18 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     "Changed a vendor's registration",
     projectsWhat.registrationChanged,
   ),
+  'projects.request.created': s('projects', 'Sent a material request', projectsWhat.requestCreated),
+  'projects.request.cancelled': s(
+    'projects',
+    'Cancelled a material request',
+    projectsWhat.requestCancelled,
+  ),
+  'projects.po.created': s('projects', 'Drafted a purchase order', projectsWhat.poCreated),
+  'projects.po.updated': s('projects', 'Changed a draft purchase order', projectsWhat.poUpdated),
+  'projects.po.sent': s('projects', 'Sent a purchase order', projectsWhat.poSent),
+  'projects.po.approved': s('projects', 'Approved a purchase order', projectsWhat.poApproved),
+  'projects.po.closed': s('projects', 'Closed a purchase order', projectsWhat.poClosed),
+  'projects.po.cancelled': s('projects', 'Cancelled a purchase order', projectsWhat.poCancelled),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -513,6 +525,15 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   phone: 'Phone',
   address: 'Address',
   paymentTerms: 'Payment terms',
+  // Purchase orders (slice 4 PR 4), stored as words: the vendor's and area's names, each line as
+  // "2,000 bag · Cement 42.5R × ₦9,800", money as stored decimals.
+  vendor: 'Vendor',
+  deliverBy: 'Deliver by',
+  siteContactName: 'Site contact',
+  siteContactPhone: 'Site contact phone',
+  lines: 'Lines',
+  subtotal: 'Subtotal',
+  total: 'Total',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'

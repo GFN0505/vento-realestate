@@ -14,6 +14,7 @@ import { projectPhases } from '@/db/schema'
 import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { budgetState } from './budget-writes'
+import { phasesWithPos } from './costed'
 import { assertFresh, assertWritable, loadProject, projectTarget } from './project-access'
 import { projectDetail } from './project-read'
 import { refreshPlan } from './project-writes'
@@ -58,6 +59,11 @@ export async function setPhases(ctx: ServiceContext, input: Input): Promise<Proj
       )
     const wanted = new Map(input.phases.map((ph) => [ph.phase, ph]))
     const removed = inPhaseOrder(current).filter((c) => !wanted.has(c.phase))
+    const withPos = await phasesWithPos(
+      tx,
+      ctx.organizationId,
+      removed.map((r) => r.id),
+    )
     for (const r of removed) {
       const label = PHASE_LABELS[r.phase]
       if (r.percentComplete > 0) {
@@ -68,6 +74,9 @@ export async function setPhases(ctx: ServiceContext, input: Input): Promise<Proj
       }
       if (r.milestones > 0) {
         throw conflict('phase_in_use', `${label} has milestones. Move them first.`)
+      }
+      if (withPos.has(r.id)) {
+        throw conflict('phase_in_use', `${label} has purchase orders.`)
       }
       if (r.boqItems > 0) {
         const items =

@@ -20,6 +20,7 @@ import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { boqSummary, itemCount, itemRow, nextSortOrder } from './boq-read'
 import { refreshBudgets, refreshProgress } from './budget-writes'
+import { assertItemNotCosted, itemCostedRace } from './costed'
 import {
   assertLinkable,
   type ItemRecord,
@@ -383,8 +384,11 @@ export async function prepareEdit(
   input: ItemChanges,
 ): Promise<PreparedEdit> {
   const { words: before } = await currentWords(tx, ctx, item)
+  const moving = Boolean(input.phaseId && input.phaseId !== item.phaseId)
+  // A costed item stays in its phase, so it and its PO lines never disagree (question 11).
+  if (moving) await assertItemNotCosted(tx, ctx.organizationId, item.id)
   const phase =
-    input.phaseId && input.phaseId !== item.phaseId
+    input.phaseId && moving
       ? await loadPhase(tx, ctx, p.id, input.phaseId)
       : await loadPhase(tx, ctx, p.id, item.phaseId)
   const unit = input.unit ?? item.unit
@@ -497,9 +501,11 @@ export async function writeRemove(
   meta: ExecuteMeta,
 ): Promise<RemoveApplied> {
   const { words: before } = await currentWords(tx, ctx, item)
+  await assertItemNotCosted(tx, ctx.organizationId, item.id)
   await tx
     .delete(boqItems)
     .where(and(eq(boqItems.organizationId, ctx.organizationId), eq(boqItems.id, item.id)))
+    .catch(itemCostedRace)
   await refreshBudgets(tx, ctx, p.id, [item.phaseId])
   await refreshProgress(tx, ctx, p.id)
   await auditItem(tx, ctx, p, 'removed', item, { before, after: null }, meta)

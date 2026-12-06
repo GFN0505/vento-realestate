@@ -47,6 +47,8 @@ const kept = projectFixture({
     baselinedAt: '2026-10-01T09:00:00.000Z',
     weightedBy: 'budget',
     unweightedPhases: [],
+    committed: '0.00',
+    actual: '0.00',
   },
 })
 

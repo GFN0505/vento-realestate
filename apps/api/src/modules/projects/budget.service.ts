@@ -22,7 +22,7 @@ import { budgetBaselines, projectPhases, projects, users } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { conflict } from '@/lib/errors'
 import { baselineBudget, budgetState, supersedeBaseline } from './budget-writes'
-import { COSTS_SOURCE, NO_COST, phaseCosts } from './phase-costs'
+import { costsSource, NO_COST, phaseCosts } from './phase-costs'
 import {
   assertWritable,
   lastChangedBy,
@@ -32,12 +32,12 @@ import {
 } from './project-access'
 
 // Budget vs actual (plan §2, §5): per phase and in total, budget (the BoQ), original (when kept),
-// committed and actual (through phaseCosts, ₦0 until purchasing), spent, remaining and % used.
+// committed and actual (through phaseCosts, ₦0 without purchasing), spent, remaining and % used.
 // Keep as original budget is the person's way to baseline a project that started construction
 // before its BoQ (question 7). An owner supersedes a wrong original budget; every version stays
 // in the history (decision 0038).
 
-type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member'>
+type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member' | 'features'>
 type SupersedeInput = z.output<typeof supersedeBudgetInput>
 
 const canKeep = (status: ProjectStatus) =>
@@ -111,7 +111,7 @@ export async function budgetView(db: DbOrTx, ctx: ReadCtx, p: ProjectRecord): Pr
         .from(projects)
         .leftJoin(users, eq(users.id, projects.budgetBaselinedByUserId))
         .where(and(eq(projects.organizationId, org), eq(projects.id, p.id))),
-    () => phaseCosts(db, org, [p.id]),
+    () => phaseCosts(db, ctx, [p.id]),
     () => baselineHistory(db, ctx, p.id),
   ])
   const baselined = Boolean(baseline?.at)
@@ -152,7 +152,7 @@ export async function budgetView(db: DbOrTx, ctx: ReadCtx, p: ProjectRecord): Pr
       canEdit &&
       // Decision 0035: an Owner or Admin act (Settings edit), as the router checks.
       hasPermission(ctx.member.permissions, 'settings', 'edit'),
-    costsFrom: COSTS_SOURCE,
+    costsFrom: costsSource(ctx),
     baselines,
     // Decision 0038: owners only, as the router checks, and only once some phase moved from its
     // original (review 9).

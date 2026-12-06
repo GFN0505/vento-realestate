@@ -18,6 +18,7 @@ import {
   contactRole,
   contactTin,
 } from '../contacts/schema'
+import { poRow } from './po-row'
 import {
   MAX_VENDOR_TRADES,
   PAYMENT_TERMS_MAX,
@@ -232,6 +233,8 @@ export const vendorDetail = vendorRow.extend({
   paymentTerms: z.string().nullable(),
   /** Current ones first (by expiry), then past and removed ones, newest first. */
   registrations: z.array(vendorRegistration),
+  /** The vendor's latest 10 POs on projects in the viewer's scope, newest first. */
+  recentPos: z.array(poRow),
   version: z.number().int().min(1),
   can: z.object({ edit: z.boolean(), archive: z.boolean() }),
 })

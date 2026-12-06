@@ -32,6 +32,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { loadActiveEntity } from '@/modules/land/land-access'
 import { assertWithinLimit } from '@/platform/limits'
 import { baselineOnConstruction } from './budget-writes'
+import { hasPos, openPoOn, projectHasPos, projectHasPosRace } from './costed'
 import {
   assertFresh,
   assertWritable,
@@ -166,6 +167,8 @@ async function changesOf(
   if (input.entityId !== undefined && input.entityId !== p.entityId) {
     // Both companies in scope: the current one by loadProject, the new one here.
     entity = await loadActiveEntity(tx, ctx, input.entityId)
+    // A PO belongs to the project's company (plan §2): the FK on purchase_orders backs it up.
+    if (await hasPos(tx, ctx.organizationId, p.id)) throw projectHasPos()
     out.company = { column: { entityId: entity.id }, before: undefined, after: undefined }
   }
   if (input.plannedStartOn !== undefined || input.plannedHandoverOn !== undefined) {
@@ -276,7 +279,7 @@ export async function updateProject(
       .set({ ...columns, version: sql`${projects.version} + 1` })
       .where(and(eq(projects.organizationId, ctx.organizationId), eq(projects.id, p.id)))
       .catch((e: unknown) => {
-        throw nameRace(e)
+        throw projectHasPosRace(nameRace(e))
       })
     const entityId = (columns.entityId as string | undefined) ?? p.entityId
     // Members limited to this project follow it to its new company (or lose a company their own
@@ -387,6 +390,10 @@ async function setArchived(ctx: ServiceContext, id: string, archive: boolean): P
   return ctx.db.transaction(async (tx) => {
     const p = await loadProject(tx, ctx, id, { lock: true })
     if (p.entityArchived) throw entityArchivedConflict(p.entityName)
+    const open = archive && !p.archivedAt ? await openPoOn(tx, ctx.organizationId, p.id) : null
+    if (open) {
+      throw conflict('po_open', `Close or cancel ${open} before archiving this project.`)
+    }
     if (!archive && p.archivedAt) {
       await assertNameFree(tx, ctx, p.name, p.id)
       if (p.status !== 'handed_over') await assertWithinLimit(tx, ctx, 'projects', 1)

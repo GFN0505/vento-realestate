@@ -44,13 +44,18 @@ describe('default roles', () => {
     expect(settings).toEqual(['owner', 'admin'])
   })
 
-  it('lets finance approve in Land & title (clearing encumbrances), Sales, Finance and HR', () => {
+  it('lets finance approve in Land & title (encumbrances), Projects (POs), Sales, Finance and HR', () => {
     expect(approvableModules(defaultPermissions(defaultRole('finance')))).toEqual([
       'land',
+      'projects',
       'sales',
       'finance',
       'hr',
     ])
+  })
+
+  it('gives finance View and Approve in Projects, never drafting (plan §6)', () => {
+    expect(defaultPermissions(defaultRole('finance')).projects).toEqual(['view', 'approve'])
   })
 
   it('gives sales Edit (no delete or approve) in Sales & CRM', () => {

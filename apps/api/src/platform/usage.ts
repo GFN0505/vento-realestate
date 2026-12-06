@@ -1,7 +1,7 @@
 import type { CountLimitKey, FeatureKey } from '@vento/shared'
 import { and, count, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { boqItems, entities, parcels, projects, vendorProfiles } from '@/db/schema'
+import { boqItems, entities, parcels, projects, purchaseOrders } from '@/db/schema'
 
 type Counter = (db: DbOrTx, organizationId: string) => Promise<number>
 
@@ -78,17 +78,12 @@ async function boqItemCount(db: DbOrTx, organizationId: string): Promise<number>
   return row?.n ?? 0
 }
 
-/**
- * Live vendors: what Procurement would hide if it became unavailable. PR 4 counts purchase orders
- * instead (plan §11), the records a release-stage change really strands.
- */
-async function liveVendors(db: DbOrTx, organizationId: string): Promise<number> {
+/** Purchase orders: what Procurement would hide if it became unavailable (plan §11). */
+async function purchaseOrderCount(db: DbOrTx, organizationId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
-    .from(vendorProfiles)
-    .where(
-      and(eq(vendorProfiles.organizationId, organizationId), isNull(vendorProfiles.archivedAt)),
-    )
+    .from(purchaseOrders)
+    .where(eq(purchaseOrders.organizationId, organizationId))
   return row?.n ?? 0
 }
 
@@ -100,5 +95,5 @@ export const FEATURE_RECORD_COUNTERS: Partial<Record<FeatureKey, Counter>> = {
   land: activeParcels,
   projects: activeProjects,
   'projects.costs': boqItemCount,
-  'projects.procurement': liveVendors,
+  'projects.procurement': purchaseOrderCount,
 }

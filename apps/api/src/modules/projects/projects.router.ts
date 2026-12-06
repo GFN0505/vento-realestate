@@ -51,6 +51,9 @@ import {
   updateMilestone,
 } from './milestones.service'
 import { setPhases } from './phases.service'
+import { cancelPo, closePo, createPo, sendPo, suggestPo, updatePo } from './po.service'
+import { poPdfLink } from './po-pdf.service'
+import { getPo, listPos } from './po-read'
 import { undoProgress, updateProgress } from './progress.service'
 import { projectActivity } from './project-activity.service'
 import {
@@ -65,6 +68,7 @@ import { linkParcel, parcelCandidates, unlinkParcel } from './project-parcels.se
 import { getProject, listProjects, projectNameTaken, projectOptions } from './projects.service'
 import { projectsHome } from './projects-home.service'
 import { addRate, listRates, restoreRate, withdrawRate } from './rates.service'
+import { cancelMaterialRequest, createRequest, getRequest, listRequests } from './requests.service'
 import {
   addRegistration,
   archiveVendor,
@@ -136,6 +140,13 @@ const wholeVendors = requireAllEntities(
       owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
     }`,
 )
+
+// Requests and purchase orders (slice 4 PR 4, plan §6). Cancelling a request is the requester's
+// with create, anyone else's with edit (the service checks the second).
+const seePurchases = requirePermission('projects', 'view', 'see purchases')
+const requestMaterials = requirePermission('projects', 'create', 'request materials')
+const draftPos = requirePermission('projects', 'create', 'draft purchase orders')
+const sendPos = requirePermission('projects', 'edit', 'send and close purchase orders')
 
 export const projectsRouter = {
   list: member.projects.list
@@ -399,6 +410,53 @@ export const projectsRouter = {
         assertLinkAllowed(context.rateLimiter, ctx)
         return certificateLink(ctx, input)
       }),
+  },
+  requests: {
+    list: member.projects.requests.list
+      .use(seePurchases)
+      .handler(({ context, input }) => listRequests(serviceContext(context), input)),
+    get: member.projects.requests.get
+      .use(seePurchases)
+      .handler(({ context, input }) => getRequest(serviceContext(context), input.id)),
+    create: member.projects.requests.create
+      .use(requestMaterials)
+      .handler(({ context, input }) => createRequest(serviceContext(context), input)),
+    cancel: member.projects.requests.cancel
+      .use(requestMaterials)
+      .handler(({ context, input }) => cancelMaterialRequest(serviceContext(context), input)),
+  },
+  po: {
+    list: member.projects.po.list
+      .use(seePurchases)
+      .handler(({ context, input }) => listPos(serviceContext(context), input)),
+    get: member.projects.po.get
+      .use(seePurchases)
+      .handler(({ context, input }) => getPo(serviceContext(context), input.id)),
+    suggest: member.projects.po.suggest
+      .use(seePurchases)
+      .handler(({ context, input }) => suggestPo(serviceContext(context), input)),
+    create: member.projects.po.create
+      .use(draftPos)
+      .handler(({ context, input }) => createPo(serviceContext(context), input)),
+    update: member.projects.po.update
+      .use(draftPos)
+      .handler(({ context, input }) => updatePo(serviceContext(context), input)),
+    // Sending may email approvers (decision 0024): after the transaction commits.
+    send: member.projects.po.send
+      .use(sendPos)
+      .handler(({ context, input }) => mailAfter(context, sendPo(serviceContext(context), input))),
+    close: member.projects.po.close
+      .use(sendPos)
+      .handler(({ context, input }) => closePo(serviceContext(context), input)),
+    cancel: member.projects.po.cancel
+      .use(sendPos)
+      .handler(({ context, input }) => cancelPo(serviceContext(context), input)),
+    pdfLink: member.projects.po.pdfLink.use(seePurchases).handler(({ context, input }) => {
+      const ctx = serviceContext(context)
+      // Land's limiter: one budget of signed links per person, whatever the module.
+      assertLinkAllowed(context.rateLimiter, ctx)
+      return poPdfLink(ctx, input)
+    }),
   },
   // Import BoQ (PR 2): `platform.import` is checked in the service (NOT_FOUND without it). The
   // heavy calls are limited per person a minute (security H1): a 5,000-row file is 10 batches

@@ -106,6 +106,11 @@ export const badRequestReason = z.enum([
   'body_other_needed',
   /** A TIN on a person (kind individual): their tax ID is their NIN, not stored yet (NDPA). */
   'tin_not_for_people',
+  // Projects & site (slice 4 PR 4): requests and purchase orders.
+  /** A request needed before today (Lagos). */
+  'needed_by_past',
+  /** A PO to deliver before its PO date. */
+  'deliver_by_past',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -342,6 +347,31 @@ export const conflictReason = z.enum([
   'already_removed',
   /** No `vat.standard_rate` rule covers the date (platform configuration missing). */
   'vat_rule_missing',
+  // Projects & site (slice 4 PR 4): requests and purchase orders.
+  /** A PO to a vendor whose current registration has expired ("Upload the renewed certificate …"). */
+  'registration_expired',
+  /** Cancelling a request whose lines are on a PO ("MR-0012 is on PO-0007. Cancel the PO first."). */
+  'request_ordered',
+  /** The request was cancelled already. */
+  'request_cancelled',
+  /** A request line already on another PO line. */
+  'request_line_taken',
+  /** A PO line's phase isn't its BoQ item's phase (or its request isn't this project's). */
+  'phase_mismatch',
+  /** Changing or sending a PO that isn't a draft (approved POs don't change). */
+  'not_draft',
+  /** Closing (or cancelling) a PO that isn't open. */
+  'po_not_open',
+  /** Cancelling a PO part of which has arrived ("Close it instead."). */
+  'po_partly_received',
+  /** The PDF of a PO that isn't issued yet. */
+  'po_not_issued',
+  /** The PDF couldn't be made ("Try again."); approval is never blocked by it. */
+  'pdf_failed',
+  /** Archiving a project with an open or waiting PO ("Close or cancel PO-0007 …"). */
+  'po_open',
+  /** Moving a project with purchase orders to another company. */
+  'project_has_pos',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

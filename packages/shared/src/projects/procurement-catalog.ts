@@ -132,3 +132,107 @@ export function poTotals(
     total: toMoneyString(subtotal.plus(vatAmount)),
   }
 }
+
+// Requests and purchase orders (slice 4 PR 4, plan §2) ---------------------------------------
+
+export const MATERIAL_REQUEST_STATUSES = ['open', 'ordered', 'cancelled'] as const
+export type MaterialRequestStatus = (typeof MATERIAL_REQUEST_STATUSES)[number]
+
+export const MATERIAL_REQUEST_STATUS_LABELS: Record<MaterialRequestStatus, string> = {
+  open: 'Waiting for a PO',
+  ordered: 'On a PO',
+  cancelled: 'Cancelled',
+}
+
+/** The machine in plan §2; `waiting` is a draft with a pending approval request, not a status. */
+export const PURCHASE_ORDER_STATUSES = [
+  'draft',
+  'approved',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+] as const
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number]
+
+export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
+  draft: 'Draft',
+  approved: 'Approved',
+  partially_received: 'Partly received',
+  received: 'Received',
+  closed: 'Closed',
+  cancelled: 'Cancelled',
+}
+
+/** Approved and still expecting goods: these lines are committed cost (plan §2 *Costs*). */
+export const OPEN_PO_STATUSES = [
+  'approved',
+  'partially_received',
+] as const satisfies readonly PurchaseOrderStatus[]
+/** Issued at some point: these POs order quantity off the BoQ and hold `po` rates. */
+export const ISSUED_PO_STATUSES = [
+  'approved',
+  'partially_received',
+  'received',
+  'closed',
+] as const satisfies readonly PurchaseOrderStatus[]
+
+/** The list's chips: `waiting` is a draft with a pending request, `open` approved or partly received. */
+export const PO_LIST_FILTERS = [
+  'draft',
+  'waiting',
+  'open',
+  'received',
+  'closed',
+  'cancelled',
+] as const
+export type PoListFilter = (typeof PO_LIST_FILTERS)[number]
+
+export const PO_LINE_KINDS = ['goods', 'work'] as const
+export type PoLineKind = (typeof PO_LINE_KINDS)[number]
+
+export const PO_APPROVAL_BASES = ['no_rule', 'rule'] as const
+export type PoApprovalBasis = (typeof PO_APPROVAL_BASES)[number]
+
+export const PO_WARNINGS = ['no_tin', 'registration_expiring', 'registration_expired'] as const
+export type PoWarning = (typeof PO_WARNINGS)[number]
+
+/** Site contact name and phone on a PO's *Deliver to*. */
+export const SITE_CONTACT_NAME_MAX = 80
+export const SITE_CONTACT_PHONE_MAX = 20
+/** A request's note. */
+export const REQUEST_NOTE_MAX = 500
+/** Cancel and close reasons: 3–300 characters. */
+export const PROCUREMENT_REASON_MIN = 3
+export const PROCUREMENT_REASON_MAX = 300
+
+/** "MR-0012": a material request's number, given when it's sent. */
+export function requestReference(n: number): string {
+  return `MR-${String(n).padStart(4, '0')}`
+}
+
+/** "PO-0007": a purchase order's number, given when the draft is made (question 16). */
+export function poReference(n: number): string {
+  return `PO-${String(n).padStart(4, '0')}`
+}
+
+/**
+ * What's still to arrive on a PO line: ordered − accepted, never below 0. Quantities are
+ * 3-decimal text; the result is too.
+ */
+export function leftOnLine(quantity: string, accepted: string): string {
+  const left = new Decimal(quantity).minus(accepted)
+  return (left.isNeg() ? new Decimal(0) : left).toFixed(3)
+}
+
+/** A line's committed cost while its PO is open: round((quantity − accepted) × rate, 2). */
+export function committedOnLine(quantity: string, accepted: string, rate: string): string {
+  return lineAmount(leftOnLine(quantity, accepted), rate)
+}
+
+/** "₦1,200 above BoQ": the line rate over its BoQ snapshot, or null when not above. */
+export function aboveBoq(rate: string, boqRate: string | null): string | null {
+  if (boqRate === null) return null
+  const over = new Decimal(rate).minus(boqRate)
+  return over.gt(0) ? toMoneyString(over) : null
+}

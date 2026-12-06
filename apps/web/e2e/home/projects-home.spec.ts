@@ -94,7 +94,9 @@ test("the owner's Budget variance shows each budget, what's spent and Revised fr
     '₦0 of ₦1,600,000,000 spent',
   )
   await expect(panel).not.toContainText(PROJECT_NAMES.lekki)
-  await expect(panel).toContainText(
+  // Purchasing is available to the fixture's (internal) organization, so the "once purchase
+  // orders are recorded" note gives way to real figures: nothing ordered here yet, so ₦0.
+  await expect(panel).not.toContainText(
     'Spending shows once purchase orders and deliveries are recorded.',
   )
   await victoria.click()

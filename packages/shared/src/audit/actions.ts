@@ -181,6 +181,24 @@ export const AUDIT_ACTIONS = [
    * `expiresOn`; `reason` when removed.
    */
   'projects.vendor.registration_changed',
+  // Projects & site (slice 4 PR 4). Requests and POs target the project (its Activity), with
+  // `metadata.requestId` or `metadata.poId`, `reference`, `entityId`.
+  /** `metadata.lines`, `estimate`, `neededBy`. */
+  'projects.request.created',
+  /** `metadata.reason`. */
+  'projects.request.cancelled',
+  /** `metadata.total`, `vendorName`, `lines`; `requestIds` when from a request. */
+  'projects.po.created',
+  /** A draft changed: before and after per field and line. */
+  'projects.po.updated',
+  /** `metadata.outcome`: approved (issued at once) or waiting; `total`. */
+  'projects.po.sent',
+  /** `metadata.approvedBy` or `noRule`, `ratesAdded`, `total`, `vatRate`. */
+  'projects.po.approved',
+  /** `metadata.reason`, `released` (committed cost let go). */
+  'projects.po.closed',
+  /** `metadata.reason`; `requestCancelled` when a waiting request went with it. */
+  'projects.po.cancelled',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

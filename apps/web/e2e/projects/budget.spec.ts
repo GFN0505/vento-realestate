@@ -19,10 +19,9 @@ test("shows each phase's budget against its original, and says why committed and
   const superstructure = tab.getByRole('listitem').filter({ hasText: 'Superstructure' })
   await expect(superstructure).toContainText('₦0 of ₦930,000,000')
   await expect(superstructure).toContainText('Original ₦880,000,000')
+  // Purchasing is available here (slice 4), with nothing ordered yet.
   await expect(
-    tab.getByText('Committed and actual costs come from purchase orders and deliveries', {
-      exact: false,
-    }),
+    tab.getByText('No spending yet. Bars fill as deliveries are recorded.'),
   ).toBeVisible()
   // Already kept: no banner.
   await expect(page.getByRole('button', { name: 'Keep as original budget' })).toHaveCount(0)

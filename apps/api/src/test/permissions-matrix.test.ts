@@ -1,4 +1,5 @@
 import {
+  addDays,
   defaultRoleAllows,
   lagosTodayIso,
   type PermissionAction,
@@ -25,11 +26,13 @@ import {
   createInvitation,
   createIssue,
   createMaterial,
+  createMaterialRequest,
   createMember,
   createMilestone,
   createOrganization,
   createParcel,
   createProject,
+  createPurchaseOrder,
   createRate,
   createReadyFile,
   createRegistration,
@@ -1623,5 +1626,165 @@ describe('permissions matrix: vendors and contractors', MATRIX, () => {
           result: c.action === 'view' ? 'allowed' : 'denied',
         })
       }
+    }))
+})
+
+/**
+ * Requests and purchase orders (slice 4 PR 4, plan §6): a record per changing call, so one never
+ * spoils the next. Requests are the owner's, so cancelling one is someone else's (edit). No PO
+ * rule exists, so Send issues at once.
+ */
+async function purchasingMatrix(
+  tx: DbOrTx,
+  org: TestOrg,
+  actor: TestUser,
+  entityId: string,
+  prefix = 'Buying',
+) {
+  const { client } = clientAs(tx, actor)
+  const project = await createProject(tx, org, {
+    entityId,
+    name: `${prefix} Estate`,
+    status: 'in_construction',
+  })
+  const vendor = await createVendor(tx, org, { name: `${prefix} Supplies Ltd` })
+  const request = await createMaterialRequest(tx, org, project)
+  const cancellable = await createMaterialRequest(tx, org, project)
+  const draft = await createPurchaseOrder(tx, org, project, vendor)
+  const sendable = await createPurchaseOrder(tx, org, project, vendor)
+  const cancelling = await createPurchaseOrder(tx, org, project, vendor)
+  const issued = await createPurchaseOrder(tx, org, project, vendor, { status: 'approved' })
+  const closing = await createPurchaseOrder(tx, org, project, vendor, { status: 'approved' })
+  const phaseId = project.phaseOf('substructure').id
+  const deliverBy = addDays(lagosTodayIso(), 5)
+  const line = {
+    phaseId,
+    description: 'Sharp sand',
+    unit: 'tonne',
+    quantity: '10',
+    rate: '18000',
+  }
+  const cases: (Case & { action: PermissionAction })[] = [
+    { name: 'projects.requests.list', action: 'view', call: (x) => x.projects.requests.list({}) },
+    {
+      name: 'projects.requests.get',
+      action: 'view',
+      call: (x) => x.projects.requests.get({ id: request.id }),
+    },
+    {
+      name: 'projects.requests.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.requests.create({
+          projectId: project.id,
+          neededBy: deliverBy,
+          lines: [{ description: 'Binding wire', unit: 'roll', quantity: '20' }],
+        }),
+    },
+    {
+      name: 'projects.requests.cancel (someone else’s)',
+      action: 'edit',
+      call: (x) => x.projects.requests.cancel({ id: cancellable.id, reason: 'Not needed now' }),
+    },
+    { name: 'projects.po.list', action: 'view', call: (x) => x.projects.po.list({}) },
+    { name: 'projects.po.get', action: 'view', call: (x) => x.projects.po.get({ id: issued.id }) },
+    {
+      name: 'projects.po.suggest',
+      action: 'view',
+      call: (x) =>
+        x.projects.po
+          .suggest({ projectId: project.id, lines: [{ materialId: vendor.id }] })
+          .catch((e: { code?: string }) => {
+            // A vendor's id isn't a material: the read itself was allowed.
+            if (e.code === 'NOT_FOUND') return null
+            throw e
+          }),
+    },
+    {
+      name: 'projects.po.pdfLink',
+      action: 'view',
+      call: (x) => x.projects.po.pdfLink({ id: issued.id }),
+    },
+    {
+      name: 'projects.po.create',
+      action: 'create',
+      call: (x) =>
+        x.projects.po.create({
+          projectId: project.id,
+          vendorId: vendor.id,
+          deliverBy,
+          lines: [line],
+        }),
+    },
+    {
+      name: 'projects.po.update',
+      action: 'create',
+      call: (x) =>
+        x.projects.po.update({ id: draft.id, expectedVersion: 1, paymentTerms: '30 days' }),
+    },
+    {
+      name: 'projects.po.send',
+      action: 'edit',
+      call: (x) => x.projects.po.send({ id: sendable.id, expectedVersion: 1 }),
+    },
+    {
+      name: 'projects.po.close',
+      action: 'edit',
+      call: (x) => x.projects.po.close({ id: closing.id, reason: 'Enough delivered' }),
+    },
+    {
+      name: 'projects.po.cancel',
+      action: 'edit',
+      call: (x) => x.projects.po.cancel({ id: cancelling.id, reason: 'Vendor out of stock' }),
+    },
+  ]
+  return { client, cases }
+}
+
+describe('permissions matrix: requests and purchase orders', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, victoria, actor } = await projectsActor(tx, role)
+      const { client, cases } = await purchasingMatrix(tx, org, actor, victoria.id)
+      for (const c of cases) {
+        const allows = defaultRoleAllows(role, 'projects', c.action)
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Aisha (Finance) see purchases and approve them, but not draft or send one', () =>
+    withRollback(async (tx) => {
+      const { org, victoria } = await projectsActor(tx, 'owner')
+      const aisha = await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
+      const { client, cases } = await purchasingMatrix(tx, org, aisha.user, victoria.id, 'Aisha')
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: c.action === 'view' ? 'allowed' : 'denied',
+        })
+      }
+      expect(defaultRoleAllows('finance', 'projects', 'approve')).toBe(true)
+    }))
+
+  it('lets Halima (a PM limited to her project) do everything on it', () =>
+    withRollback(async (tx) => {
+      const { org, parkview } = await projectsActor(tx, 'owner')
+      const hers = await createProject(tx, org, { entityId: parkview.id, name: 'Hers' })
+      const halima = await createMember(tx, org, {
+        role: 'project_manager',
+        name: 'Halima Yusuf',
+        projectIds: [hers.id],
+      })
+      // Her limit names one project: the matrix's own project must be it.
+      const { client, cases } = await purchasingMatrix(tx, org, halima.user, parkview.id, 'Hers')
+      const allowed = []
+      for (const c of cases.filter((x) => x.action === 'view' && x.name.endsWith('.list'))) {
+        allowed.push(await outcome(() => c.call(client)))
+      }
+      expect(allowed).toEqual(['allowed', 'allowed'])
     }))
 })
