@@ -223,7 +223,7 @@ export const AUDIT_ACTIONS = [
   'sales.price_list.created',
   'sales.price_list.updated',
   'sales.price_list.deleted',
-  /** `metadata.outcome` (approved at once or waiting), `reason`. */
+  /** Written before the engine runs or waits; `metadata.reason` when given. */
   'sales.price_list.sent',
   /** `metadata.approvedBy` or `noRule`; `effectiveFrom` before and after when it moved. */
   'sales.price_list.approved',

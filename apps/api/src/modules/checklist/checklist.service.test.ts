@@ -10,6 +10,7 @@ import {
   createMember,
   createOrganization,
   createProject,
+  createUnits,
 } from '@/test/factories'
 import { getChecklist, hideChecklist, showChecklist } from './checklist.service'
 import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist } from './items'
@@ -117,7 +118,9 @@ describe('setup checklist', () => {
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
       const first = await createEntity(tx, org)
-      await createProject(tx, org, { entityId: first.id })
+      const project = await createProject(tx, org, { entityId: first.id })
+      // Sales slice 1's "Add units" item is done too.
+      await createUnits(tx, org, project)
       await createEntity(tx, org, { name: 'Lekki Pearl Estates Ltd' })
       await createMember(tx, org, { role: 'sales' })
       const ctx = await contextFor(tx, org.owner, org)
@@ -163,8 +166,11 @@ describe('setup checklist', () => {
       invitedPeople: 0,
       hasProject: false,
       firstProjectName: null,
+      unitCount: 0,
+      unitProjectCount: 0,
+      firstUnitsProject: null,
     }
-    const viewer = { allEntities: true, setsUpProjects: true }
+    const viewer = { allEntities: true, setsUpProjects: true, addsUnits: true }
     expect(evaluateChecklist([gated], () => false, facts, viewer)).toEqual([])
     expect(evaluateChecklist([gated], () => true, facts, viewer)).toHaveLength(1)
   })
@@ -253,6 +259,54 @@ describe('setup checklist', () => {
         expect(await firstProject(await contextFor(tx, pm.user, org))).toBeUndefined()
         const starter = await createOrganization(tx, { planKey: 'starter' })
         expect(await firstProject(await contextFor(tx, starter.owner, starter))).toBeUndefined()
+      }))
+  })
+
+  describe('add units (Sales slice 1)', () => {
+    const units = async (ctx: Awaited<ReturnType<typeof contextFor>>) =>
+      (await getChecklist(ctx)).items.find((i) => i.key === 'first_units')
+
+    it('waits for a project, then names it, and ticks itself from the units in scope', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const owner = await contextFor(tx, org.owner, org)
+        expect(await units(owner)).toBeUndefined()
+        const project = await createProject(tx, org, { entityId: victoria.id })
+        expect(await units(owner)).toEqual({
+          key: 'first_units',
+          done: false,
+          detail: null,
+          project: { id: project.id, name: 'Victoria Gardens Phase 2' },
+        })
+        await createUnits(tx, org, project, { count: 60 })
+        expect(await units(owner)).toMatchObject({
+          done: true,
+          detail: '60 units in Victoria Gardens Phase 2',
+        })
+      }))
+
+    it('shows only to people who can add units, with Sales available', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        await createProject(tx, org)
+        const finance = await createMember(tx, org, { role: 'finance' })
+        expect(await units(await contextFor(tx, finance.user, org))).toBeUndefined()
+        const sales = await createMember(tx, org, { role: 'sales' })
+        expect(await units(await contextFor(tx, sales.user, org))).toMatchObject({ done: false })
+        const starter = await createOrganization(tx, { planKey: 'starter' })
+        await createProject(tx, starter)
+        expect(await units(await contextFor(tx, starter.owner, starter))).toBeUndefined()
+      }))
+
+    it('never names a project outside a limited viewer’s companies', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const parkview = await createEntity(tx, org)
+        await createUnits(tx, org, await createProject(tx, org, { entityId: victoria.id }))
+        const funmi = await createMember(tx, org, { role: 'sales', entityIds: [parkview.id] })
+        expect(await units(await contextFor(tx, funmi.user, org))).toBeUndefined()
       }))
   })
 })

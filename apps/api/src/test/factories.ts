@@ -19,6 +19,8 @@ import type {
   TitleDocumentType,
   TitleStageStatus,
   TitleStageType,
+  UnitKind,
+  UnitStatus,
   VendorTrade,
 } from '@vento/shared'
 import {
@@ -86,6 +88,10 @@ import {
   parcels,
   passwordHistories,
   platformAdmins,
+  priceListCharges,
+  priceListPrices,
+  priceLists,
+  projectAreas,
   projectIssues,
   projectMilestones,
   projectParcels,
@@ -100,6 +106,8 @@ import {
   titleDocuments,
   titleDocumentVersions,
   titleStages,
+  units,
+  unitTypes,
   users,
   vendorProfiles,
   vendorRegistrations,
@@ -1925,4 +1933,160 @@ export async function createGoodsReceipt(
     .where(eq(goodsReceipts.id, receipt.id))
     .returning()
   return { ...(reversed ?? receipt), lines, photos }
+}
+
+// Sales (slice 1) -------------------------------------------------------------------------------
+
+/** A unit type straight into the table: "3-bed terrace", a house of 180 m² unless given. */
+export async function createUnitType(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: { name?: string; kind?: UnitKind; bedrooms?: number | null; sizeSqm?: string } = {},
+) {
+  const [row] = await db
+    .insert(unitTypes)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      name: options.name ?? '3-bed terrace',
+      kind: options.kind ?? 'house',
+      bedrooms: options.bedrooms === undefined ? 3 : options.bedrooms,
+      sizeSqm: options.sizeSqm ?? '180.00',
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!row) throw new Error('unit type insert failed')
+  return row
+}
+
+/** A project area ("Block A") straight into the table. */
+export async function createArea(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  project: { id: string },
+  name = 'Block A',
+) {
+  const [row] = await db
+    .insert(projectAreas)
+    .values({ organizationId: org.id, projectId: project.id, name })
+    .returning()
+  if (!row) throw new Error('area insert failed')
+  return row
+}
+
+/**
+ * Units straight into the table, of `type` (one is made when absent), numbered as given or
+ * A-01 … A-{count}. A status other than available (a reservation or sale from slice 3) is set
+ * directly: nothing in slice 1 moves a unit there.
+ */
+export async function createUnits(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: {
+    type?: { id: string; sizeSqm: string }
+    numbers?: string[]
+    count?: number
+    status?: UnitStatus
+    areaId?: string | null
+    archived?: boolean
+  } = {},
+) {
+  const type = options.type ?? (await createUnitType(db, org, project))
+  const numbers =
+    options.numbers ??
+    Array.from({ length: options.count ?? 1 }, (_, i) => `A-${String(i + 1).padStart(2, '0')}`)
+  const rows = await db
+    .insert(units)
+    .values(
+      numbers.map((number) => ({
+        organizationId: org.id,
+        projectId: project.id,
+        areaId: options.areaId ?? null,
+        unitTypeId: type.id,
+        number,
+        sizeSqm: type.sizeSqm,
+        status: options.status ?? ('available' as const),
+        createdByUserId: org.owner.id,
+        ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
+      })),
+    )
+    .returning()
+  return { type, units: rows }
+}
+
+/**
+ * A price list straight into the tables: a draft, or approved (with no rule, as the engine
+ * would; triggers off for that one update so a test's own rules don't stand in the way).
+ */
+export async function createPriceList(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: {
+    name?: string
+    effectiveFrom?: string
+    status?: 'draft' | 'approved'
+    prices?: { typeId: string; price: string }[]
+    unitPrices?: { unitId: string; price: string }[]
+    charges?: {
+      name: string
+      basis: 'fixed' | 'percent'
+      amount?: string
+      percent?: string
+      due: 'with_deposit' | 'with_last_instalment'
+    }[]
+    createdBy?: Pick<TestUser, 'id'>
+  } = {},
+) {
+  const [list] = await db
+    .insert(priceLists)
+    .values({
+      organizationId: org.id,
+      projectId: project.id,
+      name: options.name ?? 'Phase 2 prices',
+      effectiveFrom: options.effectiveFrom ?? lagosTodayIso(),
+      createdByUserId: (options.createdBy ?? org.owner).id,
+    })
+    .returning()
+  if (!list) throw new Error('price list insert failed')
+  const prices = [
+    ...(options.prices ?? []).map((p) => ({ unitTypeId: p.typeId, price: p.price })),
+    ...(options.unitPrices ?? []).map((p) => ({ unitId: p.unitId, price: p.price })),
+  ]
+  if (prices.length > 0) {
+    await db.insert(priceListPrices).values(
+      prices.map((p) => ({
+        organizationId: org.id,
+        projectId: project.id,
+        priceListId: list.id,
+        ...p,
+      })),
+    )
+  }
+  if (options.charges?.length) {
+    await db.insert(priceListCharges).values(
+      options.charges.map((c, i) => ({
+        organizationId: org.id,
+        priceListId: list.id,
+        position: i + 1,
+        name: c.name,
+        basis: c.basis,
+        amount: c.amount ?? null,
+        percent: c.percent ?? null,
+        due: c.due,
+      })),
+    )
+  }
+  if (options.status !== 'approved') return list
+  await db.execute(sql`set local session_replication_role = replica`)
+  const [approved] = await db
+    .update(priceLists)
+    .set({ status: 'approved', approvalBasis: 'no_rule', approvedAt: new Date() })
+    .where(eq(priceLists.id, list.id))
+    .returning()
+  await db.execute(sql`set local session_replication_role = origin`)
+  if (!approved) throw new Error('price list approve failed')
+  return approved
 }

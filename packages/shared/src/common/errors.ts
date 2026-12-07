@@ -416,6 +416,8 @@ export const conflictReason = z.enum([
   'number_taken',
   /** Holding back, archiving or re-numbering a unit with a reservation or a sale. */
   'has_sale',
+  /** Changing an archived unit: restore it first. */
+  'unit_archived',
   /** A second draft price list on a project ("Phase 3 prices is already a draft …"). */
   'draft_exists',
   /** Another approved list of the project starts on this date. */

@@ -240,7 +240,7 @@ export const listUnitsInput = paginationInput.extend({
   projectId: id.optional(),
   /** The location filter (decision 0014), intersected with the viewer's companies. */
   entityId: id.optional(),
-  /** A unit number, from the start ("A-1" finds A-10 … A-19). */
+  /** Part of a unit number, any case ("a-1" finds A-10 … A-19). */
   q: z.string().trim().max(40).optional(),
   typeId: id.optional(),
   status: unitListFilter.optional(),

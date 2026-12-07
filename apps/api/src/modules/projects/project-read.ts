@@ -36,6 +36,7 @@ import {
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { actorFor, actorStandingOf } from '@/modules/audit/audit-read.service'
+import { projectUnitTotals } from '@/modules/sales/project-units'
 import { NO_COST, type PhaseCost, phaseCosts } from './phase-costs'
 import {
   loadProject,
@@ -329,7 +330,10 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
   const today = lagosTodayIso()
   const p = await loadProject(db, ctx, id)
   const org = ctx.organizationId
-  const [phases, milestones, areas, manager, parcels, costs] = await runQueries(db, [
+  // Sales' units replace planned units in the header once there are any (Sales slice 1).
+  const seesUnits =
+    ctx.features.has('sales') && hasPermission(ctx.member.permissions, 'sales', 'view')
+  const [phases, milestones, areas, manager, parcels, costs, unitTotals] = await runQueries(db, [
     async (): Promise<PhaseFact[]> => (await phasesOf(db, org, [id])).get(id) ?? [],
     () => milestonesOf(db, org, id),
     () => areasOf(db, org, id),
@@ -338,6 +342,7 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
     // Slice 4's facts: committed and actual through the costs seam (₦0 without purchasing).
     () =>
       costsOn(ctx) ? phaseCosts(db, ctx, [id]) : Promise.resolve(new Map<string, PhaseCost>()),
+    async () => (seesUnits ? projectUnitTotals(db, org, id) : null),
   ])
   const evidence = await evidenceOf(
     db,
@@ -390,6 +395,7 @@ export async function projectDetail(db: DbOrTx, ctx: ReadCtx, id: string): Promi
     planVersion: p.planVersion,
     plannedStartOn: p.plannedStartOn,
     plannedUnits: p.plannedUnits,
+    units: unitTotals && unitTotals.total > 0 ? unitTotals : null,
     areas,
     phases: phases.map((ph) => ({
       id: ph.id,

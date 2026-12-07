@@ -1,4 +1,5 @@
 import {
+  ENCUMBRANCE_WORDS,
   type ParcelCandidate,
   type ParcelStatus,
   type ProjectDetail,
@@ -9,15 +10,17 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { assertModulePermission } from '@/access/assert-permission'
 import { actorOf, type ServiceContext } from '@/access/context'
+import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { entities, parcels, projectParcels, projects } from '@/db/schema'
-import { notFound } from '@/lib/errors'
+import { conflict, notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { encumbranceSummaries } from '@/modules/land/encumbrance-read'
 import { parcelEntityJoin, parcelScope } from '@/modules/land/land-access'
 import { searchCondition } from '@/modules/land/parcels.service'
 import { blockedParcels } from '@/modules/land/sales-block'
+import { projectHasUnits } from '@/modules/sales/project-units'
 import { assertWritable, loadProject, projectScope, projectTarget } from './project-access'
 import { projectDetail } from './project-read'
 import { insertLink, linkMetadata, lockLinkableParcels } from './project-writes'
@@ -137,6 +140,25 @@ export async function linkParcel(
   })
 }
 
+/**
+ * Sales slice 1 (question 8): a blocked parcel stays linked to a project with units, so the block
+ * can't be dodged by unlinking, whether or not Sales is available now (units existing is what
+ * matters). The project lock serialises this with adding units.
+ */
+async function assertNotDodgingBlock(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  projectId: string,
+  parcel: { id: string; name: string },
+): Promise<void> {
+  const block = (await blockedParcels(tx, ctx, [parcel.id])).get(parcel.id)
+  if (!block || !(await projectHasUnits(tx, ctx.organizationId, projectId))) return
+  throw conflict(
+    'parcel_blocks_units',
+    `${parcel.name} has an active ${ENCUMBRANCE_WORDS[block.type]}. Clear it before unlinking it from a project with units.`,
+  )
+}
+
 /** Unlink (a hard delete: the history is in the audit trail); Undo links it again. */
 export async function unlinkParcel(
   ctx: ServiceContext,
@@ -148,10 +170,11 @@ export async function unlinkParcel(
     assertWritable(project)
     // Archived parcels can be unlinked; a parcel outside the viewer's companies can't.
     const [parcel] = await tx
-      .select({ id: parcels.id, referenceNumber: parcels.referenceNumber })
+      .select({ id: parcels.id, referenceNumber: parcels.referenceNumber, name: parcels.name })
       .from(parcels)
       .where(and(parcelScope(ctx), eq(parcels.id, input.parcelId)))
     if (!parcel) throw notFound()
+    await assertNotDodgingBlock(tx, ctx, project.id, parcel)
     const [removed] = await tx
       .delete(projectParcels)
       .where(

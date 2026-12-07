@@ -31,11 +31,6 @@ function unitsCreated(e: Event): string {
   return on(`Added ${what}${range}`, e)
 }
 
-function listSent(e: Event): string {
-  const waiting = text(e, 'outcome') === 'waiting'
-  return on(waiting ? 'Sent prices for approval' : 'Sent prices, approved at once', e)
-}
-
 export const salesWhat = {
   typeCreated: named('Added unit type', 'Added a unit type', 'typeName'),
   typeUpdated: named('Changed unit type', 'Changed a unit type', 'typeName'),
@@ -49,6 +44,6 @@ export const salesWhat = {
   listCreated: (e: Event) => on('Drafted prices', e),
   listUpdated: (e: Event) => on('Changed draft prices', e),
   listDeleted: (e: Event) => on('Deleted draft prices', e),
-  listSent,
+  listSent: (e: Event) => on('Sent prices for approval', e),
   listApproved: (e: Event) => on('Approved prices', e),
 }

@@ -50,7 +50,7 @@ export async function encumbranceSection(
   db: DbOrTx,
   inView: SQL,
   seesDetails: boolean,
-): Promise<LandHome['encumbrances']> {
+): Promise<Omit<LandHome['encumbrances'], 'unitsBlocked'>> {
   const counts = await db.execute<EntityRow>(sql`
     select ${parcels.entityId} as entity_id, ${entities.name} as name,
       (count(distinct ${parcels.id}) filter (where x.blocks_sales))::int as blocked,

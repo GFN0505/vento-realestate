@@ -12,7 +12,9 @@ import { and, eq, isNull, type SQL, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
-import { entities, parcels } from '@/db/schema'
+import { entities, parcels, projects } from '@/db/schema'
+import { projectScope } from '@/modules/projects/project-access'
+import { unitsOnBlockedLand } from '@/modules/sales/project-units'
 import { lagosToday, parcelEntityJoin, parcelScope } from './land-access'
 import { encumbranceSection, nextDateItems } from './land-home-encumbrances'
 import { canSeeEncumbranceDetails } from './land-visibility'
@@ -79,13 +81,31 @@ export async function landHome(
     input.entityId ? eq(parcels.entityId, input.entityId) : undefined,
   ) as SQL
   const canAct = hasPermission(ctx.member.permissions, 'land', 'edit')
-  const [counts, pipelineRows, queueRows, nextRows, encumbrances] = await runQueries(ctx.db, [
-    () => countsByEntity(ctx.db, inView, today),
-    () => pipelineOf(ctx.db, inView, today),
-    async () => (canAct ? queueOf(ctx.db, inView, today) : []),
-    async () => (canAct ? nextDateItems(ctx.db, inView, today, QUEUE_LIMIT) : []),
-    () => encumbranceSection(ctx.db, inView, canSeeEncumbranceDetails(ctx.member)),
-  ])
+  // Sales slice 1: the tile's units line, only where Sales is available and the viewer sees it.
+  const seesUnits =
+    ctx.features.has('sales') && hasPermission(ctx.member.permissions, 'sales', 'view')
+  const [counts, pipelineRows, queueRows, nextRows, encumbrances, unitsBlocked] = await runQueries(
+    ctx.db,
+    [
+      () => countsByEntity(ctx.db, inView, today),
+      () => pipelineOf(ctx.db, inView, today),
+      async () => (canAct ? queueOf(ctx.db, inView, today) : []),
+      async () => (canAct ? nextDateItems(ctx.db, inView, today, QUEUE_LIMIT) : []),
+      () => encumbranceSection(ctx.db, inView, canSeeEncumbranceDetails(ctx.member)),
+      async () =>
+        seesUnits
+          ? unitsOnBlockedLand(
+              ctx.db,
+              ctx.organizationId,
+              {
+                projectsInView: and(projectScope(ctx), isNull(projects.archivedAt)) as SQL,
+                parcelsInView: inView,
+              },
+              today,
+            )
+          : null,
+    ],
+  )
   const inProgress = counts.filter((c) => c.inProgress > 0)
   return {
     hasParcels: counts.some((c) => c.total > 0),
@@ -109,7 +129,7 @@ export async function landHome(
       ]
     }),
     titledCount: counts.reduce((n, c) => n + c.titled, 0),
-    encumbrances,
+    encumbrances: { ...encumbrances, unitsBlocked },
     queue: mergeQueue(queueRows, nextRows),
   }
 }
