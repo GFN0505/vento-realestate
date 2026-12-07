@@ -324,7 +324,10 @@ export type DecideResult = {
 
 /** The action's own checks refused when it was about to run: the request is out of date. */
 class ExecuteRefused extends Error {
-  constructor(readonly recordLabel: string) {
+  constructor(
+    readonly recordLabel: string,
+    readonly note?: string,
+  ) {
     super('Approved action refused at execution')
   }
 }
@@ -351,7 +354,7 @@ export async function decide(
     await ctx.db.transaction(async (tx) => {
       const request = await lockRequest(tx, ctx.organizationId, input.requestId)
       if (request?.status === 'pending')
-        await endRequest(tx, request, 'expired', 'stale', SYSTEM_ACTOR)
+        await endRequest(tx, request, 'expired', 'stale', SYSTEM_ACTOR, error.note)
     })
     throw requestStale(error.recordLabel)
   }
@@ -481,7 +484,10 @@ async function decideInTx(
     })
   } catch (error) {
     if (error instanceof StaleError || (error instanceof ORPCError && error.status < 500)) {
-      throw new ExecuteRefused(summary.recordLabel)
+      throw new ExecuteRefused(
+        summary.recordLabel,
+        error instanceof StaleError ? error.note : undefined,
+      )
     }
     throw error
   }

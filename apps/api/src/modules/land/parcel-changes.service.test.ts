@@ -139,21 +139,6 @@ describe('land.parcels.update', () => {
       expect(back.status).toBe('prospect')
     }))
 
-  it('never changes a status Projects or Sales set', () =>
-    withRollback(async (tx) => {
-      const w = await landWorld(tx)
-      const parcel = await createParcel(tx, w.org, {
-        entityId: w.lekki.id,
-        status: 'in_development',
-      })
-      const updated = await w.client.land.parcels.update({
-        id: parcel.id,
-        expectedVersion: 1,
-        status: 'prospect',
-      })
-      expect(updated.status).toBe('in_development')
-    }))
-
   it('saves a size edit that reads the same in hectares (4.2 ha → 4.204 ha)', () =>
     withRollback(async (tx) => {
       const w = await landWorld(tx)

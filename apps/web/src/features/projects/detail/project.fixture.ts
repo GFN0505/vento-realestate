@@ -54,6 +54,7 @@ export function projectFixture(overrides: Partial<ProjectDetail> = {}): ProjectD
     planVersion: 7,
     plannedStartOn: '2026-02-03',
     plannedUnits: 60,
+    units: null,
     areas: [{ id: id(4), name: 'Block A' }],
     phases: [
       phase(1, {

@@ -1,7 +1,7 @@
 # 0040 · List prices are worked out from dated, approved price lists
 
 - **Date:** 2026-12-07
-- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 1 plan, question 13). Built in Sales slice 1 PR 1.
+- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 1 plan, question 13); built (Sales slice 1 PR 1: `modules/sales/price-sql.ts`, its parity test, and the 0047 guards).
 
 ## Context
 Sales quotes a unit's price on the grid, the unit sheet, Home tiles, the letter of offer and,

@@ -40,9 +40,6 @@ import { followStages } from './stage-write'
 
 type UpdateInput = z.output<typeof updateParcelInput>
 
-/** Projects and Sales own these; an edit never changes them (plan §3). */
-const SET_ELSEWHERE: readonly ParcelStatus[] = ['in_development', 'sold_out']
-
 type SizeFacts = Pick<ParcelRecord, 'sizeSqm' | 'sizeUnit' | 'sizeEntered' | 'plotSizeSqm'>
 
 const sameDecimal = (a: string | null, b: string | null): boolean =>
@@ -111,7 +108,7 @@ async function changesOf(
     const entity = await loadActiveEntity(tx, ctx, input.entityId)
     out.company = { column: { entityId: entity.id }, before: undefined, after: undefined }
   }
-  if (input.status !== undefined && !SET_ELSEWHERE.includes(parcel.status)) {
+  if (input.status !== undefined) {
     // Choosing Acquired on a titled parcel keeps it titled (the stages decide).
     const chosen =
       parcel.status === 'titled' && input.status === 'acquired' ? 'titled' : input.status

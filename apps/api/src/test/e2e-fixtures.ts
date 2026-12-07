@@ -47,6 +47,7 @@
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
+ *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1636,6 +1637,55 @@ async function createVendorsFixture() {
  * Victoria Gardens' spending is then ₦8,820,000: ₦2,940,000 + ₦2,450,000 committed on the
  * approved and partly received POs, ₦1,470,000 + ₦1,960,000 received.
  */
+/**
+ * Sales (slice 1): the projects fixture plus the golden thread's units and price lists through
+ * the services as Grace and Aisha (seed-sales.ts), and an empty project, E2E Gardens, with Blocks
+ * A–C for J-SAL-01's own units. Each run is a new organization.
+ */
+async function createSalesFixture() {
+  const fixture = await createProjectsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedSales } = await import('@/db/seed-sales')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const f = await import('./factories')
+  // Grace and Aisha are in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`${email} is missing`)
+    return u
+  }
+  const grace = await person(people.sales?.email)
+  const aisha = await person(people.finance?.email)
+  await seedSales(db, {
+    organizationId: fixture.organizationId,
+    grace,
+    aisha,
+    storage: createStorage(env),
+  })
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, people.owner?.email ?? ''))
+  if (!owner) throw new Error('The land fixture has no owner')
+  // createProject reads the owner (its creator) and the owner's member only for a default manager.
+  const org = { id: fixture.organizationId, owner, ownerMemberId: '' }
+  const gardens = await f.createProject(db, org, {
+    entityId: fixture.entities.victoria.id,
+    name: 'E2E Gardens',
+    status: 'in_construction',
+    managerMemberId: null,
+  })
+  for (const name of ['Block A', 'Block B', 'Block C']) await f.createArea(db, org, gardens, name)
+  return { ...fixture, projects: { ...fixture.projects, 'E2E Gardens': gardens.id } }
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -1970,6 +2020,7 @@ async function main() {
     'site-diary': () => createSiteDiaryFixture(arg),
     vendors: createVendorsFixture,
     procurement: createProcurementFixture,
+    sales: createSalesFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

@@ -42,8 +42,9 @@ describe('approval rules: reading', () => {
         ['land.encumbrance.clear', ['Admin, Land & legal or Finance → Owner']],
         ['projects.boq.change', ['Owner or Admin']],
         ['projects.po.approve', ['Finance', 'Finance → Owner']],
+        ['sales.price_list.approve', ['Finance']],
       ])
-      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], []])
+      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], []])
       expect(list.items[0]?.rules[0]).toMatchObject({
         whenText: 'Any amount',
         entities: 'all',

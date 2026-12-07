@@ -5,6 +5,7 @@ import { makeOwnerPlugin } from '@/modules/members/approvals'
 import { boqChangePlugin } from '@/modules/projects/boq-change.approvals'
 import { poApprovePlugin } from '@/modules/projects/po.approvals'
 import { roleUpdatePlugin } from '@/modules/roles/approvals'
+import { priceListApprovePlugin } from '@/modules/sales/price-list.approvals'
 import { type RegisteredPlugin, registerPlugin } from './plugin'
 
 /**
@@ -19,5 +20,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'land.encumbrance.clear': registerPlugin(encumbranceClearPlugin),
     'projects.boq.change': registerPlugin(boqChangePlugin),
     'projects.po.approve': registerPlugin(poApprovePlugin),
+    'sales.price_list.approve': registerPlugin(priceListApprovePlugin),
   }
 }

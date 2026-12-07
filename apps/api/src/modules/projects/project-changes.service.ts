@@ -30,6 +30,7 @@ import { badRequest, conflict } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadActiveEntity } from '@/modules/land/land-access'
+import { areaUnitCounts } from '@/modules/sales/project-units'
 import { assertWithinLimit } from '@/platform/limits'
 import { baselineOnConstruction } from './budget-writes'
 import { hasPos, openPoOn, projectHasPos, projectHasPosRace } from './costed'
@@ -199,6 +200,32 @@ async function changesOf(
 }
 
 /**
+ * Sales slice 1 (question 4): an area that units use stays, archived units included, so a
+ * restored unit finds its block ("Block A has 20 units. Move them to another block first.").
+ * Checked under the project lock, which adding units also takes.
+ */
+async function assertRemovedAreasUnused(
+  tx: DbOrTx,
+  organizationId: string,
+  projectId: string,
+  removed: readonly { id: string; name: string }[],
+): Promise<void> {
+  const counts = await areaUnitCounts(
+    tx,
+    organizationId,
+    projectId,
+    removed.map((a) => a.id),
+  )
+  const used = removed.find((a) => (counts.get(a.id) ?? 0) > 0)
+  if (!used) return
+  const n = counts.get(used.id) ?? 0
+  throw conflict(
+    'area_has_units',
+    `${used.name} has ${n === 1 ? '1 unit' : `${n} units`}. Move them to another block first.`,
+  )
+}
+
+/**
  * Areas: one with an id is kept (renamed when it differs), one without is added, one left out is
  * archived. Returns the names before and after for the trail, or null when nothing changed.
  */
@@ -222,6 +249,12 @@ async function applyAreas(
     .orderBy(asc(projectAreas.sortOrder), asc(projectAreas.id))
   const byId = new Map(current.map((a) => [a.id, a]))
   const keep = new Set(wanted.flatMap((a) => (a.id && byId.has(a.id) ? [a.id] : [])))
+  await assertRemovedAreasUnused(
+    tx,
+    ctx.organizationId,
+    projectId,
+    current.filter((a) => !keep.has(a.id)),
+  )
   const scope = (id: string) =>
     and(eq(projectAreas.organizationId, ctx.organizationId), eq(projectAreas.id, id))
   // Archive first, so a name freed by a removed area can be reused in the same save.

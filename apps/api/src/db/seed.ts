@@ -59,6 +59,7 @@ import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
 import { seedPurchasing } from './seed-purchasing'
+import { seedSales } from './seed-sales'
 import { seedSiteDiary } from './seed-site-diary'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
@@ -556,6 +557,7 @@ async function seed() {
   const costs = await seedVentoCosts()
   const procurement = await seedVentoProcurement()
   const purchasing = await seedVentoPurchasing()
+  const sales = await seedVentoSales()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -581,6 +583,8 @@ async function seed() {
     purchaseOrders: purchasing.purchaseOrders,
     materialRequests: purchasing.requests,
     goodsReceipts: purchasing.receipts,
+    units: sales.units,
+    priceLists: sales.priceLists,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -909,6 +913,32 @@ async function seedVentoPurchasing() {
     halima: await person('halima@ventohomes.ng'),
     aisha: await person('aisha@ventohomes.ng'),
     owner: await person('olumide@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Units and price lists (seed-sales.ts): Grace's units on the four projects and their prices,
+ * Phase 3 prices waiting for Aisha. After Land's encumbrances and the projects.
+ */
+async function seedVentoSales() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedSales(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
     storage: seedStorage,
   })
 }

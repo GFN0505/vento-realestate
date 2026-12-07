@@ -1,4 +1,4 @@
-import { type Entity, PARCEL_STATUS_LABELS, type ParcelDetail } from '@vento/shared'
+import type { Entity, ParcelDetail } from '@vento/shared'
 import { type Path, useForm, useWatch } from 'react-hook-form'
 import { type BoundarySection, BoundarySectionField } from './boundary-section'
 import { MoreOptions } from './more-options'
@@ -68,10 +68,6 @@ export function ParcelForm({
     name: ['state', 'stages', 'status'],
   })
   const preview = documents ? previewStages(state, stages, documents.types) : []
-  const locked =
-    parcel && (parcel.status === 'in_development' || parcel.status === 'sold_out')
-      ? PARCEL_STATUS_LABELS[parcel.status]
-      : null
   const statusNote =
     documents && opensTitled(status, preview)
       ? 'Opens as Titled: every stage has its document.'
@@ -102,7 +98,6 @@ export function ParcelForm({
         companies={companies}
         excludeId={parcel?.id}
         autoFocusName={autoFocusName}
-        statusLocked={locked}
         statusNote={statusNote}
         afterSize={boundary && <BoundarySectionField section={boundary} form={form} />}
       />

@@ -205,6 +205,30 @@ export const AUDIT_ACTIONS = [
   'projects.goods.received',
   /** `metadata.reason`, `value`, `poStatus`. */
   'projects.goods.reversed',
+  // Sales & CRM (slice 1). Every event's metadata carries `projectId` and `entityId`. Types and
+  // runs target the project (its Activity); unit events the unit; list events the price list.
+  /** `metadata.typeId`, `typeName`; before and after per field on update. */
+  'sales.unit_type.created',
+  'sales.unit_type.updated',
+  'sales.unit_type.removed',
+  /** Once per run: `metadata.count`, `first`, `last`, `blocks`, `typeNames`. */
+  'sales.units.created',
+  /** Before and after per field. */
+  'sales.unit.updated',
+  'sales.unit.released',
+  'sales.unit.held_back',
+  'sales.unit.archived',
+  'sales.unit.restored',
+  /** `metadata.priceListId`; before and after on update. */
+  'sales.price_list.created',
+  'sales.price_list.updated',
+  'sales.price_list.deleted',
+  /** Written before the engine runs or waits; `metadata.reason` when given. */
+  'sales.price_list.sent',
+  /** `metadata.approvedBy` or `noRule`; `effectiveFrom` before and after when it moved. */
+  'sales.price_list.approved',
+  /** Organization target: the discount limit before and after. */
+  'sales.settings.updated',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

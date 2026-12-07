@@ -35,6 +35,8 @@ import {
   parcelBoundaries,
   parcels,
   passkeys,
+  priceListPrices,
+  priceLists,
   projectAreas,
   projectIssues,
   projectMilestones,
@@ -48,6 +50,8 @@ import {
   titleDocuments,
   titleDocumentVersions,
   titleStages,
+  units,
+  unitTypes,
   users,
   vendorProfiles,
   vendorRegistrations,
@@ -83,6 +87,7 @@ import {
   createOrganization,
   createParcel,
   createPhotoFiles,
+  createPriceList,
   createProject,
   createPurchaseOrder,
   createReadyFile,
@@ -90,6 +95,8 @@ import {
   createSession,
   createSuperAdmin,
   createTitleDocument,
+  createUnits,
+  createUnitType,
   createUser,
   createVendor,
   setOverride,
@@ -1696,5 +1703,158 @@ async function vendorRowsOf(tx: Parameters<typeof createParcel>[0], organization
       .select()
       .from(auditEvents)
       .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: Sales units and price lists (slice 1)', () => {
+  it('answers not found for their projects, types, units and lists, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirType = await createUnitType(tx, theirs, theirProject)
+      const {
+        units: [theirUnit],
+      } = await createUnits(tx, theirs, theirProject, { type: theirType })
+      const theirDraft = await createPriceList(tx, theirs, theirProject, {
+        effectiveFrom: '2099-01-01',
+        prices: [{ typeId: theirType.id, price: '1000' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myType = await createUnitType(tx, mine, myProject)
+      const { client } = clientAs(tx, mine.owner)
+      const before = await salesRowsOf(tx, theirs.id)
+      const unitId = theirUnit?.id ?? ''
+      const listFields = { name: 'Mine now', effectiveFrom: '2099-01-01' }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['unitTypes.list', () => client.sales.unitTypes.list({ projectId: theirProject.id })],
+        [
+          'unitTypes.create',
+          () =>
+            client.sales.unitTypes.create({
+              projectId: theirProject.id,
+              name: 'Mine',
+              kind: 'plot',
+              sizeSqm: '600',
+            }),
+        ],
+        [
+          'unitTypes.update',
+          () => client.sales.unitTypes.update({ id: theirType.id, name: 'Mine' }),
+        ],
+        ['unitTypes.remove', () => client.sales.unitTypes.remove({ id: theirType.id })],
+        [
+          'units.preview',
+          () =>
+            client.sales.units.preview({
+              projectId: theirProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        [
+          'units.bulkCreate (their project)',
+          () =>
+            client.sales.units.bulkCreate({
+              projectId: theirProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        [
+          'units.bulkCreate (their type)',
+          () =>
+            client.sales.units.bulkCreate({
+              projectId: myProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        ['units.grid', () => client.sales.units.grid({ projectId: theirProject.id })],
+        ['units.get', () => client.sales.units.get({ id: unitId })],
+        [
+          'units.update',
+          () => client.sales.units.update({ id: unitId, expectedVersion: 1, notes: 'x' }),
+        ],
+        [
+          'units.setReleased',
+          () => client.sales.units.setReleased({ ids: [unitId], released: false }),
+        ],
+        ['units.archive', () => client.sales.units.archive({ id: unitId })],
+        ['units.restore', () => client.sales.units.restore({ id: unitId })],
+        ['units.activity', () => client.sales.units.activity({ id: unitId })],
+        ['priceLists.list', () => client.sales.priceLists.list({ projectId: theirProject.id })],
+        [
+          'priceLists.overview',
+          () => client.sales.priceLists.overview({ projectId: theirProject.id }),
+        ],
+        ['priceLists.get', () => client.sales.priceLists.get({ id: theirDraft.id })],
+        [
+          'priceLists.create (their project)',
+          () => client.sales.priceLists.create({ projectId: theirProject.id, ...listFields }),
+        ],
+        [
+          'priceLists.create (their type)',
+          () =>
+            client.sales.priceLists.create({
+              projectId: myProject.id,
+              ...listFields,
+              prices: [{ typeId: theirType.id, price: '1000' }],
+            }),
+        ],
+        [
+          'priceLists.create (their unit)',
+          () =>
+            client.sales.priceLists.create({
+              projectId: myProject.id,
+              ...listFields,
+              prices: [{ typeId: myType.id, price: '1000' }],
+              unitPrices: [{ unitId, price: '1000' }],
+            }),
+        ],
+        [
+          'priceLists.update',
+          () =>
+            client.sales.priceLists.update({
+              id: theirDraft.id,
+              expectedVersion: 1,
+              ...listFields,
+            }),
+        ],
+        ['priceLists.remove', () => client.sales.priceLists.remove({ id: theirDraft.id })],
+        [
+          'priceLists.send',
+          () => client.sales.priceLists.send({ id: theirDraft.id, expectedVersion: 1 }),
+        ],
+        [
+          'approvals.preview (their list)',
+          () =>
+            client.approvals.preview({
+              actionKey: 'sales.price_list.approve',
+              subject: { type: 'price_list', id: theirDraft.id },
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await salesRowsOf(tx, theirs.id)).toEqual(before)
+      expect((await client.sales.units.list({})).total).toBe(0)
+      expect((await client.sales.units.list({ projectId: theirProject.id })).total).toBe(0)
+      const home = await client.sales.home({ projectId: theirProject.id })
+      expect(home).toMatchObject({ availability: [], unitsAvailable: { count: 0 } })
+      expect((await client.sales.home({ entityId: theirProject.entityId })).availability).toEqual(
+        [],
+      )
+    }))
+})
+
+/** Every Sales row of an organization, to prove an attempt wrote nothing. */
+async function salesRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    types: await tx.select().from(unitTypes).where(eq(unitTypes.organizationId, organizationId)),
+    units: await tx.select().from(units).where(eq(units.organizationId, organizationId)),
+    lists: await tx.select().from(priceLists).where(eq(priceLists.organizationId, organizationId)),
+    prices: await tx
+      .select()
+      .from(priceListPrices)
+      .where(eq(priceListPrices.organizationId, organizationId)),
   }
 }

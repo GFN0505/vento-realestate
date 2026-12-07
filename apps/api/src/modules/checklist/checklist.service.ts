@@ -22,6 +22,10 @@ type FactsRow = {
   invited_people: number
   has_project: boolean | null
   first_project_name: string | null
+  unit_count: number
+  unit_project_count: number
+  units_project_id: string | null
+  units_project_name: string | null
   viewer_two_step_on: boolean | null
   hidden_at: Date | string | null
   completed_at: Date | string | null
@@ -61,9 +65,25 @@ async function loadFacts(ctx: ServiceContext) {
       exists (select 1 from projects where ${projectScope(ctx)}) as has_project,
       (select name from projects where ${projectScope(ctx)}
         order by created_at, id limit 1) as first_project_name,
+      -- Sales slice 1: live units in scope, and the project the units item names.
+      (select count(*) from units u join projects on projects.organization_id = u.organization_id
+        and projects.id = u.project_id
+        where ${projectScope(ctx)} and u.archived_at is null)::int as unit_count,
+      (select count(distinct u.project_id) from units u
+        join projects on projects.organization_id = u.organization_id and projects.id = u.project_id
+        where ${projectScope(ctx)} and u.archived_at is null)::int as unit_project_count,
+      fp.id as units_project_id, fp.name as units_project_name,
       (select two_factor_enabled from users where id = ${ctx.user.id}) as viewer_two_step_on,
       m.checklist_hidden_at as hidden_at, m.checklist_completed_at as completed_at
     from members m
+    left join lateral (
+      select projects.id, projects.name from projects
+      where ${projectScope(ctx)} and projects.archived_at is null
+      order by exists (select 1 from units u where u.organization_id = projects.organization_id
+          and u.project_id = projects.id and u.archived_at is null) desc,
+        projects.created_at, projects.id
+      limit 1
+    ) fp on true
     where m.organization_id = ${org} and m.id = ${ctx.member.id}
   `)
   const row = result.rows[0]
@@ -79,6 +99,12 @@ async function loadFacts(ctx: ServiceContext) {
     invitedPeople: row?.invited_people ?? 0,
     hasProject: Boolean(row?.has_project),
     firstProjectName: row?.first_project_name ?? null,
+    unitCount: row?.unit_count ?? 0,
+    unitProjectCount: row?.unit_project_count ?? 0,
+    firstUnitsProject:
+      row?.units_project_id && row.units_project_name
+        ? { id: row.units_project_id, name: row.units_project_name }
+        : null,
   }
   return {
     facts,
@@ -110,6 +136,7 @@ export async function getChecklist(
     setsUpProjects:
       (ctx.member.roleKey === 'owner' || ctx.member.roleKey === 'admin') &&
       hasPermission(ctx.member.permissions, 'projects', 'create'),
+    addsUnits: hasPermission(ctx.member.permissions, 'sales', 'create'),
   })
   const allDone = items.every((i) => i.done)
   let completed = completedAt

@@ -9,7 +9,7 @@ import {
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { memberProjectLimits, milestoneEvidence, projects } from '@/db/schema'
+import { memberProjectLimits, milestoneEvidence, projects, units } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
@@ -34,12 +34,15 @@ import {
   createOrganization,
   createParcel,
   createPhotoFiles,
+  createPriceList,
   createProject,
   createPurchaseOrder,
   createRate,
   createReadyFile,
   createRegistration,
   createTitleDocument,
+  createUnits,
+  createUnitType,
   createVendor,
   keepOriginalBudgetOf,
   phaseSplitOf,
@@ -1886,5 +1889,269 @@ describe('permissions matrix: goods received', MATRIX, () => {
           result: c.action === 'view' ? 'allowed' : 'denied',
         })
       }
+    }))
+})
+
+/**
+ * Sales (slice 1, plan §5): view reads, create adds types and units, edit changes units, types
+ * and price lists, delete archives units; the settings need Settings edit. A fresh record for each
+ * changing call, so one never spoils the next.
+ */
+async function salesMatrix(
+  tx: DbOrTx,
+  org: TestOrg,
+  actor: TestUser,
+  entityId: string,
+  prefix = 'Sales',
+) {
+  const { client } = clientAs(tx, actor)
+  const project = await createProject(tx, org, {
+    entityId,
+    name: `${prefix} Gardens`,
+    status: 'in_construction',
+  })
+  const type = await createUnitType(tx, org, project)
+  const spare = await createUnitType(tx, org, project, { name: 'Spare type' })
+  const { units: list } = await createUnits(tx, org, project, {
+    type,
+    numbers: ['A-01', 'A-02', 'A-03', 'A-04', 'A-05'],
+  })
+  const [viewed, edited, released, archived, restored] = list.map((u) => u.id)
+  await tx
+    .update(units)
+    .set({ archivedAt: new Date(), archivedByUserId: org.owner.id })
+    .where(eq(units.id, restored ?? ''))
+  const other = await createProject(tx, org, {
+    entityId,
+    name: `${prefix} Lists`,
+    status: 'in_construction',
+  })
+  const otherType = await createUnitType(tx, org, other)
+  const draft = await createPriceList(tx, org, project, {
+    name: 'Phase 3 prices',
+    effectiveFrom: '2099-01-01',
+    prices: [{ typeId: type.id, price: '1000' }],
+  })
+  const sendable = await createPriceList(tx, org, other, {
+    name: 'Phase 2 prices',
+    effectiveFrom: '2099-01-01',
+    prices: [{ typeId: otherType.id, price: '1000' }],
+  })
+  const third = await createProject(tx, org, { entityId, name: `${prefix} Third` })
+  const removable = await createProject(tx, org, { entityId, name: `${prefix} Fourth` })
+  const removing = await createPriceList(tx, org, removable, {
+    name: 'Old draft',
+    effectiveFrom: '2099-01-01',
+  })
+  const fields = { name: 'Phase 3 prices', effectiveFrom: '2099-02-01' }
+  type SalesCase = Case & { action: PermissionAction; module?: 'sales' | 'settings' }
+  const cases: SalesCase[] = [
+    {
+      name: 'sales.unitTypes.list',
+      action: 'view',
+      call: (x) => x.sales.unitTypes.list({ projectId: project.id }),
+    },
+    {
+      name: 'sales.unitTypes.create',
+      action: 'create',
+      call: (x) =>
+        x.sales.unitTypes.create({
+          projectId: project.id,
+          name: 'Shop',
+          kind: 'shop',
+          sizeSqm: '40',
+        }),
+    },
+    {
+      name: 'sales.unitTypes.update',
+      action: 'edit',
+      call: (x) => x.sales.unitTypes.update({ id: type.id, sizeSqm: '181' }),
+    },
+    {
+      name: 'sales.unitTypes.remove',
+      action: 'edit',
+      call: (x) => x.sales.unitTypes.remove({ id: spare.id }),
+    },
+    {
+      name: 'sales.units.preview',
+      action: 'create',
+      call: (x) =>
+        x.sales.units.preview({ projectId: project.id, rows: [{ from: 'B-01', typeId: type.id }] }),
+    },
+    {
+      name: 'sales.units.bulkCreate',
+      action: 'create',
+      call: (x) =>
+        x.sales.units.bulkCreate({
+          projectId: project.id,
+          rows: [{ from: 'B-01', typeId: type.id }],
+        }),
+    },
+    {
+      name: 'sales.units.grid',
+      action: 'view',
+      call: (x) => x.sales.units.grid({ projectId: project.id }),
+    },
+    { name: 'sales.units.list', action: 'view', call: (x) => x.sales.units.list({}) },
+    {
+      name: 'sales.units.get',
+      action: 'view',
+      call: (x) => x.sales.units.get({ id: viewed ?? '' }),
+    },
+    {
+      name: 'sales.units.update',
+      action: 'edit',
+      call: (x) =>
+        x.sales.units.update({ id: edited ?? '', expectedVersion: 1, notes: 'Corner piece' }),
+    },
+    {
+      name: 'sales.units.setReleased',
+      action: 'edit',
+      call: (x) => x.sales.units.setReleased({ ids: [released ?? ''], released: false }),
+    },
+    {
+      name: 'sales.units.archive',
+      action: 'delete',
+      call: (x) => x.sales.units.archive({ id: archived ?? '' }),
+    },
+    {
+      name: 'sales.units.restore',
+      action: 'delete',
+      call: (x) => x.sales.units.restore({ id: restored ?? '' }),
+    },
+    {
+      name: 'sales.units.activity',
+      action: 'view',
+      call: (x) => x.sales.units.activity({ id: viewed ?? '' }),
+    },
+    {
+      name: 'sales.priceLists.list',
+      action: 'view',
+      call: (x) => x.sales.priceLists.list({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceLists.overview',
+      action: 'view',
+      call: (x) => x.sales.priceLists.overview({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceLists.get',
+      action: 'view',
+      call: (x) => x.sales.priceLists.get({ id: draft.id }),
+    },
+    {
+      name: 'sales.priceLists.create',
+      action: 'edit',
+      call: (x) => x.sales.priceLists.create({ projectId: third.id, ...fields }),
+    },
+    {
+      name: 'sales.priceLists.update',
+      action: 'edit',
+      call: (x) => x.sales.priceLists.update({ id: draft.id, expectedVersion: 1, ...fields }),
+    },
+    {
+      name: 'sales.priceLists.remove',
+      action: 'edit',
+      call: (x) => x.sales.priceLists.remove({ id: removing.id }),
+    },
+    {
+      name: 'sales.priceLists.send',
+      action: 'edit',
+      call: (x) => x.sales.priceLists.send({ id: sendable.id, expectedVersion: 1 }),
+    },
+    { name: 'sales.settings.get', action: 'view', call: (x) => x.sales.settings.get({}) },
+    {
+      name: 'sales.settings.update',
+      action: 'edit',
+      module: 'settings',
+      allEntities: true,
+      call: (x) => x.sales.settings.update({ expectedVersion: 0, discountLimitPercent: '6' }),
+    },
+    { name: 'sales.home', action: 'view', call: (x) => x.sales.home({}) },
+  ]
+  return { client, cases, projectIds: [project.id, other.id, third.id, removable.id] }
+}
+
+describe('permissions matrix: Sales', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, victoria, actor } = await projectsActor(tx, role)
+      const { client, cases } = await salesMatrix(tx, org, actor, victoria.id)
+      for (const c of cases) {
+        const allows = defaultRoleAllows(role, c.module ?? 'sales', c.action)
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (an admin limited to Parkview) do all but the settings there, nothing on Victoria Gardens', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const own = await salesMatrix(tx, org, actor, parkview.id)
+      for (const c of own.cases) {
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(own.client)) }).toEqual({
+          procedure: c.name,
+          result: c.allEntities ? 'all_entities_required' : 'allowed',
+        })
+      }
+      const other = await salesMatrix(tx, org, actor, victoria.id, 'Not hers')
+      const listing = new Set([
+        'sales.units.list',
+        'sales.home',
+        'sales.settings.get',
+        'sales.settings.update',
+      ])
+      for (const c of other.cases.filter((x) => !listing.has(x.name))) {
+        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect((await other.client.sales.units.list({ entityId: victoria.id })).total).toBe(0)
+    }))
+
+  it('lets Halima (limited to her projects) read Sales there only', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
+      const own = await salesMatrix(tx, org, halima.user, victoria.id, 'Hers')
+      await limitTo(tx, org, halima.member.id, own.projectIds)
+      for (const c of own.cases) {
+        const allows = defaultRoleAllows('project_manager', c.module ?? 'sales', c.action)
+        const expected = !allows
+          ? 'permission'
+          : c.allEntities
+            ? 'all_entities_required'
+            : 'allowed'
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(own.client)) }).toEqual({
+          procedure: c.name,
+          result: expected,
+        })
+      }
+      const other = await salesMatrix(tx, org, halima.user, victoria.id, 'Not hers')
+      for (const c of other.cases.filter(
+        (x) =>
+          x.action === 'view' &&
+          x.name !== 'sales.units.list' &&
+          x.name !== 'sales.home' &&
+          x.name !== 'sales.settings.get',
+      )) {
+        await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+    }))
+
+  it('lets Aisha (Finance) see units and prices and approve lists, but change nothing', () =>
+    withRollback(async (tx) => {
+      const { org, victoria } = await projectsActor(tx, 'owner')
+      const aisha = await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
+      const { client, cases } = await salesMatrix(tx, org, aisha.user, victoria.id, 'Aisha')
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: c.action === 'view' ? 'allowed' : 'denied',
+        })
+      }
+      expect(defaultRoleAllows('finance', 'sales', 'approve')).toBe(true)
     }))
 })

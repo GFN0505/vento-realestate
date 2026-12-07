@@ -14,6 +14,7 @@ import { onboardingRouter } from '@/modules/onboarding/onboarding.router'
 import { organizationRouter } from '@/modules/organization/organization.router'
 import { projectsRouter } from '@/modules/projects/projects.router'
 import { rolesRouter } from '@/modules/roles/roles.router'
+import { salesRouter } from '@/modules/sales/sales.router'
 import { teamRouter } from '@/modules/team/team.router'
 import { os } from '@/orpc'
 import { CONSOLE_PUBLIC_PROCEDURES, consoleRouter } from '@/platform/console/console.router'
@@ -36,6 +37,7 @@ export const router = os.router({
   files: filesRouter,
   land: landRouter,
   projects: projectsRouter,
+  sales: salesRouter,
   console: consoleRouter,
 })
 export type Router = typeof router

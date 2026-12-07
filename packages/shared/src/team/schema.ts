@@ -167,6 +167,11 @@ export const checklistItemKey = z.enum([
   'invite_team',
   /** "Create your first project": owners and admins who can create projects, with Projects. */
   'first_project',
+  /**
+   * "Add units to {project}" (Sales slice 1): viewers who can add units, with Sales, once a
+   * project exists in their scope.
+   */
+  'first_units',
 ])
 export type ChecklistItemKey = z.infer<typeof checklistItemKey>
 
@@ -175,6 +180,8 @@ export const checklistItem = z.object({
   done: z.boolean(),
   /** What made it done: "Vento Homes Ltd", "On for you", "3 people invited"… null while open. */
   detail: z.string().nullable(),
+  /** The project the item is about ("Add units to Victoria Gardens Phase 2"), when it has one. */
+  project: z.object({ id, name: z.string() }).optional(),
 })
 export type ChecklistItem = z.infer<typeof checklistItem>
 

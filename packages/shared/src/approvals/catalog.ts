@@ -72,6 +72,7 @@ export const APPROVAL_ACTION_KEYS = [
   'land.encumbrance.clear',
   'projects.boq.change',
   'projects.po.approve',
+  'sales.price_list.approve',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -177,6 +178,24 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
       { minAmount: '5000000.00', steps: [['finance']] },
       { minAmount: '20000000.00', steps: [['finance'], ['owner']] },
     ],
+  },
+  // Sales & CRM slice 1 (decision 0040): a price list is what every quote reads, so Finance
+  // approves it. Owners can narrow or remove the rule (`run`); a list never goes current on the
+  // maker's word while a rule applies and nobody else can approve (`refuse`).
+  'sales.price_list.approve': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Change a price list',
+    doing: 'Changing a price list',
+    chip: 'Prices',
+    hasAmount: false,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever drafted or changed it',
+    rulesFrom: null,
+    approveLabel: (s) => `Approve ${s.recordLabel}`,
+    defaults: [{ minAmount: null, steps: [['finance']] }],
   },
 }
 

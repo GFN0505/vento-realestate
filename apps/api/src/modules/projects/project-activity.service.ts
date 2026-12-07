@@ -1,5 +1,5 @@
 import { hasPermission, projectActivityLine } from '@vento/shared'
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, notLike, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { runQueries } from '@/db/run-queries'
 import { auditEvents, parcels } from '@/db/schema'
@@ -39,11 +39,15 @@ export async function projectActivity(
   input: { id: string; page: number; pageSize: number },
 ) {
   const project = await loadProject(ctx.db, ctx, input.id)
+  // Sales' type and unit events show only to viewers who can see Sales (plan risk 13).
+  const seesSales =
+    ctx.features.has('sales') && hasPermission(ctx.member.permissions, 'sales', 'view')
   const where = and(
     eq(auditEvents.organizationId, ctx.organizationId),
     eq(auditEvents.targetType, 'project'),
     eq(auditEvents.targetId, project.id),
     ne(auditEvents.action, 'projects.file.link_issued'),
+    seesSales ? undefined : notLike(auditEvents.action, 'sales.%'),
   )
   const { limit, offset } = pageOffset(input)
   const [rows, [count]] = await runQueries(ctx.db, [
