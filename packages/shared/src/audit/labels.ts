@@ -10,6 +10,7 @@ import { hectares } from '../land/size'
 import { AUDIT_ACTIONS, type AuditAction } from './actions'
 import { beaconCountText, landWhat } from './land-labels'
 import { projectsWhat } from './projects-labels'
+import { salesWhat } from './sales-labels'
 
 // The audit log in plain words (spec: no codes, ids or JSON). Every action needs an entry here;
 // the labels test fails otherwise, so a new AUDIT_ACTIONS value can't ship unlabelled.
@@ -388,6 +389,21 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'projects.po.cancelled': s('projects', 'Cancelled a purchase order', projectsWhat.poCancelled),
   'projects.goods.received': s('projects', 'Received goods', projectsWhat.goodsReceived),
   'projects.goods.reversed': s('projects', 'Reversed goods received', projectsWhat.goodsReversed),
+  'sales.unit_type.created': s('sales', 'Added a unit type', salesWhat.typeCreated),
+  'sales.unit_type.updated': s('sales', 'Changed a unit type', salesWhat.typeUpdated),
+  'sales.unit_type.removed': s('sales', 'Removed a unit type', salesWhat.typeRemoved),
+  'sales.units.created': s('sales', 'Added units', salesWhat.unitsCreated),
+  'sales.unit.updated': s('sales', 'Changed a unit', salesWhat.unitUpdated),
+  'sales.unit.released': s('sales', 'Released a unit for sale', salesWhat.unitReleased),
+  'sales.unit.held_back': s('sales', 'Held back a unit', salesWhat.unitHeldBack),
+  'sales.unit.archived': s('sales', 'Archived a unit', salesWhat.unitArchived),
+  'sales.unit.restored': s('sales', 'Restored a unit', salesWhat.unitRestored),
+  'sales.price_list.created': s('sales', 'Drafted prices', salesWhat.listCreated),
+  'sales.price_list.updated': s('sales', 'Changed draft prices', salesWhat.listUpdated),
+  'sales.price_list.deleted': s('sales', 'Deleted draft prices', salesWhat.listDeleted),
+  'sales.price_list.sent': s('sales', 'Sent prices for approval', salesWhat.listSent),
+  'sales.price_list.approved': s('sales', 'Approved prices', salesWhat.listApproved),
+  'sales.settings.updated': s('sales', 'Changed the sales settings'),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -536,6 +552,18 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   lines: 'Lines',
   subtotal: 'Subtotal',
   total: 'Total',
+  // Sales (slice 1), stored as words: the block's and type's names, sizes and money as stored
+  // decimals, prices as "3-bed terrace ₦85,000,000" lines.
+  block: 'Block',
+  sizeSqm: 'Size (m²)',
+  unitKind: 'Kind',
+  bedrooms: 'Bedrooms',
+  effectiveFrom: 'Effective from',
+  prices: 'Prices',
+  unitPrices: 'Unit prices',
+  charges: 'Charges',
+  listNote: 'Note',
+  discountLimitPercent: 'Discount limit (%)',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'

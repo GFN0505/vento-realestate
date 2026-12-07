@@ -120,6 +120,23 @@ export const badRequestReason = z.enum([
   'date_out_of_window',
   /** Received on before the PO was approved. */
   'before_approval',
+  // Sales & CRM (slice 1): units and price lists.
+  /** From and To without the same start and a number at the end, or To before From. */
+  'range_invalid',
+  /** More than 500 units in one run ("Add up to 500 units at a time."). */
+  'too_many_units',
+  /** A project already with 30 unit types. */
+  'too_many_types',
+  /** A run that would take the project past 50 areas. */
+  'too_many_areas',
+  /** The same number in two rows of a run ("A-05 is in two rows."). */
+  'duplicate_in_run',
+  /** An effective date before today in Lagos ("Pick today or a later date."). */
+  'past_date',
+  /** Sending a price list with no price on it. */
+  'no_prices',
+  /** Release or hold back units of more than one project at once. */
+  'mixed_projects',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -390,6 +407,25 @@ export const conflictReason = z.enum([
   'po_closed',
   /** Reversing a delivery Finance has billed (unreachable until vendor bills). */
   'goods_billed',
+  // Sales & CRM (slice 1): units and price lists.
+  /** Another unit type of the project has this name (any case). */
+  'type_name_taken',
+  /** Removing a unit type that units or prices use. */
+  'type_in_use',
+  /** Another unit of the project has this number (any case, archived ones included). */
+  'number_taken',
+  /** Holding back, archiving or re-numbering a unit with a reservation or a sale. */
+  'has_sale',
+  /** A second draft price list on a project ("Phase 3 prices is already a draft …"). */
+  'draft_exists',
+  /** Another approved list of the project starts on this date. */
+  'date_taken',
+  /** Changing or deleting an approved price list. */
+  'prices_locked',
+  /** Unlinking a blocked parcel from a project with units. */
+  'parcel_blocks_units',
+  /** Removing a project area that live units use ("Block A has 20 units …"). */
+  'area_has_units',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

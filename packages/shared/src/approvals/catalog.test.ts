@@ -122,7 +122,25 @@ describe('approvals catalog', () => {
       'land.encumbrance.clear',
       'projects.boq.change',
       'projects.po.approve',
+      'sales.price_list.approve',
     ])
+  })
+
+  it('sends every price list to Finance, refusing when nobody else can approve (decision 0040)', () => {
+    const meta = APPROVAL_ACTIONS['sales.price_list.approve']
+    expect(meta).toMatchObject({
+      module: 'sales',
+      feature: 'sales',
+      label: 'Change a price list',
+      chip: 'Prices',
+      hasAmount: false,
+      whenNoRule: 'run',
+      whenNoApprover: 'refuse',
+    })
+    expect(meta.defaults).toEqual([{ minAmount: null, steps: [['finance']] }])
+    expect(meta.approveLabel({ title: 'T', recordLabel: 'Phase 3 prices', amountText: null })).toBe(
+      'Approve Phase 3 prices',
+    )
   })
 
   it('sends POs over ₦5m to Finance, and over ₦20m to Finance then Owner (plan §7)', () => {

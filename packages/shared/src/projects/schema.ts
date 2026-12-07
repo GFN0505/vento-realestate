@@ -493,6 +493,11 @@ export const projectDetail = projectRow.extend({
   planVersion: z.number().int().min(1),
   plannedStartOn: isoDate.nullable(),
   plannedUnits: z.number().int().nullable(),
+  /**
+   * Sales' units ("Units 60 · 0 sold"): null unless Sales is available, the viewer can see
+   * Sales and the project has units. Then the header shows it instead of planned units.
+   */
+  units: z.object({ total: z.number().int().min(0), sold: z.number().int().min(0) }).nullable(),
   areas: z.array(z.object({ id, name: z.string() })),
   manager: z.object({ memberId: id, name: z.string() }).nullable(),
   /** Catalog order. */

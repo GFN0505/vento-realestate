@@ -1,0 +1,54 @@
+// Sales & CRM audit events in plain words (plan §6). Type and run events target the project (its
+// Activity); unit events the unit ("A-14 · Victoria Gardens Phase 2"); price-list events the list
+// ("Phase 3 prices · Victoria Gardens Phase 2"). Without a label (Activity) the sentence stops.
+
+type Event = {
+  targetLabel: string | null
+  metadata: Readonly<Record<string, unknown>> | null
+}
+
+const text = (e: Event, key: string): string | null => {
+  const v = e.metadata?.[key]
+  return typeof v === 'string' && v.trim() !== '' ? v : null
+}
+
+const on = (words: string, e: Event): string =>
+  e.targetLabel ? `${words} · ${e.targetLabel}` : words
+
+const named = (verb: string, fallback: string, key: string) => (e: Event) => {
+  const name = text(e, key)
+  return on(name ? `${verb} ${name}` : fallback, e)
+}
+
+/** "Added 60 units, A-01 to C-20". */
+function unitsCreated(e: Event): string {
+  const n = e.metadata?.count
+  const first = text(e, 'first')
+  const last = text(e, 'last')
+  if (typeof n !== 'number' || n < 1) return on('Added units', e)
+  const what = n === 1 ? '1 unit' : `${n.toLocaleString('en-NG')} units`
+  const range = first && last ? (first === last ? `, ${first}` : `, ${first} to ${last}`) : ''
+  return on(`Added ${what}${range}`, e)
+}
+
+function listSent(e: Event): string {
+  const waiting = text(e, 'outcome') === 'waiting'
+  return on(waiting ? 'Sent prices for approval' : 'Sent prices, approved at once', e)
+}
+
+export const salesWhat = {
+  typeCreated: named('Added unit type', 'Added a unit type', 'typeName'),
+  typeUpdated: named('Changed unit type', 'Changed a unit type', 'typeName'),
+  typeRemoved: named('Removed unit type', 'Removed a unit type', 'typeName'),
+  unitsCreated,
+  unitUpdated: (e: Event) => on('Changed a unit', e),
+  unitReleased: (e: Event) => on('Released a unit for sale', e),
+  unitHeldBack: (e: Event) => on('Held back a unit', e),
+  unitArchived: (e: Event) => on('Archived a unit', e),
+  unitRestored: (e: Event) => on('Restored a unit', e),
+  listCreated: (e: Event) => on('Drafted prices', e),
+  listUpdated: (e: Event) => on('Changed draft prices', e),
+  listDeleted: (e: Event) => on('Deleted draft prices', e),
+  listSent,
+  listApproved: (e: Event) => on('Approved prices', e),
+}

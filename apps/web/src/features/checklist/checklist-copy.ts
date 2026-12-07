@@ -30,6 +30,12 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Name it and where it is; add dates and phases when you have them',
     short: 'first project',
   },
+  // Sales slice 1: the label names the item's project in PR 2 ("Add units to {project}").
+  first_units: {
+    label: 'Add units',
+    open: 'Plots, houses, flats or shops, each with a price',
+    short: 'units added',
+  },
 }
 
 export const ALL_DONE_LINE = "You're set up. New steps appear here as you add projects and sales."

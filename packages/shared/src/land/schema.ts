@@ -636,6 +636,18 @@ export const landHome = z.object({
     activeCount: z.number().int().min(0),
     /** Blocking first, then by next date; at most 5. */
     active: z.array(landHomeEncumbrance),
+    /**
+     * Available units on blocked land in view ("24 units · ₦600m"), valued at current list
+     * prices; `unpriced` of them have none. Null unless Sales is available and the viewer can
+     * see Sales.
+     */
+    unitsBlocked: z
+      .object({
+        count: z.number().int().min(0),
+        value: z.string().regex(/^\d{1,12}\.\d{2}$/),
+        unpriced: z.number().int().min(0),
+      })
+      .nullable(),
   }),
   /** Only for people who can edit Land & title; by due date, then impact; at most 20. */
   queue: z.array(landQueueItem),
