@@ -79,20 +79,15 @@ test('Settings → Sales: a change made meanwhile is refused as stale and the ne
   await expect(owner.getByRole('alert')).toContainText(/changed .* a moment ago/)
 })
 
-test('Settings → Sales: loading, the error with Try again, and a person who can only read', async ({
+test('Settings → Sales: loading and the error with Try again; Sales staff (no Settings) get the 403', async ({
   signIn,
 }) => {
+  // A settings page like the others (CI fix, decision 12): Settings view and Sales view. The
+  // read-only state (Settings view, not every company) is covered in sales-settings-page.test.tsx.
   const grace = await signIn('sales')
-  const hold = await holdCall(grace, 'sales/settings/get')
   await grace.goto('/settings/sales')
+  await expect(grace.getByRole('heading', { name: /You don't have access/ })).toBeVisible()
   await expect(grace.getByLabel('Discount limit')).toHaveCount(0)
-  hold.release()
-  const limit = grace.getByLabel('Discount limit')
-  await expect(limit).toBeDisabled()
-  await expect(
-    grace.getByText('Only owners and admins with every company can change this.'),
-  ).toBeVisible()
-  await expect(grace.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   const out = await tryApi(grace, 'sales/settings/update', {
     expectedVersion: 0,
     discountLimitPercent: '1',
@@ -100,14 +95,20 @@ test('Settings → Sales: loading, the error with Try again, and a person who ca
   expect(out.ok).toBe(false)
   expect(out.status).toBe(403)
 
-  const fail = await failCall(grace, 'sales/settings/get')
-  await grace.reload()
-  await expect(grace.getByRole('alert')).toContainText(
+  const owner = await signIn('owner')
+  const hold = await holdCall(owner, 'sales/settings/get')
+  await owner.goto('/settings/sales')
+  await expect(owner.getByLabel('Discount limit')).toHaveCount(0)
+  hold.release()
+  await expect(owner.getByLabel('Discount limit')).toBeEnabled()
+  const fail = await failCall(owner, 'sales/settings/get')
+  await owner.reload()
+  await expect(owner.getByRole('alert')).toContainText(
     "Sales settings couldn't load. Check your connection and try again.",
   )
   await fail.release()
-  await grace.getByRole('button', { name: 'Try again' }).click()
-  await expect(grace.getByLabel('Discount limit')).toBeVisible()
+  await owner.getByRole('button', { name: 'Try again' }).click()
+  await expect(owner.getByLabel('Discount limit')).toBeVisible()
 })
 
 test('Home: Units available opens Units; Availability lists each project with its bar and opens its grid', async ({

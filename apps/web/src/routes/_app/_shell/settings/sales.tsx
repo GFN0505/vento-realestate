@@ -5,9 +5,13 @@ import { moduleGuard } from '@/features/shell/module-route'
 
 export const Route = createFileRoute('/_app/_shell/settings/sales')({
   // Organization-wide: the company switcher hides here (decision 0014).
-  staticData: { module: 'sales', orgWide: true },
+  // A settings page (its shell check is Settings view); the guard adds Sales view, as the section.
+  staticData: { module: 'settings', orgWide: true },
   codeSplitGroupings: [['loader', 'component']],
-  beforeLoad: moduleGuard('sales'),
+  beforeLoad: (context) => {
+    moduleGuard('settings')(context)
+    moduleGuard('sales')(context)
+  },
   loader: ({ context: { queryClient } }) => queryClient.prefetchQuery(salesSettingsQuery()),
   component: SalesSettingsPage,
 })

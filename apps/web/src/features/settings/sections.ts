@@ -95,14 +95,17 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     can: canSeeAuditLog,
   },
   {
-    // Sales slice 1: the discount limit. Anyone who sees Sales reads it (owners and admins with
-    // every company change it): the same rule as the route's guard, moduleGuard('sales').
+    // Sales slice 1: the discount limit. An organization section like the others: Settings view
+    // and Sales view (people without Settings never see a settings page, decision 12); owners
+    // and admins with every company change it. The route's guard checks the same two.
     key: 'sales',
     label: 'Sales',
     group: 'organization',
     to: '/settings/sales',
     can: (access) =>
-      access.features?.has('sales') === true && can(access.permissions, 'sales', 'view'),
+      access.features?.has('sales') === true &&
+      canViewSettings(access) &&
+      can(access.permissions, 'sales', 'view'),
   },
   {
     key: 'security',
