@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { UnitRunPreview } from '@vento/shared'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
@@ -41,8 +41,19 @@ export function useAddUnits(
 ) {
   const projectId = project?.id
   const queryClient = useQueryClient()
-  const [rows, setRows] = useState<RunRow[]>(() => [blankRow()])
-  const [types, setTypes] = useState<NewType[]>([])
+  const [rows, setRowsState] = useState<RunRow[]>(() => [blankRow()])
+  const [types, setTypesState] = useState<NewType[]>([])
+  // What was typed last, read by Preview and Create: a click straight after typing must never
+  // check the rows of the render before (CI flake, "A-03 is in two rows." missed).
+  const latest = useRef({ rows, types })
+  const setRows = (next: (rs: RunRow[]) => RunRow[]) => {
+    latest.current.rows = next(latest.current.rows)
+    setRowsState(latest.current.rows)
+  }
+  const setTypes = (next: (ts: NewType[]) => NewType[]) => {
+    latest.current.types = next(latest.current.types)
+    setTypesState(latest.current.types)
+  }
   const [problems, setProblems] = useState<RunProblems>({})
   const [preview, setPreview] = useState<UnitRunPreview | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -68,11 +79,12 @@ export function useAddUnits(
       focusFirst(formId, ['project'], { project: true })
       return null
     }
-    const run = checkRun(projectId, rows, types)
+    const { rows: now, types: newTypes } = latest.current
+    const run = checkRun(projectId, now, newTypes)
     if (!run.ok) {
       setProblems(run.problems)
       // Rows' fields carry their own ids (`${row.key}-from`), not the form's.
-      focusFirst('', fieldOrder(rows, types), run.problems)
+      focusFirst('', fieldOrder(now, newTypes), run.problems)
       return null
     }
     setProblems({})
