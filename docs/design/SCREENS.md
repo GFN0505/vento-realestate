@@ -6,7 +6,7 @@ The single list of every screen, sheet, dialog, document and message the product
 **Status** — `todo` · `pattern` (built from design-system patterns, no bespoke design) · `built` (matches its board) · `needs-design` (flagged for the next design pass)
 
 Every list screen implies its empty, filtered-empty, loading and error states (designed once on [States](claude-design/States.dc.html)); every form implies validation, saving and error states. Those aren't listed separately. Product rules the designs set are in [DESIGN-NOTES.md](DESIGN-NOTES.md).
-**Coverage:** 226 rows · 148 designed (29 of them partly) · 78 without a design.
+**Coverage:** 237 rows · 149 designed (30 of them partly) · 88 without a design.
 
 
 
@@ -135,6 +135,16 @@ Every list screen implies its empty, filtered-empty, loading and error states (d
 | Realtors list and realtor detail | – | todo |
 | WhatsApp conversation on contact | [BuyerProfile](claude-design/BuyerProfile.dc.html) | todo |
 | Buyer KYC and e-KYC verification | [BuyerProfile](claude-design/BuyerProfile.dc.html) | todo |
+| Units tab on project detail (Sales spec slice 1: units of the project, **Add units**, price lists link, Land's banner when blocked) | – | todo |
+| Buyers list (Sales spec slice 2: buyers with segment, KYC status, open subscriptions) | – | todo |
+| Add / edit buyer sheet with duplicate check on phone and email (Sales spec slice 2) | [AddLead](claude-design/AddLead.dc.html) (duplicate panel only) | todo |
+| Reserve sheet: reserve for a buyer, extend once, release (Sales spec slice 3) | – | todo |
+| Subscriptions list (Sales spec slice 3: chips Offered, Active, Overdue, Completed, Ended) | – | todo |
+| Extend offer sheet (Sales spec slice 3) | – | todo |
+| Letter terms sheet, per project (Sales spec slice 3) | – | todo |
+| Upload signed contract of sale sheet, with versions (Sales spec slice 5) | – | todo |
+| Log call sheet: outcome, note, promise-to-pay date (Sales spec slice 6) | – | todo |
+| Excel import: sales register kind, one row per unit (Sales spec slice 4) | – | todo |
 
 ## 5. Finance
 | Screen | Design | Status |
@@ -236,7 +246,7 @@ Every list screen implies its empty, filtered-empty, loading and error states (d
 | Role page: module × action grid (read-only for built-in roles, editable for custom), two-step switch with lock, save bar, Duplicate role, Preview this role, Delete role (brick 3c; brick 3d: roles list reads "Required" and the switch is locked on with its reason while the organization requires two-step for everyone; brick 4: **Send for approval** when a rule applies, waiting state, "Approves:" line linking to Approval rules, **View history**) | [SetPermissions](claude-design/SetPermissions.dc.html), [PermissionsMobile](claude-design/PermissionsMobile.dc.html) | built (organization lock todo, brick 3d) |
 | New role dialog (name, start from) and delete role confirm (brick 3c) | – | pattern |
 | Approval rules (brick 4; owners edit, others read-only; organization-wide): rules grouped by action with When (Any / Over ₦), Approved by (1–3 steps of roles), Companies, fixed extra condition, "no approval needed" line, amber "nobody can approve" warning; rule sheet; delete confirm | [SetApprovalRules](claude-design/SetApprovalRules.dc.html), [ApprovalRulesMobile](claude-design/ApprovalRulesMobile.dc.html) | built |
-| Fee and sales defaults, grace periods | – | todo |
+| Fee and sales defaults, grace periods (Sales spec: becomes **Settings → Sales**: reservation hold, offer period, discount limit, allocation threshold; grace periods move to payments) | – | todo |
 | Numbering (receipts, invoices, documents) | – | todo |
 | Message templates (WhatsApp, SMS, email) and reminder schedules | – | todo |
 | Integrations (Paystack, WhatsApp provider, e-signature, e-KYC) | [SetIntegrations](claude-design/SetIntegrations.dc.html) | todo |
@@ -270,6 +280,7 @@ Every list screen implies its empty, filtered-empty, loading and error states (d
 | Purchase order PDF (slice 4 PRs 4–5: drawn on the server from the snapshot taken at approval (decision 0037); letterhead with the company's name, RC and TIN, "Purchase order PO-0007", vendor with TIN, deliver to and by, payment terms, lines, VAT 7.5%, total, requested by (MR) and approved by; **Download PDF** and **Share** on the PO page) | [DocPO](claude-design/DocPO.dc.html) | built (departures in CHANGES) |
 | WHT credit note | [WHTCreditNote](claude-design/WHTCreditNote.dc.html) | todo |
 | Emails: invite, verify, reset, receipt, reminder, approval request (brick 4, with "request decided" to the maker and "approval rule changed" to other owners), digest | [EmailInvite](claude-design/EmailInvite.dc.html), [EmailVerify](claude-design/EmailVerify.dc.html), [EmailReset](claude-design/EmailReset.dc.html), [EmailReceipt](claude-design/EmailReceipt.dc.html), [EmailReminder](claude-design/EmailReminder.dc.html), [EmailApproval](claude-design/EmailApproval.dc.html), [EmailDigest](claude-design/EmailDigest.dc.html) | built for approval needed, request decided and approval rule changed; the rest todo |
+| Emails: letter of offer and allocation letter to the buyer, PDF attached, amount and due date first (Sales spec slices 3 and 5) | – (EmailReceipt layout) | todo |
 | Email: encumbrance recorded (Land & title slice 2; to owners whose companies include the parcel's: "Caveat recorded on Plot 22, Folu Ayo · blocks new sales" or "· Sales aren't blocked.", who recorded it and when it was served, **Open parcel**; never the claimant, lawyer or notes) | – (EmailApproval layout) | pattern |
 | Email: security alert (sign-in locked, password changed, two-step reset, backup code used; brick 3b adds "someone is now an owner"; brick 3d adds new sign-in from an unrecognised browser, passkey added, passkey removed, and "two-step no longer required for everyone" to owners) | – | pattern, needs-design (3d alerts todo) |
 | WhatsApp templates: reminder, overdue, receipt, construction update | [WAReminder](claude-design/WAReminder.dc.html), [WAOverdue](claude-design/WAOverdue.dc.html), [WAReceipt](claude-design/WAReceipt.dc.html), [WAConstruction](claude-design/WAConstruction.dc.html) | todo |
