@@ -29,8 +29,6 @@ export const PARCEL_STATUS_TONE: Readonly<Record<ParcelStatus, StatusTone>> = {
   under_acquisition: 'amber',
   acquired: 'blue',
   titled: 'emerald',
-  in_development: 'blue',
-  sold_out: 'slate',
 }
 
 /** The badge a parcel wears: archived wins over its status. */

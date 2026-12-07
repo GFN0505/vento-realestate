@@ -187,7 +187,7 @@ async function pipelineOf(db: DbOrTx, inView: SQL, today: string): Promise<Pipel
           and s.status <> 'granted'
         order by s.type limit 1
       ) c
-      where ${inView} and ${parcels.status} not in ('titled', 'in_development', 'sold_out')
+      where ${inView} and ${parcels.status} in ('prospect', 'under_acquisition', 'acquired')
     ), ranked as (
       select *, count(*) over (partition by type)::int as n,
         row_number() over (partition by type order by since desc, lower(name), id) as rn

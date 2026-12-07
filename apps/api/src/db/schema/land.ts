@@ -1,5 +1,7 @@
 import {
   PARCEL_STATUSES,
+  type ParcelStatus,
+  RETIRED_PARCEL_STATUSES,
   SIZE_UNITS,
   TITLE_DOCUMENT_TYPES,
   TITLE_STAGE_STATUSES,
@@ -32,7 +34,12 @@ import { entities, organizations } from './organization'
 // boundaries (slice 3, boundaries.ts) are a 1:1 table, so this row never carries their jsonb.
 // Catalog order lives in @vento/shared, not in the enums' order.
 
-export const parcelStatus = pgEnum('parcel_status', PARCEL_STATUSES)
+// The retired values stay in the database enum until 0048 drops them (Sales slice 1 PR 2): code
+// stops naming them first, so an instance still running during that deploy never sees one.
+export const parcelStatus = pgEnum('parcel_status', [
+  ...PARCEL_STATUSES,
+  ...RETIRED_PARCEL_STATUSES,
+])
 export const parcelSizeUnit = pgEnum('parcel_size_unit', SIZE_UNITS)
 export const titleStageType = pgEnum('title_stage_type', TITLE_STAGE_TYPES)
 export const titleStageStatus = pgEnum('title_stage_status', TITLE_STAGE_STATUSES)
@@ -59,7 +66,7 @@ export const parcels = pgTable(
     sizeEntered: numeric({ precision: 14, scale: 4 }).notNull(),
     /** Plots only; 600 is stored, never assumed later. */
     plotSizeSqm: numeric({ precision: 10, scale: 2 }),
-    status: parcelStatus().notNull().default('under_acquisition'),
+    status: parcelStatus().notNull().default('under_acquisition').$type<ParcelStatus>(),
     acquiredOn: date({ mode: 'string' }),
     acquisitionCost: numeric({ precision: 14, scale: 2 }),
     acquisitionCurrency: char({ length: 3 }).notNull().default('NGN'),
