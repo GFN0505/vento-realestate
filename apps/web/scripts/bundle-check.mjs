@@ -175,6 +175,22 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/procurement/purchases-tab.tsx'],
     kb: 25,
   },
+  // Slice 4 PR 7: Receive goods ≤ 38 KB (the route's split chunk: its loader and the form),
+  // precached for the offline start.
+  {
+    name: 'Receive goods',
+    roots: ['src/routes/_app/_shell/goods.new.tsx?tsr-split=component---loader'],
+    kb: 38,
+    lean: true,
+  },
+]
+
+// Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
+// first load may carry zod or decimal.js (they check with the shared words and integers).
+const HEAVY = [
+  'node_modules/zod/',
+  'node_modules/decimal.js/',
+  'packages/shared/src/common/decimal.ts',
 ]
 const over = []
 out('\nLazy chunks, gzipped:')
@@ -193,6 +209,14 @@ for (const budget of CHUNK_BUDGETS) {
   )
   out(`  ${kb(bytes).padStart(7)} KB  ${budget.name} (budget ${budget.kb} KB)`)
   if (bytes > budget.kb * 1000) over.push(`${budget.name}: ${kb(bytes)} KB, budget ${budget.kb} KB`)
+  if (!budget.lean) continue
+  // Everything the chunk loads through static imports that Home's first load doesn't already.
+  for (const file of chunkClosure(manifest, budget.roots).keys()) {
+    if (files.has(file) || !file.endsWith('.js')) continue
+    const map = JSON.parse(readFileSync(join(dist, `${file}.map`), 'utf8'))
+    const hit = (map.sources ?? []).find((source) => HEAVY.some((part) => source.includes(part)))
+    if (hit) over.push(`${budget.name} loads ${hit.slice(hit.indexOf('node_modules'))} (${file})`)
+  }
 }
 if (over.length > 0) {
   process.stderr.write(`\nbundle-check: lazy chunks over budget:\n  ${over.join('\n  ')}\n`)

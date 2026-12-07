@@ -60,4 +60,17 @@ describe('site diary boot', () => {
     await vi.waitFor(async () => expect(await loadSnapshot()).toBeUndefined())
     expect(deviceUser()).toBeNull()
   })
+
+  it('deletes its own offline start when a fresh me no longer saves on site', async () => {
+    const pm = testMe('project_manager')
+    await saveSnapshot(pm, LATER)
+    expect(deviceUser()).toBe(pm.user.id)
+    const queryClient = new QueryClient()
+    bootSiteDiary(queryClient)
+
+    queryClient.setQueryData(meQuery().queryKey, testMe('viewer', { user: pm.user, features: [] }))
+
+    await vi.waitFor(async () => expect(await loadSnapshot()).toBeUndefined())
+    expect(deviceUser()).toBeNull()
+  })
 })

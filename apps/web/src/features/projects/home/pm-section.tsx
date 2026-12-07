@@ -39,8 +39,9 @@ export function PmSection() {
   }
 
   const canViewLand = canViewModule(access, 'land')
-  const { rows, total } = pm ? pmQueue(pm, today, canViewLand) : { rows: [], total: 0 }
-  const sticky = pm?.onSite != null && can(access.permissions, 'projects', 'create')
+  const creates = can(access.permissions, 'projects', 'create')
+  const { rows, total } = pm ? pmQueue(pm, today, canViewLand, creates) : { rows: [], total: 0 }
+  const sticky = pm?.onSite != null && creates
   const deliveries = pm?.procurement?.deliveriesToday ?? []
 
   return (
@@ -58,7 +59,7 @@ export function PmSection() {
         {pm ? <MilestonesPanel items={pm.upcoming} today={today} /> : <MilestonesSkeleton />}
         {pm
           ? (pm.todayOnSite || deliveries.length > 0) && (
-              <TodayPanel items={pm.todayOnSite} deliveries={deliveries} />
+              <TodayPanel items={pm.todayOnSite} deliveries={deliveries} canReceive={creates} />
             )
           : canViewDiary(access) && <TodaySkeleton />}
       </div>

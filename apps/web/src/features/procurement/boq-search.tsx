@@ -3,7 +3,7 @@ import type { BoqItemRow } from '@vento/shared'
 import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import { orpc } from '@/lib/orpc'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
@@ -13,7 +13,7 @@ const PAGE = 8
 
 /** "18,400 bag at ₦8,600" */
 const itemFacts = (item: BoqItemRow) =>
-  `${quantityText(item.quantity)} ${item.unit} at ${naira(item.rate)}`
+  `${amountText(item.quantity, item.unit)} at ${naira(item.rate)}`
 
 /**
  * Pick an item from the project's BoQ (board MaterialRequest's items picker): search by

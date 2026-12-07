@@ -90,7 +90,7 @@ export async function openFormOnline(page: Page) {
 }
 
 /** The phone holds the last session's snapshot, and the key naming whose it is. */
-function hasOfflineStart(): Promise<boolean> {
+export function hasOfflineStart(): Promise<boolean> {
   return new Promise((resolve) => {
     const open = indexedDB.open('vento-site')
     // Not created yet: never create it here (an empty version 1 would stop the app's upgrade).

@@ -1,6 +1,6 @@
 import type { PoRow, RequestRow } from '@vento/shared'
 import type { StatusTone } from '@/components/status-badge'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText, quantityText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import { shortDate } from '@/features/projects/project-words'
 
@@ -81,7 +81,7 @@ export function poLinesSummary(po: Pick<PoRow, 'firstLine' | 'lineCount'>): stri
 /** "1,200 of 2,000 bag", or null when lines have different units. */
 export function receivedText(received: PoRow['received']): string | null {
   if (!received) return null
-  return `${quantityText(received.accepted)} of ${quantityText(received.of)} ${received.unit}`
+  return `${quantityText(received.accepted)} of ${amountText(received.of, received.unit)}`
 }
 
 /** A PO row's second line: "BUA Distributors Ltd · ₦21,070,000 · Deliver by 5 Dec". */
@@ -96,7 +96,7 @@ export function requestSummary(r: Pick<RequestRow, 'lines'>): string {
   const [first, ...rest] = r.lines
   if (!first) return ''
   const more = rest.length > 0 ? ` + ${rest.length} more` : ''
-  return `${quantityText(first.quantity)} ${first.unit} ${lowerFirst(first.description)}${more}`
+  return `${amountText(first.quantity, first.unit)} ${lowerFirst(first.description)}${more}`
 }
 
 /** "Waiting for a PO", "On PO-0007", "On 2 POs", "Cancelled". */
@@ -137,16 +137,14 @@ export function goesToText(names: readonly string[]): string | null {
 export function leftAtText(left: string | null, unit: string, rate: string | null): string {
   if (left === null || rate === null) return PROCUREMENT_COPY.notInBoq
   const over = left.startsWith('-')
-  const shown = quantityText(left.replace(/^-/, ''))
-  return over
-    ? `${shown} ${unit} over the BoQ at ${naira(rate)}`
-    : `${shown} ${unit} left at ${naira(rate)}`
+  const shown = amountText(left.replace(/^-/, ''), unit)
+  return over ? `${shown} over the BoQ at ${naira(rate)}` : `${shown} left at ${naira(rate)}`
 }
 
 /** More asked for than the BoQ has left: "2,000 bag requested · 1,111 left in the BoQ". */
 export function overLeftText(quantity: string, left: string, unit: string): string {
   const shown = left.startsWith('-') ? '0' : quantityText(left)
-  return `${quantityText(quantity)} ${unit} requested · ${shown} left in the BoQ`
+  return `${amountText(quantity, unit)} requested · ${shown} left in the BoQ`
 }
 
 const lowerFirst = (s: string) =>

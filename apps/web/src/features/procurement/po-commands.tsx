@@ -1,6 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { ClipboardListIcon, ClipboardPlusIcon, LoaderCircleIcon, PackageIcon } from 'lucide-react'
+import {
+  ClipboardListIcon,
+  ClipboardPlusIcon,
+  LoaderCircleIcon,
+  PackageCheckIcon,
+  PackageIcon,
+} from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
@@ -83,8 +89,9 @@ export function PoCommands({ search, close }: { search: string; close: () => voi
 
 /**
  * Purchasing's actions in ⌘K's Projects group (slice 4): **New purchase order** wherever the
- * viewer drafts POs (on a project's page, for that project; elsewhere its page asks), and
- * **Request materials** on a project's page that can take one.
+ * viewer drafts POs (on a project's page, for that project; elsewhere its page asks), **Receive
+ * goods** for the same people (its page picks the PO, offline too), and **Request materials** on
+ * a project's page that can take one.
  */
 export function ProcurementCommands({
   newPo,
@@ -138,6 +145,19 @@ export function ProcurementCommands({
         >
           <ClipboardPlusIcon aria-hidden />
           New purchase order
+        </CommandItem>
+      )}
+      {newPo && (
+        <CommandItem
+          value="procurement:receive"
+          keywords={['Receive goods', 'delivery delivered grn goods received note lorry truck']}
+          onSelect={() => {
+            close()
+            void router.navigate({ to: '/goods/new' })
+          }}
+        >
+          <PackageCheckIcon aria-hidden />
+          Receive goods
         </CommandItem>
       )}
     </>

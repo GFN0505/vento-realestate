@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { describe, expect, it } from 'vitest'
 import { UploadError } from '@/lib/upload/upload-error'
-import { classifySendError } from './classify'
+import { classifyGoodsError, classifySendError } from './classify'
 import { classifyUploadError, PHOTO_REFUSED } from './upload-outcome'
 
 const P = 'Victoria Gardens Phase 2'
@@ -67,6 +67,54 @@ describe('classifySendError', () => {
     expect(classifySendError(new ORPCError('NOT_FOUND', { status: 404 }), P)).toMatchObject({
       kind: 'refused',
       message: `You no longer have access to ${P}. Copy your text before removing this entry.`,
+    })
+  })
+})
+
+describe('classifyGoodsError', () => {
+  const label = {
+    projectName: P,
+    poReference: 'PO-0007',
+    organizationName: 'Vento Homes Ltd',
+  }
+  const over = 'Only 0 bags are left on PO-0007 for Cement 42.5R. Raise another PO for the extra.'
+
+  it.each([
+    ['a network failure', new TypeError('Failed to fetch'), { kind: 'retry' }],
+    ['an expired session', new ORPCError('UNAUTHORIZED', { status: 401 }), { kind: 'pause' }],
+  ])('treats %s as the diary does', (_, error, outcome) => {
+    expect(classifyGoodsError(error, label, true)).toEqual(outcome)
+  })
+
+  it('uploads swept delivery note photos again, as the diary does', () => {
+    expect(classifyGoodsError(err('BAD_REQUEST', 'file_unavailable'), label, true)).toEqual({
+      kind: 'reupload',
+      fileIds: ['01938000-0000-7000-8000-000000000009'],
+    })
+  })
+
+  it.each([
+    ['over_receipt', 'CONFLICT', over, over],
+    ['po_not_open', 'CONFLICT', 'PO-0007 was closed on 3 Dec.', 'PO-0007 was closed on 3 Dec.'],
+    ['other_person', 'CONFLICT', 'x', 'This delivery was saved by someone else on this phone.'],
+    ['client_id_taken', 'CONFLICT', 'x', 'This delivery was saved by someone else on this phone.'],
+    ['project_archived', 'CONFLICT', 'x', `${P} was archived.`],
+  ])('keeps %s with the words to act on', (reason, code, serverWords, message) => {
+    expect(classifyGoodsError(err(code, reason, serverWords), label, true)).toEqual({
+      kind: 'refused',
+      reason,
+      message,
+    })
+  })
+
+  it('says purchasing is off when me says so, else that access went', () => {
+    const gone = new ORPCError('NOT_FOUND', { status: 404 })
+    expect(classifyGoodsError(gone, label, false)).toMatchObject({
+      kind: 'refused',
+      message: "Purchasing isn't available in Vento Homes Ltd right now.",
+    })
+    expect(classifyGoodsError(gone, label, true)).toMatchObject({
+      message: 'You no longer have access to PO-0007.',
     })
   })
 })

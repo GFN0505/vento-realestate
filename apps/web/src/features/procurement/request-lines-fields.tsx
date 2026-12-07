@@ -2,7 +2,7 @@ import { XIcon } from 'lucide-react'
 import { useId } from 'react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText } from '@/features/projects/costs/boq-words'
 import { cleanQuantity } from '@/features/projects/costs/item-values'
 import { naira } from '@/features/projects/costs/money-words'
 import { PROCUREMENT_COPY } from './procurement-words'
@@ -45,7 +45,7 @@ export function RequestLinesFields({ lines, problems, onLine, onRemove }: Props)
                 <p className="flex min-w-0 flex-1 flex-col pt-0.5">
                   <span className="font-semibold text-sm">{line.item.description}</span>
                   <span className="text-muted-foreground text-xs tabular-nums">
-                    {quantityText(line.item.quantity)} {line.item.unit} in the BoQ at{' '}
+                    {amountText(line.item.quantity, line.item.unit)} in the BoQ at{' '}
                     {naira(line.item.rate)}
                   </span>
                 </p>

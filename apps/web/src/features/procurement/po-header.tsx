@@ -6,6 +6,7 @@ import {
   EllipsisIcon,
   LoaderCircleIcon,
   LockIcon,
+  PackageCheckIcon,
   PencilIcon,
   SendIcon,
   Share2Icon,
@@ -30,6 +31,8 @@ export type PoHeaderActions = {
   share: { run: () => void; pending: boolean } | null
   close: (() => void) | null
   cancel: (() => void) | null
+  /** Receive goods: the PO is approved or partly received and the viewer may receive. */
+  receive: boolean
 }
 
 const BAR =
@@ -42,13 +45,31 @@ const link =
  * The PO's header (board PODetail): "PO-0007" and where it stands, then vendor, lines and
  * project; the state's actions on the right: a draft's **Edit** and **Send for approval** /
  * **Issue PO**, an issued PO's **Download PDF** (and **Share** on phones), and ⋯ **Close PO**,
- * **Cancel PO**. Receiving goods arrives with goods received (PR 7).
+ * **Cancel PO**. While goods are expected, **Receive goods** is the primary (board PODetail) and
+ * the PDF steps back to outline; it works with no signal (the form is kept on the phone).
  */
 export function PoHeader({ po, actions }: { po: PoDetail; actions: PoHeaderActions }) {
   const online = useOnline()
   const status = poHeaderStatus(po)
   const offline = online ? undefined : PROCUREMENT_COPY.offlinePo
-  const { edit, send, pdf, share, close, cancel } = actions
+  const { edit, send, pdf, share, close, cancel, receive } = actions
+  const pdfButton = pdf && (
+    <Button
+      variant={receive ? 'outline' : 'default'}
+      onClick={pdf.run}
+      disabled={pdf.pending || !online}
+      aria-busy={pdf.pending || undefined}
+      title={offline}
+      className={receive ? 'max-md:h-11' : 'max-md:h-11 max-md:w-full max-md:shadow-lg'}
+    >
+      {pdf.pending ? (
+        <LoaderCircleIcon aria-hidden className="animate-spin" />
+      ) : (
+        <DownloadIcon aria-hidden />
+      )}
+      {PROCUREMENT_COPY.downloadPdf}
+    </Button>
+  )
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1.5">
@@ -108,9 +129,18 @@ export function PoHeader({ po, actions }: { po: PoDetail; actions: PoHeaderActio
             {PROCUREMENT_COPY.share}
           </Button>
         )}
-        {(send || pdf) && (
+        {receive && pdfButton}
+        {(send || pdf || receive) && (
           // The state's one primary; on phones it sticks above the tabs (board PODetailMobile).
           <div className={BAR}>
+            {receive && (
+              <Button asChild className="max-md:h-11 max-md:w-full max-md:shadow-lg">
+                <Link to="/goods/new" search={{ po: po.id }}>
+                  <PackageCheckIcon aria-hidden />
+                  Receive goods
+                </Link>
+              </Button>
+            )}
             {send && (
               <Button
                 onClick={send.run}
@@ -127,22 +157,7 @@ export function PoHeader({ po, actions }: { po: PoDetail; actions: PoHeaderActio
                 {send.label}
               </Button>
             )}
-            {pdf && (
-              <Button
-                onClick={pdf.run}
-                disabled={pdf.pending || !online}
-                aria-busy={pdf.pending || undefined}
-                title={offline}
-                className="max-md:h-11 max-md:w-full max-md:shadow-lg"
-              >
-                {pdf.pending ? (
-                  <LoaderCircleIcon aria-hidden className="animate-spin" />
-                ) : (
-                  <DownloadIcon aria-hidden />
-                )}
-                {PROCUREMENT_COPY.downloadPdf}
-              </Button>
-            )}
+            {!receive && pdfButton}
           </div>
         )}
         {(close || cancel) && (

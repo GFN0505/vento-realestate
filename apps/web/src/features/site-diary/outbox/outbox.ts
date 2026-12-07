@@ -1,10 +1,20 @@
 import { DIARY_MAX_WAIT_DAYS } from '@vento/shared'
 import type { IDBPTransaction } from 'idb'
+import { markQueued } from '@/lib/site-diary-device'
 import type { PreparedPhoto } from '../photos/prepare'
 import { type SiteDb, siteDb } from './db'
-import type { EntryPayload, OutboxEntry, OutboxPhoto, Owner } from './types'
+import type {
+  DiaryLabel,
+  EntryKind,
+  EntryPayload,
+  GoodsLabel,
+  GoodsPayload,
+  OutboxEntry,
+  OutboxPhoto,
+  Owner,
+} from './types'
 
-// The outbox (decision 0031): every diary save lands here first, online or not, and the sync
+// The outbox (decision 0031): every diary save and delivery (slice 4) lands here first, online or not, and the sync
 // engine sends it. Per person: every read is keyed by user and organization. Changes are
 // announced to this tab and, through a BroadcastChannel, to the others.
 
@@ -32,13 +42,12 @@ export function onOutboxChange(listener: (from: ChangeSource) => void): () => vo
   }
 }
 
-export type NewEntry = Owner & {
-  clientId: string
-  savedAt: string
-  payload: EntryPayload
-  label: OutboxEntry['label']
-  waited: boolean
-}
+type NewBase = Owner & { clientId: string; savedAt: string; waited: boolean }
+
+export type NewDiaryEntry = NewBase & { kind?: 'diary'; payload: EntryPayload; label: DiaryLabel }
+export type NewGoodsEntry = NewBase & { kind: 'goods'; payload: GoodsPayload; label: GoodsLabel }
+/** A diary entry (`kind` may be left out) or a delivery. */
+export type NewEntry = NewDiaryEntry | NewGoodsEntry
 
 let persistAsked = false
 
@@ -71,30 +80,42 @@ async function write(entry: OutboxEntry, photos: OutboxPhoto[]) {
  * Saves an entry and its photos in one transaction. A full disk keeps the text and drops the
  * photos (`photosKept: false`), so nothing typed is lost.
  */
-export async function saveEntry(
-  input: NewEntry,
-  photos: readonly PreparedPhoto[],
-): Promise<{ photosKept: boolean }> {
-  const records = photoRecords(input.clientId, photos)
-  const entry: OutboxEntry = {
-    ...input,
+function newRecord(input: NewEntry, records: readonly OutboxPhoto[]): OutboxEntry {
+  const common = {
     photoCount: records.length,
     bytes: records.reduce((n, p) => n + p.full.size + p.thumb.size, 0),
     status: 'waiting',
     attempts: 0,
     nextAttemptAt: null,
     refusal: null,
-  }
-  if (!persistAsked) {
-    persistAsked = true
-    // Asks the browser not to clear the outbox under storage pressure. Best effort.
-    void navigator.storage?.persist?.().catch(() => false)
-  }
+  } as const
+  return input.kind === 'goods'
+    ? { ...input, ...common, kind: 'goods' }
+    : { ...input, ...common, kind: 'diary' }
+}
+
+function askToPersist(userId: string) {
+  // Who has something queued here: boot keeps the runner and chip for them (lib/site-diary-device).
+  markQueued(userId)
+  if (persistAsked) return
+  persistAsked = true
+  // Asks the browser not to clear the outbox under storage pressure. Best effort.
+  void navigator.storage?.persist?.().catch(() => false)
+}
+
+export async function saveEntry(
+  input: NewEntry,
+  photos: readonly PreparedPhoto[],
+): Promise<{ photosKept: boolean }> {
+  const records = photoRecords(input.clientId, photos)
+  const entry = newRecord(input, records)
+  askToPersist(input.userId)
   let photosKept = true
   try {
     await write(entry, records)
   } catch (error) {
-    if (!isQuotaError(error) || records.length === 0) throw error
+    // A delivery can't go without its delivery note photo: the form keeps everything instead.
+    if (!isQuotaError(error) || records.length === 0 || entry.kind !== 'diary') throw error
     const payload = { ...entry.payload, issue: entry.payload.issue && { ...entry.payload.issue } }
     if (payload.issue) payload.issue.photoPosition = null
     await write({ ...entry, payload, photoCount: 0, bytes: 0 }, [])
@@ -102,6 +123,44 @@ export async function saveEntry(
   }
   announce()
   return { photosKept }
+}
+
+/** Edit and send again found the refused delivery gone or on its way again: nothing was saved. */
+export class EntryMovedError extends Error {
+  constructor() {
+    super('The refused entry is no longer refused')
+    this.name = 'EntryMovedError'
+  }
+}
+
+/**
+ * Edit and send again: the new delivery is written and the refused one it replaces deleted in
+ * one transaction, only while that one is still refused (a sync may have taken it meanwhile).
+ * Otherwise nothing changes and EntryMovedError is thrown.
+ */
+export async function replaceEntry(
+  replaces: string,
+  input: NewEntry,
+  photos: readonly PreparedPhoto[],
+): Promise<void> {
+  const records = photoRecords(input.clientId, photos)
+  const entry = newRecord(input, records)
+  askToPersist(input.userId)
+  const db = await siteDb()
+  const tx = db.transaction(['entries', 'photos'], 'readwrite')
+  const old = await tx.objectStore('entries').get(replaces)
+  if (old?.status !== 'refused' || old.userId !== input.userId) {
+    tx.abort()
+    await tx.done.catch(() => undefined)
+    throw new EntryMovedError()
+  }
+  await deleteWithPhotos(tx, replaces)
+  await Promise.all([
+    tx.objectStore('entries').put(entry),
+    ...records.map((p) => tx.objectStore('photos').put(p)),
+    tx.done,
+  ])
+  announce()
 }
 
 const ownerRange = (o: Owner) =>
@@ -113,10 +172,19 @@ export async function listEntries(owner: Owner): Promise<OutboxEntry[]> {
   return db.getAllFromIndex('entries', 'byOwner', ownerRange(owner))
 }
 
-/** Entries this person hasn't synced, in any organization (the sign-out warning). */
-export async function countForUser(userId: string): Promise<number> {
+export type KindCounts = Record<EntryKind, number>
+
+export function countKinds(kinds: readonly EntryKind[]): KindCounts {
+  const counts: KindCounts = { diary: 0, goods: 0 }
+  for (const kind of kinds) counts[kind]++
+  return counts
+}
+
+/** What this person hasn't synced, in any organization, by kind (the sign-out warning). */
+export async function countForUser(userId: string): Promise<KindCounts> {
   const db = await siteDb()
-  return db.countFromIndex('entries', 'byUser', userId)
+  const theirs = await db.getAllFromIndex('entries', 'byUser', userId)
+  return countKinds(theirs.map((e) => e.kind))
 }
 
 export async function getEntry(clientId: string): Promise<OutboxEntry | undefined> {
@@ -132,7 +200,10 @@ export async function entryPhotos(clientId: string): Promise<OutboxPhoto[]> {
 
 export async function updateEntry(
   clientId: string,
-  patch: Partial<Omit<OutboxEntry, 'clientId' | 'userId' | 'organizationId'>>,
+  /** Its state only: what an entry is and holds never changes once saved. */
+  patch: Partial<
+    Omit<OutboxEntry, 'clientId' | 'userId' | 'organizationId' | 'kind' | 'payload' | 'label'>
+  >,
 ): Promise<OutboxEntry | null> {
   const db = await siteDb()
   const tx = db.transaction('entries', 'readwrite')
@@ -141,7 +212,7 @@ export async function updateEntry(
     await tx.done
     return null
   }
-  const next = { ...current, ...patch }
+  const next: OutboxEntry = { ...current, ...patch }
   await tx.store.put(next)
   await tx.done
   announce()
@@ -261,15 +332,14 @@ export async function dropPhoto(clientId: string, position: number): Promise<voi
   const entry = await entries.get(clientId)
   const photo = await photos.get([clientId, position])
   if (entry && photo) {
-    const issue = entry.payload.issue
-    const payload =
-      issue?.photoPosition === position
-        ? { ...entry.payload, issue: { ...issue, photoPosition: null } }
-        : entry.payload
+    const issue = entry.kind === 'diary' ? entry.payload.issue : null
+    const next: OutboxEntry =
+      entry.kind === 'diary' && issue?.photoPosition === position
+        ? { ...entry, payload: { ...entry.payload, issue: { ...issue, photoPosition: null } } }
+        : entry
     await photos.delete([clientId, position])
     await entries.put({
-      ...entry,
-      payload,
+      ...next,
       photoCount: entry.photoCount - 1,
       bytes: Math.max(0, entry.bytes - photo.full.size - photo.thumb.size),
       status: 'waiting',

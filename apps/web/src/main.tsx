@@ -32,7 +32,10 @@ createRoot(root).render(
 // 0031), for members who use it. Nothing of it is on the first load.
 const whenIdle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 500))
 whenIdle(
-  () => void import('@/features/site-diary/boot').then((m) => m.bootSiteDiary(queryClient)),
+  () =>
+    void import('@/features/site-diary/boot').then((m) =>
+      m.bootSiteDiary(queryClient, () => void router.invalidate()),
+    ),
   {
     timeout: 2000,
   },

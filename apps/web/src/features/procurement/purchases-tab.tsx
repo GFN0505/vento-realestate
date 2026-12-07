@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { todayInLagos } from '@/lib/format'
+import { DeliveriesCard } from './deliveries-card'
 import { PosCard } from './pos-card'
 import { posListQuery, REQUESTS_PAGE_SIZE, requestsListQuery } from './procurement-queries'
 import { PROCUREMENT_COPY } from './procurement-words'
@@ -16,7 +17,8 @@ import { RequestsCard } from './requests-card'
  * Purchases (board ProjectDetail, Contractors & POs card; plan §9): the project's requests,
  * open first, then its purchase orders with their chips. **Request materials** is the tab's
  * primary (sticky on phones, from the page); **New purchase order** beside it for those who
- * draft. Deliveries join with goods received (PR 7). Requests and sheets live in the address.
+ * draft. *Deliveries* follow once anything has been received. Requests and sheets live in the
+ * address.
  */
 export function PurchasesTab({ project, search, address, canRequest }: PurchasesTabProps) {
   const today = todayInLagos()
@@ -101,6 +103,7 @@ export function PurchasesTab({ project, search, address, canRequest }: Purchases
           onChip={address.poFilter}
           onPage={(p) => address.listPage(p)}
         />
+        <DeliveriesCard projectId={project.id} />
       </>
     )
   }

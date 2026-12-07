@@ -76,7 +76,7 @@ const firstRequestLineSql = sql<{
 
 type FirstLine = { description: string; quantity: string; unit: string; n: number } | null
 
-/** "2,000 bag · Cement 42.5R" and "+ 2 more" when there are. */
+/** "2,000 bags · Cement 42.5R" and "+ 2 more" when there are. */
 function summaryOf(first: FirstLine): string {
   if (!first) return ''
   const more = first.n > 1 ? ` + ${first.n - 1} more` : ''

@@ -2,7 +2,8 @@ import { isUuid, oneOf, uuidParam } from '@/lib/search-params'
 
 /*
  * The purchase order addresses: `/purchase-orders/new?request=<id>&lines=<id>,<id>&vendor=<id>`
- * (the project is the shell's `?project=`) and `/purchase-orders/<id>?edit=1&dialog=close`. One
+ * (the project is the shell's `?project=`) and `/purchase-orders/<id>?edit=1&dialog=close`, or
+ * `?grn=<id>` for a delivery's sheet. One
  * reader for both (they're one route). Hand-written, not zod: route search validation runs in
  * the entry bundle (bundle-check allows this one file).
  */
@@ -18,6 +19,8 @@ export type PoSearch = {
   edit?: true
   /** Close PO or Cancel PO: the reason dialog. */
   dialog?: 'close' | 'cancel'
+  /** A delivery's sheet (goods received). */
+  grn?: string
 }
 
 const MAX_LINES = 50
@@ -37,5 +40,6 @@ export function validatePoSearch(search: Record<string, unknown>): PoSearch {
     vendor: uuidParam(search.vendor),
     edit: search.edit === true || search.edit === 1 || search.edit === '1' || undefined,
     dialog: oneOf(search.dialog, ['close', 'cancel'] as const),
+    grn: uuidParam(search.grn),
   }
 }

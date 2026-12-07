@@ -34,11 +34,11 @@ describe("Purchasing's words", () => {
     expect(poStatus({ status: 'cancelled', waiting: null }).tone).toBe('rose')
   })
 
-  it('sums up lines and what has arrived, keeping the unit as the BoQ writes it', () => {
+  it('sums up lines and what has arrived, with the unit plural as people say it', () => {
     expect(poLinesSummary(poFixture())).toBe('2,000 bag cement 42.5R')
     expect(poLinesSummary(poFixture({ lineCount: 3 }))).toBe('2,000 bag cement 42.5R + 2 more')
     expect(receivedText({ accepted: '1200.000', of: '2000.000', unit: 'bag' })).toBe(
-      '1,200 of 2,000 bag',
+      '1,200 of 2,000 bags',
     )
     expect(receivedText(null)).toBeNull()
     expect(vatLabel('7.5000')).toBe('VAT 7.5%')
@@ -47,7 +47,7 @@ describe("Purchasing's words", () => {
 
   it('says where a request stands', () => {
     const r = requestFixture()
-    expect(requestSummary(r)).toBe('2,000 bag cement 42.5R + 1 more')
+    expect(requestSummary(r)).toBe('2,000 bags cement 42.5R + 1 more')
     expect(requestState(r)).toEqual({ label: 'Waiting for a PO', tone: 'amber' })
     const onPo = { poId: pid(700), reference: 'PO-0007' }
     const ordered = requestFixture({
@@ -73,8 +73,8 @@ describe("Purchasing's words", () => {
       'Goes to Kunle Ojo, Ada Obi and Funmi Ade to order.',
     )
     expect(goesToText([])).toBeNull()
-    expect(leftAtText('12400.000', 'bag', '8600.00')).toBe('12,400 bag left at ₦8,600')
-    expect(leftAtText('-400.000', 'bag', '8600.00')).toBe('400 bag over the BoQ at ₦8,600')
+    expect(leftAtText('12400.000', 'bag', '8600.00')).toBe('12,400 bags left at ₦8,600')
+    expect(leftAtText('-400.000', 'bag', '8600.00')).toBe('400 bags over the BoQ at ₦8,600')
     expect(leftAtText(null, 'roll', null)).toBe('Not in the BoQ')
   })
 })
@@ -115,7 +115,7 @@ describe('A purchase order’s page', () => {
 
   it('says what closing releases and what cancelling takes with it', () => {
     expect(closeWords({ received: { accepted: '1600.000', of: '2000.000', unit: 'bag' } })).toBe(
-      'The 400 bag not delivered stop counting as committed cost. Raise another PO if you still need them.',
+      'The 400 bags not delivered stop counting as committed cost. Raise another PO if you still need them.',
     )
     expect(closeWords({ received: null })).toMatch(/^Whatever hasn't been delivered/)
     expect(cancelWords(poFixture({ status: 'approved' }))).toBe(

@@ -23,7 +23,7 @@ If you order for the project, open the request and click **Raise PO**. The new p
 Open the request and click **Cancel request**, then say why ("Ordered by phone already"). You can cancel your own request; people who can edit the project can cancel anyone's. A request already on a purchase order can't be cancelled: cancel the purchase order first, and its items go back to waiting for a PO.
 
 **Good to know**
-- Requests need a connection. On a weak signal, wait until you're back online; what you've typed stays in the sheet. (Deliveries can be saved offline once goods received is available.)
+- Requests need a connection. On a weak signal, wait until you're back online; what you've typed stays in the sheet. Deliveries, unlike requests, can be saved with no signal (see *Receive goods on site*).
 - Anyone who can add to Projects can request materials. Someone limited to one project sees only that project's requests.
 - Requests are part of purchasing, available in early access.
 

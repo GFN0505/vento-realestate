@@ -1,4 +1,4 @@
-import type { PoDetail, RequestRow } from '@vento/shared'
+import type { GrnRow, PoDetail, RequestRow } from '@vento/shared'
 
 /** Ids and records as the golden thread writes them (PO-0007 to BUA, MR-0012), for unit tests. */
 export const pid = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -106,6 +106,43 @@ export function requestFixture(patch: Partial<RequestRow> = {}): RequestRow {
     notInBoq: 1,
     cancelled: null,
     can: { cancel: true, raisePo: true },
+    ...patch,
+  }
+}
+
+/** GRN-0003 on PO-0007: 1,180 bags of cement accepted, 20 rejected (damaged), saved offline. */
+export function grnFixture(patch: Partial<GrnRow> = {}): GrnRow {
+  return {
+    id: pid(30),
+    reference: 'GRN-0003',
+    po: { id: pid(700), reference: 'PO-0007' },
+    project: { id: pid(1), name: 'Victoria Gardens Phase 2' },
+    vendor: { id: pid(3), name: 'BUA Distributors Ltd' },
+    receivedOn: '2026-12-03',
+    deliveryNoteNumber: 'BUA-DN-77120',
+    lines: [
+      {
+        poLineId: pid(701),
+        description: 'Cement 42.5R',
+        unit: 'bag',
+        kind: 'goods',
+        accepted: '1180.000',
+        rejected: '20.000',
+        rejectReason: 'damaged',
+        rejectNote: 'Torn bags',
+        rate: '9800.00',
+        value: '11564000.00',
+      },
+    ],
+    value: '11564000.00',
+    photos: [],
+    signedForBy: 'Tayo Bello',
+    recordedBy: { name: 'Halima Yusuf' },
+    queued: true,
+    savedOnDeviceAt: '2026-12-03T16:40:00.000Z',
+    receivedAt: '2026-12-03T17:02:00.000Z',
+    reversed: null,
+    can: { reverse: true },
     ...patch,
   }
 }

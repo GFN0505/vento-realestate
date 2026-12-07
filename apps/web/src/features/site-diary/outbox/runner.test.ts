@@ -16,7 +16,7 @@ function slowEngine() {
       finish = resolve
     })
     running = false
-    return { synced: [], stopped: null }
+    return { synced: [], kinds: [], refused: [], stopped: null }
   })
   const engine: SyncEngine = { run, isRunning: () => running }
   return { engine, run, end: () => finish?.() }
@@ -57,6 +57,23 @@ describe('outbox runner', () => {
 
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2))
     end()
+    runner.stop()
+  })
+
+  it('tells the form a refusal apart from a wait, and reports synced deliveries', async () => {
+    let report: RunReport = { synced: [], kinds: [], refused: [], stopped: null }
+    const engine: SyncEngine = { run: vi.fn(async () => report), isRunning: () => false }
+    const synced = vi.fn()
+    const runner = createRunner(engine, HALIMA, { ...env, synced })
+    await vi.waitFor(() => expect(engine.run).toHaveBeenCalled())
+
+    report = { synced: [], kinds: [], refused: ['a'], stopped: null }
+    expect(await runner.sendNow('a', 1000)).toBe('refused')
+    report = { synced: ['b'], kinds: ['goods'], refused: [], stopped: null }
+    expect(await runner.sendNow('b', 1000)).toBe('synced')
+    expect(synced).toHaveBeenCalledWith(['goods'])
+    report = { synced: [], kinds: [], refused: [], stopped: 'offline' }
+    expect(await runner.sendNow('c', 20)).toBe('pending')
     runner.stop()
   })
 })

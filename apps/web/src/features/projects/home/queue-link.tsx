@@ -5,7 +5,7 @@ import type { QueueLink } from './projects-home-words'
 /**
  * A Projects queue row's one action: the project (on Update progress), the parcel, a new diary
  * entry on the project, the issue's sheet on the project's Issues tab, and with purchasing a PO,
- * a new PO from a request (**Raise PO**) or a vendor.
+ * a new PO from a request (**Raise PO**), a delivery to receive (**Receive goods**) or a vendor.
  */
 export function QueueRowLink({ link, ...props }: QueueLinkProps & { link: QueueLink }) {
   switch (link.kind) {
@@ -46,6 +46,8 @@ export function QueueRowLink({ link, ...props }: QueueLinkProps & { link: QueueL
           {...props}
         />
       )
+    case 'receive':
+      return <Link to="/goods/new" search={{ po: link.poId }} {...props} />
     case 'raise_po':
       return (
         <Link

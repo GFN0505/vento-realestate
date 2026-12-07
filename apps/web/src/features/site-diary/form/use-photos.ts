@@ -26,11 +26,32 @@ export type PickedPhoto = {
 
 let nextKey = 0
 
-export function usePhotos(fixNow: () => Fix | null) {
-  const [photos, setPhotos] = useState<PickedPhoto[]>([])
+type Options = {
+  /** How many, and the words past it: the diary's 10 site photos by default. */
+  max?: number
+  tooMany?: string
+  /** Photos already prepared (Edit and send again): shown at once. */
+  initial?: readonly PreparedPhoto[]
+}
+
+/** Prepared photos as tiles, each with an object URL of its thumbnail. */
+function readyTiles(prepared: readonly PreparedPhoto[], urls: Set<string>): PickedPhoto[] {
+  return prepared.map((p) => {
+    const url = URL.createObjectURL(p.thumb)
+    urls.add(url)
+    return { key: `p${nextKey++}`, status: 'ready', prepared: p, url }
+  })
+}
+
+export function usePhotos(fixNow: () => Fix | null, options: Options = {}) {
+  const max = options.max ?? MAX_DIARY_PHOTOS
+  const tooMany = options.tooMany ?? TOO_MANY_PHOTOS_MESSAGE
+  const urls = useRef(new Set<string>())
+  const [photos, setPhotos] = useState<PickedPhoto[]>(() =>
+    readyTiles(options.initial ?? [], urls.current),
+  )
   /** Only "Add up to 10 photos": a photo's own failure shows on its tile. */
   const [problem, setProblem] = useState<string | null>(null)
-  const urls = useRef(new Set<string>())
 
   useEffect(() => {
     const held = urls.current
@@ -63,8 +84,8 @@ export function usePhotos(fixNow: () => Fix | null) {
   const add = useCallback(
     (files: readonly File[]) => {
       setProblem(null)
-      const room = MAX_DIARY_PHOTOS - photos.length
-      if (files.length > room) setProblem(TOO_MANY_PHOTOS_MESSAGE)
+      const room = max - photos.length
+      if (files.length > room) setProblem(tooMany)
       const taken = files.slice(0, Math.max(0, room))
       const added = taken.map((file) => ({ key: `p${nextKey++}`, file }))
       setPhotos((list) => [
@@ -73,7 +94,7 @@ export function usePhotos(fixNow: () => Fix | null) {
       ])
       for (const { key, file } of added) prepare(key, file)
     },
-    [photos.length, prepare],
+    [photos.length, prepare, max, tooMany],
   )
 
   /** Try again on a photo whose preparing stopped. */
@@ -108,6 +129,7 @@ export function usePhotos(fixNow: () => Fix | null) {
   }, [])
 
   return {
+    max,
     photos,
     // A photo the phone couldn't read says how to get one it can, while its tile is there.
     problem: problem ?? (photos.some((p) => p.failure === 'unreadable') ? PHOTO_UNREADABLE : null),

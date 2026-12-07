@@ -1,7 +1,7 @@
 // Writes the service worker's precache list into dist/sw.js (decision 0031). Run after both
 // builds: `vite build` (the app, with its manifest) and `vite build -c vite.sw.config.ts`.
-// Fails when the diary form's closure or the app shell is missing, so an offline start can
-// never ship half-cached. Pass another build folder as the argument.
+// Fails when the diary form's or the receive form's closure, or the app shell, is missing, so an
+// offline start can never ship half-cached. Pass another build folder as the argument.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +18,8 @@ const dist = process.argv[2]
   : join(import.meta.dirname, '..', 'dist')
 const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8'))
 
-// The shell and Home (what any start needs), then the diary form and what it opens offline:
+// The shell and Home (what any start needs), then the diary form and the receive form (slice 4)
+// and what they open offline:
 // the outbox chip and queue sheet, the offline start, the sync runtime and the toasts, and the
 // shell's lazy parts that mount on every page (the desktop sidebar's resizer; the worker's own
 // registration). A lazy part missing offline fails the whole page, so each one the form's page
@@ -31,6 +32,7 @@ const REQUIRED = [
   'src/routes/_app/_shell/index.tsx',
   'src/routes/_app/_shell/diary.tsx',
   'src/routes/_app/_shell/diary/new.tsx',
+  'src/routes/_app/_shell/goods.new.tsx',
   'src/features/site-diary/offline/offline-boot.ts',
   'src/features/site-diary/chip/outbox-chip.tsx',
   'src/features/site-diary/chip/queue-sheet.tsx',

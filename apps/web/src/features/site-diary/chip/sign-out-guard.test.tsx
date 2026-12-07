@@ -37,7 +37,7 @@ describe('sign-out with entries on the phone', () => {
 describe('SignOutWarning', () => {
   it('asks again before removing entries that never reached the server', async () => {
     const answer = vi.fn()
-    render(<SignOutWarning count={2} answer={answer} />)
+    render(<SignOutWarning counts={{ diary: 2, goods: 0 }} answer={answer} />)
     await userEvent.click(screen.getByRole('button', { name: 'Remove from this phone' }))
 
     const confirm = screen.getByRole('alertdialog', { name: 'Remove 2 entries from this phone?' })
@@ -46,9 +46,16 @@ describe('SignOutWarning', () => {
     expect(answer).toHaveBeenCalledWith('remove')
   })
 
+  it('counts deliveries beside entries', async () => {
+    render(<SignOutWarning counts={{ diary: 1, goods: 2 }} answer={vi.fn()} />)
+    expect(
+      screen.getByRole('alertdialog', { name: "1 entry and 2 deliveries haven't synced" }),
+    ).toBeInTheDocument()
+  })
+
   it('stays signed in on Stay signed in', async () => {
     const answer = vi.fn()
-    render(<SignOutWarning count={1} answer={answer} />)
+    render(<SignOutWarning counts={{ diary: 1, goods: 0 }} answer={answer} />)
     await userEvent.click(screen.getByRole('button', { name: 'Stay signed in' }))
     expect(answer).toHaveBeenCalledWith('stay')
   })

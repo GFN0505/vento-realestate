@@ -1,4 +1,3 @@
-import { MAX_DIARY_PHOTOS } from '@vento/shared'
 import { CameraIcon, ImagesIcon, RotateCwIcon, XIcon } from 'lucide-react'
 import { useRef } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,11 +8,41 @@ const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif'
 const tile =
   'flex aspect-square flex-col items-center justify-center gap-1 rounded-[10px] font-semibold text-xs outline-hidden transition-opacity focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:opacity-80 disabled:opacity-50 [&_svg]:size-6'
 
-/** Photos (board SiteDiaryMobile): camera first, a gallery pick, and each photo with remove ×. */
-export function PhotosField({ photos }: { photos: Photos }) {
+type Words = {
+  /** The field's id stem and visible name: "diary-photos", "Photos". */
+  id: string
+  label: string
+  hint: string
+  /** "Site shot 2 of this entry". */
+  alt: (n: number) => string
+  /** "No location" on a photo without one: site shots only (a delivery note's place doesn't matter). */
+  location?: boolean
+}
+
+const DIARY_WORDS: Words = {
+  id: 'diary-photos',
+  label: 'Photos',
+  hint: 'Photograph the work; avoid faces where you can. Photos are compressed to save data.',
+  alt: (n) => `Site shot ${n} of this entry`,
+}
+
+/**
+ * Photos (board SiteDiaryMobile): camera first, a gallery pick, and each photo with remove ×.
+ * The receive form uses it for the delivery note (its own words and a refused-save `error`).
+ */
+export function PhotosField({
+  photos,
+  words = DIARY_WORDS,
+  error,
+}: {
+  photos: Photos
+  words?: Words
+  error?: string
+}) {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
-  const full = photos.photos.length >= MAX_DIARY_PHOTOS
+  const full = photos.photos.length >= photos.max
+  const problem = photos.problem ?? error
   const take = (input: HTMLInputElement) => {
     photos.add(Array.from(input.files ?? []))
     // The same photo can be picked again after removing it.
@@ -23,20 +52,25 @@ export function PhotosField({ photos }: { photos: Photos }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <span id="diary-photos" className="font-semibold text-[13px]">
-          Photos
+        <span id={words.id} className="font-semibold text-[13px]">
+          {words.label}
         </span>
         {photos.photos.length > 0 && (
           <span className="text-muted-foreground text-xs tabular-nums">
-            {photos.photos.length} of {MAX_DIARY_PHOTOS}
+            {photos.photos.length} of {photos.max}
           </span>
         )}
       </div>
-      <ul aria-labelledby="diary-photos" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <ul
+        aria-labelledby={words.id}
+        aria-describedby={problem ? `${words.id}-problem` : undefined}
+        className="grid grid-cols-3 gap-2 sm:grid-cols-4"
+      >
         <li>
           <button
             type="button"
             disabled={full}
+            aria-invalid={error && !photos.photos.length ? true : undefined}
             onClick={() => camera.current?.click()}
             className={`${tile} w-full border bg-card text-foreground hover:bg-muted`}
           >
@@ -77,13 +111,13 @@ export function PhotosField({ photos }: { photos: Photos }) {
             ) : (
               <img
                 src={photo.url}
-                alt={`Site shot ${i + 1} of this entry`}
+                alt={words.alt(i + 1)}
                 width={400}
                 height={400}
                 className="aspect-square w-full rounded-[10px] border object-cover"
               />
             )}
-            {photo.prepared?.locationSource === 'none' && (
+            {words.location !== false && photo.prepared?.locationSource === 'none' && (
               <span className="absolute bottom-1.5 left-1.5 rounded bg-card/90 px-1.5 py-0.5 font-semibold text-[10px] text-muted-foreground">
                 No location
               </span>
@@ -101,12 +135,10 @@ export function PhotosField({ photos }: { photos: Photos }) {
           </li>
         ))}
       </ul>
-      <p role="alert" className="text-destructive text-xs empty:hidden">
-        {photos.problem}
+      <p id={`${words.id}-problem`} role="alert" className="text-destructive text-xs empty:hidden">
+        {problem}
       </p>
-      <p className="text-muted-foreground text-xs leading-relaxed">
-        Photograph the work; avoid faces where you can. Photos are compressed to save data.
-      </p>
+      <p className="text-muted-foreground text-xs leading-relaxed">{words.hint}</p>
       <input
         ref={camera}
         type="file"

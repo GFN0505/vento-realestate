@@ -1793,7 +1793,7 @@ describe('permissions matrix: requests and purchase orders', MATRIX, () => {
 })
 
 /**
- * Goods received (slice 4 PR 6, plan §6): setup and receive need Create, list and get View,
+ * Goods received (slice 4 PR 6, plan §6): setup and receive need Create, list, get and photoLinks View,
  * reverse Delete. A fresh receipt or PO for each changing call, so one never spoils the next.
  */
 async function goodsMatrix(
@@ -1844,6 +1844,11 @@ async function goodsMatrix(
       name: 'projects.goods.get',
       action: 'view',
       call: (x) => x.projects.goods.get({ id: viewed.id }),
+    },
+    {
+      name: 'projects.goods.photoLinks',
+      action: 'view',
+      call: (x) => x.projects.goods.photoLinks({ receiptId: viewed.id }),
     },
     {
       name: 'projects.goods.reverse',

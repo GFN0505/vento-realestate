@@ -53,6 +53,7 @@ import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/relea
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
 import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
 import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
+import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
 import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/projects/index'
@@ -292,6 +293,11 @@ const AppShellDiaryNewRoute = AppShellDiaryNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppShellDiaryRoute,
 } as any)
+const AppShellGoodsNewRoute = AppShellGoodsNewRouteImport.update({
+  id: '/goods/new',
+  path: '/goods/new',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellLandIndexRoute = AppShellLandIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -430,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/diary/new': typeof AppShellDiaryNewRoute
+  '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
@@ -485,6 +492,7 @@ export interface FileRoutesByTo {
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
   '/diary/new': typeof AppShellDiaryNewRoute
+  '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
@@ -548,6 +556,7 @@ export interface FileRoutesById {
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
+  '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/_app/_shell/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
@@ -610,6 +619,7 @@ export interface FileRouteTypes {
     | '/console/plans/'
     | '/console/releases/'
     | '/diary/new'
+    | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
@@ -665,6 +675,7 @@ export interface FileRouteTypes {
     | '/console/plans'
     | '/console/releases'
     | '/diary/new'
+    | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
@@ -727,6 +738,7 @@ export interface FileRouteTypes {
     | '/console/plans/'
     | '/console/releases/'
     | '/_app/_shell/diary/new'
+    | '/_app/_shell/goods/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
     | '/_app/_shell/purchase-orders/$poId'
@@ -1064,6 +1076,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellDiaryNewRouteImport
       parentRoute: typeof AppShellDiaryRoute
     }
+    '/_app/_shell/goods/new': {
+      id: '/_app/_shell/goods/new'
+      path: '/goods/new'
+      fullPath: '/goods/new'
+      preLoaderRoute: typeof AppShellGoodsNewRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/land/': {
       id: '/_app/_shell/land/'
       path: '/'
@@ -1287,6 +1306,7 @@ interface AppShellRouteChildren {
   AppShellSalesRoute: typeof AppShellSalesRoute
   AppShellSettingsRoute: typeof AppShellSettingsRouteWithChildren
   AppShellIndexRoute: typeof AppShellIndexRoute
+  AppShellGoodsNewRoute: typeof AppShellGoodsNewRoute
   AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
   AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
 }
@@ -1308,6 +1328,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSalesRoute: AppShellSalesRoute,
   AppShellSettingsRoute: AppShellSettingsRouteWithChildren,
   AppShellIndexRoute: AppShellIndexRoute,
+  AppShellGoodsNewRoute: AppShellGoodsNewRoute,
   AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
   AppShellVendorsChar123VendorIdChar125Route:
     AppShellVendorsChar123VendorIdChar125Route,

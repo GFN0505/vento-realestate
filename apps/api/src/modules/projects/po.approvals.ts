@@ -112,7 +112,7 @@ async function poAuthors(
   return rows.map((r) => ({ userId: r.user_id, reason: AUTHOR_REASON }))
 }
 
-/** "Line 2" → "800 bag · Cement 42.5R × ₦9,800 = ₦7,840,000 · ₦1,200 above BoQ". */
+/** "Line 2" → "800 bags · Cement 42.5R × ₦9,800 = ₦7,840,000 · ₦1,200 above BoQ". */
 function lineChanges(lines: readonly Line[]): ApprovalChange[] {
   return lines.map((l, i) => {
     const above = aboveBoq(l.rate, l.boqRate)

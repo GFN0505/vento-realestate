@@ -1,9 +1,11 @@
 import { daysAgoInLagos, formatDayMonth } from '@/lib/format'
+import { kindsWords } from '../outbox/kind-words'
+import { countKinds } from '../outbox/outbox'
 import type { SendProgress } from '../outbox/progress'
-import type { OutboxEntry } from '../outbox/types'
+import type { DiaryEntry, OutboxEntry } from '../outbox/types'
 
-// The queue's words (spec UI copy, Offline): "Diary · Block C", "2 photos · 3.1 MB · saved
-// 08:14", and what each entry is doing.
+// The queue's words (spec UI copy, Offline): "Diary · Block C" or "Delivery · PO-0007",
+// "2 photos · 3.1 MB · saved 08:14", and what each entry is doing.
 
 const time = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
@@ -22,24 +24,30 @@ export function sizeText(bytes: number): string {
 /** Above this, the row says how big the entry is. */
 export const LARGE_ENTRY_BYTES = 5_000_000
 
-/** The first line of the work done, so two entries for one area can be told apart. */
-export function entryExcerpt(entry: { payload: { workDone: string } }): string {
+/**
+ * The first line of the work done, so two entries for one area can be told apart; for a
+ * delivery, who brought what ("BUA Distributors · 1,200 bags Cement 42.5R").
+ */
+export function entryExcerpt(entry: OutboxEntry): string {
+  if (entry.kind === 'goods') return `${entry.label.vendorName} · ${entry.label.summary}`
   return entry.payload.workDone.split('\n')[0]?.trim() ?? ''
 }
 
-export function entryTitle(entry: Pick<OutboxEntry, 'label'>): string {
+export function entryTitle(entry: OutboxEntry): string {
+  if (entry.kind === 'goods') return `Delivery · ${entry.label.poReference}`
   return `Diary · ${entry.label.areaName ?? 'Site-wide'}`
 }
 
 export function entryMeta(
-  entry: Pick<OutboxEntry, 'photoCount' | 'bytes' | 'savedAt' | 'label'>,
+  entry: Pick<OutboxEntry, 'kind' | 'photoCount' | 'bytes' | 'savedAt' | 'label'>,
   now = new Date(),
 ): string {
   const parts = [entry.label.projectName]
   if (entry.photoCount > 0) {
     parts.push(`${entry.photoCount} photo${entry.photoCount === 1 ? '' : 's'}`)
-    // The size only matters when it's big enough to cost real data on a site connection.
-    if (entry.bytes > LARGE_ENTRY_BYTES) parts.push(sizeText(entry.bytes))
+    // The size only matters when it's big enough to cost real data on a site connection; a
+    // delivery's photos are its evidence, so their size always shows.
+    if (entry.kind === 'goods' || entry.bytes > LARGE_ENTRY_BYTES) parts.push(sizeText(entry.bytes))
   }
   const day = daysAgoInLagos(entry.savedAt, now)
   const at = clockTime(entry.savedAt)
@@ -68,7 +76,7 @@ export function entryState(
       retry: false,
     }
   }
-  if (progress?.saving) return { text: 'Saving entry…', tone: 'muted', retry: false }
+  if (progress?.saving) return { text: 'Saving…', tone: 'muted', retry: false }
   if (progress?.photo && progress.of) {
     return {
       text: `Sending photo ${progress.photo} of ${progress.of}`,
@@ -87,26 +95,42 @@ export function entryState(
   return { text: 'Waiting to send', tone: 'muted', retry: false }
 }
 
-/** "2 queued" for the chip, and its spoken label. */
-export function chipWords(entries: readonly Pick<OutboxEntry, 'status'>[]) {
+/**
+ * The chip: "2 queued" (amber), "Sign in to sync", or, once anything was refused, "1 not sent"
+ * in rose with "1 delivery not sent. Review" spoken, so a refusal is never mistaken for waiting.
+ */
+export function chipWords(entries: readonly Pick<OutboxEntry, 'status' | 'kind'>[]) {
   if (entries.length === 0) return null
+  const what = kindsWords(countKinds(entries.map((e) => e.kind)))
+  const n = entries.length
+  const refused = entries.filter((e) => e.status === 'refused')
+  if (refused.length > 0) {
+    const which = kindsWords(countKinds(refused.map((e) => e.kind)))
+    return {
+      text: `${refused.length} not sent`,
+      short: String(n),
+      label: `${which} not sent. Review`,
+      tone: 'rose' as const,
+    }
+  }
   if (entries.some((e) => e.status === 'paused')) {
     return {
       text: 'Sign in to sync',
       short: 'Sign in',
-      label: 'Sign in to sync your diary entries',
+      label: `Sign in to sync ${what}`,
+      tone: 'amber' as const,
     }
   }
-  const n = entries.length
   return {
     text: `${n} queued`,
     short: String(n),
-    label: `${n} ${n === 1 ? 'entry' : 'entries'} waiting to sync`,
+    label: `${what} waiting to sync`,
+    tone: 'amber' as const,
   }
 }
 
 /** The text an entry holds, for Copy text before removing a refused one. */
-export function entryText(entry: Pick<OutboxEntry, 'payload' | 'label'>): string {
+export function entryText(entry: Pick<DiaryEntry, 'payload' | 'label'>): string {
   const p = entry.payload
   const lines = [
     `${entry.label.projectName} · ${entry.label.areaName ?? 'Site-wide'} · ${p.entryOn}`,

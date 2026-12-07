@@ -4,19 +4,20 @@ import { isNetworkFailure } from '@/lib/error-data'
 import { can } from '@/lib/permissions'
 import { readItem, writeItem } from '@/lib/storage'
 
-// The site diary on this device (decision 0031): who its phone parts are for, and the one
-// address that opens with no signal. Tiny on purpose: the app guard, the top bar and the app's
-// start read it on Home's first load; everything it gates loads lazily.
+// The site's phone parts on this device (decision 0031): who they are for (the diary, and since
+// slice 4 receiving goods), and the addresses that open with no signal. Tiny on purpose: the app
+// guard, the top bar and the app's start read it on Home's first load; everything it gates loads
+// lazily.
 
-/** The one address that opens with no signal. */
-export const OFFLINE_START_PATH = '/diary/new'
+/** The addresses that open with no signal: the diary form and the receive form. */
+const OFFLINE_START_PATHS = ['/diary/new', '/goods/new']
 
 /**
- * With no signal at start, only the diary form opens, as the last person signed in on this
+ * With no signal at start, only the site forms open, as the last person signed in on this
  * phone. Never after a 401 or any answer from the server: only a request that didn't get out.
  */
 export function startsOffline(error: unknown, pathname: string): boolean {
-  return isNetworkFailure(error) && pathname.replace(/\/$/, '') === OFFLINE_START_PATH
+  return isNetworkFailure(error) && OFFLINE_START_PATHS.includes(pathname.replace(/\/$/, ''))
 }
 
 /**
@@ -43,6 +44,13 @@ export function endsSession(error: unknown): boolean {
 export const deviceUser = (): string | null => readItem(DEVICE_USER_KEY)
 export const markDeviceUser = (userId: string | null) => writeItem(DEVICE_USER_KEY, userId)
 
+// Who last queued something in the outbox on this device. The runner and chip keep running for
+// them even after their access changes, so what waits is refused with a reason and stays visible
+// and removable rather than going silent (plan §6). Cleared once their outbox is empty.
+const QUEUED_KEY = 'vento-site:queued'
+export const queuedUser = (): string | null => readItem(QUEUED_KEY)
+export const markQueued = (userId: string | null) => writeItem(QUEUED_KEY, userId)
+
 /** The organization has the site diary and the member can see Projects: the outbox runs. */
 export function usesSiteDiary(me: Me | undefined): boolean {
   if (!me?.member || !me.organization) return false
@@ -52,7 +60,28 @@ export function usesSiteDiary(me: Me | undefined): boolean {
   )
 }
 
-/** …and can add entries: the service worker and the offline start are set up for them. */
+/** …and can add entries. */
 export function addsDiaryEntries(me: Me | undefined): boolean {
   return usesSiteDiary(me) && can(me?.member?.permissions ?? null, 'projects', 'create')
 }
+
+/** The organization has purchasing and the member can receive goods (slice 4). */
+export function receivesGoods(me: Me | undefined): boolean {
+  if (!me?.member || !me.organization) return false
+  return (
+    me.features.some((f) => f.key === 'projects.procurement') &&
+    can(me.member.permissions, 'projects', 'create')
+  )
+}
+
+/**
+ * The outbox runs, and its chip shows: the diary's members, those who receive goods, and anyone
+ * with something still queued on this device (it must be refused visibly, never go silent).
+ */
+export const usesOutbox = (me: Me | undefined) =>
+  usesSiteDiary(me) ||
+  receivesGoods(me) ||
+  (me?.organization != null && me.user.id === queuedUser())
+
+/** The service worker and the offline start are set up: for whoever saves on site. */
+export const savesOnSite = (me: Me | undefined) => addsDiaryEntries(me) || receivesGoods(me)

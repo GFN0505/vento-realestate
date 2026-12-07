@@ -212,3 +212,15 @@ export const goodsSetup = z.object({
   signedForDefault: z.string(),
 })
 export type GoodsSetup = z.infer<typeof goodsSetup>
+
+/** The receipt sheet's delivery-note photos, signed through the receipt's project scope. */
+export const goodsPhotoLinksInput = z.strictObject({ receiptId: id })
+export type GoodsPhotoLinksInput = z.infer<typeof goodsPhotoLinksInput>
+
+export const goodsPhotoLinksOutput = z.object({
+  /** In the receipt's photo order; each link lasts 5 minutes. */
+  photos: z.array(z.object({ fileId: id, thumbUrl: z.url(), url: z.url() })),
+  /** When the links stop working; null when there is nothing to link. */
+  expiresAt: z.iso.datetime().nullable(),
+})
+export type GoodsPhotoLinksOutput = z.infer<typeof goodsPhotoLinksOutput>

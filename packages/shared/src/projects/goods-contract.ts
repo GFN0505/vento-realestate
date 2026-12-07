@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
 import {
+  goodsPhotoLinksInput,
+  goodsPhotoLinksOutput,
   goodsSetup,
   grnRow,
   listGoodsInput,
@@ -34,4 +36,9 @@ export const projectGoodsContract = {
    * `already_reversed`, `po_closed`, `goods_billed` (once Finance bills deliveries).
    */
   reverse: procurement.input(reverseGoodsInput).output(reverseGoodsOutput),
+  /**
+   * projects.view. 5-minute inline links to a receipt's delivery-note photos (full and thumbnail),
+   * in its photo order, reversed receipts included. NOT_FOUND outside scope.
+   */
+  photoLinks: procurement.input(goodsPhotoLinksInput).output(goodsPhotoLinksOutput),
 }

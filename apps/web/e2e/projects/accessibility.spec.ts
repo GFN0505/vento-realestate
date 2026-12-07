@@ -611,6 +611,52 @@ const PROCUREMENT_SCREENS: {
     },
   },
   {
+    name: 'the PO picker on Receive goods',
+    open: async (page) => {
+      await page.goto('/goods/new')
+      await expect(
+        page.getByRole('heading', { name: 'Which purchase order is this delivery for?' }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'Receive goods with every problem showing',
+    open: async (page, f) => {
+      await page.goto(`/goods/new?po=${f.pos.approved.id}`)
+      await page.getByLabel('Accepted', { exact: true }).fill('500')
+      await page.getByLabel(/^Rejected/).fill('20')
+      await page.getByLabel('Signed for by').fill('')
+      await page.getByRole('button', { name: 'Save delivery' }).click()
+      await expect(page.getByText('Say why it was rejected.')).toBeVisible()
+      await expect(page.getByText('Add a photo of the delivery note.')).toBeVisible()
+    },
+  },
+  {
+    name: 'a partly received PO with its deliveries',
+    open: async (page, f) => {
+      await openPo(page, f.pos.partlyReceived)
+      await expect(
+        page.getByRole('button', { name: new RegExp(`^${f.pos.partlyReceived.receipt}`) }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: "a delivery's sheet with its photo",
+    open: async (page, f) => {
+      const { receipt } = f.pos.partlyReceived
+      await openPo(page, f.pos.partlyReceived)
+      await page.getByRole('button', { name: new RegExp(`^${receipt}`) }).click()
+      const sheet = page.getByRole('dialog', { name: receipt })
+      const photo = sheet.getByRole('img', {
+        name: new RegExp(`^Delivery note 1 of 1 for ${receipt}`),
+      })
+      await expect(photo).toBeVisible()
+      await expect
+        .poll(() => photo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0))
+        .toBe(true)
+    },
+  },
+  {
     name: 'the Close PO dialog',
     open: async (page, f) => {
       // The open dialog hides the page's heading from assistive tech, so wait for the dialog.

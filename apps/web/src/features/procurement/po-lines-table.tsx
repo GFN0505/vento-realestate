@@ -1,5 +1,5 @@
 import { PHASE_LABELS, type PoDetail, type PoLine } from '@vento/shared'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText, quantityText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import { cn } from '@/lib/utils'
 import { PROCUREMENT_COPY } from './procurement-words'
@@ -81,7 +81,7 @@ export function PoLinesTable({ po }: { po: PoDetail }) {
                   </span>
                 </td>
                 <td className={cn(td, 'text-right tabular-nums')}>
-                  {quantityText(line.quantity)} {line.unit}
+                  {amountText(line.quantity, line.unit)}
                   {got && <span className="block text-muted-foreground text-xs">{got}</span>}
                 </td>
                 <td className={cn(td, 'text-right tabular-nums')}>{naira(line.rate)}</td>
@@ -108,7 +108,7 @@ export function PoLinesTable({ po }: { po: PoDetail }) {
                 </span>
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {quantityText(line.quantity)} {line.unit} × {naira(line.rate)}
+                {amountText(line.quantity, line.unit)} × {naira(line.rate)}
                 {got && ` · ${got}`}
               </span>
               <LineNotes line={line} />

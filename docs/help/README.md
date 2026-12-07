@@ -58,5 +58,6 @@ docs/help/
 | [Keep your vendors and contractors](projects/vendors.md) | Projects spec, slice 4 (vendors) | written |
 | [Request materials from site](projects/request-materials.md) | J-PRJ-03 (request) | written |
 | [Raise and issue a purchase order](projects/purchase-orders.md) | J-PRJ-03 (PO, approval, PDF) | written |
+| [Receive goods on site](projects/receive-goods.md) | J-PRJ-03 (goods received, offline) | written |
 
 Status: `todo` · `written` · `published`

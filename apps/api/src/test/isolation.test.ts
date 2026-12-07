@@ -1568,6 +1568,7 @@ describe('organization isolation: goods received (slice 4 PR 6)', () => {
         })
       const calls: [string, () => Promise<unknown>][] = [
         ['goods.get', () => client.projects.goods.get({ id: receipt.id })],
+        ['goods.photoLinks', () => client.projects.goods.photoLinks({ receiptId: receipt.id })],
         [
           'goods.get (their line id)',
           () => client.projects.goods.get({ id: receipt.lines[0]?.id ?? '' }),
