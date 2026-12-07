@@ -321,7 +321,8 @@ describe('availability', () => {
         f !== 'projects' &&
         f !== 'projects.site_diary' &&
         f !== 'projects.costs' &&
-        f !== 'projects.procurement',
+        f !== 'projects.procurement' &&
+        f !== 'sales',
     )
     expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
@@ -336,6 +337,7 @@ describe('availability', () => {
       'Material rates',
       'Vendors',
       'Purchase orders',
+      'Sales',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)
@@ -354,8 +356,8 @@ describe('availability', () => {
 
 describe('tags', () => {
   it('tags an unbuilt module Soon, ahead of early access', () => {
-    const access = navAccess(owner, { earlyAccess: ['sales'] })
-    expect(navTag(access, navItem('sales'))).toBe('soon')
+    const access = navAccess(owner, { earlyAccess: ['finance'] })
+    expect(navTag(access, navItem('finance'))).toBe('soon')
   })
 
   it('tags a built module reached early as Early access', () => {

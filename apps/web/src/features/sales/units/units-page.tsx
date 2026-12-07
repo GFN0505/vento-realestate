@@ -1,0 +1,128 @@
+import { useQuery } from '@tanstack/react-query'
+import { PageHeader } from '@/components/page-header'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { useCurrentProject } from '@/features/projects/filter/use-current-project'
+import { usePageTitle } from '@/features/shell/use-page-title'
+import { can } from '@/lib/permissions'
+import { uuidParam } from '@/lib/search-params'
+import { cn } from '@/lib/utils'
+import { LazyAddUnits } from '../bulk/add-units-lazy'
+import { LazyEditUnitSheet, LazyUnitSheet, LazyUnitTypesSheet } from '../unit/unit-sheet-lazy'
+import { AddUnitsButton } from './add-units-button'
+import { ProjectGrid } from './project-grid'
+import { ProjectPicker } from './project-picker'
+import { UNITS_COPY, unitsCount, unitsLine } from './unit-words'
+import { UnitsListBody } from './units-list-body'
+import { gridQuery, unitsListQuery, unitsPageInput } from './units-queries'
+import { unitsRoute } from './units-route'
+import { UnitsToolbar, ViewToggle } from './units-toolbar'
+import { useUnitsAddress } from './use-units-address'
+
+/**
+ * Sales → Units (boards Sales, SalesMobile, Units): one project's availability grid, or the list
+ * across the viewer's projects. Under All projects the grid asks which project first (plan
+ * question 12). Every sheet is in the address, so Back closes it.
+ */
+export function UnitsPage() {
+  usePageTitle(UNITS_COPY.title, { module: 'sales' })
+  const access = useEffectiveAccess()
+  const canCreate = can(access.permissions, 'sales', 'create')
+  const canEdit = can(access.permissions, 'sales', 'edit')
+  const search = unitsRoute.useSearch()
+  const address = useUnitsAddress()
+  const projects = useCurrentProject()
+  const projectId = uuidParam(search.project)
+  const list = search.view === 'list'
+  const grid = useQuery({
+    ...gridQuery(projectId ?? '', search.page ?? 1),
+    enabled: Boolean(projectId) && !list,
+  })
+  const listed = useQuery({ ...unitsListQuery(unitsPageInput(search)), enabled: list })
+  const description = list
+    ? listed.data && `${unitsCount(listed.data.total)}${projectId ? '' : ' across your projects'}`
+    : projectId
+      ? grid.data && unitsLine(grid.data.project.name, grid.data.counts)
+      : UNITS_COPY.pick
+  const openAdd = () => address.openSheet('add')
+  const showAdd = canCreate && (list || projectId !== undefined)
+
+  return (
+    <div className={cn('flex flex-col gap-5', showAdd && 'pb-24 md:pb-0')}>
+      <PageHeader
+        title={UNITS_COPY.title}
+        description={
+          description ?? (
+            <Skeleton aria-hidden className="inline-block h-3.5 w-64 max-w-full align-middle" />
+          )
+        }
+        actions={
+          <>
+            <ViewToggle
+              list={list}
+              onView={(l) => address.filter({ view: l ? 'list' : undefined, type: undefined })}
+            />
+            {showAdd && <AddUnitsButton onClick={openAdd} className="max-md:hidden" />}
+          </>
+        }
+      />
+      {(list || projectId) && (
+        <UnitsToolbar
+          search={search}
+          address={address}
+          types={!list && grid.data ? grid.data.types : null}
+          onTypes={!list && canEdit && projectId ? () => address.openSheet('types') : undefined}
+        />
+      )}
+      {list ? (
+        <UnitsListBody
+          search={search}
+          address={address}
+          query={listed}
+          showProject={!projectId && projects.options.length !== 1}
+          canEdit={canEdit}
+          addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
+        />
+      ) : projectId ? (
+        <ProjectGrid
+          projectId={projectId}
+          page={search.page ?? 1}
+          type={search.type}
+          status={search.status === 'archived' ? undefined : search.status}
+          selectedId={search.unit}
+          onOpen={address.openUnit}
+          onPage={address.page}
+          onClear={address.clear}
+          addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
+        />
+      ) : (
+        <ProjectPicker addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null} />
+      )}
+      {showAdd && (
+        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden">
+          <AddUnitsButton onClick={openAdd} className="w-full shadow-lg" />
+        </div>
+      )}
+      <LazyUnitSheet
+        unitId={search.sheet ? undefined : search.unit}
+        onClose={address.closeUnit}
+        onEdit={address.editUnit}
+        showProject={list && !projectId}
+      />
+      <LazyEditUnitSheet
+        unitId={search.sheet === 'edit' ? search.unit : undefined}
+        onClose={address.closeEdit}
+      />
+      <LazyUnitTypesSheet
+        projectId={search.sheet === 'types' ? projectId : undefined}
+        onClose={address.closeSheet}
+      />
+      <LazyAddUnits
+        open={search.sheet === 'add'}
+        projectId={projectId}
+        onProject={(id) => projects.select(id)}
+        onClose={address.closeSheet}
+      />
+    </div>
+  )
+}

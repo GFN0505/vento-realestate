@@ -102,6 +102,8 @@ const FORBIDDEN = [
   'features/procurement/',
   'features/goods/',
   '@react-pdf',
+  // Sales (slice 1 plan §7): the pages, sheets, Units tab, home parts and ⌘K group are all lazy.
+  'features/sales/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -116,6 +118,8 @@ const ALLOWED = [
   'features/projects/costs/import/import-search.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
+  'features/sales/units/units-search.ts',
+  'features/sales/prices/price-lists-search.ts',
   'features/procurement/pos-list-search.ts',
 ]
 const leaks = []
@@ -194,6 +198,37 @@ const CHUNK_BUDGETS = [
     kb: 38,
     lean: true,
   },
+  // Sales slice 1 plan §7: the Units route (door, loader and page) ≤ 45 KB, the unit page ≤ 30 KB,
+  // Price lists ≤ 40 KB, Add units ≤ 20 KB, the price-list sheet ≤ 20 KB, Edit unit ≤ 10 KB and
+  // the Sales home chunk ≤ 10 KB.
+  {
+    name: 'Sales units',
+    roots: [
+      'src/routes/_app/_shell/sales/units.tsx?tsr-split=component---loader',
+      'src/features/sales/units/units-page.tsx',
+    ],
+    kb: 45,
+  },
+  {
+    name: 'Unit page',
+    roots: [
+      'src/routes/_app/_shell/sales/units_.$unitId.tsx?tsr-split=component---loader',
+      'src/features/sales/unit/unit-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Price lists',
+    roots: [
+      'src/routes/_app/_shell/sales/price-lists.tsx?tsr-split=component---loader',
+      'src/features/sales/prices/price-lists-page.tsx',
+    ],
+    kb: 40,
+  },
+  { name: 'Add units', roots: ['src/features/sales/bulk/add-units-sheet.tsx'], kb: 20 },
+  { name: 'Price-list sheet', roots: ['src/features/sales/prices/price-list-sheet.tsx'], kb: 20 },
+  { name: 'Edit unit', roots: ['src/features/sales/unit/edit-unit-sheet.tsx'], kb: 10 },
+  { name: 'Sales home', roots: ['src/features/sales/home/sales-home.ts'], kb: 10 },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
