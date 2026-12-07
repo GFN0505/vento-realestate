@@ -40,7 +40,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 6. She requests 2,000 bags of cement; requests need no approval, so it goes straight to Kunle. His PO is ₦21,070,000 with VAT, so Aisha then Olumide approve it. Kunle raises the PO and the goods are received in two deliveries, the first saved on Halima's phone with no signal and synced when she's back online. Actual cost on the substructure phase moves. → J-PRJ-03
 
 ### 3. Sales (Grace, Lekki Realty)
-7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices. → J-SAL-01
+7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices, and they're current from their date (or the day she approves, if that's later). → J-SAL-01
 8. Lekki Realty registers a lead from the partner portal. Adaeze Okonkwo arrives from an Instagram campaign; Chidi Eze from a UK webinar. → J-RLT-01, J-SAL-02
 9. Grace subscribes Adaeze to **Victoria Gardens A-14** for ₦85,000,000 on a 24-month plan: 30% deposit, then 24 monthly instalments. Chidi subscribes to **Parkview B-02** on a plan fixed in GBP (£42,000), with the ₦ equivalent shown. Letters of offer go out on WhatsApp. → J-SAL-03
 10. Chidi's KYC is verified with his passport; the large purchase asks for source of funds. → J-CMP-01

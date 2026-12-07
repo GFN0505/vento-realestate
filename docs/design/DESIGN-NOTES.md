@@ -32,6 +32,8 @@ Badges use the tint background, the border, and the darker **text** shade so the
 
 Unit and plot colours reuse these: **violet outline = available** (it's an action), amber reserved, blue paying, emerald fully paid, rose overdue, slate blocked. Filters dim non-matching units instead of hiding them.
 
+**Unit tiles as built (Sales slice 1):** Available is the violet (`brand`) outline on the card; Reserved amber; Sold blue (emerald or rose arrive with payments); Not released slate; **Blocked** a slate tile with a 2 px rose line along its top and a lock, read "Blocked"; **No price** shows the words "No price" in muted text where the price sits. The status word is always written on the tile. The project filter in the top bar appears on Sales pages (Units, Price lists) as on Projects'.
+
 ### Type
 **Geist** for headings and the wordmark. **Inter** for body, labels and every table, with tabular figures (Inter's taller x-height and true tabular digits hold up in dense ₦ columns).
 
