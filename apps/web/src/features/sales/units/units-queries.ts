@@ -10,6 +10,8 @@ import type { UnitsSearch } from './units-search'
  */
 
 const STALE_MS = 30_000
+/** The approval action a price list goes through (decision 0040). */
+export const PRICE_LIST_APPROVE = 'sales.price_list.approve'
 export const UNITS_LIST_PAGE_SIZE = 50
 export const UNIT_ACTIVITY_PAGE_SIZE = 25
 

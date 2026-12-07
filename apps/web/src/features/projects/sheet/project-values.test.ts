@@ -75,6 +75,8 @@ describe('New / Edit project values', () => {
     const project = projectFixture()
     const values = {
       ...newProjectValues({ entityId: ENTITY, state: 'Lagos' }),
+      // An edit form starts from the project's own areas.
+      areas: project.areas.map((a) => ({ id: a.id, name: a.name })),
       plannedStartOn: '2026-02-10',
       plannedHandoverOn: '2027-07-28',
     }
@@ -112,5 +114,12 @@ describe('New / Edit project values', () => {
     }
     const { errors } = await resolve(values)
     expect(errors.plannedUnits?.message).toBe('Enter a whole number of units')
+  })
+
+  it('sends a removed area even though the form marks nothing dirty (Sales slice 1 review T2)', () => {
+    const project = projectFixture()
+    const kept = project.areas.slice(1).map((a) => ({ id: a.id, name: a.name }))
+    const values = { ...newProjectValues({ entityId: ENTITY, state: 'Lagos' }), areas: kept }
+    expect(updateInputFrom(project, values, {}).areas).toEqual(kept)
   })
 })

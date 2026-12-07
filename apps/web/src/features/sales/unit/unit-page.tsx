@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { Fact } from '@/features/projects/detail/project-facts'
 import { canViewModule } from '@/features/shell/nav'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { isNotFound } from '@/lib/error-data'
@@ -114,23 +113,28 @@ function LoadedUnit({ unit, onEdit }: { unit: UnitDetail; onEdit: () => void }) 
         </p>
       )}
       <SaleBlockers unit={unit} canViewLand={canViewLand} />
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Fact label="Type" value={unit.type.name} note={sqm(unit.sizeSqm)} />
-        <Fact label="Block" value={unit.area?.name ?? '—'} note={unit.project.name} />
-        <Fact
-          label="Current list"
-          value={unit.currentList?.name ?? '—'}
-          note={
+      <ListPrice unit={unit} />
+      {/* One slim line of facts under the price (UI review U7). */}
+      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+        {[
+          ['Type', `${unit.type.name} · ${sqm(unit.sizeSqm)}`],
+          ['Block', unit.area?.name ?? '—'],
+          [
+            'Current list',
             unit.currentList
-              ? `From ${formatDate(unit.currentList.effectiveFrom)}`
-              : 'No approved list yet'
-          }
-        />
-        <Fact label="Added" value={formatDate(unit.createdAt)} note={`By ${unit.createdBy.name}`} />
+              ? `${unit.currentList.name} · from ${formatDate(unit.currentList.effectiveFrom)}`
+              : 'None approved yet',
+          ],
+          ['Added', `${formatDate(unit.createdAt)} by ${unit.createdBy.name}`],
+        ].map(([label, value]) => (
+          <div key={label} className="flex gap-1.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
       </dl>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <ListPrice unit={unit} />
           <PriceHistory unit={unit} />
           {unit.notes && (
             <section

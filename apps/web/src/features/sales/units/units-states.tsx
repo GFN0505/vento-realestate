@@ -46,11 +46,19 @@ export function ListSkeleton() {
   )
 }
 
-export function UnitsError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+export function UnitsError({
+  onRetry,
+  retrying,
+  message = UNITS_COPY.loadError,
+}: {
+  onRetry: () => void
+  retrying: boolean
+  message?: string
+}) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-[10px] border bg-card px-4 py-5">
       <p role="alert" className="text-[13px] text-muted-foreground">
-        {UNITS_COPY.loadError}
+        {message}
       </p>
       <Button
         variant="outline"
@@ -72,7 +80,8 @@ export function UnitsEmpty({
   action,
 }: {
   filtered: boolean
-  onClear: () => void
+  /** Only with filters. */
+  onClear?: () => void
   action: ReactNode
 }) {
   if (filtered) {

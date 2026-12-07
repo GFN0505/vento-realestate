@@ -39,8 +39,13 @@ export function UnitsPage() {
     enabled: Boolean(projectId) && !list,
   })
   const listed = useQuery({ ...unitsListQuery(unitsPageInput(search)), enabled: list })
+  const projectName = projects.project?.name
+  // The same line in both views: "Victoria Gardens Phase 2 · 60 units · …" (UI review U6).
   const description = list
-    ? listed.data && `${unitsCount(listed.data.total)}${projectId ? '' : ' across your projects'}`
+    ? listed.data &&
+      (projectId && projectName
+        ? `${projectName} · ${unitsCount(listed.data.total)}`
+        : `${unitsCount(listed.data.total)}${projectId ? '' : ' across your projects'}`)
     : projectId
       ? grid.data && unitsLine(grid.data.project.name, grid.data.counts)
       : UNITS_COPY.pick
@@ -56,12 +61,16 @@ export function UnitsPage() {
             <Skeleton aria-hidden className="inline-block h-3.5 w-64 max-w-full align-middle" />
           )
         }
+        // Phones: the toggle stays on the title row, so the first tiles come up sooner (U5).
+        className="flex-nowrap items-start"
         actions={
           <>
-            <ViewToggle
-              list={list}
-              onView={(l) => address.filter({ view: l ? 'list' : undefined, type: undefined })}
-            />
+            {(list || projectId) && (
+              <ViewToggle
+                list={list}
+                onView={(l) => address.filter({ view: l ? 'list' : undefined, type: undefined })}
+              />
+            )}
             {showAdd && <AddUnitsButton onClick={openAdd} className="max-md:hidden" />}
           </>
         }
@@ -91,12 +100,14 @@ export function UnitsPage() {
           selectedId={search.unit}
           onOpen={address.openUnit}
           onPage={address.page}
-          onClear={address.clear}
           addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
           onTypes={canEdit ? () => address.openSheet('types') : undefined}
         />
       ) : (
-        <ProjectPicker addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null} />
+        <ProjectPicker
+          addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
+          onList={() => address.filter({ view: 'list' })}
+        />
       )}
       {showAdd && (
         <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden">

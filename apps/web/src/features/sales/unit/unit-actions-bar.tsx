@@ -33,6 +33,7 @@ export function UnitActionsBar({
   const releasable = unit.can.release && unit.status === 'not_released'
   const holdable = unit.can.holdBack && unit.status === 'available'
   const menu = unit.can.archive || unit.can.restore
+  const viewOnly = !menu && !unit.can.edit && !releasable && !holdable
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {openLink && (
@@ -40,11 +41,12 @@ export function UnitActionsBar({
           to="/sales/units/$unitId"
           params={{ unitId: unit.id }}
           preload="intent"
-          className="mr-auto rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
+          className="mr-auto inline-flex min-h-11 items-center rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
         >
           Open unit
         </Link>
       )}
+      {viewOnly && <span className="text-[13px] text-muted-foreground">You can view units</span>}
       {menu && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

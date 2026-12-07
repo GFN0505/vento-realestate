@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { UnitDetail } from '@vento/shared'
 import { StatusBadge } from '@/components/status-badge'
-import { naira } from '@/features/projects/costs/money-words'
 import { formatDate } from '@/lib/format'
+import { formatNaira } from '@/lib/format-more'
 import { PHASE_TONE, phaseLabel } from '../prices/price-words'
 
 /**
@@ -45,7 +45,7 @@ export function PriceHistory({ unit }: { unit: UnitDetail }) {
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className="text-sm tabular-nums">
-                  {entry.price ? naira(entry.price) : 'No price'}
+                  {entry.price ? formatNaira(entry.price) : 'No price'}
                 </span>
                 <StatusBadge tone={PHASE_TONE[entry.phase]}>{phaseLabel(entry.phase)}</StatusBadge>
               </span>

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PriceListDetail, PriceOverview, RoundTo } from '@vento/shared'
 import { LoaderCircleIcon, TagIcon } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
@@ -15,6 +15,7 @@ import { SheetFrame } from '@/features/team/sheet-frame'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { useOnline } from '@/lib/connection'
 import { todayInLagos } from '@/lib/format'
+import { client } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { gridQuery, priceListQuery, priceOverviewQuery } from '../units/units-queries'
 import { PriceListForm, type TypeRow } from './price-list-form'
@@ -86,6 +87,7 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
   const id = useId()
   const online = useOnline()
   const today = todayInLagos()
+  const queryClient = useQueryClient()
   const units = useQuery(gridQuery(p.projectId)).data?.items ?? []
   const [percent, setPercent] = useState('')
   const [roundTo, setRoundTo] = useState<RoundTo | ''>('1000000.00')
@@ -93,18 +95,23 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
     list ? fromDetail(list) : p.kind === 'next' ? nextPhase(overview, '', null) : blankList(),
   )
   const [fields, setFields] = useState(initial)
+  // The version this sheet read: a refetch never moves it, so Save can't overwrite a colleague's
+  // change unseen (the Edit unit sheet's way); Check the latest moves it on purpose.
+  const [base, setBase] = useState(list)
+  const [refreshed, setRefreshed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const dirty = JSON.stringify(fields) !== JSON.stringify(initial)
   const discard = useDiscard(dirty, guard, p.onClose, list ? 'list' : 'sheet')
   const save = usePriceListSave({
     projectId: p.projectId,
     formId: id,
-    list,
+    list: base,
     fields,
     dirty,
-    onSaved: () => {
+    onSaved: (saved) => {
       discard.saved()
       setInitial(fields)
+      setBase(saved)
     },
     onCreated: p.onCreated,
     onDone: () => {
@@ -116,6 +123,26 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
   const reprice = (nextPercent: string, nextRound: RoundTo | '') => {
     const raised = nextPhase(overview, isPercent(nextPercent) ? nextPercent : '', nextRound || null)
     set({ prices: raised.prices, unitPrices: raised.unitPrices })
+  }
+  /** Loads the latest draft under this person's own changes. */
+  async function checkLatest() {
+    if (!base) return
+    try {
+      const latest = await client.sales.priceLists.get({ id: base.id })
+      queryClient.setQueryData(priceListQuery(latest.id).queryKey, latest)
+      const next = fromDetail(latest)
+      const keys = Object.keys(next) as (keyof ListFields)[]
+      const mine = (k: keyof ListFields) => JSON.stringify(fields[k]) !== JSON.stringify(initial[k])
+      setFields(
+        Object.fromEntries(keys.map((k) => [k, mine(k) ? fields[k] : next[k]])) as ListFields,
+      )
+      setInitial(next)
+      setBase(latest)
+      setRefreshed(true)
+      save.caughtUp()
+    } catch {
+      // The error stays as it was; Try again is the same button.
+    }
   }
   const current = baseColumn(overview)
   const types: TypeRow[] = overview.rows.map((r) => ({
@@ -164,6 +191,21 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
         />
         <SheetFooter>
           <SaveErrorAlert error={save.error} />
+          {save.stale && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void checkLatest()}
+              className="self-start max-md:h-11"
+            >
+              Check the latest
+            </Button>
+          )}
+          {refreshed && !save.stale && (
+            <p role="status" className="text-muted-foreground text-sm">
+              Showing the latest. Your changes are still here.
+            </p>
+          )}
           {!online && <p className="text-muted-foreground text-sm">{OFFLINE_SAVE_ERROR}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {list?.can.delete && (
@@ -179,7 +221,7 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
             <Button
               type="button"
               variant="outline"
-              disabled={save.pending || !online}
+              disabled={save.pending || !online || save.stale}
               onClick={() => void save.saveDraft()}
               className="max-md:h-11"
             >
@@ -187,7 +229,7 @@ function Editor({ list, overview, guard, ...p }: EditorProps) {
             </Button>
             <Button
               type="submit"
-              disabled={save.pending || !online}
+              disabled={save.pending || !online || save.stale}
               aria-busy={save.pending || undefined}
               className="max-md:h-11 max-md:flex-1"
             >

@@ -70,11 +70,17 @@ test('Units: the picker, the grid, its legend, the type and status chips, and Ba
     'aria-pressed',
     'true',
   )
-  await expect(grace.getByRole('button', { name: /^A-02,/ })).toHaveCSS('opacity', '0.4')
-  await expect(grace.getByRole('button', { name: /^C-02,/ })).toHaveCSS('opacity', '1')
+  await expect(grace.getByRole('button', { name: /^A-02,/ })).toHaveAccessibleName(
+    /not in this filter$/,
+  )
+  await expect(grace.getByRole('button', { name: /^C-02,/ })).not.toHaveAccessibleName(
+    /not in this filter/,
+  )
   await expect(grace.getByRole('button', { name: /^A-02,/ })).toBeVisible()
   await types.getByRole('button', { name: 'All types' }).click()
-  await expect(grace.getByRole('button', { name: /^A-02,/ })).toHaveCSS('opacity', '1')
+  await expect(grace.getByRole('button', { name: /^A-02,/ })).not.toHaveAccessibleName(
+    /not in this filter/,
+  )
 
   // Status chips: every one is a button; a status nobody has dims every tile.
   const status = grace.getByRole('group', { name: 'Status' })
@@ -94,7 +100,9 @@ test('Units: the picker, the grid, its legend, the type and status chips, and Ba
     )
   }
   await status.getByRole('button', { name: 'Reserved', exact: true }).click()
-  await expect(grace.getByRole('button', { name: /^A-02,/ })).toHaveCSS('opacity', '0.4')
+  await expect(grace.getByRole('button', { name: /^A-02,/ })).toHaveAccessibleName(
+    /not in this filter$/,
+  )
   // Archived is the list's chip only.
   await expect(status.getByRole('button', { name: 'Archived', exact: true })).toHaveCount(0)
   await status.getByRole('button', { name: 'All', exact: true }).click()
@@ -295,7 +303,9 @@ test("Units: Land's block shows once per project, on the tiles and in the sheet"
     .getByRole('group', { name: 'Status' })
     .getByRole('button', { name: 'Blocked', exact: true })
     .click()
-  await expect(grace.getByRole('button', { name: /^AH-01,/ })).toHaveCSS('opacity', '1')
+  await expect(grace.getByRole('button', { name: /^AH-01,/ })).not.toHaveAccessibleName(
+    /not in this filter/,
+  )
   await grace.getByRole('button', { name: /^AH-01,/ }).click()
   const sheet = grace.getByRole('dialog', { name: 'Unit AH-01' })
   await expect(sheet.getByRole('note')).toContainText('Blocked · caveat on')

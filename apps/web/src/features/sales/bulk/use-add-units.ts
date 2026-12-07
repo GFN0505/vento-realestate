@@ -7,6 +7,7 @@ import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { focusFirst } from '../form-parts'
+import { SALES_TOAST } from '../sales-toast'
 import { invalidateSales } from '../units/units-queries'
 import {
   blankRow,
@@ -70,7 +71,8 @@ export function useAddUnits(
     const run = checkRun(projectId, rows, types)
     if (!run.ok) {
       setProblems(run.problems)
-      focusFirst(formId, fieldOrder(rows, types), run.problems)
+      // Rows' fields carry their own ids (`${row.key}-from`), not the form's.
+      focusFirst('', fieldOrder(rows, types), run.problems)
       return null
     }
     setProblems({})
@@ -124,7 +126,7 @@ export function useAddUnits(
       if (!out) return
       invalidateSales(queryClient)
       onDone()
-      toast.success(createdToast(out.created, out.skipped.length, project?.name ?? ''))
+      toast.success(createdToast(out.created, out.skipped.length, project?.name ?? ''), SALES_TOAST)
     },
   }
 }

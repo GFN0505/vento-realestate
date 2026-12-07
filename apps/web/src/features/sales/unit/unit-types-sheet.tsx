@@ -12,6 +12,7 @@ import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection, useOnline } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { describedBy, LabeledField, problemsOf } from '../form-parts'
+import { SALES_TOAST } from '../sales-toast'
 import { sqm, unitsCount } from '../units/unit-words'
 import { invalidateSales, unitTypesQuery } from '../units/units-queries'
 import type { UnitTypesSheetProps } from './unit-sheet-lazy'
@@ -42,7 +43,7 @@ export function UnitTypesSheet({ projectId, onClose }: UnitTypesSheetProps) {
         ) : (
           <ul className="flex flex-col">
             {types.map((t) => (
-              <TypeRow key={t.id} type={t} />
+              <TypeRow key={t.id} type={t} projectId={projectId ?? ''} />
             ))}
           </ul>
         )}
@@ -51,7 +52,7 @@ export function UnitTypesSheet({ projectId, onClose }: UnitTypesSheetProps) {
   )
 }
 
-function TypeRow({ type }: { type: UnitType }) {
+function TypeRow({ type, projectId }: { type: UnitType; projectId: string }) {
   const id = useId()
   const queryClient = useQueryClient()
   const online = useOnline()
@@ -62,7 +63,31 @@ function TypeRow({ type }: { type: UnitType }) {
   const [refusal, setRefusal] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
-  async function run(job: () => Promise<unknown>, done: string) {
+  const reset = () => {
+    setName(type.name)
+    setSize(type.sizeSqm.replace(/\.00$/, ''))
+    setProblems({})
+    setRefusal(null)
+    setEditing(false)
+  }
+
+  /** Undo for Remove: the same type again (no unit or price used it, so nothing else is lost). */
+  const restore = () =>
+    void client.sales.unitTypes
+      .create({
+        projectId,
+        name: type.name,
+        kind: type.kind,
+        bedrooms: type.bedrooms,
+        sizeSqm: type.sizeSqm,
+      })
+      .then(() => {
+        invalidateSales(queryClient)
+        toast.success(`${type.name} restored`, SALES_TOAST)
+      })
+      .catch((error: unknown) => toast.error(apiErrorMessage(error), SALES_TOAST))
+
+  async function run(job: () => Promise<unknown>, done: string, undo?: () => void) {
     setRefusal(null)
     if (!connection.isOnline()) return setRefusal(OFFLINE_SAVE_ERROR)
     setPending(true)
@@ -70,7 +95,10 @@ function TypeRow({ type }: { type: UnitType }) {
       await job()
       invalidateSales(queryClient)
       setEditing(false)
-      toast.success(done)
+      toast.success(done, {
+        ...SALES_TOAST,
+        ...(undo && { duration: 8_000, action: { label: 'Undo', onClick: undo } }),
+      })
     } catch (error) {
       setRefusal(apiErrorMessage(error))
     } finally {
@@ -101,6 +129,7 @@ function TypeRow({ type }: { type: UnitType }) {
               variant="ghost"
               size="sm"
               onClick={() => setEditing(true)}
+              aria-label={`Edit ${type.name}`}
               className="max-md:h-11"
             >
               Edit
@@ -114,8 +143,10 @@ function TypeRow({ type }: { type: UnitType }) {
                   void run(
                     () => client.sales.unitTypes.remove({ id: type.id }),
                     `${type.name} removed`,
+                    restore,
                   )
                 }
+                aria-label={`Remove ${type.name}`}
                 className="text-destructive max-md:h-11"
               >
                 Remove
@@ -157,12 +188,7 @@ function TypeRow({ type }: { type: UnitType }) {
             Units already added keep their size.
           </p>
           <div className="col-span-2 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setEditing(false)}
-              className="max-md:h-11"
-            >
+            <Button type="button" variant="ghost" onClick={reset} className="max-md:h-11">
               Cancel
             </Button>
             <Button type="submit" disabled={pending || !online} className="max-md:h-11">

@@ -63,7 +63,6 @@ type Props = {
   selectedId: string | undefined
   onOpen: (id: string) => void
   onPage: (page: number) => void
-  onClear: () => void
   /** The empty state's one action (Add units), for those who can add. */
   addAction: ReactNode
   /** Unit types, for those who edit Sales. */
@@ -82,7 +81,7 @@ export function ProjectGrid(p: Props) {
   }
   if (!grid) return <GridSkeleton />
   if (grid.counts.total === 0) {
-    return <UnitsEmpty filtered={false} onClear={p.onClear} action={p.addAction} />
+    return <UnitsEmpty filtered={false} action={p.addAction} />
   }
   return (
     <div
@@ -103,7 +102,11 @@ export function ProjectGrid(p: Props) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <UnitLegend counts={grid.counts} />
         {p.onTypes && (
-          <button type="button" onClick={p.onTypes} className={link}>
+          <button
+            type="button"
+            onClick={p.onTypes}
+            className="inline-flex min-h-11 items-center rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:min-h-8"
+          >
             Unit types
           </button>
         )}

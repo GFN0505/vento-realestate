@@ -9,8 +9,9 @@ const PARTS = [
   { key: 'available', label: 'available', bar: 'bg-brand' },
   { key: 'reserved', label: 'reserved', bar: 'bg-status-amber' },
   { key: 'sold', label: 'sold', bar: 'bg-status-blue' },
-  { key: 'notReleased', label: 'not released', bar: 'bg-status-slate' },
-  { key: 'blocked', label: 'blocked', bar: 'bg-status-rose' },
+  { key: 'notReleased', label: 'not released', bar: 'bg-status-slate-border' },
+  // As the grid's blocked tiles: slate with a rose line.
+  { key: 'blocked', label: 'blocked', bar: 'border-t-2 border-status-rose bg-status-slate' },
 ] as const
 
 /** A project's units as one stacked bar: available, reserved, sold, not released, blocked. */

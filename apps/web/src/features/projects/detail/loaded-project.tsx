@@ -228,6 +228,11 @@ export function LoadedProject({ project, search, address }: Props) {
         addItem={canAddItem ? () => address.openItem('new') : null}
         importTo={canAddItem && access.features.has('platform.import') ? project.id : null}
         request={canRequest ? () => address.openRequest('new') : null}
+        addUnits={
+          units && project.readOnly === null && can(access.permissions, 'sales', 'create')
+            ? address.openAddUnits
+            : null
+        }
       />
       <ConfirmDialog
         open={confirming !== null}

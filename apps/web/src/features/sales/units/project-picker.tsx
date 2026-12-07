@@ -14,9 +14,12 @@ import { UnitsEmpty, UnitsError } from './units-states'
 export function ProjectPicker({
   addAction,
   to = '/sales/units',
+  onList,
 }: {
   addAction: ReactNode
   to?: '/sales/units' | '/sales/price-lists'
+  /** Units: every unit of every project, as a list (the toggle waits for a project). */
+  onList?: () => void
 }) {
   const entityId = useSearch({ from: '/_app/_shell', select: (s) => uuidParam(s.entity) })
   const query = useQuery(salesHomeQuery(entityId))
@@ -28,7 +31,7 @@ export function ProjectPicker({
     return <Skeleton aria-hidden className="h-56 w-full rounded-[10px]" />
   }
   if (data.availability.length === 0) {
-    return <UnitsEmpty filtered={false} onClear={() => {}} action={addAction} />
+    return <UnitsEmpty filtered={false} action={addAction} />
   }
   return (
     <section aria-label="Projects" className="rounded-[10px] border bg-card px-4 py-1 sm:px-5">
@@ -37,6 +40,17 @@ export function ProjectPicker({
         <p className="border-t py-3 text-[13px] text-muted-foreground">
           {data.more === 1 ? '1 more project' : `${data.more} more projects`}: pick one with the
           project filter at the top.
+        </p>
+      )}
+      {onList && (
+        <p className="border-t py-1">
+          <button
+            type="button"
+            onClick={onList}
+            className="inline-flex min-h-11 items-center rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:min-h-8"
+          >
+            See every unit as a list
+          </button>
         </p>
       )}
     </section>

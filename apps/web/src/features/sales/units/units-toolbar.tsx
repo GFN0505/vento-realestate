@@ -23,7 +23,7 @@ export function ViewToggle({ list, onView }: { list: boolean; onView: (list: boo
           aria-pressed={list === value}
           onClick={() => onView(value)}
           className={cn(
-            'h-10 rounded-md px-3.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:h-8',
+            'h-11 rounded-md px-3.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:h-8',
             list === value
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground',
@@ -58,8 +58,9 @@ export function UnitsToolbar({ search, address, types }: Props) {
           className="md:w-72"
         />
       )}
-      {types && types.length > 1 && (
-        <div className="flex items-center gap-2">
+      {/* One row that scrolls sideways on phones (the tiles come up sooner); two rows from md. */}
+      <div className={cn(CHIP_ROW, 'flex gap-4 md:flex-col md:gap-2')}>
+        {types && types.length > 1 && (
           <FilterChips
             label="Type"
             chips={[
@@ -68,17 +69,15 @@ export function UnitsToolbar({ search, address, types }: Props) {
             ]}
             value={search.type ?? 'all'}
             onChange={(v) => address.filter({ type: v === 'all' ? undefined : v })}
-            className={CHIP_ROW}
+            className="shrink-0"
           />
-        </div>
-      )}
-      <div className="flex items-center">
+        )}
         <FilterChips
           label="Status"
           chips={list ? LIST_STATUS_CHIPS : STATUS_CHIPS}
           value={search.status ?? 'all'}
           onChange={(v) => address.filter({ status: v === 'all' ? undefined : v })}
-          className={cn(CHIP_ROW, 'min-w-0 flex-1')}
+          className="shrink-0"
         />
       </div>
     </div>

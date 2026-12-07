@@ -5,9 +5,9 @@ Units are what you sell: plots, houses, flats or shops. Each belongs to a projec
 **Add a project's units**
 1. Open the project and its **Units** tab, then click **Add units**. You can also open **Sales → Units**, pick the project at the top, and click **Add units**; or press ⌘K and type "Add units". A new organization also finds "Add units to {your project}" in its setup checklist on Home.
 2. For each run of units, fill in one row:
-   - **Block**: one of the project's blocks, like "Block A". A new name adds the block to the project with the units.
+   - **Block**: tap one of the project's blocks under the field, or type a new name ("Block D"), which adds the block to the project with the units. Leave it empty for units with no block.
    - **From** and **To**: the first and last unit number, like A-01 and A-20. Both need the same start and a number at the end. The numbers keep From's width, so A-01 to A-20 gives A-01, A-02 … A-20. Leave **To** empty for one unit.
-   - **Type**: one of the project's types, or **New type…** to add one here with its name, kind (plot, house, flat, shop or other), bedrooms and size.
+   - **Type**: one of the project's types, or **New type…** to add one here with its name, what it is (plot, house, flat, shop or other), bedrooms and size.
    - **Size (m²)**: filled from the type; change it only if this run differs.
 3. Click **Add row** for the next block or type, up to 20 rows.
 4. Click **Preview**. You'll see "60 units will be created" and every unit with its block, type, size and price today. A number the project already has reads "Exists · skipped": it's left exactly as it is. Nothing is created yet; click **Back** to change a row.

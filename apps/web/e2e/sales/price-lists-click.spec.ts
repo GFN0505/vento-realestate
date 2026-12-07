@@ -35,8 +35,8 @@ test('Price lists: the matrix shows current and waiting lists with the change, c
     grace.getByText(new RegExp(`^${VICTORIA} · Phase 2 prices · current from `)),
   ).toBeVisible()
   await expect(grace.getByText('A signed price never changes.')).toBeVisible()
-  // A draft is waiting, so the one action is Open draft.
-  await expect(visible(grace, 'Open draft')).toBeVisible()
+  // A draft is waiting, so the one action reads it (UI review U2: Open draft only when editable).
+  await expect(visible(grace, 'View Phase 3 prices')).toBeVisible()
   await expect(grace.getByRole('button', { name: 'New price list' })).toHaveCount(0)
   await expect(grace.getByRole('button', { name: 'Schedule next phase' })).toHaveCount(0)
 
@@ -68,7 +68,7 @@ test('Price lists: the matrix shows current and waiting lists with the change, c
   await useDark(grace)
   await grace.reload()
   await expectTheme(grace, 'dark')
-  await expect(visible(grace, 'Open draft')).toBeVisible()
+  await expect(visible(grace, 'View Phase 3 prices')).toBeVisible()
 })
 
 test('Price lists: the current list is read-only with its approvers, and Schedule next phase starts from it', async ({
@@ -129,7 +129,7 @@ test('a waiting list can be read, followed to its request and cancelled; then it
   await expect(visible(grace, 'Schedule next phase')).toBeVisible()
 })
 
-test('journey step 4: a waiting draft reads "Waiting for approval by Finance" with Cancel request', async ({
+test('journey step 4: a waiting draft reads "Waiting for approval by Aisha Bello" with Cancel request', async ({
   fixture,
   signIn,
 }) => {
@@ -138,7 +138,7 @@ test('journey step 4: a waiting draft reads "Waiting for approval by Finance" wi
   await grace.getByRole('button', { name: /^Phase 3 prices/ }).click()
   const sheet = dialogOf(grace, 'Phase 3 prices')
   await expect(sheet.getByRole('status').filter({ hasText: 'Waiting for approval' })).toContainText(
-    'Waiting for approval by Finance',
+    'Waiting for approval by Aisha Bello',
   )
   await expect(sheet.getByRole('button', { name: 'Cancel request' })).toBeVisible()
 })
@@ -316,7 +316,12 @@ test('a viewer reads every list but has no buttons to change one, and the server
   const victoria = fixture.projects[VICTORIA]
   await ngozi.goto(`/sales/price-lists?project=${victoria}`)
   await expect(ngozi.getByText('A signed price never changes.')).toBeVisible()
-  for (const name of ['New price list', 'Schedule next phase', 'Open draft']) {
+  for (const name of [
+    'New price list',
+    'Schedule next phase',
+    'Open draft',
+    'View Phase 3 prices',
+  ]) {
     await expect(ngozi.getByRole('button', { name })).toHaveCount(0)
   }
   await ngozi.getByRole('button', { name: /^Phase 3 prices/ }).click()

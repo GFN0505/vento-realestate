@@ -18,7 +18,9 @@ import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection, useOnline } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
+import { BlockField } from '../block-field'
 import { describedBy, focusFirst, LabeledField } from '../form-parts'
+import { SALES_TOAST } from '../sales-toast'
 import { gridQuery, invalidateSales, unitQuery, unitTypesQuery } from '../units/units-queries'
 import {
   rebaseUnit,
@@ -99,7 +101,7 @@ function EditUnitForm({ unit, guard, onClose }: FormProps) {
       invalidateSales(queryClient)
       discard.saved()
       onClose()
-      toast.success(`${saved.number} saved`)
+      toast.success(`${saved.number} saved`, SALES_TOAST)
     } catch (caught) {
       if (errorReason(caught) === 'number_taken') {
         const message = caught instanceof Error ? caught.message : 'That number is taken'
@@ -151,7 +153,7 @@ function EditUnitForm({ unit, guard, onClose }: FormProps) {
             {base.number} has a sale, so only its notes can change.
           </p>
         )}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4">
           <LabeledField id={`${id}-number`} label="Unit number" error={problems.number}>
             <Input
               {...field('number')}
@@ -165,20 +167,14 @@ function EditUnitForm({ unit, guard, onClose }: FormProps) {
             />
           </LabeledField>
           <LabeledField id={`${id}-blockName`} label="Block" error={problems.blockName}>
-            <Input
-              {...field('blockName')}
+            <BlockField
+              id={`${id}-blockName`}
               value={fields.blockName}
+              areas={areas.map((a) => a.name)}
+              error={problems.blockName}
               disabled={locked}
-              list={`${id}-areas`}
-              autoComplete="off"
-              maxLength={40}
-              onChange={(e) => set({ blockName: e.target.value })}
+              onChange={(blockName) => set({ blockName })}
             />
-            <datalist id={`${id}-areas`}>
-              {areas.map((a) => (
-                <option key={a.id} value={a.name} />
-              ))}
-            </datalist>
           </LabeledField>
         </div>
         <LabeledField id={`${id}-typeId`} label="Type" error={problems.typeId}>

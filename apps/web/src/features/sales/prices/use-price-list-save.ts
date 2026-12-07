@@ -9,7 +9,8 @@ import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { focusFirst } from '../form-parts'
-import { invalidateSales, priceListQuery } from '../units/units-queries'
+import { SALES_TOAST } from '../sales-toast'
+import { invalidateSales, PRICE_LIST_APPROVE, priceListQuery } from '../units/units-queries'
 import { checkList, type ListFields, type ListProblems } from './price-list-values'
 
 const DATE_REASONS = new Set(['past_date', 'date_taken'])
@@ -22,8 +23,8 @@ type Options = {
   list: PriceListDetail | null
   fields: ListFields
   dirty: boolean
-  /** Saved: the form's starting point moves to what was saved (nothing left to discard). */
-  onSaved: () => void
+  /** Saved: the form's starting point and pinned version move to what was saved. */
+  onSaved: (saved: PriceListDetail) => void
   onCreated: (id: string) => void
   onDone: () => void
 }
@@ -40,8 +41,16 @@ export function usePriceListSave(o: Options) {
   const [pending, setPending] = useState(false)
   const [asking, setAsking] = useState<{ list: PriceListDetail; chain: string } | null>(null)
   const [sendError, setSendError] = useState<unknown>(null)
+  // Someone saved this draft after the sheet read it: nothing is sent until the person has seen
+  // theirs (Check the latest), so a save never writes over a colleague's change unseen.
+  const [stale, setStale] = useState(false)
 
   const refused = (caught: unknown) => {
+    if (errorReason(caught) === 'stale') {
+      setStale(true)
+      setError(caught)
+      return
+    }
     if (DATE_REASONS.has(errorReason(caught) ?? '') && caught instanceof Error) {
       setProblems({ effectiveFrom: caught.message })
       focusFirst(o.formId, ORDER, { effectiveFrom: true })
@@ -71,7 +80,7 @@ export function usePriceListSave(o: Options) {
         : await client.sales.priceLists.create({ projectId: o.projectId, ...checked.body })
       queryClient.setQueryData(priceListQuery(saved.id).queryKey, saved)
       invalidateSales(queryClient)
-      o.onSaved()
+      o.onSaved(saved)
       if (!o.list) o.onCreated(saved.id)
       return saved
     } catch (caught) {
@@ -93,7 +102,7 @@ export function usePriceListSave(o: Options) {
       refreshApprovals(queryClient)
       setAsking(null)
       o.onDone()
-      toast.success(out.notice)
+      toast.success(out.notice, SALES_TOAST)
     } catch (caught) {
       if (reason === undefined && errorReason(caught) === 'reason_required') {
         setAsking({ list, chain: '' })
@@ -115,6 +124,12 @@ export function usePriceListSave(o: Options) {
     problems,
     error,
     pending,
+    stale,
+    /** After Check the latest: the next save goes against the version just read. */
+    caughtUp: () => {
+      setStale(false)
+      setError(null)
+    },
     asking,
     sendError,
     stopAsking: () => {
@@ -124,7 +139,7 @@ export function usePriceListSave(o: Options) {
     saveDraft: () =>
       run(async () => {
         const saved = o.dirty || !o.list ? await save() : o.list
-        if (saved) toast.success('Draft saved')
+        if (saved) toast.success('Draft saved', SALES_TOAST)
       }),
     start: () =>
       run(async () => {
@@ -132,7 +147,7 @@ export function usePriceListSave(o: Options) {
         if (!saved) return
         const preview = await queryClient
           .fetchQuery(
-            approvalPreviewQuery('sales.price_list.approve', { type: 'price_list', id: saved.id }),
+            approvalPreviewQuery(PRICE_LIST_APPROVE, { type: 'price_list', id: saved.id }),
           )
           .catch(() => null)
         if (preview?.needed && preview.blocked) return setError(new Error(preview.blocked))
@@ -147,7 +162,7 @@ export function usePriceListSave(o: Options) {
           await client.sales.priceLists.remove({ id: list.id })
           invalidateSales(queryClient)
           o.onDone()
-          toast.success(`${list.name} deleted`)
+          toast.success(`${list.name} deleted`, SALES_TOAST)
         } catch (caught) {
           setError(caught)
         }

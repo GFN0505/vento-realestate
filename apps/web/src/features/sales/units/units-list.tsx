@@ -118,6 +118,7 @@ export function UnitsTable(props: Props) {
               <td className={td}>
                 <button
                   type="button"
+                  data-unit-id={row.id}
                   onClick={(e) => {
                     e.stopPropagation()
                     onOpen(row.id)
@@ -172,6 +173,7 @@ export function UnitsCards({ rows, showProject, onOpen, selection }: Props) {
           )}
           <button
             type="button"
+            data-unit-id={row.id}
             onClick={() => onOpen(row.id)}
             className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 py-2.5 text-left outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
           >

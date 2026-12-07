@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
+import type { PriceOverview } from '@vento/shared'
 import { CalendarPlusIcon, PlusIcon, TagIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
@@ -21,6 +22,15 @@ import { Charges, PriceCards, PriceMatrix } from './price-matrix'
 import { PRICE_LISTS_COPY, priceListsLine } from './price-words'
 
 const route = getRouteApi('/_app/_shell/sales/price-lists')
+
+type Columns = PriceOverview['columns']
+
+/** Every list carries the same charges (names, amounts and when due). */
+function sameCharges(columns: Columns): boolean {
+  const key = (c: Columns[number]) =>
+    JSON.stringify(c.charges.map(({ position: _, ...rest }) => rest))
+  return columns.length > 1 && columns.every((c) => key(c) === key(columns[0] ?? c))
+}
 
 /**
  * Sales → Price lists (boards PriceList, PriceListMobile): one project's lists side by side, with
@@ -57,8 +67,9 @@ export function PriceListsPage() {
   const actions =
     canEdit && projectId && data && data.rows.length > 0 ? (
       draft ? (
+        // "Open draft" only while it can be changed; waiting, it's read (UI review U2).
         <Button onClick={() => open(draft.id)} {...intent} className="max-md:h-11">
-          {PRICE_LISTS_COPY.openDraft}
+          {draft.waiting ? `View ${draft.name}` : PRICE_LISTS_COPY.openDraft}
         </Button>
       ) : (
         <>
@@ -99,7 +110,11 @@ export function PriceListsPage() {
       {!projectId ? (
         <ProjectPicker to="/sales/price-lists" addAction={null} />
       ) : query.isError && !data ? (
-        <UnitsError onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        <UnitsError
+          message={PRICE_LISTS_COPY.loadError}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
       ) : !data ? (
         <Skeleton aria-hidden className="h-64 w-full rounded-[10px]" />
       ) : data.rows.length === 0 ? (
@@ -132,19 +147,27 @@ export function PriceListsPage() {
               <h2 id="charges" className="font-heading font-semibold text-[15px]">
                 Charges
               </h2>
-              {data.columns.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-col gap-1 border-t pt-2 first:border-t-0 first:pt-0"
-                >
-                  <span className="font-semibold text-[13px]">{c.name}</span>
-                  {c.charges.length > 0 ? (
-                    <Charges column={c} />
-                  ) : (
-                    <span className="text-muted-foreground text-xs">No charges</span>
-                  )}
+              {sameCharges(data.columns) && data.columns[0] ? (
+                // The same on every list: said once (UI review).
+                <div className="flex flex-col gap-1">
+                  <span className="font-semibold text-[13px]">On every list</span>
+                  <Charges column={data.columns[0]} />
                 </div>
-              ))}
+              ) : (
+                data.columns.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex flex-col gap-1 border-t pt-2 first:border-t-0 first:pt-0"
+                  >
+                    <span className="font-semibold text-[13px]">{c.name}</span>
+                    {c.charges.length > 0 ? (
+                      <Charges column={c} />
+                    ) : (
+                      <span className="text-muted-foreground text-xs">No charges</span>
+                    )}
+                  </div>
+                ))
+              )}
             </section>
           )}
           <p className="text-[13px] text-muted-foreground">{PRICE_LISTS_COPY.signed}</p>

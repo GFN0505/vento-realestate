@@ -7,6 +7,7 @@ import { useCancelRequest } from '@/features/approvals/use-cancel-request'
 import { naira } from '@/features/projects/costs/money-words'
 import { useOnline } from '@/lib/connection'
 import { formatDate } from '@/lib/format'
+import { PRICE_LIST_APPROVE } from '../units/units-queries'
 import { chargeLine, draftLine, PHASE_TONE, PRICE_LISTS_COPY, phaseLabel } from './price-words'
 
 /** A draft's last request: "Rejected by Aisha Bello: Hold until the roof slab is done." */
@@ -34,7 +35,7 @@ export function DecisionNote({
 /** While a request waits: who decides, **See the request**, and the maker's **Cancel request**. */
 function Waiting({ waiting }: { waiting: NonNullable<PriceListDetail['waiting']> }) {
   const online = useOnline()
-  const cancel = useCancelRequest(undefined, 'sales.price_list.approve')
+  const cancel = useCancelRequest(undefined, PRICE_LIST_APPROVE)
   return (
     <section
       aria-label="Approval"
@@ -97,6 +98,8 @@ export function PriceListView({
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
         {list.phase ? (
           <StatusBadge tone={PHASE_TONE[list.phase]}>{phaseLabel(list.phase)}</StatusBadge>
+        ) : list.waiting ? (
+          <StatusBadge tone="amber">Waiting for approval</StatusBadge>
         ) : (
           <StatusBadge tone="slate">Draft</StatusBadge>
         )}

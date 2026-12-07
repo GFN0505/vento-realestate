@@ -59,8 +59,10 @@ describe('the unit grid', () => {
       />,
     )
     expect(screen.getAllByRole('button')).toHaveLength(4)
-    expect(screen.getByRole('button', { name: /^A-01/ })).toHaveClass('opacity-40')
-    expect(screen.getByRole('button', { name: /^B-01/ })).not.toHaveClass('opacity-40')
+    expect(screen.getByRole('button', { name: /^A-01.*not in this filter$/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^B-01/ })).not.toHaveAccessibleName(
+      /not in this filter/,
+    )
   })
 
   it('opens a unit from its tile', async () => {

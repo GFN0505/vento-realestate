@@ -165,7 +165,7 @@ type DirtyFields = Partial<Record<keyof ProjectFormValues, unknown>>
  * planned dates (they're checked as a pair).
  */
 export function updateInputFrom(
-  project: Pick<ProjectDetail, 'id' | 'version'>,
+  project: Pick<ProjectDetail, 'id' | 'version'> & Partial<Pick<ProjectDetail, 'areas'>>,
   values: ProjectFormValues,
   dirty: DirtyFields,
 ): UpdateProjectInput {
@@ -182,10 +182,14 @@ export function updateInputFrom(
       plannedHandoverOn: all.plannedHandoverOn,
     })
   }
-  if (dirty.areas) {
-    patch.areas = values.areas
-      .filter((a) => a.name.trim())
-      .map((a) => ({ ...(a.id && { id: a.id }), name: a.name.trim() }))
+  const areas = values.areas
+    .filter((a) => a.name.trim())
+    .map((a) => ({ ...(a.id && { id: a.id }), name: a.name.trim() }))
+  // A removed area leaves no dirty mark in the form (the field is gone), so the list itself is
+  // compared with the project's: removing Block A must reach the server, which may refuse it.
+  const before = project.areas?.map((a) => ({ id: a.id, name: a.name }))
+  if (dirty.areas || (before && JSON.stringify(areas) !== JSON.stringify(before))) {
+    patch.areas = areas
   }
   return patch
 }

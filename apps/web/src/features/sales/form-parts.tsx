@@ -19,12 +19,15 @@ export function problemsOf(error: Issues): Record<string, string> {
   return problems
 }
 
-/** Focuses `${formId}-${key}` for the first key in `order` with a problem, on the next frame. */
+/**
+ * Focuses `${formId}-${key}` (or `key` itself with an empty formId, for fields with their own
+ * ids) for the first key in `order` with a problem, on the next frame.
+ */
 export function focusFirst(formId: string, order: readonly string[], problems: object): void {
   const first = order.find((k) => (problems as Record<string, unknown>)[k])
   if (!first) return
   requestAnimationFrame(() => {
-    const el = document.getElementById(`${formId}-${first}`)
+    const el = document.getElementById(formId ? `${formId}-${first}` : first)
     el?.scrollIntoView({ block: 'center' })
     el?.focus({ preventScroll: true })
   })

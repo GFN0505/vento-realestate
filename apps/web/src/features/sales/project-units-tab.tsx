@@ -41,7 +41,9 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
             Price lists
           </Link>
         </div>
-        {project.units && add}
+        {project.units && canAdd && (
+          <AddUnitsButton onClick={address.openAddUnits} className="max-md:hidden" />
+        )}
       </div>
       <ProjectGrid
         projectId={project.id}
@@ -51,7 +53,6 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
         selectedId={search.unit}
         onOpen={address.openUnit}
         onPage={setPage}
-        onClear={() => {}}
         addAction={add}
       />
       <LazyUnitSheet
@@ -66,7 +67,6 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
       <LazyAddUnits
         open={search.units === 'add'}
         projectId={project.id}
-        onProject={() => {}}
         onClose={address.closeUnitsSheet}
       />
     </div>

@@ -16,6 +16,8 @@ const FIELD_REASONS: Record<string, keyof ProjectFormValues> = {
   dates_incomplete: 'plannedHandoverOn',
   phases_outside_dates: 'plannedStartOn',
   manager_unavailable: 'managerMemberId',
+  // Sales slice 1: a block that units use ("Block A has 20 units. Move them to another block first.").
+  area_has_units: 'areas',
 }
 
 /**

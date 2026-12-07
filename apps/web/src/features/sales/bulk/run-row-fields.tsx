@@ -3,6 +3,7 @@ import { XIcon } from 'lucide-react'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { BlockField } from '../block-field'
 import { describedBy, LabeledField } from '../form-parts'
 import { sqm } from '../units/unit-words'
 import {
@@ -21,7 +22,8 @@ type Props = {
   newTypes: readonly NewType[]
   /** The new type this row added, edited under it. */
   inlineType: NewType | undefined
-  areasListId: string
+  /** The project's block names, offered under Block. */
+  areas: readonly string[]
   problems: RunProblems
   onChange: (patch: Partial<RunRow>) => void
   onType: (patch: Partial<NewType>) => void
@@ -71,16 +73,12 @@ export function RunRowFields(p: Props) {
           error={problems[id('blockName')]}
           className="col-span-2"
         >
-          <Input
+          <BlockField
             id={id('blockName')}
-            name="block"
             value={row.blockName}
-            list={p.areasListId}
-            placeholder="Block A"
-            autoComplete="off"
-            maxLength={40}
-            onChange={(e) => p.onChange({ blockName: e.target.value })}
-            {...describedBy(id('blockName'), problems[id('blockName')])}
+            areas={p.areas}
+            error={problems[id('blockName')]}
+            onChange={(blockName) => p.onChange({ blockName })}
           />
         </LabeledField>
         <LabeledField id={id('from')} label="From" error={problems[id('from')]}>
@@ -111,9 +109,12 @@ export function RunRowFields(p: Props) {
             {...describedBy(id('to'), problems[id('to')])}
           />
         </LabeledField>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-        <LabeledField id={id('type')} label="Type" error={problems[id('type')]}>
+        <LabeledField
+          id={id('type')}
+          label="Type"
+          error={problems[id('type')]}
+          className="col-span-2"
+        >
           <NativeSelect
             id={id('type')}
             name="type"
@@ -189,7 +190,7 @@ function NewTypeFields({
           {...describedBy(id('name'), problems[id('name')])}
         />
       </LabeledField>
-      <LabeledField id={id('kind')} label="Kind" error={problems[id('kind')]}>
+      <LabeledField id={id('kind')} label="What it is" error={problems[id('kind')]}>
         <NativeSelect
           id={id('kind')}
           value={type.kind}

@@ -8,7 +8,8 @@ export const LOOK_CLASS: Record<UnitLook, string> = {
   available: 'border-brand bg-card text-foreground',
   reserved: 'border-status-amber-border bg-status-amber-bg text-status-amber-fg',
   sold: 'border-status-blue-border bg-status-blue-bg text-status-blue-fg',
-  not_released: 'border-status-slate-border bg-status-slate-bg text-status-slate-fg',
+  // The darker slate edge: the light border alone vanished on a white card (UI review).
+  not_released: 'border-status-slate bg-status-slate-bg text-status-slate-fg',
   blocked: 'border-status-slate-border bg-status-slate-bg text-status-slate-fg',
 }
 
@@ -24,7 +25,8 @@ type Props = {
 }
 
 /**
- * One unit on the grid (board Sales): number, price or "No price", and its status in words.
+ * One unit on the grid (board Sales): number, price or "No price", its status in words and,
+ * from sm up, its type.
  * Blocked is a slate tile with a rose line and a lock. Filters dim tiles, never hide them.
  */
 export function UnitTileButton({
@@ -43,17 +45,19 @@ export function UnitTileButton({
     <button
       type="button"
       onClick={() => onOpen(tile.id)}
+      data-unit-id={tile.id}
       onPointerEnter={onIntent}
       onFocus={onIntent}
       // What's shown, in order, then the type: a voice user says what they see (WCAG 2.5.3).
-      aria-label={`${tile.number}, ${price}, ${status}, ${typeName}`}
+      // A dimmed tile says so: the colour alone mustn't carry the filter.
+      aria-label={`${tile.number}, ${price}, ${status}, ${typeName}${dimmed ? ', not in this filter' : ''}`}
       aria-current={selected || undefined}
       title={`${tile.number} · ${typeName}`}
       className={cn(
         'relative flex min-h-14 min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg border px-2 py-1.5 text-left outline-hidden transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-lift focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0',
         look === 'available' ? 'border-[1.5px]' : 'border',
-        LOOK_CLASS[look],
-        dimmed && 'opacity-40',
+        // Dimmed: the tile's colour goes, its words stay at full contrast (WCAG 1.4.3).
+        dimmed ? 'border-border bg-background text-muted-foreground' : LOOK_CLASS[look],
         selected && 'ring-2 ring-ring',
       )}
     >
@@ -69,13 +73,15 @@ export function UnitTileButton({
       </span>
       <span
         className={cn(
-          'truncate font-semibold text-[11px] tabular-nums',
+          'truncate font-semibold text-xs tabular-nums',
           !tile.listPrice && 'font-medium text-muted-foreground',
         )}
       >
         {price}{' '}
       </span>
-      <span className="truncate font-semibold text-[10px] opacity-90">{status} </span>
+      <span className="truncate font-semibold text-xs">{status} </span>
+      {/* From sm up the type fits; phones keep four tiles a row and the type in the name. */}
+      <span className="hidden truncate text-xs opacity-80 sm:block">{typeName} </span>
     </button>
   )
 }

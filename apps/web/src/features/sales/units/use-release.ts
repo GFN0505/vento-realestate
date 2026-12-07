@@ -2,9 +2,10 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import type { SetReleasedOutput } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
+import { OFFLINE_SAVE_ERROR, toastApiErrorAt } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
+import { SALES_TOAST } from '../sales-toast'
 import { invalidateSales } from './units-queries'
 
 const UNDO_MS = 8_000
@@ -28,7 +29,7 @@ async function setReleased(
   undoable: boolean,
 ): Promise<SetReleasedOutput | null> {
   if (!connection.isOnline()) {
-    toast.error(OFFLINE_SAVE_ERROR)
+    toast.error(OFFLINE_SAVE_ERROR, SALES_TOAST)
     return null
   }
   try {
@@ -37,6 +38,7 @@ async function setReleased(
     const changed = units.filter((u) => out.changed.includes(u.id))
     if (changed.length > 0) {
       toast.success(releasedToast(changed, released), {
+        ...SALES_TOAST,
         description: out.refused.length > 0 ? refusedText(out) : undefined,
         ...(undoable && {
           duration: UNDO_MS,
@@ -47,13 +49,13 @@ async function setReleased(
         }),
       })
     } else if (out.refused.length > 0) {
-      toast.error(refusedText(out))
+      toast.error(refusedText(out), SALES_TOAST)
     } else {
-      toast(released ? 'Already released for sale' : 'Already held back')
+      toast(released ? 'Already released for sale' : 'Already held back', SALES_TOAST)
     }
     return out
   } catch (error) {
-    toastApiError(error)
+    toastApiErrorAt(error, SALES_TOAST)
     return null
   }
 }

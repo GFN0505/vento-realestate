@@ -24,7 +24,7 @@ export type AddUnitsSheetProps = {
   /** The project the units go into; without one the sheet asks which. */
   projectId: string | undefined
   /** A project picked in the sheet: the page behind follows it. */
-  onProject: (projectId: string) => void
+  onProject?: (projectId: string) => void
   onClose: () => void
 }
 

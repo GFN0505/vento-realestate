@@ -99,7 +99,7 @@ function AddUnitsForm({
                 <NativeSelect
                   id={`${id}-project`}
                   value={projectId ?? ''}
-                  onChange={(e) => onProject(e.target.value)}
+                  onChange={(e) => onProject?.(e.target.value)}
                 >
                   <option value="" disabled>
                     Choose a project
@@ -112,11 +112,6 @@ function AddUnitsForm({
                 </NativeSelect>
               </LabeledField>
             )}
-            <datalist id={`${id}-areas`}>
-              {grid?.areas.map((a) => (
-                <option key={a.id} value={a.name} />
-              ))}
-            </datalist>
             {add.rows.map((row, i) => {
               const owner = add.rows.find((r) => r.type === row.type)
               const inline =
@@ -131,7 +126,7 @@ function AddUnitsForm({
                   types={types}
                   newTypes={add.types}
                   inlineType={inline}
-                  areasListId={`${id}-areas`}
+                  areas={grid?.areas.map((a) => a.name) ?? []}
                   problems={add.problems}
                   onChange={(patch) => add.setRow(row.key, patch)}
                   onType={(patch) => inline && add.setType(inline.key, patch)}

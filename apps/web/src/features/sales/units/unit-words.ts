@@ -49,8 +49,11 @@ export function matchesStatus(
   blocked: boolean,
 ): boolean {
   if (!filter || filter === 'archived') return true
+  // As the server counts them (units-read.ts): Available leaves blocked units out, and No price
+  // is an available unit without one.
+  if (filter === 'available') return tile.status === 'available' && !blocked
   if (filter === 'blocked') return tile.status === 'available' && blocked
-  if (filter === 'no_price') return tile.listPrice === null
+  if (filter === 'no_price') return tile.status === 'available' && tile.listPrice === null
   if (filter === 'sold') return SOLD.includes(tile.status)
   return tile.status === filter
 }
@@ -77,10 +80,6 @@ export function unitsLine(projectName: string, counts: UnitCounts): string {
     `${counts.available.toLocaleString('en-NG')} available`,
   ].join(' · ')
 }
-
-/** The tile's short line: "Blocked · caveat". */
-export const blockedShort = (block: UnitBlock) =>
-  `Blocked · ${ENCUMBRANCE_WORDS[block.encumbranceType]}`
 
 /**
  * The unit sheet's line: "Blocked · caveat on Plot 22. New sales are refused until it's

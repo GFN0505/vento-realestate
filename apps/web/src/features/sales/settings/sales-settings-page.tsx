@@ -14,6 +14,7 @@ import { connection, useOnline } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { describedBy, LabeledField } from '../form-parts'
+import { SALES_TOAST } from '../sales-toast'
 import { salesSettingsQuery } from '../units/units-queries'
 
 /** "5.00" → "5", "7.50" → "7.5". */
@@ -48,7 +49,7 @@ export function SalesSettingsPage() {
       ) : !data ? (
         <Skeleton aria-hidden className="h-40 w-full rounded-[10px]" />
       ) : (
-        <DiscountLimit key={data.version} settings={data} />
+        <DiscountLimit settings={data} />
       )}
     </div>
   )
@@ -58,14 +59,18 @@ function DiscountLimit({ settings }: { settings: SalesSettings }) {
   const id = useId()
   const queryClient = useQueryClient()
   const online = useOnline()
+  // Kept mounted across saves and refetches: what the person typed never resets under them.
   const [value, setValue] = useState(shown(settings.discountLimitPercent))
   const [problem, setProblem] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
+  // Someone saved first: their value is shown, with this person's own beside it.
+  const [stale, setStale] = useState<{ message: string; typed: string } | null>(null)
   const [pending, setPending] = useState(false)
   const dirty = value.trim() !== shown(settings.discountLimitPercent)
 
   async function save() {
     setError(null)
+    setStale(null)
     const parsed = discountLimitPercent.safeParse(value)
     if (!parsed.success) return setProblem(parsed.error.issues[0]?.message ?? 'Enter a percentage')
     setProblem(null)
@@ -77,16 +82,21 @@ function DiscountLimit({ settings }: { settings: SalesSettings }) {
         discountLimitPercent: value.trim(),
       })
       queryClient.setQueryData(salesSettingsQuery().queryKey, saved)
-      toast.success(`Discount limit set to ${shown(saved.discountLimitPercent)}%`)
+      setValue(shown(saved.discountLimitPercent))
+      toast.success(`Discount limit set to ${shown(saved.discountLimitPercent)}%`, SALES_TOAST)
     } catch (caught) {
-      if (errorReason(caught) === 'stale') void query()
-      setError(caught)
+      if (errorReason(caught) === 'stale' && caught instanceof Error) {
+        const typed = value.trim()
+        const latest = await queryClient.fetchQuery({ ...salesSettingsQuery(), staleTime: 0 })
+        setValue(shown(latest.discountLimitPercent))
+        setStale({ message: caught.message, typed })
+      } else setError(caught)
     } finally {
       setPending(false)
     }
   }
-  const query = () => queryClient.invalidateQueries({ queryKey: salesSettingsQuery().queryKey })
 
+  const readOnly = !settings.can.edit
   return (
     <form
       noValidate
@@ -99,7 +109,11 @@ function DiscountLimit({ settings }: { settings: SalesSettings }) {
       <LabeledField
         id={`${id}-limit`}
         label="Discount limit"
-        hint="Discounts up to this need no approval. Used when subscriptions arrive."
+        hint={
+          readOnly
+            ? 'Discounts up to this need no approval.'
+            : 'Discounts up to this need no approval. Used when subscriptions arrive.'
+        }
         error={problem}
         className="max-w-sm"
       >
@@ -110,7 +124,7 @@ function DiscountLimit({ settings }: { settings: SalesSettings }) {
             inputMode="decimal"
             autoComplete="off"
             value={value}
-            disabled={!settings.can.edit}
+            disabled={readOnly}
             onChange={(e) => setValue(e.target.value)}
             className="pr-8 tabular-nums"
             {...describedBy(`${id}-limit`, problem, true)}
@@ -123,13 +137,33 @@ function DiscountLimit({ settings }: { settings: SalesSettings }) {
           </span>
         </div>
       </LabeledField>
-      {!settings.can.edit && (
+      {stale && (
+        <div role="alert" className="flex max-w-sm flex-col items-start gap-2 text-[13px]">
+          <p>
+            {stale.message} The limit is now {shown(settings.discountLimitPercent)}%; you typed{' '}
+            {stale.typed}%.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setValue(stale.typed)
+              setStale(null)
+            }}
+            className="max-md:h-11"
+          >
+            Use {stale.typed}%
+          </Button>
+        </div>
+      )}
+      {readOnly && (
         <p className="text-[13px] text-muted-foreground">
           Only owners and admins with every company can change this.
         </p>
       )}
       <SaveErrorAlert error={error} />
-      {settings.can.edit && (
+      {!readOnly && (
         <Button
           type="submit"
           disabled={pending || !online || !dirty}

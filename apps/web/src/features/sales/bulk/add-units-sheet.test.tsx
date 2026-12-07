@@ -103,11 +103,13 @@ describe('Add units', () => {
       ),
     )
     expect(await screen.findByText('1 unit will be created')).toBeVisible()
-    expect(screen.getByText('Exists · skipped')).toBeVisible()
+    // Two layouts (columns and phone cards); jsdom shows both.
+    expect(screen.getAllByText('Exists · skipped')[0]).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Create 1 unit' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(toasts.success).toHaveBeenCalledWith(
       '1 unit added to Victoria Gardens Phase 2 · 1 skipped',
+      expect.anything(),
     )
   })
 

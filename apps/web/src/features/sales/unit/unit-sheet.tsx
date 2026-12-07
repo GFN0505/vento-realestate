@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { UnitDetail } from '@vento/shared'
+import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -25,9 +26,19 @@ export const unitLine = (u: Pick<UnitDetail, 'type' | 'sizeSqm' | 'area'>) =>
 export function UnitSheet({ unitId, onClose, onEdit, showProject }: UnitSheetProps) {
   const query = useQuery({ ...unitQuery(unitId ?? ''), enabled: Boolean(unitId) })
   const unit = query.data
+  // Opened from the address, not a Radix trigger: on close, focus goes back to the unit's tile
+  // (or row) by hand, so Esc leaves a keyboard user where they were.
+  const last = useRef(unitId)
+  if (unitId) last.current = unitId
   return (
     <Sheet open={Boolean(unitId)} onOpenChange={(open) => !open && onClose()}>
       <SheetFrame
+        onCloseAutoFocus={(event) => {
+          const tile = document.querySelector<HTMLElement>(`[data-unit-id="${last.current}"]`)
+          if (!tile) return
+          event.preventDefault()
+          tile.focus()
+        }}
         title={unit ? `Unit ${unit.number}` : 'Unit'}
         description={unit ? <UnitDescription unit={unit} showProject={showProject} /> : undefined}
         footer={unit ? <UnitActionsBar unit={unit} onEdit={onEdit} openLink /> : undefined}

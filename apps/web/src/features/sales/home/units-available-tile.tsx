@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { can } from '@/lib/permissions'
-import { cn } from '@/lib/utils'
 import { salesHomeQuery } from '../units/units-queries'
 import { availableValueLine, byProjectLine, SALES_HOME_COPY } from './sales-home-words'
 
@@ -87,9 +86,8 @@ export function UnitsAvailableTile({ label, icon }: { label: string; icon: React
           <span className="flex flex-col gap-0.5">
             <span>{availableValueLine(units)}</span>
             {units.byProject.length > 0 && (
-              <span className={cn('truncate')} title={byProjectLine(units)}>
-                {byProjectLine(units)}
-              </span>
+              // Wraps rather than cutting a project's name short (UI review U8).
+              <span className="line-clamp-2 text-pretty">{byProjectLine(units)}</span>
             )}
           </span>
         }

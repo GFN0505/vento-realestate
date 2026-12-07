@@ -52,7 +52,7 @@ describe('Edit unit', () => {
       }),
     )
     expect(onClose).toHaveBeenCalled()
-    expect(toasts.success).toHaveBeenCalledWith('A-15 saved')
+    expect(toasts.success).toHaveBeenCalledWith('A-15 saved', expect.anything())
   })
 
   it('puts a taken number beside the field and keeps what was typed', async () => {

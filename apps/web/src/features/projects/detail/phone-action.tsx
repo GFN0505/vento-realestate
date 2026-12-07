@@ -22,6 +22,8 @@ type Props = {
   importTo: string | null
   /** Purchases' Request materials, where the viewer may. */
   request: (() => void) | null
+  /** Units' Add units (Sales), where the viewer may add units. */
+  addUnits: (() => void) | null
 }
 
 // A strip behind the button, so the page's last row reads clearly under it (UI review U12).
@@ -37,7 +39,7 @@ const BAR =
 /**
  * Phones: the project's one sticky action above the tabs, following the tab: **Add diary entry**
  * on the Site diary, **Add item** on the BoQ, **Request materials** on Purchases, nothing on
- * Issues, else the header's primary.
+ * Issues, **Add units** on Units (for those who add them), else the header's primary.
  */
 export function PhoneAction({
   tab,
@@ -49,6 +51,7 @@ export function PhoneAction({
   addItem,
   importTo,
   request,
+  addUnits,
 }: Props) {
   const boqEmpty = useBoqEmpty(projectId, tab === 'boq' && importTo !== null)
   if (tab === 'diary' && addEntry) {
@@ -82,6 +85,16 @@ export function PhoneAction({
         <Button onClick={request} className="h-11 w-full shadow-lg">
           <PackagePlusIcon aria-hidden />
           Request materials
+        </Button>
+      </div>
+    ) : null
+  }
+  if (tab === 'units') {
+    return addUnits ? (
+      <div className={BAR}>
+        <Button onClick={addUnits} className="h-11 w-full shadow-lg">
+          <PlusIcon aria-hidden />
+          Add units
         </Button>
       </div>
     ) : null
