@@ -96,3 +96,42 @@ describe('priceChangePercent', () => {
     expect(percentText('2.5000')).toBe('2.5%')
   })
 })
+
+describe('money edges', () => {
+  it('rounds a percent charge half up to the kobo', () => {
+    const fee = (percent: string) => ({ basis: 'percent', amount: null, percent }) as const
+    // 0.005 → 0.01 (half up), 0.0049 → 0.00, and an uneven percent keeps its kobo.
+    expect(chargeAmount(fee('0.0050'), '100.00')).toBe('0.01')
+    expect(chargeAmount(fee('0.0049'), '100.00')).toBe('0.00')
+    expect(chargeAmount(fee('2.5000'), '33333333.33')).toBe('833333.33')
+    expect(chargeAmount(fee('0.0001'), '999999999999.99')).toBe('1000000.00')
+  })
+
+  it('reads a fixed charge to 2 decimals and a missing amount as zero', () => {
+    expect(chargeAmount({ basis: 'fixed', amount: '150000.5', percent: null }, '1.00')).toBe(
+      '150000.50',
+    )
+    expect(chargeAmount({ basis: 'fixed', amount: null, percent: null }, '1.00')).toBe('0.00')
+  })
+
+  it('rounds a raised price half up at every step, and keeps the kobo without a step', () => {
+    expect(raiseBy('750000.00', '100', '1000000.00')).toBe('2000000.00')
+    expect(raiseBy('1250000.00', '10', '100000.00')).toBe('1400000.00')
+    expect(raiseBy('100.05', '3.3333', null)).toBe('103.38')
+    expect(raiseBy('0.01', '50', null)).toBe('0.02')
+  })
+
+  it('lowers a price with a negative percent, rounding the same way', () => {
+    expect(raiseBy('85000000.00', '-5', '1000000.00')).toBe('81000000.00')
+    expect(raiseBy('85000000.00', '-5', null)).toBe('80750000.00')
+  })
+
+  it('refuses a raised price numeric(14,2) cannot hold', () => {
+    expect(() => raiseBy('999999999999.99', '1', null)).toThrow(RangeError)
+  })
+
+  it('names a change that rounds to nothing as no change, never "-0.0%"', () => {
+    expect(priceChangePercent('85000000.00', '84999999.00')).toBe('0.0%')
+    expect(priceChangePercent('0.00', '5.00')).toBe('new')
+  })
+})
