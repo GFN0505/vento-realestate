@@ -132,6 +132,14 @@ export const queueChip = (page: Page, count: number) =>
     name: count === 1 ? '1 entry waiting to sync' : `${count} entries waiting to sync`,
   })
 
+/** The chip once the entry may already be refused: "1 not sent", named "1 entry not sent. Review". */
+export const queueChipAnyState = (page: Page, count: number) => {
+  const which = count === 1 ? '1 entry' : `${count} entries`
+  return page.getByRole('button', {
+    name: new RegExp(`^${which} (waiting to sync|not sent\\. Review)$`),
+  })
+}
+
 /** Polls the server until it holds `total` entries (the outbox sends in the background). */
 export async function expectServerTotal(page: Page, total: number) {
   await expect.poll(async () => (await serverEntries(page)).total, { timeout: 60_000 }).toBe(total)

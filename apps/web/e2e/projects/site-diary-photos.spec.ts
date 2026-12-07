@@ -4,7 +4,7 @@ import {
   expect,
   expectServerTotal,
   fillEntry,
-  queueChip,
+  queueChipAnyState,
   saveButton,
   serverEntries,
   test,
@@ -147,7 +147,8 @@ test('a photo the server refuses stays in the queue with its reason, and Send wi
   await expect(page.getByRole('img', { name: 'Site shot 1 of this entry' })).toBeVisible()
   await saveButton(page).click()
 
-  await queueChip(page, 1).click()
+  // The refusal can land before the click, turning the chip rose ("1 not sent").
+  await queueChipAnyState(page, 1).click()
   const sheet = page.getByRole('dialog', { name: 'Waiting to sync' })
   // The upload retries a few times before the photo is called refused.
   await expect(
