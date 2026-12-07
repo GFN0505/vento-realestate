@@ -10,9 +10,18 @@ export type ProjectSheet = (typeof PROJECT_SHEETS)[number]
 
 /**
  * Site diary and Issues arrive with `projects.site_diary` (slice 2), BoQ and Budget vs actual
- * with `projects.costs` (slice 3), Purchases with `projects.procurement` (slice 4).
+ * with `projects.costs` (slice 3), Purchases with `projects.procurement` (slice 4), Units with
+ * Sales (Sales slice 1).
  */
-export const PROJECT_TABS = ['activity', 'diary', 'issues', 'boq', 'budget', 'purchases'] as const
+export const PROJECT_TABS = [
+  'activity',
+  'diary',
+  'issues',
+  'boq',
+  'budget',
+  'purchases',
+  'units',
+] as const
 export type ProjectTab = 'plan' | (typeof PROJECT_TABS)[number]
 
 const DIARY_FILTERS = ['delays', 'issues', 'mine'] as const
@@ -55,6 +64,10 @@ export type ProjectSearch = {
   pos?: PoChip
   /** Purchases: Request materials (`new`) or a request's sheet. */
   request?: string
+  /** Units: a unit's sheet over the grid. */
+  unit?: string
+  /** Units: Add units, or Edit unit (with `unit`). */
+  units?: 'add' | 'edit'
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -66,6 +79,9 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
   const issues = tab === 'issues'
   const boq = tab === 'boq'
   const purchases = tab === 'purchases'
+  const units = tab === 'units'
+  const unit = units ? uuidParam(search.unit) : undefined
+  const unitsSheet = units ? oneOf(search.units, ['add', 'edit'] as const) : undefined
   const yes = (value: unknown) => [true, 1, '1'].includes(value as never)
   return {
     tab,
@@ -85,5 +101,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     imports: boq && yes(search.imports) ? true : undefined,
     supersede: tab === 'budget' && yes(search.supersede) ? true : undefined,
     request: purchases ? (search.request === 'new' ? 'new' : uuidParam(search.request)) : undefined,
+    unit,
+    units: unitsSheet === 'edit' && !unit ? undefined : unitsSheet,
   }
 }

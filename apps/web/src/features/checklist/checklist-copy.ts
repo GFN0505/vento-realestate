@@ -30,12 +30,16 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Name it and where it is; add dates and phases when you have them',
     short: 'first project',
   },
-  // Sales slice 1: the label names the item's project in PR 2 ("Add units to {project}").
+  // Sales slice 1: the row names the item's project ("Add units to {project}", unitsLabel).
   first_units: {
     label: 'Add units',
     open: 'Plots, houses, flats or shops, each with a price',
     short: 'units added',
   },
 }
+
+/** "Add units to Victoria Gardens Phase 2", once the item names its project. */
+export const unitsLabel = (project: { name: string } | undefined) =>
+  project ? `Add units to ${project.name}` : CHECKLIST_COPY.first_units.label
 
 export const ALL_DONE_LINE = "You're set up. New steps appear here as you add projects and sales."

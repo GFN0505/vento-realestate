@@ -30,6 +30,10 @@ export const SECTION_COPY: Record<SettingsKey, { summary: string; keywords: read
     summary: 'Who changed what, and when',
     keywords: ['history', 'who changed', 'activity', 'export'],
   },
+  sales: {
+    summary: 'Discount limit for subscriptions',
+    keywords: ['sales', 'discount', 'discount limit', 'fees', 'sales defaults'],
+  },
   security: {
     summary: 'Password, two-step, passkeys and devices',
     keywords: [

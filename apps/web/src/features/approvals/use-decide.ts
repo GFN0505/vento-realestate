@@ -59,6 +59,8 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
       orpc.projects.activity.key(),
     )
   }
+  // A price list's decision (Sales slice 1): its lists, the grid's prices and Home's values.
+  if (actionKey === 'sales.price_list.approve') keys.push(orpc.sales.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 

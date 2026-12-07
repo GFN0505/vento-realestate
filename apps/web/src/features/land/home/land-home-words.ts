@@ -1,4 +1,5 @@
-import { type EncumbranceType, STALLED_AFTER_DAYS } from '@vento/shared'
+import { type EncumbranceType, type LandHome, STALLED_AFTER_DAYS } from '@vento/shared'
+import { compactNaira } from '@/features/projects/costs/money-words'
 import { formatDate, lagosParts } from '@/lib/format'
 
 /* Land & legal home copy (spec "Role homes"), beside the queue's own words in land-queue.ts. */
@@ -20,6 +21,17 @@ export const sinceText = (days: number): string =>
 /** The blocking tile's line: "Oldest since 4 Nov 2026", or "Nothing blocks sales". */
 export const blockingLine = (blocked: number, oldest: string | null): string =>
   blocked === 0 || !oldest ? 'Nothing blocks sales' : `Oldest since ${formatDate(oldest)}`
+
+/**
+ * Sales' units on blocked land (Sales slice 1): "24 units · ₦600m", or "3 units · no prices yet";
+ * null with none, so the tile keeps its one line.
+ */
+export function unitsBlockedLine(units: LandHome['encumbrances']['unitsBlocked']): string | null {
+  if (!units || units.count === 0) return null
+  const what = units.count === 1 ? '1 unit' : `${units.count.toLocaleString('en-NG')} units`
+  const priced = units.count - units.unpriced
+  return `${what} · ${priced > 0 ? compactNaira(units.value) : 'no prices yet'}`
+}
 
 /** "Sep 2026": when a claim without a next date began, on the Encumbrances panel. */
 export function monthYear(date: string): string {

@@ -2,7 +2,12 @@ import { createFileRoute } from '@tanstack/react-router'
 import { canSeeChecklist, checklistQuery } from '@/features/checklist/checklist-queries'
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 import { type HomeDoor, loadHomeChunk } from '@/features/shell/home-doors'
-import { needsLandHome, needsProjectsHome, showsAttention } from '@/features/shell/home-kpis'
+import {
+  needsLandHome,
+  needsProjectsHome,
+  needsSalesHome,
+  showsAttention,
+} from '@/features/shell/home-kpis'
 import { HomePage } from '@/features/shell/home-page'
 
 /** Home's address: `?sheet=upload` is Upload document (Land & legal, phones), so Back closes it. */
@@ -39,6 +44,13 @@ export const Route = createFileRoute('/_app/_shell/')({
       start('projects', () =>
         import('@/features/projects/home/projects-home-prefetch').then((m) =>
           m.prefetchProjectsHome(queryClient, deps, access),
+        ),
+      )
+    }
+    if (needsSalesHome(access)) {
+      start('sales', () =>
+        import('@/features/sales/home/sales-home-prefetch').then((m) =>
+          m.prefetchSalesHome(queryClient, deps),
         ),
       )
     }

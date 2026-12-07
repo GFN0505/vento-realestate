@@ -9,6 +9,7 @@ const LABELS: Record<ProjectTab, string> = {
   boq: 'BoQ',
   budget: 'Budget vs actual',
   purchases: 'Purchases',
+  units: 'Units',
   activity: 'Activity',
 }
 
@@ -22,7 +23,8 @@ type Props = {
 
 /**
  * The project's tabs (board ProjectDetail): Plan & milestones, then Site diary and Issues with
- * the diary, BoQ and Budget vs actual with BoQ and budget, Purchases with purchasing, and
+ * the diary, BoQ and Budget vs actual with BoQ and budget, Purchases with purchasing, Units with
+ * Sales, and
  * Activity below 1024 px (a side column above). Phones scroll them sideways.
  */
 export function ProjectTabs({ tabs, current, onTab, onIntent }: Props) {

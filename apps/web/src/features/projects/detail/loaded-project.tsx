@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { LazyPurchasesTab, preloadPurchasesTab } from '@/features/procurement/purchases-tab-lazy'
+import { LazyProjectUnitsTab, preloadUnitsTab } from '@/features/sales/project-units-tab-lazy'
 import { canViewModule } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'
 import { todayInLagos } from '@/lib/format'
@@ -50,11 +51,14 @@ export function LoadedProject({ project, search, address }: Props) {
   // Purchases (slice 4): purchasing needs BoQ and budget; requests and drafts need create.
   const purchasing = costs && access.features.has('projects.procurement')
   const canRequest = canAddItem && purchasing
+  // Sales slice 1: the project's units, with Sales available and viewable.
+  const units = canViewModule(access, 'sales')
   const tabs: ProjectTab[] = [
     'plan',
     ...(diary ? (['diary', 'issues'] as const) : []),
     ...(costs ? (['boq', 'budget'] as const) : []),
     ...(purchasing ? (['purchases'] as const) : []),
+    ...(units ? (['units'] as const) : []),
     ...(wide ? [] : (['activity'] as const)),
   ]
   const tab: ProjectTab = search.tab && tabs.includes(search.tab) ? search.tab : 'plan'
@@ -130,7 +134,9 @@ export function LoadedProject({ project, search, address }: Props) {
             ? preloadCostsTab(t)
             : t === 'purchases'
               ? preloadPurchasesTab()
-              : preloadSiteTabs()
+              : t === 'units'
+                ? preloadUnitsTab()
+                : preloadSiteTabs()
         }
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
@@ -165,6 +171,11 @@ export function LoadedProject({ project, search, address }: Props) {
               address={address}
               canRequest={canRequest}
             />
+          </div>
+        )}
+        {tab === 'units' && (
+          <div className="min-w-0">
+            <LazyProjectUnitsTab project={project} search={search} address={address} />
           </div>
         )}
         {tab === 'plan' && (
