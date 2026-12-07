@@ -23,7 +23,10 @@ Once approved, open the PO and click **Download PDF**. On a phone, **Share** sen
 - **Cancel PO** when nothing has arrived: say why ("Vendor out of stock"). The whole order stops counting, the prices it added to your material rates are withdrawn, and its request's items go back to waiting for a PO. A draft waiting for approval is cancelled with its request.
 
 **Find a purchase order**
-The project's **Purchases** tab lists its POs with chips for **Waiting**, **Open**, **Received** and **Closed**. A vendor's page lists their latest ten. Press ⌘K and type a PO number ("PO-0007") or the vendor's name.
+- **Purchase orders** (under Projects in the sidebar; on a phone, tap **More**) lists every PO on the projects you can see, newest first: its number, project, vendor, what it orders, total, deliver-by date, how much has arrived and where it stands. The line under the title says how many are late ("7 purchase orders · 3 late"). A deliver-by date shows in amber on the day it's due and in red once it's late while the PO is still open, with how late under it ("10 days late"); once everything has arrived, or the PO is closed or cancelled, it no longer shows.
+- Use the chips (**All**, **Waiting**, **Open**, **Received**, **Closed**) or search by PO number ("PO-0007" or just "7") or the vendor's name. Pick a project, or a company, at the top of the page to see only theirs. If nothing matches, click **Clear filters**. The address keeps your filters, so you can share the link.
+- Click a row (or tap a card on a phone) to open the PO; **Purchase orders** at the top of the PO takes you back to the list as you left it. **New purchase order** is at the top of the list for people who draft POs; with no project picked, the form asks which project (unless you work on only one).
+- The project's **Purchases** tab lists that project's POs with the same chips, and a vendor's page lists their latest ten. Or press ⌘K and type a PO number or the vendor's name, or "Go to Purchase orders".
 
 **Good to know**
 - Purchase orders need a connection: drafting, sending, closing and cancelling are off offline, and what you've typed stays.

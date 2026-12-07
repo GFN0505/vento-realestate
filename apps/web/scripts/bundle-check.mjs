@@ -116,6 +116,7 @@ const ALLOWED = [
   'features/projects/costs/import/import-search.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
+  'features/procurement/pos-list-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -169,6 +170,16 @@ const CHUNK_BUDGETS = [
       'src/features/procurement/po-pages-impl.tsx',
     ],
     kb: 35,
+  },
+  // Owner, 7 Dec 2026: the organization-wide Purchase orders list ≤ 20 KB (route chunk with its
+  // loader, and the page behind the door), the tab's rows grown into a table.
+  {
+    name: 'Purchase orders list',
+    roots: [
+      'src/routes/_app/_shell/purchase-orders.index.tsx?tsr-split=component---loader',
+      'src/features/procurement/pos-list-page.tsx',
+    ],
+    kb: 20,
   },
   {
     name: 'Purchases tab and request sheets',

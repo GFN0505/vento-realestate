@@ -5,12 +5,15 @@ import { vatLabel } from './po-lines-table'
 import { poStep } from './po-steps'
 import { pid, poFixture, requestFixture } from './procurement.fixture'
 import {
+  deliverByCell,
   estimateText,
   goesToText,
   leftAtText,
   poHeaderStatus,
   poLinesSummary,
   poStatus,
+  posCountLine,
+  posPageLine,
   receivedText,
   requestState,
   requestSummary,
@@ -126,5 +129,37 @@ describe('A purchase order’s page', () => {
         poFixture({ waiting: { requestId: pid(9), waitingOn: 'Finance' }, request: null }),
       ),
     ).toBe('The draft is cancelled. Its approval request is cancelled too.')
+  })
+})
+
+describe('the Purchase orders page’s words', () => {
+  const TODAY = '2026-12-05'
+  const due = (
+    status: 'approved' | 'partially_received' | 'received' | 'draft',
+    deliverBy: string,
+  ) => deliverByCell({ status, deliverBy }, TODAY)
+
+  it('reads an open PO due today in amber, and a late one in rose with how late', () => {
+    expect(due('approved', TODAY)).toEqual({ text: 'Due today', late: null, tone: 'amber' })
+    expect(due('partially_received', '2026-12-04')).toEqual({
+      text: '4 Dec',
+      late: '1 day late',
+      tone: 'rose',
+    })
+    expect(due('approved', '2026-11-28')).toMatchObject({ late: '7 days late', tone: 'rose' })
+  })
+
+  it('shows the plain date ahead or on a draft, and nothing once the PO is received', () => {
+    expect(due('approved', '2026-12-09')).toEqual({ text: '9 Dec', late: null, tone: null })
+    expect(due('draft', '2026-12-01')).toEqual({ text: '1 Dec', late: null, tone: null })
+    expect(due('approved', '2027-01-04')?.text).toBe('4 Jan 2027')
+    expect(due('received', '2026-12-01')).toBeNull()
+  })
+
+  it('counts purchase orders', () => {
+    expect(posCountLine(1)).toBe('1 purchase order')
+    expect(posCountLine(1240)).toBe('1,240 purchase orders')
+    expect(posPageLine(7, 3)).toBe('7 purchase orders · 3 late')
+    expect(posPageLine(7, 0)).toBe('7 purchase orders')
   })
 })

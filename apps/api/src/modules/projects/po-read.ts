@@ -13,7 +13,7 @@ import {
   type PurchaseOrderStatus,
   stepText,
 } from '@vento/shared'
-import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, lt, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
@@ -243,7 +243,10 @@ export async function poRows(db: DbOrTx, ctx: ReadCtx, rows: readonly BaseRow[])
 const OPEN = [...OPEN_PO_STATUSES]
 
 /** The chip's statuses; `waiting` and `draft` split drafts by a pending request. */
-function statusFilter(status: z.output<typeof listPosInput>['status']): SQL | undefined {
+function statusFilter(
+  status: z.output<typeof listPosInput>['status'],
+  today: string,
+): SQL | undefined {
   const pending = sql`exists (select 1 from approval_requests r
     where r.organization_id = ${qualified(purchaseOrders.organizationId)}
       and r.action_key = 'projects.po.approve' and r.subject_type = ${PO_SUBJECT}
@@ -257,6 +260,8 @@ function statusFilter(status: z.output<typeof listPosInput>['status']): SQL | un
       return and(eq(purchaseOrders.status, 'draft'), pending)
     case 'open':
       return inArray(purchaseOrders.status, OPEN)
+    case 'late':
+      return and(inArray(purchaseOrders.status, OPEN), lt(purchaseOrders.deliverBy, today))
     default:
       return eq(purchaseOrders.status, status)
   }
@@ -268,10 +273,14 @@ function referenceOf(search: string): string | null {
   return m?.[1] ? `PO-${m[1].padStart(4, '0')}` : null
 }
 
-/** POs in scope, newest first, by project, vendor, company, chip and number or vendor search. */
+/**
+ * POs in scope, newest first, by project, vendor, company, chip and number or vendor search.
+ * `today` (Lagos) decides which open POs are late.
+ */
 export async function listPos(
   ctx: ServiceContext,
   input: z.output<typeof listPosInput>,
+  today: string = lagosTodayIso(),
 ): Promise<{ items: PoRow[]; page: number; pageSize: number; total: number }> {
   const ref = input.search ? referenceOf(input.search) : null
   const where = and(
@@ -280,7 +289,7 @@ export async function listPos(
     input.projectId ? eq(purchaseOrders.projectId, input.projectId) : undefined,
     input.vendorId ? eq(purchaseOrders.vendorId, input.vendorId) : undefined,
     input.entityId ? eq(purchaseOrders.entityId, input.entityId) : undefined,
-    statusFilter(input.status),
+    statusFilter(input.status, today),
     input.search
       ? or(
           ref ? eq(purchaseOrders.reference, ref) : undefined,

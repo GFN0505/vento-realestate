@@ -179,11 +179,16 @@ export const ISSUED_PO_STATUSES = [
   'closed',
 ] as const satisfies readonly PurchaseOrderStatus[]
 
-/** The list's chips: `waiting` is a draft with a pending request, `open` approved or partly received. */
+/**
+ * The list's chips: `waiting` is a draft with a pending request, `open` approved or partly
+ * received, `late` open with its deliver-by date before today in Lagos (the Purchase orders
+ * page's "3 late").
+ */
 export const PO_LIST_FILTERS = [
   'draft',
   'waiting',
   'open',
+  'late',
   'received',
   'closed',
   'cancelled',

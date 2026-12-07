@@ -2,24 +2,24 @@ import { Link } from '@tanstack/react-router'
 import type { PoRow } from '@vento/shared'
 import { FilterChips } from '@/components/filter-chips'
 import { StatusBadge } from '@/components/status-badge'
+import { naira } from '@/features/projects/costs/money-words'
 import type { PoChip } from '@/features/projects/detail/project-search'
 import { TeamPagination } from '@/features/team/team-pagination'
+import { DeliverBy } from './deliver-by'
 import { POS_PAGE_SIZE } from './procurement-queries'
-import { poLinesSummary, poRowFacts, poStatus, receivedText } from './procurement-words'
-
-type Chip = 'all' | PoChip
-
-const CHIPS: readonly { value: Chip; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'waiting', label: 'Waiting' },
-  { value: 'open', label: 'Open' },
-  { value: 'received', label: 'Received' },
-  { value: 'closed', label: 'Closed' },
-]
+import {
+  deliverByCell,
+  PO_CHIP_OPTIONS,
+  poLinesSummary,
+  poStatus,
+  receivedText,
+} from './procurement-words'
 
 /**
  * Purchase orders (plan §9, Purchases tab): chips All, Waiting, Open, Received, Closed; rows
- * "PO-0007 · BUA Distributors Ltd · ₦21,070,000 · 1,200 of 2,000 bag · Deliver by 5 Dec" with
+ * "PO-0007 · 2,000 bag cement" over "BUA Distributors Ltd · ₦21,070,000 · Deliver by 5 Dec ·
+ * 1,200 of 2,000 bags" (Deliver by as the Purchase orders page reads it: amber, rose, or gone once
+ * delivered) with
  * the status. A row opens the PO's page (preloaded on hover).
  */
 export function PosCard({
@@ -45,7 +45,7 @@ export function PosCard({
         </h2>
         <FilterChips
           label="Purchase orders"
-          chips={CHIPS}
+          chips={PO_CHIP_OPTIONS}
           value={chip ?? 'all'}
           onChange={(v) => onChip(v === 'all' ? undefined : v)}
           className="-mx-1 max-w-full overflow-x-auto px-1"
@@ -73,7 +73,14 @@ export function PosCard({
                       <span className="font-semibold">{po.reference}</span> · {poLinesSummary(po)}
                     </span>
                     <span className="text-muted-foreground text-xs tabular-nums">
-                      {poRowFacts(po, today)}
+                      {po.vendor.name} · {naira(po.total)}
+                      {/* The same Deliver by as the Purchase orders page (none once delivered). */}
+                      {deliverByCell(po, today) && (
+                        <>
+                          {' · '}
+                          <DeliverBy po={po} today={today} labelled />
+                        </>
+                      )}
                       {received && po.status !== 'draft' && ` · ${received}`}
                     </span>
                   </span>
