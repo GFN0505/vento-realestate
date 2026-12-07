@@ -58,6 +58,7 @@ import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
 import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/projects/index'
 import { Route as AppShellProjectsProjectIdRouteImport } from './routes/_app/_shell/projects/$projectId'
+import { Route as AppShellPurchaseOrdersIndexRouteImport } from './routes/_app/_shell/purchase-orders.index'
 import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_shell/purchase-orders.$poId'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
 import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
@@ -319,6 +320,12 @@ const AppShellProjectsProjectIdRoute =
     path: '/$projectId',
     getParentRoute: () => AppShellProjectsRoute,
   } as any)
+const AppShellPurchaseOrdersIndexRoute =
+  AppShellPurchaseOrdersIndexRouteImport.update({
+    id: '/purchase-orders/',
+    path: '/purchase-orders/',
+    getParentRoute: () => AppShellRoute,
+  } as any)
 const AppShellPurchaseOrdersPoIdRoute =
   AppShellPurchaseOrdersPoIdRouteImport.update({
     id: '/purchase-orders/$poId',
@@ -451,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/diary/': typeof AppShellDiaryIndexRoute
   '/land/': typeof AppShellLandIndexRoute
   '/projects/': typeof AppShellProjectsIndexRoute
+  '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -506,6 +514,7 @@ export interface FileRoutesByTo {
   '/diary': typeof AppShellDiaryIndexRoute
   '/land': typeof AppShellLandIndexRoute
   '/projects': typeof AppShellProjectsIndexRoute
+  '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -571,6 +580,7 @@ export interface FileRoutesById {
   '/_app/_shell/diary/': typeof AppShellDiaryIndexRoute
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
+  '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/diary/'
     | '/land/'
     | '/projects/'
+    | '/purchase-orders/'
     | '/settings/'
     | '/projects/$projectId/import-boq'
     | '/settings/roles/$roleId'
@@ -689,6 +700,7 @@ export interface FileRouteTypes {
     | '/diary'
     | '/land'
     | '/projects'
+    | '/purchase-orders'
     | '/settings'
     | '/projects/$projectId/import-boq'
     | '/settings/roles/$roleId'
@@ -753,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/diary/'
     | '/_app/_shell/land/'
     | '/_app/_shell/projects/'
+    | '/_app/_shell/purchase-orders/'
     | '/_app/_shell/settings/'
     | '/_app/_shell/projects/$projectId_/import-boq'
     | '/_app/_shell/settings/roles/$roleId'
@@ -1111,6 +1124,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellProjectsProjectIdRouteImport
       parentRoute: typeof AppShellProjectsRoute
     }
+    '/_app/_shell/purchase-orders/': {
+      id: '/_app/_shell/purchase-orders/'
+      path: '/purchase-orders'
+      fullPath: '/purchase-orders/'
+      preLoaderRoute: typeof AppShellPurchaseOrdersIndexRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/purchase-orders/$poId': {
       id: '/_app/_shell/purchase-orders/$poId'
       path: '/purchase-orders/$poId'
@@ -1309,6 +1329,7 @@ interface AppShellRouteChildren {
   AppShellGoodsNewRoute: typeof AppShellGoodsNewRoute
   AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
   AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
+  AppShellPurchaseOrdersIndexRoute: typeof AppShellPurchaseOrdersIndexRoute
 }
 
 const AppShellRouteChildren: AppShellRouteChildren = {
@@ -1332,6 +1353,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
   AppShellVendorsChar123VendorIdChar125Route:
     AppShellVendorsChar123VendorIdChar125Route,
+  AppShellPurchaseOrdersIndexRoute: AppShellPurchaseOrdersIndexRoute,
 }
 
 const AppShellRouteWithChildren = AppShellRoute._addFileChildren(

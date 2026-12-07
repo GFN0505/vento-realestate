@@ -47,6 +47,9 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
   vendors: {
     keywords: ['contractors', 'suppliers', 'coren', 'corbon', 'arcon', 'registration', 'scorecard'],
   },
+  'purchase-orders': {
+    keywords: ['pos', 'po', 'orders', 'purchases', 'procurement', 'deliveries', 'buying'],
+  },
   estates: {
     keywords: ['facility', 'service charge', 'maintenance', 'residents'],
     comingSoon: 'Manage handed-over estates: service charge, utilities and maintenance.',

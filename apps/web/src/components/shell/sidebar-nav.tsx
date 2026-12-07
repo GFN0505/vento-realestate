@@ -121,7 +121,8 @@ function SidebarLink({
         </span>
       ) : (
         <>
-          <span className="truncate">{item.label}</span>
+          {/* -mr-0.5: 8px to a tag rather than 10, so "Purchase orders" fits beside one. */}
+          <span className="-mr-0.5 truncate">{item.label}</span>
           {copy && <span className="sr-only">{copy.spoken}</span>}
           {count > 0 && <span className="sr-only">, {waitingWords(count)}</span>}
           <CountPill count={count} className="ml-auto" />
@@ -135,11 +136,12 @@ function SidebarLink({
             </span>
           )}
           {tag === 'early_access' && (
-            // Always on: pilots should see what's new. The violet tint is the sidebar's accent.
+            // Always on: pilots should see what's new. The violet tint is the sidebar's accent; 10px
+            // with tight padding so "Purchase orders" fits beside it at full width.
             <span
               aria-hidden
               title={copy?.hint}
-              className="ml-auto shrink-0 rounded-full bg-sidebar-accent px-1.5 py-px font-semibold text-[10.5px] text-sidebar-accent-foreground leading-4 tracking-[0.01em]"
+              className="ml-auto shrink-0 rounded-full bg-sidebar-accent px-1 py-px font-semibold text-[10px] text-sidebar-accent-foreground leading-4"
             >
               Early access
             </span>

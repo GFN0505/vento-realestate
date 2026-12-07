@@ -193,6 +193,36 @@ describe('vendors', () => {
   })
 })
 
+describe('purchase orders', () => {
+  it('sits under Projects in the sidebar, right after Vendors, at /purchase-orders', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Purchase orders')).toBe(items.indexOf('Vendors') + 1)
+    expect(navItem('purchase-orders')).toMatchObject({
+      to: '/purchase-orders',
+      flag: 'projects.procurement',
+      module: 'projects',
+      sub: true,
+    })
+    expect(NAV_PATHS).toContain('/purchase-orders')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Purchase orders')
+      expect(labels(moreItems(perms(key), key))).toContain('Purchase orders')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Purchase orders')
+  })
+
+  it('shows nowhere without procurement, or without Projects view', () => {
+    const noProcurement = NAV_FLAGS.filter((f) => f !== 'projects.procurement')
+    const off = navAccess(rolePerms('owner'), { features: noProcurement })
+    expect(labels(visibleNav(off))).not.toContain('Purchase orders')
+    expect(isAvailable(off, navItem('purchase-orders'))).toBe(false)
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Purchase orders')
+  })
+})
+
 describe('approvals', () => {
   const withApprovals = (key: SystemRoleKey) => navAccess(rolePerms(key), { approvals: true })
 
@@ -305,6 +335,7 @@ describe('availability', () => {
       'Site diary',
       'Material rates',
       'Vendors',
+      'Purchase orders',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

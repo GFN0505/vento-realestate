@@ -33,7 +33,7 @@ const HINT: Record<string, string> = {
 export function PoCommands({ search, close }: { search: string; close: () => void }) {
   const access = useEffectiveAccess()
   const router = useRouter()
-  const viewable = canView(access, navItem('vendors'))
+  const viewable = canView(access, navItem('purchase-orders'))
   const q = useDebouncedValue(search.trim(), 200)
   const enabled = viewable && q.length >= MIN_SEARCH
   // Straight from the client, not procurement-queries: the palette's chunk then names no

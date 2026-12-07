@@ -23,6 +23,7 @@ import { poRoute } from './po-route'
 import type { PoSearch } from './po-search'
 import { PoSteps } from './po-steps'
 import { PoTerms, PoTiles } from './po-tiles'
+import { PosListBackLink } from './pos-list-back-link'
 import { poQuery } from './procurement-queries'
 import { PROCUREMENT_COPY, poLinesSummary } from './procurement-words'
 import { ReceiptSheet } from './receipt-sheet'
@@ -40,6 +41,7 @@ const back =
 export function PoPage({ poId }: { poId: string }) {
   const query = useQuery(poQuery(poId))
   const po = query.data
+  const fromList = poRoute.useSearch().from === 'list'
   usePageTitle(po?.reference ?? 'Purchase order', { module: 'projects', recent: po !== undefined })
   const gone = query.error instanceof ORPCError && query.error.code === 'NOT_FOUND'
   // Room under the page for the phone's sticky primary, only when there is one.
@@ -48,7 +50,10 @@ export function PoPage({ poId }: { poId: string }) {
     (po.can.download || po.can.receive || (po.status === 'draft' && !po.waiting && po.can.send))
   return (
     <div className={cn('flex flex-col gap-5', sticky && 'pb-24 md:pb-0')}>
-      {po ? (
+      {fromList || !po ? (
+        // From the list (or while the PO loads): back to the list as it was left.
+        <PosListBackLink className={back} />
+      ) : (
         <Link
           to="/projects/$projectId"
           params={{ projectId: po.project.id }}
@@ -58,11 +63,6 @@ export function PoPage({ poId }: { poId: string }) {
         >
           <ArrowLeftIcon aria-hidden className="size-4" />
           Purchases · {po.project.name}
-        </Link>
-      ) : (
-        <Link to="/projects" preload="intent" className={back}>
-          <ArrowLeftIcon aria-hidden className="size-4" />
-          Projects
         </Link>
       )}
       {query.isError && !po ? (

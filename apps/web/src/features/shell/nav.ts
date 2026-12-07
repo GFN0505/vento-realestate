@@ -4,6 +4,7 @@ import {
   Building,
   Building2,
   ChartColumn,
+  ClipboardList,
   FileText,
   House,
   LifeBuoy,
@@ -38,6 +39,7 @@ export type NavKey =
   | 'diary'
   | 'rates'
   | 'vendors'
+  | 'purchase-orders'
   | 'estates'
   | 'sales'
   | 'finance'
@@ -168,6 +170,20 @@ export const NAV: readonly NavItem[] = [
     label: 'Vendors',
     to: '/vendors',
     icon: Users,
+    group: 'main',
+  },
+  {
+    // Every purchase order across the viewer's projects (owner, 7 Dec 2026), inside Projects
+    // (phones: in More). ClipboardList, as ⌘K's PO results and the Purchases tab use it, so it
+    // doesn't read as Documents (FileText); about 0.2 KB of Home's first load (UI review).
+    key: 'purchase-orders',
+    flag: 'projects.procurement',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Purchase orders',
+    to: '/purchase-orders',
+    icon: ClipboardList,
     group: 'main',
   },
   {

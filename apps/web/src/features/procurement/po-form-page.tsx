@@ -16,6 +16,7 @@ import { can } from '@/lib/permissions'
 import { PoForm } from './po-form'
 import { poRoute } from './po-route'
 import type { PoVendor } from './po-values'
+import { PosListBackLink } from './pos-list-back-link'
 import { requestQuery } from './procurement-queries'
 import { PROCUREMENT_COPY } from './procurement-words'
 
@@ -35,8 +36,16 @@ export function PoFormPage({ po, onReload }: { po?: PoDetail; onReload?: () => P
   const requestId = po ? undefined : search.request
   const request = useQuery({ ...requestQuery(requestId ?? ''), enabled: requestId !== undefined })
   // A PO raised from a request is on the request's project, whatever the filter says.
+  // With only one project possible (a member limited to it, or one in view), it's that one.
+  const only =
+    current.status === 'success' && current.options.length === 1
+      ? current.options[0]?.id
+      : undefined
   const projectId =
-    po?.project.id ?? (requestId ? request.data?.project.id : undefined) ?? current.project?.id
+    po?.project.id ??
+    (requestId ? request.data?.project.id : undefined) ??
+    current.project?.id ??
+    (requestId ? undefined : only)
   const vendorId = po?.vendor.id ?? search.vendor
   const [round, setRound] = useState(0)
   usePageTitle(po ? `Edit ${po.reference}` : PROCUREMENT_COPY.newPo, { module: 'projects' })
@@ -74,7 +83,7 @@ export function PoFormPage({ po, onReload }: { po?: PoDetail; onReload?: () => P
       <ArrowLeftIcon aria-hidden className="size-4" />
       {po.reference}
     </Link>
-  ) : projectId ? (
+  ) : projectId && search.from !== 'list' ? (
     <Link
       to="/projects/$projectId"
       params={{ projectId }}
@@ -85,7 +94,10 @@ export function PoFormPage({ po, onReload }: { po?: PoDetail; onReload?: () => P
       <ArrowLeftIcon aria-hidden className="size-4" />
       {request.data ? request.data.reference : 'Purchases'}
     </Link>
-  ) : null
+  ) : (
+    // Opened from the list (or with no project yet): back to the list as it was left.
+    <PosListBackLink className={back} />
+  )
 
   let body: React.ReactNode
   if (!can(access.permissions, 'projects', 'create')) {

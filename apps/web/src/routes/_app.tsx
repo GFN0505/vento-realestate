@@ -2,7 +2,7 @@ import { createFileRoute, notFound, Outlet, redirect, rootRouteId } from '@tanst
 import { isUnauthorized, meQuery, NEXT_STEP_PATH } from '@/features/account/api'
 import { clearPreview, getPreview } from '@/features/preview/preview-role'
 import { canPreview, rolesQuery } from '@/features/preview/use-effective-permissions'
-import { NAV_PATHS } from '@/features/shell/nav-paths'
+import { NAV_PATHS, PAGE_PATHS } from '@/features/shell/nav-paths'
 import { deviceUser, endsSession, startsOffline } from '@/lib/site-diary-device'
 import { syncTabOrganization } from '@/lib/tab-organization'
 
@@ -11,7 +11,7 @@ const SETUP_PATHS: Record<string, true> = { '/onboarding': true, '/two-step/setu
 /** Addresses the app knows. A signed-out visitor to anything else gets the standalone 404. */
 function isKnownPath(pathname: string): boolean {
   if (pathname in SETUP_PATHS) return true
-  return NAV_PATHS.some((to) =>
+  return [...NAV_PATHS, ...PAGE_PATHS].some((to) =>
     to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`),
   )
 }

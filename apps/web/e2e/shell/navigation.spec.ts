@@ -30,7 +30,7 @@ const MODULES = EVERYTHING.filter((label) => !FOOTER.includes(label))
 // permission and are listed right after it in the sidebar, More and search, but they aren't
 // modules: Home's module cards and the 403 name only the module.
 const PAGES_IN: Partial<Record<Label, readonly string[]>> = {
-  Projects: ['Site diary', 'Material rates', 'Vendors'],
+  Projects: ['Site diary', 'Material rates', 'Vendors', 'Purchase orders'],
 }
 const withPages = (labels: readonly Label[]): string[] =>
   labels.flatMap((label) => [label, ...(PAGES_IN[label] ?? [])])

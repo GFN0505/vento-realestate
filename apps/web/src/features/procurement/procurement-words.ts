@@ -2,6 +2,7 @@ import type { PoRow, RequestRow } from '@vento/shared'
 import type { StatusTone } from '@/components/status-badge'
 import { amountText, quantityText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
+import type { PoChip } from '@/features/projects/detail/project-search'
 import { shortDate } from '@/features/projects/project-words'
 
 /*
@@ -32,6 +33,15 @@ export const PROCUREMENT_COPY = {
   withFinance: 'With Finance',
   makerNote: "Whoever drafted or changed this PO can't approve it.",
 } as const
+
+/** The chips of the Purchases tab and the Purchase orders page; All is no `status`. */
+export const PO_CHIP_OPTIONS: readonly { value: 'all' | PoChip; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'open', label: 'Open' },
+  { value: 'received', label: 'Received' },
+  { value: 'closed', label: 'Closed' },
+]
 
 /** A list's or the header's status: drafts waiting for approval read as waiting (amber). */
 export function poStatus(
@@ -82,13 +92,6 @@ export function poLinesSummary(po: Pick<PoRow, 'firstLine' | 'lineCount'>): stri
 export function receivedText(received: PoRow['received']): string | null {
   if (!received) return null
   return `${quantityText(received.accepted)} of ${amountText(received.of, received.unit)}`
-}
-
-/** A PO row's second line: "BUA Distributors Ltd · ₦21,070,000 · Deliver by 5 Dec". */
-export function poRowFacts(po: PoRow, today: string): string {
-  return [po.vendor.name, naira(po.total), `Deliver by ${shortDate(po.deliverBy, today)}`].join(
-    ' · ',
-  )
 }
 
 /** "2,000 bag cement 42.5R + 1 more" for a request. */
@@ -149,3 +152,51 @@ export function overLeftText(quantity: string, left: string, unit: string): stri
 
 const lowerFirst = (s: string) =>
   /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s
+
+/** The organization-wide Purchase orders page (owner, 7 Dec 2026; pattern, no board). */
+export const POS_LIST_COPY = {
+  title: 'Purchase orders',
+  search: 'Search by PO number or vendor',
+  empty: 'No purchase orders yet. A purchase order sends a vendor what to deliver, where and when.',
+  emptyReader: 'No purchase orders yet. They show here once your team raises them.',
+  emptyProject: 'No purchase orders on this project yet.',
+  filteredEmpty: 'No purchase orders match these filters.',
+  clearFilters: 'Clear filters',
+  loadError: "Purchase orders couldn't load. Check your connection and try again.",
+} as const
+
+/** "1 purchase order", "24 purchase orders". */
+export const posCountLine = (total: number) =>
+  `${total.toLocaleString('en-NG')} ${total === 1 ? 'purchase order' : 'purchase orders'}`
+
+const DAY_MS = 86_400_000
+
+/** Still to be delivered: a draft (its planned date), approved or partly received. */
+const awaited = (status: PoRow['status']) =>
+  status === 'draft' || status === 'approved' || status === 'partially_received'
+
+/**
+ * The Deliver by cell, the same in the Purchases tab and on the Purchase orders page: amber "Due
+ * today" and rose "3 Dec" with "2 days late" while the PO is open (approved or partly received),
+ * as the PO page's tile and the requests' Needed by read. Shown only while delivery is still
+ * awaited: null once received, closed or cancelled.
+ */
+export function deliverByCell(
+  po: Pick<PoRow, 'status' | 'deliverBy'>,
+  today: string,
+): { text: string; late: string | null; tone: 'amber' | 'rose' | null } | null {
+  if (!awaited(po.status)) return null
+  const open = po.status !== 'draft'
+  if (open && po.deliverBy === today) return { text: 'Due today', late: null, tone: 'amber' }
+  const text = shortDate(po.deliverBy, today)
+  if (!open || po.deliverBy > today) return { text, late: null, tone: null }
+  const days = Math.round((Date.parse(today) - Date.parse(po.deliverBy)) / DAY_MS)
+  return { text, late: `${days} ${days === 1 ? 'day' : 'days'} late`, tone: 'rose' }
+}
+
+/** Under the title: "7 purchase orders · 3 late" (the late part only when there are any). */
+export function posPageLine(total: number, late: number): string {
+  return late > 0
+    ? `${posCountLine(total)} · ${late.toLocaleString('en-NG')} late`
+    : posCountLine(total)
+}
