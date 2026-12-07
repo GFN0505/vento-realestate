@@ -337,6 +337,13 @@
       "when": 1796637765752,
       "tag": "0047_sales_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796658164483,
+      "tag": "0048_parcel_status_retire",
+      "breakpoints": true
     }
   ]
 }

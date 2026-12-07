@@ -183,6 +183,7 @@ export type GuardName =
   | 'goods_receipt_within_order'
   | 'goods_receipt_photos_fixed'
   | 'goods_receipt_photos_purpose'
+  | 'parcel_status_retired'
   | 'sales_children_writable'
   | 'units_never_deleted'
   | 'sales_fixed'

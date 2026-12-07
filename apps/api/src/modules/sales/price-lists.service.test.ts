@@ -1,5 +1,5 @@
 import { addDays, raiseBy } from '@vento/shared'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { auditEvents, priceListCharges, priceListPrices, priceLists } from '@/db/schema'
 import { isGuardViolation } from '@/lib/errors'
@@ -155,7 +155,12 @@ describe('sales.priceLists.create and update', () => {
       const [event] = await tx
         .select()
         .from(auditEvents)
-        .where(eq(auditEvents.action, 'sales.price_list.updated'))
+        .where(
+          and(
+            eq(auditEvents.targetId, draft.id),
+            eq(auditEvents.action, 'sales.price_list.updated'),
+          ),
+        )
       expect(event?.before).toEqual({
         unitPrices: 'A-01 ₦97,000,000',
         charges: 'Legal fee · 5% · with the deposit',

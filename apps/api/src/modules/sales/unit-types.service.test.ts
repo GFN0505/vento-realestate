@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { auditEvents, units, unitTypes } from '@/db/schema'
 import { withRollback } from '@/test/db'
@@ -27,7 +27,12 @@ describe('sales.unitTypes', () => {
       const [event] = await tx
         .select()
         .from(auditEvents)
-        .where(eq(auditEvents.action, 'sales.unit_type.created'))
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.unit_type.created'),
+          ),
+        )
       expect(event).toMatchObject({ targetType: 'project', targetId: w.vg.id })
       expect(event?.after).toMatchObject({ unitKind: 'House', sizeSqm: '180.00' })
     }))

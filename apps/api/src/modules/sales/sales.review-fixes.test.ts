@@ -72,7 +72,12 @@ describe('units.update and the list price (decision 0040)', () => {
       const [event] = await tx
         .select()
         .from(auditEvents)
-        .where(eq(auditEvents.action, 'sales.unit.updated'))
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.unit.updated'),
+          ),
+        )
       expect(event).toMatchObject({
         before: { type: '3-bed terrace', listPrice: '90000000.00' },
         after: { type: '3-bed corner terrace', listPrice: '90000000.00' },
