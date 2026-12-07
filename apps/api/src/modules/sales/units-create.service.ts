@@ -3,7 +3,6 @@ import {
   expandUnitRange,
   lagosTodayIso,
   MAX_UNITS_PER_RUN,
-  toMoneyString,
   type UnitRunPreview,
   unitNumberKey,
   type unitRunInput,
@@ -183,7 +182,8 @@ export async function previewUnits(
     newCount: fresh.length,
     existsCount: planned.length - fresh.length,
     totalSqm: fresh.reduce((sum, u) => sum.plus(u.sizeSqm), new Decimal(0)).toFixed(2),
-    totalValue: toMoneyString(fresh.reduce((sum, u) => sum.plus(priceOf(u) ?? 0), new Decimal(0))),
+    // A total, not a stored amount: it may pass numeric(14,2).
+    totalValue: fresh.reduce((sum, u) => sum.plus(priceOf(u) ?? 0), new Decimal(0)).toFixed(2),
     newBlocks: matchAreas(areas, blockNames).missing,
   }
 }
@@ -243,7 +243,15 @@ export async function bulkCreateUnits(
       planned.map((u) => u.key),
     )
     const fresh = planned.filter((u) => !exists.has(u.key))
-    const added = await insertTypes(tx, ctx, p, input.newTypes)
+    // Only the new types a unit will use: a run whose numbers all exist adds no empty type.
+    // Under the project lock nothing else adds units, so `fresh` is what gets created.
+    const usedKeys = new Set(fresh.flatMap((u) => ('newKey' in u.type ? [u.type.newKey] : [])))
+    const added = await insertTypes(
+      tx,
+      ctx,
+      p,
+      input.newTypes.filter((t) => usedKeys.has(t.key)),
+    )
     const typeIdOfKey = new Map(
       input.newTypes.map((t) => [
         t.key,

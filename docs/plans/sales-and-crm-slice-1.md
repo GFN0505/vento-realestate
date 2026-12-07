@@ -650,7 +650,7 @@ salesHome = {
 **Concurrency (`sales.concurrency.test.ts`):**
 - two bulk creates with overlapping numbers: the union, no duplicates, each reports its skips;
 - `send` vs `update` of the same draft: one is stale;
-- two lists approved for the same date: one expires;
+- two approvers on one request: one approves, the other is told (two lists can't race for a date: a project has one draft; a date taken meanwhile is covered in the approvals test);
 - unlink of a blocked parcel vs bulk create on the same project: both orders, the loser gets its refusal (project lock first in both);
 - a Projects area edit vs bulk create adding a block: the edit is stale.
 
@@ -731,7 +731,7 @@ salesHome = {
 6. **`whenNoApprover: refuse` with a Finance-only default rule.** An organization without a Finance member can't approve price lists until an owner edits the rule. The engine's refusal says so ("…ask an owner to change the rule in Approval rules"). Accepted per the spec; watch at pilot.
 7. **Retiring parcel statuses.** The enum swap rewrites `parcels`. It is safe only because PR 1 removes every reference first and 0048 refuses if a row holds a retired value. drizzle-kit's generated swap must be read line by line.
 8. **Home budget.** The +1.0 KB estimate rests mostly on route parsers. If it overruns, the parsers shrink first (one shared `salesSearch`). The CI gate decides.
-9. **Grid size.** One page holds up to 300 units; larger projects page with "Show the next 300". Virtualisation is a follow-up if a project passes 600.
+9. **Grid size.** One page holds up to 300 units; larger projects page with "Show the next 300". Virtualisation is a follow-up if a project passes 600. Measured in PR 1 through the real app with compression on (`sales.grid-size.test.ts`): 300 units with prices are about 6.2 KB gzipped (raw JSON about 70 KB), well under the 50 KB budget, so `priceSource` stays on every tile.
 10. **Natural sort of numbers.** Sorting is `lower(number)` within block order, which is right for zero-padded numbers ("A-01"); "A-2" sorts after "A-10". Follow-up: a sort key if pilots number without padding.
 11. **Module coupling.** Projects and Land import `modules/sales/project-units.ts` (schema-only); Sales imports Land's `sales-block.ts` and Projects' `project-access.ts`. A test fails if `project-units.ts` imports a service (Projects' `parcel-links.ts` precedent).
 12. **Lagos midnight.** A list scheduled for tomorrow becomes current at 00:00 Lagos (23:00 UTC). Every reader passes `lagosTodayIso()`; tested at 23:30 UTC.

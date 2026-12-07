@@ -9,7 +9,7 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { salesSettings } from '@/db/schema'
-import { conflict, isUniqueViolation } from '@/lib/errors'
+import { conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { lastChangedBy } from './sales-access'
 
@@ -85,20 +85,18 @@ export async function updateSalesSettings(
         })
         .where(eq(salesSettings.organizationId, ctx.organizationId))
     } else {
-      await tx
+      // A unique violation would abort the transaction (25P02 on the next statement), so a
+      // concurrent first save is told apart by an empty returning instead.
+      const inserted = await tx
         .insert(salesSettings)
         .values({
           organizationId: ctx.organizationId,
           discountLimitPercent: input.discountLimitPercent,
           updatedByUserId: ctx.user.id,
         })
-        .catch(async (e: unknown) => {
-          // Someone saved the first row a moment ago.
-          if (isUniqueViolation(e, 'sales_settings_org_unique')) {
-            throw await staleSettings(tx, ctx.organizationId)
-          }
-          throw e
-        })
+        .onConflictDoNothing({ target: salesSettings.organizationId })
+        .returning({ id: salesSettings.id })
+      if (inserted.length === 0) throw await staleSettings(tx, ctx.organizationId)
     }
     await recordAudit(tx, {
       organizationId: ctx.organizationId,

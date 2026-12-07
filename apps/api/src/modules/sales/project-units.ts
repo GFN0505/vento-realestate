@@ -6,7 +6,8 @@ import { unitBlockedSql, unitCurrentListSql, unitPriceOnSql } from './price-sql'
 
 // The seam Projects and Land read Sales through (plan §10, risk 11). Schema-only imports, never
 // a service, so `modules/projects` and `modules/land` import it without a cycle (a test checks).
-// Every function counts live (not archived) units only: an archived unit can't be sold.
+// Counts and values read live (not archived) units only: an archived unit can't be sold. The two
+// refusals (unlink, area removal) count archived units too, as restoring brings them back.
 
 const SOLD = sql`${units.status} in ('subscribed', 'allocated', 'handed_over')`
 
@@ -80,7 +81,11 @@ export async function projectUnitTotals(
   return { total: row?.total ?? 0, sold: row?.sold ?? 0 }
 }
 
-/** Whether the project has any live unit (Projects' unlink refusal). */
+/**
+ * Whether the project has any unit, archived ones included (Projects' unlink refusal, question
+ * 8): an archived unit can be restored, so archiving everything mustn't open a way to unlink a
+ * blocked parcel and sell on it later.
+ */
 export async function projectHasUnits(
   db: DbOrTx,
   organizationId: string,
@@ -89,18 +94,15 @@ export async function projectHasUnits(
   const [row] = await db
     .select({ id: units.id })
     .from(units)
-    .where(
-      and(
-        eq(units.organizationId, organizationId),
-        eq(units.projectId, projectId),
-        isNull(units.archivedAt),
-      ),
-    )
+    .where(and(eq(units.organizationId, organizationId), eq(units.projectId, projectId)))
     .limit(1)
   return row !== undefined
 }
 
-/** Live units per area of a project (Projects' "Block A has 20 units" refusal). */
+/**
+ * Units per area of a project, archived ones included (Projects' "Block A has 20 units"
+ * refusal): a restored unit must find its block still there.
+ */
 export async function areaUnitCounts(
   db: DbOrTx,
   organizationId: string,
@@ -116,7 +118,6 @@ export async function areaUnitCounts(
         eq(units.organizationId, organizationId),
         eq(units.projectId, projectId),
         inArray(units.areaId, [...areaIds]),
-        isNull(units.archivedAt),
       ),
     )
     .groupBy(units.areaId)
@@ -136,7 +137,7 @@ export async function unitsOnBlockedLand(
 ): Promise<{ count: number; value: string; unpriced: number }> {
   const price = unitPriceOnSql(unitCurrentListSql(today))
   const result = await db.execute<{ n: number; value: string; unpriced: number }>(sql`
-    select count(*)::int as n, coalesce(sum(p.price), 0)::numeric(14, 2)::text as value,
+    select count(*)::int as n, round(coalesce(sum(p.price), 0), 2)::text as value,
       (count(*) filter (where p.price is null))::int as unpriced
     from ${units}
     join projects on projects.organization_id = ${units.organizationId}

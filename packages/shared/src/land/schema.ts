@@ -644,7 +644,7 @@ export const landHome = z.object({
     unitsBlocked: z
       .object({
         count: z.number().int().min(0),
-        value: z.string().regex(/^\d{1,12}\.\d{2}$/),
+        value: z.string().regex(/^\d{1,18}\.\d{2}$/),
         unpriced: z.number().int().min(0),
       })
       .nullable(),

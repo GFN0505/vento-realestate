@@ -51,16 +51,19 @@ describe('price lists: subjects must be this project’s', () => {
   it('refuses a unit price on a unit of another project, and on an archived unit', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
-      for (const unit of [w.p01, w.a09]) {
-        await expect(
-          w.client.sales.priceLists.create({
-            projectId: w.vg.id,
-            ...base,
-            prices: [{ typeId: w.type.id, price: '1000000' }],
-            unitPrices: [{ unitId: unit?.id ?? '', price: '1000000' }],
-          }),
-        ).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      }
+      const priced = (unit: typeof w.p01) =>
+        w.client.sales.priceLists.create({
+          projectId: w.vg.id,
+          ...base,
+          prices: [{ typeId: w.type.id, price: '1000000' }],
+          unitPrices: [{ unitId: unit?.id ?? '', price: '1000000' }],
+        })
+      await expect(priced(w.p01)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // An archived unit of this project is named (review fix 8).
+      await expect(priced(w.a09)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'unit_archived_priced' },
+      })
     }))
 
   it('refuses the same subjects when updating a draft, leaving its prices as they were', () =>
@@ -219,7 +222,9 @@ describe('price lists: money limits', () => {
           JSON.stringify(charge),
         ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
       }
-      expect(await tx.select().from(priceLists)).toEqual([])
+      expect(
+        await tx.select().from(priceLists).where(eq(priceLists.organizationId, w.org.id)),
+      ).toEqual([])
     }))
 
   it('refuses an 11th charge and a type priced twice', () =>

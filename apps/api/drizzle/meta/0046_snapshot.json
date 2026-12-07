@@ -15985,6 +15985,27 @@
           "method": "btree",
           "with": {}
         },
+        "price_list_prices_org_list_idx": {
+          "name": "price_list_prices_org_list_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "price_list_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "price_list_prices_org_unit_idx": {
           "name": "price_list_prices_org_unit_idx",
           "columns": [

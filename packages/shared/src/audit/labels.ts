@@ -564,6 +564,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   charges: 'Charges',
   listNote: 'Note',
   discountLimitPercent: 'Discount limit (%)',
+  listPrice: 'List price',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'

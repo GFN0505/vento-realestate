@@ -6,7 +6,7 @@ import {
   type sendPriceListInput,
   type updatePriceListInput,
 } from '@vento/shared'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import { pendingRequestId, requestOrRun } from '@/approvals/engine'
@@ -100,17 +100,23 @@ async function assertOwnSubjects(
   }
   if (unitIds.length > 0) {
     const rows = await tx
-      .select({ id: units.id })
+      .select({ id: units.id, number: units.number, archivedAt: units.archivedAt })
       .from(units)
       .where(
         and(
           eq(units.organizationId, ctx.organizationId),
           eq(units.projectId, projectId),
-          isNull(units.archivedAt),
           inArray(units.id, unitIds),
         ),
       )
     if (rows.length !== unitIds.length) throw notFound()
+    const archived = rows.find((u) => u.archivedAt !== null)
+    if (archived) {
+      throw conflict(
+        'unit_archived_priced',
+        `${archived.number} is archived. Remove its price, or restore it first.`,
+      )
+    }
   }
 }
 

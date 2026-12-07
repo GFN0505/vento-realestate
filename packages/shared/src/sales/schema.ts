@@ -347,6 +347,8 @@ export const salesHomeInput = z.strictObject({
 // Outputs -------------------------------------------------------------------------------------
 
 const moneyText = z.string().regex(/^\d{1,12}\.\d{2}$/)
+/** A sum of prices (Home, a run's value): it may pass numeric(14,2)'s ₦1tn. */
+const totalText = z.string().regex(/^\d{1,18}\.\d{2}$/)
 const sizeText = z.string().regex(/^\d{1,8}\.\d{2}$/)
 const percentStored = z.string().regex(/^\d{1,3}\.\d{4}$/)
 const named = z.object({ id, name: z.string() })
@@ -484,9 +486,9 @@ export const unitRunPreview = z.object({
   newCount: count,
   existsCount: count,
   /** Σ m² of the new units. */
-  totalSqm: sizeText,
+  totalSqm: totalText,
   /** Σ current list prices of the new units that have one. */
-  totalValue: moneyText,
+  totalValue: totalText,
   /** Blocks the run would add to the project ("New block: Block D"). */
   newBlocks: z.array(z.string()),
 })
@@ -635,11 +637,11 @@ export const salesHome = z.object({
   /** Available, not archived and not blocked; valued at current list prices (question 7). */
   unitsAvailable: z.object({
     count,
-    value: moneyText,
+    value: totalText,
     /** Of `count`, those without a price. */
     unpriced: count,
     /** The three projects with the most. */
-    byProject: z.array(z.object({ id, name: z.string(), count, value: moneyText })),
+    byProject: z.array(z.object({ id, name: z.string(), count, value: totalText })),
   }),
   /** Per project (up to 8, most units first); `more` beyond them. */
   availability: z.array(

@@ -21,8 +21,14 @@ describe('sales.units.bulkCreate: numbers and limits', () => {
       })
       expect(out).toEqual({ created: 500, skipped: [], projectUnits: 500 })
       const [first, last] = [
-        await tx.select().from(units).where(eq(units.number, 'P-001')),
-        await tx.select().from(units).where(eq(units.number, 'P-500')),
+        await tx
+          .select()
+          .from(units)
+          .where(and(eq(units.projectId, w.vg.id), eq(units.number, 'P-001'))),
+        await tx
+          .select()
+          .from(units)
+          .where(and(eq(units.projectId, w.vg.id), eq(units.number, 'P-500'))),
       ]
       expect([first.length, last.length]).toEqual([1, 1])
     }))
@@ -198,7 +204,12 @@ describe('sales.units.bulkCreate: blocks, types and sizes', () => {
       const events = await tx
         .select()
         .from(auditEvents)
-        .where(eq(auditEvents.action, 'sales.units.created'))
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.units.created'),
+          ),
+        )
       expect(events).toEqual([])
     }))
 
@@ -230,6 +241,7 @@ describe('sales.units.bulkCreate: blocks, types and sizes', () => {
       const rows = await tx
         .select({ n: units.number, s: units.sizeSqm })
         .from(units)
+        .where(eq(units.projectId, w.vg.id))
         .orderBy(asc(units.number))
       expect(rows).toEqual([
         { n: 'A-01', s: '142.50' },

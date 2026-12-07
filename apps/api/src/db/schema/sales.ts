@@ -239,6 +239,8 @@ export const priceListPrices = pgTable(
     uniqueIndex('price_list_prices_list_unit_unique')
       .on(t.priceListId, t.unitId)
       .where(sql`${t.unitId} is not null`),
+    // Reading or replacing a list's prices.
+    index('price_list_prices_org_list_idx').on(t.organizationId, t.priceListId),
     index('price_list_prices_org_unit_idx').on(t.organizationId, t.unitId),
     index('price_list_prices_org_type_idx').on(t.organizationId, t.unitTypeId),
     check('price_list_prices_one_subject', sql`num_nonnulls(${t.unitTypeId}, ${t.unitId}) = 1`),

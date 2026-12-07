@@ -1,5 +1,5 @@
 import { auditDateText, hasPermission, lagosTodayIso, type PriceListDetail } from '@vento/shared'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, gt, lte, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import { StaleError } from '@/approvals/errors'
@@ -33,9 +33,9 @@ export async function approvedOn(
   projectId: string,
   day: string,
   except: string | null,
-): Promise<{ id: string; name: string } | null> {
+): Promise<{ id: string; name: string; effectiveFrom: string } | null> {
   const [row] = await tx
-    .select({ id: priceLists.id, name: priceLists.name })
+    .select({ id: priceLists.id, name: priceLists.name, effectiveFrom: priceLists.effectiveFrom })
     .from(priceLists)
     .where(
       and(
@@ -46,6 +46,32 @@ export async function approvedOn(
         except ? ne(priceLists.id, except) : undefined,
       ),
     )
+  return row ?? null
+}
+
+/** An approved list of the project starting after `from` and on or before `to`, if any. */
+async function approvedBetween(
+  tx: DbOrTx,
+  organizationId: string,
+  projectId: string,
+  from: string,
+  to: string,
+): Promise<{ id: string; name: string; effectiveFrom: string } | null> {
+  if (from >= to) return null
+  const [row] = await tx
+    .select({ id: priceLists.id, name: priceLists.name, effectiveFrom: priceLists.effectiveFrom })
+    .from(priceLists)
+    .where(
+      and(
+        eq(priceLists.organizationId, organizationId),
+        eq(priceLists.projectId, projectId),
+        eq(priceLists.status, 'approved'),
+        gt(priceLists.effectiveFrom, from),
+        lte(priceLists.effectiveFrom, to),
+      ),
+    )
+    .orderBy(asc(priceLists.effectiveFrom))
+    .limit(1)
   return row ?? null
 }
 
@@ -69,9 +95,16 @@ export async function applyPriceListApproval(
   if (l.status !== 'draft') throw new StaleError('The price list is no longer a draft')
   if (l.version !== input.version) throw new StaleError(`${l.name} changed after this was asked`)
   const effectiveFrom = l.effectiveFrom < today ? today : l.effectiveFrom
-  // The unique index would refuse it too; refusing here expires the request instead of failing.
-  const taken = await approvedOn(tx, ctx.organizationId, p.id, effectiveFrom, l.id)
-  if (taken) throw new StaleError(dateTakenWords(taken.name, effectiveFrom))
+  // The unique index would refuse a taken day; and a late list moved to today mustn't jump over
+  // a list approved meanwhile for a day in between (it would supersede it unseen). Either way the
+  // request expires, with the reason as its note.
+  const taken =
+    (await approvedOn(tx, ctx.organizationId, p.id, effectiveFrom, l.id)) ??
+    (await approvedBetween(tx, ctx.organizationId, p.id, l.effectiveFrom, effectiveFrom))
+  if (taken) {
+    const words = dateTakenWords(taken.name, taken.effectiveFrom)
+    throw new StaleError(words, { note: words })
+  }
   await tx
     .update(priceLists)
     .set({

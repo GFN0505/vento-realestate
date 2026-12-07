@@ -69,7 +69,7 @@ describe('projects.parcels.unlink and units (question 8)', () => {
 })
 
 describe('projects.update and the blocks units use (question 4)', () => {
-  it('refuses removing an area live units use, and allows one only archived units use', () =>
+  it('refuses removing an area units use, archived units included, and allows an unused one', () =>
     withRollback(async (tx) => {
       const w = await salesWorld(tx)
       const type = await createUnitType(tx, w.org, w.vg)
@@ -92,15 +92,29 @@ describe('projects.update and the blocks units use (question 4)', () => {
         message: 'Block A has 20 units. Move them to another block first.',
         data: { reason: 'area_has_units' },
       })
+      // Block C holds only an archived unit: restoring it must find its block, so it stays.
+      await expect(
+        client.projects.update({
+          id: w.vg.id,
+          expectedVersion: p.version,
+          areas: [
+            { id: w.blocks.a.id, name: 'Block A' },
+            { id: w.blocks.b.id, name: 'Block B' },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        message: 'Block C has 1 unit. Move them to another block first.',
+        data: { reason: 'area_has_units' },
+      })
       const kept = await client.projects.update({
         id: w.vg.id,
         expectedVersion: p.version,
         areas: [
           { id: w.blocks.a.id, name: 'Block A' },
-          { id: w.blocks.b.id, name: 'Block B' },
+          { id: w.blocks.c.id, name: 'Block C' },
         ],
       })
-      expect(kept.areas.map((a) => a.name)).toEqual(['Block A', 'Block B'])
+      expect(kept.areas.map((a) => a.name)).toEqual(['Block A', 'Block C'])
     }))
 })
 

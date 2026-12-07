@@ -12,9 +12,11 @@ import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { projectAreas, projects, units, unitTypes } from '@/db/schema'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
-import { recordAudit } from '@/modules/audit/audit.service'
+import { formatNaira } from '@/lib/format'
+import { recordAudit, recordAudits } from '@/modules/audit/audit.service'
 import { type ProjectRecord, projectScope } from '@/modules/projects/project-access'
 import { ensureAreas } from './areas'
+import { currentListIdSql } from './price-sql'
 import {
   assertFresh,
   hasSaleConflict,
@@ -83,6 +85,45 @@ async function numberTaken(
   return row !== undefined
 }
 
+type PriceMove = { before: string | null; after: string | null }
+
+/**
+ * The unit's list price now, and what it would be under `typeId`: its own price on the current
+ * list wins either way, else the type's (decision 0040).
+ */
+async function listPriceMove(
+  tx: DbOrTx,
+  organizationId: string,
+  projectId: string,
+  u: Pick<UnitRecord, 'id' | 'unitTypeId'>,
+  typeId: string,
+  today: string,
+): Promise<PriceMove> {
+  const listId = currentListIdSql(today, sql`${organizationId}::uuid`, sql`${projectId}::uuid`)
+  const { rows } = await tx.execute<{
+    own: string | null
+    was: string | null
+    next: string | null
+  }>(sql`
+    select
+      (select pp.price::text from price_list_prices pp
+        where pp.price_list_id = ${listId} and pp.unit_id = ${u.id}) as own,
+      (select pp.price::text from price_list_prices pp
+        where pp.price_list_id = ${listId} and pp.unit_type_id = ${u.unitTypeId}) as was,
+      (select pp.price::text from price_list_prices pp
+        where pp.price_list_id = ${listId} and pp.unit_type_id = ${typeId}) as next`)
+  const r = rows[0]
+  return { before: r?.own ?? r?.was ?? null, after: r?.own ?? r?.next ?? null }
+}
+
+function typeChangesPrice(number: string, typeName: string, move: PriceMove) {
+  const words = (v: string | null) => (v ? formatNaira(v) : 'no price')
+  return conflict(
+    'type_changes_price',
+    `Making ${number} a ${typeName} would change its list price from ${words(move.before)} to ${words(move.after)}. Prices change only through a price list.`,
+  )
+}
+
 type Fields = {
   number: string
   block: string | null
@@ -117,6 +158,7 @@ export async function updateUnit(
     }
     const set: Partial<typeof units.$inferInsert> = {}
     const now: Fields = { ...was }
+    let prices: PriceMove | null = null
     if (input.number !== undefined) {
       now.number = normaliseUnitNumber(input.number)
       set.number = now.number
@@ -136,6 +178,9 @@ export async function updateUnit(
       if (!own || !t) throw notFound()
       now.type = t
       set.unitTypeId = own.id
+      prices = await listPriceMove(tx, ctx.organizationId, p.id, u, own.id, today)
+      // Decision 0040: a list price changes only through an approved price list.
+      if (prices.before !== prices.after) throw typeChangesPrice(u.number, t, prices)
     }
     if (input.sizeSqm !== undefined) {
       now.sizeSqm = input.sizeSqm
@@ -176,8 +221,14 @@ export async function updateUnit(
       action: 'sales.unit.updated',
       actor: actorOf(ctx),
       target: unitTarget({ id: u.id, number: now.number }, p),
-      before: Object.fromEntries(changed.map((k) => [k, was[k]])),
-      after: Object.fromEntries(changed.map((k) => [k, now[k]])),
+      before: {
+        ...Object.fromEntries(changed.map((k) => [k, was[k]])),
+        ...(prices && { listPrice: prices.before }),
+      },
+      after: {
+        ...Object.fromEntries(changed.map((k) => [k, now[k]])),
+        ...(prices && { listPrice: prices.after }),
+      },
       metadata: { ...salesMetadata(p), unitId: u.id },
     })
     return unitDetail({ ...ctx, db: tx }, u.id, today)
@@ -246,17 +297,21 @@ export async function setReleased(
         ),
       )
     const changed = locked.filter((u) => out.changed.includes(u.id))
-    for (const u of changed) {
-      await recordAudit(tx, {
+    // One statement for up to 500 events, so the project lock is held briefly.
+    await recordAudits(
+      tx,
+      changed.map((u) => ({
         organizationId: ctx.organizationId,
-        action: input.released ? 'sales.unit.released' : 'sales.unit.held_back',
+        action: input.released
+          ? ('sales.unit.released' as const)
+          : ('sales.unit.held_back' as const),
         actor: actorOf(ctx),
         target: unitTarget(u, p),
         before: { status: from },
         after: { status: to },
         metadata: { ...salesMetadata(p), unitId: u.id, batch: changed.length },
-      })
-    }
+      })),
+    )
     return out
   })
 }

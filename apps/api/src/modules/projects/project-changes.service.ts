@@ -200,12 +200,9 @@ async function changesOf(
 }
 
 /**
- * Areas: one with an id is kept (renamed when it differs), one without is added, one left out is
- * archived. Returns the names before and after for the trail, or null when nothing changed.
- */
-/**
- * Sales slice 1 (question 4): an area that live units use stays ("Block A has 20 units. Move them
- * to another block first."). Checked under the project lock, which adding units also takes.
+ * Sales slice 1 (question 4): an area that units use stays, archived units included, so a
+ * restored unit finds its block ("Block A has 20 units. Move them to another block first.").
+ * Checked under the project lock, which adding units also takes.
  */
 async function assertRemovedAreasUnused(
   tx: DbOrTx,
@@ -228,6 +225,10 @@ async function assertRemovedAreasUnused(
   )
 }
 
+/**
+ * Areas: one with an id is kept (renamed when it differs), one without is added, one left out is
+ * archived. Returns the names before and after for the trail, or null when nothing changed.
+ */
 async function applyAreas(
   tx: DbOrTx,
   ctx: ServiceContext,

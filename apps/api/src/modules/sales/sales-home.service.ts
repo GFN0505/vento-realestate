@@ -1,10 +1,4 @@
-import {
-  Decimal,
-  lagosTodayIso,
-  type SalesHome,
-  type salesHomeInput,
-  toMoneyString,
-} from '@vento/shared'
+import { Decimal, lagosTodayIso, type SalesHome, type salesHomeInput } from '@vento/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
@@ -36,7 +30,8 @@ export async function salesHome(
       projectId: projects.id,
       name: projects.name,
       ...unitCountColumns(today),
-      value: sql<string>`coalesce(sum((${price})::numeric) filter (where ${sellable}), 0)::numeric(14, 2)::text`,
+      // A sum of many prices can pass numeric(14,2): plain numeric, rounded to the kobo.
+      value: sql<string>`round(coalesce(sum((${price})::numeric) filter (where ${sellable}), 0), 2)::text`,
       unpriced: sql<number>`(count(*) filter (where ${sellable} and ${price} is null))::int`,
     })
     .from(units)
@@ -59,7 +54,7 @@ export async function salesHome(
   return {
     unitsAvailable: {
       count: sum('available'),
-      value: toMoneyString(rows.reduce((v, r) => v.plus(r.value), new Decimal(0))),
+      value: rows.reduce((v, r) => v.plus(r.value), new Decimal(0)).toFixed(2),
       unpriced: sum('unpriced'),
       byProject: byAvailable
         .filter((r) => r.available > 0)

@@ -147,6 +147,7 @@ ALTER TABLE "units" ADD CONSTRAINT "units_area_fk" FOREIGN KEY ("organization_id
 ALTER TABLE "units" ADD CONSTRAINT "units_type_fk" FOREIGN KEY ("organization_id","project_id","unit_type_id") REFERENCES "public"."unit_types"("organization_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "price_list_prices_list_type_unique" ON "price_list_prices" USING btree ("price_list_id","unit_type_id") WHERE "price_list_prices"."unit_type_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "price_list_prices_list_unit_unique" ON "price_list_prices" USING btree ("price_list_id","unit_id") WHERE "price_list_prices"."unit_id" is not null;--> statement-breakpoint
+CREATE INDEX "price_list_prices_org_list_idx" ON "price_list_prices" USING btree ("organization_id","price_list_id");--> statement-breakpoint
 CREATE INDEX "price_list_prices_org_unit_idx" ON "price_list_prices" USING btree ("organization_id","unit_id");--> statement-breakpoint
 CREATE INDEX "price_list_prices_org_type_idx" ON "price_list_prices" USING btree ("organization_id","unit_type_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "price_lists_one_draft" ON "price_lists" USING btree ("project_id") WHERE "price_lists"."status" = 'draft';--> statement-breakpoint

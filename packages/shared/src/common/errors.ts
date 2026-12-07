@@ -418,6 +418,10 @@ export const conflictReason = z.enum([
   'has_sale',
   /** Changing an archived unit: restore it first. */
   'unit_archived',
+  /** A unit's new type would change its list price: prices change only through a price list. */
+  'type_changes_price',
+  /** A draft prices a unit that was archived ("A-14 is archived. Remove its price …"). */
+  'unit_archived_priced',
   /** A second draft price list on a project ("Phase 3 prices is already a draft …"). */
   'draft_exists',
   /** Another approved list of the project starts on this date. */
