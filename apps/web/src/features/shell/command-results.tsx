@@ -186,19 +186,16 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
         ))}
         {visibleSections(access).map((section) => {
           const Icon = SECTION_ICONS[section.key]
+          const name = SECTION_COPY[section.key].command ?? section.label
           return (
             <CommandItem
               key={section.key}
               value={`go:settings:${section.key}`}
-              keywords={[
-                `Go to ${section.label}`,
-                'settings',
-                ...SECTION_COPY[section.key].keywords,
-              ]}
+              keywords={[`Go to ${name}`, 'settings', ...SECTION_COPY[section.key].keywords]}
               onSelect={() => navigate(section.to)}
             >
               <Icon aria-hidden />
-              Go to {section.label}
+              Go to {name}
               {section.group === 'organization' && <CommandHint>Settings</CommandHint>}
             </CommandItem>
           )

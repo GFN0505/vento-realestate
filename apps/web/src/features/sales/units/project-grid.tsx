@@ -66,6 +66,8 @@ type Props = {
   onClear: () => void
   /** The empty state's one action (Add units), for those who can add. */
   addAction: ReactNode
+  /** Unit types, for those who edit Sales. */
+  onTypes?: () => void
 }
 
 /**
@@ -98,7 +100,14 @@ export function ProjectGrid(p: Props) {
         </p>
       )}
       <GridBanners grid={grid} />
-      <UnitLegend counts={grid.counts} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <UnitLegend counts={grid.counts} />
+        {p.onTypes && (
+          <button type="button" onClick={p.onTypes} className={link}>
+            Unit types
+          </button>
+        )}
+      </div>
       <UnitGridView
         grid={grid}
         type={p.type}

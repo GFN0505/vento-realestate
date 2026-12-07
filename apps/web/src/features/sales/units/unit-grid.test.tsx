@@ -25,12 +25,12 @@ describe('the unit grid', () => {
     const blockA = screen.getByRole('region', { name: 'Block A' })
     expect(within(blockA).getAllByRole('button')).toHaveLength(3)
     expect(
-      within(blockA).getByRole('button', { name: 'A-01, 3-bed terrace, ₦90m, Available' }),
+      within(blockA).getByRole('button', { name: 'A-01, ₦90m, Available, 3-bed terrace' }),
     ).toBeVisible()
     expect(within(blockA).getByRole('button', { name: /A-02.*Not released/ })).toBeVisible()
     const blockB = screen.getByRole('region', { name: 'Block B' })
     expect(
-      within(blockB).getByRole('button', { name: 'B-01, 4-bed terrace, No price, Available' }),
+      within(blockB).getByRole('button', { name: 'B-01, No price, Available, 4-bed terrace' }),
     ).toBeVisible()
   })
 
@@ -44,8 +44,8 @@ describe('the unit grid', () => {
         onOpen={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: /^A-01.*Blocked$/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^A-03.*Reserved$/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^A-01.*Blocked, 3-bed terrace$/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^A-03.*Reserved, 3-bed terrace$/ })).toBeVisible()
   })
 
   it('dims tiles that don’t match the chips instead of hiding them', () => {

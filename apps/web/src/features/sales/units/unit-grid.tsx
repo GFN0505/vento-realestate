@@ -33,7 +33,8 @@ export function UnitGridView({ grid, type, status, selectedId, onOpen, onIntent 
   return (
     <div className="flex flex-col gap-3.5">
       {groupByBlock(grid).map((block) => {
-        const available = block.tiles.filter((t) => t.status === 'available').length
+        // On blocked land the available ones are Blocked, so the line says so.
+        const open = block.tiles.filter((t) => t.status === 'available').length
         return (
           <section
             key={block.id}
@@ -43,7 +44,7 @@ export function UnitGridView({ grid, type, status, selectedId, onOpen, onIntent 
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-heading font-semibold text-sm">{block.name}</h2>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {unitsCount(block.tiles.length)} · {available} available
+                {unitsCount(block.tiles.length)} · {open} {blocked ? 'blocked' : 'available'}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(96px,1fr))]">

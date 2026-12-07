@@ -22,7 +22,8 @@ export function PreviewTable({ preview }: { preview: UnitRunPreview }) {
         <p className="font-heading font-semibold text-base">{willCreate(preview.newCount)}</p>
         <p className="text-[13px] text-muted-foreground tabular-nums">
           {[
-            preview.existsCount > 0 && `${preview.existsCount} exist · skipped`,
+            preview.existsCount > 0 &&
+              `${preview.existsCount} ${preview.existsCount === 1 ? 'exists' : 'exist'} · skipped`,
             preview.newCount > 0 && sqm(preview.totalSqm),
             preview.newCount > 0 &&
               (priced ? `${naira(preview.totalValue)} at current prices` : 'No prices yet'),

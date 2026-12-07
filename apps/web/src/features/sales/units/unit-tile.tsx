@@ -45,7 +45,8 @@ export function UnitTileButton({
       onClick={() => onOpen(tile.id)}
       onPointerEnter={onIntent}
       onFocus={onIntent}
-      aria-label={`${tile.number}, ${typeName}, ${price}, ${status}`}
+      // What's shown, in order, then the type: a voice user says what they see (WCAG 2.5.3).
+      aria-label={`${tile.number}, ${price}, ${status}, ${typeName}`}
       aria-current={selected || undefined}
       title={`${tile.number} · ${typeName}`}
       className={cn(
@@ -60,7 +61,8 @@ export function UnitTileButton({
         <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-status-rose" />
       )}
       <span className="flex items-center justify-between gap-1 font-bold text-xs">
-        <span className="truncate">{tile.number}</span>
+        {/* The trailing spaces don't show; they keep the words apart for the label check. */}
+        <span className="truncate">{tile.number} </span>
         {look === 'blocked' && (
           <LockIcon aria-hidden className="size-3 shrink-0 text-status-rose-fg" />
         )}
@@ -71,9 +73,9 @@ export function UnitTileButton({
           !tile.listPrice && 'font-medium text-muted-foreground',
         )}
       >
-        {price}
+        {price}{' '}
       </span>
-      <span className="truncate font-semibold text-[10px] opacity-90 sm:text-[11px]">{status}</span>
+      <span className="truncate font-semibold text-[10px] opacity-90">{status} </span>
     </button>
   )
 }

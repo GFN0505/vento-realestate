@@ -10,7 +10,7 @@ import type { UnitsAddress } from './use-units-address'
 /** Grid or List, held in the address (`?view=list`). */
 export function ViewToggle({ list, onView }: { list: boolean; onView: (list: boolean) => void }) {
   return (
-    <fieldset aria-label="View" className="flex rounded-lg border bg-muted p-[3px]">
+    <fieldset aria-label="View" className="flex rounded-lg border bg-card p-[3px]">
       {(
         [
           [false, 'Grid'],
@@ -41,11 +41,10 @@ type Props = {
   address: UnitsAddress
   /** The project's types (grid); the list filters by type only within one project. */
   types: UnitGrid['types'] | null
-  onTypes?: () => void
 }
 
 /** Search (list), the Type chips (one project) and the Status chips. */
-export function UnitsToolbar({ search, address, types, onTypes }: Props) {
+export function UnitsToolbar({ search, address, types }: Props) {
   const list = search.view === 'list'
   return (
     <div className="flex flex-col gap-2">
@@ -73,7 +72,7 @@ export function UnitsToolbar({ search, address, types, onTypes }: Props) {
           />
         </div>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center">
         <FilterChips
           label="Status"
           chips={list ? LIST_STATUS_CHIPS : STATUS_CHIPS}
@@ -81,15 +80,6 @@ export function UnitsToolbar({ search, address, types, onTypes }: Props) {
           onChange={(v) => address.filter({ status: v === 'all' ? undefined : v })}
           className={cn(CHIP_ROW, 'min-w-0 flex-1')}
         />
-        {onTypes && (
-          <button
-            type="button"
-            onClick={onTypes}
-            className="shrink-0 rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
-          >
-            Unit types
-          </button>
-        )}
       </div>
     </div>
   )

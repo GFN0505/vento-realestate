@@ -71,7 +71,6 @@ export function UnitsPage() {
           search={search}
           address={address}
           types={!list && grid.data ? grid.data.types : null}
-          onTypes={!list && canEdit && projectId ? () => address.openSheet('types') : undefined}
         />
       )}
       {list ? (
@@ -94,6 +93,7 @@ export function UnitsPage() {
           onPage={address.page}
           onClear={address.clear}
           addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
+          onTypes={canEdit ? () => address.openSheet('types') : undefined}
         />
       ) : (
         <ProjectPicker addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null} />
