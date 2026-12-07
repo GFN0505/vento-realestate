@@ -149,7 +149,7 @@ export async function unitsOnBlockedLand(
         join parcels on parcels.organization_id = lp.organization_id and parcels.id = lp.parcel_id
         join encumbrances le on le.organization_id = lp.organization_id
           and le.parcel_id = lp.parcel_id and le.status = 'active' and le.blocks_sales
-        where lp.organization_id = ${units.organizationId} and lp.project_id = ${units.projectId}
+        where lp.organization_id = units.organization_id and lp.project_id = units.project_id
           and ${scope.parcelsInView})`)
   const row = result.rows[0]
   return { count: row?.n ?? 0, value: row?.value ?? '0.00', unpriced: row?.unpriced ?? 0 }

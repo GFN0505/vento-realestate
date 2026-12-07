@@ -1,5 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { qualified } from '@/db/qualified'
 import { units } from '@/db/schema'
 
 // The one place a list price is worked out in SQL (decision 0040). The current list is the
@@ -9,6 +10,16 @@ import { units } from '@/db/schema'
 // it through project-units.ts without a cycle.
 
 type Col = AnyPgColumn | SQL
+
+// Always "units"."…": Drizzle leaves a single-table select's columns unqualified, and inside a
+// correlated subquery an unqualified name would read the subquery's own row (db/qualified.ts).
+const unit = {
+  id: qualified(units.id),
+  organizationId: qualified(units.organizationId),
+  projectId: qualified(units.projectId),
+  unitTypeId: qualified(units.unitTypeId),
+  status: qualified(units.status),
+}
 
 /**
  * The id of a project's current list, or null. Served by price_lists_approved_date_unique
@@ -23,7 +34,7 @@ export function currentListIdSql(today: string, organizationId: Col, projectId: 
 
 /** The current list of the unit's project, correlated on `units`. */
 export function unitCurrentListSql(today: string): SQL {
-  return currentListIdSql(today, units.organizationId, units.projectId)
+  return currentListIdSql(today, unit.organizationId, unit.projectId)
 }
 
 /**
@@ -33,18 +44,18 @@ export function unitCurrentListSql(today: string): SQL {
 export function unitPriceOnSql(listId: SQL): SQL<string | null> {
   return sql<string | null>`coalesce(
     (select pp.price::text from price_list_prices pp
-      where pp.price_list_id = ${listId} and pp.unit_id = ${units.id}),
+      where pp.price_list_id = ${listId} and pp.unit_id = ${unit.id}),
     (select pp.price::text from price_list_prices pp
-      where pp.price_list_id = ${listId} and pp.unit_type_id = ${units.unitTypeId}))`
+      where pp.price_list_id = ${listId} and pp.unit_type_id = ${unit.unitTypeId}))`
 }
 
 /** Where that price came from: 'unit', 'type' or null. */
 export function unitPriceSourceSql(listId: SQL): SQL<'unit' | 'type' | null> {
   return sql<'unit' | 'type' | null>`case
     when exists (select 1 from price_list_prices pp
-      where pp.price_list_id = ${listId} and pp.unit_id = ${units.id}) then 'unit'
+      where pp.price_list_id = ${listId} and pp.unit_id = ${unit.id}) then 'unit'
     when exists (select 1 from price_list_prices pp
-      where pp.price_list_id = ${listId} and pp.unit_type_id = ${units.unitTypeId}) then 'type'
+      where pp.price_list_id = ${listId} and pp.unit_type_id = ${unit.unitTypeId}) then 'type'
     end`
 }
 
@@ -64,8 +75,8 @@ export function listPriceColumns(today: string, listId: SQL = unitCurrentListSql
 export const unitLandBlockedSql: SQL<boolean> = sql<boolean>`exists (
   select 1 from project_parcels lp
   join encumbrances le on le.organization_id = lp.organization_id and le.parcel_id = lp.parcel_id
-  where lp.organization_id = ${units.organizationId} and lp.project_id = ${units.projectId}
+  where lp.organization_id = ${unit.organizationId} and lp.project_id = ${unit.projectId}
     and le.status = 'active' and le.blocks_sales)`
 
 /** Blocked as a tile reads it: available, on blocked land. */
-export const unitBlockedSql: SQL<boolean> = sql<boolean>`(${units.status} = 'available' and ${unitLandBlockedSql})`
+export const unitBlockedSql: SQL<boolean> = sql<boolean>`(${unit.status} = 'available' and ${unitLandBlockedSql})`

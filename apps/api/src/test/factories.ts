@@ -2018,7 +2018,8 @@ export async function createUnits(
 
 /**
  * A price list straight into the tables: a draft, or approved (with no rule, as the engine
- * would; triggers off for that one update so a test's own rules don't stand in the way).
+ * would). An approved one is written with triggers off, so neither a test's own rules nor the
+ * one-draft index of a draft beside it stand in the way; the tables' checks still hold.
  */
 export async function createPriceList(
   db: DbOrTx,
@@ -2040,6 +2041,8 @@ export async function createPriceList(
     createdBy?: Pick<TestUser, 'id'>
   } = {},
 ) {
+  const approved = options.status === 'approved'
+  if (approved) await db.execute(sql`set local session_replication_role = replica`)
   const [list] = await db
     .insert(priceLists)
     .values({
@@ -2048,6 +2051,11 @@ export async function createPriceList(
       name: options.name ?? 'Phase 2 prices',
       effectiveFrom: options.effectiveFrom ?? lagosTodayIso(),
       createdByUserId: (options.createdBy ?? org.owner).id,
+      ...(approved && {
+        status: 'approved' as const,
+        approvalBasis: 'no_rule' as const,
+        approvedAt: new Date(),
+      }),
     })
     .returning()
   if (!list) throw new Error('price list insert failed')
@@ -2079,14 +2087,6 @@ export async function createPriceList(
       })),
     )
   }
-  if (options.status !== 'approved') return list
-  await db.execute(sql`set local session_replication_role = replica`)
-  const [approved] = await db
-    .update(priceLists)
-    .set({ status: 'approved', approvalBasis: 'no_rule', approvedAt: new Date() })
-    .where(eq(priceLists.id, list.id))
-    .returning()
-  await db.execute(sql`set local session_replication_role = origin`)
-  if (!approved) throw new Error('price list approve failed')
-  return approved
+  if (approved) await db.execute(sql`set local session_replication_role = origin`)
+  return list
 }

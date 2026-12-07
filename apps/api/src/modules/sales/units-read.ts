@@ -18,6 +18,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
 import { priceLists, projectAreas, projects, units, unitTypes, users } from '@/db/schema'
 import { likePattern } from '@/lib/like'
@@ -270,7 +271,7 @@ export async function listUnits(
 
 /** Every approved list of the project with this unit's price on it, newest date first. */
 async function priceHistory(db: DbOrTx, organizationId: string, projectId: string, unitId: string) {
-  const listId = sql`${priceLists.id}`
+  const listId = qualified(priceLists.id)
   const rows = await db
     .select({
       id: priceLists.id,

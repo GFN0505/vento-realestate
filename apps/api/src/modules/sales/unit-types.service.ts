@@ -10,6 +10,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { units, unitTypes } from '@/db/schema'
 import { badRequest, conflict, isForeignKeyViolation, isUniqueViolation } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
@@ -28,8 +29,8 @@ export function typeNameTaken(name: string) {
 }
 
 const liveUnitCount = sql<number>`(select count(*)::int from units u
-  where u.organization_id = ${unitTypes.organizationId} and u.unit_type_id = ${unitTypes.id}
-    and u.archived_at is null)`
+  where u.organization_id = ${qualified(unitTypes.organizationId)}
+    and u.unit_type_id = ${qualified(unitTypes.id)} and u.archived_at is null)`
 
 function toType(row: TypeRow, unitCount: number): UnitType {
   return {

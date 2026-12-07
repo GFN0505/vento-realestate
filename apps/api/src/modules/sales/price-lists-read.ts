@@ -16,6 +16,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { eligibleForRequest } from '@/approvals/eligibility'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { runQueries } from '@/db/run-queries'
 import {
   approvalDecisions,
@@ -205,8 +206,8 @@ async function typesWithCounts(db: DbOrTx, org: string, projectId: string) {
       id: unitTypes.id,
       name: unitTypes.name,
       unitCount: sql<number>`(select count(*)::int from units u
-        where u.organization_id = ${unitTypes.organizationId} and u.unit_type_id = ${unitTypes.id}
-          and u.archived_at is null)`,
+        where u.organization_id = ${qualified(unitTypes.organizationId)}
+          and u.unit_type_id = ${qualified(unitTypes.id)} and u.archived_at is null)`,
     })
     .from(unitTypes)
     .where(and(eq(unitTypes.organizationId, org), eq(unitTypes.projectId, projectId)))
