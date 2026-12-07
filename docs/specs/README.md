@@ -16,5 +16,6 @@ A spec links to the journeys it adds or changes (`docs/journeys/`), the screens 
 | [Approvals and audit (brick 4)](approvals-and-audit.md) | Platform | J-EXE-02, J-ONB-12, J-ONB-13, J-ONB-08, J-ONB-06 | shipped (PR #10) |
 | [Land & title](land-and-title.md) | Land & title | J-LND-01, J-LND-02, J-LND-03 | approved (3 slices; slice 1 built; slice 2 built; slice 3 (boundary and map) next) |
 | [Projects & site](projects-and-site.md) | Projects & construction | J-PRJ-01, J-PRJ-02, J-PRJ-03 | approved (4 slices; slice 1 planned) |
+| [Sales & CRM](sales-and-crm.md) | Sales & CRM | J-SAL-01, J-SAL-03, J-SAL-04, J-SAL-06, J-SAL-07, J-ONB-03; R2: J-SAL-02, J-SAL-08 | draft (8 slices; 16 owner questions) |
 
 Status: `draft` · `approved` (owner agreed, ready to plan) · `in build` · `shipped` · `dropped`

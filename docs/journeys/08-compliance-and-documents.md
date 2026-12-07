@@ -2,7 +2,7 @@
 
 ## J-CMP-01 · Verify a buyer's KYC
 **Who / how often:** Sales agent or compliance officer, per new buyer.
-**Starts from:** Subscription in `pending_kyc`, or *Buyer KYC and e-KYC verification*.
+**Starts from:** Subscription `offered` with KYC not yet verified, or *Buyer KYC and e-KYC verification*.
 
 **Steps**
 1. ID type (NIN, passport, driver's licence) and number, address, proof of address upload.

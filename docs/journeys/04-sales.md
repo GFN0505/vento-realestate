@@ -4,14 +4,14 @@
 **Who / how often:** Sales manager, per project or phase launch.
 **Starts from:** *Project detail* → Units, or *Unit availability grid* → "Add units".
 
-**Steps**
-1. *Add / bulk-create units:* "Block A, units 1–20, 3-bed terrace, 180 m²". Add more rows for other blocks and types.
-2. Preview: "60 units will be created" with the unit numbers. Create.
-3. *Price lists:* "New price list" → Phase 1, effective from date, price per unit type (or per unit for premium plots). Submit.
-4. Price list approval (default rule) → becomes active on its effective date.
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 1)
+1. *Units tab on project detail* → "Add units" (1). *Add / bulk-create units:* "Block A, A-01 to A-20, 3-bed terrace, 180 m²" (blocks are the project's areas; a new type is added inline). Add more rows for other blocks and types.
+2. "Preview" (2): "60 units will be created" with the unit numbers; existing numbers "Exists · skipped". "Create 60 units" (3).
+3. *Price lists:* "New price list" (or "Schedule next phase": raise by %, round to ₦1,000,000) → name, effective from (today or later), price per unit type, per-unit prices for premium plots, charges → "Send for approval" → *Why?*.
+4. Finance approves (default rule *Change a price list*) → it's current from its effective date.
 
-**Behind the scenes:** units `available`; a price list change is an approval request; existing subscriptions keep their contracted price.
-**Watch for:** bulk create never edits existing units: clashes are listed and skipped; new prices need Finance approval; a price below the phase floor needs MD approval; overlapping price list dates (the newer one wins from its date, shown clearly); units placed on the estate layout later.
+**Behind the scenes:** units `available`; the price list is an approval request and changes nothing until approved; approved lists never change; existing subscriptions keep their contracted price.
+**Watch for:** bulk create never edits existing units; a type without a price ("its units can't be sold under this list"); two approved lists can't share a date (the newer date wins from that day); units on a blocked parcel show "Blocked · caveat" and can't be reserved; units placed on the estate layout later (R2).
 **Target:** under 3 minutes for 60 units. **Test:** `e2e/sales/units-and-prices.spec.ts` **Status:** draft
 
 ## J-SAL-02 · Lead to site inspection to sale
@@ -31,16 +31,17 @@
 **Who / how often:** Sales agent, several times a week.
 **Starts from:** Unit grid tile → "Start sale", lead → "Start subscription", or ⌘K "New subscription".
 
-**Steps** (stepped sheet, *New subscription flow*)
-1. **Buyer:** pick an existing contact or add one (name, phone, email, country of residence, ID type).
-2. **Unit:** pre-selected if started from the grid; price from the active price list. Country of residence sets the diaspora tag and the currencies offered; diaspora plans stay fixed in the buyer's currency with the ₦ equivalent beside it.
-3. **Payment plan:** pick a template (outright, 6/12/24 months, construction-linked) → preview of the instalment schedule; edit deposit or first due date if allowed.
-4. **Review:** buyer, unit, price, schedule, realtor and commission (if any). "Create subscription". Total, deposit and first due date stay pinned under every step.
-5. Success panel: "Send letter of offer" (WhatsApp/email), "Record deposit", "Open subscription".
+**Steps** (stepped sheet, *New subscription flow*, per [the Sales spec](../specs/sales-and-crm.md) slice 3; optionally after *Reserve* "A-14 for Ifeoma Nnaji, 72 hours" from the grid)
+1. **Unit** (1, "Start subscription"): pre-selected from the grid; list price from the current price list.
+2. **Buyer** (2): pick an existing contact or add one (name, phone with country code, email, country of residence). KYC fields if not yet verified (or "Add KYC later"). Country of residence sets the segment and the default currency. "Next" (3).
+3. **Price:** discount with a reason (up to the limit at once, above it sent for approval); buyer pays in NGN, USD, GBP or EUR at the CBN rate (edits need a reason); the price is then fixed in that currency with the ₦ equivalent. "Next" (4).
+4. **Plan:** payments' template (outright, 6/12/24 months) → deposit, months, first instalment → schedule preview. "Next" (5).
+5. **Review:** every line with Edit; "Email the letter of offer" on. "Create subscription" (6). Total, deposit (due by the offer date) and first instalment stay pinned under every step.
+6. Done panel: "SUB-0142 created" → "Open subscription", "Share letter of offer".
 
-**Behind the scenes:** in one transaction: subscription `pending_kyc` (or `active` if KYC already verified), instalments generated, unit `subscribed`, commission record `pending`, audit event. Letter of offer generated from the template. Paystack dedicated virtual account requested for the buyer.
-**Done when:** the unit tile turns blue and the subscription shows its schedule.
-**Watch for:** two agents selling the same unit at once (second one gets "A-14 was just subscribed by Grace" and picks another); units on an encumbered parcel are blocked; discount beyond the agent's limit (approval request); price list changed during the flow.
+**Behind the scenes:** in one transaction: subscription `offered` (offer valid 7 days), payments' schedule created, unit `reserved`, the reservation converted, letter of offer snapshot stored, audit event; the email goes after commit. It becomes `active` (unit `subscribed`) once payments reports the deposit paid and KYC is verified; with nothing received by the offer date it `lapsed` and the unit is available again.
+**Done when:** the unit tile turns amber "Reserved for Adaeze Okonkwo" and the subscription shows its schedule; blue once active.
+**Watch for:** two agents selling the same unit at once (second gets "A-14 was just reserved by Grace Umeh. Pick another unit."); units on a blocked parcel are refused on every path; discount above the limit (unit held while the Owner decides); price list changed during the flow ("Prices changed…", input kept); offer ended with part of the deposit (stays offered, Home asks to extend or cancel).
 **Target:** ≤ 3 minutes, 6 clicks after the buyer exists. **Test:** `e2e/sales/new-subscription.spec.ts` **Status:** draft
 
 ## J-SAL-04 · Chase overdue instalments
@@ -86,7 +87,7 @@
 **Starts from:** "Ready for allocation" card (subscriptions past the allocation threshold, e.g. 50% paid) or *Subscription detail*.
 
 **Steps**
-1. "Issue allocation letter" → generated from the template, approved, sent. Unit `allocated`.
+1. "Issue allocation letter" (offered once the subscription is active, KYC verified and the threshold paid; Sales spec slice 5) → confirm "Allocate A-14" → letter drawn from the snapshot and emailed, no approval. Unit `allocated`.
 2. When construction completes and the buyer has paid in full: *Handover checklist* (snag items with photos, keys, meter readings, manuals). Buyer or their representative signs on the device.
 3. "Complete handover" → *Handover certificate* PDF. Unit `handed_over`; it appears in the estate.
 

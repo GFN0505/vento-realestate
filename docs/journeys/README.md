@@ -181,6 +181,13 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - A stage update's **Undo lasts the toast (8 seconds)** on screen; the server allows it for 2 minutes by its author.
 - Land & legal's queue, Title pipeline and phone **Upload document** show for the **Land & legal role only**; owners and admins keep their executive tiles and get land items on Home with slice 2 (the MD's blocker item).
 
+**Still need the owner's yes ([Sales & CRM](../specs/sales-and-crm.md) open questions)**
+- A reservation holds a unit **72 hours**, extended once; an offer is valid **7 days**; it lapses only when **nothing** was received.
+- Discounts up to **5%** need no approval; above it the **Owner** approves; new price lists need **Finance**.
+- The allocation letter is offered at **50% paid** (the boards say 40%), with KYC verified and no approval.
+- Ending a sale with money received needs **Finance, then Owner**; with nothing received, no approval.
+- Letters go by **email and Share** in Release 1; WhatsApp templates follow `platform.whatsapp`.
+
 **Still need the owner's yes (Land & title slice 2 build)**
 - A list chip **Blocking sales** sits beside **Encumbered**, and the Home tile opens it (Encumbered includes non-blocking mortgages).
 - Add encumbrance's **Lawyer** is remembered **per person on this device**, cleared at sign-out.
