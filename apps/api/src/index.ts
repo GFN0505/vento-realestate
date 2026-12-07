@@ -4,6 +4,7 @@ import { pruneStaleDevices } from '@/auth/known-devices'
 import { db, pool } from '@/db/client'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
+import { once } from '@/lib/once'
 import { preloadPlaces } from '@/lib/place'
 import { startFeatureStore } from '@/platform/feature-store'
 
@@ -39,8 +40,9 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
-// Stop taking new requests, let in-flight ones finish, then close the database pool.
-async function shutdown(signal: string) {
+// Stop taking new requests, let in-flight ones finish, then close the database pool. Once only:
+// Ctrl-C can deliver SIGINT twice (the terminal's and the one tsx watch forwards).
+const shutdown = once(async (signal: string) => {
   logger.info('Shutting down', { signal })
   const forceExit = setTimeout(() => {
     logger.error('Shutdown timed out; exiting')
@@ -56,6 +58,6 @@ async function shutdown(signal: string) {
   clearInterval(pruning)
   await pool.end()
   process.exit(0)
-}
+})
 process.on('SIGINT', () => void shutdown('SIGINT'))
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
