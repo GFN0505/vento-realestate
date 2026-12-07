@@ -323,6 +323,20 @@
       "when": 1796575303327,
       "tag": "0045_receiving_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796637741381,
+      "tag": "0046_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796637765752,
+      "tag": "0047_sales_guards",
+      "breakpoints": true
     }
   ]
 }
