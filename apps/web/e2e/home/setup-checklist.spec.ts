@@ -25,7 +25,7 @@ test('a new owner sees three of six done, with the other companies, Invite your 
   await expect(card.getByText('Create your first project, to do')).toBeVisible()
 })
 
-test('Invite people opens the invite sheet over Home, and sending, then answering the companies step, completes the checklist', async ({
+test('Invite people opens the invite sheet over Home, and sending, then answering the companies step and adding a project, leaves only Add units', async ({
   page,
 }) => {
   const owner = createMemberFixture()
@@ -57,10 +57,10 @@ test('Invite people opens the invite sheet over Home, and sending, then answerin
     page.getByRole('heading', { name: 'Victoria Gardens Phase 2', level: 1 }),
   ).toBeVisible()
   await page.goto('/')
-  await expect(card).toContainText('6 of 6 done')
-  await expect(card).toContainText(
-    "You're set up. New steps appear here as you add projects and sales.",
-  )
+  // A project brings Sales' step: its units are added in Sales (units-and-prices.spec.ts
+  // finishes the checklist there).
+  await expect(card).toContainText('6 of 7 done')
+  await expect(card).toContainText('Add units')
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 })
 
