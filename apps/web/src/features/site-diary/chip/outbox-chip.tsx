@@ -34,11 +34,20 @@ export function OutboxChip({ compact = false }: { compact?: boolean }) {
         >
           <span
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full border border-status-amber-border bg-status-amber-bg font-semibold text-status-amber-fg text-xs tabular-nums transition-opacity group-hover:opacity-85 group-active:opacity-70',
+              'inline-flex h-8 items-center gap-1.5 rounded-full border font-semibold text-xs tabular-nums transition-opacity group-hover:opacity-85 group-active:opacity-70',
+              words.tone === 'rose'
+                ? 'border-status-rose-border bg-status-rose-bg text-status-rose-fg'
+                : 'border-status-amber-border bg-status-amber-bg text-status-amber-fg',
               compact ? 'px-2' : 'px-2.5',
             )}
           >
-            <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-status-amber" />
+            <span
+              aria-hidden
+              className={cn(
+                'size-[7px] shrink-0 rounded-full',
+                words.tone === 'rose' ? 'bg-status-rose' : 'bg-status-amber',
+              )}
+            />
             <span aria-hidden={compact || undefined}>{compact ? words.short : words.text}</span>
           </span>
         </button>

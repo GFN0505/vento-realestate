@@ -48,12 +48,17 @@ export function OfflineBanner() {
  */
 export function OfflineStrip() {
   const online = useOnline()
-  const own = useMatches({ select: (ms) => ms.some((m) => m.staticData?.ownOfflineBanner) })
+  const own = useMatches({
+    select: (ms) => ms.find((m) => m.staticData?.ownOfflineBanner)?.staticData.ownOfflineBanner,
+  })
   return (
     <div role="status" className="absolute inset-x-0 top-full">
       {!online && own && (
         <p className="flex h-5 items-center justify-center border-status-amber-border border-b bg-status-amber-bg px-3 font-semibold text-[11px] text-status-amber-fg">
-          <span className="truncate">No signal. Entries save on this phone and sync later.</span>
+          <span className="truncate">
+            No signal. {own === 'deliveries' ? 'Deliveries' : 'Entries'} save on this phone and sync
+            later.
+          </span>
         </p>
       )}
     </div>

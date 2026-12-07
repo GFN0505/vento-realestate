@@ -1,9 +1,15 @@
 import { ORPCError } from '@orpc/client'
-import type { CreateDiaryEntryInput, CreateDiaryEntryOutput } from '@vento/shared'
+import type {
+  CreateDiaryEntryInput,
+  CreateDiaryEntryOutput,
+  ReceiveGoodsInput,
+  ReceiveGoodsOutput,
+} from '@vento/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UploadError } from '@/lib/upload/upload-error'
 import { backoffMs } from './classify'
 import { entryPhotos, listEntries, removeEntry, resumePaused, saveEntry } from './outbox'
-import { freshPhone, HALIMA, KUNLE, newEntry, photo } from './outbox.test-helpers'
+import { freshPhone, HALIMA, KUNLE, newDelivery, newEntry, photo } from './outbox.test-helpers'
 import { createSyncEngine, type SyncDeps, UploadFailure } from './sync'
 
 beforeEach(freshPhone)
@@ -19,6 +25,9 @@ function fakeApi(overrides: Partial<SyncDeps> = {}) {
     create: vi.fn(async (input: CreateDiaryEntryInput) => {
       sent.push(input)
       return { replayed: false } as unknown as CreateDiaryEntryOutput
+    }),
+    receive: vi.fn(async () => {
+      throw new Error('no deliveries here')
     }),
     upload: vi.fn(async () => `01938000-0000-7000-8000-${String(++uploads).padStart(12, '0')}`),
     abortUpload: vi.fn(async () => {}),
@@ -214,7 +223,12 @@ describe('sync engine', () => {
       return create(input, signal)
     })
     const report = await createSyncEngine(deps).run(HALIMA)
-    expect(report).toEqual({ synced: [first.clientId], stopped: null })
+    expect(report).toEqual({
+      synced: [first.clientId],
+      kinds: ['diary'],
+      refused: [],
+      stopped: null,
+    })
     expect(sent.map((s) => s.clientId)).toEqual([first.clientId])
   })
 
@@ -225,5 +239,74 @@ describe('sync engine', () => {
     expect((await createSyncEngine(deps).run(HALIMA)).synced).toEqual([])
     expect(sent).toEqual([])
     expect(await listEntries(HALIMA)).toEqual([])
+  })
+
+  it('sends each entry by its kind: diary entries to the diary, deliveries to goods received', async () => {
+    const entry = newEntry(HALIMA)
+    const delivery = newDelivery(HALIMA)
+    await saveEntry(entry, [photo()])
+    await saveEntry(delivery, [photo()])
+    const received: ReceiveGoodsInput[] = []
+    const { deps, sent } = fakeApi()
+    deps.receive = vi.fn(async (input: ReceiveGoodsInput) => {
+      received.push(input)
+      return { replayed: false } as unknown as ReceiveGoodsOutput
+    })
+    const report = await createSyncEngine(deps).run(HALIMA)
+    expect(report.kinds).toEqual(['diary', 'goods'])
+    expect(sent.map((s) => s.clientId)).toEqual([entry.clientId])
+    expect(received).toHaveLength(1)
+    expect(received[0]).toMatchObject({
+      clientId: delivery.clientId,
+      expectedUserId: HALIMA.userId,
+      purchaseOrderId: delivery.payload.purchaseOrderId,
+      queued: true,
+      savedOnDeviceAt: delivery.savedAt,
+    })
+    expect(received[0]?.photos).toEqual([
+      { fileId: expect.any(String), thumbFileId: expect.any(String) },
+    ])
+    const purposes = vi.mocked(deps.upload).mock.calls.map((call) => call[2])
+    expect(purposes).toEqual(['site_photo', 'site_photo', 'delivery_note', 'delivery_note'])
+  })
+
+  it('keeps a delivery the PO can no longer take, with the server’s words', async () => {
+    const delivery = newDelivery(HALIMA)
+    await saveEntry(delivery, [photo()])
+    const words =
+      'Only 0 bags are left on PO-0007 for Cement 42.5R. Raise another PO for the extra.'
+    const { deps } = fakeApi()
+    deps.receive = vi.fn().mockRejectedValue(
+      new ORPCError('CONFLICT', {
+        defined: true,
+        message: words,
+        data: { reason: 'over_receipt' },
+      }),
+    )
+    await createSyncEngine(deps).run(HALIMA)
+    const [kept] = await listEntries(HALIMA)
+    expect(kept).toMatchObject({
+      status: 'refused',
+      refusal: { reason: 'over_receipt', message: words },
+    })
+  })
+
+  it('words a delivery refused at upload as a delivery, from inside the upload error', async () => {
+    await saveEntry(newDelivery(HALIMA), [photo()])
+    const { deps } = fakeApi()
+    deps.purchasingOn = () => false
+    // As lib/upload's toUploadError wraps the server's answer.
+    const gone = new ORPCError('NOT_FOUND', { status: 404, message: 'Not found' })
+    deps.upload = vi
+      .fn()
+      .mockRejectedValue(
+        new UploadFailure(new UploadError('x', 'refused', true, { cause: gone }), null),
+      )
+    await createSyncEngine(deps).run(HALIMA)
+    const [kept] = await listEntries(HALIMA)
+    expect(kept).toMatchObject({
+      status: 'refused',
+      refusal: { message: "Purchasing isn't available in Vento Homes Ltd right now." },
+    })
   })
 })

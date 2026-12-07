@@ -90,7 +90,7 @@ export async function openFormOnline(page: Page) {
 }
 
 /** The phone holds the last session's snapshot, and the key naming whose it is. */
-function hasOfflineStart(): Promise<boolean> {
+export function hasOfflineStart(): Promise<boolean> {
   return new Promise((resolve) => {
     const open = indexedDB.open('vento-site')
     // Not created yet: never create it here (an empty version 1 would stop the app's upgrade).
@@ -131,6 +131,14 @@ export const queueChip = (page: Page, count: number) =>
   page.getByRole('button', {
     name: count === 1 ? '1 entry waiting to sync' : `${count} entries waiting to sync`,
   })
+
+/** The chip once the entry may already be refused: "1 not sent", named "1 entry not sent. Review". */
+export const queueChipAnyState = (page: Page, count: number) => {
+  const which = count === 1 ? '1 entry' : `${count} entries`
+  return page.getByRole('button', {
+    name: new RegExp(`^${which} (waiting to sync|not sent\\. Review)$`),
+  })
+}
 
 /** Polls the server until it holds `total` entries (the outbox sends in the background). */
 export async function expectServerTotal(page: Page, total: number) {

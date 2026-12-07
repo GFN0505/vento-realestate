@@ -19,11 +19,15 @@ function expiryTitle(item: Extract<ProcurementQueueItem, { kind: 'registration_e
 
 /**
  * Slice 4's PM queue rows (plan §8): "MR-0012 waiting for a PO · needed by 5 Dec" → **Raise PO**;
- * "Delivery due today · PO-0007" → **Open PO** (Receive goods arrives with goods received);
+ * "Delivery due today · PO-0007" → **Receive goods** (or **Open PO** for those who can't receive);
  * "PO-0007 rejected by Aisha Bello" → **Open PO**; "Ikeja Piling's COREN expires in 17 days" →
  * **Open vendor**.
  */
-export function procurementQueueRow(item: ProcurementQueueItem, today: string): ProjectQueueRow {
+export function procurementQueueRow(
+  item: ProcurementQueueItem,
+  today: string,
+  canReceive = false,
+): ProjectQueueRow {
   switch (item.kind) {
     case 'request_waiting':
       return {
@@ -49,8 +53,8 @@ export function procurementQueueRow(item: ProcurementQueueItem, today: string): 
           tone: item.tone,
           badge: item.due < today ? 'Late' : 'Delivery',
         },
-        action: 'Open PO',
-        link: { kind: 'po', poId: item.poId },
+        action: canReceive ? 'Receive goods' : 'Open PO',
+        link: { kind: canReceive ? 'receive' : 'po', poId: item.poId },
         sortOn: item.due,
       }
     case 'po_rejected':

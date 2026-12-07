@@ -148,3 +148,42 @@ the same queue, so the shape must hold beyond the diary.
 - **Refusals on sync** the outbox must keep with **Edit and send again** (PR 7): `over_receipt`
   (someone received the rest first; `data.poLineId` and `data.left` name the line), `po_not_open`
   (closed or cancelled while queued), `date_out_of_window`, `before_approval`.
+
+## As built (slice 4 PR 7: goods received, on the phone)
+- **One outbox, two kinds.** Entries carry `kind: 'diary' | 'goods'`. The site database is at
+  version 2: its upgrade marks every entry queued before it as `diary` (they keep syncing as
+  before) and adds a `goodsSetup` store beside the diary's `setup`, cleared with it at sign-out,
+  on a 401 or 403 and for anyone else's fresh `me`. Per-person keying, retention (30 days; 7
+  after a refusal), Undo and the one-runner lock are unchanged.
+- **Sync dispatches by kind** (`outbox/dispatch.ts`): `diary.create` or `goods.receive`, each
+  with the phone's `clientId`, `expectedUserId`, `savedOnDeviceAt` and `queued`; delivery
+  photos upload with purpose `delivery_note`. Transient failures, `file_unavailable` (upload
+  again) and expired sessions are read alike for both kinds. A refused delivery keeps the
+  server's words (`over_receipt`, `po_not_open`, the date rules) with **Edit and send again**
+  (the receive form at `/goods/new?po=&from=<clientId>`, with its values and photos; saving it
+  replaces the refused one) and **Remove from this phone**. A delivery's NOT_FOUND reads
+  "Purchasing isn't available in <organization> right now." when the last `me` lacks
+  `projects.procurement` (the feature gate answers NOT_FOUND), else "You no longer have access
+  to PO-0007."
+- **Who gets the phone parts:** the runner and chip run for members who use the diary *or*
+  receive goods (`projects.procurement` and Projects create); the service worker and the offline
+  snapshot for those who add diary entries or receive goods. `/goods/new` is the second address
+  that opens with no signal, precached with its closure (`sw-precache.mjs` fails without it).
+- **Edit and send again** opens refused deliveries only, keeps the day, save time and `queued`
+  of the one it replaces (today only after the 30-day refusal), and writes the new entry and
+  deletes the old in one transaction while the old is still refused; otherwise nothing changes.
+  `sendNow` answers `synced`, `refused` or `pending`, so a refusal on an online save reopens the
+  delivery at once.
+- **Nothing goes silent:** whoever last queued something on the device keeps the runner and
+  chip (a `vento-site:queued` marker, cleared once their outbox is empty) after their access
+  changes, so what waits is refused with its reason and stays removable. A fresh `me` that no
+  longer saves on site deletes that person's offline start; a 401, 403 or 404 from a setup read
+  deletes their cached setups; the device marker is set whenever a setup is kept. After deliveries
+  sync in the background the projects queries and the open page's loaders refresh.
+- **What's left on the phone** subtracts deliveries waiting in the outbox for the same lines, so
+  the same goods can't be queued twice from one phone; the server's PO lock settles races
+  between phones.
+- **Weight:** the receive form's chunk is 7.9 KB gzipped (25.4 KB with everything it loads
+  beyond Home's first load) and carries neither zod nor decimal.js: `bundle-check.mjs` fails if
+  either reaches it. Goods received's shared rules moved to `goods-catalog.ts` (no Decimal),
+  re-exported by `procurement-catalog.ts`, so the form no longer pulls the PO money code.

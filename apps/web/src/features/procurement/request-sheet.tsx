@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText } from '@/features/projects/costs/boq-words'
 import { formatDate, todayInLagos } from '@/lib/format'
 import { client, orpc } from '@/lib/orpc'
 import { invalidateProcurement, requestQuery } from './procurement-queries'
@@ -135,9 +135,7 @@ function LoadedRequest({ request: r, onClose }: { request: RequestRow; onClose: 
                 >
                   <span className="flex items-start justify-between gap-3 text-sm">
                     <span className="min-w-0 font-medium">{l.description}</span>
-                    <span className="shrink-0 tabular-nums">
-                      {quantityText(l.quantity)} {l.unit}
-                    </span>
+                    <span className="shrink-0 tabular-nums">{amountText(l.quantity, l.unit)}</span>
                   </span>
                   {l.quantityLeft !== null && moreThan(l.quantity, l.quantityLeft) ? (
                     <span className="font-semibold text-status-amber-fg text-xs tabular-nums">

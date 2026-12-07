@@ -16,7 +16,7 @@ describe('BoQ words', () => {
     expect(quantityText('2.500')).toBe('2.5')
     expect(quantityText('0.125')).toBe('0.125')
     expect(workingLine({ quantity: '18400.000', unit: 'bag', rate: '8600.00' })).toBe(
-      '18,400 bag × ₦8,600',
+      '18,400 bags × ₦8,600',
     )
   })
 

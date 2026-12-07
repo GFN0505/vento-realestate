@@ -25,6 +25,7 @@ export type QueueLink =
   | { kind: 'new_entry'; projectId: string }
   | { kind: 'issue'; projectId: string; issueId: string }
   | { kind: 'po'; poId: string }
+  | { kind: 'receive'; poId: string }
   | { kind: 'raise_po'; projectId: string; requestId: string }
   | { kind: 'vendor'; vendorId: string }
 
@@ -152,13 +153,18 @@ export function pmQueue(
   pm: Pick<Pm, 'queue' | 'siteQueue'> & { procurement?: Pm['procurement'] },
   today: string,
   canViewLand: boolean,
+  /** Delivery rows offer Receive goods to those who may receive (projects.create). */
+  canReceive = false,
 ): { rows: ProjectQueueRow[]; total: number } {
   const site = pm.siteQueue
   const buying = pm.procurement?.queue
   const rows = [
     ...pm.queue.items.map((item) => ({ item, row: projectQueueRow(item, today, canViewLand) })),
     ...(site?.items ?? []).map((item) => ({ item, row: siteQueueRow(item, today) })),
-    ...(buying?.items ?? []).map((item) => ({ item, row: procurementQueueRow(item, today) })),
+    ...(buying?.items ?? []).map((item) => ({
+      item,
+      row: procurementQueueRow(item, today, canReceive),
+    })),
   ]
     .sort((a, b) => byDueThenImpact(a.item, b.item))
     .map((r) => r.row)

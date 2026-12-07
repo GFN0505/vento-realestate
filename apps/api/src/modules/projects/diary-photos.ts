@@ -63,15 +63,29 @@ export async function attachPhotos(
 
 export type SignedBatch = { urls: Map<string, string>; expiresAt: string | null }
 
+/** The photo purposes this signer serves, and the name a browser gives the opened file. */
+export type PhotoPurpose = Extract<FilePurpose, 'site_photo' | 'delivery_note'>
+const PHOTO_FILENAME: Record<PhotoPurpose, string> = {
+  site_photo: 'Site photo.jpg',
+  delivery_note: 'Delivery note.jpg',
+}
+
 /**
- * Links to these attached site-photo files, in one query: thumbnails for a feed or a detail.
- * Files of another purpose or organization are left out. Audited once when any link is signed.
+ * Inline links to these attached files of `purpose`, in one query: thumbnails for a feed or a
+ * detail, or a receipt's delivery-note photos. Files of another purpose or organization are left
+ * out. Audited once when any link is signed; `count` is the number of links unless the caller
+ * counts something else (a delivery-note photo is two files).
  */
 export async function signPhotoFiles(
   db: DbOrTx,
   ctx: ServiceContext,
   fileIds: readonly string[],
-  audit: { target: { type: string; id?: string | null; label?: string | null }; meta: object },
+  audit: {
+    target: { type: string; id?: string | null; label?: string | null }
+    meta: object
+    count?: (urls: ReadonlyMap<string, string>) => number
+  },
+  purpose: PhotoPurpose = 'site_photo',
 ): Promise<SignedBatch> {
   if (fileIds.length === 0) return { urls: new Map(), expiresAt: null }
   const rows = await db
@@ -81,7 +95,7 @@ export async function signPhotoFiles(
       and(
         eq(files.organizationId, ctx.organizationId),
         inArray(files.id, [...fileIds]),
-        eq(files.purpose, 'site_photo'),
+        eq(files.purpose, purpose),
         eq(files.status, 'ready'),
         isNotNull(files.attachedAt),
       ),
@@ -95,7 +109,7 @@ export async function signPhotoFiles(
       await ctx.storage.signDownload(row.objectKey, {
         expiresInSeconds: DOWNLOAD_URL_SECONDS,
         contentType: row.contentType ?? 'image/jpeg',
-        contentDisposition: contentDisposition('inline', 'Site photo.jpg'),
+        contentDisposition: contentDisposition('inline', PHOTO_FILENAME[purpose]),
       }),
     )
   }
@@ -104,7 +118,12 @@ export async function signPhotoFiles(
     action: 'projects.file.link_issued',
     actor: actorOf(ctx),
     target: audit.target,
-    metadata: { ...audit.meta, purpose: 'site_photo', disposition: 'inline', count: urls.size },
+    metadata: {
+      ...audit.meta,
+      purpose,
+      disposition: 'inline',
+      count: audit.count ? audit.count(urls) : urls.size,
+    },
   })
   return { urls, expiresAt }
 }

@@ -1,4 +1,10 @@
-import type { CreateDiaryEntryInput, DiarySetup, Me } from '@vento/shared'
+import type {
+  CreateDiaryEntryInput,
+  DiarySetup,
+  GoodsSetup,
+  Me,
+  ReceiveGoodsInput,
+} from '@vento/shared'
 import type { PreparedPhoto } from '../photos/prepare'
 
 /** Whose outbox: every read and write is keyed by both (decision 0031). */
@@ -9,6 +15,15 @@ export type EntryPayload = Omit<
   CreateDiaryEntryInput,
   'clientId' | 'expectedUserId' | 'queued' | 'savedOnDeviceAt' | 'photos'
 >
+
+/** What the receive form hands over: the receive request without what the outbox adds. */
+export type GoodsPayload = Omit<
+  ReceiveGoodsInput,
+  'clientId' | 'expectedUserId' | 'queued' | 'savedOnDeviceAt' | 'photos'
+>
+
+/** What the outbox holds: a diary entry, or a delivery (goods received, slice 4). */
+export type EntryKind = 'diary' | 'goods'
 
 /**
  * `waiting`: to send (now or after `nextAttemptAt`); `sending`: a runner has it; `paused`: the
@@ -26,13 +41,10 @@ export type Refusal = {
   at: string
 }
 
-export type OutboxEntry = Owner & {
+type EntryBase = Owner & {
   clientId: string
   /** The phone's clock at save (ISO): the entry's `savedOnDeviceAt` and the queue's order. */
   savedAt: string
-  payload: EntryPayload
-  /** For the queue row: "Diary · Block C · 2 photos · 3.1 MB · saved 08:14". */
-  label: { projectName: string; areaName: string | null }
   photoCount: number
   bytes: number
   status: EntryStatus
@@ -43,6 +55,28 @@ export type OutboxEntry = Owner & {
   /** It waited because the phone was offline or a send failed: the server's `queued`. */
   waited: boolean
 }
+
+/** For the queue row: "Diary · Block C · 2 photos · 3.1 MB · saved 08:14". */
+export type DiaryLabel = { projectName: string; areaName: string | null }
+
+/**
+ * For the queue row ("Delivery · PO-0007 · 1 photo · 0.4 MB"), the refusal's words and Edit
+ * and send again: the PO, what arrived in one line, and the organization's name.
+ */
+export type GoodsLabel = {
+  projectName: string
+  poId: string
+  poReference: string
+  vendorName: string
+  /** "1,200 bags Cement 42.5R" (+ "and 1 more"). */
+  summary: string
+  organizationName: string
+}
+
+export type DiaryEntry = EntryBase & { kind: 'diary'; payload: EntryPayload; label: DiaryLabel }
+export type GoodsEntry = EntryBase & { kind: 'goods'; payload: GoodsPayload; label: GoodsLabel }
+
+export type OutboxEntry = DiaryEntry | GoodsEntry
 
 export type PhotoStatus = 'pending' | 'uploaded' | 'rejected'
 
@@ -57,6 +91,9 @@ export type OutboxPhoto = Omit<PreparedPhoto, 'width' | 'height'> & {
 }
 
 export type SetupRecord = Owner & { savedAt: string; setup: DiarySetup }
+
+/** The receive form's offline cache (open POs and what's left), per person (slice 4). */
+export type GoodsSetupRecord = Owner & { savedAt: string; setup: GoodsSetup }
 
 /**
  * The last signed-in person, for the offline start (decision 0031): `me`, scrubbed, with the

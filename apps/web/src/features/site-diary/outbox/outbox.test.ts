@@ -19,7 +19,7 @@ describe('outbox', () => {
     await saveEntry(newEntry(KUNLE), [])
     expect((await listEntries(HALIMA)).map((e) => e.userId)).toEqual([HALIMA.userId])
     expect((await listEntries(KUNLE)).map((e) => e.userId)).toEqual([KUNLE.userId])
-    expect(await countForUser(HALIMA.userId)).toBe(1)
+    expect(await countForUser(HALIMA.userId)).toEqual({ diary: 1, goods: 0 })
   })
 
   it('keeps entries in the order they were saved', async () => {
@@ -55,7 +55,7 @@ describe('outbox', () => {
     await saveEntry(entry, [])
     await updateEntry(entry.clientId, { status: 'sending' })
     expect(await removeEntry(entry.clientId, { unlessSending: true })).toBe(false)
-    expect(await countForUser(HALIMA.userId)).toBe(1)
+    expect(await countForUser(HALIMA.userId)).toEqual({ diary: 1, goods: 0 })
   })
 
   it('sends without a refused photo: it goes, and the issue no longer points at it', async () => {
@@ -73,6 +73,6 @@ describe('outbox', () => {
     await dropPhoto(entry.clientId, 1)
     const [kept] = await listEntries(HALIMA)
     expect(kept).toMatchObject({ status: 'waiting', refusal: null, photoCount: 1 })
-    expect(kept?.payload.issue?.photoPosition).toBeNull()
+    expect(kept?.kind === 'diary' && kept.payload.issue?.photoPosition).toBeNull()
   })
 })

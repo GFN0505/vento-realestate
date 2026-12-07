@@ -9,11 +9,14 @@ import {
   visible,
 } from '../support/procurement'
 
-// J-PRJ-03 up to the PDF (slice 4 PR 5): Halima requests cement, Kunle raises the PO from the
-// request, Aisha and then Olumide approve it, and Download PDF hands over the stored file.
-// Receiving goods is PR 7. Dates count from the fixture's `today`, never the clock.
+// J-PRJ-03 (slice 4 PRs 5 and 7): Halima requests cement, Kunle raises the PO from the request,
+// Aisha and then Olumide approve it, Download PDF hands over the stored file, then Halima receives
+// 1,200 bags and Kunle the other 800: the PO is Received, Budget vs actual shows the spend and the
+// BoQ's Used counts it. Dates count from the fixture's `today`, never the clock.
 
 test.setTimeout(180_000)
+
+const PHOTO = new URL('../fixtures/photos/site-gps.jpg', import.meta.url).pathname
 
 async function requestCement(page: Page) {
   await visible(page, 'Request materials').click()
@@ -87,7 +90,46 @@ test('a request becomes a PO with VAT, waits for Finance then the Owner, and dow
   const path = await file.path()
   const { readFileSync } = await import('node:fs')
   expect(readFileSync(path).subarray(0, 5).toString()).toBe('%PDF-')
+
+  // Halima receives 1,200 of the 2,000 bags on her phone; the PO is partly received.
+  await halima.goto(`/goods/new?po=${po.id}`)
+  await expect(halima.getByText('Ordered 2,000 bags · 2,000 left')).toBeVisible()
+  await receive(halima, '1200')
+  await expect(halima.getByText('Delivery saved').first()).toBeVisible()
+  await expect(halima.getByText('Partly received').first()).toBeVisible()
+  await expect(halima.getByRole('button', { name: /^GRN-0003/ })).toContainText(
+    '1,200 bags accepted',
+  )
+
+  // Kunle's form starts from the 800 left; saving it finishes the PO.
+  await kunle.goto(`/goods/new?po=${po.id}`)
+  await expect(kunle.getByText('Ordered 2,000 bags · 800 left')).toBeVisible()
+  await expect(kunle.getByLabel('Accepted', { exact: true })).toHaveValue('800')
+  await receive(kunle, '800')
+  await expect(kunle.getByText('Delivery saved').first()).toBeVisible()
+  await expect(kunle.getByText('Received', { exact: true }).first()).toBeVisible()
+  await expect(kunle.getByRole('button', { name: /^GRN-0004/ })).toContainText('800 bags accepted')
+  await expect(kunle.getByRole('link', { name: 'Receive goods' })).toHaveCount(0)
+
+  // Received value moves from committed to actual: the fixture's 150 and 200 bags (₦3,430,000)
+  // plus these 2,000 at BUA's ₦9,800 (₦19,600,000); the two open POs still hold ₦5,390,000.
+  await kunle.goto(`/projects/${fixture.projects[VICTORIA]}?tab=budget`)
+  await expect(
+    kunle.getByText('₦5,390,000 committed · ₦23,030,000 actual · ₦436,580,000 left'),
+  ).toBeVisible()
+  await kunle.goto(
+    `/projects/${fixture.projects[VICTORIA]}?tab=boq&q=Cement for foundations, Block B (2)`,
+  )
+  await expect(kunle.getByText('Used 2,000 of 411 bags · 487%').first()).toBeAttached()
 })
+
+/** Saves the delivery form on its quantity with the delivery note photo. */
+async function receive(page: Page, quantity: string) {
+  await page.getByLabel('Accepted', { exact: true }).fill(quantity)
+  await page.getByLabel('Pick photos').setInputFiles(PHOTO)
+  await expect(page.getByRole('img', { name: 'Delivery note 1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Save delivery', exact: true }).click()
+}
 
 test('Halima sees her request on her project, and a typed item is estimated as not in the BoQ', async ({
   fixture,

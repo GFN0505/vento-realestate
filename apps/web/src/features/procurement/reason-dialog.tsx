@@ -18,6 +18,8 @@ type Props = {
   confirmLabel: string
   /** The reason field's example: "10 torn bags not replaced". */
   example: string
+  /** The words when no reason was given; "Say why, e.g. {example}" by default. */
+  emptyMessage?: string
   /** Red for what can't be undone (cancelling); closing keeps the default. */
   destructive?: boolean
   /** Sends it; a refusal stays in the dialog with the reason kept. */
@@ -37,6 +39,7 @@ export function ReasonDialog({
   confirmLabel,
   example,
   destructive = true,
+  emptyMessage,
   onConfirm,
 }: Props) {
   const id = useId()
@@ -56,7 +59,7 @@ export function ReasonDialog({
   async function confirm() {
     const text = reason.trim()
     if (text.length < PROCUREMENT_REASON_MIN) {
-      setProblem(`Say why, e.g. ${example}`)
+      setProblem(text.length === 0 && emptyMessage ? emptyMessage : `Say why, e.g. ${example}`)
       field.current?.focus()
       return
     }

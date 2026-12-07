@@ -178,7 +178,7 @@ describe("the site diary's parts of the PM's Home", () => {
     })
   })
 
-  it('sends a delivery due today to its PO until goods received ships', () => {
+  it('offers Receive goods on a delivery due today, and its PO to those who cannot receive', () => {
     const item: ProcurementQueueItem = {
       kind: 'delivery_due',
       ...base,
@@ -189,10 +189,14 @@ describe("the site diary's parts of the PM's Home", () => {
       vendorName: 'BUA Distributors Ltd',
       summary: '2,000 bag · Cement 42.5R',
     }
-    expect(procurementQueueRow(item, TODAY)).toMatchObject({
+    expect(procurementQueueRow(item, TODAY, true)).toMatchObject({
       title: 'Delivery due today · PO-0007, 2,000 bag · Cement 42.5R',
       meta: 'BUA Distributors Ltd · Victoria Gardens Phase 2',
       due: { text: 'Today', badge: 'Delivery' },
+      action: 'Receive goods',
+      link: { kind: 'receive', poId: base.projectId },
+    })
+    expect(procurementQueueRow(item, TODAY, false)).toMatchObject({
       action: 'Open PO',
       link: { kind: 'po', poId: base.projectId },
     })

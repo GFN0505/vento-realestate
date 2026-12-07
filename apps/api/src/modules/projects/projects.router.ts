@@ -34,6 +34,7 @@ import {
 import { createDiaryEntry } from './diary-create.service'
 import { evidenceLink } from './evidence.service'
 import { receiveGoods, reverseGoods } from './goods.service'
+import { goodsPhotoLinks } from './goods-photos'
 import { getGoods, goodsSetup, listGoods } from './goods-read'
 import { getIssue, listIssues, reopenIssue, resolveIssue } from './issues.service'
 import {
@@ -476,6 +477,12 @@ export const projectsRouter = {
     get: member.projects.goods.get
       .use(seePurchases)
       .handler(({ context, input }) => getGoods(serviceContext(context), input.id)),
+    photoLinks: member.projects.goods.photoLinks.use(seePurchases).handler(({ context, input }) => {
+      const ctx = serviceContext(context)
+      // One batch of links per call, counted against the shared per-person link budget.
+      assertLinkAllowed(context.rateLimiter, ctx)
+      return goodsPhotoLinks(ctx, input.receiptId)
+    }),
     reverse: member.projects.goods.reverse
       .use(reverseGoodsPermission)
       .handler(({ context, input }) => reverseGoods(serviceContext(context), input)),

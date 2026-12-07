@@ -100,6 +100,12 @@ export const projectsWhat = {
       const verb = text(e, 'disposition') === 'attachment' ? 'Downloaded' : 'Viewed'
       return onProject(`${verb} ${photos}`, e)
     }
+    if (text(e, 'purpose') === 'delivery_note') {
+      const n = e.metadata?.count
+      const photos =
+        typeof n === 'number' && n !== 1 ? `${n} delivery-note photos` : 'a delivery-note photo'
+      return onProject(`Viewed ${photos}`, e)
+    }
     const verb = text(e, 'disposition') === 'inline' ? 'Previewed' : 'Downloaded'
     return onProject(`${verb} milestone evidence`, e)
   },

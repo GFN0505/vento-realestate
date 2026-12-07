@@ -29,7 +29,7 @@ The project's **Purchases** tab lists its POs with chips for **Waiting**, **Open
 - Purchase orders need a connection: drafting, sending, closing and cancelling are off offline, and what you've typed stays.
 - Drafting POs is for people who can add to Projects; sending, closing and cancelling for people who can edit Projects. Someone limited to one project sees only that project's POs.
 - An approved PO doesn't change. To order more, raise another PO.
-- Receiving goods against a PO is coming next.
+- When a delivery arrives, click **Receive goods** on the PO (see *Receive goods on site*). Its **Deliveries** list what has arrived.
 - Purchase orders are part of purchasing, available in early access.
 
 Related: *Request materials from site*, *Approve or reject a request*, *Track budget vs actual*, *Keep your vendors and contractors*

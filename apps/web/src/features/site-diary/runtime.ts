@@ -1,22 +1,35 @@
-import type { Me } from '@vento/shared'
+import type { FilePurpose, Me } from '@vento/shared'
 import { connection } from '@/lib/connection'
 import { notify } from '@/lib/notify'
 import { client } from '@/lib/orpc'
 import { MultipartUpload } from '@/lib/upload/multipart-upload'
 import { DIARY_TOAST } from './diary-toast'
-import { listEntries, resumePaused } from './outbox/outbox'
+import { kindsWords } from './outbox/kind-words'
+import { countKinds, listEntries, resumePaused } from './outbox/outbox'
 import { createRunner, type Runner } from './outbox/runner'
 import { createSyncEngine, UploadFailure } from './outbox/sync'
 import type { Owner } from './outbox/types'
 
 // The outbox's engine and runner wired to the real API (decision 0031). Started once per
-// signed-in person by boot.ts; the entry form asks it to send a fresh save at once.
+// signed-in person by boot.ts; the diary and receive forms ask it to send a fresh save at once.
 
 let current: { owner: Owner; runner: Runner; isRunning: () => boolean } | null = null
+/** What the last `me` said about purchasing: words a refused delivery (null: not known). */
+let purchasing: boolean | null = null
+/** After deliveries sync in the background: refresh what's left, the PO and Home (boot.ts). */
+let goodsSynced: () => void = () => {}
 
-async function upload(file: File, onPaused: (paused: boolean) => void): Promise<string> {
+export function onGoodsSynced(listener: () => void) {
+  goodsSynced = listener
+}
+
+async function upload(
+  file: File,
+  onPaused: (paused: boolean) => void,
+  purpose: FilePurpose,
+): Promise<string> {
   const job = new MultipartUpload(file, {
-    purpose: 'site_photo',
+    purpose,
     api: client.files,
     // One part per photo: concurrency only matters for big files.
     concurrency: 1,
@@ -36,8 +49,6 @@ async function nextAttemptAt(owner: Owner): Promise<number | null> {
   return times.length > 0 ? Math.min(...times) : null
 }
 
-const synced = (n: number) => (n === 1 ? '1 entry synced' : `${n} entries synced`)
-
 export function ownerOf(me: Me): Owner | null {
   return me.organization ? { userId: me.user.id, organizationId: me.organization.id } : null
 }
@@ -47,7 +58,8 @@ export function ownerOf(me: Me): Owner | null {
  * on every successful `me`, so entries an expired session paused go as soon as the same person
  * is signed in again.
  */
-export function startRuntime(owner: Owner): Runner {
+export function startRuntime(owner: Owner, purchasingOn?: boolean): Runner {
+  if (purchasingOn !== undefined) purchasing = purchasingOn
   const running = runnerFor(owner)
   if (running) {
     void resumePaused(owner)
@@ -60,7 +72,9 @@ export function startRuntime(owner: Owner): Runner {
   current?.runner.stop()
   const engine = createSyncEngine({
     create: (input, signal) => client.projects.diary.create(input, { signal }),
+    receive: (input, signal) => client.projects.goods.receive(input, { signal }),
     upload,
+    purchasingOn: () => purchasing,
     abortUpload: (fileId) => client.files.abortUpload({ fileId }),
     isOnline: connection.isOnline,
     now: Date.now,
@@ -72,7 +86,11 @@ export function startRuntime(owner: Owner): Runner {
     onReconnect: connection.onReconnect,
     nextAttemptAt,
     now: Date.now,
-    announce: (n) => notify((toast) => toast.success(synced(n), DIARY_TOAST)),
+    announce: (kinds) =>
+      notify((toast) => toast.success(`${kindsWords(countKinds(kinds))} synced`, DIARY_TOAST)),
+    synced: (kinds) => {
+      if (kinds.includes('goods')) goodsSynced()
+    },
   })
   void resumed.then(() => runner.kick(true))
   current = { owner, runner, isRunning: engine.isRunning }
@@ -82,6 +100,7 @@ export function startRuntime(owner: Owner): Runner {
 export function stopRuntime() {
   current?.runner.stop()
   current = null
+  purchasing = null
 }
 
 /** The running runner for this person, if any (the form's save). */

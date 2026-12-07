@@ -8,7 +8,7 @@ import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { PoPage } from './po-page'
 import type { PoSearch } from './po-search'
-import { pid, poFixture } from './procurement.fixture'
+import { grnFixture, pid, poFixture } from './procurement.fixture'
 
 const t = vi.hoisted(() => ({
   search: {} as Record<string, unknown>,
@@ -18,6 +18,7 @@ const t = vi.hoisted(() => ({
   send: vi.fn(),
   close: vi.fn(),
   cancel: vi.fn(),
+  reverse: vi.fn(),
 }))
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
@@ -36,7 +37,12 @@ vi.mock('./procurement-queries', async (importOriginal) => ({
 }))
 vi.mock('@/lib/orpc', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/orpc')>()),
-  client: { projects: { po: { send: t.send, close: t.close, cancel: t.cancel } } },
+  client: {
+    projects: {
+      po: { send: t.send, close: t.close, cancel: t.cancel },
+      goods: { reverse: t.reverse },
+    },
+  },
 }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -162,12 +168,58 @@ describe('the purchase order page', () => {
     expect(await screen.findByRole('button', { name: 'Send again' })).toBeEnabled()
   })
 
-  it('gives an issued PO Download PDF and ⋯ Close PO, but no Receive goods until it ships', async () => {
+  it('gives a PO expecting goods Receive goods, Download PDF and ⋯ Close PO', async () => {
     renderPo(issued())
-    expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Receive goods' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Receive goods/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+
+  it('leaves Receive goods out for someone who may not receive, or once all has arrived', async () => {
+    const po = issued()
+    renderPo({ ...po, can: { ...po.can, receive: false } })
+    expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Receive goods' })).not.toBeInTheDocument()
+  })
+
+  it('lists deliveries, and opens one with its lines, how it arrived and Reverse', async () => {
+    const po = { ...issued(), receipts: [grnFixture()], receiptsTotal: 1 }
+    renderPo(po)
+    const row = await screen.findByRole('button', { name: /^GRN-0003/ })
+    expect(row).toHaveTextContent('1,180 bags accepted · 20 rejected')
+    expect(row).toHaveTextContent('Halima Yusuf · Saved offline · synced 18:02')
+    await userEvent.click(row)
+    expect(t.navigate).toHaveBeenCalledWith({ search: { grn: pid(30) } })
+  })
+
+  it('reverses a delivery after asking why, from its sheet', async () => {
+    const receipt = grnFixture()
+    t.reverse.mockResolvedValue({ receipt: { ...receipt, reversed: {} }, po: {} })
+    renderPo({ ...issued(), receipts: [receipt], receiptsTotal: 1 }, { grn: receipt.id })
+
+    const sheet = await screen.findByRole('dialog', { name: 'GRN-0003' })
+    expect(within(sheet).getByText('Rejected 20 bags · Damaged · Torn bags')).toBeVisible()
+    expect(within(sheet).getByText('Saved offline · synced 18:02')).toBeVisible()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'More actions for GRN-0003' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reverse' }))
+    const ask = await screen.findByRole('alertdialog', { name: 'Reverse GRN-0003?' })
+    await userEvent.type(within(ask).getByLabelText('Reason'), 'Entered on the wrong PO')
+    await userEvent.click(within(ask).getByRole('button', { name: 'Reverse delivery' }))
+    await waitFor(() =>
+      expect(t.reverse).toHaveBeenCalledWith({ id: receipt.id, reason: 'Entered on the wrong PO' }),
+    )
+  })
+
+  it('shows a reversed delivery struck through, with who reversed it and why', async () => {
+    const receipt = grnFixture({
+      reversed: { reason: 'Wrong PO', by: { name: 'Kunle Ojo' }, at: '2026-12-04T09:00:00.000Z' },
+      can: { reverse: true },
+    })
+    renderPo({ ...issued(), receipts: [receipt], receiptsTotal: 1 }, { grn: receipt.id })
+    const sheet = await screen.findByRole('dialog', { name: 'GRN-0003' })
+    expect(within(sheet).getByText('Reversed by Kunle Ojo on 4 Dec · “Wrong PO”')).toBeVisible()
+    expect(within(sheet).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
   })
 
   it('asks why before closing an issued PO', async () => {
@@ -176,7 +228,7 @@ describe('the purchase order page', () => {
     renderPo(po, { dialog: 'close' })
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Close PO-0007?' })
-    expect(within(dialog).getByText(/The 400 bag not delivered stop counting/)).toBeVisible()
+    expect(within(dialog).getByText(/The 400 bags not delivered stop counting/)).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close PO' }))
     expect(await within(dialog).findByText('Say why, e.g. 10 torn bags not replaced')).toBeVisible()
     expect(t.close).not.toHaveBeenCalled()

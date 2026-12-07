@@ -13,6 +13,7 @@ import { apiErrorMessage } from '@/lib/api-errors'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { cn } from '@/lib/utils'
 import { canShareFiles, downloadPoPdf, sharePoPdf } from './pdf-share'
+import { PoDeliveries } from './po-deliveries'
 import { PoDialogs } from './po-dialogs'
 import { PoHeader, type PoHeaderActions } from './po-header'
 import { PoHistory } from './po-history'
@@ -24,6 +25,7 @@ import { PoSteps } from './po-steps'
 import { PoTerms, PoTiles } from './po-tiles'
 import { poQuery } from './procurement-queries'
 import { PROCUREMENT_COPY, poLinesSummary } from './procurement-words'
+import { ReceiptSheet } from './receipt-sheet'
 import { approvalLine, usePoSend } from './use-po-send'
 
 const back =
@@ -42,7 +44,8 @@ export function PoPage({ poId }: { poId: string }) {
   const gone = query.error instanceof ORPCError && query.error.code === 'NOT_FOUND'
   // Room under the page for the phone's sticky primary, only when there is one.
   const sticky =
-    po !== undefined && (po.can.download || (po.status === 'draft' && !po.waiting && po.can.send))
+    po !== undefined &&
+    (po.can.download || po.can.receive || (po.status === 'draft' && !po.waiting && po.can.send))
   return (
     <div className={cn('flex flex-col gap-5', sticky && 'pb-24 md:pb-0')}>
       {po ? (
@@ -136,6 +139,7 @@ function LoadedPo({ po }: { po: PoDetail }) {
         : null,
     close: po.can.close ? () => open({ dialog: 'close' }) : null,
     cancel: po.can.cancel ? () => open({ dialog: 'cancel' }) : null,
+    receive: po.can.receive && (po.status === 'approved' || po.status === 'partially_received'),
   }
 
   return (
@@ -158,11 +162,13 @@ function LoadedPo({ po }: { po: PoDetail }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <PoLinesTable po={po} />
+          <PoDeliveries po={po} onOpen={(grn) => open({ grn })} />
           <PoTerms po={po} />
         </div>
         <PoHistory po={po} />
       </div>
       <PoDialogs po={po} dialog={search.dialog} onClose={closeDialog} />
+      <ReceiptSheet po={po} grnId={search.grn} onClose={closeDialog} />
       <SendForApprovalSheet
         open={sender.asking}
         onOpenChange={(next) => !next && sender.stopAsking()}

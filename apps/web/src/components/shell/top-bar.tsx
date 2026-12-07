@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VentoMark } from '@/components/vento-mark'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
-import { usesSiteDiary } from '@/lib/site-diary-device'
+import { usesOutbox } from '@/lib/site-diary-device'
 import { ApprovalsTopBarLink } from './approvals-count'
 import { EntitySwitcher } from './entity-switcher'
 import { NavSheet } from './nav-sheet'
@@ -32,7 +32,7 @@ export function TopBar() {
   const organizationWide = useMatches({ select: (ms) => ms.some((m) => m.staticData?.orgWide) })
   const me = useMe()
   const organization = me.organization?.name ?? ''
-  const outbox = usesSiteDiary(me)
+  const outbox = usesOutbox(me)
   const access = useEffectiveAccess()
   const projects =
     useMatches({ select: (ms) => ms.some((m) => m.staticData?.projectFilter) }) &&

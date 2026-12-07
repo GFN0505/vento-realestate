@@ -61,7 +61,7 @@ describe('PM Home: purchasing', () => {
           projectName: 'Victoria Gardens Phase 2',
           requestId: mr.id,
           reference: mr.reference,
-          summary: '2,000 bag · Cement 42.5R',
+          summary: '2,000 bags · Cement 42.5R',
           lineCount: 1,
         },
       ])
@@ -99,8 +99,8 @@ describe('PM Home: purchasing', () => {
         ['delivery_due', TODAY, 'amber'],
       ])
       expect(part?.deliveriesToday.map((d) => [d.reference, d.vendorName, d.summary])).toEqual([
-        [late.reference, 'BUA Distributors Ltd', '2,000 bag · Cement 42.5R'],
-        [today.reference, 'BUA Distributors Ltd', '2,000 bag · Cement 42.5R'],
+        [late.reference, 'BUA Distributors Ltd', '2,000 bags · Cement 42.5R'],
+        [today.reference, 'BUA Distributors Ltd', '2,000 bags · Cement 42.5R'],
       ])
     }))
 

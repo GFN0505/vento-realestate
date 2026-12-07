@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { PoDetail } from '@vento/shared'
 import { toast } from 'sonner'
 import { refreshApprovals } from '@/features/approvals/use-decide'
-import { quantityText } from '@/features/projects/costs/boq-words'
+import { amountText } from '@/features/projects/costs/boq-words'
 import { client } from '@/lib/orpc'
 import { invalidateProcurement, poQuery } from './procurement-queries'
 import { hasQuantity, minusQuantity } from './quantity-math'
@@ -14,7 +14,7 @@ export function closeWords(po: Pick<PoDetail, 'received'>): string {
   if (r) {
     const left = minusQuantity(r.of, r.accepted)
     if (hasQuantity(left)) {
-      return `The ${quantityText(left)} ${r.unit} not delivered stop counting as committed cost. Raise another PO if you still need them.`
+      return `The ${amountText(left, r.unit)} not delivered stop counting as committed cost. Raise another PO if you still need them.`
     }
   }
   return "Whatever hasn't been delivered stops counting as committed cost. Raise another PO if you still need it."

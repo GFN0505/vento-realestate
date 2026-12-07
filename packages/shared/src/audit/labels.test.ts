@@ -65,6 +65,19 @@ describe('audit action labels', () => {
     ).toBe('Approved step 1: Site engineer')
   })
 
+  it('counts the delivery-note photos a person viewed on a project', () => {
+    const e = (count: number) => ({
+      targetLabel: 'Victoria Gardens Phase 2',
+      metadata: { purpose: 'delivery_note', disposition: 'inline', receiptId: 'r', count },
+    })
+    expect(auditWhat('projects.file.link_issued', e(3))).toBe(
+      'Viewed 3 delivery-note photos · Victoria Gardens Phase 2',
+    )
+    expect(auditWhat('projects.file.link_issued', e(1))).toBe(
+      'Viewed a delivery-note photo · Victoria Gardens Phase 2',
+    )
+  })
+
   it('reads an action it does not know as words, never its code', () => {
     expect(auditWhat('payroll.run_posted', blank)).toBe('Made a change')
     expect(auditModuleOf('payroll.run_posted')).toBeNull()

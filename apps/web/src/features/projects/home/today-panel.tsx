@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ProjectsHome } from '@vento/shared'
 import { TruckIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HomePanel, HomePanelNote } from '@/features/shell/home-panel'
 import { deliveryText } from './procurement-home-words'
@@ -24,15 +25,17 @@ const viewAll =
  * entries, newest first, up to 8: the time written on the phone (as the feed shows it), author,
  * project and area, workers and any delay. Each
  * opens its entry on the Site diary page. With purchasing, deliveries due today (or overdue and
- * still open) follow the entries, each opening its PO (Receive goods arrives with goods
- * received). Without the site diary (`items` null) only the deliveries show.
+ * still open) follow the entries, each opening Receive goods on its PO for those who may
+ * receive, else the PO. Without the site diary (`items` null) only the deliveries show.
  */
 export function TodayPanel({
   items,
   deliveries = [],
+  canReceive = false,
 }: {
   items: Today | null
   deliveries?: Deliveries
+  canReceive?: boolean
 }) {
   return (
     <HomePanel
@@ -94,25 +97,46 @@ export function TodayPanel({
         <ul aria-label="Deliveries due" className="divide-y border-t">
           {deliveries.map((d) => (
             <li key={d.poId}>
-              <Link
-                to="/purchase-orders/$poId"
-                params={{ poId: d.poId }}
-                preload="intent"
-                className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
-              >
+              <DeliveryLink poId={d.poId} receive={canReceive} className={deliveryRow}>
                 <span className="flex w-10 shrink-0 justify-center">
                   <TruckIcon aria-hidden className="size-4 text-muted-foreground" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium text-[13px]">{deliveryText(d)}</span>
+                  <span className="font-medium text-[13px] max-md:line-clamp-2 md:truncate">
+                    {deliveryText(d)}
+                  </span>
                   <span className="truncate text-muted-foreground text-xs">{d.project.name}</span>
                 </span>
-              </Link>
+                {canReceive && (
+                  <span className="shrink-0 font-semibold text-link text-xs">Receive goods</span>
+                )}
+              </DeliveryLink>
             </li>
           ))}
         </ul>
       )}
     </HomePanel>
+  )
+}
+
+const deliveryRow =
+  'flex min-h-[52px] items-center gap-3 px-4 py-2.5 outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5'
+
+/** A delivery opens Receive goods on its PO for those who may receive, else the PO. */
+function DeliveryLink({
+  poId,
+  receive,
+  ...props
+}: {
+  poId: string
+  receive: boolean
+  className: string
+  children: ReactNode
+}) {
+  return receive ? (
+    <Link to="/goods/new" search={{ po: poId }} {...props} />
+  ) : (
+    <Link to="/purchase-orders/$poId" params={{ poId }} preload="intent" {...props} />
   )
 }
 

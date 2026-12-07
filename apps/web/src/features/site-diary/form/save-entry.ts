@@ -2,6 +2,7 @@ import { connection } from '@/lib/connection'
 import { notify } from '@/lib/notify'
 import { DIARY_TOAST } from '../diary-toast'
 import { removeEntry, saveEntry } from '../outbox/outbox'
+import type { SendNowOutcome } from '../outbox/runner'
 import type { Owner } from '../outbox/types'
 import type { Fix, PreparedPhoto } from '../photos/prepare'
 import { type EntryFormValues, payloadFrom } from './entry-values'
@@ -23,7 +24,7 @@ type Args = {
   fix: Fix | null
   label: { projectName: string; areaName: string | null }
   /** The runner's sendNow; null when it isn't running (it starts on the next app start). */
-  sendNow: ((clientId: string, withinMs: number) => Promise<boolean>) | null
+  sendNow: ((clientId: string, withinMs: number) => Promise<SendNowOutcome>) | null
   now?: Date
 }
 
@@ -49,7 +50,9 @@ export async function saveDiaryEntry(args: Args): Promise<SaveResult> {
     ready.map((p) => p.prepared),
   )
   rememberChoice(args.owner.userId, args.values.projectId, args.values.areaId)
-  const accepted = online && args.sendNow ? await args.sendNow(clientId, ACCEPTED_WITHIN_MS) : false
+  // A refusal reads as kept on the phone: the queue shows why, with Copy text (decision 0031).
+  const accepted =
+    online && args.sendNow ? (await args.sendNow(clientId, ACCEPTED_WITHIN_MS)) === 'synced' : false
   return { clientId, accepted, photosKept }
 }
 

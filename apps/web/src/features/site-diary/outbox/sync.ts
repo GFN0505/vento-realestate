@@ -1,5 +1,13 @@
-import type { CreateDiaryEntryInput, CreateDiaryEntryOutput } from '@vento/shared'
-import { backoffMs, classifySendError, type SendOutcome } from './classify'
+import type {
+  CreateDiaryEntryInput,
+  CreateDiaryEntryOutput,
+  FilePurpose,
+  ReceiveGoodsInput,
+  ReceiveGoodsOutput,
+} from '@vento/shared'
+import { UploadError } from '@/lib/upload/upload-error'
+import { backoffMs, type SendOutcome } from './classify'
+import { diaryInput, goodsInput, refusalFor } from './dispatch'
 import {
   claimEntry,
   entryPhotos,
@@ -10,12 +18,12 @@ import {
   updatePhoto,
 } from './outbox'
 import { setProgress } from './progress'
-import type { OutboxEntry, OutboxPhoto, Owner } from './types'
+import type { EntryKind, OutboxEntry, OutboxPhoto, Owner } from './types'
 import { classifyUploadError, type UploadOutcome } from './upload-outcome'
 
 // The sync engine (decision 0031), framework-free so it can be tested with a fake API and clock.
 // Oldest first, one entry at a time: each photo's full file then its thumbnail, then one
-// `diary.create` with the phone-made clientId, so a retry after a timeout returns the stored
+// `diary.create` (or, for a delivery, `goods.receive`) with the phone-made clientId, so a retry after a timeout returns the stored
 // entry instead of making a second. One runner per browser through Web Locks; the server's
 // idempotency is the backstop where locks don't exist.
 
@@ -39,8 +47,12 @@ type LockManagerLike = {
 
 export type SyncDeps = {
   create(input: CreateDiaryEntryInput, signal: AbortSignal): Promise<CreateDiaryEntryOutput>
-  /** Uploads one file as a site photo and returns its file id; throws UploadFailure. */
-  upload(file: File, onPaused: (paused: boolean) => void): Promise<string>
+  /** A delivery (slice 4). */
+  receive(input: ReceiveGoodsInput, signal: AbortSignal): Promise<ReceiveGoodsOutput>
+  /** Uploads one file (a site photo, or a delivery note) and returns its file id; throws UploadFailure. */
+  upload(file: File, onPaused: (paused: boolean) => void, purpose: FilePurpose): Promise<string>
+  /** Whether `me` says purchasing is on: null when unknown. Words a refused delivery. */
+  purchasingOn?(): boolean | null
   abortUpload(fileId: string): Promise<void>
   isOnline(): boolean
   now(): number
@@ -51,12 +63,20 @@ export type SyncDeps = {
 
 export type RunReport = {
   synced: string[]
+  /** Each synced entry's kind, in the same order (the synced toast names them). */
+  kinds: EntryKind[]
+  /** Entries the server refused in this run (kept on the phone with the reason). */
+  refused: string[]
   /** Why the run ended early, if it did. */
   stopped: 'offline' | 'retry' | 'paused' | 'busy' | null
 }
 
 const LOCK = 'vento-site-sync'
-const EMPTY_BUSY: RunReport = { synced: [], stopped: 'busy' }
+
+export const DELIVERY_PHOTO_REFUSED =
+  "A delivery note photo couldn't be sent. Edit the delivery and take it again."
+
+const EMPTY_BUSY: RunReport = { synced: [], kinds: [], refused: [], stopped: 'busy' }
 
 /** `gone`: removed (Undo) or no longer waiting before the engine took it; nothing was sent. */
 type Result = 'synced' | 'refused' | 'retry' | 'paused' | 'gone'
@@ -64,35 +84,31 @@ type Result = 'synced' | 'refused' | 'retry' | 'paused' | 'gone'
 export function createSyncEngine(deps: SyncDeps) {
   let running = false
 
-  function inputFor(entry: OutboxEntry, photos: OutboxPhoto[]): CreateDiaryEntryInput {
-    return {
-      ...entry.payload,
-      clientId: entry.clientId,
-      expectedUserId: entry.userId,
-      savedOnDeviceAt: entry.savedAt,
-      queued: entry.waited,
-      photos: photos.map((p) => ({
-        position: p.position,
-        // Uploaded: both are set (checked by the caller).
-        fileId: p.fileId ?? '',
-        thumbFileId: p.thumbFileId ?? '',
-        takenAt: p.takenAt,
-        timeSource: p.timeSource,
-        location: p.location,
-        locationSource: p.locationSource,
-      })),
-    }
+  /** Sends one entry by its kind: a diary entry, or a delivery. */
+  async function send(entry: OutboxEntry, photos: OutboxPhoto[], signal: AbortSignal) {
+    if (entry.kind === 'diary') await deps.create(diaryInput(entry, photos), signal)
+    else await deps.receive(goodsInput(entry, photos), signal)
   }
+
+  const refusal = (entry: OutboxEntry, error: unknown) =>
+    refusalFor(entry, error, deps.purchasingOn?.() ?? null)
 
   async function uploadOne(
     photo: OutboxPhoto,
     which: 'full' | 'thumb',
-    clientId: string,
+    entry: OutboxEntry,
   ): Promise<string> {
-    const name = `site-photo-${photo.position + 1}${which === 'thumb' ? '-thumb' : ''}.jpg`
+    const goods = entry.kind === 'goods'
+    const base = goods ? 'delivery-note' : 'site-photo'
+    const name = `${base}-${photo.position + 1}${which === 'thumb' ? '-thumb' : ''}.jpg`
     const file = new File([photo[which]], name, { type: 'image/jpeg' })
+    const clientId = entry.clientId
     try {
-      return await deps.upload(file, (paused) => setProgress(clientId, { paused }))
+      return await deps.upload(
+        file,
+        (paused) => setProgress(clientId, { paused }),
+        goods ? 'delivery_note' : 'site_photo',
+      )
     } catch (error) {
       if (error instanceof UploadFailure && error.fileId) {
         photo.abandoned = [...photo.abandoned, error.fileId]
@@ -108,16 +124,24 @@ export function createSyncEngine(deps: SyncDeps) {
       if (photo.status === 'uploaded' && photo.fileId && photo.thumbFileId) continue
       setProgress(entry.clientId, { photo: i + 1, of: photos.length, paused: false })
       try {
-        photo.fileId ??= await uploadOne(photo, 'full', entry.clientId)
+        photo.fileId ??= await uploadOne(photo, 'full', entry)
         await updatePhoto(photo)
-        photo.thumbFileId ??= await uploadOne(photo, 'thumb', entry.clientId)
+        photo.thumbFileId ??= await uploadOne(photo, 'thumb', entry)
         photo.status = 'uploaded'
         await updatePhoto(photo)
       } catch (error) {
-        const outcome = classifyUploadError(error instanceof UploadFailure ? error.cause : error)
+        const cause = error instanceof UploadFailure ? error.cause : error
+        const outcome = classifyUploadError(cause)
         if (outcome.kind === 'photo_rejected') {
           photo.status = 'rejected'
           await updatePhoto(photo)
+          if (entry.kind === 'goods') return { ...outcome, message: DELIVERY_PHOTO_REFUSED }
+        }
+        // A delivery refused at upload (purchasing off, access gone) reads as its send would.
+        if (outcome.kind === 'refused' && entry.kind === 'goods') {
+          // The server's answer sits inside the upload's own error (lib/upload, toUploadError).
+          const words = refusal(entry, cause instanceof UploadError ? cause.cause : cause)
+          if (words.kind === 'refused') return words
         }
         return outcome
       }
@@ -176,9 +200,9 @@ export function createSyncEngine(deps: SyncDeps) {
         setProgress(entry.clientId, { saving: true })
         try {
           const signal = AbortSignal.timeout(deps.createTimeoutMs ?? 30_000)
-          await deps.create(inputFor(entry, photos), signal)
+          await send(entry, photos, signal)
         } catch (error) {
-          const outcome = classifySendError(error, entry.label.projectName)
+          const outcome = refusal(entry, error)
           if (outcome.kind !== 'reupload' || round >= 1) {
             return await settle(entry, outcome, owner)
           }
@@ -200,27 +224,33 @@ export function createSyncEngine(deps: SyncDeps) {
 
   async function drain(owner: Owner, force: boolean): Promise<RunReport> {
     const synced: string[] = []
+    const kinds: EntryKind[] = []
+    const refused: string[] = []
     // Retention first: nothing past the server's limit, or refused a week ago, is kept or sent.
     await purgeExpired(deps.now()).catch(() => 0)
-    if (!deps.isOnline()) return { synced, stopped: 'offline' }
+    if (!deps.isOnline()) return { synced, kinds, refused, stopped: 'offline' }
     for (const entry of await listEntries(owner)) {
       // An entry a closed tab left mid-send is simply sent again (same clientId).
       if (entry.status === 'refused' || entry.status === 'paused') continue
       if (!force && entry.nextAttemptAt !== null && entry.nextAttemptAt > deps.now()) {
-        return { synced, stopped: 'retry' }
+        return { synced, kinds, refused, stopped: 'retry' }
       }
       const result = await sendOne(entry, owner)
-      if (result === 'synced') synced.push(entry.clientId)
-      if (result === 'retry') return { synced, stopped: 'retry' }
+      if (result === 'synced') {
+        synced.push(entry.clientId)
+        kinds.push(entry.kind)
+      }
+      if (result === 'refused') refused.push(entry.clientId)
+      if (result === 'retry') return { synced, kinds, refused, stopped: 'retry' }
       if (result === 'paused') {
         // The session ended: everything else waits for the same person too.
         for (const rest of await listEntries(owner)) {
           if (rest.status === 'waiting') await updateEntry(rest.clientId, { status: 'paused' })
         }
-        return { synced, stopped: 'paused' }
+        return { synced, kinds, refused, stopped: 'paused' }
       }
     }
-    return { synced, stopped: null }
+    return { synced, kinds, refused, stopped: null }
   }
 
   /** One pass over this person's outbox. Answers `busy` when another runner has it. */

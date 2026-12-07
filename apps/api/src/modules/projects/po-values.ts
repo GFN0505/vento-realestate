@@ -1,4 +1,4 @@
-import { displayQuantity, lineAmount, poTotals } from '@vento/shared'
+import { displayQuantity, lineAmount, poTotals, unitFor } from '@vento/shared'
 import type { DbOrTx } from '@/db/client'
 import { badRequest } from '@/lib/errors'
 import { formatNaira } from '@/lib/format'
@@ -55,19 +55,19 @@ export function quantityWords(value: string): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${kept ? `.${kept}` : ''}`
 }
 
-/** "2,000 bag · Cement 42.5R × ₦9,800 = ₦19,600,000": a line as the audit and approvers read it. */
+/** "2,000 bags · Cement 42.5R × ₦9,800 = ₦19,600,000": a line as the audit and approvers read it. */
 export function lineWords(l: {
   description: string
   unit: string
   quantity: string
   rate: string
 }): string {
-  return `${quantityWords(l.quantity)} ${l.unit} · ${l.description} × ${formatNaira(l.rate)} = ${formatNaira(lineAmount(l.quantity, l.rate))}`
+  return `${quantityWords(l.quantity)} ${unitFor(l.unit, l.quantity)} · ${l.description} × ${formatNaira(l.rate)} = ${formatNaira(lineAmount(l.quantity, l.rate))}`
 }
 
-/** "2,000 bag · Cement 42.5R", for queues and titles. */
+/** "2,000 bags · Cement 42.5R", for queues and titles. */
 export function lineSummary(l: { description: string; unit: string; quantity: string }): string {
-  return `${quantityWords(l.quantity)} ${l.unit} · ${l.description}`
+  return `${quantityWords(l.quantity)} ${unitFor(l.unit, l.quantity)} · ${l.description}`
 }
 
 /** "7.5000" → "7.5%". */

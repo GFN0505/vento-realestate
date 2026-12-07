@@ -240,7 +240,7 @@ procurementTest.describe('purchasing on Home', () => {
   )
 
   procurementTest(
-    'the queue offers Raise PO for the request and Open PO for the rejected PO and today’s delivery',
+    'the queue offers Raise PO for the request, Open PO for the rejected PO and Receive goods for today’s delivery',
     async ({ fixture, signIn }) => {
       const page = await signIn('pm')
       await openHome(page)
@@ -252,7 +252,7 @@ procurementTest.describe('purchasing on Home', () => {
       ).toContainText('Open PO')
       await expect(
         items.filter({ hasText: `Delivery due today · ${fixture.pos.approved.reference}` }),
-      ).toContainText('Open PO')
+      ).toContainText('Receive goods')
       // Ikeja Piling's COREN has expired but nobody has a PO with them: no queue row.
       await expect(items.filter({ hasText: 'Ikeja Piling' })).toHaveCount(0)
       await request.getByRole('link', { name: /^Raise PO/ }).click()

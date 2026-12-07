@@ -45,6 +45,7 @@ function calls(
         }),
     ],
     ['goods.get', (c) => c.projects.goods.get({ id: site.receiptId })],
+    ['goods.photoLinks', (c) => c.projects.goods.photoLinks({ receiptId: site.receiptId })],
     [
       'goods.reverse',
       (c) => c.projects.goods.reverse({ id: site.receiptId, reason: 'Entered on the wrong PO' }),

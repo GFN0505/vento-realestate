@@ -108,7 +108,7 @@ describe('projects.po.approve', () => {
       const { requestId, po } = await sent(w)
       const detail = await w.as(w.aisha.user).approvals.get({ id: requestId })
       expect(detail).toMatchObject({
-        title: `${po.reference} · 2,000 bag · Cement 42.5R · BUA Distributors Ltd`,
+        title: `${po.reference} · 2,000 bags · Cement 42.5R · BUA Distributors Ltd`,
         approveLabel: 'Approve ₦21,070,000 PO',
         entity: { id: w.victoria.id },
       })
@@ -119,7 +119,7 @@ describe('projects.po.approve', () => {
       })
       const rows = Object.fromEntries(detail.summary.changes.map((c) => [c.field, c.after]))
       expect(rows).toMatchObject({
-        'Line 1': '2,000 bag · Cement 42.5R × ₦9,800 = ₦19,600,000 · ₦1,200 above BoQ',
+        'Line 1': '2,000 bags · Cement 42.5R × ₦9,800 = ₦19,600,000 · ₦1,200 above BoQ',
         Subtotal: '₦19,600,000',
         'VAT 7.5%': '₦1,470,000',
         Total: '₦21,070,000',

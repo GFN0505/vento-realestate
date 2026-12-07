@@ -174,7 +174,7 @@ describe('BoQ table', () => {
     )
   })
 
-  it('adds Used only when purchasing sends it: "1,200 of 18,400 bag · 7%"', () => {
+  it('adds Used only when purchasing sends it: "1,200 of 18,400 bags · 7%"', () => {
     const items = [boqItem({ used: { quantity: '1200.000', percent: '6.5' } })]
     const { rerender } = render(
       <BoqTable
@@ -187,7 +187,7 @@ describe('BoQ table', () => {
       />,
     )
     expect(screen.getByRole('columnheader', { name: 'Used' })).toBeInTheDocument()
-    expect(screen.getAllByText(/1,200 of 18,400 bag · 7%/)).not.toHaveLength(0)
+    expect(screen.getAllByText(/1,200 of 18,400 bags · 7%/)).not.toHaveLength(0)
 
     rerender(
       <BoqTable

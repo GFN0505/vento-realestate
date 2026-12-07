@@ -1,8 +1,11 @@
+import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 // The form's tap targets (board SiteDiaryMobile): one-of chips for area, delay, time lost and
-// issue type. FilterChips' look, 44 px tall everywhere: this form is used with gloves on site.
+// issue type, and the receive form's reasons. FilterChips' look, 44 px tall everywhere: these
+// forms are used with gloves on site. Unpicked chips have the control border (3:1 against the
+// page, WCAG 1.4.11); the picked one adds a tick.
 
 type Choice<T extends string> = { value: T; label: ReactNode }
 
@@ -11,7 +14,7 @@ export const chipClass = (on: boolean) =>
     'inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full border px-4 font-semibold text-sm outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring active:opacity-80',
     on
       ? 'border-selected-border bg-selected text-selected-foreground'
-      : 'border-border bg-card text-foreground hover:bg-muted',
+      : 'border-control-border bg-card text-foreground hover:bg-muted',
   )
 
 export function ChoiceChips<T extends string>({
@@ -48,6 +51,8 @@ export function ChoiceChips<T extends string>({
             onClick={() => onChange(choice.value)}
             className={cn(chipClass(choice.value === value), grid && 'rounded-[10px] px-2')}
           >
+            {/* Picked reads by shape too, never by colour alone. */}
+            {choice.value === value && <CheckIcon aria-hidden className="-ml-1 size-4 shrink-0" />}
             {choice.label}
           </button>
         ))}
