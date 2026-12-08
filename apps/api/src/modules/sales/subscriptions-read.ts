@@ -1,0 +1,419 @@
+import {
+  hasPermission,
+  lagosTodayIso,
+  letterRef,
+  type listSubscriptionsInput,
+  type SubscriptionDetail,
+  type SubscriptionRow,
+  subscriptionRef,
+} from '@vento/shared'
+import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+import type { z } from 'zod'
+import type { ServiceContext } from '@/access/context'
+import type { DbOrTx } from '@/db/client'
+import { runQueries } from '@/db/run-queries'
+import {
+  contacts,
+  entities,
+  priceLists,
+  projects,
+  reservations,
+  salesDocuments,
+  subscriptionCharges,
+  subscriptions,
+  units,
+  unitTypes,
+  users,
+} from '@/db/schema'
+import { notFound } from '@/lib/errors'
+import { pageOffset } from '@/lib/paginate'
+import { scheduleOf, subscriptionMoney, subscriptionOverdueSql } from '@/modules/payments/seam'
+import { kycFactOf, kycNeed } from './activation'
+import { subscriptionScope } from './subscription-access'
+
+// Subscriptions list and detail (slice 3 plan §5): scoped by company (entityScope) and project;
+// money from payments' read model only (decision 0042).
+
+type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
+
+const rowColumns = {
+  id: subscriptions.id,
+  number: subscriptions.number,
+  status: subscriptions.status,
+  contactId: subscriptions.contactId,
+  buyerName: contacts.name,
+  unitId: subscriptions.unitId,
+  unitNumber: units.number,
+  projectId: subscriptions.projectId,
+  projectName: projects.name,
+  entityId: subscriptions.entityId,
+  currency: subscriptions.currency,
+  contractPrice: subscriptions.contractPrice,
+  contractPriceNgn: subscriptions.contractPriceNgn,
+  subscribedOn: subscriptions.subscribedOn,
+  offerValidUntil: subscriptions.offerValidUntil,
+}
+
+function from(db: DbOrTx) {
+  return db
+    .select(rowColumns)
+    .from(subscriptions)
+    .innerJoin(
+      contacts,
+      and(
+        eq(contacts.organizationId, subscriptions.organizationId),
+        eq(contacts.id, subscriptions.contactId),
+      ),
+    )
+    .innerJoin(
+      units,
+      and(
+        eq(units.organizationId, subscriptions.organizationId),
+        eq(units.id, subscriptions.unitId),
+      ),
+    )
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, subscriptions.organizationId),
+        eq(projects.id, subscriptions.projectId),
+      ),
+    )
+}
+
+type RawRow = Awaited<ReturnType<ReturnType<typeof from>['where']>>[number]
+
+async function toRows(db: DbOrTx, organizationId: string, rows: RawRow[], today: string) {
+  const money = await subscriptionMoney(db, organizationId, rows, today)
+  return rows.map((r): SubscriptionRow => {
+    const m = money.get(r.id)
+    return {
+      id: r.id,
+      number: subscriptionRef(r.number),
+      status: r.status,
+      buyer: { id: r.contactId, name: r.buyerName },
+      unit: { id: r.unitId, number: r.unitNumber },
+      project: { id: r.projectId, name: r.projectName },
+      entityId: r.entityId,
+      currency: r.currency as SubscriptionRow['currency'],
+      contractPrice: r.contractPrice,
+      contractPriceNgn: r.contractPriceNgn,
+      percentPaid: m?.percentPaid ?? 0,
+      overdue: Boolean(m?.overdue),
+      subscribedOn: r.subscribedOn,
+      offerValidUntil: r.offerValidUntil,
+    }
+  })
+}
+
+function chipCondition(chip: z.output<typeof listSubscriptionsInput>['chip'], today: string) {
+  switch (chip) {
+    case 'offered':
+      return eq(subscriptions.status, 'offered')
+    case 'active':
+      return eq(subscriptions.status, 'active')
+    case 'completed':
+      return eq(subscriptions.status, 'completed')
+    case 'ended':
+      return inArray(subscriptions.status, ['lapsed', 'cancelled', 'defaulted'])
+    case 'overdue':
+      return and(
+        inArray(subscriptions.status, ['offered', 'active']),
+        subscriptionOverdueSql(today),
+      )
+    default:
+      return undefined
+  }
+}
+
+/** "SUB-0142", "142", a buyer's name or a unit number. */
+function searchCondition(q: string | undefined): SQL | undefined {
+  if (!q) return undefined
+  const digits = q.replace(/^sub-?/i, '')
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+  return or(
+    /^\d{1,9}$/.test(digits) ? eq(subscriptions.number, Number(digits)) : undefined,
+    ilike(contacts.name, like),
+    ilike(units.number, like),
+  )
+}
+
+export async function listSubscriptions(
+  ctx: ReadCtx,
+  input: z.output<typeof listSubscriptionsInput>,
+  today: string = lagosTodayIso(),
+) {
+  const where = and(
+    subscriptionScope(ctx),
+    input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
+    input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
+    input.contactId ? eq(subscriptions.contactId, input.contactId) : undefined,
+    chipCondition(input.chip, today),
+    searchCondition(input.q),
+  )
+  const dir = input.dir === 'asc' ? asc : desc
+  const order =
+    input.sort === 'buyer'
+      ? dir(sql`lower(${contacts.name})`)
+      : input.sort === 'price'
+        ? dir(subscriptions.contractPriceNgn)
+        : dir(subscriptions.subscribedOn)
+  const { limit, offset } = pageOffset(input)
+  const [rows, [count]] = await runQueries(ctx.db, [
+    () =>
+      from(ctx.db)
+        .where(where)
+        .orderBy(order, desc(subscriptions.number))
+        .limit(limit)
+        .offset(offset),
+    () =>
+      ctx.db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(subscriptions)
+        .innerJoin(
+          contacts,
+          and(
+            eq(contacts.organizationId, subscriptions.organizationId),
+            eq(contacts.id, subscriptions.contactId),
+          ),
+        )
+        .innerJoin(
+          units,
+          and(
+            eq(units.organizationId, subscriptions.organizationId),
+            eq(units.id, subscriptions.unitId),
+          ),
+        )
+        .where(where),
+  ])
+  return {
+    items: await toRows(ctx.db, ctx.organizationId, rows, today),
+    page: input.page,
+    pageSize: input.pageSize,
+    total: count?.n ?? 0,
+  }
+}
+
+/** One subscription as the list shows it (create answers with it). */
+export async function subscriptionRowOf(
+  ctx: ReadCtx,
+  id: string,
+  today: string = lagosTodayIso(),
+): Promise<SubscriptionRow> {
+  const rows = await from(ctx.db).where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
+  const [row] = await toRows(ctx.db, ctx.organizationId, rows, today)
+  if (!row) throw notFound()
+  return row
+}
+
+const agent = alias(users, 'subscription_agent')
+const extender = alias(users, 'offer_extender')
+const issuer = alias(users, 'letter_issuer')
+const holder = alias(users, 'reservation_holder')
+
+const KYC_NEED_WORDS = {
+  not_verified: 'KYC not verified',
+  id_expired: 'ID expired',
+  source_of_funds: 'KYC: source of funds needed',
+} as const
+
+/** The subscription's page (sales.view): facts, price lines, checklist, money, schedule, letters. */
+export async function getSubscription(
+  ctx: ReadCtx,
+  id: string,
+  today: string = lagosTodayIso(),
+): Promise<SubscriptionDetail> {
+  const [base] = await from(ctx.db).where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
+  if (!base) throw notFound()
+  const [[s], charges, letters, holds, schedule, kyc] = await runQueries(ctx.db, [
+    () =>
+      ctx.db
+        .select({
+          sub: subscriptions,
+          entityName: entities.name,
+          unitTypeName: unitTypes.name,
+          agentName: agent.name,
+          extenderName: extender.name,
+          priceListName: priceLists.name,
+        })
+        .from(subscriptions)
+        .innerJoin(
+          entities,
+          and(
+            eq(entities.organizationId, subscriptions.organizationId),
+            eq(entities.id, subscriptions.entityId),
+          ),
+        )
+        .innerJoin(
+          units,
+          and(
+            eq(units.organizationId, subscriptions.organizationId),
+            eq(units.id, subscriptions.unitId),
+          ),
+        )
+        .innerJoin(
+          unitTypes,
+          and(
+            eq(unitTypes.organizationId, units.organizationId),
+            eq(unitTypes.id, units.unitTypeId),
+          ),
+        )
+        .innerJoin(
+          priceLists,
+          and(
+            eq(priceLists.organizationId, subscriptions.organizationId),
+            eq(priceLists.id, subscriptions.priceListId),
+          ),
+        )
+        .innerJoin(agent, eq(agent.id, subscriptions.salesAgentUserId))
+        .leftJoin(extender, eq(extender.id, subscriptions.offerExtendedByUserId))
+        .where(and(eq(subscriptions.organizationId, ctx.organizationId), eq(subscriptions.id, id))),
+    () =>
+      ctx.db
+        .select()
+        .from(subscriptionCharges)
+        .where(
+          and(
+            eq(subscriptionCharges.organizationId, ctx.organizationId),
+            eq(subscriptionCharges.subscriptionId, id),
+          ),
+        )
+        .orderBy(subscriptionCharges.position),
+    () =>
+      ctx.db
+        .select({
+          id: salesDocuments.id,
+          number: salesDocuments.number,
+          version: salesDocuments.version,
+          status: salesDocuments.status,
+          createdAt: salesDocuments.createdAt,
+          voidedAt: salesDocuments.voidedAt,
+          issuedByName: issuer.name,
+        })
+        .from(salesDocuments)
+        .innerJoin(issuer, eq(issuer.id, salesDocuments.issuedByUserId))
+        .where(
+          and(
+            eq(salesDocuments.organizationId, ctx.organizationId),
+            eq(salesDocuments.subscriptionId, id),
+          ),
+        )
+        .orderBy(desc(salesDocuments.version)),
+    () =>
+      ctx.db
+        .select({
+          id: reservations.id,
+          status: reservations.status,
+          heldUntil: reservations.heldUntil,
+          createdByName: holder.name,
+        })
+        .from(reservations)
+        .innerJoin(holder, eq(holder.id, reservations.createdByUserId))
+        .where(
+          and(
+            eq(reservations.organizationId, ctx.organizationId),
+            eq(reservations.unitId, base.unitId),
+            eq(reservations.contactId, base.contactId),
+          ),
+        )
+        .orderBy(desc(reservations.createdAt)),
+    () => scheduleOf(ctx.db, ctx.organizationId, id, today),
+    () => kycFactOf(ctx.db, ctx.organizationId, base.contactId),
+  ])
+  if (!s) throw notFound()
+  const sub = s.sub
+  const [row] = await toRows(ctx.db, ctx.organizationId, [base], today)
+  const money = (await subscriptionMoney(ctx.db, ctx.organizationId, [sub], today)).get(sub.id)
+  if (!row || !money) throw notFound()
+  const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
+  const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
+  const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
+  const create = hasPermission(ctx.member.permissions, 'sales', 'create')
+  const live = letters.find((l) => l.status !== 'superseded')
+  const warnings: string[] = []
+  if (sub.status === 'active' && !money.depositPaid) {
+    warnings.push(`Deposit no longer covered on ${subscriptionRef(sub.number)}`)
+  }
+  if (sub.status === 'offered' && sub.offerValidUntil < today && money.received !== '0.00') {
+    warnings.push('Offer ended · part of the deposit received. Extend the offer.')
+  }
+  return {
+    ...row,
+    entityName: s.entityName,
+    unitTypeName: s.unitTypeName,
+    salesAgentName: s.agentName,
+    lines: {
+      priceListName: s.priceListName,
+      listPrice: sub.listPrice,
+      discountAmount: sub.discountAmount,
+      discountPercentEntered: sub.discountPercentEntered,
+      discountReason: sub.discountReason,
+      discountNote: sub.discountNote,
+      discountBasis: sub.discountBasis,
+      planName: sub.planName,
+      planChangePercent: sub.planPriceChangePercent,
+      planChangeAmount: sub.planPriceChangeAmount,
+      contractPriceNgn: sub.contractPriceNgn,
+      contractPrice: sub.contractPrice,
+      fx:
+        sub.fxRate && sub.fxRateSource && sub.fxRateDate
+          ? { rate: sub.fxRate, source: sub.fxRateSource, date: sub.fxRateDate }
+          : null,
+    },
+    charges: charges.map((c) => ({
+      name: c.name,
+      amount: c.amount,
+      amountNgn: c.amountNgn,
+      due: c.due,
+    })),
+    plan: {
+      depositAmount: sub.depositAmount,
+      months: sub.months,
+      firstInstalmentOn: sub.firstInstalmentOn,
+    },
+    offer: {
+      validUntil: sub.offerValidUntil,
+      firstUntil: sub.offerFirstUntil,
+      extension:
+        sub.offerExtendedAt && sub.offerExtensionReason
+          ? {
+              at: sub.offerExtendedAt.toISOString(),
+              byName: s.extenderName ?? 'Someone',
+              reason: sub.offerExtensionReason,
+            }
+          : null,
+    },
+    activatedAt: sub.activatedAt?.toISOString() ?? null,
+    lapsedAt: sub.lapsedAt?.toISOString() ?? null,
+    checklist: {
+      depositReceived: money.depositPaid,
+      kycVerified: need === null,
+      kycNeed: seesKyc && need ? KYC_NEED_WORDS[need] : null,
+    },
+    money,
+    schedule,
+    letters: letters.map((l) => ({
+      id: l.id,
+      number: letterRef(l.number),
+      version: l.version,
+      status: l.status,
+      issuedAt: l.createdAt.toISOString(),
+      issuedByName: l.issuedByName,
+      voidedAt: l.voidedAt?.toISOString() ?? null,
+    })),
+    reservations: holds.map((h) => ({
+      id: h.id,
+      status: h.status,
+      heldUntil: h.heldUntil.toISOString(),
+      createdByName: h.createdByName,
+    })),
+    version: sub.version,
+    can: {
+      extendOffer: edit && sub.status === 'offered',
+      shareLetter: Boolean(live),
+      emailLetter: create && live?.status === 'issued',
+    },
+    warnings,
+  }
+}

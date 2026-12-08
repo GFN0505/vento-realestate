@@ -259,3 +259,13 @@ export type SalesDocumentVoidReason = (typeof SALES_DOCUMENT_VOID_REASONS)[numbe
 /** One project's letter terms: plain text the project's lawyers keep. */
 export const LETTER_TERMS_MAX = 20_000
 export const LETTER_TERMS_PLACEHOLDER = 'These terms are a placeholder for your lawyers to replace.'
+
+/** "SUB-0142": a subscription's reference, per organization. */
+export function subscriptionRef(n: number): string {
+  return `SUB-${String(n).padStart(4, '0')}`
+}
+
+/** "LO-0031": a letter of offer's number, the same across its versions. */
+export function letterRef(n: number): string {
+  return `LO-${String(n).padStart(4, '0')}`
+}

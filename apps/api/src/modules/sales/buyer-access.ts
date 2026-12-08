@@ -2,6 +2,7 @@ import { type ContactKind, type ContactRole, countryName, zonesFor } from '@vent
 import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { buyerProfiles, contacts } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 
@@ -10,13 +11,56 @@ import { badRequest, conflict, notFound } from '@/lib/errors'
 // is NOT_FOUND whatever the id. A buyer's id is its contact's.
 
 /**
- * The company and project limits on buyers, one SQL fragment every buyer and KYC read and write
- * uses. In slice 2 no buyer has a reservation or subscription yet, so every buyer is in scope
- * ("or none yet", spec). Slice 3 replaces the body with "no reservation or subscription, or one
- * in a project in projectScope(ctx)" and adds its tests.
+ * A project limit in raw SQL on the alias `p` (a projects row): the member's companies and
+ * projects. Undefined without limits.
  */
-export function buyerScope(_ctx: Pick<ServiceContext, 'organizationId' | 'member'>): SQL {
-  return sql`true`
+function projectLimitSql(member: ServiceContext['member']): SQL | undefined {
+  const parts: SQL[] = []
+  if (member.entityIds !== null) {
+    parts.push(
+      member.entityIds.length
+        ? sql`p.entity_id in (${sql.join(
+            member.entityIds.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`
+        : sql`false`,
+    )
+  }
+  if (member.projectIds !== null) {
+    parts.push(
+      member.projectIds.length
+        ? sql`p.id in (${sql.join(
+            member.projectIds.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`
+        : sql`false`,
+    )
+  }
+  return parts.length ? sql.join(parts, sql` and `) : undefined
+}
+
+/**
+ * The company and project limits on buyers (slice 3 plan §4), one SQL fragment every buyer and
+ * KYC read and write uses, correlated on `contacts`: a buyer with no reservation or subscription
+ * at all, or with one in a project the member reaches ("or none yet", spec). Members without
+ * limits see every buyer.
+ */
+export function buyerScope(ctx: Pick<ServiceContext, 'organizationId' | 'member'>): SQL {
+  const limit = projectLimitSql(ctx.member)
+  if (!limit) return sql`true`
+  const org = qualified(contacts.organizationId)
+  const id = qualified(contacts.id)
+  return sql`(
+    (not exists (select 1 from reservations br
+        where br.organization_id = ${org} and br.contact_id = ${id})
+      and not exists (select 1 from subscriptions bs
+        where bs.organization_id = ${org} and bs.contact_id = ${id}))
+    or exists (select 1 from reservations br
+        join projects p on p.organization_id = br.organization_id and p.id = br.project_id
+        where br.organization_id = ${org} and br.contact_id = ${id} and ${limit})
+    or exists (select 1 from subscriptions bs
+        join projects p on p.organization_id = bs.organization_id and p.id = bs.project_id
+        where bs.organization_id = ${org} and bs.contact_id = ${id} and ${limit}))`
 }
 
 /** A contact joined to its buyer profile (same organization by the composite key). */

@@ -30,7 +30,12 @@ import { conflict, forbidden, notFound } from '@/lib/errors'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 import { findRuleOn } from '@/platform/statutory'
 import { type BuyerRecord, loadBuyer } from './buyer-access'
-import { buyerCompaniesOf, otherVerifierExists, salesAgentsOf } from './kyc-verifiers'
+import {
+  buyerCompaniesOf,
+  highestOpenPriceNgn,
+  otherVerifierExists,
+  salesAgentsOf,
+} from './kyc-verifiers'
 
 // A buyer's KYC as the KYC card shows it (Sales slice 2 plan §4), and the checks Verify runs, in
 // one place so the card's refusal and the server's answer never differ. The ID number is never
@@ -109,11 +114,17 @@ export function kycFacts(
   }
 }
 
-/** Source of funds is asked for every buyer until compliance confirms the threshold. */
-export async function sourceOfFundsNeeded(db: DbOrTx, today: string): Promise<boolean> {
+/**
+ * Whether source of funds is needed (question 7): always until compliance verifies the threshold;
+ * then for a contract price at or above it (the buyer's highest open one; none, never).
+ */
+export async function sourceOfFundsNeeded(
+  db: DbOrTx,
+  today: string,
+  contractPriceNgn: string | null = null,
+): Promise<boolean> {
   const rule = await findRuleOn(db, 'aml.source_of_funds_threshold', today)
-  // Slice 3 passes the contract price; there is none yet.
-  return sourceOfFundsRequired(rule, null)
+  return sourceOfFundsRequired(rule, contractPriceNgn)
 }
 
 /** "Chidi" for a person, the company's name for a company. */
@@ -166,7 +177,10 @@ export async function verifyCheck(
       ),
     }
   }
-  if (!k.sourceOfFunds && (await sourceOfFundsNeeded(db, today))) {
+  if (
+    !k.sourceOfFunds &&
+    (await sourceOfFundsNeeded(db, today, await highestOpenPriceNgn(db, ctx, b.id)))
+  ) {
     return {
       ok: false,
       error: conflict('source_of_funds_needed', 'Add where the money comes from before verifying.'),
@@ -220,7 +234,7 @@ export async function kycDetail(db: DbOrTx, ctx: ReadCtx, contactId: string): Pr
         )
         .orderBy(desc(buyerKycReviews.createdAt), desc(buyerKycReviews.id))
         .limit(KYC_REVIEWS_SHOWN),
-    () => sourceOfFundsNeeded(db, today),
+    async () => sourceOfFundsNeeded(db, today, await highestOpenPriceNgn(db, ctx, contactId)),
   ])
   const [saver] = k.savedByUserId
     ? await db.select({ name: users.name }).from(users).where(eq(users.id, k.savedByUserId))

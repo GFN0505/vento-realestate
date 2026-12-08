@@ -9,6 +9,8 @@ import { listBuyers } from './buyers-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
 import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
 import { kycDetail } from './kyc-read'
+import { emailLetter, letterLink } from './letter-delivery'
+import { getLetterTerms, saveLetterTerms } from './letter-terms.service'
 import {
   createPriceList,
   removePriceList,
@@ -24,8 +26,13 @@ import {
   priceSheetPreview,
 } from './price-sheet.service'
 import { createLink, restoreLink, turnOffLink } from './price-sheet-links'
+import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
 import { salesHome } from './sales-home.service'
 import { getSalesSettings, updateSalesSettings } from './sales-settings.service'
+import { createSubscription } from './subscription-create'
+import { subscriptionDraft } from './subscription-draft'
+import { extendOffer } from './subscription-offer'
+import { getSubscription, listSubscriptions } from './subscriptions-read'
 import { unitActivity } from './unit-activity.service'
 import { createUnitType, listUnitTypes, removeUnitType, updateUnitType } from './unit-types.service'
 import { archiveUnit, restoreUnit, setReleased, updateUnit } from './units.service'
@@ -59,6 +66,16 @@ const makeSheets = requirePermission('sales', 'view', 'make price sheets')
 const shareLinks = requirePermission('sales', 'edit', 'share price links')
 // Drawing a PDF is the heaviest thing a member can ask for: a cap per person (security review).
 const sheetLimit = userRateLimit('sales.price-sheet', 30)
+// Slice 3: reserve and subscribe (plan §6).
+const reserveUnits = requirePermission('sales', 'create', 'reserve units')
+const changeReservations = requirePermission('sales', 'edit', 'change reservations')
+const createSubscriptions = requirePermission('sales', 'create', 'create subscriptions')
+const seeSubscriptions = requirePermission('sales', 'view', 'see subscriptions')
+const extendOffers = requirePermission('sales', 'edit', 'extend offers')
+const sendLetters = requirePermission('sales', 'create', 'send letters')
+const editLetterTerms = requirePermission('documents', 'edit', 'edit letter terms')
+// Rendering and emailing a letter: a cap per person, as the price sheet's.
+const letterLimit = userRateLimit('sales.letters', 30)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -246,5 +263,60 @@ export const salesRouter = {
       .use(makeSheets)
       .use(sheetLimit)
       .handler(({ context, input }) => combinedSheetPdf(serviceContext(context), input)),
+  },
+  reservations: {
+    create: member.sales.reservations.create
+      .use(reserveUnits)
+      .handler(({ context, input }) => reserve(serviceContext(context), input)),
+    extend: member.sales.reservations.extend
+      .use(changeReservations)
+      .handler(({ context, input }) => extendReservation(serviceContext(context), input)),
+    release: member.sales.reservations.release
+      .use(changeReservations)
+      .handler(({ context, input }) => releaseReservation(serviceContext(context), input)),
+    undoRelease: member.sales.reservations.undoRelease
+      .use(changeReservations)
+      .handler(({ context, input }) => undoRelease(serviceContext(context), input)),
+  },
+  subscriptions: {
+    draft: member.sales.subscriptions.draft
+      .use(createSubscriptions)
+      .handler(({ context, input }) => subscriptionDraft(serviceContext(context), input)),
+    // The letter is rendered and emailed after the transaction commits; a failed email keeps the sale.
+    create: member.sales.subscriptions.create
+      .use(createSubscriptions)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        createSubscription(serviceContext(context), input, { mailer: context.mailer }),
+      ),
+    list: member.sales.subscriptions.list
+      .use(seeSubscriptions)
+      .handler(({ context, input }) => listSubscriptions(serviceContext(context), input)),
+    get: member.sales.subscriptions.get
+      .use(seeSubscriptions)
+      .handler(({ context, input }) => getSubscription(serviceContext(context), input.id)),
+    extendOffer: member.sales.subscriptions.extendOffer
+      .use(extendOffers)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        extendOffer(serviceContext(context), input, { mailer: context.mailer }),
+      ),
+    letterLink: member.sales.subscriptions.letterLink
+      .use(seeSubscriptions)
+      .use(letterLimit)
+      .handler(({ context, input }) => letterLink(serviceContext(context), input)),
+    emailLetter: member.sales.subscriptions.emailLetter
+      .use(sendLetters)
+      .use(letterLimit)
+      .handler(({ context, input }) => emailLetter(serviceContext(context), input, context.mailer)),
+  },
+  letterTerms: {
+    get: member.sales.letterTerms.get
+      .use(view)
+      .handler(({ context, input }) => getLetterTerms(serviceContext(context), input.projectId)),
+    save: member.sales.letterTerms.save
+      .use(view)
+      .use(editLetterTerms)
+      .handler(({ context, input }) => saveLetterTerms(serviceContext(context), input)),
   },
 }

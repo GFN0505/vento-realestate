@@ -7,6 +7,7 @@ import { flagsCommand } from './flags'
 import { importsCommand } from './imports'
 import { piiCommand } from './pii'
 import { plansCommand } from './plans'
+import { salesCommand } from './sales'
 import { superadminCommand } from './superadmin'
 
 const COMMANDS = {
@@ -17,6 +18,7 @@ const COMMANDS = {
   files: filesCommand,
   imports: importsCommand,
   pii: piiCommand,
+  sales: salesCommand,
 }
 export type CommandGroup = keyof typeof COMMANDS
 
@@ -29,7 +31,7 @@ export async function runCommand(
   const handler = COMMANDS[group as CommandGroup]
   if (!handler) {
     deps.io.error(
-      `Unknown command group "${group}". Use flags, plans, superadmin, approvals, files, imports or pii.`,
+      `Unknown command group "${group}". Use flags, plans, superadmin, approvals, files, imports, pii or sales.`,
     )
     return 2
   }

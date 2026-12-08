@@ -316,6 +316,15 @@ export async function setReleased(
   })
 }
 
+async function everHeld(tx: DbOrTx, organizationId: string, unitId: string): Promise<boolean> {
+  const { rows } = await tx.execute<{ held: boolean }>(sql`
+    select exists (select 1 from reservations r
+        where r.organization_id = ${organizationId} and r.unit_id = ${unitId})
+      or exists (select 1 from subscriptions s
+        where s.organization_id = ${organizationId} and s.unit_id = ${unitId}) as held`)
+  return rows[0]?.held === true
+}
+
 async function archiveOrRestore(
   ctx: ServiceContext,
   id: string,
@@ -329,6 +338,10 @@ async function archiveOrRestore(
     // Idempotent, so Undo after a double click is safe.
     if ((u.archivedAt !== null) === archive) return unitRowOf({ ...ctx, db: tx }, u.id, today)
     if (archive && !isUnsold(u)) throw hasSaleConflict(u.number, 'archived')
+    // A unit ever reserved or sold keeps its history in view (slice 3 plan §2).
+    if (archive && (await everHeld(tx, ctx.organizationId, u.id))) {
+      throw hasSaleConflict(u.number, 'archived')
+    }
     await tx
       .update(units)
       .set({

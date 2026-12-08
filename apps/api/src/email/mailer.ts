@@ -17,6 +17,11 @@ export type EmailTag =
   | 'land_alert'
   /** Projects alerts to owners (an original budget superseded). */
   | 'projects_alert'
+  /** A letter of offer to the buyer, in the developer's branding (no Vento mark). */
+  | 'sales_letter'
+
+/** A file sent with the message (a letter of offer's PDF). */
+export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }
 
 export type EmailMessage = {
   to: string
@@ -30,6 +35,7 @@ export type EmailMessage = {
   replyTo?: { name: string; email: string }
   /** Ids only, never personal data: the bounce webhook matches on it. */
   metadata?: { invitationId: string }
+  attachments?: EmailAttachment[]
 }
 
 /**
