@@ -210,6 +210,15 @@ export type GuardName =
   | 'price_sheet_links_fixed'
   | 'price_sheet_links_turn_off'
   | 'branding_no_truncate'
+  | 'sales_history_kept'
+  | 'reservations_flow'
+  | 'subscriptions_flow'
+  | 'subscription_charges_append_only'
+  | 'sales_documents_fixed'
+  | 'sales_documents_file_purpose'
+  | 'units_status_moves'
+  | 'schedule_rows_fixed'
+  | 'schedule_rows_balance'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
