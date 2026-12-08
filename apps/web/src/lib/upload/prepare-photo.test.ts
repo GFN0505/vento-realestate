@@ -35,6 +35,14 @@ describe('preparePhotoFile', () => {
     expect(walk?.segments.map((s) => s.marker)).not.toContain(0xe1)
   })
 
+  it('reads a HEIC typed only as a generic file by its name', async () => {
+    const heic = new File(['raw'], 'IMG_7.heic', { type: 'application/octet-stream' })
+    const out = await preparePhotoFile(heic, ID_PHOTO_SIZE, async () => withGps())
+    expect(out.type).toBe('image/jpeg')
+    const pdf = new File(['%PDF'], 'scan.pdf', { type: 'application/octet-stream' })
+    await expect(preparePhotoFile(pdf, ID_PHOTO_SIZE, async () => withGps())).resolves.toBe(pdf)
+  })
+
   it('asks for the size it was given', async () => {
     const encode = vi.fn(async () => withGps())
     await preparePhotoFile(new File(['x'], 'id.png', { type: 'image/png' }), ID_PHOTO_SIZE, encode)

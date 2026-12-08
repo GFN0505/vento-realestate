@@ -18,9 +18,12 @@ export class PhotoUnreadable extends Error {}
 const IMAGE_NAME = /\.(jpe?g|png|webp|heic|heif)$/i
 const HEIC = /\.(heic|heif)$/i
 
-/** A photo by its type or, when the browser gives none (HEIC on some systems), its name. */
+/** A type that says nothing: some systems give HEIC no type, or a generic one. */
+const untyped = (type: string) => type === '' || type === 'application/octet-stream'
+
+/** A photo by its type or, when the browser doesn't say (HEIC on some systems), its name. */
 export function isPhoto(file: File): boolean {
-  return file.type.startsWith('image/') || (file.type === '' && IMAGE_NAME.test(file.name))
+  return file.type.startsWith('image/') || (untyped(file.type) && IMAGE_NAME.test(file.name))
 }
 
 /** "IMG_2041.HEIC" → "IMG_2041.jpg". */
