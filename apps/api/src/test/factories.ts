@@ -50,7 +50,7 @@ import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import { RAN_AT_ONCE } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
-import { sampleJpeg } from '@/db/sample-files'
+import { sampleJpeg, sampleLogoPng } from '@/db/sample-files'
 import {
   accounts,
   approvalRuleEntities,
@@ -715,8 +715,9 @@ export async function createReadyFile(
     options.purpose === 'site_photo' ||
     options.purpose === 'delivery_note' ||
     (options.purpose === 'kyc_document' && !options.pdf)
-  const bytes = options.bytes ?? (photo ? SAMPLE_JPEG : SAMPLE_PDF)
-  const contentType = photo ? 'image/jpeg' : 'application/pdf'
+  const logo = options.purpose === 'brand_logo'
+  const bytes = options.bytes ?? (logo ? SAMPLE_LOGO : photo ? SAMPLE_JPEG : SAMPLE_PDF)
+  const contentType = logo ? 'image/png' : photo ? 'image/jpeg' : 'application/pdf'
   const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
   if (!idRow) throw new Error('uuidv7() returned nothing')
   // An attached file lives under kept/ (as attachFile leaves it); a free one under incoming/.
@@ -729,7 +730,8 @@ export async function createReadyFile(
       purpose: options.purpose ?? 'title_document',
       status: 'ready',
       objectKey: key,
-      originalName: options.originalName ?? (photo ? 'Site photo.jpg' : 'Survey plan.pdf'),
+      originalName:
+        options.originalName ?? (logo ? 'Logo.png' : photo ? 'Site photo.jpg' : 'Survey plan.pdf'),
       declaredType: contentType,
       contentType,
       sizeBytes: bytes.length,
@@ -744,6 +746,9 @@ export async function createReadyFile(
   if (options.storage) await options.storage.putObject(key, bytes, contentType)
   return row
 }
+
+/** A 480×160 specimen logo (Settings → Branding asks for at least 400 px wide). */
+export const SAMPLE_LOGO = sampleLogoPng([0x14, 0x53, 0x2d])
 
 /** A canvas-like JPEG (JFIF, no camera metadata), as the phone uploads site photos. */
 export const SAMPLE_JPEG = sampleJpeg([150, 150, 150], 16, 16)

@@ -37,6 +37,43 @@ describe('sales.unitTypes', () => {
       expect(event?.after).toMatchObject({ unitKind: 'House', sizeSqm: '180.00' })
     }))
 
+  it('keeps the finish (the price sheet prints it), changes it and clears it, audited', () =>
+    withRollback(async (tx) => {
+      const w = await salesWorld(tx)
+      const client = w.as(w.grace.user)
+      const type = await client.sales.unitTypes.create({
+        projectId: w.vg.id,
+        name: '4-bed terrace',
+        kind: 'house',
+        sizeSqm: '220',
+        finishState: 'semi_finished',
+      })
+      expect(type.finishState).toBe('semi_finished')
+      const finished = await client.sales.unitTypes.update({ id: type.id, finishState: 'finished' })
+      expect(finished.finishState).toBe('finished')
+      const cleared = await client.sales.unitTypes.update({ id: type.id, finishState: null })
+      expect(cleared.finishState).toBeNull()
+      const events = await tx
+        .select({ after: auditEvents.after })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.unit_type.updated'),
+          ),
+        )
+      expect(JSON.stringify(events)).toContain('Finished')
+      await expect(
+        client.sales.unitTypes.create({
+          projectId: w.vg.id,
+          name: 'Shell',
+          kind: 'house',
+          sizeSqm: '100',
+          finishState: 'painted' as never,
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    }))
+
   it('refuses a name the project has in any case, and a 31st type', () =>
     withRollback(async (tx) => {
       const w = await salesWorld(tx)

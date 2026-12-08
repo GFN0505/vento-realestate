@@ -90,6 +90,8 @@ describe('discarding unfinished staff accounts', () => {
           // only through `member` procedures.
           'boq_items.created_by_user_id',
           'boq_items.updated_by_user_id',
+          // Branding and price sheet links (Sales slice 3): only through `member` procedures.
+          'brandings.updated_by_user_id',
           'budget_baselines.kept_by_user_id',
           // Buyers and KYC (Sales slice 2), like the rest of Sales, only through `member` procedures.
           'buyer_kyc.decided_by_user_id',
@@ -152,6 +154,8 @@ describe('discarding unfinished staff accounts', () => {
           'platform_audit_events.actor_user_id',
           // Sales (slice 1), like the rest of the modules, only through `member` procedures.
           'price_lists.created_by_user_id',
+          'price_sheet_links.created_by_user_id',
+          'price_sheet_links.turned_off_by_user_id',
           'project_issues.raised_by_user_id',
           'project_issues.resolved_by_user_id',
           'project_milestones.created_by_user_id',

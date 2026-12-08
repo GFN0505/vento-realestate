@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { PriceSheetLink } from '@vento/shared'
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { priceSheetLinks, projects, users } from '@/db/schema'
 import type { LinkOffReason } from '@/db/schema/price-sheet'
@@ -330,7 +331,7 @@ export async function turnOffLinksFor(
       return {
         organizationId,
         action: 'sales.price_sheet_link.turned_off' as const,
-        actor: { userId: null, name: 'Vento' },
+        actor: SYSTEM_ACTOR,
         target: { type: 'project', id: r.projectId, label: p?.name ?? null },
         metadata: { projectId: r.projectId, entityId: p?.entityId ?? null, linkId: r.id, reason },
       }
