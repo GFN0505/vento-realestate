@@ -43,7 +43,8 @@ export const duplicateOverride = z.strictObject({
     .min(DUPLICATE_REASON_MIN, { message: 'Say why this is a different person or company' })
     .max(DUPLICATE_REASON_MAX, { message: `Use ${DUPLICATE_REASON_MAX} characters or fewer` })
     .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
-  contactIds: z.array(id).min(1).max(MAX_MATCHES),
+  // Empty when every match is one the viewer can't open: those count as seen (security M2).
+  contactIds: z.array(id).max(MAX_MATCHES),
 })
 export type DuplicateOverride = z.infer<typeof duplicateOverride>
 

@@ -4,6 +4,7 @@ import { ClipboardListIcon, PlusIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { phoneText } from '@/features/contacts/contact-words'
 import { compactNaira, naira } from '@/features/projects/costs/money-words'
 import { formatDate } from '@/lib/format'
 
@@ -27,7 +28,7 @@ export function VendorDetails({
       label: 'Phone',
       value: v.phone && (
         <a href={`tel:${v.phone.replace(/[^\d+]/g, '')}`} className={`${link} tabular-nums`}>
-          {v.phone}
+          {phoneText(v.phone)}
         </a>
       ),
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { JFIF, jpeg, segment } from './jpeg.test-helpers'
 import { jpegFrame } from './jpeg-frame'
-import { decodeSize } from './resize'
+import { decodeSize } from './resize-photo'
 
 const buffer = (bytes: Uint8Array) => bytes.slice().buffer
 

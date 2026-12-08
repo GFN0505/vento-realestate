@@ -7,6 +7,9 @@ import {
   PlusIcon,
   TagIcon,
   TagsIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon,
 } from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -18,6 +21,44 @@ import { useDebouncedValue } from '@/lib/use-debounced-value'
 const MIN_SEARCH = 2
 const FOUND = 5
 
+/**
+ * What a found buyer answers to in ⌘K's own matching: the name, the email and the phone as
+ * people type it ("+234 805 118 2290" and "0805 118 2290"). Kept stable rather than only the
+ * search, because cmdk scores an item when it appears and a result kept from the last search
+ * would otherwise stay hidden for the next one.
+ */
+export function buyerKeywords(
+  buyer: { name: string; email: string | null; phone: string | null },
+  search: string,
+): string[] {
+  const words = [buyer.name, search.trim()]
+  if (buyer.email) words.push(buyer.email)
+  const digits = buyer.phone?.replace(/\D/g, '') ?? ''
+  if (digits) {
+    words.push(digits)
+    // A Nigerian number as written at home: 0 and the 10 digits, grouped 4 · 3 · 4.
+    const local = /^234(\d{10})$/.exec(digits)?.[1]
+    if (local)
+      words.push(`0${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`, `0${local}`)
+    const national = digits.replace(/^(234|44|1)/, '')
+    words.push(`${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`)
+  }
+  return words
+}
+
+/**
+ * "Diaspora · UK". Spelt out here: importing the catalog for a few words would put its chunk's
+ * name in Home's first load (the palette's preload list).
+ */
+const SEGMENTS: Record<string, string> = {
+  local: 'Local',
+  diaspora_uk: 'Diaspora · UK',
+  diaspora_us: 'Diaspora · US',
+  diaspora_ca: 'Diaspora · Canada',
+  diaspora_uae: 'Diaspora · UAE',
+  other: 'Diaspora · other',
+}
+
 /** The project page's id when that's where ⌘K was opened. */
 function useProjectPageId(): string | undefined {
   return useRouterState({
@@ -27,9 +68,11 @@ function useProjectPageId(): string | undefined {
 }
 
 /**
- * Sales in ⌘K (slice 1 plan §7): **Go to Units**, **Go to Price lists**, **Add units** (Sales
- * create), **New price list** (Sales edit), on a project's page **Add units to this project**,
- * and units the server finds by number ("A-14 · Victoria Gardens Phase 2").
+ * Sales in ⌘K (slice 1 plan §7, slice 2 plan §7): **Go to Units**, **Go to Price lists**, **Go to
+ * Buyers**, **Add units** and **Add buyer** (Sales create), **New price list** (Sales edit), on a
+ * project's page **Add units to this project**, units the server finds by number ("A-14 ·
+ * Victoria Gardens Phase 2") and buyers by name, phone or email ("Chidi Eze · Diaspora · UK").
+ * "Go to Contacts" comes from the navigation registry. ID numbers are never searchable here.
  */
 export function SalesCommands({ search, close }: { search: string; close: () => void }) {
   const access = useEffectiveAccess()
@@ -49,10 +92,21 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
     }),
     enabled,
   })
+  const buyerResults = useQuery({
+    ...orpc.sales.buyers.list.queryOptions({
+      input: { q, page: 1, pageSize: FOUND, archived: false, sort: 'name', dir: 'asc' },
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+    enabled,
+  })
   const asking = enabled && search.trim().length >= MIN_SEARCH
   const units = asking ? (results.data?.items ?? []) : []
-  const searching =
-    asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
+  const buyers = asking ? (buyerResults.data?.items ?? []) : []
+  const typing = q !== search.trim()
+  const searching = asking && (typing || (results.isFetching && results.isPlaceholderData))
+  const searchingBuyers =
+    asking && (typing || (buyerResults.isFetching && buyerResults.isPlaceholderData))
   const go = (fn: () => Promise<void>) => () => {
     close()
     void fn()
@@ -77,6 +131,24 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           <TagsIcon aria-hidden />
           Go to Price lists
         </CommandItem>
+        <CommandItem
+          value="sales:buyers"
+          keywords={['Go to Buyers', 'sales buyers customers kyc diaspora']}
+          onSelect={go(() => router.navigate({ to: '/sales/buyers' }))}
+        >
+          <UsersIcon aria-hidden />
+          Go to Buyers
+        </CommandItem>
+        {canCreate && (
+          <CommandItem
+            value="sales:add-buyer"
+            keywords={['Add buyer', 'new buyer customer client person company']}
+            onSelect={go(() => router.navigate({ to: '/sales/buyers', search: { sheet: 'add' } }))}
+          >
+            <UserPlusIcon aria-hidden />
+            Add buyer
+          </CommandItem>
+        )}
         {canCreate && projectId && (
           <CommandItem
             value="sales:add-units-here"
@@ -153,6 +225,45 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
               <CommandHint>{unit.type.name}</CommandHint>
             </CommandItem>
           ))}
+        </CommandGroup>
+      )}
+      {(buyers.length > 0 || searchingBuyers) && (
+        <CommandGroup heading="Buyers found">
+          {searchingBuyers && buyers.length === 0 && (
+            <CommandItem
+              value="buyer:searching"
+              keywords={[search.trim()]}
+              disabled
+              className="text-muted-foreground"
+            >
+              <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
+              Searching buyers…
+            </CommandItem>
+          )}
+          {buyers.map((buyer) => {
+            const segment = buyer.segment ? SEGMENTS[buyer.segment] : undefined
+            return (
+              <CommandItem
+                key={buyer.id}
+                value={`buyer:${buyer.id}`}
+                keywords={buyerKeywords(buyer, search)}
+                className={searchingBuyers ? 'opacity-60' : undefined}
+                onSelect={go(() =>
+                  router.navigate({
+                    to: '/contacts/{-$contactId}',
+                    params: { contactId: buyer.id },
+                    search: { from: 'buyers' },
+                  }),
+                )}
+              >
+                <UserIcon aria-hidden />
+                <span className="truncate">
+                  {buyer.name}
+                  {segment && ` · ${segment}`}
+                </span>
+              </CommandItem>
+            )
+          })}
         </CommandGroup>
       )}
     </>

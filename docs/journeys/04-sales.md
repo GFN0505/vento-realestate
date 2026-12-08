@@ -34,7 +34,7 @@
 
 **Steps** (stepped sheet, *New subscription flow*, per [the Sales spec](../specs/sales-and-crm.md) slice 3; optionally after *Reserve* "A-14 for Ifeoma Nnaji, 72 hours" from the grid)
 1. **Unit** (1, "Start subscription"): pre-selected from the grid; list price from the current price list.
-2. **Buyer** (2): pick an existing contact or add one (name, phone with country code, email, country of residence). KYC fields if not yet verified (or "Add KYC later"). Country of residence sets the segment and the default currency. "Next" (3).
+2. **Buyer** (2): pick an existing buyer or add one as in J-SAL-09 (name, phone with country code, email, country of residence, with the duplicate check). KYC as in J-CMP-01 if not yet verified (or "Add KYC later"). Country of residence sets the segment and the default currency. "Next" (3).
 3. **Price:** discount with a reason (up to the limit at once, above it sent for approval); buyer pays in NGN, USD, GBP or EUR at the CBN rate (edits need a reason); the price is then fixed in that currency with the ₦ equivalent. "Next" (4).
 4. **Plan:** payments' template (outright, 6/12/24 months) → deposit, months, first instalment → schedule preview. "Next" (5).
 5. **Review:** every line with Edit; "Email the letter of offer" on. "Create subscription" (6). Total, deposit (due by the offer date) and first instalment stay pinned under every step.
@@ -106,3 +106,18 @@
 
 **Behind the scenes:** commission earned only on cleared receipts; payment posts to the ledger; the realtor sees `paid` in their portal with the WHT credit note.
 **Test:** `e2e/sales/commission-payout.spec.ts` **Status:** draft
+
+## J-SAL-09 · Add a buyer
+**Who / how often:** Sales manager or agent, several times a week, often on a phone at the site office.
+**Starts from:** *Sales → Buyers* → **Add buyer**, ⌘K "Add buyer", or a contact's page → **Add as buyer** (a vendor or contractor who is buying).
+
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 2, as built)
+1. **Add buyer** (1). The sheet (full screen on phones): **Person** or **Company**; full name (a company adds its RC number); **Phone (WhatsApp)** as a country code and the number (a pasted "+44 …" moves its code into the picker); email (optional); **Country of residence**, which shows the segment, e.g. "Diaspora · UK · usually pays in GBP"; a **Time zone** only for countries with several (US, Canada, Australia…); city and address (optional). The phone's code follows the country until a number is typed.
+2. Once the phone, email or RC number is complete and the field is left, the sheet checks every contact: "This phone number belongs to BUA Distributors Ltd (vendor)." → **Use BUA Distributors Ltd** adds the buyer role to that contact, fills only what it lacks and says what it kept ("Kept their email."), then opens the buyer's page; "This email belongs to Chidi Eze (buyer since 12 Oct)." → **Open Chidi Eze**. A contact the person can't open stays unnamed ("… belongs to another contact.") and offers only **Create anyway**. **Create anyway** asks **Why?** (kept in the audit trail with the contacts shown, never the phone or email); an RC number match can't be created anyway.
+3. **Save buyer** (2). Toast "Ifeoma Nnaji added as a buyer" with **Open**. The list shows them with their segment and "Not collected".
+4. Later: **Edit buyer** on their page (a contact who is also a vendor is read-only here unless the editor could edit the vendor: "… Change its name and phone from Vendors."); owners and admins **Archive buyer** from ⋯ with Undo, and **Restore buyer**.
+
+**Behind the scenes:** phones are stored in E.164 and matched by a key that also reads vendors' local numbers; the server checks for duplicates again on every save, so a skipped or raced check still asks; `sales.buyer.created`, `.duplicate_overridden`, `.updated`, `.archived`, `.restored` in the audit trail and the contact's Activity.
+**Watch for:** a buyer abroad shows their local time on their page ("13:04 in Manchester"); a vendor contact keeps its own name and phone when it becomes a buyer; an edit someone else saved first offers **Check the latest**.
+**Target:** under 30 seconds, 2 taps after typing. **Test:** `e2e/sales/buyers.spec.ts` **Status:** built (slice 2)
+

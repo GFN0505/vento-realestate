@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { isMetadataSegment, jpegSegments } from '../../src/features/site-diary/photos/jpeg-clean'
+import { isMetadataSegment, jpegSegments } from '../../src/lib/upload/jpeg-clean'
 import {
   expect,
   expectServerTotal,

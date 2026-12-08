@@ -193,6 +193,32 @@ describe('vendors', () => {
   })
 })
 
+describe('contacts', () => {
+  it('sits under Sales in the sidebar, right after it, at /contacts', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Contacts')).toBe(items.indexOf('Sales') + 1)
+    expect(navItem('contacts')).toMatchObject({ to: '/contacts', module: 'sales', flag: 'sales' })
+    expect(NAV_PATHS).toContain('/contacts')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'sales', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Contacts')
+      expect(labels(moreItems(perms(key), key))).toContain('Contacts')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Contacts')
+  })
+
+  it('shows wherever Sales does: nowhere without its flag or Sales view', () => {
+    const noSales = NAV_FLAGS.filter((f) => f !== 'sales')
+    expect(labels(visibleNav(navAccess(rolePerms('owner'), { features: noSales })))).not.toContain(
+      'Contacts',
+    )
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Contacts')
+    expect(labels(visibleNav(perms('sales')))).toContain('Contacts')
+  })
+})
+
 describe('purchase orders', () => {
   it('sits under Projects in the sidebar, right after Vendors, at /purchase-orders', () => {
     const items = labels(visibleNav(perms('owner')))
@@ -338,6 +364,7 @@ describe('availability', () => {
       'Vendors',
       'Purchase orders',
       'Sales',
+      'Contacts',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)

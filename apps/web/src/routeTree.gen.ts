@@ -51,6 +51,7 @@ import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.in
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
+import { Route as AppShellContactsChar123ContactIdChar125RouteImport } from './routes/_app/_shell/contacts.{-$contactId}'
 import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
 import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
 import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
@@ -60,6 +61,7 @@ import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/
 import { Route as AppShellProjectsProjectIdRouteImport } from './routes/_app/_shell/projects/$projectId'
 import { Route as AppShellPurchaseOrdersIndexRouteImport } from './routes/_app/_shell/purchase-orders.index'
 import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_shell/purchase-orders.$poId'
+import { Route as AppShellSalesBuyersRouteImport } from './routes/_app/_shell/sales/buyers'
 import { Route as AppShellSalesPriceListsRouteImport } from './routes/_app/_shell/sales/price-lists'
 import { Route as AppShellSalesUnitsRouteImport } from './routes/_app/_shell/sales/units'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
@@ -288,6 +290,12 @@ const ConsoleReleasesKeyRoute = ConsoleReleasesKeyRouteImport.update({
   path: '/releases/$key',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AppShellContactsChar123ContactIdChar125Route =
+  AppShellContactsChar123ContactIdChar125RouteImport.update({
+    id: '/contacts/{-$contactId}',
+    path: '/contacts/{-$contactId}',
+    getParentRoute: () => AppShellRoute,
+  } as any)
 const AppShellDiaryIndexRoute = AppShellDiaryIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -336,6 +344,11 @@ const AppShellPurchaseOrdersPoIdRoute =
     path: '/purchase-orders/$poId',
     getParentRoute: () => AppShellRoute,
   } as any)
+const AppShellSalesBuyersRoute = AppShellSalesBuyersRouteImport.update({
+  id: '/buyers',
+  path: '/buyers',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
 const AppShellSalesPriceListsRoute = AppShellSalesPriceListsRouteImport.update({
   id: '/price-lists',
   path: '/price-lists',
@@ -467,11 +480,13 @@ export interface FileRoutesByFullPath {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/diary/new': typeof AppShellDiaryNewRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -528,11 +543,13 @@ export interface FileRoutesByTo {
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
+  '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/diary/new': typeof AppShellDiaryNewRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -597,11 +614,13 @@ export interface FileRoutesById {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/_app/_shell/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
   '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/_app/_shell/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/_app/_shell/sales/buyers': typeof AppShellSalesBuyersRoute
   '/_app/_shell/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/_app/_shell/sales/units': typeof AppShellSalesUnitsRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
@@ -665,11 +684,13 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/contacts/{-$contactId}'
     | '/diary/new'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
+    | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
     | '/settings/approval-rules'
@@ -726,11 +747,13 @@ export interface FileRouteTypes {
     | '/console/organizations'
     | '/console/plans'
     | '/console/releases'
+    | '/contacts/{-$contactId}'
     | '/diary/new'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
+    | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
     | '/settings/approval-rules'
@@ -794,11 +817,13 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/_app/_shell/contacts/{-$contactId}'
     | '/_app/_shell/diary/new'
     | '/_app/_shell/goods/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
     | '/_app/_shell/purchase-orders/$poId'
+    | '/_app/_shell/sales/buyers'
     | '/_app/_shell/sales/price-lists'
     | '/_app/_shell/sales/units'
     | '/_app/_shell/settings/approval-rules'
@@ -1124,6 +1149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleReleasesKeyRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/_app/_shell/contacts/{-$contactId}': {
+      id: '/_app/_shell/contacts/{-$contactId}'
+      path: '/contacts/{-$contactId}'
+      fullPath: '/contacts/{-$contactId}'
+      preLoaderRoute: typeof AppShellContactsChar123ContactIdChar125RouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/diary/': {
       id: '/_app/_shell/diary/'
       path: '/'
@@ -1186,6 +1218,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/purchase-orders/$poId'
       preLoaderRoute: typeof AppShellPurchaseOrdersPoIdRouteImport
       parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/sales/buyers': {
+      id: '/_app/_shell/sales/buyers'
+      path: '/buyers'
+      fullPath: '/sales/buyers'
+      preLoaderRoute: typeof AppShellSalesBuyersRouteImport
+      parentRoute: typeof AppShellSalesRoute
     }
     '/_app/_shell/sales/price-lists': {
       id: '/_app/_shell/sales/price-lists'
@@ -1347,12 +1386,14 @@ const AppShellProjectsRouteWithChildren =
   AppShellProjectsRoute._addFileChildren(AppShellProjectsRouteChildren)
 
 interface AppShellSalesRouteChildren {
+  AppShellSalesBuyersRoute: typeof AppShellSalesBuyersRoute
   AppShellSalesPriceListsRoute: typeof AppShellSalesPriceListsRoute
   AppShellSalesUnitsRoute: typeof AppShellSalesUnitsRoute
   AppShellSalesUnitsUnitIdRoute: typeof AppShellSalesUnitsUnitIdRoute
 }
 
 const AppShellSalesRouteChildren: AppShellSalesRouteChildren = {
+  AppShellSalesBuyersRoute: AppShellSalesBuyersRoute,
   AppShellSalesPriceListsRoute: AppShellSalesPriceListsRoute,
   AppShellSalesUnitsRoute: AppShellSalesUnitsRoute,
   AppShellSalesUnitsUnitIdRoute: AppShellSalesUnitsUnitIdRoute,
@@ -1421,6 +1462,7 @@ interface AppShellRouteChildren {
   AppShellSalesRoute: typeof AppShellSalesRouteWithChildren
   AppShellSettingsRoute: typeof AppShellSettingsRouteWithChildren
   AppShellIndexRoute: typeof AppShellIndexRoute
+  AppShellContactsChar123ContactIdChar125Route: typeof AppShellContactsChar123ContactIdChar125Route
   AppShellGoodsNewRoute: typeof AppShellGoodsNewRoute
   AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
   AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
@@ -1444,6 +1486,8 @@ const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSalesRoute: AppShellSalesRouteWithChildren,
   AppShellSettingsRoute: AppShellSettingsRouteWithChildren,
   AppShellIndexRoute: AppShellIndexRoute,
+  AppShellContactsChar123ContactIdChar125Route:
+    AppShellContactsChar123ContactIdChar125Route,
   AppShellGoodsNewRoute: AppShellGoodsNewRoute,
   AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
   AppShellVendorsChar123VendorIdChar125Route:

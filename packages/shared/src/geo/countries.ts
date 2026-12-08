@@ -164,6 +164,9 @@ export function dialCountry(e164: string): Country | null {
 /** Groups national digits for reading: "8034127781" → "803 412 7781", "7911123456" → "7911 123 456". */
 function groupNational(dial: string, n: string): string {
   if (n.length === 10 && dial === '44') return `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}`
+  // Nigerian landlines: a one- or two-digit area code, then seven digits ("1 270 4455").
+  if (dial === '234' && n.length === 8) return `${n[0]} ${n.slice(1, 4)} ${n.slice(4)}`
+  if (dial === '234' && n.length === 9) return `${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5)}`
   if (n.length === 10) return `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`
   const groups: string[] = []
   let rest = n

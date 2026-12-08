@@ -1,7 +1,8 @@
 import { type Frame, jpegFrame } from './jpeg-frame'
 
-// Decode, turn upright and re-encode a photo twice (decision 0032): the full photo, long edge
-// 1,600 px at JPEG quality 0.8 (about 400 KB), and the thumbnail, 400 px at 0.7 (about 25 KB).
+// Decode, turn upright and re-encode a photo (decision 0032). Site photos twice: the full photo,
+// long edge 1,600 px at JPEG quality 0.8 (about 400 KB), and the thumbnail, 400 px at 0.7 (about
+// 25 KB). A KYC ID photo once, at 2,400 px so the print stays legible (Sales slice 2 plan §2).
 // A big JPEG is decoded straight to 1,600 px (a 12-megapixel decode is about 48 MB, too much for
 // a mid-range phone with ten photos), and the thumbnail is drawn from that. Re-encoding writes
 // no camera metadata. Runs in the photo worker, or on the page when the browser has no
@@ -9,6 +10,9 @@ import { type Frame, jpegFrame } from './jpeg-frame'
 
 export const FULL_SIZE = { longEdge: 1600, quality: 0.8 } as const
 export const THUMB_SIZE = { longEdge: 400, quality: 0.7 } as const
+export const ID_PHOTO_SIZE = { longEdge: 2400, quality: 0.85 } as const
+
+export type PhotoSize = { longEdge: number; quality: number }
 
 export type Encoded = { full: Blob; thumb: Blob; width: number; height: number }
 
@@ -21,10 +25,13 @@ export function fitSize(width: number, height: number, longEdge: number) {
   }
 }
 
-/** The size to decode a photo at: the full photo's, when it's smaller than the original. */
-export function decodeSize(frame: Frame | null): { width: number; height: number } | null {
+/** The size to decode a photo at: the largest one made, when it's smaller than the original. */
+export function decodeSize(
+  frame: Frame | null,
+  longEdge: number = FULL_SIZE.longEdge,
+): { width: number; height: number } | null {
   if (!frame) return null
-  const target = fitSize(frame.width, frame.height, FULL_SIZE.longEdge)
+  const target = fitSize(frame.width, frame.height, longEdge)
   return target.width < frame.width ? target : null
 }
 
@@ -35,8 +42,8 @@ const HEAD_BYTES = 128 * 1024
  * applied the size before turning the picture would hand back the wrong shape: that one is
  * decoded again as is.
  */
-async function decode(file: Blob): Promise<ImageBitmap> {
-  const target = decodeSize(jpegFrame(await file.slice(0, HEAD_BYTES).arrayBuffer()))
+async function decode(file: Blob, longEdge: number): Promise<ImageBitmap> {
+  const target = decodeSize(jpegFrame(await file.slice(0, HEAD_BYTES).arrayBuffer()), longEdge)
   if (target) {
     const small = await createImageBitmap(file, {
       imageOrientation: 'from-image',
@@ -88,7 +95,7 @@ function onPage(width: number, height: number): Surface {
 }
 
 export async function encodePhoto(file: Blob): Promise<Encoded> {
-  const bitmap = await decode(file)
+  const bitmap = await decode(file, FULL_SIZE.longEdge)
   try {
     const make = typeof OffscreenCanvas === 'function' ? offscreen : onPage
     const fullSize = fitSize(bitmap.width, bitmap.height, FULL_SIZE.longEdge)
@@ -102,6 +109,23 @@ export async function encodePhoto(file: Blob): Promise<Encoded> {
       thumb: await thumb.jpeg(THUMB_SIZE.quality),
       ...fullSize,
     }
+  } finally {
+    bitmap.close()
+  }
+}
+
+/**
+ * One JPEG at `size`, written fresh: no camera metadata (place, time, device) survives. A HEIC,
+ * PNG or WebP the browser can decode comes out as a JPEG too; one it can't decode throws.
+ */
+export async function encodeOne(file: Blob, size: PhotoSize): Promise<Blob> {
+  const bitmap = await decode(file, size.longEdge)
+  try {
+    const make = typeof OffscreenCanvas === 'function' ? offscreen : onPage
+    const fit = fitSize(bitmap.width, bitmap.height, size.longEdge)
+    const surface = make(fit.width, fit.height)
+    surface.draw(bitmap, fit.width, fit.height)
+    return await surface.jpeg(size.quality)
   } finally {
     bitmap.close()
   }

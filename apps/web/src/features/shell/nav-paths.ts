@@ -13,6 +13,7 @@ export const NAV_PATHS = [
   '/purchase-orders',
   '/estates',
   '/sales',
+  '/contacts',
   '/finance',
   '/hr',
   '/compliance',
@@ -30,8 +31,8 @@ export type NavPath = (typeof NAV_PATHS)[number]
 export const PAGE_PATHS = ['/goods/new'] as const
 
 /**
- * An app address as a plain string for `Link` and `navigate`. Vendors' route takes an optional
- * id, so the router's types spell it `/vendors/{-$vendorId}` and don't know a bare `/vendors`;
- * every other address passes through unchanged.
+ * An app address as a plain string for `Link` and `navigate`. Vendors' and Contacts' routes take
+ * an optional id, so the router's types spell them `/vendors/{-$vendorId}` and
+ * `/contacts/{-$contactId}` and don't know the bare address; every other address passes through.
  */
 export const navHref = (to: NavPath | `/${string}`): string => to

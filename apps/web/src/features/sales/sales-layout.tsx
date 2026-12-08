@@ -5,8 +5,8 @@ const tab =
   'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
- * Sales' pages under one row of tabs: Units and Price lists (Buyers and Subscriptions join with
- * slices 2 and 3). A unit's own page has a back link instead. `/sales` itself opens Units.
+ * Sales' pages under one row of tabs: Units, Price lists and Buyers (Subscriptions joins with
+ * slice 3). A unit's own page has a back link instead. `/sales` itself opens Units.
  */
 export function SalesLayout() {
   const matchRoute = useMatchRoute()
@@ -25,6 +25,7 @@ export function SalesLayout() {
             [
               ['/sales/units', 'Units'],
               ['/sales/price-lists', 'Price lists'],
+              ['/sales/buyers', 'Buyers'],
             ] as const
           ).map(([to, label]) => (
             <Link

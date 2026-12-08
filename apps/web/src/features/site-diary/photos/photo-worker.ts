@@ -1,4 +1,4 @@
-import { encodePhoto } from './resize'
+import { encodePhoto } from '@/lib/upload/resize-photo'
 
 // Compression off the main thread, so taps stay instant while photos are prepared (INP).
 type Request = { id: number; file: Blob }

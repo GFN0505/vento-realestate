@@ -1,18 +1,19 @@
 # Compliance and documents
 
 ## J-CMP-01 · Verify a buyer's KYC
-**Who / how often:** Sales agent or compliance officer, per new buyer.
-**Starts from:** Subscription `offered` with KYC not yet verified, or *Buyer KYC and e-KYC verification*.
+**Who / how often:** Sales records it with the buyer (often at the site office); Land & legal (or anyone else with Compliance edit) verifies, weekly.
+**Starts from:** a buyer's page (*Sales → Buyers* → the buyer, or *Contacts*); the verifier's queue is *Sales → Buyers* → **Pending verification** until Home's arrives with slice 3.
 
-**Steps**
-1. ID type (NIN, passport, driver's licence) and number, address, proof of address upload.
-2. "Verify" through the e-KYC provider: name and photo match shown. Or upload documents for manual review.
-3. For purchases above the AML threshold: source of funds and, for companies, directors and UBOs.
-4. Status `verified` (subscription becomes `active`) or `flagged` with notes.
+**Steps** (manual path, per [the Sales spec](../specs/sales-and-crm.md) slice 2, as built)
+1. Grace: the buyer's **KYC** card → **Add KYC** (1). The sheet says why the details are kept ("The law asks us to keep these details. Only people who handle KYC can see them."). **ID type** (NIN, Passport, Driver's licence), **ID number** (checked by its rules: "NIN has 11 digits. This one has 9."), **Issuing country** for a passport (Nigeria first), **ID expires** for a passport or licence, **Photo or scan of the ID** (take it with the phone's camera or pick a PDF or photo; photos are written again on the phone without their location, HEIC converted), **Residential address**, **Occupation**, **Source of funds** ("We ask every buyer for now."), and "Is the buyer, or a close relative or associate, in public office?" (Yes asks which role and the checks done). A company gives one director's name and ID, the CAC certificate, and its RC number from Edit buyer.
+2. **Save KYC** (2). Partial details save ("KYC saved · 2 details to add", the card lists what's still needed); complete ones read **Pending verification**. Once saved, the number shows only as "•••••3921", with **Replace number**.
+3. Grace sees no **Verify KYC**, only "You entered these details, so someone else verifies them."
+4. Ngozi: **Pending verification** chip → the buyer → **View** opens the scan through a 5-minute link → **Verify KYC** (1): the checklist of what she checked and a note (needed when the record was flagged or the buyer holds public office) → **Verify KYC** (2). The card reads "Verified by Ngozi Adeyemi, 12 Nov 2026".
+5. Or **Flag** with what needs checking ("Passport photo page is blurred. Asked for a new scan."). Clearing a flag is **Verify KYC** with a note.
 
-**Behind the scenes:** ID numbers encrypted at rest and masked in the UI; provider response stored; consent recorded (NDPA); audit event.
-**Watch for:** provider down (manual path); name mismatch (flag, not auto-reject); BVN never requested or stored.
-**Test:** `e2e/compliance/kyc.spec.ts` **Status:** draft
+**Behind the scenes:** ID numbers are encrypted with a key per organization and never returned whole, logged or audited (decision 0041); the ID number is read from its field only when saving and never kept on the device; every verify and flag is kept as a review (AML evidence); changing verified details sends KYC back to pending; an expired ID can be saved but not verified.
+**Watch for:** nobody else in the company has Compliance edit: the person who entered the details may verify, and the card says "No one else could verify, so the person who entered the details did."; the sale's agent can't verify (slice 3, with subscriptions); scans open only for Compliance edit; no e-KYC provider, proof-of-address upload, UBO list or consent step in this release (legal obligation is the basis).
+**Test:** `e2e/compliance/kyc.spec.ts` **Status:** built (manual, slice 2)
 
 ## J-CMP-02 · Review an AML flag
 **Who / how often:** Compliance officer, as flags arise.

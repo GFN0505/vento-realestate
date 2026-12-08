@@ -10,7 +10,10 @@ export function useDiscard(dirty: boolean, guard: Guard, onClose: () => void, pa
   const leave = useSheetGuard(dirty, param)
   guard.current = dirty
     ? () => {
-        leave.ask()
+        // Esc again while the confirm is up means "keep editing", whichever layer hears it
+        // first (the confirm's own Esc handler can register a frame after it shows).
+        if (leave.asking) leave.keepEditing()
+        else leave.ask()
         return false
       }
     : null
