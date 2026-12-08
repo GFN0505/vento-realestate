@@ -10,7 +10,7 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import { entities, projects } from '@/db/schema'
 import { loadLogo } from '@/documents/pdf/brand'
-import { conflict, notFound } from '@/lib/errors'
+import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject, projectScope, projectTarget } from '@/modules/projects/project-access'
 import { latestLink } from './price-sheet-links'
@@ -23,6 +23,8 @@ import { salesMetadata } from './sales-access'
 // The PDFs are drawn now and not stored: a sheet is only true at its "as at".
 
 const PDF = 'application/pdf'
+/** As many projects as `combinedSheetInput` lets a person choose. */
+const MAX_COMBINED = 50
 
 async function factsFor(ctx: ServiceContext, projectId: string, now: Date) {
   const p = await loadProject(ctx.db, ctx, projectId)
@@ -127,6 +129,14 @@ async function combinedScope(ctx: ServiceContext, input: CombinedInput) {
       ),
     )
     .orderBy(asc(projects.name))
+  // "All" is a company's live projects in scope; past 50, the sheet is too long to be useful and
+  // too heavy to draw under the shared render cap.
+  if (!chosen && rows.length > MAX_COMBINED) {
+    throw badRequest(
+      'too_many_projects',
+      `${company.name} has ${rows.length} projects. Choose up to ${MAX_COMBINED} for one sheet.`,
+    )
+  }
   // A chosen project that isn't there (another company's, out of scope, archived) is NOT_FOUND,
   // whatever the reason, so the answer says nothing about it.
   if (chosen && rows.length !== chosen.length)

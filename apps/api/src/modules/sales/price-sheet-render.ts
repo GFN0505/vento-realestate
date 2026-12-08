@@ -2,6 +2,7 @@ import {
   type BrandColours,
   type CombinedSheetModel,
   lagosTodayIso,
+  PRICE_SHEET_WORDS,
   type PriceSheetModel,
 } from '@vento/shared'
 import { createElement } from 'react'
@@ -14,8 +15,9 @@ import {
 } from '@/documents/pdf/price-sheet'
 import { renderPdf } from '@/documents/pdf/render'
 import { combinedView, sheetView } from '@/documents/price-sheet-view'
-import { conflict } from '@/lib/errors'
+import { conflict, tooManyRequests } from '@/lib/errors'
 import { logger } from '@/lib/logger'
+import { createSemaphore, type Semaphore } from '@/lib/semaphore'
 import { renderSheetPage, type SheetLogo } from '@/public/price-sheet-html'
 import type { Storage } from '@/storage'
 
@@ -44,11 +46,23 @@ export function dataUriLogo(logo: LogoImage | null): SheetLogo | null {
   }
 }
 
-/** A failed render is a CONFLICT the person can retry: never a 500, never the model logged. */
+/**
+ * Every price sheet PDF on this instance, staff or public, draws under one cap of 2 at once: a
+ * render is CPU-bound and blocks the event loop, so a third is refused rather than queued.
+ */
+export const PDF_RENDER_SLOTS: Semaphore = createSemaphore(2)
+
+/**
+ * A failed render is a CONFLICT the person can retry: never a 500, never the model logged. No
+ * free slot is TOO_MANY_REQUESTS (the public route answers its own 429 page).
+ */
 async function render(
   organizationId: string,
   draw: () => Promise<Uint8Array>,
+  slots: Semaphore,
 ): Promise<Uint8Array> {
+  const release = slots.tryAcquire()
+  if (!release) throw tooManyRequests(PRICE_SHEET_WORDS.tooMany, 60)
   try {
     return await draw()
   } catch (error) {
@@ -57,6 +71,8 @@ async function render(
       error: error instanceof Error ? error.name : 'unknown',
     })
     throw conflict('pdf_failed', "We couldn't make the PDF. Try again.")
+  } finally {
+    release()
   }
 }
 
@@ -74,10 +90,13 @@ export function sheetPdf(
   model: PriceSheetModel,
   brand: Brand,
   logo: LogoImage | null,
+  slots: Semaphore = PDF_RENDER_SLOTS,
 ): Promise<Uint8Array> {
   const view = sheetView(model, brand)
-  return render(organizationId, () =>
-    renderPdf(createElement(PriceSheetDocument, { view, logo: pdfLogo(logo) })),
+  return render(
+    organizationId,
+    () => renderPdf(createElement(PriceSheetDocument, { view, logo: pdfLogo(logo) })),
+    slots,
   )
 }
 
@@ -88,8 +107,10 @@ export function combinedPdf(
   logo: LogoImage | null,
 ): Promise<Uint8Array> {
   const view = combinedView(model, brand)
-  return render(organizationId, () =>
-    renderPdf(createElement(CombinedSheetDocument, { view, logo: pdfLogo(logo) })),
+  return render(
+    organizationId,
+    () => renderPdf(createElement(CombinedSheetDocument, { view, logo: pdfLogo(logo) })),
+    PDF_RENDER_SLOTS,
   )
 }
 

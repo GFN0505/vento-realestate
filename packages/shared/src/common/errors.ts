@@ -128,6 +128,8 @@ export const badRequestReason = z.enum([
   'too_many_units',
   /** A project already with 30 unit types. */
   'too_many_types',
+  /** A combined price sheet over more than 50 projects ("Choose up to 50 projects …"). */
+  'too_many_projects',
   /** A run that would take the project past 50 areas. */
   'too_many_areas',
   /** The same number in two rows of a run ("A-05 is in two rows."). */

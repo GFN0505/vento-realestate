@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { ORPCError } from '@orpc/server'
 import { PRICE_SHEET_WORDS } from '@vento/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
@@ -8,16 +9,21 @@ import { loadLogo } from '@/documents/pdf/brand'
 import { logger } from '@/lib/logger'
 import type { RateLimiter } from '@/lib/rate-limit'
 import { requestScope } from '@/lib/request-scope'
+import type { Semaphore } from '@/lib/semaphore'
 import { contentDisposition } from '@/modules/files/files.records'
 import { hashToken, TOKEN_SHAPE } from '@/modules/sales/price-sheet-links'
 import { loadPriceSheet, type PriceSheetFacts } from '@/modules/sales/price-sheet-model'
-import { sheetFilename, sheetHtml, sheetPdf } from '@/modules/sales/price-sheet-render'
+import {
+  PDF_RENDER_SLOTS,
+  sheetFilename,
+  sheetHtml,
+  sheetPdf,
+} from '@/modules/sales/price-sheet-render'
 import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
 import { renderNeutralPage } from './price-sheet-html'
-import { createSemaphore, type Semaphore } from './semaphore'
 
 // The public price sheet (decision 0044, plan §5): the only page a buyer opens with no account.
 // Not oRPC and mounted before Better Auth, so it reads no session and sets no cookie. Order per
@@ -35,7 +41,7 @@ export type PublicDeps = {
   storage: Storage
   rateLimiter: RateLimiter
   features: FeatureStore
-  /** Tests pass a small one; the server keeps 2 per instance. */
+  /** Tests pass their own; the server shares PDF_RENDER_SLOTS with staff renders. */
   pdfSlots?: Semaphore
 }
 
@@ -123,7 +129,7 @@ function limited(limiter: RateLimiter, token: string, weight: number): number {
 }
 
 export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
-  const slots = deps.pdfSlots ?? createSemaphore(2)
+  const slots = deps.pdfSlots ?? PDF_RENDER_SLOTS
   const app = new Hono<PublicEnv>()
 
   // Shape, then limits, before any read: a guessed token costs at most a counter.
@@ -162,34 +168,28 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
   app.get('/p/:token/pdf', async (c) => {
     const nonce = c.get('nonce')
     const token = c.req.param('token')
-    const release = slots.tryAcquire()
-    if (!release) return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
+    // The cap is shared with staff renders; refuse before the reads when it's already full.
+    if (slots.full) return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
+    const live = await liveLink(deps, token, new Date())
+    if (!live) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+    const { facts } = live
+    // Nothing to print: the page says why.
+    if (facts.model.state !== 'ready') return c.redirect(`/p/${token}`, 303)
+    const logo = await loadLogo(deps.db, deps.storage, live.organizationId, facts.brand.logoFileId)
+    let bytes: Uint8Array
     try {
-      const live = await liveLink(deps, token, new Date())
-      if (!live) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
-      const { facts } = live
-      // Nothing to print: the page says why.
-      if (facts.model.state !== 'ready') return c.redirect(`/p/${token}`, 303)
-      const logo = await loadLogo(
-        deps.db,
-        deps.storage,
-        live.organizationId,
-        facts.brand.logoFileId,
-      )
-      let bytes: Uint8Array
-      try {
-        bytes = await sheetPdf(live.organizationId, facts.model, facts.brand, logo)
-      } catch {
-        // sheetPdf logged it without the model.
-        return neutral(c, nonce, 503, PRICE_SHEET_WORDS.pdfFailed, `/p/${token}/pdf`)
+      bytes = await sheetPdf(live.organizationId, facts.model, facts.brand, logo, slots)
+    } catch (error) {
+      if (error instanceof ORPCError && error.code === 'TOO_MANY_REQUESTS') {
+        return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
       }
-      const name = sheetFilename(`${facts.model.card.name} price sheet`, facts.model.asAt)
-      c.header('Content-Type', 'application/pdf')
-      c.header('Content-Disposition', contentDisposition('attachment', name))
-      return c.body(new Uint8Array(bytes), 200)
-    } finally {
-      release()
+      // sheetPdf logged it without the model.
+      return neutral(c, nonce, 503, PRICE_SHEET_WORDS.pdfFailed, `/p/${token}/pdf`)
     }
+    const name = sheetFilename(`${facts.model.card.name} price sheet`, facts.model.asAt)
+    c.header('Content-Type', 'application/pdf')
+    c.header('Content-Disposition', contentDisposition('attachment', name))
+    return c.body(new Uint8Array(bytes), 200)
   })
 
   app.get('/p/:token/logo', async (c) => {

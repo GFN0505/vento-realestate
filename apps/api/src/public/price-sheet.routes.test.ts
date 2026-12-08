@@ -7,13 +7,13 @@ import { brandings, organizationOverrides, projects, units } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
+import { createSemaphore, type Semaphore } from '@/lib/semaphore'
 import { NEVER_PUBLIC, priceSheetWorld, VENTO_MARK } from '@/modules/sales/price-sheet.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createReadyFile, setOverride } from '@/test/factories'
 import { throwingDb } from '@/test/throwing-db'
-import { createSemaphore, type Semaphore } from './semaphore'
 
 // The public price sheet over HTTP (decision 0044, plan §11 "Links"): the page and its PDF for a
 // live link; one identical neutral 404 for every dead cause; limits before any read; the headers
@@ -152,7 +152,9 @@ describe('GET /p/:token/pdf', () => {
       const { w, token, app } = await shared(tx)
       await tx.update(projects).set({ name: 'Ọmọ Gardens' }).where(eq(projects.id, w.vg.id))
       const header = (await app.request(`/p/${token}/pdf`)).headers.get('content-disposition') ?? ''
-      expect(header).toMatch(/^attachment; filename="_m_ Gardens price sheet \d{4}-\d{2}-\d{2}\.pdf"; /)
+      expect(header).toMatch(
+        /^attachment; filename="_m_ Gardens price sheet \d{4}-\d{2}-\d{2}\.pdf"; /,
+      )
       expect(header).toContain("filename*=UTF-8''%E1%BB%8Cm%E1%BB%8D%20Gardens%20price%20sheet%20")
       expect(/^[\x20-\x7e]*$/.test(header)).toBe(true)
     }))

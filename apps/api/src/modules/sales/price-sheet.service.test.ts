@@ -6,7 +6,7 @@ import { auditEvents, brandings, units } from '@/db/schema'
 import { CombinedSheetDocument, PriceSheetDocument } from '@/documents/pdf/price-sheet'
 import { combinedView, sheetView } from '@/documents/price-sheet-view'
 import { withRollback } from '@/test/db'
-import { createOrganization, createReadyFile } from '@/test/factories'
+import { createOrganization, createProject, createReadyFile } from '@/test/factories'
 import { pdfText } from '@/test/pdf-text'
 import {
   combinedSheetPdf,
@@ -22,7 +22,7 @@ import {
   VENTO_MARK,
 } from './price-sheet.test-world'
 import { loadCombinedSheet, loadPriceSheet } from './price-sheet-model'
-import { sheetHtml } from './price-sheet-render'
+import { PDF_RENDER_SLOTS, sheetHtml } from './price-sheet-render'
 
 // The price sheet's data and outputs (plan §11, design §8, decisions 0044 and 0045): sellable
 // units only, by type, with no unit numbers, sizes or blocks and no Vento mark in any buyer's
@@ -169,6 +169,19 @@ describe('price sheet service', () => {
       expect(JSON.stringify(event)).not.toMatch(/85000000|A-0/)
     }))
 
+  it('shares the render cap with the public route: a third render at once is refused', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      const held = [PDF_RENDER_SLOTS.tryAcquire(), PDF_RENDER_SLOTS.tryAcquire()]
+      try {
+        await expect(priceSheetPdf(await w.ctxOf(w.grace.user), w.vg.id)).rejects.toMatchObject({
+          code: 'TOO_MANY_REQUESTS',
+        })
+      } finally {
+        for (const release of held) release?.()
+      }
+    }))
+
   it('previews the page the buyer sees, without a download link', () =>
     withRollback(async (tx) => {
       const w = await priceSheetWorld(tx)
@@ -240,6 +253,24 @@ describe('combined sheet', () => {
         projectIds: [w.vg.id],
       })
       expect(file.name).toMatch(/^Victoria Gardens Phase 2 price sheet/)
+    }))
+
+  it('refuses "all" past 50 projects, saying how many to choose', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      for (let i = 0; i < 50; i += 1) {
+        await createProject(tx, w.org, { entityId: w.victoria.id, name: `Phase ${i + 10}` })
+      }
+      await expect(
+        getCombinedSheet(await w.ctxOf(w.grace.user), {
+          entityId: w.victoria.id,
+          projectIds: 'all',
+        }),
+      ).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        data: { reason: 'too_many_projects' },
+        message: 'Victoria Gardens Dev. Ltd has 51 projects. Choose up to 50 for one sheet.',
+      })
     }))
 
   it('refuses a chosen project of another company as NOT_FOUND', () =>
