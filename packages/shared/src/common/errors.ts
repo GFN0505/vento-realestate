@@ -151,6 +151,9 @@ export const badRequestReason = z.enum([
   'id_number_needed',
   /** The Buyers list's KYC filter without Compliance view. */
   'kyc_not_visible',
+  // Payments (slice 1).
+  /** A sale's schedule choices the stored plan refuses (the message is the schedule's words). */
+  'schedule_invalid',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
