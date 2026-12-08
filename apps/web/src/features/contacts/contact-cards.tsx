@@ -17,7 +17,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const link =
-  'rounded-sm text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-1.5'
+  'rounded-sm text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
 
 /** Details (board ContactProfile): only what's known, phone and email as links. */
 export function ContactDetails({ contact: c }: { contact: ContactDetail }) {
@@ -77,9 +77,9 @@ export function Relationships({
       </h2>
       <dl className="flex flex-col divide-y">
         {c.buyer && (
-          <div className="flex items-baseline justify-between gap-4 py-2 text-[13px]">
+          <div className="flex flex-col gap-0.5 py-2 text-[13px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
             <dt className="shrink-0 text-muted-foreground">Buyer</dt>
-            <dd className="min-w-0 text-right">
+            <dd className="min-w-0 sm:text-right">
               <span className="block font-medium">
                 {c.buyer.archivedAt
                   ? `Archived ${formatDate(c.buyer.archivedAt)}`
@@ -92,14 +92,14 @@ export function Relationships({
           </div>
         )}
         {c.vendor && vendorRole && (
-          <div className="flex items-baseline justify-between gap-4 py-2 text-[13px]">
+          <div className="flex flex-col gap-0.5 py-2 text-[13px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
             <dt className="shrink-0 text-muted-foreground">
               {c.roles
                 .filter((r) => r !== 'buyer')
                 .map((r) => CONTACT_ROLE_LABELS[r])
                 .join(' and ')}
             </dt>
-            <dd className="min-w-0 text-right">
+            <dd className="min-w-0 sm:text-right">
               <span className="block font-medium">
                 {c.vendor.trades.map((t) => VENDOR_TRADE_LABELS[t]).join(', ') || '—'}
                 {c.vendor.archivedAt && ' · archived'}

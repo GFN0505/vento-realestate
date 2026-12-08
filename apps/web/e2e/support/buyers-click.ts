@@ -24,13 +24,12 @@ export const isPhone = (testInfo: { project: { name: string } }) =>
 
 export const test = buyersTest.extend<{
   /** signIn at the project's exact width, in the given theme. */
-  signInAt: (role: Role, theme?: Theme, options?: { raw?: boolean }) => Promise<Page>
+  signInAt: (role: Role, theme?: Theme) => Promise<Page>
 }>({
   signInAt: async ({ signIn }, use, testInfo) => {
-    await use(async (role, theme = 'light', options = {}) => {
+    await use(async (role, theme = 'light') => {
       const page = await signIn(role)
       await page.addInitScript((t) => localStorage.setItem('vento-theme', t), theme)
-      if (isPhone(testInfo) && !options.raw) await holdProfileInsidePhone(page)
       await page.setViewportSize(
         isPhone(testInfo)
           ? { width: PHONE_WIDTH, height: 812 }
@@ -41,23 +40,6 @@ export const test = buyersTest.extend<{
     })
   },
 })
-
-/**
- * KNOWN APP BUG (reported, see the profile fit test): at 375 px a buyer's profile is 386 px wide,
- * so the mobile browser zooms the page out and Playwright's clicks land beside their targets.
- * Every other phone test would hang on it, so they hold the profile's grid to the screen; the
- * fit test signs in with `raw: true` and sees the page as it ships.
- */
-async function holdProfileInsidePhone(page: Page) {
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style')
-      style.textContent =
-        '@media (max-width: 1023px) { main .grid.items-start { grid-template-columns: minmax(0, 1fr) } }'
-      document.head.append(style)
-    })
-  })
-}
 
 export async function expectTheme(page: Page, theme: Theme) {
   await expect

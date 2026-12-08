@@ -20,7 +20,7 @@ export function ContactSkeleton() {
           <Skeleton className="h-3.5 w-96 max-w-full" />
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="flex flex-col gap-4">
           {card(5)}
           {card(3)}

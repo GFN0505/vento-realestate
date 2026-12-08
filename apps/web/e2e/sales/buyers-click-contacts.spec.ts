@@ -227,8 +227,8 @@ test('Profile KYC card: an expired ID shows the rose outline over pending and ve
   const card = await cardOf(ngozi)
   await expect(card.getByText('Expired ID')).toBeVisible()
   await expect(card.getByText(/expired 31 Jan 2024/)).toBeVisible()
-  // Verify stays, off, with the server's reason beside it.
-  await expect(card.getByRole('button', { name: 'Verify KYC' })).toBeDisabled()
+  // UI review: no Verify KYC button, only the server's reason.
+  await expect(card.getByRole('button', { name: 'Verify KYC' })).toHaveCount(0)
   await expect(
     card.getByText(/Ifeoma's passport expired on 31 Jan\w* 2024\. Add the new one\./),
   ).toBeVisible()
@@ -247,7 +247,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`Profile: the page, the KYC card and its buttons fit and are tappable (${theme})`, async ({
     signInAt,
   }, testInfo) => {
-    const ngozi = await signInAt('landLegal', theme, { raw: true })
+    const ngozi = await signInAt('landLegal', theme)
     await ngozi.goto('/sales/buyers')
     await buyerLink(ngozi, BUYERS.ifeoma).click()
     await expectTheme(ngozi, theme)

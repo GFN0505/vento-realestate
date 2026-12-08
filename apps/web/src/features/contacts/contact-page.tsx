@@ -103,14 +103,14 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
       />
       {/* Phones read KYC, Details, Relationships, then Activity; from 1024 px the side column
           holds Details and Relationships beside KYC and Activity. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="contents min-w-0 flex-col gap-4 lg:flex">
           {seesKyc && (
-            <div className="max-lg:order-1">
+            <div className="min-w-0 max-lg:order-1">
               <KycSection contact={c} sheet={sheet} open={open} close={close} />
             </div>
           )}
-          <div className="max-lg:order-4">
+          <div className="min-w-0 max-lg:order-4">
             <ActivityCard
               id="contact-activity"
               query={activity}
@@ -121,10 +121,10 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
           </div>
         </div>
         <div className="contents min-w-0 flex-col gap-4 lg:flex">
-          <div className="max-lg:order-2">
+          <div className="min-w-0 max-lg:order-2">
             <ContactDetails contact={c} />
           </div>
-          <div className="max-lg:order-3">
+          <div className="min-w-0 max-lg:order-3">
             <Relationships contact={c} canOpenVendor={canOpenVendor} />
           </div>
         </div>

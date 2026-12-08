@@ -73,7 +73,7 @@ export function ContactHeader({
     <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4">
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
         <Avatar name={c.name} className="mt-0.5 size-11 text-sm max-sm:hidden" />
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1
               tabIndex={-1}
@@ -86,7 +86,7 @@ export function ContactHeader({
             {c.buyer?.archivedAt && <StatusBadge tone="slate">Archived buyer</StatusBadge>}
           </div>
           {facts.length > 0 && (
-            <p className="text-pretty text-[13px] text-muted-foreground tabular-nums">
+            <p className="text-pretty text-[13px] text-muted-foreground tabular-nums wrap-anywhere">
               {facts.join(' · ')}
             </p>
           )}
