@@ -137,10 +137,11 @@ apps/
                            prices/price-lists-search.ts (the routes' address parsers, which spell out their
                            values rather than import shared's Sales catalog). Slice 2: buyers/ (Sales →
                            Buyers, the buyer sheet with the live duplicate check) and kyc/ (the KYC card, the
-                           KYC sheet, Verify and Flag); buyers/buyers-search.ts is allowed in the entry
+                           KYC sheet, Verify and Flag); its address parser runs in the page's chunk (the route takes
+                           the address as typed)
       features/contacts/   Contacts (Sales slice 2): the directory at /contacts and the contact profile at
                            /contacts/<id> (one route, like vendors), which is also a buyer's page. Lazy and
-                           forbidden in the entry, except contacts-search.ts. An ID number lives only in its
+                           forbidden in the entry, its address parser included. An ID number lives only in its
                            uncontrolled input and is read once, at save (decision 0041)
       lib/upload/          multipart uploads, and the photo re-encoder shared by the site diary and KYC
                            (resize-photo.ts, jpeg-clean.ts; prepare-photo.ts writes a JPEG without metadata)
