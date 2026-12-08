@@ -102,17 +102,21 @@ async function liveLink(deps: PublicDeps, token: string, now: Date): Promise<Liv
   return { organizationId: row.organizationId, projectId: row.projectId, facts }
 }
 
-/** Seconds to wait, or 0. A PDF costs `weight` hits on both limits. */
+/**
+ * Seconds to wait, or 0. A PDF costs `weight` hits on both limits. The per-token counter is only
+ * touched once the address is within its limit, so random tokens from one address can't fill
+ * the limiter's map (each new token is a new key).
+ */
 function limited(limiter: RateLimiter, token: string, weight: number): number {
   const ip = requestScope().ip ?? 'unknown'
-  const tokenKey = hashToken(token).toString('base64url')
   let wait = 0
   for (let i = 0; i < weight; i += 1) {
-    wait = Math.max(
-      wait,
-      limiter.hit(`p:ip:${ip}`, PER_IP.max, PER_IP.windowMs),
-      limiter.hit(`p:token:${tokenKey}`, PER_TOKEN.max, PER_TOKEN.windowMs),
-    )
+    wait = Math.max(wait, limiter.hit(`p:ip:${ip}`, PER_IP.max, PER_IP.windowMs))
+  }
+  if (wait > 0) return wait
+  const tokenKey = hashToken(token).toString('base64url')
+  for (let i = 0; i < weight; i += 1) {
+    wait = Math.max(wait, limiter.hit(`p:token:${tokenKey}`, PER_TOKEN.max, PER_TOKEN.windowMs))
   }
   return wait
 }
@@ -121,20 +125,20 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
   const slots = deps.pdfSlots ?? createSemaphore(2)
   const app = new Hono<PublicEnv>()
 
-  // Shape and limits before any read: a guessed token costs nothing but a counter.
+  // Shape, then limits, before any read: a guessed token costs at most a counter.
   app.use('/p/*', async (c, next) => {
     const nonce = randomBytes(16).toString('base64')
     c.set('nonce', nonce)
     guard(c, nonce)
-    const [, , token = '', part] = c.req.path.split('/')
-    const known = part === undefined || part === 'pdf' || part === 'logo'
-    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+    const [, , token = '', part, ...extra] = c.req.path.split('/')
+    const known = extra.length === 0 && (part === undefined || part === 'pdf' || part === 'logo')
+    // Shape first: a malformed address costs no counter and no read.
+    if ((c.req.method !== 'GET' && c.req.method !== 'HEAD') || !known || !TOKEN_SHAPE.test(token)) {
       return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
     }
     if (limited(deps.rateLimiter, token, part === 'pdf' ? 2 : 1) > 0) {
       return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
     }
-    if (!known || !TOKEN_SHAPE.test(token)) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
     await next()
   })
 

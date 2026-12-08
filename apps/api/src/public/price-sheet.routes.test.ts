@@ -181,6 +181,31 @@ describe('limits', () => {
     expect(res.status).toBe(429)
   })
 
+  it('50,000 random tokens from one address leave the map bounded and sign-in limits working', async () => {
+    const limiter = createRateLimiter(true)
+    const app = appOn(throwingDb(), { limiter })
+    const started = performance.now()
+    for (let i = 0; i < 50_000; i += 1) {
+      const token = i.toString(36).padStart(22, 'A')
+      const res = await app.request(`/p/${token}`)
+      if (i >= 30) expect(res.status).toBe(429)
+    }
+    // One address key and the 30 tokens it was allowed before its limit.
+    expect(limiter.size).toBeLessThanOrEqual(31)
+    expect(performance.now() - started).toBeLessThan(30_000)
+    for (let i = 0; i < 5; i += 1) expect(limiter.hit('sign-in:ip:102.89.34.17', 5)).toBe(0)
+    expect(limiter.hit('sign-in:ip:102.89.34.17', 5)).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('a bad shape is 404 without a read or a counter', async () => {
+    const limiter = createRateLimiter(true)
+    expect((await appOn(throwingDb(), { limiter }).request('/p/not-a-token')).status).toBe(404)
+    expect(
+      (await appOn(throwingDb(), { limiter }).request(`/p/${'A'.repeat(22)}/pdf/x`)).status,
+    ).toBe(404)
+    expect(limiter.size).toBe(0)
+  })
+
   it('a bad shape is 404 without a read', async () => {
     const res = await appOn(throwingDb()).request('/p/not-a-token')
     expect(res.status).toBe(404)
