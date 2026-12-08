@@ -58,3 +58,28 @@ describe('sales.schedules.preview', () => {
       })
     }))
 })
+
+describe('sales.schedules.preview limits', () => {
+  it(
+    'allows 120 previews a minute per person, then asks them to wait',
+    () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const { client } = clientAs(tx, org.owner, { rateLimit: true })
+        for (let i = 0; i < 120; i++) await client.sales.schedules.preview(adaeze)
+        await expect(client.sales.schedules.preview(adaeze)).rejects.toMatchObject({
+          code: 'TOO_MANY_REQUESTS',
+        })
+      }),
+    60_000,
+  )
+
+  it('refuses a deposit date 10 years out as a field error, never a server error', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const { client } = clientAs(tx, org.owner)
+      await expect(
+        client.sales.schedules.preview({ ...adaeze, depositDueOn: '9999-12-31' }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    }))
+})

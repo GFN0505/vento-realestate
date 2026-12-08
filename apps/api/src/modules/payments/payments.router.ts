@@ -1,5 +1,5 @@
 import { buildSchedule } from '@vento/shared'
-import { requireAllEntities, requirePermission } from '@/access/middleware'
+import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { member } from '@/orpc'
 import {
@@ -16,6 +16,8 @@ import { listPlanTemplates, offeredOnProject } from './plans-read'
 // answers NOT_FOUND when Sales isn't available, before any permission. Reads need Sales view;
 // template writes need Settings edit and access to every company and project.
 const view = requirePermission('sales', 'view', 'see payment plans')
+// Pure and cheap, but typed into: as many as a person can type, and no more (security review).
+const previewLimit = userRateLimit('schedule-preview', 120)
 const changePlans = requirePermission('settings', 'edit', 'change payment plans')
 const wholeOrganization = requireAllEntities(
   (owner) =>
@@ -58,5 +60,8 @@ export const planTemplatesRouter = {
 
 export const schedulesRouter = {
   // Pure: the shared function on validated input. Nothing is read or written.
-  preview: member.sales.schedules.preview.use(view).handler(({ input }) => buildSchedule(input)),
+  preview: member.sales.schedules.preview
+    .use(view)
+    .use(previewLimit)
+    .handler(({ input }) => buildSchedule(input)),
 }
