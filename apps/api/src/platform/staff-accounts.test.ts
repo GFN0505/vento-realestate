@@ -142,6 +142,9 @@ describe('discarding unfinished staff accounts', () => {
           // Land & title records, like uploads, are written only through `member` procedures.
           'parcel_boundaries.set_by_user_id',
           'parcels.archived_by_user_id',
+          // Payment plan templates (payments slice 1), like Sales, only through `member` procedures.
+          'payment_plan_templates.created_by_user_id',
+          'payment_plan_templates.retired_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',
