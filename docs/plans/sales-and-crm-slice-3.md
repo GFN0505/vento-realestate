@@ -94,7 +94,7 @@ One per project: `body` (plain text, ≤ 20,000 characters), `version`, `updated
 - **Above it:** `requestOrRun(tx, ctx, discountPlugin, { payload: the full create input, reason })`. While pending, the unit is held for the buyer (approval hold). `execute` re-runs the same `createSubscriptionCore` with the payload, which re-checks the current list, the hold, the land block, the project and company, the plan template and the schedule digest, and expires the request with the reason otherwise.
 
 ### Price and currency (maths in `packages/shared/src/sales/contract-price.ts`)
-- `afterDiscount = list − discount`; `planChange = round_half_up(afterDiscount × planPct ÷ 100, 0)`; `contractNgn = afterDiscount + planChange` (spec: rounded half up to the naira).
+- `afterDiscount = list − discount`; `planChange = planPriceChangeAmount(afterDiscount, planPct)` (shared, ties half away from zero, so −₦500.50 → −₦501); `contractNgn = afterDiscount + planChange` (spec: rounded half away from zero to the naira).
 - Foreign: `contract = round_half_up(contractNgn ÷ rate, 2)`, then fixed; charges `round_half_up(chargeNgn ÷ rate, 2)` each.
 - Charges in NGN from the current list: fixed amount, or `round_half_up(list × % ÷ 100, 2)` of the **list price** (question 5; `chargeAmount` in `sales/prices.ts`).
 - **Rate:** no FX table exists, so the rate is typed with source (`cbn_official`, `bank`, `manual`) and date, pre-filled from the organization's last rate in that currency ("Last used ₦1,960/£ · CBN · 7 Dec") (question 4). "Enter the FX rate and its source."
@@ -146,7 +146,7 @@ Organization-scoped as always: `id()`, `organization_id` NOT NULL FK restrict, `
 - Keys: `unique (organization_id, id, entity_id)` (schedule rows, receipts); `unique (organization_id, number)`.
 - **Checks (the invariants):**
   - `discount_amount >= 0 and discount_amount <= list_price`; `list_price > 0`;
-  - `plan_price_change_amount = round((list_price - discount_amount) * plan_price_change_percent / 100, 0)`;
+  - `plan_price_change_amount = round((list_price - discount_amount) * plan_price_change_percent / 100, 0)`: every operand `numeric` (never `float8`/`real`, whose `round` rounds ties to even), so Postgres rounds ties half away from zero exactly as the shared function does;
   - `contract_price_ngn = list_price - discount_amount + plan_price_change_amount` and `> 0`;
   - `(currency = 'NGN') = (fx_rate is null)`; fx triple all set or none; `fx_rate > 0`;
   - `contract_price = case when currency = 'NGN' then contract_price_ngn else round(contract_price_ngn / fx_rate, 2) end`;
@@ -403,6 +403,7 @@ Through the real services with `today` passed explicitly (cores take `{ now, tod
 - Tests: `test/isolation.test.ts`, `permissions-matrix.test.ts`, `procedure-guard.test.ts` (branding on `platform`).
 
 **PR 3 · Reserve and subscribe API (backend; payments builds the `modules/payments/` files)**
+- **The plan a sale uses** (payments PR 1 review): `createSubscriptionCore` calls `templateForSale(tx, ctx, projectId, planTemplateId)` after locking the unit, and builds the schedule with `saleScheduleInput(template, choices)` then `buildSchedule`; the deposit minimum, months cap and plan price change % always come from the stored template, never from the request. A schedule field error is BAD_REQUEST `schedule_invalid` with the schedule's words; a different digest is `plan_changed`.
 - Shared: `sales/reservations-schema.ts`, `subscriptions-schema.ts`, `letters-schema.ts`, `contract-price.ts` (+ tests, + property test), `catalog.ts` (statuses, reasons), `contract.ts`; `approvals/catalog.ts` (`sales.discount.approve`); `audit/*`; `common/errors.ts`.
 - API: `db/schema/subscriptions.ts`, `sales.ts` (settings columns), `payments.ts` (`schedule_rows`); `drizzle/0056_subscriptions.sql`, `0057_subscriptions_guards.sql`; `lib/counters.ts` (kinds); `modules/sales/` new files of §4 and their tests (`reservations.service.test.ts`, `subscription-create.test.ts`, `subscription-offer.test.ts`, `settle.test.ts`, `discount.approvals.test.ts`, `subscriptions.concurrency.test.ts`, `subscriptions.guards.test.ts`, `contract-price.parity.test.ts`, `letters.test.ts`, `sales.consistency.test.ts`); `modules/sales/seam.ts`; changed `buyer-access.ts`, `kyc-verifiers.ts`, `kyc.service.ts`, `buyers.service.ts`, `units.service.ts` (archive), `sales-home.service.ts`, `sales-settings.service.ts`, `sales.router.ts`; `modules/payments/schedules.ts`, `money-read.ts`, `seam.ts`, `payment-instructions.ts` (returns `missing` until PR 4); `modules/land/encumbrance-emails.ts`; `approvals/registry.ts`; `documents/pdf/letter-of-offer.tsx`; `platform/cli/sales.ts`, `main.ts`; `test/module-boundaries.test.ts`, `factories.ts` (`createSubscription`, `reserve`), isolation, matrix.
 - Seed: `seed-subscriptions.ts`, `-data.ts`, test.

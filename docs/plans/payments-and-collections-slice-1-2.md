@@ -137,7 +137,7 @@ Additive only: new tables and enums, one enum value (`receipt_pdf`), data insert
 
 ---
 
-## 4. Money maths (shared, `packages/shared/src/payments/`, decimal.js via `@vento/shared` `Decimal`, half up)
+## 4. Money maths (shared, `packages/shared/src/payments/`, decimal.js via `@vento/shared` `Decimal`, ties half away from zero: `ROUND_HALF_UP` in decimal.js and Postgres `round(numeric, n)` both do this, so a negative plan change of −₦500.50 is −₦501)
 
 - **`schedule.ts` · `buildSchedule(input)`** → `{ rows, totals, errors }`, used by the plan step in the browser and by `createSchedule` on the server (which never trusts the browser's rows):
   - deposit = given amount, or `round(contract × pct ÷ 100, 2)`; at least `round(contract × min ÷ 100, 2)`, at most contract. "Deposit must be at least 30% (₦25,500,000.00)."
@@ -212,6 +212,7 @@ Plans ride `forFeature('sales')` under `sales.planTemplates.*`; money rides `for
 
 - **`plans.service.ts`** (+ test): CRUD, retire, restore, delete, default, `ensureStarterTemplates(tx, organizationId)` (used by organization creation and the seed).
 - **`plans-read.ts`:** list with `inUse` (one grouped count), `offeredOnProject(tx, ctx, projectId)`.
+- **`plan-for-sale.ts`** (built in PR 1, code review): `templateForSale(tx, ctx, projectId, templateId)` reads the template `FOR SHARE`, live and offered on the project (NOT_FOUND, or CONFLICT `template_retired`); `saleScheduleInput(template, choices)` builds the schedule input with the **stored** template's deposit minimum and months cap and returns its price change %. **Sales' create (PR 3) must use both** (through `seam.ts`) and never take `depositMinPercent`, `maxMonths` or the price change from the client; only `schedules.preview` accepts client values.
 - **`schedules.ts`** (the seam's payments side, decision 0042): `createSchedule(tx, ctx, sub, { digest, today })`, `moveDepositDate(tx, ctx, sub, newDate)` (refuses on or after the first instalment: CONFLICT `extend_past_first_instalment`), `voidSchedule(tx, ctx, sub, reason)`. Each takes the subscription row already locked by Sales, never locks it again, and audits its own event.
 - **`money-read.ts`:** `subscriptionMoney` (one query: rows CTE ⨝ counted allocations CTE ⨝ credit CTE, `today` as a parameter, `instalmentStatusSql`); `scheduleOf(tx, ctx, subscriptionId, today)` for the Payment plan card.
 - **`payment-instructions.ts`:** `paymentInstructions(tx, ctx, sub)`.
