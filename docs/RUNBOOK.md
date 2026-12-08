@@ -141,7 +141,7 @@ Buyers' ID numbers (NIN, passport, driver's licence) are encrypted with one data
 The public price sheet is served by the API at `/p/<token>` (`/p/<token>/pdf`, `/p/<token>/logo`), on the web origin. Before launch:
 - **Route `/p/*` to the API** on the reverse proxy, beside `/rpc` and `/api/auth`, with no caching and no rewriting of `Cache-Control`. In development Vite proxies `/p/` (`apps/web/vite.config.ts`).
 - **Never log the path at the proxy**, or log it with the token removed: a token opens the sheet until it is turned off. The API's request log writes `/p/<redacted>`.
-- **Client IP:** the per-IP limit (30 a minute) reads the address from `TRUSTED_IP_HEADER`; without it every visitor behind the proxy shares one limit.
+- **Client IP:** every per-IP limit (sign-in, the price sheet's 30 a minute) reads the address from `TRUSTED_IP_HEADER`, and the API refuses to start in production without it. Prefer a header the proxy **overwrites** (`x-real-ip`). With `x-forwarded-for`, set `TRUSTED_PROXY_HOPS` to the number of proxies that append to it (load balancer only: 1); the API takes that entry from the right and ignores anything further left, which the client can forge. Check after deploy: a request with `X-Forwarded-For: 6.6.6.6` must not log a 6.6.6.x address.
 - The limits and the PDF cap (2 renders at once) are per API instance and in memory; with more than one instance, move them to the database or Redis first.
 
 ## Deploy notes per migration

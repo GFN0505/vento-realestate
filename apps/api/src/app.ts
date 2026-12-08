@@ -110,7 +110,12 @@ export function createApp(deps: AppDeps): Hono {
 
   // Request id, masked client IP and device for logs, audit rows and Better Auth hooks.
   app.use('*', async (c, next) => {
-    const ip = resolveClientIp(c.req.raw.headers, socketAddress(c), env.TRUSTED_IP_HEADER)
+    const ip = resolveClientIp(
+      c.req.raw.headers,
+      socketAddress(c),
+      env.TRUSTED_IP_HEADER,
+      env.TRUSTED_PROXY_HOPS,
+    )
     const userAgent = c.req.header('user-agent') ?? null
     c.header('X-Request-Id', c.get('requestId'))
     const scope = {
