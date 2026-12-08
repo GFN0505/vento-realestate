@@ -54,6 +54,7 @@ import {
   staffInvitations,
   users,
 } from './schema'
+import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedProcurement } from './seed-procurement'
@@ -558,6 +559,7 @@ async function seed() {
   const procurement = await seedVentoProcurement()
   const purchasing = await seedVentoPurchasing()
   const sales = await seedVentoSales()
+  const buyers = await seedVentoBuyers()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
@@ -585,6 +587,7 @@ async function seed() {
     goodsReceipts: purchasing.receipts,
     units: sales.units,
     priceLists: sales.priceLists,
+    buyers: buyers.buyers,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -939,6 +942,32 @@ async function seedVentoSales() {
     organizationId: org.id,
     grace: await person('grace@ventohomes.ng'),
     aisha: await person('aisha@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Buyers and KYC (seed-buyers.ts): Grace's six buyers with their KYC; Ngozi verifies three and
+ * flags Ebube Holdings'. After the units and prices.
+ */
+async function seedVentoBuyers() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedBuyers(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    ngozi: await person('ngozi@ventohomes.ng'),
     storage: seedStorage,
   })
 }
