@@ -225,3 +225,29 @@ export async function offeredOnProject(
   const chosen = templates.find((t) => t.isDefault) ?? templates[0] ?? null
   return { templates, defaultId: chosen?.id ?? null }
 }
+
+/**
+ * The live templates offered on a project, A–Z, read only: no scope check and no starter plans
+ * written (the price sheet's public route reads it with no member, and must never write). The
+ * caller has already established the project is the organization's and may be shown.
+ */
+export async function offeredPlansReadOnly(
+  db: DbOrTx,
+  organizationId: string,
+  projectId: string,
+): Promise<OfferedPlanTemplate[]> {
+  const rows = await db
+    .select({
+      id: paymentPlanTemplates.id,
+      name: paymentPlanTemplates.name,
+      depositMinPercent: paymentPlanTemplates.depositMinPercent,
+      maxMonths: paymentPlanTemplates.maxMonths,
+      priceChangePercent: paymentPlanTemplates.priceChangePercent,
+      isDefault: paymentPlanTemplates.isDefault,
+      version: paymentPlanTemplates.version,
+    })
+    .from(paymentPlanTemplates)
+    .where(offeredOn(organizationId, projectId))
+    .orderBy(...byName)
+  return rows
+}

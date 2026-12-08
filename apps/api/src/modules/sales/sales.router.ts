@@ -16,6 +16,14 @@ import {
   updatePriceList,
 } from './price-lists.service'
 import { listPriceLists, priceListDetail, priceOverview } from './price-lists-read'
+import {
+  combinedSheetPdf,
+  getCombinedSheet,
+  getPriceSheet,
+  priceSheetPdf,
+  priceSheetPreview,
+} from './price-sheet.service'
+import { createLink, restoreLink, turnOffLink } from './price-sheet-links'
 import { salesHome } from './sales-home.service'
 import { getSalesSettings, updateSalesSettings } from './sales-settings.service'
 import { unitActivity } from './unit-activity.service'
@@ -47,6 +55,10 @@ const openKycFiles = requirePermission('compliance', 'edit', 'open KYC documents
 const matchLimit = userRateLimit('sales.contacts.match', 60)
 // Create and edit answer with matches too, so they share the cap's reasoning (security M2).
 const buyerWriteLimit = userRateLimit('sales.buyers.write', 60)
+const makeSheets = requirePermission('sales', 'view', 'make price sheets')
+const shareLinks = requirePermission('sales', 'edit', 'share price links')
+// Drawing a PDF is the heaviest thing a member can ask for: a cap per person (security review).
+const sheetLimit = userRateLimit('sales.price-sheet', 30)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -205,4 +217,34 @@ export const salesRouter = {
   home: member.sales.home
     .use(view)
     .handler(({ context, input }) => salesHome(serviceContext(context), input)),
+  // Slice 3: the price sheet (decision 0044). Making one needs Sales view; sharing a link, Sales edit.
+  priceSheet: {
+    get: member.sales.priceSheet.get
+      .use(makeSheets)
+      .handler(({ context, input }) => getPriceSheet(serviceContext(context), input.projectId)),
+    html: member.sales.priceSheet.html
+      .use(makeSheets)
+      .use(sheetLimit)
+      .handler(({ context, input }) => priceSheetPreview(serviceContext(context), input.projectId)),
+    pdf: member.sales.priceSheet.pdf
+      .use(makeSheets)
+      .use(sheetLimit)
+      .handler(({ context, input }) => priceSheetPdf(serviceContext(context), input.projectId)),
+    createLink: member.sales.priceSheet.createLink
+      .use(shareLinks)
+      .handler(({ context, input }) => createLink(serviceContext(context), input.projectId)),
+    turnOffLink: member.sales.priceSheet.turnOffLink
+      .use(shareLinks)
+      .handler(({ context, input }) => turnOffLink(serviceContext(context), input.projectId)),
+    restoreLink: member.sales.priceSheet.restoreLink
+      .use(shareLinks)
+      .handler(({ context, input }) => restoreLink(serviceContext(context), input.linkId)),
+    combined: member.sales.priceSheet.combined
+      .use(makeSheets)
+      .handler(({ context, input }) => getCombinedSheet(serviceContext(context), input)),
+    combinedPdf: member.sales.priceSheet.combinedPdf
+      .use(makeSheets)
+      .use(sheetLimit)
+      .handler(({ context, input }) => combinedSheetPdf(serviceContext(context), input)),
+  },
 }

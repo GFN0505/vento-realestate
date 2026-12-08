@@ -53,8 +53,22 @@ export function gridFixture(overrides: Partial<UnitGrid> = {}): UnitGrid {
       readOnly: null,
     },
     types: [
-      { id: IDS.terrace, name: '3-bed terrace', kind: 'house', bedrooms: 3, sizeSqm: '180.00' },
-      { id: IDS.fourBed, name: '4-bed terrace', kind: 'house', bedrooms: 4, sizeSqm: '220.00' },
+      {
+        id: IDS.terrace,
+        name: '3-bed terrace',
+        kind: 'house',
+        bedrooms: 3,
+        sizeSqm: '180.00',
+        finishState: null,
+      },
+      {
+        id: IDS.fourBed,
+        name: '4-bed terrace',
+        kind: 'house',
+        bedrooms: 4,
+        sizeSqm: '220.00',
+        finishState: null,
+      },
     ],
     areas: [
       { id: IDS.blockA, name: 'Block A' },

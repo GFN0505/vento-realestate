@@ -2,4 +2,4 @@
 // that modules/sales may import. Slice 1 PR 1 offers the templates and the plan a sale must use;
 // Sales slice 3 adds the schedule, the money read and payment instructions here.
 export { type SaleChoices, saleScheduleInput, templateForSale } from './plan-for-sale'
-export { offeredOnProject } from './plans-read'
+export { offeredOnProject, offeredPlansReadOnly } from './plans-read'
