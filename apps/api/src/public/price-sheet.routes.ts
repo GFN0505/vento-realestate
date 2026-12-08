@@ -8,6 +8,7 @@ import { loadLogo } from '@/documents/pdf/brand'
 import { logger } from '@/lib/logger'
 import type { RateLimiter } from '@/lib/rate-limit'
 import { requestScope } from '@/lib/request-scope'
+import { contentDisposition } from '@/modules/files/files.records'
 import { hashToken, TOKEN_SHAPE } from '@/modules/sales/price-sheet-links'
 import { loadPriceSheet, type PriceSheetFacts } from '@/modules/sales/price-sheet-model'
 import { sheetFilename, sheetHtml, sheetPdf } from '@/modules/sales/price-sheet-render'
@@ -184,7 +185,7 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
       }
       const name = sheetFilename(`${facts.model.card.name} price sheet`, facts.model.asAt)
       c.header('Content-Type', 'application/pdf')
-      c.header('Content-Disposition', `attachment; filename="${name}"`)
+      c.header('Content-Disposition', contentDisposition('attachment', name))
       return c.body(new Uint8Array(bytes), 200)
     } finally {
       release()

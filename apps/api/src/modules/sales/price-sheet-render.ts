@@ -1,4 +1,9 @@
-import type { BrandColours, CombinedSheetModel, PriceSheetModel } from '@vento/shared'
+import {
+  type BrandColours,
+  type CombinedSheetModel,
+  lagosTodayIso,
+  type PriceSheetModel,
+} from '@vento/shared'
 import { createElement } from 'react'
 import type { DbOrTx } from '@/db/client'
 import { type LogoImage, loadLogo } from '@/documents/pdf/brand'
@@ -96,8 +101,12 @@ export function sheetHtml(
   return renderSheetPage(sheetView(model, brand), options)
 }
 
-/** "Victoria Gardens Phase 2 price sheet 8 Dec 2026.pdf"-style names, safe for a download. */
+/**
+ * "Victoria Gardens Phase 2 price sheet 2026-12-08.pdf": the Lagos day of the as-at (an evening
+ * sheet in Lagos is already the next day in UTC). Letters kept, any script: the download header
+ * gives an ASCII fallback beside the UTF-8 name (`contentDisposition`).
+ */
 export function sheetFilename(title: string, asAt: string): string {
-  const day = asAt.slice(0, 10)
+  const day = lagosTodayIso(new Date(asAt))
   return `${title} ${day}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ')
 }

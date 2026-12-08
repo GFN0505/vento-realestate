@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/app'
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
-import { brandings, organizationOverrides, units } from '@/db/schema'
+import { brandings, organizationOverrides, projects, units } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
@@ -141,10 +141,20 @@ describe('GET /p/:token/pdf', () => {
       expect(res.status).toBe(200)
       expect(res.headers.get('content-type')).toBe('application/pdf')
       expect(res.headers.get('content-disposition')).toMatch(
-        /^attachment; filename="Victoria Gardens Phase 2 price sheet \d{4}-\d{2}-\d{2}\.pdf"$/,
+        /^attachment; filename="Victoria Gardens Phase 2 price sheet \d{4}-\d{2}-\d{2}\.pdf"; filename\*=UTF-8''Victoria%20Gardens/,
       )
       expectGuardHeaders(res)
       expect(new TextDecoder().decode((await res.arrayBuffer()).slice(0, 5))).toBe('%PDF-')
+    }))
+
+  it('names a download in any script: an ASCII fallback beside the UTF-8 name', () =>
+    withRollback(async (tx) => {
+      const { w, token, app } = await shared(tx)
+      await tx.update(projects).set({ name: 'Ọmọ Gardens' }).where(eq(projects.id, w.vg.id))
+      const header = (await app.request(`/p/${token}/pdf`)).headers.get('content-disposition') ?? ''
+      expect(header).toMatch(/^attachment; filename="_m_ Gardens price sheet \d{4}-\d{2}-\d{2}\.pdf"; /)
+      expect(header).toContain("filename*=UTF-8''%E1%BB%8Cm%E1%BB%8D%20Gardens%20price%20sheet%20")
+      expect(/^[\x20-\x7e]*$/.test(header)).toBe(true)
     }))
 
   it('answers 429 when both render slots are busy', () =>
