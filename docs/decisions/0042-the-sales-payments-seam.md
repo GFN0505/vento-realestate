@@ -1,7 +1,7 @@
 # 0042 · The Sales–payments seam: stored schedules, money worked out on read, one transaction across two modules
 
 - **Date:** 2026-12-08
-- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1)
+- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1); built for Sales slice 3 PR 3 (schedule rows, the money read with nothing paid yet, activation on KYC verify, the seams and the boundary test `apps/api/src/test/module-boundaries.test.ts`); receipts call `onMoneyChanged` from payments slice 2
 
 ## Context
 Sales records a sale; payments owns its schedule and every naira or pound paid against it
