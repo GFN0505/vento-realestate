@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
 import { TeamPagination } from '@/features/team/team-pagination'
+import { tidyChanges } from './activity-changes'
 
 type Page = { items: SalesTimelineEvent[]; total: number }
 
@@ -57,6 +58,7 @@ export function ActivityCard({ id, query, page, pageSize, onPage }: Props) {
           <ol aria-label="Activity" className="flex flex-col">
             {data.items.map((event, i) => {
               const when = whenText(event.at)
+              const changes = tidyChanges(event.changes)
               return (
                 <TimelineItem
                   key={event.id}
@@ -66,13 +68,13 @@ export function ActivityCard({ id, query, page, pageSize, onPage }: Props) {
                   last={i === data.items.length - 1}
                   spoken={[
                     `${event.what}, by ${event.actor.name}, ${when}`,
-                    ...event.changes.map(changeText),
+                    ...changes.map(changeText),
                   ].join('. ')}
                   detail={
                     <span className="flex flex-col gap-1">
-                      {event.changes.length > 0 && (
+                      {changes.length > 0 && (
                         <span className="flex flex-col gap-0.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs tabular-nums">
-                          {event.changes.map((c) => (
+                          {changes.map((c) => (
                             <span key={c.label} className="wrap-anywhere">
                               <span className="text-muted-foreground">{c.label}: </span>
                               {c.before !== null && (
