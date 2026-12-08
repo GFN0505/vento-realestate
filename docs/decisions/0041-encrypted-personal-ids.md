@@ -1,7 +1,7 @@
 # 0041 · Encrypted personal IDs
 
 - **Date:** 2026-12-07
-- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 2 plan, question 1). Built in Sales slice 2 PR 1.
+- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 2 plan, question 1). **Built** in Sales slice 2 PR 1 (8 Dec 2026): `apps/api/src/pii/` (keyring, crypto, ID numbers, rotation), `pnpm pii rewrap` and `pnpm pii rotate-data-key`, migration 0049's `organization_data_keys` and `buyer_kyc` columns, the `redact()` backstop and `kyc.redaction.test.ts`. RUNBOOK §12 has the key handling.
 
 ## Context
 Buyers' KYC needs an ID number (NIN, passport or driver's licence) under the MLPPA 2022, and the
@@ -43,8 +43,9 @@ spot the same ID on two buyers without decrypting everything.
     it.
   - Request logs carry the path, and database errors are logged by code and constraint only.
   - The audit trail records that a KYC field was added, changed or removed, never its value.
-    `redact()` also drops any key matching `/idnumber|nin|passport|licen[cs]e|ciphertext/i` as a
-    backstop.
+    `redact()` also drops any key matching `/idnumber|passport|licen[cs]e|ciphertext/i`, or with
+    `nin` as a word of the key (`nin`, `directorNin`, `nin_last4`), as a backstop. (Built: `nin` is
+    matched as a word so ordinary keys such as `remaining` or `planning` stay.)
   - No export includes KYC values.
   - A test plants a known number and searches every audit row, captured log line, error body,
     procedure output and the audit CSV for it.
@@ -54,7 +55,9 @@ spot the same ID on two buyers without decrypting everything.
   - *DEK* (suspected exposure): `pnpm pii rotate-data-key --organization <id>` makes a new active
     DEK, re-encrypts and re-hashes every value in batches, retires the old DEK, and records a
     platform audit row.
-  - Both are platform CLI commands with `--by` and `--reason` (decision 0015).
+  - Both are platform CLI commands with `--by` and `--reason` (decision 0015). They have no console
+    twin, so they are not in the break-glass parity registry (`change-commands.ts`); like `files
+    sweep`, they need an active super-admin's `--by`.
 - **Retention and erasure (NDPA, MLPPA):** KYC records, scans and reviews are kept while the
   buyer has any sale and for the legally required period after the relationship ends, even after
   the buyer role is archived. That period becomes a statutory rule when the erasure tool ships.

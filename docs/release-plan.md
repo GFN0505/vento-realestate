@@ -137,6 +137,10 @@ A feature is **releasable** when:
 4. **Documented:** its help article is written and release notes are drafted.
 5. **Seen by the owner:** the owner has done the hands-on review of that feature.
 
+**Feature-specific holds** (a feature can't leave `internal` until these are cleared):
+- `projects.procurement`: the `vat.standard_rate` statutory rule verified against the gazetted Nigeria Tax Act 2025.
+- `sales`: the `aml.source_of_funds_threshold` statutory rule confirmed by compliance against current SCUML regulations (Sales slice 2 plan §6, question 5), and the production `PII_KEKS` and its separate backup in place (decision 0041, RUNBOOK §12).
+
 Once a feature is releasable, the owner may:
 - **release it to everyone** (`on`);
 - **give it to chosen organizations first** (`pilot` with the pilot group, or an override for one organization);
