@@ -19,6 +19,8 @@ const LIST_RESET = {
   supersede: undefined,
   request: undefined,
   pos: undefined,
+  unit: undefined,
+  units: undefined,
 } satisfies Partial<ProjectSearch>
 
 /** The project page's moves through its address: sheets, tabs, the lists and the activity page. */
@@ -75,6 +77,18 @@ export function useProjectAddress() {
       void go((prev) => ({ ...prev, tab: 'purchases', request }), true),
     closeRequest: () =>
       overlay.close(() => void go((prev) => ({ ...prev, request: undefined }), true)),
+    /** Units (Sales): a unit's sheet over the grid. */
+    openUnit: (unit: string) =>
+      overlay.opened(go((prev) => ({ ...prev, tab: 'units', unit, units: undefined }))),
+    closeUnit: () => overlay.close(() => void go((prev) => ({ ...prev, unit: undefined }), true)),
+    /** Units: Add units over the grid. */
+    openAddUnits: () => overlay.opened(go((prev) => ({ ...prev, tab: 'units', units: 'add' }))),
+    /** Edit from the unit sheet takes its place; closing it shows the unit again. */
+    editUnit: (unit: string) =>
+      overlay.replaced(go((prev) => ({ ...prev, tab: 'units', unit, units: 'edit' }), true)),
+    closeUnitsSheet: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, units: undefined }), true)),
+    closeEditUnit: () => void go((prev) => ({ ...prev, units: undefined }), true),
   }
 }
 

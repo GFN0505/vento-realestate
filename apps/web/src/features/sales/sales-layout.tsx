@@ -1,0 +1,49 @@
+import { Link, Navigate, Outlet, useMatchRoute } from '@tanstack/react-router'
+import { cn } from '@/lib/utils'
+
+const tab =
+  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+
+/**
+ * Sales' pages under one row of tabs: Units and Price lists (Buyers and Subscriptions join with
+ * slices 2 and 3). A unit's own page has a back link instead. `/sales` itself opens Units.
+ */
+export function SalesLayout() {
+  const matchRoute = useMatchRoute()
+  const onUnit = Boolean(matchRoute({ to: '/sales/units/$unitId' }))
+  // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
+  // the company and project.
+  if (matchRoute({ to: '/sales' })) return <Navigate to="/sales/units" replace />
+  return (
+    <div className="flex flex-col gap-5">
+      {!onUnit && (
+        <nav
+          aria-label="Sales"
+          className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+        >
+          {(
+            [
+              ['/sales/units', 'Units'],
+              ['/sales/price-lists', 'Price lists'],
+            ] as const
+          ).map(([to, label]) => (
+            <Link
+              key={to}
+              to={to}
+              preload="intent"
+              activeOptions={{ includeSearch: false }}
+              activeProps={{ 'aria-current': 'page', className: 'border-brand text-foreground' }}
+              inactiveProps={{
+                className: 'border-transparent text-muted-foreground hover:text-foreground',
+              }}
+              className={cn(tab)}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <Outlet />
+    </div>
+  )
+}

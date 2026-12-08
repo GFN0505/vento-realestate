@@ -150,11 +150,12 @@ test.describe('a standard organization on Starter', () => {
     page,
   }, testInfo) => {
     const org = createStarterOrgFixture()
-    setReleaseOverride(org.organizationId, 'sales', 'on')
+    // Sales shipped (slice 1): Finance is the example of a module not built yet.
+    setReleaseOverride(org.organizationId, 'finance', 'on')
     await signInWithPassword(page, { email: org.sales.email, password: org.password })
 
     await expectNoModulesAnywhere(page, isMobile(testInfo))
-    await page.goto('/sales')
+    await page.goto('/finance')
     await expect(page.getByRole('heading', { name: "We can't find that page" })).toBeVisible()
   })
 })
@@ -168,14 +169,14 @@ test.describe('an internal organization', () => {
     if (!owner) throw new Error('No owner in the team')
     await signInWithTotp(page, totpCredentials(owner, team.password))
 
-    await page.goto('/sales')
+    await page.goto('/finance')
 
-    await expect(page.getByRole('heading', { name: 'Sales' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Finance' })).toBeVisible()
     await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
     await expect(page.getByText("isn't available on your account")).toHaveCount(0)
     if (!isMobile(testInfo)) {
       const nav = page.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link', { name: /^Sales/ })).toContainText('Soon')
+      await expect(nav.getByRole('link', { name: /^Finance/ })).toContainText('Soon')
       // Land & title is built, so it has no Soon tag.
       await expect(nav.getByRole('link', { name: /^Land & title/ })).not.toContainText('Soon')
     }

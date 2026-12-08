@@ -7,9 +7,11 @@ import {
   homeKpis,
   needsLandHome,
   needsProjectsHome,
+  needsSalesHome,
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  showsSalesSection,
   waitingModules,
 } from './home-kpis'
 import { kpiNote } from './kpi-note'
@@ -47,7 +49,7 @@ describe('home numbers', () => {
       features: NAV_FLAGS.filter((f) => f !== 'finance'),
     })
     expect(homeKpis(noFinance, 'owner').every((k) => k.module !== 'finance')).toBe(true)
-    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects')
+    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects' && f !== 'sales')
     expect(
       homeKpis(navAccess(perms('owner'), { internal: false, features: unbuilt }), 'owner'),
     ).toEqual([])
@@ -55,14 +57,15 @@ describe('home numbers', () => {
 
   it('names the modules the numbers wait for', () => {
     expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance', 'sales'])
-    expect(waitingModules(HOME_KPIS.sales)).toEqual(['sales'])
+    // Units available is live, so Sales' other tiles arrive unannounced.
+    expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
     expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
     expect(kpiNote(['Sales'])).toBe('Numbers appear as Sales goes live.')
     expect(kpiNote([])).toBeNull()
   })
 
-  it('fills the live numbers from Land & title and Projects', () => {
+  it('fills the live numbers from Land & title, Projects and Sales', () => {
     const live = [...new Set(Object.values(HOME_KPIS).flat())].filter((k) => k.live)
     expect(live).toEqual([
       {
@@ -87,6 +90,12 @@ describe('home numbers', () => {
         live: 'projects_pos',
       },
       { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
+      {
+        label: 'Units available',
+        icon: 'building-2',
+        module: 'sales',
+        live: 'sales_units_available',
+      },
     ])
   })
 
@@ -115,6 +124,22 @@ describe('home numbers', () => {
 
 describe("Home's module sections", () => {
   const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
+
+  it("gives Sales the Availability panel and the Units available tile's reads", () => {
+    expect(showsSalesSection(as('sales'))).toBe(true)
+    expect(needsSalesHome(as('sales'))).toBe(true)
+    expect(showsSalesSection(as('owner'))).toBe(false)
+    expect(needsSalesHome(as('owner'))).toBe(false)
+    expect(needsSalesHome(as('land_legal'))).toBe(false)
+  })
+
+  it('leaves the Sales chunk out where the organization has no Sales', () => {
+    const noSales = {
+      ...navAccess(perms('sales'), { features: NAV_FLAGS.filter((f) => f !== 'sales') }),
+      roleKey: 'sales' as const,
+    }
+    expect(needsSalesHome(noSales)).toBe(false)
+  })
 
   it('gives Land & legal its section and no one else', () => {
     expect(showsLandSection(as('land_legal'))).toBe(true)

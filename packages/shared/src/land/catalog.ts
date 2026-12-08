@@ -204,13 +204,6 @@ export function documentWord(type: TitleDocumentType, name: string | null): stri
 export const PARCEL_STATUSES = ['prospect', 'under_acquisition', 'acquired', 'titled'] as const
 export type ParcelStatus = (typeof PARCEL_STATUSES)[number]
 
-/**
- * Values still in the database enum until 0048 drops them (Sales slice 1, plan §3 question 1).
- * Nothing stores or reads them: `in_development` is worked out from project links, and Sales
- * says "60 of 60 units sold" instead of `sold_out`. Only the Drizzle enum names them.
- */
-export const RETIRED_PARCEL_STATUSES = ['in_development', 'sold_out'] as const
-
 /** Set by a person; `titled` is automatic. */
 export const CHOSEN_PARCEL_STATUSES = [
   'prospect',

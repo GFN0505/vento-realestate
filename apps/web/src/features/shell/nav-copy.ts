@@ -55,7 +55,9 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
     comingSoon: 'Manage handed-over estates: service charge, utilities and maintenance.',
   },
   sales: {
-    keywords: ['leads', 'buyers', 'units', 'subscriptions', 'payment plans', 'commissions', 'crm'],
+    // What Sales holds today (slice 1): leads, buyers and commissions join as they ship, so a
+    // search for one of those still offers its plan hint rather than this page.
+    keywords: ['units', 'plots', 'houses', 'flats', 'price lists', 'prices', 'availability', 'crm'],
     comingSoon: 'Sell off-plan: leads, units, subscriptions, payment plans and commissions.',
   },
   finance: {

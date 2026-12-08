@@ -24,7 +24,7 @@ export function compactFactsParts(project: ProjectDetail): { text: string; amber
 }
 
 /**
- * Progress, Budget (with BoQ and budget), Planned units, Handover; with purchasing (slice 4,
+ * Progress, Budget (with BoQ and budget), Planned units (Units once Sales has them), Handover; with purchasing (slice 4,
  * spec *Detail* facts) Budget becomes **Budget used** and **Committed** joins it. Phones:
  * Progress across the top, the others side by side under it. `compact` (the Site diary and
  * Issues tabs): below md, one line instead, so the first entry or issue shows without scrolling.
@@ -140,11 +140,20 @@ function FactGrid({
           <Fact label="Committed" {...committedFact(costs)} />
         </>
       )}
-      <Fact
-        label="Planned units"
-        value={project.plannedUnits?.toLocaleString('en-NG') ?? '—'}
-        note={project.areas.length ? `${project.areas.length} areas` : 'No areas yet'}
-      />
+      {project.units ? (
+        // Sales slice 1: once units exist, the real count replaces the plan.
+        <Fact
+          label="Units"
+          value={project.units.total.toLocaleString('en-NG')}
+          note={`${project.units.sold.toLocaleString('en-NG')} sold`}
+        />
+      ) : (
+        <Fact
+          label="Planned units"
+          value={project.plannedUnits?.toLocaleString('en-NG') ?? '—'}
+          note={project.areas.length ? `${project.areas.length} areas` : 'No areas yet'}
+        />
+      )}
       <Fact
         label="Handover"
         value={project.plannedHandoverOn ? formatDate(project.plannedHandoverOn) : '—'}

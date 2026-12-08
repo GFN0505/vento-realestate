@@ -1,0 +1,160 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useRouter, useRouterState } from '@tanstack/react-router'
+import {
+  Building2Icon,
+  LayoutGridIcon,
+  LoaderCircleIcon,
+  PlusIcon,
+  TagIcon,
+  TagsIcon,
+} from 'lucide-react'
+import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { canViewModule } from '@/features/shell/nav'
+import { orpc } from '@/lib/orpc'
+import { can } from '@/lib/permissions'
+import { useDebouncedValue } from '@/lib/use-debounced-value'
+
+const MIN_SEARCH = 2
+const FOUND = 5
+
+/** The project page's id when that's where ⌘K was opened. */
+function useProjectPageId(): string | undefined {
+  return useRouterState({
+    select: (s) =>
+      s.matches.find((m) => m.routeId === '/_app/_shell/projects/$projectId')?.params.projectId,
+  })
+}
+
+/**
+ * Sales in ⌘K (slice 1 plan §7): **Go to Units**, **Go to Price lists**, **Add units** (Sales
+ * create), **New price list** (Sales edit), on a project's page **Add units to this project**,
+ * and units the server finds by number ("A-14 · Victoria Gardens Phase 2").
+ */
+export function SalesCommands({ search, close }: { search: string; close: () => void }) {
+  const access = useEffectiveAccess()
+  const router = useRouter()
+  const viewable = canViewModule(access, 'sales')
+  const canCreate = viewable && can(access.permissions, 'sales', 'create')
+  const canEdit = viewable && can(access.permissions, 'sales', 'edit')
+  const projectId = useProjectPageId()
+  const q = useDebouncedValue(search.trim(), 200)
+  const enabled = viewable && q.length >= MIN_SEARCH
+  // Straight from the client: the palette's chunk names no Sales chunk in Home's first load.
+  const results = useQuery({
+    ...orpc.sales.units.list.queryOptions({
+      input: { q, page: 1, pageSize: FOUND, sort: 'number', dir: 'asc' },
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+    enabled,
+  })
+  const asking = enabled && search.trim().length >= MIN_SEARCH
+  const units = asking ? (results.data?.items ?? []) : []
+  const searching =
+    asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
+  const go = (fn: () => Promise<void>) => () => {
+    close()
+    void fn()
+  }
+  if (!viewable) return null
+  return (
+    <>
+      <CommandGroup heading="Sales">
+        <CommandItem
+          value="sales:units"
+          keywords={['Go to Units', 'sales units availability grid plots houses flats']}
+          onSelect={go(() => router.navigate({ to: '/sales/units' }))}
+        >
+          <LayoutGridIcon aria-hidden />
+          Go to Units
+        </CommandItem>
+        <CommandItem
+          value="sales:price-lists"
+          keywords={['Go to Price lists', 'sales prices phase price list']}
+          onSelect={go(() => router.navigate({ to: '/sales/price-lists' }))}
+        >
+          <TagsIcon aria-hidden />
+          Go to Price lists
+        </CommandItem>
+        {canCreate && projectId && (
+          <CommandItem
+            value="sales:add-units-here"
+            keywords={['Add units to this project', 'bulk create units blocks plots houses']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/projects/$projectId',
+                params: { projectId },
+                search: (prev) => ({
+                  entity: (prev as { entity?: string }).entity,
+                  tab: 'units',
+                  units: 'add',
+                }),
+              }),
+            )}
+          >
+            <PlusIcon aria-hidden />
+            Add units to this project
+          </CommandItem>
+        )}
+        {canCreate && !projectId && (
+          <CommandItem
+            value="sales:add-units"
+            keywords={['Add units', 'bulk create units blocks plots houses flats new unit']}
+            onSelect={go(() => router.navigate({ to: '/sales/units', search: { sheet: 'add' } }))}
+          >
+            <PlusIcon aria-hidden />
+            Add units
+          </CommandItem>
+        )}
+        {canEdit && (
+          <CommandItem
+            value="sales:new-price-list"
+            keywords={['New price list', 'prices phase schedule next phase price increase']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/sales/price-lists',
+                search: { ...(projectId && { project: projectId }), sheet: 'new' },
+              }),
+            )}
+          >
+            <TagIcon aria-hidden />
+            New price list
+          </CommandItem>
+        )}
+      </CommandGroup>
+      {(units.length > 0 || searching) && (
+        <CommandGroup heading="Units found">
+          {searching && units.length === 0 && (
+            <CommandItem
+              value="unit:searching"
+              keywords={[search.trim()]}
+              disabled
+              className="text-muted-foreground"
+            >
+              <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
+              Searching units…
+            </CommandItem>
+          )}
+          {units.map((unit) => (
+            <CommandItem
+              key={unit.id}
+              value={`unit:${unit.id}`}
+              keywords={[`${unit.number} ${unit.project.name}`, search.trim()]}
+              className={searching ? 'opacity-60' : undefined}
+              onSelect={go(() =>
+                router.navigate({ to: '/sales/units/$unitId', params: { unitId: unit.id } }),
+              )}
+            >
+              <Building2Icon aria-hidden />
+              <span className="truncate">
+                {unit.number} · {unit.project.name}
+              </span>
+              <CommandHint>{unit.type.name}</CommandHint>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
+    </>
+  )
+}

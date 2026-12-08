@@ -4,7 +4,15 @@ import type { SettingsKey } from './sections'
  * Words only the phone list (board SettingsMobile) and ⌘K need, kept out of the first load like
  * NAV_COPY: route guards read `sections.ts` in the entry bundle.
  */
-export const SECTION_COPY: Record<SettingsKey, { summary: string; keywords: readonly string[] }> = {
+export const SECTION_COPY: Record<
+  SettingsKey,
+  {
+    summary: string
+    keywords: readonly string[]
+    /** ⌘K's name when the label alone would read like a module ("Go to Settings → Sales"). */
+    command?: string
+  }
+> = {
   organization: {
     summary: 'Name, head office and financial year',
     keywords: ['organization', 'profile', 'financial year', 'head office', 'group'],
@@ -29,6 +37,11 @@ export const SECTION_COPY: Record<SettingsKey, { summary: string; keywords: read
   'audit-log': {
     summary: 'Who changed what, and when',
     keywords: ['history', 'who changed', 'activity', 'export'],
+  },
+  sales: {
+    summary: 'Discount limit for subscriptions',
+    command: 'Settings → Sales',
+    keywords: ['sales', 'discount', 'discount limit', 'fees', 'sales defaults'],
   },
   security: {
     summary: 'Password, two-step, passkeys and devices',

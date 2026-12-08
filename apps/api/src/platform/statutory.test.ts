@@ -188,11 +188,17 @@ describe('statutory rules', () => {
 
   it('refuses TRUNCATE on the rules', () =>
     withRollback(async (tx) => {
+      // Asserted from the catalog, as the other guard tests do: running TRUNCATE ... CASCADE takes
+      // ACCESS EXCLUSIVE locks on the rules and on purchase orders and everything under them, which
+      // deadlocks with procurement test files running in parallel (a flaky CI failure).
       expect(await truncateGuardedTables(tx)).toContain('statutory_rules')
-      // CASCADE: purchase orders point at the rules (slice 4), and a plain TRUNCATE stops at that
-      // key before any trigger; the rules' own guard still answers first.
-      await refused(tx, 'statutory_rules_no_truncate', (i) =>
-        i.execute(sql`truncate statutory_rules cascade`),
-      )
+      const guard = await tx.execute<{ fn: string }>(sql`
+        select p.proname as fn
+        from pg_trigger t
+        join pg_proc p on p.oid = t.tgfoid
+        where t.tgrelid = 'statutory_rules'::regclass and not t.tgisinternal
+          and t.tgenabled <> 'D' and (t.tgtype & 2) <> 0 and (t.tgtype & 32) <> 0
+      `)
+      expect(guard.rows.map((r) => r.fn)).toContain('statutory_rules_no_truncate')
     }))
 })

@@ -17,6 +17,7 @@ import {
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  showsSalesSection,
   waitingModules,
 } from './home-kpis'
 import { KpiIcon } from './kpi-icon'
@@ -36,6 +37,9 @@ const KpiNote = lazy(() =>
   ),
 )
 
+/** The module whose lazy chunk fills a live tile. */
+const DOORS: Partial<Record<PermissionModule, HomeDoor>> = { land: 'land', sales: 'sales' }
+
 // Rare (every company of theirs archived): its code loads only then.
 const NoCompanyCard = lazy(() =>
   import('./no-company-card').then((m) => ({ default: m.NoCompanyCard })),
@@ -44,7 +48,7 @@ const NoCompanyCard = lazy(() =>
 /**
  * Home (boards ExecutiveHome and the role homes): a hero greeting on the brand's navy, the setup
  * checklist for owners and admins, the role's four numbers, the role's queue and panels as their
- * modules ship (Land & title and Projects so far), then the modules this member can open. The same shape for every role and
+ * modules ship (Land & title, Projects and Sales so far), then the modules this member can open. The same shape for every role and
  * in Preview. Honest: a number appears only when the module that owns it ships.
  */
 export function HomePage() {
@@ -72,6 +76,7 @@ export function HomePage() {
         ...(landSection ? (['land'] as const) : []),
         ...(showsAttention(access) ? (['attention'] as const) : []),
         ...(showsProjectsSection(access) ? (['projects'] as const) : []),
+        ...(showsSalesSection(access) ? (['sales'] as const) : []),
       ]
   // Phones: room at the foot of the page for Land & legal's sticky Upload document, and the
   // project manager's sticky Add diary entry.
@@ -112,7 +117,7 @@ export function HomePage() {
               kpi.live ? (
                 <LazyHomeTile
                   key={kpi.label}
-                  module={kpi.module === 'land' ? 'land' : 'projects'}
+                  module={DOORS[kpi.module] ?? 'projects'}
                   live={kpi.live}
                   label={kpi.label}
                   icon={<KpiIcon name={kpi.icon} />}

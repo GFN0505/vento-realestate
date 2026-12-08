@@ -80,4 +80,19 @@ describe("a project's address", () => {
       request: undefined,
     })
   })
+
+  it('keeps the unit sheet and Add units only on the Units tab (Sales)', () => {
+    const unit = '01900000-0000-7000-8000-000000000001'
+    expect(validateProjectSearch({ tab: 'units', unit, units: 'edit' })).toMatchObject({
+      tab: 'units',
+      unit,
+      units: 'edit',
+    })
+    expect(validateProjectSearch({ tab: 'units', units: 'add' }).units).toBe('add')
+    expect(validateProjectSearch({ tab: 'units', units: 'edit' }).units).toBeUndefined()
+    expect(validateProjectSearch({ tab: 'boq', unit, units: 'add' })).toMatchObject({
+      unit: undefined,
+      units: undefined,
+    })
+  })
 })

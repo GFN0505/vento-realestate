@@ -59,5 +59,7 @@ docs/help/
 | [Request materials from site](projects/request-materials.md) | J-PRJ-03 (request) | written |
 | [Raise and issue a purchase order](projects/purchase-orders.md) | J-PRJ-03 (PO, approval, PDF) | written |
 | [Receive goods on site](projects/receive-goods.md) | J-PRJ-03 (goods received, offline) | written |
+| [Add units](sales/add-units.md) | J-SAL-01 (steps 1–3) | written |
+| [Set unit prices with a price list](sales/set-unit-prices.md) | J-SAL-01 (steps 4–5) | written |
 
 Status: `todo` · `written` · `published`

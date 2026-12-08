@@ -16,6 +16,7 @@ export type SettingsPath =
   | '/settings/roles'
   | '/settings/approval-rules'
   | '/settings/audit-log'
+  | '/settings/sales'
   | '/settings/security'
 
 export type SettingsKey =
@@ -25,9 +26,11 @@ export type SettingsKey =
   | 'roles'
   | 'approval-rules'
   | 'audit-log'
+  | 'sales'
   | 'security'
 
-type SectionAccess = Pick<NavAccess, 'permissions' | 'allEntities'>
+type SectionAccess = Pick<NavAccess, 'permissions' | 'allEntities'> &
+  Partial<Pick<NavAccess, 'features'>>
 
 export type SettingsSection = {
   key: SettingsKey
@@ -90,6 +93,19 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: 'organization',
     to: '/settings/audit-log',
     can: canSeeAuditLog,
+  },
+  {
+    // Sales slice 1: the discount limit. An organization section like the others: Settings view
+    // and Sales view (people without Settings never see a settings page, decision 12); owners
+    // and admins with every company change it. The route's guard checks the same two.
+    key: 'sales',
+    label: 'Sales',
+    group: 'organization',
+    to: '/settings/sales',
+    can: (access) =>
+      access.features?.has('sales') === true &&
+      canViewSettings(access) &&
+      can(access.permissions, 'sales', 'view'),
   },
   {
     key: 'security',

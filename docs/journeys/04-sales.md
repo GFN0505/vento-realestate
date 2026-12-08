@@ -2,17 +2,18 @@
 
 ## J-SAL-01 · Add units and a price list
 **Who / how often:** Sales manager, per project or phase launch.
-**Starts from:** *Project detail* → Units, or *Unit availability grid* → "Add units".
+**Starts from:** *Project detail* → **Units** tab, *Sales → Units* → **Add units**, the setup checklist's "Add units to {project}", or ⌘K "Add units".
 
-**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 1)
-1. *Units tab on project detail* → "Add units" (1). *Add / bulk-create units:* "Block A, A-01 to A-20, 3-bed terrace, 180 m²" (blocks are the project's areas; a new type is added inline). Add more rows for other blocks and types.
-2. "Preview" (2): "60 units will be created" with the unit numbers; existing numbers "Exists · skipped". "Create 60 units" (3).
-3. *Price lists:* "New price list" (or "Schedule next phase": raise by %, round to ₦1,000,000) → name, effective from (today or later), price per unit type, per-unit prices for premium plots, charges → "Send for approval" → *Why?*.
-4. Finance approves (default rule *Change a price list*) → it's current from its effective date.
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 1, as built)
+1. *Units tab on project detail* → **Add units** (1). The *Add units* sheet (Describe · Preview · Create): one row per run, "Block A, A-01 to A-20, 3-bed terrace, 180 m²". A block that isn't one of the project's areas yet is added with the units. A type that doesn't exist yet comes from **New type** in the row's Type list (name, kind, bedrooms, size). **Add row** for Block B and Block C. "Nothing is created until you confirm."
+2. **Preview** (2): "60 units will be created", each unit with its block, type, size and price today; a number that already exists (in any case) reads "Exists · skipped". **Back** keeps every row.
+3. **Create 60 units** (3). Toast "60 units added to Victoria Gardens Phase 2". The grid shows the tiles by block, each "No price" until a list is current.
+4. *Price lists* → **New price list** (or **Schedule next phase**: **Raise by** %, **Round to** ₦100,000 or ₦1,000,000, pre-filled from the current list with each change shown) → name, effective from (today or later), a price per unit type ("4-bed terrace has no price. Its units can't be sold under this list." warns about a gap), unit prices for premium plots (**Add unit price**), charges ("Legal fee · 5% · with the deposit"), note → **Send for approval** → *Why?* → **Send for approval**. Toast "Sent to … for approval"; the draft reads "Waiting for approval by Aisha Bello" (who decides it now, named as on POs and BoQ changes) with **Cancel request**.
+5. Finance approves from *Approvals* (2 clicks: open the request, **Approve Launch prices**) → the list is current on its date (or on the day it's approved, if that's later). Tiles show their prices. A rejection returns the draft with "Rejected by Aisha Bello: {comment}".
 
-**Behind the scenes:** units `available`; the price list is an approval request and changes nothing until approved; approved lists never change; existing subscriptions keep their contracted price.
-**Watch for:** bulk create never edits existing units; a type without a price ("its units can't be sold under this list"); two approved lists can't share a date (the newer date wins from that day); units on a blocked parcel show "Blocked · caveat" and can't be reserved; units placed on the estate layout later (R2).
-**Target:** under 3 minutes for 60 units. **Test:** `e2e/sales/units-and-prices.spec.ts` **Status:** draft
+**Behind the scenes:** units are `available`; the price list stays a draft until the last approval; approved lists and their prices never change; a unit's list price is worked out from the current list by Lagos date (decision 0040); existing subscriptions keep their contracted price.
+**Watch for:** bulk create never edits existing units; a type without a price; two approved lists can't share a date; units on a blocked parcel show "Blocked · caveat" and the project's banner; a project with no land linked reads "Link the land … before selling its units."; units placed on the estate layout later (R2).
+**Target:** under 3 minutes for 60 units. **Test:** `e2e/sales/units-and-prices.spec.ts` **Status:** built (slice 1)
 
 ## J-SAL-02 · Lead to site inspection to sale
 **Who / how often:** Sales agent, daily.

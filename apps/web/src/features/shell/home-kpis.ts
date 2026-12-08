@@ -18,6 +18,7 @@ export type LiveKpi =
   | 'projects_on_site'
   | 'projects_issues'
   | 'projects_pos'
+  | 'sales_units_available'
 
 export type HomeKpi = {
   label: string
@@ -60,11 +61,18 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'POs in approval', icon: 'clipboard-check', module: 'projects', live: 'projects_pos' },
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
+  // The Sales spec's set: *Units available* is live from slice 1; the rest arrive with slices 3
+  // and 6.
   sales: [
-    { label: 'My sales this quarter', icon: 'trending-up', module: 'sales' },
-    { label: 'Follow-ups due today', icon: 'phone-call', module: 'sales' },
-    { label: 'Units I can sell', icon: 'building-2', module: 'sales' },
-    { label: 'Commission earned', icon: 'badge-percent', module: 'sales' },
+    { label: 'Sold this month', icon: 'trending-up', module: 'sales' },
+    {
+      label: 'Units available',
+      icon: 'building-2',
+      module: 'sales',
+      live: 'sales_units_available',
+    },
+    { label: 'Offers waiting', icon: 'file-pen', module: 'sales' },
+    { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
   ],
   finance: [
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },
@@ -153,6 +161,16 @@ const hasLive = (access: HomeAccess, module: PermissionModule) =>
 /** Whether Home needs the Land & title chunk and its reads: a live tile, or the section. */
 export function needsLandHome(access: HomeAccess): boolean {
   return showsLandSection(access) || hasLive(access, 'land')
+}
+
+/** Sales' *Availability* panel: the sales role with Sales shown (slice 1 plan §7). */
+export function showsSalesSection(access: HomeAccess): boolean {
+  return access.roleKey === 'sales' && canViewModule(access, 'sales')
+}
+
+/** Whether Home needs the Sales chunk and its reads: the *Units available* tile, or the panel. */
+export function needsSalesHome(access: HomeAccess): boolean {
+  return showsSalesSection(access) || hasLive(access, 'sales')
 }
 
 /** Whether Home needs the Projects chunk and its reads: a live tile, or the PM's section. */

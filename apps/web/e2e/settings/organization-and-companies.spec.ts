@@ -74,6 +74,8 @@ test.describe('on a laptop', () => {
         'Roles & permissions',
         'Approval rules',
         'Audit log',
+        // Sales slice 1: Settings → Sales, for those who see Settings and Sales.
+        'Sales',
         'My security',
       ])
       await expect(switcher(page)).toHaveCount(0)

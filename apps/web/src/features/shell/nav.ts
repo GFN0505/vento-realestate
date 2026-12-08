@@ -200,7 +200,7 @@ export const NAV: readonly NavItem[] = [
   {
     key: 'sales',
     flag: 'sales',
-    built: false,
+    built: true,
     module: 'sales',
     label: 'Sales',
     to: '/sales',

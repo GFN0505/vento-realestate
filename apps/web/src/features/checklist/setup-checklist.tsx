@@ -1,4 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type { ChecklistItem } from '@vento/shared'
 import { CheckIcon, EllipsisIcon, PlusIcon, UserPlusIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -10,7 +11,7 @@ import { preloadCompanySheet, preloadInvite, shellUi } from '@/features/shell/sh
 import { toastApiError } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
-import { ALL_DONE_LINE, CHECKLIST_COPY } from './checklist-copy'
+import { ALL_DONE_LINE, CHECKLIST_COPY, unitsLabel } from './checklist-copy'
 import { checklistQuery } from './checklist-queries'
 
 export const checklistMenuTrigger =
@@ -132,6 +133,7 @@ function Tick({ done }: { done: boolean }) {
 function ChecklistRow({ item }: { item: ChecklistItem }) {
   const copy = CHECKLIST_COPY[item.key]
   const detail = copy.open
+  const label = item.key === 'first_units' ? unitsLabel(item.project) : copy.label
   return (
     <li
       className={cn(
@@ -143,12 +145,22 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
       <Tick done={false} />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium text-sm">
-          {copy.label}
+          {label}
           <span className="sr-only">, to do</span>
         </span>
         {detail && <span className="truncate text-muted-foreground text-xs">{detail}</span>}
       </div>
       {!item.done && item.key === 'other_companies' && <OtherCompaniesActions />}
+      {!item.done && item.key === 'first_units' && (
+        <Link
+          to="/sales/units"
+          search={{ project: item.project?.id, sheet: 'add' }}
+          className={rowAction}
+        >
+          <PlusIcon aria-hidden className="size-3.5" />
+          Add units
+        </Link>
+      )}
       {!item.done && item.key === 'invite_team' && (
         <button
           type="button"

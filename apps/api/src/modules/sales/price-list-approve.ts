@@ -75,9 +75,13 @@ async function approvedBetween(
   return row ?? null
 }
 
-/** "Phase 2 prices already start on 7 Dec 2026." */
+/**
+ * "Phase 2 prices already start on 7 Dec 2026."; a singular name reads "Launch list already
+ * starts on …" (a name ending in a plural word, like "prices", takes "start").
+ */
 export function dateTakenWords(name: string, day: string): string {
-  return `${name} already start on ${auditDateText(day)}.`
+  const plural = /[^s]s$/i.test(name.trim())
+  return `${name} already ${plural ? 'start' : 'starts'} on ${auditDateText(day)}.`
 }
 
 export async function applyPriceListApproval(

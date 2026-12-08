@@ -15,6 +15,7 @@ type HomeChunk = { HomeTile?: ComponentType<TileProps>; HomeSection: ComponentTy
 const LOADERS = {
   land: () => import('@/features/land/home/land-home'),
   projects: () => import('@/features/projects/home/projects-home'),
+  sales: () => import('@/features/sales/home/sales-home'),
   attention: () => import('@/features/shell/attention/needs-attention'),
 } satisfies Record<string, () => Promise<HomeChunk>>
 
@@ -91,14 +92,14 @@ export function LazyHomeTile({ module, ...props }: TileProps & { module: HomeDoo
 
 /**
  * A module's queue and panels. Their space is held while the chunk arrives, so nothing jumps:
- * *Needs attention* is one card; the others a queue beside a panel.
+ * *Needs attention* and Sales' *Availability* are one card; the others a queue beside a panel.
  */
 export function LazyHomeSection({ module }: { module: HomeDoor }) {
   const Section = useState(() => part(module, 'HomeSection'))[0] as unknown as ComponentType
   return (
     <Suspense
       fallback={
-        module === 'attention' ? (
+        module === 'attention' || module === 'sales' ? (
           <div aria-hidden className="h-[244px] rounded-xl border bg-card" />
         ) : (
           <div aria-hidden className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">

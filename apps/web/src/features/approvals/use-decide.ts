@@ -11,6 +11,8 @@ import { BOQ_CHANGE } from './boq-import-rows'
 
 /** Spelt out (not the procurement chunk's constant), so the inbox doesn't load purchasing code. */
 const PO_APPROVE = 'projects.po.approve'
+/** Spelt out for the same reason: Sales' constant lives in its lazy queries module. */
+const PRICE_LIST_APPROVE = 'sales.price_list.approve'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -59,6 +61,8 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
       orpc.projects.activity.key(),
     )
   }
+  // A price list's decision (Sales slice 1): its lists, the grid's prices and Home's values.
+  if (actionKey === PRICE_LIST_APPROVE) keys.push(orpc.sales.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
