@@ -38,6 +38,7 @@ import {
   createOrganization,
   createParcel,
   createPhotoFiles,
+  createPlanTemplate,
   createPriceList,
   createProject,
   createPurchaseOrder,
@@ -2323,5 +2324,137 @@ describe('permissions matrix: buyers and KYC', MATRIX, () => {
           result: allows ? 'allowed' : 'denied',
         })
       }
+    }))
+})
+
+/**
+ * Payment plans (payments slice 1, plan §6): Sales view reads the templates, the offered ones on
+ * a project and the schedule preview; Settings edit with every company changes them. A fresh
+ * template for each changing call, so one never spoils the next.
+ */
+async function plansMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser, entityId: string) {
+  const { client } = clientAs(tx, actor)
+  const project = await createProject(tx, org, { entityId, name: 'Plans Gardens' })
+  await createPlanTemplate(tx, org, { name: '12 months', isDefault: true })
+  const make = (name: string, retired = false) => createPlanTemplate(tx, org, { name, retired })
+  const [edited, retired, restored, removed, defaulted] = [
+    await make('Edited'),
+    await make('Retired'),
+    await make('Restored', true),
+    await make('Removed'),
+    await make('Defaulted'),
+  ]
+  const preview = {
+    contractPrice: '85000000',
+    currency: 'NGN' as const,
+    depositMinPercent: '30',
+    maxMonths: 24,
+    deposit: { by: 'percent' as const, percent: '30' },
+    months: 24,
+    depositDueOn: '2026-12-14',
+  }
+  type PlanCase = Case & { module: 'sales' | 'settings'; action: PermissionAction }
+  const write = (name: string, call: Case['call']): PlanCase => ({
+    name,
+    module: 'settings',
+    action: 'edit',
+    allEntities: true,
+    call,
+  })
+  const cases: PlanCase[] = [
+    {
+      name: 'planTemplates.list',
+      module: 'sales',
+      action: 'view',
+      call: (x) => x.sales.planTemplates.list({}),
+    },
+    {
+      name: 'planTemplates.forProject',
+      module: 'sales',
+      action: 'view',
+      call: (x) => x.sales.planTemplates.forProject({ projectId: project.id }),
+    },
+    {
+      name: 'schedules.preview',
+      module: 'sales',
+      action: 'view',
+      call: (x) => x.sales.schedules.preview(preview),
+    },
+    write('planTemplates.create', (x) =>
+      x.sales.planTemplates.create({ name: '36 months', depositMinPercent: '25', maxMonths: 36 }),
+    ),
+    write('planTemplates.update', (x) =>
+      x.sales.planTemplates.update({
+        id: edited.id,
+        expectedVersion: 1,
+        name: 'Edited',
+        depositMinPercent: '35',
+        maxMonths: 24,
+      }),
+    ),
+    write('planTemplates.retire', (x) => x.sales.planTemplates.retire({ id: retired.id })),
+    write('planTemplates.restore', (x) => x.sales.planTemplates.restore({ id: restored.id })),
+    write('planTemplates.remove', (x) => x.sales.planTemplates.remove({ id: removed.id })),
+    write('planTemplates.setDefault', (x) =>
+      x.sales.planTemplates.setDefault({ id: defaulted.id }),
+    ),
+  ]
+  return { client, cases, project }
+}
+
+describe('permissions matrix: payment plans', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const { client, cases } = await plansMatrix(tx, org, actor, parkview.id)
+      for (const c of cases) {
+        const allows = defaultRoleAllows(role, c.module, c.action)
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (an admin limited to Parkview) read plans there but not change them', () =>
+    withRollback(async (tx) => {
+      const { org, parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const { client, cases } = await plansMatrix(tx, org, actor, parkview.id)
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: c.allEntities ? 'all_entities_required' : 'allowed',
+        })
+      }
+      const theirs = await createProject(tx, org, { entityId: victoria.id })
+      await expect(
+        client.sales.planTemplates.forProject({ projectId: theirs.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('lets Halima (limited to her projects) read the plans offered there only', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const halima = await createMember(tx, org, { role: 'project_manager', name: 'Halima Yusuf' })
+      const { client, cases, project } = await plansMatrix(tx, org, halima.user, victoria.id)
+      await limitTo(tx, org, halima.member.id, [project.id])
+      for (const c of cases) {
+        const allows = defaultRoleAllows('project_manager', c.module, c.action)
+        const expected = !allows
+          ? 'permission'
+          : c.allEntities
+            ? 'all_entities_required'
+            : 'allowed'
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: expected,
+        })
+      }
+      const elsewhere = await createProject(tx, org, { entityId: victoria.id, name: 'Elsewhere' })
+      await expect(
+        client.sales.planTemplates.forProject({ projectId: elsewhere.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 })

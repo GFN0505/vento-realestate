@@ -92,6 +92,8 @@ import {
   parcelBoundaries,
   parcels,
   passwordHistories,
+  paymentPlanTemplateProjects,
+  paymentPlanTemplates,
   platformAdmins,
   priceListCharges,
   priceListPrices,
@@ -2259,4 +2261,49 @@ export async function createKyc(
       .where(and(eq(buyerKyc.organizationId, org.id), eq(buyerKyc.contactId, buyer.id)))
   }
   return { scan, sealed }
+}
+
+/**
+ * A payment plan template straight into the table (payments slice 1): live, offered on all
+ * projects unless `projectIds` names some, not the default unless asked.
+ */
+export async function createPlanTemplate(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  options: {
+    name?: string
+    depositMinPercent?: string
+    maxMonths?: number
+    priceChangePercent?: string
+    projectIds?: string[]
+    isDefault?: boolean
+    retired?: boolean
+  } = {},
+) {
+  const [row] = await db
+    .insert(paymentPlanTemplates)
+    .values({
+      organizationId: org.id,
+      name: options.name ?? `Plan ${uniqueSuffix().slice(-6)}`,
+      depositMinPercent: options.depositMinPercent ?? '30.00',
+      maxMonths: options.maxMonths ?? 24,
+      priceChangePercent: options.priceChangePercent ?? '0.00',
+      allProjects: !options.projectIds,
+      isDefault: options.isDefault ?? false,
+      retiredAt: options.retired ? new Date() : null,
+      retiredByUserId: options.retired ? org.owner.id : null,
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!row) throw new Error('plan template insert failed')
+  if (options.projectIds?.length) {
+    await db.insert(paymentPlanTemplateProjects).values(
+      options.projectIds.map((projectId) => ({
+        organizationId: org.id,
+        templateId: row.id,
+        projectId,
+      })),
+    )
+  }
+  return row
 }
