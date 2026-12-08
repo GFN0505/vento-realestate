@@ -96,7 +96,7 @@ export function DuplicatePanel(p: Props) {
           type="button"
           variant="link"
           onClick={() => p.onOverride(true)}
-          className="h-auto self-start px-0 text-[13px] max-md:min-h-11"
+          className="min-h-11 self-start px-0 text-[13px]"
         >
           Create anyway
         </Button>
@@ -121,7 +121,7 @@ export function DuplicatePanel(p: Props) {
             type="button"
             variant="link"
             onClick={() => p.onOverride(false)}
-            className="h-auto self-start px-0 text-[13px] max-md:min-h-11"
+            className="min-h-11 self-start px-0 text-[13px]"
           >
             Don't create anyway
           </Button>

@@ -5,17 +5,19 @@ export const COMMON_COUNTRIES = ['NG', 'GB', 'US', 'CA', 'AE'] as const
 
 export type CountryOption = { code: string; dial: string; name: string }
 
-let cache: { common: CountryOption[]; rest: CountryOption[] } | null = null
+type Options = { common: CountryOption[]; rest: CountryOption[]; all: Map<string, CountryOption> }
+
+let cache: Options | null = null
 
 /** The listed countries with their names from this browser, common ones first, then A to Z. */
-export function countryOptions(): { common: CountryOption[]; rest: CountryOption[] } {
+export function countryOptions(): Options {
   if (cache) return cache
   const all = COUNTRIES.map((c) => ({ code: c.code, dial: c.dial, name: countryName(c.code) }))
   const common = COMMON_COUNTRIES.flatMap((code) => all.filter((c) => c.code === code))
   const rest = all
     .filter((c) => !(COMMON_COUNTRIES as readonly string[]).includes(c.code))
     .sort((a, b) => a.name.localeCompare(b.name))
-  cache = { common, rest }
+  cache = { common, rest, all: new Map(all.map((c) => [c.code, c])) }
   return cache
 }
 

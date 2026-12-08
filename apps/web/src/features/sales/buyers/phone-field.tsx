@@ -15,6 +15,8 @@ type Props = {
   disabled?: boolean
 }
 
+const dialOf = (code: string) => countryOptions().all.get(code)?.dial ?? ''
+
 const PLACEHOLDERS: Record<string, string> = { NG: '803 123 4567', GB: '7911 123456' }
 
 /**
@@ -33,7 +35,7 @@ export function PhoneField({
   const { common, rest } = countryOptions()
   const option = (c: { code: string; dial: string; name: string }) => (
     <option key={c.code} value={c.code}>
-      +{c.dial} {c.name}
+      {c.name} (+{c.dial})
     </option>
   )
   function leave() {
@@ -54,7 +56,15 @@ export function PhoneField({
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor={`${id}-phone`}>Phone (WhatsApp)</FieldLabel>
       <div className="flex gap-2">
-        <div className="w-[7.5rem] shrink-0 sm:w-36">
+        {/* Closed, the picker shows only "+234" so it fits a 375 px phone; open, the list names
+            each country. The select stays on top and takes every tap and key. */}
+        <div className="relative w-[6.5rem] shrink-0">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-base text-foreground tabular-nums md:text-sm"
+          >
+            +{dialOf(phoneCountry)}
+          </span>
           <NativeSelect
             id={`${id}-phoneCountry`}
             aria-label="Country code"
@@ -62,7 +72,7 @@ export function PhoneField({
             disabled={disabled}
             onChange={(e) => onChange({ phoneCountry: e.target.value })}
             onBlur={leave}
-            className="tabular-nums"
+            className="text-transparent [&_option]:text-foreground"
           >
             <optgroup label="Common">{common.map(option)}</optgroup>
             <optgroup label="All countries">{rest.map(option)}</optgroup>
