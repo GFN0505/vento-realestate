@@ -17,11 +17,15 @@ import {
   GRID_PAGE_SIZE,
   MAX_BEDROOMS,
   MAX_CHARGES,
+  MAX_HOLD_HOURS,
   MAX_NEW_TYPES,
+  MAX_OFFER_DAYS,
   MAX_RUN_ROWS,
   MAX_TYPES,
   MAX_UNIT_PRICES,
   MAX_UNITS_PER_RUN,
+  MIN_HOLD_HOURS,
+  MIN_OFFER_DAYS,
   PRICE_CHARGE_BASES,
   PRICE_CHARGE_DUES,
   PRICE_LIST_APPROVAL_BASES,
@@ -343,6 +347,20 @@ export const listPriceListsInput = z.strictObject({
 export const updateSalesSettingsInput = z.strictObject({
   expectedVersion: z.number().int().min(0),
   discountLimitPercent,
+  /** Slice 3: how long a reservation holds a unit; left out = unchanged. */
+  holdHours: z
+    .number()
+    .int({ message: 'Enter whole hours' })
+    .min(MIN_HOLD_HOURS, { message: `Enter ${MIN_HOLD_HOURS} hour or more` })
+    .max(MAX_HOLD_HOURS, { message: `Enter ${MAX_HOLD_HOURS} hours (14 days) or fewer` })
+    .optional(),
+  /** Slice 3: how long an offer stands (the deposit is due by then); left out = unchanged. */
+  offerDays: z
+    .number()
+    .int({ message: 'Enter whole days' })
+    .min(MIN_OFFER_DAYS, { message: `Enter ${MIN_OFFER_DAYS} day or more` })
+    .max(MAX_OFFER_DAYS, { message: `Enter ${MAX_OFFER_DAYS} days or fewer` })
+    .optional(),
 })
 
 export const salesHomeInput = z.strictObject({
@@ -635,6 +653,8 @@ export type PriceOverview = z.infer<typeof priceOverview>
 
 export const salesSettings = z.object({
   discountLimitPercent: z.string().regex(/^\d{1,3}\.\d{2}$/),
+  holdHours: z.number().int(),
+  offerDays: z.number().int(),
   /** 0 until the first save (the defaults). */
   version: z.number().int().min(0),
   /** Settings edit with every company: Owner and Admin by default. */

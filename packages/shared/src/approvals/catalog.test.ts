@@ -123,6 +123,7 @@ describe('approvals catalog', () => {
       'projects.boq.change',
       'projects.po.approve',
       'sales.price_list.approve',
+      'sales.discount.approve',
     ])
   })
 

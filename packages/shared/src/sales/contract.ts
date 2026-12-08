@@ -36,6 +36,12 @@ import {
   restorePriceSheetLinkInput,
 } from './price-sheet-schema'
 import {
+  createReservationInput,
+  extendReservationInput,
+  reservationById,
+  reservationView,
+} from './reservations-schema'
+import {
   createPriceListInput,
   createUnitTypeInput,
   listPriceListsInput,
@@ -67,6 +73,23 @@ import {
   updateUnitInput,
   updateUnitTypeInput,
 } from './schema'
+import {
+  createSubscriptionInput,
+  createSubscriptionOutput,
+  emailLetterInput,
+  emailLetterOutput,
+  extendOfferInput,
+  letterLinkInput,
+  letterLinkOutput,
+  letterTerms,
+  letterTermsInput,
+  listSubscriptionsInput,
+  saveLetterTermsInput,
+  subscriptionDetail,
+  subscriptionDraft,
+  subscriptionDraftInput,
+  subscriptionList,
+} from './subscriptions-schema'
 
 // Sales & CRM, slice 1 (plan §4–§5). Every procedure is gated on `sales` (unavailable →
 // NOT_FOUND), then checks its permission. Units, types and lists reach scope through their
@@ -252,6 +275,59 @@ export const salesPriceSheetContract = {
   combinedPdf: sales.input(combinedSheetInput).output(z.file()),
 }
 
+// Slice 3 (plan §5): reserve and subscribe. Reservations and subscriptions reach scope through
+// the unit's project (projectScope) and, for subscriptions, their company (entityScope): one
+// outside it is NOT_FOUND. The unit row is the serialisation point: two agents at once get
+// `unit_taken` for the second.
+export const salesReservationsContract = {
+  /**
+   * sales.create. Holds the unit for the buyer for the organization's hold. CONFLICT `unit_taken`,
+   * `unit_reserved`, `already_sold`, `sales_blocked`, `no_land_linked`, `no_price`,
+   * `project_closed`, `buyer_archived`, `possible_duplicate` (quick-add).
+   */
+  create: sales.input(createReservationInput).output(reservationView),
+  /** sales.edit. Once, by up to one hold. CONFLICT `already_extended`, `reservation_ended`, `stale`. */
+  extend: sales.input(extendReservationInput).output(reservationView),
+  /** sales.edit. Idempotent; Undo is undoRelease. CONFLICT `reservation_ended`. */
+  release: sales.input(reservationById).output(reservationView),
+  /** sales.edit. Within 15 minutes, before its end time, while the unit is free. CONFLICT `undo_too_late`. */
+  undoRelease: sales.input(reservationById).output(reservationView),
+}
+
+export const salesSubscriptionsContract = {
+  /** sales.create. One read for the New subscription flow (price, charges, plans, buyer, rates). */
+  draft: sales.input(subscriptionDraftInput).output(subscriptionDraft),
+  /**
+   * sales.create. Within the discount limit: created at once (offered, schedule, letter); above
+   * it: a request waits and the unit is held. CONFLICT `unit_taken`, `unit_reserved`,
+   * `prices_changed` (with `newListPrice`), `plan_changed`, `template_retired`, `sales_blocked`,
+   * `no_land_linked`, `project_closed`, `buyer_archived`, `discount_pending`, `already_sold`;
+   * BAD_REQUEST `schedule_invalid`, `fx_needed`, `discount_above_list`, `reason_required`.
+   */
+  create: sales.input(createSubscriptionInput).output(createSubscriptionOutput),
+  /** sales.view. Company and project limits apply; `entityId` narrows within them. */
+  list: sales.input(listSubscriptionsInput).output(subscriptionList),
+  /** sales.view. */
+  get: sales.input(byId).output(subscriptionDetail),
+  /**
+   * sales.edit. Moves the offer and the deposit's due date (payments) and issues the letter's next
+   * version. CONFLICT `not_offered`, `extend_past_first_instalment`, `stale`; BAD_REQUEST
+   * `extend_too_far`, `date_in_past`.
+   */
+  extendOffer: sales.input(extendOfferInput).output(subscriptionDetail),
+  /** sales.view. A 5-minute link to the letter (the current version unless asked). CONFLICT `pdf_failed`. */
+  letterLink: sales.input(letterLinkInput).output(letterLinkOutput),
+  /** sales.create. Emails the current letter to the buyer only. CONFLICT `no_email`, `letter_void`. */
+  emailLetter: sales.input(emailLetterInput).output(emailLetterOutput),
+}
+
+export const salesLetterTermsContract = {
+  /** sales.view. The project's terms, or the placeholder. NOT_FOUND (project). */
+  get: sales.input(letterTermsInput).output(letterTerms),
+  /** sales.view + documents.edit. CONFLICT `stale`, `project_archived`, `entity_archived`. */
+  save: sales.input(saveLetterTermsInput).output(letterTerms),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -266,6 +342,10 @@ export const salesContract = {
   schedules: schedulesContract,
   /** Slice 3: the availability and price sheet. */
   priceSheet: salesPriceSheetContract,
+  /** Slice 3: reservations, subscriptions and letter terms. */
+  reservations: salesReservationsContract,
+  subscriptions: salesSubscriptionsContract,
+  letterTerms: salesLetterTermsContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

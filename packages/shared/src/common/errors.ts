@@ -161,6 +161,17 @@ export const badRequestReason = z.enum([
   'logo_invalid',
   /** A brand colour that isn't #RRGGBB. */
   'colour_invalid',
+  // Sales slice 3: reserve and subscribe.
+  /** A foreign currency without its rate, source and date ("Enter the FX rate and its source."). */
+  'fx_needed',
+  /** A discount above the list price. */
+  'discount_above_list',
+  /** Extend offer by more than one offer period. */
+  'extend_too_far',
+  /** A date before today (Lagos): "Pick today or a later date." */
+  'date_in_past',
+  /** The FX rate's date is after today. */
+  'fx_date_invalid',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -504,6 +515,39 @@ export const conflictReason = z.enum([
   'link_exists',
   /** Undo of a turned-off link after 15 minutes, or once a newer link exists. */
   'undo_too_late',
+  // Sales slice 3: reserve and subscribe.
+  /** Another agent reserved or sold the unit a moment ago ("A-14 was just reserved by Grace Umeh. …"). */
+  'unit_taken',
+  /** The unit is held for another buyer ("… reserved for Ifeoma Nnaji until 5 Dec, 14:00. Release it first."). */
+  'unit_reserved',
+  /** Land is available and the project has no linked parcel ("Link the land … before selling its units."). */
+  'no_land_linked',
+  /** The unit has no price on the current list, or isn't released. */
+  'no_price',
+  /** The project is archived, completed or its company archived: nothing new is sold on it. */
+  'project_closed',
+  /** A reservation extended once already ("This reservation was already extended once."). */
+  'already_extended',
+  /** Extend or release a reservation that isn't active any more. */
+  'reservation_ended',
+  /** The current list or the unit's price differs from the flow's; `newListPrice` is the price now. */
+  'prices_changed',
+  /** The schedule the server builds differs from the preview's ("The plan changed. …"). */
+  'plan_changed',
+  /** A discount for this unit already waits for approval; `requestId` opens it. */
+  'discount_pending',
+  /** The unit has an open subscription. */
+  'already_sold',
+  /** Extend offer on a subscription that isn't offered. */
+  'not_offered',
+  /** Extend offer to or past the first instalment ("The first instalment is due on 14 Jan 2027. …"). */
+  'extend_past_first_instalment',
+  /** Email a letter to a buyer with no email address. */
+  'no_email',
+  /** Email or share a void letter. */
+  'letter_void',
+  /** Archive a buyer with an open reservation or subscription. */
+  'buyer_has_sale',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -605,6 +649,8 @@ export const errorMap = {
       contact: z.object({ id, name: z.string() }).optional(),
       /** `kyc_incomplete`: what's left, in the form's words. */
       missing: z.array(z.string()).optional(),
+      /** `prices_changed`: the unit's list price now (null when it has none), for the Price step. */
+      newListPrice: z.string().nullable().optional(),
     }),
   },
   TOO_MANY_REQUESTS: {

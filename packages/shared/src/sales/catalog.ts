@@ -142,3 +142,120 @@ export const MAX_BEDROOMS = 20
 
 /** The discount limit's default until an owner changes it (slice 3 uses it). */
 export const DEFAULT_DISCOUNT_LIMIT_PERCENT = '5.00'
+
+// Slice 3: reservations, subscriptions, discounts and letters (plan §2). Product configuration,
+// not statutory rules: hold and offer periods are organization settings with these defaults.
+
+/** A reservation's hold until an owner changes it (Settings → Sales). */
+export const DEFAULT_HOLD_HOURS = 72
+export const MIN_HOLD_HOURS = 1
+export const MAX_HOLD_HOURS = 336
+/** How long an offer stands (its deposit is due by then) until an owner changes it. */
+export const DEFAULT_OFFER_DAYS = 7
+export const MIN_OFFER_DAYS = 1
+export const MAX_OFFER_DAYS = 30
+/** Undo of a released reservation or price link: this long after the release. */
+export const UNDO_MINUTES = 15
+export const RESERVATION_NOTE_MAX = 300
+export const REASON_MIN = 3
+export const REASON_MAX = 300
+export const DISCOUNT_NOTE_MAX = 300
+
+export const RESERVATION_STATUSES = ['active', 'converted', 'released', 'expired'] as const
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number]
+
+/** Why a reservation was released: by a person (Undo-able), or its discount wasn't approved. */
+export const RESERVATION_RELEASE_REASONS = ['person', 'discount_not_approved'] as const
+export type ReservationReleaseReason = (typeof RESERVATION_RELEASE_REASONS)[number]
+
+/** All six now; slice 7 moves to the last two (the guard already allows them). */
+export const SUBSCRIPTION_STATUSES = [
+  'offered',
+  'active',
+  'completed',
+  'lapsed',
+  'cancelled',
+  'defaulted',
+] as const
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number]
+
+export const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
+  offered: 'Offered',
+  active: 'Active',
+  completed: 'Completed',
+  lapsed: 'Lapsed',
+  cancelled: 'Cancelled',
+  defaulted: 'Defaulted',
+}
+
+/** DESIGN-NOTES: the word is always written beside the colour. */
+export const SUBSCRIPTION_STATUS_TONES: Readonly<
+  Record<SubscriptionStatus, 'amber' | 'blue' | 'emerald' | 'slate' | 'rose'>
+> = {
+  offered: 'amber',
+  active: 'blue',
+  completed: 'emerald',
+  lapsed: 'slate',
+  cancelled: 'rose',
+  defaulted: 'rose',
+}
+
+/** Statuses that hold the unit: one per unit at a time (partial unique index). */
+export const OPEN_SUBSCRIPTION_STATUSES = [
+  'offered',
+  'active',
+  'completed',
+] as const satisfies readonly SubscriptionStatus[]
+
+/** The list's chips: `overdue` is worked out from money; `ended` is lapsed, cancelled, defaulted. */
+export const SUBSCRIPTION_CHIPS = ['offered', 'active', 'overdue', 'completed', 'ended'] as const
+export type SubscriptionChip = (typeof SUBSCRIPTION_CHIPS)[number]
+export const SUBSCRIPTION_SORTS = ['subscribed', 'buyer', 'price'] as const
+
+export const DISCOUNT_REASONS = [
+  'outright_payment',
+  'early_bird',
+  'repeat_buyer',
+  'staff',
+  'other',
+] as const
+export type DiscountReason = (typeof DISCOUNT_REASONS)[number]
+
+export const DISCOUNT_REASON_LABELS: Readonly<Record<DiscountReason, string>> = {
+  outright_payment: 'Outright payment',
+  early_bird: 'Early bird',
+  repeat_buyer: 'Repeat buyer',
+  staff: 'Staff',
+  other: 'Other',
+}
+
+/**
+ * How a discount came to apply: none; within the limit (at once); approved through
+ * `sales.discount.approve`; or above the limit with no approval rule for it (the engine ran it at
+ * once because an owner deleted the default rule).
+ */
+export const DISCOUNT_BASES = ['none', 'within_limit', 'approved', 'no_rule'] as const
+export type DiscountBasis = (typeof DISCOUNT_BASES)[number]
+
+/** Where a typed FX rate came from (no rates table yet: plan question 4). */
+export const FX_RATE_SOURCES = ['cbn_official', 'bank', 'manual'] as const
+export type FxRateSource = (typeof FX_RATE_SOURCES)[number]
+
+export const FX_RATE_SOURCE_LABELS: Readonly<Record<FxRateSource, string>> = {
+  cbn_official: 'CBN',
+  bank: 'Bank',
+  manual: 'Manual',
+}
+
+export const SALES_DOCUMENT_KINDS = ['letter_of_offer', 'allocation_letter'] as const
+export type SalesDocumentKind = (typeof SALES_DOCUMENT_KINDS)[number]
+
+export const SALES_DOCUMENT_STATUSES = ['issued', 'superseded', 'void'] as const
+export type SalesDocumentStatus = (typeof SALES_DOCUMENT_STATUSES)[number]
+
+export const SALES_DOCUMENT_VOID_REASONS = ['lapsed', 'ended'] as const
+export type SalesDocumentVoidReason = (typeof SALES_DOCUMENT_VOID_REASONS)[number]
+
+/** One project's letter terms: plain text the project's lawyers keep. */
+export const LETTER_TERMS_MAX = 20_000
+export const LETTER_TERMS_PLACEHOLDER = 'These terms are a placeholder for your lawyers to replace.'

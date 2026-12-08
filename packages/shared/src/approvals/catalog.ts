@@ -73,6 +73,7 @@ export const APPROVAL_ACTION_KEYS = [
   'projects.boq.change',
   'projects.po.approve',
   'sales.price_list.approve',
+  'sales.discount.approve',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -196,6 +197,23 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => `Approve ${s.recordLabel}`,
     defaults: [{ minAmount: null, steps: [['finance']] }],
+  },
+  // Sales slice 3 (plan §6): a discount above the organization's limit. The unit is held for the
+  // buyer while it waits; the subscription is created by the last approval, re-checked then.
+  'sales.discount.approve': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Give a discount above the limit',
+    doing: 'Giving a discount above the limit',
+    chip: 'Discounts',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} discount` : 'Approve discount'),
+    defaults: [{ minAmount: null, steps: [['owner']] }],
   },
 }
 

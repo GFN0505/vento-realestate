@@ -39,3 +39,33 @@ export const STARTER_TEMPLATES: readonly StarterTemplate[] = [
   { name: '12 months', depositMinPercent: '30.00', maxMonths: 12, isDefault: true },
   { name: '24 months', depositMinPercent: '30.00', maxMonths: 24, isDefault: false },
 ]
+
+// Schedule rows (Sales slice 3 PR 3, plan §2): voided, never deleted; reschedules add versions.
+export const SCHEDULE_VOID_REASONS = ['lapsed', 'ended', 'rescheduled'] as const
+export type ScheduleVoidReason = (typeof SCHEDULE_VOID_REASONS)[number]
+
+/** Derived on read, never stored (decision 0042). */
+export const INSTALMENT_STATUSES = [
+  'upcoming',
+  'due',
+  'partially_paid',
+  'paid',
+  'overdue',
+  'void',
+] as const
+export type InstalmentStatus = (typeof INSTALMENT_STATUSES)[number]
+
+export const INSTALMENT_STATUS_LABELS: Readonly<Record<InstalmentStatus, string>> = {
+  upcoming: 'Upcoming',
+  due: 'Due',
+  partially_paid: 'Part paid',
+  paid: 'Paid',
+  overdue: 'Overdue',
+  void: 'Void',
+}
+
+/** A row is `due` from this many days before its date. */
+export const DUE_WINDOW_DAYS = 7
+
+export const OVERDUE_BUCKETS = ['1-30', '31-60', '61-90', '90+'] as const
+export type OverdueBucket = (typeof OVERDUE_BUCKETS)[number]

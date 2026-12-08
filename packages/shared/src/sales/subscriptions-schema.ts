@@ -1,0 +1,340 @@
+import { z } from 'zod'
+import { approvalReason } from '../approvals/outcome'
+import { Decimal } from '../common/decimal'
+import { money } from '../common/money'
+import { currency, id, isoDate, paginated, paginationInput } from '../common/schemas'
+import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '../common/text'
+import { MAX_PLAN_MONTHS } from '../payments/catalog'
+import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
+import { offeredPlanTemplate } from '../payments/plans-schema'
+import { depositInput, fxRate } from '../payments/schedule-schema'
+import { kycStatus } from './buyers-schema'
+import {
+  DISCOUNT_BASES,
+  DISCOUNT_NOTE_MAX,
+  DISCOUNT_REASONS,
+  FX_RATE_SOURCES,
+  LETTER_TERMS_MAX,
+  PRICE_CHARGE_BASES,
+  PRICE_CHARGE_DUES,
+  SALES_DOCUMENT_STATUSES,
+  SUBSCRIPTION_CHIPS,
+  SUBSCRIPTION_SORTS,
+  SUBSCRIPTION_STATUSES,
+} from './catalog'
+import { reservationView, salesReason } from './reservations-schema'
+
+// Subscriptions (Sales slice 3 plan §2, §5): the New subscription flow's draft and create, the
+// list and detail, Extend offer, the letter of offer, and letter terms. Money is 2-dp text; the
+// server never takes the plan's limits or price change from here (decision 0042, PR 1 review).
+
+export const subscriptionStatus = z.enum(SUBSCRIPTION_STATUSES)
+export const discountReason = z.enum(DISCOUNT_REASONS, { message: 'Choose why' })
+export const discountBasis = z.enum(DISCOUNT_BASES)
+export const fxRateSource = z.enum(FX_RATE_SOURCES, { message: 'Choose where the rate is from' })
+
+const percentValue = z
+  .string()
+  .trim()
+  .regex(/^\d{1,3}(\.\d{1,2})?$/, { message: 'Enter a percentage, like 5 or 7.5' })
+  .refine((v) => new Decimal(v).gt(0) && new Decimal(v).lte(100), {
+    message: 'Enter a percentage above 0 and up to 100',
+  })
+  .transform((v) => new Decimal(v).toFixed(2))
+
+const note = z
+  .string()
+  .trim()
+  .max(DISCOUNT_NOTE_MAX, { message: `Use ${DISCOUNT_NOTE_MAX} characters or fewer` })
+  .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE })
+  .transform((v) => (v === '' ? null : v))
+  .nullish()
+
+export const discountInput = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('percent'),
+      value: percentValue,
+      reason: discountReason,
+      note,
+    }),
+    z.strictObject({
+      kind: z.literal('amount'),
+      value: money.refine((v) => v !== '0.00', { message: 'Enter an amount above ₦0.00' }),
+      reason: discountReason,
+      note,
+    }),
+  ])
+  .refine((d) => d.reason !== 'other' || Boolean(d.note), {
+    path: ['note'],
+    message: 'Say what the discount is for',
+  })
+export type DiscountInput = z.output<typeof discountInput>
+
+export const fxInput = z.strictObject({
+  rate: fxRate,
+  source: fxRateSource,
+  date: isoDate,
+})
+
+export const subscriptionPlanInput = z.strictObject({
+  templateId: id,
+  deposit: depositInput,
+  months: z
+    .number()
+    .int({ message: 'Enter whole months' })
+    .min(0, { message: 'Enter 0 or more months' })
+    .max(MAX_PLAN_MONTHS, { message: `Enter ${MAX_PLAN_MONTHS} months or fewer` }),
+  /** Default: one month after the deposit date. */
+  firstInstalmentOn: isoDate.nullish(),
+})
+
+export const createSubscriptionInput = z
+  .strictObject({
+    unitId: id,
+    contactId: id,
+    /** The list and price the flow showed: a different current one is `prices_changed`. */
+    priceListId: id,
+    listPrice: money,
+    discount: discountInput.nullable(),
+    currency,
+    fx: fxInput.nullable(),
+    plan: subscriptionPlanInput,
+    /** The preview's `scheduleDigest`: the server rebuilds the rows and refuses another. */
+    scheduleDigest: z.string().min(1).max(20_000),
+    emailLetter: z.boolean(),
+    /** "Why?" when the discount is above the limit and goes for approval. */
+    approvalReason: approvalReason.nullish(),
+  })
+  .refine((v) => (v.currency === 'NGN') === (v.fx === null), {
+    path: ['fx'],
+    message: 'Enter the FX rate and its source.',
+  })
+export type CreateSubscriptionInput = z.input<typeof createSubscriptionInput>
+export type CreateSubscriptionParsed = z.output<typeof createSubscriptionInput>
+
+export const subscriptionDraftInput = z.strictObject({ unitId: id, contactId: id.nullish() })
+
+export const listSubscriptionsInput = paginationInput.extend({
+  q: z.string().trim().max(60, { message: 'Use 60 characters or fewer' }).optional(),
+  chip: z.enum(SUBSCRIPTION_CHIPS).optional(),
+  projectId: id.optional(),
+  entityId: id.optional(),
+  contactId: id.optional(),
+  sort: z.enum(SUBSCRIPTION_SORTS).default('subscribed'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
+})
+
+export const extendOfferInput = z.strictObject({
+  id,
+  expectedVersion: z.number().int().min(1),
+  until: isoDate,
+  reason: salesReason,
+  emailLetter: z.boolean(),
+})
+
+export const letterLinkInput = z.strictObject({
+  id,
+  version: z.number().int().min(1).optional(),
+  disposition: z.enum(['inline', 'attachment']).default('attachment'),
+})
+export const letterLinkOutput = z.object({
+  url: z.string(),
+  expiresAt: z.iso.datetime(),
+  fileName: z.string(),
+})
+
+export const emailLetterInput = z.strictObject({ id })
+export const emailLetterOutput = z.object({ emailed: z.boolean() })
+
+export const letterTermsInput = z.strictObject({ projectId: id })
+export const saveLetterTermsInput = z.strictObject({
+  projectId: id,
+  /** 0 before the first save. */
+  expectedVersion: z.number().int().min(0),
+  body: z
+    .string()
+    .trim()
+    .min(1, { message: 'Write the terms' })
+    .max(LETTER_TERMS_MAX, {
+      message: `Use ${LETTER_TERMS_MAX.toLocaleString('en-NG')} characters or fewer`,
+    })
+    .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
+})
+export const letterTerms = z.object({
+  projectId: id,
+  body: z.string(),
+  isPlaceholder: z.boolean(),
+  version: z.number().int().min(0),
+  updatedByName: z.string().nullable(),
+  can: z.object({ edit: z.boolean() }),
+})
+export type LetterTerms = z.infer<typeof letterTerms>
+
+// Outputs -------------------------------------------------------------------------------------
+
+const amount = z.string().regex(/^-?\d{1,14}\.\d{2}$/)
+
+export const refusal = z.object({ reason: z.string(), message: z.string() })
+
+export const draftCharge = z.object({
+  position: z.number().int().min(1),
+  name: z.string(),
+  basis: z.enum(PRICE_CHARGE_BASES),
+  percent: z.string().nullable(),
+  /** In naira, from the list price (question 5). */
+  amountNgn: amount,
+  due: z.enum(PRICE_CHARGE_DUES),
+})
+
+export const lastRate = z.object({ rate: z.string(), source: fxRateSource, date: isoDate })
+
+export const subscriptionDraft = z.object({
+  unit: z.object({
+    id,
+    number: z.string(),
+    typeName: z.string(),
+    projectId: id,
+    projectName: z.string(),
+    entityId: id,
+    entityName: z.string(),
+  }),
+  priceList: z.object({ id, name: z.string(), since: isoDate }).nullable(),
+  listPrice: amount.nullable(),
+  charges: z.array(draftCharge),
+  plans: z.array(offeredPlanTemplate),
+  defaultPlanId: id.nullable(),
+  discountLimitPercent: z.string(),
+  offerDays: z.number().int(),
+  today: isoDate,
+  offerValidUntil: isoDate,
+  buyer: z
+    .object({
+      id,
+      name: z.string(),
+      country: z.string().nullable(),
+      defaultCurrency: currency,
+      /** Null without Compliance view. */
+      kyc: z
+        .object({ status: kycStatus, decidedOn: isoDate.nullable(), idExpired: z.boolean() })
+        .nullable(),
+      emailMasked: z.string().nullable(),
+    })
+    .nullable(),
+  lastRates: z.object({
+    USD: lastRate.optional(),
+    GBP: lastRate.optional(),
+    EUR: lastRate.optional(),
+  }),
+  /** The verified source-of-funds threshold in naira, or null when it applies to every sale. */
+  sourceOfFundsAt: amount.nullable(),
+  /** Someone else's hold on the unit, when there is one. */
+  heldFor: z.object({ name: z.string(), until: z.iso.datetime() }).nullable(),
+  /** Why it can't be sold now (blocked land, no price, closed project…), checked again on create. */
+  refusal: refusal.nullable(),
+})
+export type SubscriptionDraft = z.infer<typeof subscriptionDraft>
+
+export const subscriptionRow = z.object({
+  id,
+  number: z.string(),
+  status: subscriptionStatus,
+  buyer: z.object({ id, name: z.string() }),
+  unit: z.object({ id, number: z.string() }),
+  project: z.object({ id, name: z.string() }),
+  entityId: id,
+  currency,
+  contractPrice: amount,
+  contractPriceNgn: amount,
+  percentPaid: z.number().int().min(0).max(100),
+  overdue: z.boolean(),
+  subscribedOn: isoDate,
+  offerValidUntil: isoDate,
+})
+export type SubscriptionRow = z.infer<typeof subscriptionRow>
+export const subscriptionList = paginated(subscriptionRow)
+
+export const createSubscriptionOutput = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('created'),
+    subscription: subscriptionRow,
+    letter: z.object({
+      id,
+      number: z.string(),
+      /** After commit: a failed send keeps the sale ("The letter wasn't emailed. Share it or try again."). */
+      emailed: z.enum(['sent', 'failed', 'skipped']),
+    }),
+  }),
+  z.object({
+    status: z.literal('pending_approval'),
+    requestId: id,
+    /** "Sent to Olumide Bankole for approval". */
+    notice: z.string(),
+    waitingOn: z.string(),
+  }),
+])
+export type CreateSubscriptionOutput = z.infer<typeof createSubscriptionOutput>
+
+export const subscriptionLetter = z.object({
+  id,
+  number: z.string(),
+  version: z.number().int().min(1),
+  status: z.enum(SALES_DOCUMENT_STATUSES),
+  issuedAt: z.iso.datetime(),
+  issuedByName: z.string(),
+  voidedAt: z.iso.datetime().nullable(),
+})
+
+export const subscriptionDetail = subscriptionRow.extend({
+  entityName: z.string(),
+  unitTypeName: z.string(),
+  salesAgentName: z.string(),
+  lines: z.object({
+    priceListName: z.string(),
+    listPrice: amount,
+    discountAmount: amount,
+    discountPercentEntered: z.string().nullable(),
+    discountReason: discountReason.nullable(),
+    discountNote: z.string().nullable(),
+    discountBasis,
+    planName: z.string(),
+    planChangePercent: z.string(),
+    planChangeAmount: amount,
+    contractPriceNgn: amount,
+    contractPrice: amount,
+    fx: z.object({ rate: z.string(), source: fxRateSource, date: isoDate }).nullable(),
+  }),
+  charges: z.array(
+    z.object({ name: z.string(), amount, amountNgn: amount, due: z.enum(PRICE_CHARGE_DUES) }),
+  ),
+  plan: z.object({
+    depositAmount: amount,
+    months: z.number().int(),
+    firstInstalmentOn: isoDate.nullable(),
+  }),
+  offer: z.object({
+    validUntil: isoDate,
+    firstUntil: isoDate,
+    extension: z
+      .object({ at: z.iso.datetime(), byName: z.string(), reason: z.string() })
+      .nullable(),
+  }),
+  activatedAt: z.iso.datetime().nullable(),
+  lapsedAt: z.iso.datetime().nullable(),
+  checklist: z.object({
+    depositReceived: z.boolean(),
+    kycVerified: z.boolean(),
+    /** "Source of funds needed", "ID expired", "Flagged"… when KYC isn't satisfied; null without Compliance view. */
+    kycNeed: z.string().nullable(),
+  }),
+  money: subscriptionMoney,
+  schedule: z.array(scheduleLine),
+  letters: z.array(subscriptionLetter),
+  reservations: z.array(
+    reservationView.pick({ id: true, status: true, heldUntil: true, createdByName: true }),
+  ),
+  version: z.number().int().min(1),
+  can: z.object({ extendOffer: z.boolean(), shareLetter: z.boolean(), emailLetter: z.boolean() }),
+  warnings: z.array(z.string()),
+})
+export type SubscriptionDetail = z.infer<typeof subscriptionDetail>
