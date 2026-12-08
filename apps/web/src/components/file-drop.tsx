@@ -27,6 +27,13 @@ export type FileDropProps = {
   renderFile?: (item: UploadItem) => ReactNode
   disabled?: boolean
   className?: string
+  /**
+   * Readies each picked file before it's checked and uploaded, e.g. a photo re-encoded on the
+   * device without its location (KYC). A thrown error's message is shown, and the file isn't added.
+   */
+  prepare?: (file: File) => Promise<File>
+  /** What the pickers offer, when it's wider than the purpose's kinds (photos `prepare` converts). */
+  accept?: string
 }
 
 /** Text or a link dragged over the page isn't a file: no highlight, nothing to drop. */
@@ -50,6 +57,8 @@ export function FileDrop({
   renderFile,
   disabled = false,
   className,
+  prepare,
+  accept,
 }: FileDropProps) {
   const [dragging, setDragging] = useState(false)
   const chooser = useRef<HTMLInputElement>(null)
@@ -57,13 +66,27 @@ export function FileDrop({
   const def = FILE_PURPOSES[uploads.purpose]
   const photoTypes = def.kinds.filter((k) => k !== 'pdf').map((k) => FILE_KINDS[k].contentType)
   const [refused, setRefused] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
   const refusedId = useId()
   const announcement = useUploadAnnouncement(uploads.items)
+  const off = disabled || preparing
 
-  function take(list: FileList | null) {
-    const files = [...(list ?? [])]
+  async function take(list: FileList | null) {
+    const picked = [...(list ?? [])]
+    if (off || picked.length === 0) return
+    let files = picked
+    if (prepare) {
+      setPreparing(true)
+      try {
+        files = await Promise.all(picked.map(prepare))
+      } catch (error) {
+        return setRefused(error instanceof Error ? error.message : 'This file could not be added.')
+      } finally {
+        setPreparing(false)
+      }
+    }
     const [file] = files
-    if (disabled || !file) return
+    if (!file) return
     if (multiple) return uploads.add(files, { guessType })
     // One file: a refused pick never costs the file already here.
     const checked = checkFile(uploads.purpose, file)
@@ -72,7 +95,7 @@ export function FileDrop({
   }
 
   function picked(event: ChangeEvent<HTMLInputElement>) {
-    take(event.currentTarget.files)
+    void take(event.currentTarget.files)
     // So choosing the same file again (after removing it) still fires a change.
     event.currentTarget.value = ''
   }
@@ -91,7 +114,7 @@ export function FileDrop({
         onDragEnter={(e) => {
           if (!hasFiles(e)) return
           e.preventDefault()
-          setDragging(!disabled)
+          setDragging(!off)
         }}
         onDragOver={(e) => {
           if (hasFiles(e)) e.preventDefault()
@@ -102,16 +125,18 @@ export function FileDrop({
         onDrop={(e) => {
           e.preventDefault()
           setDragging(false)
-          take(e.dataTransfer.files)
+          void take(e.dataTransfer.files)
         }}
         className={cn(
           'flex flex-col items-center gap-1.5 rounded-[10px] border-[1.5px] border-border border-dashed bg-muted/60 px-4 py-6 text-center transition-colors duration-150 motion-reduce:transition-none sm:px-6',
           'data-[dragging]:border-selected-border data-[dragging]:bg-selected',
-          disabled && 'opacity-60',
+          off && 'opacity-60',
         )}
       >
         <UploadIcon aria-hidden className="mb-1 size-5 text-muted-foreground" strokeWidth={1.8} />
-        <p className="font-semibold text-[13px] text-foreground">{title}</p>
+        <p className="font-semibold text-[13px] text-foreground">
+          {preparing ? 'Preparing the photo…' : title}
+        </p>
         <p className="text-muted-foreground text-xs">
           {hint ?? `Up to ${formatFileSize(def.maxBytes)}.`}
         </p>
@@ -121,9 +146,9 @@ export function FileDrop({
               ref={chooser}
               type="file"
               className="sr-only"
-              accept={acceptFor(uploads.purpose)}
+              accept={accept ?? acceptFor(uploads.purpose)}
               multiple={multiple}
-              disabled={disabled}
+              disabled={off}
               aria-describedby={refused ? refusedId : undefined}
               onChange={picked}
             />
@@ -136,7 +161,7 @@ export function FileDrop({
                 className="sr-only"
                 accept={photoTypes.join(',')}
                 capture="environment"
-                disabled={disabled}
+                disabled={off}
                 onChange={picked}
               />
               <CameraIcon aria-hidden />

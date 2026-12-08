@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exifSegment, JFIF, jpeg } from './jpeg.test-helpers'
-import { jpegSegments } from './jpeg-clean'
+import { exifSegment, JFIF, jpeg } from '@/lib/upload/jpeg.test-helpers'
+import { jpegSegments } from '@/lib/upload/jpeg-clean'
+import { fitSize } from '@/lib/upload/resize-photo'
 import {
   encodeOffPage,
   PhotoPrepareFailed,
@@ -8,7 +9,6 @@ import {
   placeAndTime,
   preparePhoto,
 } from './prepare'
-import { fitSize } from './resize'
 
 const now = new Date('2026-11-30T07:00:00Z')
 const fix = { lat: 6.469_812_3, lng: 3.585_249_9, accuracyM: 12.4, at: now.toISOString() }

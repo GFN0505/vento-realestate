@@ -1,7 +1,7 @@
 import { type PhotoLocationSource, type PhotoTimeSource, roundCoordinate } from '@vento/shared'
+import { cleanJpeg } from '@/lib/upload/jpeg-clean'
+import { type Encoded, encodePhoto } from '@/lib/upload/resize-photo'
 import { readExif } from './exif'
-import { cleanJpeg } from './jpeg-clean'
-import { type Encoded, encodePhoto } from './resize'
 
 // One picked or taken photo, made ready for the outbox (decision 0032): the camera's own time and
 // place read first, then the photo re-encoded twice and checked clean. The original never leaves

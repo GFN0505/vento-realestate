@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { exifSegment, JFIF, jpeg } from '@/lib/upload/jpeg.test-helpers'
 import { exifDateToIso, readExif } from './exif'
-import { exifSegment, JFIF, jpeg } from './jpeg.test-helpers'
 
 const buffer = (bytes: Uint8Array) => bytes.slice().buffer
 
