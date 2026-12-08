@@ -158,7 +158,7 @@ describe('the vendor profile page', () => {
     expect(
       await screen.findByText('No purchase orders to BUA Distributors Ltd on your projects yet.'),
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: '0803 000 4101' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '+234 803 000 4101' })).toHaveAttribute(
       'href',
       'tel:08030004101',
     )

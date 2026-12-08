@@ -41,9 +41,16 @@ export function roleChips(visible: readonly ContactRole[]): { value: RoleChip; l
 export const rolesLine = (roles: readonly ContactRole[]): string =>
   roles.map((r) => CONTACT_ROLE_LABELS[r]).join(' · ')
 
-/** "+44 7911 123 456" for a buyer's E.164 number; a vendor's as it was typed. */
-export const phoneText = (phone: string | null): string | null =>
-  phone ? formatPhone(phone) : null
+/**
+ * One format everywhere (UI review): "+234 803 000 4101" for a buyer's E.164 number and for a
+ * vendor's Nigerian number typed locally ("0803 000 4101"); any other number as it was typed.
+ */
+export function phoneText(phone: string | null): string | null {
+  if (!phone) return null
+  if (phone.trim().startsWith('+')) return formatPhone(phone.replace(/[\s()-]/g, ''))
+  const key = phoneKey(phone)
+  return key && /^234\d{9,10}$/.test(key) ? formatPhone(`+${key}`) : phone
+}
 
 /** A WhatsApp chat link (no provider: the phone's own app), or null without a usable number. */
 export function whatsappHref(phone: string | null): string | null {

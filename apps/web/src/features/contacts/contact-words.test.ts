@@ -24,9 +24,11 @@ describe('contact words', () => {
     expect(rolesLine(['buyer', 'contractor'])).toBe('Buyer · Contractor')
   })
 
-  it("groups a buyer's E.164 phone and leaves a vendor's as typed", () => {
+  it('shows every Nigerian number one way, and an unknown national one as typed', () => {
     expect(phoneText('+447911123456')).toBe('+44 7911 123 456')
-    expect(phoneText('0803 000 4101')).toBe('0803 000 4101')
+    expect(phoneText('0803 000 4101')).toBe('+234 803 000 4101')
+    expect(phoneText('+23412704455')).toBe('+234 1 270 4455')
+    expect(phoneText('020 7946 0000')).toBe('020 7946 0000')
     expect(phoneText(null)).toBeNull()
   })
 
