@@ -736,6 +736,8 @@ export async function createReadyFile(
       contentType,
       sizeBytes: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
+      // As completeUpload measures a logo (the default one is 480 × 160).
+      ...(logo && { imageWidth: 480, imageHeight: 160 }),
       uploadedByUserId: options.uploadedBy.id,
       completedAt: options.completedAt ?? options.createdAt ?? new Date(),
       attachedAt: options.attached ? new Date() : null,

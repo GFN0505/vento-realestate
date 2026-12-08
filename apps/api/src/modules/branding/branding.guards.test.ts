@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { brandings, priceSheetLinks } from '@/db/schema'
+import { brandings, files, priceSheetLinks } from '@/db/schema'
 import { type GuardName, isGuardViolation } from '@/lib/errors'
 import { priceSheetWorld } from '@/modules/sales/price-sheet.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
@@ -49,6 +49,20 @@ const expectGuard = (error: unknown, guard: GuardName) =>
   expect(isGuardViolation(error, guard), String(error)).toBe(true)
 
 describe('0055 guards', () => {
+  it("a ready logo's measured size never changes", () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      expectGuard(
+        await refusedBy(tx, (t) =>
+          t
+            .update(files)
+            .set({ imageWidth: 4000 })
+            .where(eq(files.id, w.brand.logoFileId ?? '')),
+        ),
+        'files_image_size_fixed',
+      )
+    }))
+
   it("the organization's brand is never deleted; a company's may be", () =>
     withRollback(async (tx) => {
       const w = await world(tx)

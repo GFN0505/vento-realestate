@@ -65,6 +65,8 @@ async function uploadLogo(ctx: ServiceContext, rgb: [number, number, number]): P
     declaredType: 'image/png',
     contentType: 'image/png',
     sizeBytes: bytes.length,
+    imageWidth: 480,
+    imageHeight: 160,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     uploadedByUserId: ctx.user.id,
     completedAt: new Date(),

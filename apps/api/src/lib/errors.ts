@@ -205,6 +205,7 @@ export type GuardName =
   | 'brandings_organization_kept'
   | 'brandings_fixed'
   | 'brandings_logo_purpose'
+  | 'files_image_size_fixed'
   | 'price_sheet_links_never_deleted'
   | 'price_sheet_links_fixed'
   | 'price_sheet_links_turn_off'

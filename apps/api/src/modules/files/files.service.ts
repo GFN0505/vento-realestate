@@ -32,7 +32,7 @@ import { files } from '@/db/schema'
 import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type CompletedPart, incomingKey, type Storage, StorageError } from '@/storage'
-import { imageWidth } from '@/storage/image-size'
+import { imageSize } from '@/storage/image-size'
 import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
 import { jpegMetadataProblem } from './jpeg-segments'
 import { removeUnattached } from './remove'
@@ -389,7 +389,8 @@ async function checkStored(ctx: FilesContext, file: OwnFile): Promise<CompleteUp
     throw refusal(file.purpose, 'file_type', def.kindMessage)
   }
   // Logos must print sharp: a width under the purpose's minimum, or one we can't read, is refused.
-  if ('minWidth' in def && (imageWidth(kind, headBytes) ?? 0) < def.minWidth) {
+  const size = 'minWidth' in def ? imageSize(kind, headBytes) : null
+  if ('minWidth' in def && (size?.width ?? 0) < def.minWidth) {
     await reject(ctx, file)
     throw refusal(file.purpose, 'file_type', def.kindMessage)
   }
@@ -403,7 +404,16 @@ async function checkStored(ctx: FilesContext, file: OwnFile): Promise<CompleteUp
   const contentType = FILE_KINDS[kind].contentType
   const [settled] = await ctx.db
     .update(files)
-    .set({ status: 'ready', contentType, sha256, completedAt: new Date(), uploadId: null })
+    .set({
+      status: 'ready',
+      contentType,
+      sha256,
+      completedAt: new Date(),
+      uploadId: null,
+      // Kept so a page can size the logo without reading the file (the public price sheet).
+      imageWidth: size?.width ?? null,
+      imageHeight: size?.height ?? null,
+    })
     .where(and(eq(files.id, file.id), eq(files.status, 'uploading')))
     .returning({ id: files.id })
   if (!settled) {

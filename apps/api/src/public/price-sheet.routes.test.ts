@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/app'
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
-import { brandings, organizationOverrides, projects, units } from '@/db/schema'
+import { brandings, organizationOverrides, priceSheetLinks, projects, units } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
@@ -111,8 +111,17 @@ describe('GET /p/:token', () => {
       await tx
         .delete(organizationOverrides)
         .where(eq(organizationOverrides.organizationId, w.org.id))
+      // The Sales-off visit turned the link off for good: Sales coming back doesn't revive it.
+      answers.push(await app.request(`/p/${token}`))
+      const [gone] = await tx
+        .select({ reason: priceSheetLinks.turnedOffReason })
+        .from(priceSheetLinks)
+        .where(eq(priceSheetLinks.organizationId, w.org.id))
+      expect(gone?.reason).toBe('feature_off')
+      const { link } = await createLink(await w.ctxOf(w.grace.user), w.vg.id)
+      const fresh = link.url?.split('/p/')[1] ?? ''
       await turnOffLink(await w.ctxOf(w.grace.user), w.vg.id)
-      answers.push(await app.request(`/p/${token}`), await app.request(`/p/${token}/pdf`))
+      answers.push(await app.request(`/p/${fresh}`), await app.request(`/p/${fresh}/pdf`))
       for (const res of answers) {
         expect(res.status).toBe(404)
         expectGuardHeaders(res)

@@ -267,11 +267,14 @@ describe('brand_logo uploads', () => {
   it('takes a PNG at least 400 px wide; refuses 300 px, an SVG and over 2 MB', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
-      await expect(
-        upload(tx, w, sampleLogoPng([20, 83, 45], 480, 160), 'image/png'),
-      ).resolves.toMatchObject({
-        contentType: 'image/png',
-      })
+      const done = await upload(tx, w, sampleLogoPng([20, 83, 45], 480, 160), 'image/png')
+      expect(done).toMatchObject({ contentType: 'image/png' })
+      // Measured once at upload so a public view never reads the file to size the logo.
+      const [sized] = await tx
+        .select({ width: files.imageWidth, height: files.imageHeight })
+        .from(files)
+        .where(eq(files.id, done.fileId))
+      expect(sized).toEqual({ width: 480, height: 160 })
       await expect(
         upload(tx, w, sampleLogoPng([20, 83, 45], 300, 100), 'image/png'),
       ).rejects.toMatchObject({

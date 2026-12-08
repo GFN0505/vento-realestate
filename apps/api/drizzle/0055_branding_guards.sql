@@ -158,3 +158,23 @@ CREATE TRIGGER brandings_no_truncate BEFORE TRUNCATE ON brandings
 --> statement-breakpoint
 CREATE TRIGGER price_sheet_links_no_truncate BEFORE TRUNCATE ON price_sheet_links
   FOR EACH STATEMENT EXECUTE FUNCTION branding_no_truncate();
+--> statement-breakpoint
+-- A logo's measured size is part of the checked file: it never changes once ready.
+CREATE FUNCTION files_image_size_fixed() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF OLD.status = 'ready' AND (NEW.image_width IS DISTINCT FROM OLD.image_width
+    OR NEW.image_height IS DISTINCT FROM OLD.image_height)
+  THEN
+    RAISE EXCEPTION 'a checked file''s image size cannot change'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'files_image_size_fixed';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER files_image_size_fixed
+  BEFORE UPDATE OF image_width, image_height ON files
+  FOR EACH ROW EXECUTE FUNCTION files_image_size_fixed();

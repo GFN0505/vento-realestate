@@ -1,10 +1,11 @@
 import { PRICE_SHEET_WORDS } from '@vento/shared'
 import { html, raw } from 'hono/html'
-import type {
-  SheetContactItem,
-  SheetPalette,
-  SheetRowView,
-  SheetView,
+import {
+  type SheetContactItem,
+  type SheetPalette,
+  type SheetRowView,
+  type SheetView,
+  safeHref,
 } from '@/documents/price-sheet-view'
 
 // The public price sheet page and the staff preview (design price-sheet.md §8; the mock
@@ -80,11 +81,9 @@ function brandRow(view: SheetView, logo: SheetLogo | null) {
   return html`<div class="brand"><div class="plate"><img src="${logo.src}" alt="" width="${box.width}" height="${box.height}"></div><div><p class="org">${view.organizationName}</p>${tag}</div></div>`
 }
 
-/** Only our own kinds of address reach an href: https, tel and mailto (the view made them). */
-const SAFE_HREF = /^(https:\/\/|tel:\+?[0-9]+$|mailto:)/
-
 function linkOrText(text: string, href: string | null) {
-  if (href && SAFE_HREF.test(href)) {
+  // Checked again here: the view already dropped anything that isn't ours.
+  if (href && safeHref(href)) {
     const external = href.startsWith('https://') ? raw(' rel="noopener noreferrer"') : ''
     return html`<a href="${href}"${external}>${text}</a>`
   }

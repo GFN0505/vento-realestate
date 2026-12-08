@@ -1,5 +1,5 @@
 {
-  "id": "d417aaf9-9d78-4419-b908-b9a346108e1d",
+  "id": "8b7dd0ac-1733-41fb-8759-9811cc717652",
   "prevId": "ecd698d5-db6e-417d-9762-64a3de5e9003",
   "version": "7",
   "dialect": "postgresql",
@@ -8671,6 +8671,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "image_width": {
+          "name": "image_width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_height": {
+          "name": "image_height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "uploaded_by_user_id": {
           "name": "uploaded_by_user_id",
           "type": "uuid",
@@ -8829,6 +8841,10 @@
         "files_attached_ready": {
           "name": "files_attached_ready",
           "value": "\"files\".\"attached_at\" is null or \"files\".\"status\" = 'ready'"
+        },
+        "files_image_size": {
+          "name": "files_image_size",
+          "value": "(\"files\".\"image_width\" is null) = (\"files\".\"image_height\" is null) and coalesce(\"files\".\"image_width\", 1) > 0 and coalesce(\"files\".\"image_height\", 1) > 0"
         },
         "files_sha256_hex": {
           "name": "files_sha256_hex",

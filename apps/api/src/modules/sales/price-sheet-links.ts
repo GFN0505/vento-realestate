@@ -274,8 +274,10 @@ export async function restoreLink(
 }
 
 /**
- * The system turns off live links when their project or company is archived or Sales goes away,
- * inside the caller's transaction, with an event each. Returns how many it turned off.
+ * The system turns off live links when their project or company is archived, inside the caller's
+ * transaction, with an event each. Sales going away has no event to hook (a trial or override can
+ * simply end), so the public route calls this on the first visit after it does. Returns how many
+ * it turned off.
  */
 export async function turnOffLinksFor(
   tx: DbOrTx,

@@ -5,6 +5,7 @@ import {
   char,
   check,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -50,6 +51,9 @@ export const files = pgTable(
     sizeBytes: bigint({ mode: 'number' }).notNull(),
     /** Hex SHA-256 of the stored bytes: integrity evidence for title documents. */
     sha256: char({ length: 64 }),
+    /** Pixels, measured when an image purpose that needs them completes (brand logos). */
+    imageWidth: integer(),
+    imageHeight: integer(),
     uploadedByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -82,6 +86,10 @@ export const files = pgTable(
       sql`${t.status} <> 'ready' or (${t.contentType} is not null and ${t.sha256} is not null and ${t.completedAt} is not null and ${t.uploadId} is null)`,
     ),
     check('files_attached_ready', sql`${t.attachedAt} is null or ${t.status} = 'ready'`),
+    check(
+      'files_image_size',
+      sql`(${t.imageWidth} is null) = (${t.imageHeight} is null) and coalesce(${t.imageWidth}, 1) > 0 and coalesce(${t.imageHeight}, 1) > 0`,
+    ),
     check('files_sha256_hex', sql`${t.sha256} is null or ${t.sha256} ~ '^[0-9a-f]{64}$'`),
     // The key is fixed by the row: incoming until attached, kept after. Nothing else.
     check(

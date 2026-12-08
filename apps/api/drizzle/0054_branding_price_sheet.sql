@@ -56,6 +56,8 @@ CREATE TABLE "price_sheet_links" (
 	CONSTRAINT "price_sheet_links_turned_off_together" CHECK (("price_sheet_links"."turned_off_at" is null) = ("price_sheet_links"."turned_off_reason" is null) and ("price_sheet_links"."turned_off_by_user_id" is null or "price_sheet_links"."turned_off_at" is not null) and ("price_sheet_links"."turned_off_reason" is distinct from 'person' or "price_sheet_links"."turned_off_by_user_id" is not null))
 );
 --> statement-breakpoint
+ALTER TABLE "files" ADD COLUMN "image_width" integer;--> statement-breakpoint
+ALTER TABLE "files" ADD COLUMN "image_height" integer;--> statement-breakpoint
 ALTER TABLE "unit_types" ADD COLUMN "finish_state" "finish_state";--> statement-breakpoint
 ALTER TABLE "brandings" ADD CONSTRAINT "brandings_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "brandings" ADD CONSTRAINT "brandings_updated_by_user_id_users_id_fk" FOREIGN KEY ("updated_by_user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -75,4 +77,5 @@ CREATE UNIQUE INDEX "price_sheet_links_one_live" ON "price_sheet_links" USING bt
 CREATE INDEX "price_sheet_links_project_idx" ON "price_sheet_links" USING btree ("organization_id","project_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "price_sheet_links_created_by_idx" ON "price_sheet_links" USING btree ("created_by_user_id");--> statement-breakpoint
 CREATE INDEX "price_sheet_links_turned_off_by_idx" ON "price_sheet_links" USING btree ("turned_off_by_user_id");--> statement-breakpoint
-CREATE INDEX "price_sheet_links_key_idx" ON "price_sheet_links" USING btree ("token_key_id");
+CREATE INDEX "price_sheet_links_key_idx" ON "price_sheet_links" USING btree ("token_key_id");--> statement-breakpoint
+ALTER TABLE "files" ADD CONSTRAINT "files_image_size" CHECK (("files"."image_width" is null) = ("files"."image_height" is null) and coalesce("files"."image_width", 1) > 0 and coalesce("files"."image_height", 1) > 0);

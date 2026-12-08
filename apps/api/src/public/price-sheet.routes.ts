@@ -5,13 +5,13 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import type { DbOrTx } from '@/db/client'
 import { entities, priceSheetLinks, projects } from '@/db/schema'
-import { loadLogo } from '@/documents/pdf/brand'
+import { loadLogo, logoSize } from '@/documents/pdf/brand'
 import { logger } from '@/lib/logger'
 import type { RateLimiter } from '@/lib/rate-limit'
 import { requestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
 import { contentDisposition } from '@/modules/files/files.records'
-import { hashToken, TOKEN_SHAPE } from '@/modules/sales/price-sheet-links'
+import { hashToken, TOKEN_SHAPE, turnOffLinksFor } from '@/modules/sales/price-sheet-links'
 import { loadPriceSheet, type PriceSheetFacts } from '@/modules/sales/price-sheet-model'
 import {
   PDF_RENDER_SLOTS,
@@ -103,7 +103,18 @@ async function liveLink(deps: PublicDeps, token: string, now: Date): Promise<Liv
     { organizationId: row.organizationId, ...plan },
     now,
   )
-  if (!features.has('sales')) return null
+  if (!features.has('sales')) {
+    // Sales going away ends the link for good, like an archive: it doesn't come back with Sales.
+    // Availability also changes with time (a trial or an override ending), with no event to hook,
+    // so the first visit after it went is what turns it off; until then it already answers 404.
+    await turnOffLinksFor(
+      deps.db,
+      row.organizationId,
+      { projectIds: [row.projectId] },
+      'feature_off',
+    )
+    return null
+  }
   const facts = await loadPriceSheet(deps.db, row.organizationId, row.projectId, now)
   if (!facts || facts.archived) return null
   return { organizationId: row.organizationId, projectId: row.projectId, facts }
@@ -155,10 +166,10 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
     const live = await liveLink(deps, token, new Date())
     if (!live) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
     const { facts } = live
-    const logo = await loadLogo(deps.db, deps.storage, live.organizationId, facts.brand.logoFileId)
+    const logo = await logoSize(deps.db, live.organizationId, facts.brand.logoFileId)
     const page = sheetHtml(facts.model, facts.brand, {
       nonce,
-      logo: logo ? { src: `/p/${token}/logo`, width: logo.width, height: logo.height } : null,
+      logo: logo ? { src: `/p/${token}/logo`, ...logo } : null,
       pdfHref: `/p/${token}/pdf`,
     })
     // No prices and all taken are real answers about a live link: 200 with the message.

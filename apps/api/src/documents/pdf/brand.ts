@@ -23,6 +23,31 @@ export type LogoImage = {
 /** Logos are 2 MB at most (FILE_PURPOSES.brand_logo); anything bigger isn't one. */
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
 
+/**
+ * A kept logo's measured size, without reading the file: the public page draws `<img>` with it and
+ * the browser fetches the bytes from the logo route. Null when there's no usable logo.
+ */
+export async function logoSize(
+  db: DbOrTx,
+  organizationId: string,
+  fileId: string | null,
+): Promise<{ width: number; height: number } | null> {
+  if (!fileId) return null
+  const [file] = await db
+    .select({ width: files.imageWidth, height: files.imageHeight })
+    .from(files)
+    .where(
+      and(
+        eq(files.organizationId, organizationId),
+        eq(files.id, fileId),
+        eq(files.purpose, 'brand_logo'),
+        eq(files.status, 'ready'),
+        isNotNull(files.attachedAt),
+      ),
+    )
+  return file?.width && file.height ? { width: file.width, height: file.height } : null
+}
+
 export async function loadLogo(
   db: DbOrTx,
   storage: Storage,

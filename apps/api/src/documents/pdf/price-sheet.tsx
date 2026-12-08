@@ -1,13 +1,14 @@
 import { Document, Image, Link, Page, Text, View } from '@react-pdf/renderer'
 import { PRICE_SHEET_WORDS } from '@vento/shared'
 import type { ReactNode } from 'react'
-import type {
-  CombinedView,
-  SheetContactItem,
-  SheetPalette,
-  SheetRowView,
-  SheetTableView,
-  SheetView,
+import {
+  type CombinedView,
+  type SheetContactItem,
+  type SheetPalette,
+  type SheetRowView,
+  type SheetTableView,
+  type SheetView,
+  safeHref,
 } from '@/documents/price-sheet-view'
 import { DOCUMENT_FONT } from './render'
 
@@ -329,8 +330,11 @@ function ContactBar({ items, p }: { items: SheetContactItem[]; p: SheetPalette }
       {items.map((item) => (
         <Text key={item.label} style={{ fontSize: 8.5, color: p.bandText, marginRight: 8 }}>
           {item.label ? <Text style={{ fontWeight: 600 }}>{`${item.label} `}</Text> : null}
-          {item.href ? (
-            <Link src={item.href} style={{ color: p.bandText, textDecoration: 'none' }}>
+          {safeHref(item.href) ? (
+            <Link
+              src={safeHref(item.href) ?? ''}
+              style={{ color: p.bandText, textDecoration: 'none' }}
+            >
               {item.value}
             </Link>
           ) : (

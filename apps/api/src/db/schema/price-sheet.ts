@@ -19,8 +19,10 @@ import { projects } from './projects'
 // The price sheet's share link (Sales slice 3, decision 0044). The token is never stored in
 // plain: `token_hash` (SHA-256, unique) finds the row from a request with no organization; the
 // sealed copy (AES-GCM under the organization's data key, decision 0041) lets staff copy the link
-// again and the PDF print its QR. One live link per project; turned off for good, except Undo
-// within 15 minutes of a person turning it off (0055).
+// again. One live link per project; turned off for good, except Undo within 15 minutes of a
+// person turning it off (0055). The system turns it off when its project or company is archived
+// (in that transaction) and when Sales is no longer available (on the first visit after; it
+// answers 404 from the moment Sales goes).
 
 export const LINK_OFF_REASONS = [
   'person',

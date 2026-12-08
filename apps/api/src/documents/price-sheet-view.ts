@@ -142,6 +142,14 @@ const SOCIALS = [
 const socialHref = (url: (h: string) => string, handle: string) =>
   /^[A-Za-z0-9._-]+$/.test(handle) ? url(handle) : null
 
+/** Only our own kinds of address are ever a link: https, tel and mailto. */
+const SAFE_HREF = /^(https:\/\/[^\s"'<>]+|tel:\+?[0-9]+|mailto:[^\s"'<>]+)$/
+
+/** The address when it's one of ours, else null (shown as plain text): page and PDF alike. */
+export function safeHref(href: string | null): string | null {
+  return href && SAFE_HREF.test(href) ? href : null
+}
+
 const websiteLabel = (url: string) => url.replace(/^https:\/\//, '').replace(/\/$/, '')
 
 /**
@@ -174,7 +182,7 @@ export function contactOf(contact: PriceSheetContact | null): SheetContactItem[]
   if (contact.website) {
     items.push({ label: null, value: websiteLabel(contact.website), href: contact.website })
   }
-  return items
+  return items.map((i) => ({ ...i, href: safeHref(i.href) }))
 }
 
 function footerOf(company: { name: string; rcNumber: string | null }): string {
