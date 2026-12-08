@@ -1,0 +1,215 @@
+import { randomBytes } from 'node:crypto'
+import { PRICE_SHEET_WORDS } from '@vento/shared'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import { type Context, Hono } from 'hono'
+import type { DbOrTx } from '@/db/client'
+import { entities, priceSheetLinks, projects } from '@/db/schema'
+import { loadLogo } from '@/documents/pdf/brand'
+import { logger } from '@/lib/logger'
+import type { RateLimiter } from '@/lib/rate-limit'
+import { requestScope } from '@/lib/request-scope'
+import { hashToken, TOKEN_SHAPE } from '@/modules/sales/price-sheet-links'
+import { loadPriceSheet, type PriceSheetFacts } from '@/modules/sales/price-sheet-model'
+import { sheetFilename, sheetHtml, sheetPdf } from '@/modules/sales/price-sheet-render'
+import { organizationAvailability } from '@/platform/availability'
+import type { FeatureStore } from '@/platform/feature-store'
+import { loadOrganizationPlan } from '@/platform/snapshot'
+import type { Storage } from '@/storage'
+import { renderNeutralPage } from './price-sheet-html'
+import { createSemaphore, type Semaphore } from './semaphore'
+
+// The public price sheet (decision 0044, plan §5): the only page a buyer opens with no account.
+// Not oRPC and mounted before Better Auth, so it reads no session and sets no cookie. Order per
+// request: the token's shape, the rate limits, then one indexed read by the token's hash (the
+// organization comes from that row), the live checks, the model, the render. Every dead cause
+// (unknown, turned off, archived, Sales off) answers the same neutral 404, so a response never
+// says whether a token ever existed or whose it was. Views aren't audited (no personal data).
+
+const PER_IP = { max: 30, windowMs: 60_000 }
+const PER_TOKEN = { max: 600, windowMs: 60 * 60_000 }
+const RETRY_AFTER = '60'
+
+export type PublicDeps = {
+  db: DbOrTx
+  storage: Storage
+  rateLimiter: RateLimiter
+  features: FeatureStore
+  /** Tests pass a small one; the server keeps 2 per instance. */
+  pdfSlots?: Semaphore
+}
+
+export type PublicEnv = { Variables: { nonce: string } }
+type Ctx = Context<PublicEnv>
+
+type Live = { organizationId: string; projectId: string; facts: PriceSheetFacts }
+
+/** The headers every answer carries, 404 and 429 included. */
+function guard(c: Ctx, nonce: string): void {
+  c.header('X-Robots-Tag', 'noindex, nofollow')
+  c.header('Cache-Control', 'no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header(
+    'Content-Security-Policy',
+    `default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  )
+}
+
+function neutral(c: Ctx, nonce: string, status: 404 | 429 | 503, message: string, retry?: string) {
+  if (status === 429) c.header('Retry-After', RETRY_AFTER)
+  const link = retry ? { href: retry, label: 'Try again' } : undefined
+  return c.html(renderNeutralPage(nonce, message, link), status)
+}
+
+/** The link's row and its project, when everything about it is still live; null otherwise. */
+async function liveLink(deps: PublicDeps, token: string, now: Date): Promise<Live | null> {
+  const [row] = await deps.db
+    .select({
+      organizationId: priceSheetLinks.organizationId,
+      projectId: priceSheetLinks.projectId,
+    })
+    .from(priceSheetLinks)
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, priceSheetLinks.organizationId),
+        eq(projects.id, priceSheetLinks.projectId),
+      ),
+    )
+    .innerJoin(
+      entities,
+      and(eq(entities.organizationId, projects.organizationId), eq(entities.id, projects.entityId)),
+    )
+    .where(
+      and(
+        eq(priceSheetLinks.tokenHash, hashToken(token)),
+        isNull(priceSheetLinks.turnedOffAt),
+        isNull(projects.archivedAt),
+        sql`${entities.status} <> 'archived'`,
+      ),
+    )
+  if (!row) return null
+  // Sales switched off (plan, kill switch, override) reads exactly like a dead link.
+  const plan = await loadOrganizationPlan(deps.db, row.organizationId)
+  const features = organizationAvailability(
+    await deps.features.get(),
+    { organizationId: row.organizationId, ...plan },
+    now,
+  )
+  if (!features.has('sales')) return null
+  const facts = await loadPriceSheet(deps.db, row.organizationId, row.projectId, now)
+  if (!facts || facts.archived) return null
+  return { organizationId: row.organizationId, projectId: row.projectId, facts }
+}
+
+/** Seconds to wait, or 0. A PDF costs `weight` hits on both limits. */
+function limited(limiter: RateLimiter, token: string, weight: number): number {
+  const ip = requestScope().ip ?? 'unknown'
+  const tokenKey = hashToken(token).toString('base64url')
+  let wait = 0
+  for (let i = 0; i < weight; i += 1) {
+    wait = Math.max(
+      wait,
+      limiter.hit(`p:ip:${ip}`, PER_IP.max, PER_IP.windowMs),
+      limiter.hit(`p:token:${tokenKey}`, PER_TOKEN.max, PER_TOKEN.windowMs),
+    )
+  }
+  return wait
+}
+
+export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
+  const slots = deps.pdfSlots ?? createSemaphore(2)
+  const app = new Hono<PublicEnv>()
+
+  // Shape and limits before any read: a guessed token costs nothing but a counter.
+  app.use('/p/*', async (c, next) => {
+    const nonce = randomBytes(16).toString('base64')
+    c.set('nonce', nonce)
+    guard(c, nonce)
+    const [, , token = '', part] = c.req.path.split('/')
+    const known = part === undefined || part === 'pdf' || part === 'logo'
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+    }
+    if (limited(deps.rateLimiter, token, part === 'pdf' ? 2 : 1) > 0) {
+      return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
+    }
+    if (!known || !TOKEN_SHAPE.test(token)) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+    await next()
+  })
+
+  app.get('/p/:token', async (c) => {
+    const nonce = c.get('nonce')
+    const token = c.req.param('token')
+    const live = await liveLink(deps, token, new Date())
+    if (!live) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+    const { facts } = live
+    const logo = await loadLogo(deps.db, deps.storage, live.organizationId, facts.brand.logoFileId)
+    const page = sheetHtml(facts.model, facts.brand, {
+      nonce,
+      logo: logo ? { src: `/p/${token}/logo`, width: logo.width, height: logo.height } : null,
+      pdfHref: `/p/${token}/pdf`,
+    })
+    // No prices and all taken are real answers about a live link: 200 with the message.
+    return c.html(page, 200)
+  })
+
+  app.get('/p/:token/pdf', async (c) => {
+    const nonce = c.get('nonce')
+    const token = c.req.param('token')
+    const release = slots.tryAcquire()
+    if (!release) return neutral(c, nonce, 429, PRICE_SHEET_WORDS.tooMany)
+    try {
+      const live = await liveLink(deps, token, new Date())
+      if (!live) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+      const { facts } = live
+      // Nothing to print: the page says why.
+      if (facts.model.state !== 'ready') return c.redirect(`/p/${token}`, 303)
+      const logo = await loadLogo(
+        deps.db,
+        deps.storage,
+        live.organizationId,
+        facts.brand.logoFileId,
+      )
+      let bytes: Uint8Array
+      try {
+        bytes = await sheetPdf(live.organizationId, facts.model, facts.brand, logo)
+      } catch {
+        // sheetPdf logged it without the model.
+        return neutral(c, nonce, 503, PRICE_SHEET_WORDS.pdfFailed, `/p/${token}/pdf`)
+      }
+      const name = sheetFilename(`${facts.model.card.name} price sheet`, facts.model.asAt)
+      c.header('Content-Type', 'application/pdf')
+      c.header('Content-Disposition', `attachment; filename="${name}"`)
+      return c.body(new Uint8Array(bytes), 200)
+    } finally {
+      release()
+    }
+  })
+
+  app.get('/p/:token/logo', async (c) => {
+    const nonce = c.get('nonce')
+    const live = await liveLink(deps, c.req.param('token'), new Date())
+    const logo = live
+      ? await loadLogo(deps.db, deps.storage, live.organizationId, live.facts.brand.logoFileId)
+      : null
+    if (!live || !logo) return neutral(c, nonce, 404, PRICE_SHEET_WORDS.gone)
+    c.header('Content-Type', logo.contentType)
+    return c.body(new Uint8Array(logo.bytes), 200)
+  })
+
+  app.onError((error, c) => {
+    logger.error('public price sheet failed', {
+      requestId: requestScope().requestId,
+      error: error instanceof Error ? error.name : 'unknown',
+    })
+    return neutral(c, c.get('nonce'), 503, PRICE_SHEET_WORDS.failed)
+  })
+
+  return app
+}
+
+/** The request log's path: a share token is a credential, so it never reaches a log line. */
+export function loggedPath(path: string): string {
+  return path.replace(/^\/p\/[^/]+/, '/p/<redacted>')
+}

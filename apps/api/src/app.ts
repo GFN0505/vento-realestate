@@ -21,6 +21,8 @@ import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
+import { loggedPath, priceSheetRoutes } from '@/public/price-sheet.routes'
+import type { Semaphore } from '@/public/semaphore'
 import { router } from '@/router'
 import { createStorage, type Storage } from '@/storage'
 
@@ -32,6 +34,8 @@ export type AppDeps = {
   rateLimiter?: RateLimiter
   /** The server passes its refreshing store; tests default to one that reads on every call. */
   features?: FeatureStore
+  /** The public price sheet's PDF render cap; tests pass their own. */
+  pdfSlots?: Semaphore
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -123,12 +127,15 @@ export function createApp(deps: AppDeps): Hono {
       logger.info('request', {
         requestId: scope.requestId,
         method: c.req.method,
-        path: c.req.path,
+        path: loggedPath(c.req.path),
         status: c.res.status,
         ms: Math.round(performance.now() - started),
       })
     })
   })
+
+  // The public price sheet (decision 0044): before Better Auth, so it never reads a session.
+  app.route('/', priceSheetRoutes({ db, storage, rateLimiter, features, pdfSlots: deps.pdfSlots }))
 
   // Plain endpoint for uptime checks and load balancers.
   app.get('/health', async (c) => {
