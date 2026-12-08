@@ -14,7 +14,7 @@ import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject, projectScope, projectTarget } from '@/modules/projects/project-access'
 import { latestLink } from './price-sheet-links'
-import { loadCombinedSheet, loadPriceSheet } from './price-sheet-model'
+import { loadCombinedSheet, loadPriceSheet, staffReader } from './price-sheet-model'
 import { combinedPdf, dataUriLogo, sheetFilename, sheetHtml, sheetPdf } from './price-sheet-render'
 import { salesMetadata } from './sales-access'
 
@@ -28,7 +28,7 @@ const MAX_COMBINED = 50
 
 async function factsFor(ctx: ServiceContext, projectId: string, now: Date) {
   const p = await loadProject(ctx.db, ctx, projectId)
-  const facts = await loadPriceSheet(ctx.db, ctx.organizationId, p.id, now)
+  const facts = await loadPriceSheet(ctx.db, ctx.organizationId, p.id, now, staffReader(ctx))
   if (!facts) throw notFound()
   return { p, facts }
 }
@@ -49,7 +49,7 @@ export async function getPriceSheet(
     asAt: now.toISOString(),
     list: facts.list ? { name: facts.list.name, since: facts.list.since } : null,
     leftOut: facts.leftOut,
-    link: await latestLink(ctx.db, ctx.organizationId, p.id),
+    link: await latestLink(ctx.db, ctx.organizationId, p.id, { withUrl: canEdit }),
     can: {
       share: canEdit && !facts.archived,
       manageLink: canEdit,
@@ -157,6 +157,7 @@ export async function getCombinedSheet(
     { ...company, organizationName: ctx.organizationName },
     chosen,
     now,
+    staffReader(ctx),
   )
   return {
     company: { id: company.id, name: company.name },
@@ -179,6 +180,7 @@ export async function combinedSheetPdf(ctx: ServiceContext, input: CombinedInput
     { ...company, organizationName: ctx.organizationName },
     chosen,
     now,
+    staffReader(ctx),
   )
   const [only, ...more] = facts.included
   if (!only) {

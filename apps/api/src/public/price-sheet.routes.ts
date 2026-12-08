@@ -12,7 +12,11 @@ import { requestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
 import { contentDisposition } from '@/modules/files/files.records'
 import { hashToken, TOKEN_SHAPE, turnOffLinksFor } from '@/modules/sales/price-sheet-links'
-import { loadPriceSheet, type PriceSheetFacts } from '@/modules/sales/price-sheet-model'
+import {
+  loadPriceSheet,
+  type PriceSheetFacts,
+  publicReader,
+} from '@/modules/sales/price-sheet-model'
 import {
   PDF_RENDER_SLOTS,
   sheetFilename,
@@ -115,7 +119,13 @@ async function liveLink(deps: PublicDeps, token: string, now: Date): Promise<Liv
     )
     return null
   }
-  const facts = await loadPriceSheet(deps.db, row.organizationId, row.projectId, now)
+  const facts = await loadPriceSheet(
+    deps.db,
+    row.organizationId,
+    row.projectId,
+    now,
+    publicReader(features.has('land')),
+  )
   if (!facts || facts.archived) return null
   return { organizationId: row.organizationId, projectId: row.projectId, facts }
 }

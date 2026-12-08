@@ -9,9 +9,11 @@ import {
   type PriceSheetCardType,
   type PriceSheetModel,
   type PriceSheetState,
+  type PriceSheetView,
   planNamesLine,
 } from '@vento/shared'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import {
   encumbrances,
@@ -26,14 +28,34 @@ import {
 } from '@/db/schema'
 import { brandFor, type ResolvedBrand } from '@/modules/branding/brand-for'
 import { offeredPlansReadOnly } from '@/modules/payments/seam'
+import { seesParcel } from '@/modules/projects/project-parcels-read'
 import { currentListIdSql, unitLandBlockedSql, unitPriceOnSql } from './price-sql'
 
 // The availability and price sheet's one read model (plan §2, decision 0044): the staff preview,
 // the PDF, the public page and its PDF all render what this returns, and nothing else. Prices
 // come only from the current approved list through the shared fragments (decision 0040). A unit
-// is sellable when it's available, not archived, priced on the current list and not on blocked
-// land, in a live project of an active company. The model carries no id, buyer, reservation,
+// is sellable when it's available, not archived, priced on the current list, not on blocked
+// land and, with Land on, in a project with a linked parcel (DOMAIN "needs a parcel"), in a live
+// project of an active company. The model carries no id, buyer, reservation,
 // staff name or reason a unit is missing; the staff-only `leftOut` and `list` sit beside it.
+
+/**
+ * Who reads the sheet. `landOn`: the organization has Land, so a project with no linked parcel
+ * sells nothing. `seesParcel`: a block's parcel may be named to this reader (staff panel only).
+ */
+export type SheetReader = { landOn: boolean; seesParcel: (entityId: string) => boolean }
+
+/** A member: Land on for the organization, parcels named per Land view and company limit. */
+export function staffReader(ctx: Pick<ServiceContext, 'features' | 'member'>): SheetReader {
+  const landOn = ctx.features.has('land')
+  return { landOn, seesParcel: (entityId) => landOn && seesParcel(ctx, entityId) }
+}
+
+/** The public page: the organization's Land availability, no parcel ever named. */
+export const publicReader = (landOn: boolean): SheetReader => ({
+  landOn,
+  seesParcel: () => false,
+})
 
 export type PriceSheetFacts = {
   model: PriceSheetModel
@@ -44,7 +66,7 @@ export type PriceSheetFacts = {
   /** Live units, for the staff panel ("18 of 60"). */
   total: number
   list: { id: string; name: string; since: string } | null
-  leftOut: { blocked: { parcel: string; what: string; count: number }[]; noPrice: number }
+  leftOut: PriceSheetView['leftOut']
 }
 
 type ProjectFacts = {
@@ -58,6 +80,7 @@ type ProjectFacts = {
   entityArchived: boolean
   rcNumber: string | null
   organizationName: string
+  hasParcel: boolean
 }
 
 async function projectFacts(
@@ -77,6 +100,9 @@ async function projectFacts(
       entityArchived: sql<boolean>`${entities.status} = 'archived'`,
       rcNumber: entities.rcNumber,
       organizationName: organizations.name,
+      // On project_parcels_project_parcel_unique.
+      hasParcel: sql<boolean>`exists (select 1 from project_parcels pp
+        where pp.organization_id = ${projects.organizationId} and pp.project_id = ${projects.id})`,
     })
     .from(projects)
     .innerJoin(
@@ -157,7 +183,7 @@ async function unitFacts(
 /** Staff only: the active blocks on the project's land ("the caveat on Plot 22"). */
 async function blocksOn(db: DbOrTx, organizationId: string, projectId: string) {
   return db
-    .select({ parcel: parcels.name, type: encumbrances.type })
+    .select({ parcel: parcels.name, entityId: parcels.entityId, type: encumbrances.type })
     .from(projectParcels)
     .innerJoin(
       encumbrances,
@@ -194,16 +220,23 @@ const byBedroomsThenName = (
   (a.bedrooms ?? Number.MAX_SAFE_INTEGER) - (b.bedrooms ?? Number.MAX_SAFE_INTEGER) ||
   a.name.localeCompare(b.name, 'en')
 
+/** Reserved, sold, allocated or handed over: what makes a type "Sold out" rather than absent. */
+const TAKEN: ReadonlySet<string> = new Set(['reserved', 'subscribed', 'allocated', 'handed_over'])
+
 /**
- * The card's rows (design §7.2): every type with live units, ordered as the unit tables. A type
- * with nothing sellable is "Sold out" whatever the reason (taken, blocked land or no price), so
- * the sheet never hints at a block. Its price spans its priced units; a type with units for sale
- * shows the range of those only, as its unit table does.
+ * The card's rows (design §7.2), ordered as the unit tables: every type with a unit for sale or
+ * taken. A type with units taken and none for sale is "Sold out", whatever holds back the rest;
+ * a type whose units are all held back (not released, blocked land, no price) isn't shown, so
+ * the sheet neither hints at a block nor calls unsold units sold. Its price spans its priced
+ * units; a type with units for sale shows the range of those only, as its unit table does.
  */
 function cardTypes(all: UnitFact[], sellable: ReadonlySet<UnitFact>): PriceSheetCardType[] {
   const byType = new Map<string, UnitFact[]>()
   for (const u of all) byType.set(u.typeId, [...(byType.get(u.typeId) ?? []), u])
-  const rows = [...byType.values()].map((list) => {
+  const shown = [...byType.values()].filter((list) =>
+    list.some((u) => sellable.has(u) || TAKEN.has(u.status)),
+  )
+  const rows = shown.map((list) => {
     const first = list[0] as UnitFact
     const forSale = list.filter((u) => sellable.has(u))
     const priced = (forSale.length ? forSale : list).flatMap((u) =>
@@ -233,6 +266,7 @@ export type ProjectSheet = {
   id: string
   project: ProjectFacts
   archived: boolean
+  needsParcel: boolean
   list: { id: string; name: string; since: string } | null
   all: UnitFact[]
   sellable: UnitFact[]
@@ -244,15 +278,18 @@ async function projectSheet(
   organizationId: string,
   projectId: string,
   now: Date,
+  reader: SheetReader,
 ): Promise<ProjectSheet | null> {
   const project = await projectFacts(db, organizationId, projectId)
   if (!project) return null
   const archived = project.archivedAt !== null || project.entityArchived
+  const needsParcel = reader.landOn && !project.hasParcel
   const list = await currentList(db, organizationId, projectId, lagosTodayIso(now))
   const all = await unitFacts(db, organizationId, projectId, list?.id ?? null)
-  const sellable = archived
-    ? []
-    : all.filter((u) => u.status === 'available' && list !== null && u.price !== null && !u.blocked)
+  const sellable =
+    archived || needsParcel || list === null
+      ? []
+      : all.filter((u) => u.status === 'available' && u.price !== null && !u.blocked)
   // Plans only matter while something is for sale; their names are all the sheet prints.
   const plans =
     list && sellable.length ? await offeredPlansReadOnly(db, organizationId, projectId) : []
@@ -260,6 +297,7 @@ async function projectSheet(
     id: projectId,
     project,
     archived,
+    needsParcel,
     list,
     all,
     sellable,
@@ -280,16 +318,18 @@ async function projectSheet(
 }
 
 /**
- * Reads the sheet for a project of `organizationId` as at `now`. The caller has checked the
- * project is in scope (staff) or came from a live link's row (public); null when it doesn't exist.
+ * Reads the sheet for a project of `organizationId` as at `now`, for `reader`. The caller has
+ * checked the project is in scope (staff) or came from a live link's row (public); null when it
+ * doesn't exist.
  */
 export async function loadPriceSheet(
   db: DbOrTx,
   organizationId: string,
   projectId: string,
   now: Date,
+  reader: SheetReader,
 ): Promise<PriceSheetFacts | null> {
-  const sheet = await projectSheet(db, organizationId, projectId, now)
+  const sheet = await projectSheet(db, organizationId, projectId, now, reader)
   if (!sheet) return null
   const { project, list, all, sellable } = sheet
   const brand = await brandFor(db, organizationId, project.entityId)
@@ -314,12 +354,14 @@ export async function loadPriceSheet(
     total: all.length,
     list,
     leftOut: {
-      // One block makes every available unit unsellable (the block is the project's land).
-      blocked: blocks.map((b) => ({
-        parcel: b.parcel,
+      // One block makes every available unit unsellable (the block is the project's land), so
+      // the count is given once, beside the blocks.
+      blocked: blockedCount,
+      blocks: blocks.map((b) => ({
+        parcel: reader.seesParcel(b.entityId) ? b.parcel : null,
         what: ENCUMBRANCE_WORDS[b.type],
-        count: blockedCount,
       })),
+      needsParcel: sheet.needsParcel,
       noPrice,
     },
   }
@@ -343,11 +385,12 @@ export async function loadCombinedSheet(
   company: { id: string; name: string; rcNumber: string | null; organizationName: string },
   projects: readonly { id: string; name: string }[],
   now: Date,
+  reader: SheetReader,
 ): Promise<CombinedSheetFacts> {
   const sheets: ProjectSheet[] = []
   // One project at a time: at most 50, each a handful of indexed reads, and a pool stays free.
   for (const p of projects) {
-    const sheet = await projectSheet(db, organizationId, p.id, now)
+    const sheet = await projectSheet(db, organizationId, p.id, now, reader)
     if (sheet) sheets.push(sheet)
   }
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en')

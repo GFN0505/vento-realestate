@@ -10,7 +10,13 @@ import {
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { memberProjectLimits, milestoneEvidence, projects, units } from '@/db/schema'
+import {
+  memberProjectLimits,
+  milestoneEvidence,
+  projectParcels,
+  projects,
+  units,
+} from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
@@ -1963,6 +1969,16 @@ async function salesMatrix(
       prices: t ? [{ typeId: t.id, price: '85000000.00' }] : [],
     })
   }
+  // With Land on, a project sells (and so prints a sheet) only on a linked parcel.
+  const land = await createParcel(tx, org, { entityId, name: `${prefix} land` })
+  await tx.insert(projectParcels).values(
+    [project, other].map((p) => ({
+      organizationId: org.id,
+      projectId: p.id,
+      parcelId: land.id,
+      linkedByUserId: org.owner.id,
+    })),
+  )
   const ownerCtx = await contextFor(tx, org.owner, org)
   await createLink(ownerCtx, project.id)
   const restorable = (await createLink(ownerCtx, other.id)).link

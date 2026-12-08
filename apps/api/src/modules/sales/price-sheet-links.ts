@@ -12,7 +12,7 @@ import { logger } from '@/lib/logger'
 import { recordAudit, recordAudits } from '@/modules/audit/audit.service'
 import { loadProject, projectTarget } from '@/modules/projects/project-access'
 import { openValue, sealValue } from '@/pii/sealed-values'
-import { loadPriceSheet } from './price-sheet-model'
+import { loadPriceSheet, staffReader } from './price-sheet-model'
 import { lockWritableProject, salesMetadata } from './sales-access'
 
 // Price sheet share links (decision 0044): one live link per project, opened by a 128-bit token.
@@ -56,7 +56,12 @@ async function urlOf(db: DbOrTx, row: LinkRow): Promise<string | null> {
   }
 }
 
-async function viewOf(db: DbOrTx, row: LinkRow, now = new Date()): Promise<PriceSheetLink> {
+async function viewOf(
+  db: DbOrTx,
+  row: LinkRow,
+  options: { withUrl: boolean } = { withUrl: true },
+  now = new Date(),
+): Promise<PriceSheetLink> {
   const [creator] = await db
     .select({ name: users.name })
     .from(users)
@@ -68,7 +73,7 @@ async function viewOf(db: DbOrTx, row: LinkRow, now = new Date()): Promise<Price
   const newer = undoUntil && undoUntil > now ? await newerLinkExists(db, row) : false
   return {
     id: row.id,
-    url: row.turnedOffAt ? null : await urlOf(db, row),
+    url: row.turnedOffAt || !options.withUrl ? null : await urlOf(db, row),
     createdAt: row.createdAt.toISOString(),
     createdByName: creator?.name ?? 'Someone',
     turnedOffAt: row.turnedOffAt?.toISOString() ?? null,
@@ -97,11 +102,15 @@ async function newerLinkExists(db: DbOrTx, row: LinkRow): Promise<boolean> {
   return Boolean(n)
 }
 
-/** The project's latest link (live, or the last one turned off), for the staff panel. */
+/**
+ * The project's latest link (live, or the last one turned off), for the staff panel. The address
+ * is opened only for someone who may manage the link: a viewer sees that one exists, not where.
+ */
 export async function latestLink(
   db: DbOrTx,
   organizationId: string,
   projectId: string,
+  options: { withUrl: boolean },
 ): Promise<PriceSheetLink | null> {
   const [row] = await db
     .select()
@@ -114,7 +123,7 @@ export async function latestLink(
     )
     .orderBy(desc(priceSheetLinks.createdAt))
     .limit(1)
-  return row ? viewOf(db, row) : null
+  return row ? viewOf(db, row, options) : null
 }
 
 /** A new address for the project. CONFLICT `link_exists`, `no_current_list`; read-only projects too. */
@@ -139,7 +148,7 @@ export async function createLink(
         'link_exists',
         'This project already has a live link. Copy it, or turn it off first.',
       )
-    const facts = await loadPriceSheet(tx, ctx.organizationId, p.id, new Date())
+    const facts = await loadPriceSheet(tx, ctx.organizationId, p.id, new Date(), staffReader(ctx))
     if (!facts?.list) {
       throw conflict(
         'no_current_list',

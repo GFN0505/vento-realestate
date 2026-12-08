@@ -28,14 +28,17 @@ export const priceSheetContact = z.object({
 })
 export type PriceSheetContact = z.infer<typeof priceSheetContact>
 
-/** A row: every type with live units, sold out or not (design §8.4). */
+/**
+ * A row: every type with something for sale or taken (design §8.4). A type whose units are all
+ * held back (not released, blocked, unpriced) isn't a row: "Sold out" would misstate it.
+ */
 export const priceSheetCardType = z.object({
   name: z.string(),
   finishState: finishState.nullable(),
   /** Over its units for sale, else over its priced units; null when none has a price. */
   minPrice: money.nullable(),
   maxPrice: money.nullable(),
-  /** Units a buyer can take now; 0 is "Sold out" (blocked and unpriced units included). */
+  /** Units a buyer can take now; 0 is "Sold out" (some taken, the rest held back). */
   available: z.number().int().min(0),
 })
 
@@ -78,7 +81,10 @@ export type CombinedSheetModel = z.infer<typeof combinedSheetModel>
 
 export const priceSheetLink = z.object({
   id,
-  /** The full address; null when the sealed token can't be opened (a lost key: make a new link). */
+  /**
+   * The full address; null without Sales edit (manageLink), once turned off, or when the sealed
+   * token can't be opened (a lost key: make a new link).
+   */
   url: z.string().nullable(),
   createdAt: z.iso.datetime(),
   createdByName: z.string(),
@@ -100,7 +106,12 @@ export const priceSheetView = z.object({
   list: z.object({ name: z.string(), since: isoDate }).nullable(),
   /** Staff only: "Left out: 24 blocked by the caveat on Plot 22 · 3 without a price". */
   leftOut: z.object({
-    blocked: z.array(z.object({ parcel: z.string(), what: z.string(), count: z.number().int() })),
+    /** Available units on blocked land, counted once however many blocks there are. */
+    blocked: z.number().int().min(0),
+    /** The active blocks; the parcel is named only to someone who may see it (Land view, its company). */
+    blocks: z.array(z.object({ parcel: z.string().nullable(), what: z.string() })),
+    /** Land is on and the project has no linked parcel: nothing is sold until one is linked. */
+    needsParcel: z.boolean(),
     noPrice: z.number().int().min(0),
   }),
   link: priceSheetLink.nullable(),

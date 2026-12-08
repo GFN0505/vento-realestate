@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadLogo } from '@/documents/pdf/brand'
 import { withRollback } from '@/test/db'
 import { createPriceList, createUnits, createUnitType } from '@/test/factories'
-import { loadPriceSheet } from './price-sheet-model'
+import { loadPriceSheet, publicReader } from './price-sheet-model'
 import { sheetHtml, sheetPdf } from './price-sheet-render'
 import { salesWorld, TODAY } from './sales.test-world'
 
@@ -12,6 +12,8 @@ import { salesWorld, TODAY } from './sales.test-world'
 const UNITS = 300
 const RENDER_MS = 800
 const MAX_BYTES = 400 * 1024
+/** No parcel is linked here: read as Land off, so every unit is on the sheet. */
+const LAND_OFF = publicReader(false)
 
 describe('price sheet at 300 units', { timeout: 60_000 }, () => {
   it('reads, draws the page and renders the PDF within budget', () =>
@@ -37,12 +39,12 @@ describe('price sheet at 300 units', { timeout: 60_000 }, () => {
         prices: types.map((t, i) => ({ typeId: t.id, price: `${80_000_000 + i * 9_000_000}.00` })),
       })
       // Warm the fonts and the query plans, as a running server has them.
-      const warm = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date())
+      const warm = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date(), LAND_OFF)
       if (!warm) throw new Error('no sheet')
       await sheetPdf(w.org.id, warm.model, warm.brand, null)
 
       const started = performance.now()
-      const facts = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date())
+      const facts = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date(), LAND_OFF)
       if (!facts) throw new Error('no sheet')
       const { storage } = await w.ctxOf(w.grace.user)
       const logo = await loadLogo(tx, storage, w.org.id, facts.brand.logoFileId)

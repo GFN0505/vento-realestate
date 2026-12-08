@@ -1,12 +1,21 @@
+import { addDays } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { auditEvents, brandings, units } from '@/db/schema'
+import { auditEvents, brandings, projectParcels, units } from '@/db/schema'
 import { CombinedSheetDocument, PriceSheetDocument } from '@/documents/pdf/price-sheet'
 import { combinedView, sheetView } from '@/documents/price-sheet-view'
 import { withRollback } from '@/test/db'
-import { createOrganization, createProject, createReadyFile } from '@/test/factories'
+import {
+  createEncumbrance,
+  createOrganization,
+  createPriceList,
+  createProject,
+  createReadyFile,
+  createUnits,
+  createUnitType,
+} from '@/test/factories'
 import { pdfText } from '@/test/pdf-text'
 import {
   combinedSheetPdf,
@@ -21,15 +30,19 @@ import {
   priceSheetWorld,
   VENTO_MARK,
 } from './price-sheet.test-world'
-import { loadCombinedSheet, loadPriceSheet } from './price-sheet-model'
+import { createLink } from './price-sheet-links'
+import { loadCombinedSheet, loadPriceSheet, publicReader, staffReader } from './price-sheet-model'
 import { PDF_RENDER_SLOTS, sheetHtml } from './price-sheet-render'
+import { TODAY } from './sales.test-world'
 
 // The price sheet's data and outputs (plan §11, design §8, decisions 0044 and 0045): sellable
 // units only, by type, with no unit numbers, sizes or blocks and no Vento mark in any buyer's
 // output, branded or not.
 
+const LAND_ON = publicReader(true)
+
 async function outputs(tx: DbOrTx, w: PriceSheetWorld) {
-  const facts = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date())
+  const facts = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date(), LAND_ON)
   if (!facts) throw new Error('no sheet')
   const view = sheetView(facts.model, facts.brand)
   const combined = await loadCombinedSheet(
@@ -38,6 +51,7 @@ async function outputs(tx: DbOrTx, w: PriceSheetWorld) {
     { id: w.victoria.id, name: w.victoria.name, rcNumber: null, organizationName: w.org.name },
     [{ id: w.vg.id, name: w.vg.name }],
     new Date(),
+    LAND_ON,
   )
   return {
     facts,
@@ -115,7 +129,7 @@ describe('price sheet model', () => {
       })
       expect(before.html).toContain('Sold out')
       await tx.update(units).set({ status: 'subscribed' }).where(eq(units.projectId, w.vg.id))
-      const after = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date())
+      const after = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date(), LAND_ON)
       expect(after?.model.state).toBe('none_available')
     }))
 
@@ -144,6 +158,136 @@ describe('price sheet model', () => {
       await expect(priceSheetPdf(ctx, w.pv.id)).rejects.toMatchObject({
         data: { reason: 'no_current_list' },
       })
+    }))
+})
+
+describe('what the sheet leaves out (plan §11)', () => {
+  const read = (tx: DbOrTx, w: PriceSheetWorld, now = new Date(), reader = LAND_ON) =>
+    loadPriceSheet(tx, w.org.id, w.vg.id, now, reader).then((f) => {
+      if (!f) throw new Error('no sheet')
+      return f
+    })
+  const unitNamed = (w: PriceSheetWorld, number: string) =>
+    and(eq(units.projectId, w.vg.id), eq(units.number, number))
+
+  it('leaves out reserved, not released and archived units', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      await tx.update(units).set({ status: 'reserved' }).where(unitNamed(w, 'A-02'))
+      await tx.update(units).set({ status: 'not_released' }).where(unitNamed(w, 'A-03'))
+      await tx.update(units).set({ archivedAt: new Date() }).where(unitNamed(w, 'C-02'))
+      const facts = await read(tx, w)
+      expect(facts.model.card.available).toBe(2)
+      expect(facts.total).toBe(5)
+      // Only A-01 is for sale among the 3-beds: its own corner price is the whole range.
+      expect(facts.model.card.types).toMatchObject([
+        { name: '3-bed terrace', minPrice: '90000000.00', maxPrice: '90000000.00', available: 1 },
+        { name: '4-bed terrace', available: 1 },
+      ])
+      expect(facts.leftOut).toEqual({ blocked: 0, blocks: [], needsParcel: false, noPrice: 0 })
+    }))
+
+  it('blocked land: nothing for sale, the count once, a type all held back is not a row', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      // One that doesn't stop sales changes nothing.
+      await createEncumbrance(tx, w.org, w.plot, { type: 'mortgage', blocksSales: false })
+      expect((await read(tx, w)).model.card.available).toBe(5)
+      await createEncumbrance(tx, w.org, w.plot, { type: 'caveat', blocksSales: true })
+      await createEncumbrance(tx, w.org, w.plot, { type: 'court_order', blocksSales: true })
+      const facts = await read(tx, w)
+      expect(facts.model.state).toBe('none_available')
+      expect(facts.leftOut.blocked).toBe(5)
+      expect(facts.leftOut.blocks.map((b) => b.what).sort()).toEqual(['caveat', 'court order'])
+      // 3-beds have A-04 sold: "Sold out". 4-beds are all held back by the block: not shown, so
+      // the sheet neither hints at the block nor calls them sold.
+      expect(facts.model.card.types).toEqual([
+        expect.objectContaining({ name: '3-bed terrace', available: 0 }),
+      ])
+      const html = sheetHtml(facts.model, facts.brand, { nonce: 'n', logo: null, pdfHref: null })
+      expect(html).not.toContain('4-bed terrace')
+      expect(html).not.toMatch(/caveat|court order|Plot 22/i)
+    }))
+
+  it("names a block's parcel only to someone with Land view and the parcel's company", () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      await createEncumbrance(tx, w.org, w.plot, { type: 'caveat', blocksSales: true })
+      const grace = await w.ctxOf(w.grace.user)
+      const named = await getPriceSheet(grace, w.vg.id)
+      expect(named.leftOut.blocks).toEqual([{ parcel: 'Plot 22, Folu Ayo', what: 'caveat' }])
+      const noLand = {
+        ...grace,
+        member: { ...grace.member, permissions: { ...grace.member.permissions, land: [] } },
+      }
+      const unnamed = await getPriceSheet(noLand, w.vg.id)
+      expect(unnamed.leftOut).toMatchObject({
+        blocked: 5,
+        blocks: [{ parcel: null, what: 'caveat' }],
+      })
+      // Land view, but limited to another company: the parcel's company decides.
+      const otherCompany = staffReader({
+        ...grace,
+        member: { ...grace.member, entityIds: [w.parkview.id] },
+      })
+      expect((await read(tx, w, new Date(), otherCompany)).leftOut.blocks[0]?.parcel).toBeNull()
+      expect(JSON.stringify(unnamed)).not.toContain('Plot 22')
+    }))
+
+  it('with Land on, a project with no linked parcel sells nothing; with Land off it does', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      await tx.delete(projectParcels).where(eq(projectParcels.projectId, w.vg.id))
+      const facts = await read(tx, w)
+      expect(facts.model).toMatchObject({ state: 'none_available', card: { available: 0 } })
+      expect(facts.leftOut.needsParcel).toBe(true)
+      expect((await read(tx, w, new Date(), publicReader(false))).model.card.available).toBe(5)
+      const ctx = await w.ctxOf(w.grace.user)
+      expect((await getPriceSheet(ctx, w.vg.id)).leftOut.needsParcel).toBe(true)
+      await expect(priceSheetPdf(ctx, w.vg.id)).rejects.toMatchObject({
+        data: { reason: 'none_available' },
+      })
+      const combined = await getCombinedSheet(ctx, { entityId: w.victoria.id, projectIds: 'all' })
+      expect(combined.leftOut).toEqual([
+        { id: w.vg.id, name: 'Victoria Gardens Phase 2', reason: 'none_available' },
+      ])
+    }))
+
+  it('counts units with no price, and a type with no price at all is not a row', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      const t5 = await createUnitType(tx, w.org, w.vg, { name: '5-bed duplex', bedrooms: 5 })
+      await createUnits(tx, w.org, w.vg, { type: t5, numbers: ['D-01', 'D-02'] })
+      const facts = await read(tx, w)
+      expect(facts.leftOut.noPrice).toBe(2)
+      expect(facts.model.card.available).toBe(5)
+      expect(facts.model.card.types.map((t) => t.name)).toEqual(['3-bed terrace', '4-bed terrace'])
+    }))
+
+  it('a scheduled list is not used today and takes over at Lagos midnight', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      const tomorrow = addDays(TODAY, 1)
+      await createPriceList(tx, w.org, w.vg, {
+        name: 'Phase 3 prices',
+        status: 'approved',
+        effectiveFrom: tomorrow,
+        prices: [
+          { typeId: w.t3.id, price: '95000000.00' },
+          { typeId: w.t4.id, price: '105000000.00' },
+        ],
+      })
+      // 23:00 UTC is midnight in Lagos (UTC+1, no daylight saving).
+      const midnight = new Date(`${tomorrow}T00:00:00+01:00`)
+      const before = await read(tx, w, new Date(midnight.getTime() - 1))
+      expect(before.list?.name).toBe('Phase 2 prices')
+      expect(before.model.card.types[0]).toMatchObject({ minPrice: '85000000.00' })
+      const after = await read(tx, w, midnight)
+      expect(after.list?.name).toBe('Phase 3 prices')
+      expect(after.model.card.types).toMatchObject([
+        { minPrice: '95000000.00', maxPrice: '95000000.00' },
+        { minPrice: '105000000.00' },
+      ])
     }))
 })
 
@@ -204,6 +348,12 @@ describe('price sheet service', () => {
       })
       const viewer = await getPriceSheet(await w.ctxOf(w.viewer.user), w.vg.id)
       expect(viewer.can).toEqual({ share: false, manageLink: false, editBranding: false })
+      // The address goes only to who may manage the link; a viewer sees that one exists.
+      await createLink(await w.ctxOf(w.grace.user), w.vg.id)
+      const withLink = await getPriceSheet(await w.ctxOf(w.grace.user), w.vg.id)
+      expect(withLink.link?.url).toMatch(/\/p\/[A-Za-z0-9_-]{22}$/)
+      const viewerLink = await getPriceSheet(await w.ctxOf(w.viewer.user), w.vg.id)
+      expect(viewerLink.link).toMatchObject({ url: null, turnedOffAt: null })
       const owner = await getPriceSheet(await w.ctxOf(w.org.owner), w.vg.id)
       expect(owner.can.editBranding).toBe(true)
     }))

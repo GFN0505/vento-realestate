@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/app'
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
-import { brandings, organizationOverrides, priceSheetLinks, projects, units } from '@/db/schema'
+import {
+  brandings,
+  organizationOverrides,
+  priceSheetLinks,
+  projectParcels,
+  projects,
+  units,
+} from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
@@ -139,6 +146,18 @@ describe('GET /p/:token', () => {
       const pdf = await app.request(`/p/${token}/pdf`)
       expect(pdf.status).toBe(303)
       expect(pdf.headers.get('location')).toBe(`/p/${token}`)
+    }))
+
+  it('with Land on and no linked parcel, nothing is for sale on the page or in its PDF', () =>
+    withRollback(async (tx) => {
+      const { w, token, app } = await shared(tx)
+      await tx.delete(projectParcels).where(eq(projectParcels.projectId, w.vg.id))
+      const res = await app.request(`/p/${token}`)
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      expect(html).not.toContain('Download PDF')
+      expect(html).not.toContain('₦85,000,000')
+      expect((await app.request(`/p/${token}/pdf`)).status).toBe(303)
     }))
 })
 
