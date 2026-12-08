@@ -5,7 +5,6 @@ import {
   Building2,
   ChartColumn,
   ClipboardList,
-  Contact,
   FileText,
   House,
   LifeBuoy,
@@ -213,7 +212,8 @@ export const NAV: readonly NavItem[] = [
   {
     // Sales slice 2 (owner answer 9): one list of every person and company the viewer's roles
     // may see, and each contact's profile, which is also a buyer's page. Inside Sales: it shares
-    // Sales view and its flag, and isn't in the workspace grid (phones: in More).
+    // Sales view and its flag, and isn't in the workspace grid (phones: in More). Users, an icon
+    // already in Home's first load (code review: no new icon for the budget), as Vendors does.
     key: 'contacts',
     flag: 'sales',
     built: true,
@@ -221,7 +221,7 @@ export const NAV: readonly NavItem[] = [
     sub: true,
     label: 'Contacts',
     to: '/contacts',
-    icon: Contact,
+    icon: Users,
     group: 'main',
   },
   {
