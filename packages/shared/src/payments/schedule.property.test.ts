@@ -72,7 +72,8 @@ function makeCase(rng: () => number) {
     deposit: byAmount
       ? { by: 'amount', amount: text(depositKobo) }
       : { by: 'percent', percent: percentText(depositBp) },
-    months,
+    // A deposit of the whole price takes 0 months (more is refused, a unit test covers it).
+    months: depositKobo === price ? 0 : months,
     depositDueOn: '2027-01-31',
     charges,
   })

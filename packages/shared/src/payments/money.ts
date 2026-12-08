@@ -25,3 +25,13 @@ export function amountNgn(amount: string, rate: string): string {
 export function sumAmounts(amounts: readonly string[]): string {
   return toMoneyString(amounts.reduce((s, a) => s.plus(a), new Decimal(0)))
 }
+
+/**
+ * The "≈ ₦" beside a foreign amount, for display only: half up to the kobo and never capped, so
+ * a huge rate can't make a schedule fail (it is never stored; a stored equivalent uses
+ * `amountNgn`, which refuses what numeric(14,2) can't hold).
+ */
+export function displayAmountNgn(amount: string, rate: string): string {
+  const value = new Decimal(amount).times(rate).toDecimalPlaces(2)
+  return value.isZero() ? '0.00' : value.toFixed(2)
+}

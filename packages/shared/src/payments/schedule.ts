@@ -2,7 +2,7 @@ import { Decimal, toMoneyString } from '../common/decimal'
 import type { Currency } from '../common/schemas'
 import { FIRST_INSTALMENT_WITHIN_MONTHS } from './catalog'
 import { addMonthsKeepDay } from './dates'
-import { amountNgn } from './money'
+import { displayAmountNgn } from './money'
 import type {
   ScheduleError,
   ScheduleInputParsed,
@@ -43,11 +43,20 @@ export function buildSchedule(input: ScheduleInputParsed): ScheduleResult {
 }
 
 /**
- * `kind|due|amount` per row, joined. Sales sends the preview's digest when it creates the
- * subscription; the server rebuilds and refuses a different one ("The plan changed. …").
+ * Every row's kind, charge, label, due date, amount and currency, in order. Sales sends the
+ * preview's digest when it creates the subscription; the server rebuilds and refuses a different
+ * one ("The plan changed. …"), so a new currency, charge or label is caught as well as a new
+ * figure. JSON per row, so a label holding "|" or ";" can't make two schedules read the same.
  */
-export function scheduleDigest(rows: readonly Pick<ScheduleRow, 'kind' | 'dueOn' | 'amount'>[]) {
-  return rows.map((r) => `${r.kind}|${r.dueOn}|${r.amount}`).join(';')
+export function scheduleDigest(
+  rows: readonly Pick<
+    ScheduleRow,
+    'kind' | 'chargeIndex' | 'label' | 'dueOn' | 'amount' | 'currency'
+  >[],
+): string {
+  return rows
+    .map((r) => JSON.stringify([r.kind, r.chargeIndex, r.label, r.dueOn, r.amount, r.currency]))
+    .join('\n')
 }
 
 function depositOf(input: ScheduleInputParsed, price: Decimal): Decimal {
@@ -70,6 +79,12 @@ function build(input: ScheduleInputParsed): Built | Fail {
   if (deposit.lte(0)) return fail('deposit', `Enter a deposit above ${moneyText('0', cur)}.`)
 
   const remainder = price.minus(deposit)
+  if (remainder.isZero() && input.months > 0) {
+    return fail(
+      'months',
+      'The deposit is the whole price, so there is nothing to pay monthly. Set months to 0.',
+    )
+  }
   const plan = remainder.isZero() ? { months: 0, first: null } : instalmentPlan(input, remainder)
   if ('errors' in plan) return plan
 
@@ -81,7 +96,7 @@ function build(input: ScheduleInputParsed): Built | Fail {
       ...row,
       position: rows.length + 1,
       currency: cur,
-      amountNgn: cur === 'NGN' ? amount : rate ? amountNgn(amount, rate) : null,
+      amountNgn: cur === 'NGN' ? amount : rate ? displayAmountNgn(amount, rate) : null,
     })
   }
   const charges = input.charges.map((c, index) => ({ ...c, index }))
@@ -133,7 +148,11 @@ function build(input: ScheduleInputParsed): Built | Fail {
       chargesTotal: toMoneyString(chargesTotal),
       total: toMoneyString(total),
       totalNgn:
-        cur === 'NGN' ? toMoneyString(total) : rate ? amountNgn(total.toFixed(2), rate) : null,
+        cur === 'NGN'
+          ? toMoneyString(total)
+          : rate
+            ? displayAmountNgn(total.toFixed(2), rate)
+            : null,
       deposit: toMoneyString(deposit),
       depositPercent: deposit.div(price).times(100).toDecimalPlaces(2).toFixed(2),
       depositDueOn: input.depositDueOn,

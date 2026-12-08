@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { Decimal } from '../common/decimal'
 import { money } from '../common/money'
 import { currency, isoDate } from '../common/schemas'
+import { lagosTodayIso } from '../projects/days'
 import {
   CHARGE_LABEL_MAX,
   MAX_PLAN_MONTHS,
@@ -9,6 +10,7 @@ import {
   SCHEDULE_CHARGE_DUES,
   SCHEDULE_ROW_KINDS,
 } from './catalog'
+import { addMonthsKeepDay } from './dates'
 
 // The schedule's input and output (spec *The schedule*, plan §4–§5). The same input drives the
 // plan step in the browser, `sales.schedules.preview` and, from Sales slice 3, the server's own
@@ -36,6 +38,23 @@ export const fxRate = z
   .regex(/^\d{1,12}(\.\d{1,6})?$/, { message: 'Enter the rate, like 1960 or 1960.25' })
   .refine((v) => new Decimal(v).gt(0), { message: 'Enter a rate above 0' })
   .transform((v) => new Decimal(v).toFixed(6))
+
+/** How far from today (Lagos) a schedule's deposit date may be, either way. */
+export const SCHEDULE_DATE_WINDOW_YEARS = 10
+export const SCHEDULE_DATE_MESSAGE = `Pick a date within ${SCHEDULE_DATE_WINDOW_YEARS} years of today.`
+
+/**
+ * A due date within ±10 years of today in Lagos, so the months added after it stay in 4-digit
+ * years (a year-10000 date can't be stored or shown) and a typo like 2206 is caught.
+ */
+export function withinScheduleWindow(day: string, today: string = lagosTodayIso()): boolean {
+  const span = SCHEDULE_DATE_WINDOW_YEARS * 12
+  return day >= addMonthsKeepDay(today, -span) && day <= addMonthsKeepDay(today, span)
+}
+
+const scheduleDay = isoDate.refine((d) => withinScheduleWindow(d), {
+  message: SCHEDULE_DATE_MESSAGE,
+})
 
 export const scheduleChargeInput = z.strictObject({
   /** "Legal fee". */
@@ -77,9 +96,9 @@ export const scheduleInput = z.strictObject({
   /** 0 only when the deposit is the whole price. */
   months,
   /** The offer's valid-until date. */
-  depositDueOn: isoDate,
+  depositDueOn: scheduleDay,
   /** Default: one month after the deposit date. */
-  firstInstalmentOn: isoDate.nullish(),
+  firstInstalmentOn: scheduleDay.nullish(),
   charges: z
     .array(scheduleChargeInput)
     .max(MAX_SCHEDULE_CHARGES, { message: `Add up to ${MAX_SCHEDULE_CHARGES} charges` })

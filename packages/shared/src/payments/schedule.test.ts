@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildSchedule, instalmentsLine, PAID_IN_FULL, scheduleDigest } from './schedule'
-import { type ScheduleInput, scheduleInput } from './schedule-schema'
+import { type ScheduleInput, scheduleInput, withinScheduleWindow } from './schedule-schema'
 
 // The spec's worked examples (golden thread) and each rule of *The schedule*, exact to the kobo.
 
@@ -196,10 +196,56 @@ describe('buildSchedule: rules', () => {
     expect(rows.map((r) => r.amount)).toEqual(['300000.00', '233334.00', '233334.00', '233332.01'])
   })
 
-  it('digests kind, date and amount per row', () => {
+  it('digests every row’s kind, charge, label, date, amount and currency', () => {
     const { rows, digest } = run({ ...adaeze, months: 1, charges: [] })
-    expect(digest).toBe('deposit|2026-12-14|25500000.00;instalment|2027-01-14|59500000.00')
+    expect(digest).toBe(
+      [
+        '["deposit",null,"Deposit","2026-12-14","25500000.00","NGN"]',
+        '["instalment",null,"Instalment 1","2027-01-14","59500000.00","NGN"]',
+      ].join('\n'),
+    )
     expect(scheduleDigest(rows)).toBe(digest)
+  })
+
+  it('changes the digest when only the currency or a charge’s name changes', () => {
+    const base = run({ ...adaeze, months: 2 }).digest
+    expect(run({ ...adaeze, months: 2, currency: 'USD' }).digest).not.toBe(base)
+    const renamed = run({
+      ...adaeze,
+      months: 2,
+      charges: [{ label: 'Survey fee', amount: '4250000', due: 'with_deposit' }],
+    })
+    expect(renamed.digest).not.toBe(base)
+  })
+
+  it('refuses months when the deposit is the whole price', () => {
+    expect(
+      firstError({ ...adaeze, deposit: { by: 'percent', percent: '100' }, months: 12 }),
+    ).toEqual({
+      field: 'months',
+      message:
+        'The deposit is the whole price, so there is nothing to pay monthly. Set months to 0.',
+    })
+  })
+
+  it('shows a huge ≈ ₦ equivalent rather than failing the schedule', () => {
+    const { errors, totals } = run({
+      ...adaeze,
+      currency: 'GBP',
+      contractPrice: '999999999999',
+      ngnRate: '999999999999.999999',
+      charges: [],
+    })
+    expect(errors).toEqual([])
+    expect(totals?.totalNgn?.length).toBeGreaterThan(20)
+  })
+
+  it('refuses a deposit date more than 10 years from today', () => {
+    const at = (depositDueOn: string) => scheduleInput.safeParse({ ...adaeze, depositDueOn })
+    expect(at('9999-12-01').error?.issues[0]?.message).toBe('Pick a date within 10 years of today.')
+    expect(at('1990-01-01').success).toBe(false)
+    expect(withinScheduleWindow('2036-12-08', '2026-12-08')).toBe(true)
+    expect(withinScheduleWindow('2036-12-09', '2026-12-08')).toBe(false)
   })
 
   it('answers no rows and an empty digest when a field stops it', () => {
