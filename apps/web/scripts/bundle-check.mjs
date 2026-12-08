@@ -104,8 +104,8 @@ const FORBIDDEN = [
   '@react-pdf',
   // Sales (slice 1 plan §7): the pages, sheets, Units tab, home parts and ⌘K group are all lazy.
   'features/sales/',
-  // Sales slice 2 plan §8: the Contacts pages and the countries table (only the buyer and KYC
-  // sheets load it).
+  // Sales slice 2 plan §8: the Contacts pages, their address parsers (read in the pages' own
+  // chunks, the routes take the address as typed) and the countries table.
   'features/contacts/',
   'packages/shared/src/geo/',
 ]
@@ -125,8 +125,6 @@ const ALLOWED = [
   'features/sales/units/units-search.ts',
   'features/sales/prices/price-lists-search.ts',
   'features/procurement/pos-list-search.ts',
-  'features/contacts/contacts-search.ts',
-  'features/sales/buyers/buyers-search.ts',
 ]
 const leaks = []
 for (const row of rows) {

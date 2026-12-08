@@ -16,7 +16,7 @@ import { CONTACTS_COPY, type RoleChip, roleChips } from './contact-words'
 import { ContactsCards } from './contacts-cards'
 import { CONTACTS_PAGE_SIZE, contactsListInput, contactsListQuery } from './contacts-queries'
 import { contactsRoute } from './contacts-route'
-import type { ContactsSearch } from './contacts-search'
+import { type ContactsSearch, validateContactsSearch } from './contacts-search'
 import { ContactsEmpty, ContactsSkeleton, LoadError } from './contacts-states'
 import { ContactsTable } from './contacts-table'
 
@@ -30,7 +30,7 @@ export function ContactsPage() {
   usePageTitle(CONTACTS_COPY.title, { module: 'sales' })
   const access = useEffectiveAccess()
   const phone = useMediaQuery(PHONE_QUERY)
-  const search = contactsRoute.useSearch()
+  const search = contactsRoute.useSearch({ select: validateContactsSearch })
   const navigate = contactsRoute.useNavigate()
   const list = useQuery(contactsListQuery(contactsListInput(search)))
   const data = list.data

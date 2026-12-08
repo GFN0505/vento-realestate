@@ -1,6 +1,6 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
 import { orpc } from '@/lib/orpc'
-import type { BuyersSearch } from './buyers-search'
+import { type BuyersSearch, validateBuyersSearch } from './buyers-search'
 
 /*
  * Buyers' reads, shared by the page and the sheets. No zod and no copy here: the route's loader
@@ -34,8 +34,8 @@ export function buyersListQuery(input: ReturnType<typeof buyersListInput>) {
   })
 }
 
-export function prefetchBuyers(queryClient: QueryClient, search: Omit<BuyersSearch, 'sheet'>) {
-  void queryClient.prefetchQuery(buyersListQuery(buyersListInput(search)))
+export function prefetchBuyers(queryClient: QueryClient, search: Record<string, unknown>) {
+  void queryClient.prefetchQuery(buyersListQuery(buyersListInput(validateBuyersSearch(search))))
 }
 
 /**

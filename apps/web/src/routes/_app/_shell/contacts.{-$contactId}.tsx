@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { ContactsRoute } from '@/features/contacts/contacts-pages'
 import { prefetchContact, prefetchContacts } from '@/features/contacts/contacts-queries'
-import { validateContactsSearch } from '@/features/contacts/contacts-search'
+import type { ContactsSearch } from '@/features/contacts/contacts-search'
 import { moduleGuard } from '@/features/shell/module-route'
 import { isUuid } from '@/lib/search-params'
 
@@ -14,7 +14,9 @@ export const Route = createFileRoute('/_app/_shell/contacts/{-$contactId}')({
   beforeLoad: moduleGuard('contacts'),
   // The loader travels with the pages' chunk, preloaded on hover.
   codeSplitGroupings: [['loader', 'component']],
-  validateSearch: validateContactsSearch,
+  // Read as typed here and checked in the pages' own chunk (contacts-search.ts), so the parser
+  // stays out of Home's first load (Sales slice 2 plan §8 budget). Unknown values are ignored there.
+  validateSearch: (search: Record<string, unknown>) => search as ContactsSearch,
   // Not awaited: the skeleton shows at once; a failure shows Try again in place. Sheets aren't
   // read, so opening one never refetches anything.
   loader: ({ context: { queryClient }, params: { contactId }, location }) => {

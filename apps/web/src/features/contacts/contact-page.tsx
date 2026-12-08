@@ -16,7 +16,7 @@ import { ContactHeader } from './contact-header'
 import { ContactSkeleton } from './contact-skeleton'
 import { CONTACT_ACTIVITY_PAGE_SIZE, contactActivityQuery, contactQuery } from './contacts-queries'
 import { contactsRoute } from './contacts-route'
-import type { ContactsSearch } from './contacts-search'
+import { type ContactsSearch, validateContactsSearch } from './contacts-search'
 import { ContactLoadError } from './contacts-states'
 import { useBuyerActions } from './use-buyer-actions'
 
@@ -28,7 +28,7 @@ type Sheet = ContactsSearch['sheet']
  * Relationships, and Activity. Sheets and dialogs live in the address, so Back closes them.
  */
 export function ContactPage({ contactId }: { contactId: string }) {
-  const search = contactsRoute.useSearch()
+  const search = contactsRoute.useSearch({ select: validateContactsSearch })
   const navigate = contactsRoute.useNavigate()
   const overlay = useOverlayHistory()
   const query = useQuery(contactQuery(contactId))

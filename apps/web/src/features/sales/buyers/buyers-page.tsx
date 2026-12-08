@@ -13,7 +13,7 @@ import { LazyBuyerSheet } from './buyer-sheet-lazy'
 import { BuyersCards } from './buyers-cards'
 import { BUYERS_PAGE_SIZE, buyersListInput, buyersListQuery } from './buyers-queries'
 import { buyersRoute } from './buyers-route'
-import type { BuyersSearch } from './buyers-search'
+import { type BuyersSearch, validateBuyersSearch } from './buyers-search'
 import { AddBuyerButton, BuyersEmpty } from './buyers-states'
 import { BuyersTable } from './buyers-table'
 import { BuyersToolbar } from './buyers-toolbar'
@@ -30,7 +30,7 @@ export function BuyersPage() {
   const canCreate = can(access.permissions, 'sales', 'create')
   const showKyc = can(access.permissions, 'compliance', 'view')
   const phone = useMediaQuery(PHONE_QUERY)
-  const { sheet, ...search } = buyersRoute.useSearch()
+  const { sheet, ...search } = buyersRoute.useSearch({ select: validateBuyersSearch })
   const navigate = buyersRoute.useNavigate()
   const overlay = useOverlayHistory()
   const input = buyersListInput(showKyc ? search : { ...search, kyc: undefined })
