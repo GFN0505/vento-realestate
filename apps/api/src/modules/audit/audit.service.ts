@@ -24,13 +24,31 @@ export type AuditInput = {
 
 const SECRET_KEY = /password|secret|token|code|backup/i
 
-/** Drops any key that could hold a secret, at any depth, so it can never reach the audit trail. */
+/**
+ * Personal ID numbers (decision 0041): KYC services write only markers, and this drops any key
+ * that could still hold a number, as a backstop. `nin` is matched as a word of the key ("nin",
+ * "ninLast4", "director_nin"), so keys like "planning" or "remaining" are kept.
+ */
+const PII_KEY = /idnumber|passport|licen[cs]e|ciphertext/i
+const NIN_WORD = /(^|[^a-z])nin([^a-z]|$)/
+
+/** "directorNin" → "director_nin": camel case split into words, for NIN_WORD. */
+const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+
+export function isRedactedKey(key: string): boolean {
+  return SECRET_KEY.test(key) || PII_KEY.test(key) || NIN_WORD.test(words(key))
+}
+
+/**
+ * Drops any key that could hold a secret or a personal ID number, at any depth, so it can never
+ * reach the audit trail.
+ */
 export function redact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redact)
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !SECRET_KEY.test(key))
+        .filter(([key]) => !isRedactedKey(key))
         .map(([key, v]) => [key, redact(v)]),
     )
   }

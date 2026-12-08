@@ -8,6 +8,8 @@ import type {
   EncumbranceType,
   FilePurpose,
   IssueType,
+  KycIdType,
+  KycStatus,
   MaterialGroup,
   NigerianState,
   ParcelStatus,
@@ -56,6 +58,9 @@ import {
   approvalRuleSteps,
   approvalRules,
   boqItems,
+  buyerKyc,
+  buyerKycDocuments,
+  buyerProfiles,
   contacts,
   coordinateSystemDefaults,
   coordinateSystems,
@@ -118,6 +123,7 @@ import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
 import { baselineBudget, refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
 import { applyPoApproval } from '@/modules/projects/po-approve'
+import { sealIdNumber } from '@/pii/id-numbers'
 import type { OverrideKind } from '@/platform/availability'
 import { findPlanVersion } from '@/platform/operations/common'
 import { seedPlans } from '@/platform/seed-plans'
@@ -1602,6 +1608,8 @@ export async function createVendor(
     vatRegistered?: boolean
     paymentTerms?: string | null
     archived?: boolean
+    /** As typed on the vendor sheet ("0803 000 4101"). */
+    phone?: string | null
   } = {},
 ) {
   const [contact] = await db
@@ -1610,6 +1618,7 @@ export async function createVendor(
       organizationId: org.id,
       kind: options.kind ?? 'company',
       name: options.name ?? 'BUA Distributors Ltd',
+      phone: options.phone ?? null,
       rcNumber: options.rcNumber ?? null,
       tin: options.tin ?? null,
       vatRegistered: options.vatRegistered ?? true,
@@ -2089,4 +2098,149 @@ export async function createPriceList(
   }
   if (approved) await db.execute(sql`set local session_replication_role = origin`)
   return list
+}
+
+/**
+ * A buyer (Sales slice 2): a contact with the buyer role, its profile and its empty KYC record,
+ * written straight to the tables (no audit). Chidi Eze in Manchester unless given. Pass
+ * `contactId` to add the role to an existing contact (a vendor).
+ */
+export async function createBuyer(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  options: {
+    name?: string
+    kind?: ContactKind
+    phone?: string
+    email?: string | null
+    country?: string
+    city?: string | null
+    timeZone?: string | null
+    address?: string | null
+    rcNumber?: string | null
+    archived?: boolean
+  } = {},
+) {
+  const [contact] = await db
+    .insert(contacts)
+    .values({
+      organizationId: org.id,
+      kind: options.kind ?? 'individual',
+      name: options.name ?? 'Chidi Eze',
+      phone: options.phone ?? '+447911123456',
+      email: options.email === undefined ? null : options.email,
+      country: options.country ?? 'GB',
+      city: options.city === undefined ? 'Manchester' : options.city,
+      timeZone: options.timeZone === undefined ? 'Europe/London' : options.timeZone,
+      address: options.address === undefined ? '12 Deansgate, Manchester' : options.address,
+      rcNumber: options.rcNumber ?? null,
+      roles: ['buyer'],
+      createdByUserId: org.owner.id,
+    })
+    .returning()
+  if (!contact) throw new Error('contact insert failed')
+  await db.insert(buyerProfiles).values({
+    organizationId: org.id,
+    contactId: contact.id,
+    createdByUserId: org.owner.id,
+    ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
+  })
+  await db.insert(buyerKyc).values({ organizationId: org.id, contactId: contact.id })
+  return contact
+}
+
+/** A finished KYC document upload (a PDF) by `uploadedBy`, attached to nothing yet. */
+export async function createKycFile(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  options: { uploadedBy: Pick<TestUser, 'id'>; storage?: Storage; attached?: boolean },
+) {
+  return createReadyFile(db, org, {
+    ...options,
+    purpose: 'kyc_document',
+    originalName: 'Passport.pdf',
+  })
+}
+
+/**
+ * A buyer's complete KYC, written straight to the tables with a real sealed number (decision
+ * 0041) and an attached ID scan: pending (saved by `savedBy`), or verified or flagged by
+ * `decidedBy`. A company gets a director and a CAC certificate too.
+ */
+export async function createKyc(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  buyer: { id: string; kind: ContactKind },
+  options: {
+    savedBy: Pick<TestUser, 'id'>
+    status?: Exclude<KycStatus, 'not_collected'>
+    decidedBy?: Pick<TestUser, 'id'>
+    idType?: KycIdType
+    number?: string
+    expiresOn?: string | null
+    issuingCountry?: string | null
+    sourceOfFunds?: 'employment' | null
+    pep?: boolean
+  },
+) {
+  const idType = options.idType ?? 'passport'
+  const number = options.number ?? 'B04774921'
+  const issuingCountry = idType === 'passport' ? (options.issuingCountry ?? 'NG') : null
+  const sealed = await sealIdNumber(
+    db,
+    { organizationId: org.id, contactId: buyer.id },
+    { type: idType, country: issuingCountry, number },
+  )
+  const document = async (kind: 'id_scan' | 'cac_certificate') => {
+    const file = await createKycFile(db, org, { uploadedBy: options.savedBy, attached: true })
+    await db.insert(buyerKycDocuments).values({
+      organizationId: org.id,
+      contactId: buyer.id,
+      kind,
+      fileId: file.id,
+      addedByUserId: options.savedBy.id,
+    })
+    return file
+  }
+  const scan = await document('id_scan')
+  if (buyer.kind === 'company') await document('cac_certificate')
+  const pep = options.pep ?? false
+  await db
+    .update(buyerKyc)
+    .set({
+      status: 'pending',
+      directorName: buyer.kind === 'company' ? 'Ebube Nwosu' : null,
+      idType,
+      idIssuingCountry: issuingCountry,
+      idNumberCiphertext: sealed.ciphertext,
+      idNumberKeyId: sealed.keyId,
+      idNumberHash: sealed.hash,
+      idNumberLast4: sealed.last4,
+      idExpiresOn:
+        idType === 'nin'
+          ? null
+          : options.expiresOn === undefined
+            ? addDays(lagosTodayIso(), 1095)
+            : options.expiresOn,
+      occupation: buyer.kind === 'company' ? null : 'Engineer',
+      sourceOfFunds: options.sourceOfFunds === undefined ? 'employment' : options.sourceOfFunds,
+      pep,
+      pepNote: pep ? 'Former local government chairman; enhanced checks done' : null,
+      savedAt: new Date(),
+      savedByUserId: options.savedBy.id,
+    })
+    .where(and(eq(buyerKyc.organizationId, org.id), eq(buyerKyc.contactId, buyer.id)))
+  const status = options.status ?? 'pending'
+  if (status !== 'pending') {
+    await db
+      .update(buyerKyc)
+      .set({
+        status,
+        decidedAt: new Date(),
+        decidedByUserId: (options.decidedBy ?? org.owner).id,
+        decisionNote: status === 'flagged' ? 'Name on the ID does not match' : null,
+      })
+      .where(and(eq(buyerKyc.organizationId, org.id), eq(buyerKyc.contactId, buyer.id)))
+  }
+  return { scan, sealed }
 }

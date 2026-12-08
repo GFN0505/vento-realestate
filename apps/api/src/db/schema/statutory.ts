@@ -17,7 +17,8 @@ export const statutoryRules = pgTable(
     /** e.g. `vat.standard_rate` (STATUTORY_CODES). */
     code: text().notNull(),
     jurisdiction: text().notNull().default('NG'),
-    value: numeric({ precision: 9, scale: 4 }).notNull(),
+    /** Widened from (9,4) in 0049 so a naira threshold fits (Sales slice 2 plan §3). */
+    value: numeric({ precision: 18, scale: 4 }).notNull(),
     unit: statutoryUnit().notNull(),
     effectiveFrom: date({ mode: 'string' }).notNull(),
     /** Exclusive; null while in force. */

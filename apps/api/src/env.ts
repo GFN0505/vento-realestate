@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { loadLocalEnvFile } from './lib/repo-root'
+import { kekProblems } from './pii/kek-format'
 import { localCredentialProblems } from './storage/local'
 
 // Local runs read the repo-root .env. In production the host injects variables and no file is read.
@@ -61,6 +62,11 @@ const envSchema = z.object({
   MAP_TILES_LIGHT_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
   MAP_TILES_DARK_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
   MAP_TILES_ATTRIBUTION: optionalText,
+  /**
+   * Key-encryption keys for personal ID numbers (decision 0041): "k2:<base64>,k1:<base64>", the
+   * first current. Required in production; outside it, unset means the local placeholder.
+   */
+  PII_KEKS: optionalText,
   SUPPORT_WHATSAPP: optionalText.pipe(
     z
       .string()
@@ -108,6 +114,17 @@ if (parsed.data.NODE_ENV === 'production') {
   if (missing.length > 0) {
     console.error(
       `Invalid environment variables (see .env.example):\n${missing.map((m) => `  - ${m}`).join('\n')}`,
+    )
+    process.exit(1)
+  }
+}
+
+// Personal ID numbers can't be stored or read without a real key in production (decision 0041).
+{
+  const problems = kekProblems(parsed.data.PII_KEKS, parsed.data.NODE_ENV === 'production')
+  if (problems.length > 0) {
+    console.error(
+      `Invalid environment variables (see .env.example):\n${problems.map((p) => `  - ${p}`).join('\n')}`,
     )
     process.exit(1)
   }

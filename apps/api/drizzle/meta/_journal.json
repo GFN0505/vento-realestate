@@ -344,6 +344,20 @@
       "when": 1796658164483,
       "tag": "0048_parcel_status_retire",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796717621116,
+      "tag": "0049_buyers",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796717639287,
+      "tag": "0050_buyers_guards",
+      "breakpoints": true
     }
   ]
 }

@@ -89,6 +89,7 @@ export const FILE_PURPOSE_KEYS = [
   'vendor_certificate',
   'delivery_note',
   'purchase_order_pdf',
+  'kyc_document',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -161,6 +162,21 @@ export const FILE_PURPOSES = {
     kinds: ['pdf'],
     kindMessage: 'Purchase order PDFs are made by Vento Real Estate.',
     uploadable: false,
+  },
+  /**
+   * A buyer's ID scan or CAC certificate (Sales slice 2). Photos are re-encoded on the phone
+   * without location data (owner answer 12), so a JPEG with metadata is refused. Uploading
+   * needs Compliance edit: a scan shows the whole ID number (owner answer 2).
+   */
+  kyc_document: {
+    feature: 'sales',
+    module: 'compliance',
+    action: 'edit',
+    doing: 'add KYC documents',
+    maxBytes: 10 * MIB,
+    kinds: ['pdf', 'jpeg'],
+    kindMessage: 'Upload a PDF or a photo (JPG). Photos are prepared on your phone.',
+    rejectMetadata: true,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

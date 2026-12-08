@@ -46,4 +46,22 @@ export const salesWhat = {
   listDeleted: (e: Event) => on('Deleted draft prices', e),
   listSent: (e: Event) => on('Sent prices for approval', e),
   listApproved: (e: Event) => on('Approved prices', e),
+  buyerCreated: (e: Event) => on('Added a buyer', e),
+  buyerUpdated: (e: Event) => on('Changed a buyer', e),
+  duplicateOverridden: (e: Event) => on('Added a buyer despite a possible duplicate', e),
+  buyerArchived: (e: Event) => on('Archived a buyer', e),
+  buyerRestored: (e: Event) => on('Restored a buyer', e),
+  kycSaved: (e: Event) => on('Saved KYC details', e),
+  kycVerified: (e: Event) =>
+    on(
+      e.metadata?.noOtherVerifier === true
+        ? 'Verified KYC (no one else could verify)'
+        : 'Verified KYC',
+      e,
+    ),
+  kycFlagged: (e: Event) => on('Flagged KYC', e),
+  kycFileOpened: (e: Event) => {
+    const kind = text(e, 'kind')
+    return on(kind === 'cac_certificate' ? 'Opened the CAC certificate' : 'Opened the ID scan', e)
+  },
 }

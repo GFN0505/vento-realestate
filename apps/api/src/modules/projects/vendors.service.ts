@@ -17,6 +17,8 @@ import type { DbOrTx } from '@/db/client'
 import { contacts, vendorProfiles, vendorRegistrations } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { changedFields, createdFields } from '@/modules/contacts/contact-audit'
+import { contactChangedBy } from '@/modules/contacts/contact-changed-by'
 import {
   attachFile,
   type DownloadLink,
@@ -26,15 +28,12 @@ import {
 import {
   assertRcFree,
   assertVendorNameFree,
-  changedFields,
-  createdFields,
   loadVendor,
   lockVendorNames,
   rcRace,
   type VendorRecord,
   vendorArchivedConflict,
   vendorAuditFields,
-  vendorChangedBy,
   vendorTarget,
 } from './vendors-access'
 import { openPoCount, vendorDetail } from './vendors-read'
@@ -147,7 +146,7 @@ export async function updateVendor(
     await lockVendorNames(tx, ctx.organizationId)
     const v = await loadVendor(tx, ctx, input.id, { lock: 'update' })
     if (v.version !== input.expectedVersion) {
-      const name = await vendorChangedBy(tx, ctx.organizationId, v.id)
+      const name = await contactChangedBy(tx, ctx.organizationId, v.id)
       throw conflict(
         'stale',
         `${name} changed this vendor a moment ago. Check the latest, then save again.`,

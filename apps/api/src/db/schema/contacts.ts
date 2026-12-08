@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
   boolean,
+  char,
   check,
   date,
   foreignKey,
@@ -52,6 +53,18 @@ export const contacts = pgTable(
     tin: text(),
     vatRegistered: boolean().notNull().default(false),
     roles: contactRole().array().notNull(),
+    /** Country of residence, ISO 3166-1 alpha-2; required while the contact is a buyer. */
+    country: char({ length: 2 }),
+    city: text(),
+    /** IANA; set from the country, asked for only where it has several zones. */
+    timeZone: text(),
+    /** Worked out by the database (`contact_segment`, 0049): local, diaspora_uk, … or null. */
+    segment: text().generatedAlwaysAs(sql`contact_segment(country)`),
+    /**
+     * The phone's international digits (`contact_phone_key`, 0049; twin of shared `phoneKey`),
+     * for every row old and new: the duplicate check compares these.
+     */
+    phoneKey: text().generatedAlwaysAs(sql`contact_phone_key(phone)`),
     version: integer().notNull().default(1),
     createdByUserId: uuid()
       .notNull()
@@ -70,6 +83,16 @@ export const contacts = pgTable(
     // Name search and the duplicate-name check.
     index('contacts_org_name_idx').on(t.organizationId, sql`lower(${t.name})`),
     index('contacts_created_by_idx').on(t.createdByUserId),
+    // The duplicate check (Sales slice 2): phone and email across every contact.
+    index('contacts_org_phone_key_idx')
+      .on(t.organizationId, t.phoneKey)
+      .where(sql`${t.phoneKey} is not null`),
+    index('contacts_org_email_idx')
+      .on(t.organizationId, sql`lower(${t.email})`)
+      .where(sql`${t.email} is not null`),
+    index('contacts_org_segment_idx')
+      .on(t.organizationId, t.segment)
+      .where(sql`${t.segment} is not null`),
     index('contacts_archived_by_idx').on(t.archivedByUserId),
     check('contacts_name_length', sql`char_length(${t.name}) between 2 and 120`),
     check('contacts_phone_length', sql`${t.phone} is null or char_length(${t.phone}) <= 20`),
@@ -83,6 +106,19 @@ export const contacts = pgTable(
     check('contacts_tin_company_only', sql`${t.kind} = 'company' or ${t.tin} is null`),
     check('contacts_tin_length', sql`${t.tin} is null or char_length(${t.tin}) <= 20`),
     check('contacts_roles_present', sql`cardinality(${t.roles}) >= 1`),
+    check('contacts_country_format', sql`${t.country} is null or ${t.country} ~ '^[A-Z]{2}$'`),
+    check(
+      'contacts_city_length',
+      sql`${t.city} is null or char_length(${t.city}) between 1 and 60`,
+    ),
+    check(
+      'contacts_time_zone_format',
+      sql`${t.timeZone} is null or (${t.timeZone} ~ '^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$' and char_length(${t.timeZone}) <= 60)`,
+    ),
+    check(
+      'contacts_time_zone_needs_country',
+      sql`${t.timeZone} is null or ${t.country} is not null`,
+    ),
     check('contacts_version_positive', sql`${t.version} >= 1`),
     check(
       'contacts_archived_by_only_archived',

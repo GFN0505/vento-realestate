@@ -9,7 +9,7 @@ import { operatorIdentity } from './operator'
 import { runCommand } from './run'
 
 // `pnpm flags …`, `pnpm plans …`, `pnpm superadmin …`, `pnpm approvals …`, `pnpm files …`,
-// `pnpm imports …` (production: node
+// `pnpm imports …`, `pnpm pii …` (production: node
 // dist/platform/cli/main.mjs flags …). Runs where devops grants database access; there is no web endpoint until the console.
 const [group = '', ...args] = process.argv.slice(2)
 const operator = operatorIdentity()
