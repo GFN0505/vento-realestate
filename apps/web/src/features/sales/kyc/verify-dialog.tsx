@@ -1,6 +1,6 @@
 import { KYC_NOTE_MIN, type KycDetail } from '@vento/shared'
 import { CheckIcon, MinusIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { idLine, pepText, sourceText } from './kyc-words'
 import { NoteField } from './note-field'
@@ -12,6 +12,8 @@ type Props = {
   company: boolean
   kyc: KycDetail
   onClose: () => void
+  /** The button that opened the dialog: focus goes back to it. */
+  returnFocus?: RefObject<HTMLElement | null>
 }
 
 /** A note is required to verify a flagged record or a PEP (owner answer 11); otherwise optional. */
@@ -43,7 +45,7 @@ export function verifyChecklist(
  * was flagged or the buyer holds public office), and **Verify KYC**. The server's refusals show
  * in place, in its words.
  */
-export function VerifyDialog({ open, name, company, kyc, onClose }: Props) {
+export function VerifyDialog({ open, name, company, kyc, onClose, returnFocus }: Props) {
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const decision = useKycDecision(name, kyc, onClose)
@@ -75,6 +77,7 @@ export function VerifyDialog({ open, name, company, kyc, onClose }: Props) {
       title={`Verify ${name}'s KYC?`}
       confirmLabel="Verify KYC"
       pending={decision.pending}
+      returnFocus={returnFocus}
       initialFocus={required ? noteRef : undefined}
       onConfirm={confirm}
       extra={

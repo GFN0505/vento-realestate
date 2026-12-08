@@ -163,9 +163,7 @@ test('KYC sheet: Yes to public office needs the role and checks; Other source of
   await openBuyer(grace, BUYERS.bola)
   await grace.getByRole('button', { name: 'Add KYC' }).click()
   const sheet = sheetOf(grace, 'Add KYC')
-  await expect(
-    sheet.getByText('Asked for every buyer until the threshold is confirmed.'),
-  ).toBeVisible()
+  await expect(sheet.getByText('We ask every buyer for now.')).toBeVisible()
   await expect(sheet.getByLabel('Source of funds', { exact: true })).toBeVisible()
   await expect(
     sheet.getByText('Is the buyer, or a close relative or associate, in public office?'),

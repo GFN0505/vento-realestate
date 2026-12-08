@@ -13,10 +13,10 @@ import { formatDate } from '@/lib/format'
 
 export const KYC_COPY = {
   title: 'KYC',
-  privacy:
-    'The law asks us to keep these details (MLPPA 2022). Only people who handle KYC can see them.',
+  // The Act is named in the help article, not on the sheet (UI review).
+  privacy: 'The law asks us to keep these details. Only people who handle KYC can see them.',
   backToPending: 'Changing verified details sends KYC back for verification.',
-  sourceAsked: 'Asked for every buyer until the threshold is confirmed.',
+  sourceAsked: 'We ask every buyer for now.',
   pepPerson: 'Is the buyer, or a close relative or associate, in public office?',
   pepDirector: 'Is the director, or a close relative or associate, in public office?',
   noOtherVerifier: 'No one else could verify',

@@ -61,7 +61,7 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
     comingSoon: 'Sell off-plan: leads, units, subscriptions, payment plans and commissions.',
   },
   contacts: {
-    keywords: ['buyers', 'customers', 'people', 'companies', 'directory', 'crm', 'phone', 'email'],
+    keywords: ['customers', 'people', 'companies', 'directory', 'crm', 'phone', 'email'],
   },
   finance: {
     keywords: ['receipts', 'ledger', 'fx', 'tax', 'vat', 'wht', 'banks'],

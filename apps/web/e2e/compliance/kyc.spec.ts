@@ -22,7 +22,9 @@ test('Grace records KYC; the number is checked, then only ever shown masked', as
   await grace.getByRole('button', { name: 'Add KYC' }).click()
   const sheet = sheetOf(grace, 'Add KYC')
   await expect(
-    sheet.getByText(/The law asks us to keep these details \(MLPPA 2022\)/),
+    sheet.getByText(
+      'The law asks us to keep these details. Only people who handle KYC can see them.',
+    ),
   ).toBeVisible()
   await sheet.getByRole('group', { name: 'ID type' }).getByText('NIN', { exact: true }).click()
   const idNumber = sheet.getByLabel('ID number')
@@ -51,7 +53,7 @@ test('Grace records KYC; the number is checked, then only ever shown masked', as
   await expect(grace.getByText('NIN •••••5678')).toBeVisible()
 
   // The maker can't be the checker.
-  await expect(grace.getByRole('button', { name: 'Verify KYC' })).toBeDisabled()
+  await expect(grace.getByRole('button', { name: 'Verify KYC' })).toHaveCount(0)
   await expect(
     grace.getByText('You entered these details, so someone else verifies them.'),
   ).toBeVisible()

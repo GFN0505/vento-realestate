@@ -61,13 +61,11 @@ test('Verify: the person who entered the details is refused in place, and Flag i
 }) => {
   const grace = await signInAt('sales')
   await openBuyer(grace, BUYERS.ifeoma)
-  await expect(grace.getByRole('button', { name: 'Verify KYC' })).toBeDisabled()
+  // UI review: someone who may not verify sees the reason only, with no Verify KYC button.
+  await expect(grace.getByRole('button', { name: 'Verify KYC' })).toHaveCount(0)
   await expect(
     grace.getByText('You entered these details, so someone else verifies them.'),
   ).toBeVisible()
-  await expect(grace.getByRole('button', { name: 'Verify KYC' })).toHaveAccessibleDescription(
-    'You entered these details, so someone else verifies them.',
-  )
   // A link straight to the dialog does not open it either.
   await grace.goto(`${new URL(grace.url()).pathname}?sheet=verify`)
   await expect(grace.getByRole('alertdialog')).toHaveCount(0)

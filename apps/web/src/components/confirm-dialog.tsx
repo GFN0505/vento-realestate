@@ -75,7 +75,7 @@ export function ConfirmDialog({
           {extra}
           <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Primitive.Cancel asChild>
-              <Button variant="ghost" disabled={pending} className="max-sm:h-11">
+              <Button variant="ghost" disabled={pending} className="max-sm:h-12">
                 {cancelLabel}
               </Button>
             </Primitive.Cancel>
@@ -84,7 +84,7 @@ export function ConfirmDialog({
               disabled={pending}
               aria-busy={pending || undefined}
               onClick={onConfirm}
-              className="max-sm:h-11"
+              className="max-sm:h-12"
             >
               {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
               {confirmLabel}

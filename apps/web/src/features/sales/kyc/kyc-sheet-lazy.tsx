@@ -1,5 +1,5 @@
 import type { ContactDetail, KycDetail } from '@vento/shared'
-import { lazy, Suspense } from 'react'
+import { lazy, type RefObject, Suspense } from 'react'
 
 /*
  * The KYC sheet comes in its own chunk (the upload, the photo re-encoder and the countries
@@ -26,6 +26,8 @@ export type KycSheetProps = {
   contact: ContactDetail
   kyc: KycDetail
   onClose: () => void
+  /** Where focus goes when the sheet closes (the button that opened it). */
+  returnFocus?: RefObject<HTMLElement | null>
 }
 
 export function LazyKycSheet(props: KycSheetProps) {

@@ -19,7 +19,7 @@ describe('KycCard', () => {
     expect(screen.getByRole('button', { name: 'Flag' })).toBeEnabled()
   })
 
-  it("keeps a refused Verify in place, off, with the server's reason", () => {
+  it("shows a refused Verify as the server's reason only, with no button", () => {
     const refusal = 'You entered these details, so someone else verifies them.'
     render(
       <KycCard
@@ -33,8 +33,8 @@ describe('KycCard', () => {
         opening={null}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Verify KYC' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Verify KYC' })).toHaveAccessibleDescription(refusal)
+    expect(screen.queryByRole('button', { name: 'Verify KYC' })).toBeNull()
+    expect(screen.getByText(refusal)).toBeVisible()
   })
 
   it('offers nothing to someone who can only see KYC, and no View without Compliance edit', () => {
@@ -77,6 +77,32 @@ describe('KycCard', () => {
     ).toBeVisible()
   })
 
+  it('shows a partial save, what is still needed and Edit KYC', () => {
+    render(
+      <KycCard
+        kyc={kycFixture({
+          status: 'not_collected',
+          idType: null,
+          idMasked: null,
+          idExpiresOn: null,
+          idScan: null,
+          address: null,
+          occupation: null,
+          sourceOfFunds: 'business',
+          pep: false,
+          missing: ['ID type', 'ID number'],
+        })}
+        company={false}
+        {...actions()}
+        opening={null}
+      />,
+    )
+    expect(screen.queryByText('No KYC details yet. Add them before the buyer signs.')).toBeNull()
+    expect(screen.getByText('Business')).toBeVisible()
+    expect(screen.getByText('Still needed: ID type, ID number')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit KYC' })).toBeVisible()
+  })
+
   it('invites the first KYC when nothing is collected', async () => {
     const a = actions()
     render(
@@ -88,6 +114,7 @@ describe('KycCard', () => {
           idScan: null,
           occupation: null,
           idExpiresOn: null,
+          savedAt: null,
         })}
         company={false}
         {...a}

@@ -7,7 +7,7 @@ The law asks property developers to know who their buyers are (Money Laundering 
 2. Choose the **ID type**: NIN, Passport or Driver's licence, and type the **ID number**. A NIN has 11 digits; the field tells you if it doesn't ("NIN has 11 digits. This one has 9."). For a passport, choose the country that issued it. For a passport or licence, add when it expires.
 3. Under **Photo or scan of the ID**, click **Take photo** on a phone, or choose a PDF or photo. Photos are prepared on your phone before they're sent, without their location, and iPhone HEIC photos are turned into JPGs.
 4. Add the **Residential address** and **Occupation**.
-5. Choose the **Source of funds**. It's asked for every buyer until your compliance team confirms the threshold above which it's needed. For **Other**, say more.
+5. Choose the **Source of funds**. The sheet says "We ask every buyer for now": it's asked of every buyer until your compliance team confirms the amount above which the Act and its regulations need it. For **Other**, say more.
 6. Answer "Is the buyer, or a close relative or associate, in public office?". If yes, say which role and what extra checks you did.
 7. Click **Save KYC**.
 

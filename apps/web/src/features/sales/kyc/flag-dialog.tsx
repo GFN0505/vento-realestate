@@ -1,16 +1,23 @@
 import { flagKycInput, type KycDetail } from '@vento/shared'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { NoteField } from './note-field'
 import { useKycDecision } from './use-kyc-decision'
 
-type Props = { open: boolean; name: string; kyc: KycDetail; onClose: () => void }
+type Props = {
+  open: boolean
+  name: string
+  kyc: KycDetail
+  onClose: () => void
+  /** The button that opened the dialog: focus goes back to it. */
+  returnFocus?: RefObject<HTMLElement | null>
+}
 
 /**
  * Flag (plan §2): anyone with Compliance edit, the agent included, with a note saying what needs
  * checking. A flagged buyer's sales can't go live until someone verifies them.
  */
-export function FlagDialog({ open, name, kyc, onClose }: Props) {
+export function FlagDialog({ open, name, kyc, onClose, returnFocus }: Props) {
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const decision = useKycDecision(name, kyc, onClose)
@@ -34,6 +41,7 @@ export function FlagDialog({ open, name, kyc, onClose }: Props) {
       confirmLabel="Flag KYC"
       destructive
       pending={decision.pending}
+      returnFocus={returnFocus}
       initialFocus={noteRef}
       onConfirm={confirm}
       extra={

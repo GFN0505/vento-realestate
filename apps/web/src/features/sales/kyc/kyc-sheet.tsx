@@ -40,7 +40,7 @@ import { useKycSave } from './use-kyc-save'
  * company: one director's name and ID, the CAC certificate and the RC number. Partial saves are
  * fine; complete ones wait for someone else to verify.
  */
-export function KycSheet({ open, contact, kyc, onClose }: KycSheetProps) {
+export function KycSheet({ open, contact, kyc, onClose, returnFocus }: KycSheetProps) {
   const height = useVisualViewportHeight(open)
   const guard: Guard = useRef(null)
   return (
@@ -54,7 +54,13 @@ export function KycSheet({ open, contact, kyc, onClose }: KycSheetProps) {
       <SheetFrame
         height={height}
         onOpenAutoFocus={focusOnOpen("input[id$='-directorName'], input[type='radio']")}
-        title={kyc.status === 'not_collected' && !kyc.idMasked ? 'Add KYC' : 'Edit KYC'}
+        onCloseAutoFocus={(event) => {
+          const back = returnFocus?.current
+          if (!back?.isConnected) return
+          event.preventDefault()
+          back.focus()
+        }}
+        title={kyc.savedAt === null ? 'Add KYC' : 'Edit KYC'}
         description={
           <span className="flex gap-1.5">
             <ShieldCheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />

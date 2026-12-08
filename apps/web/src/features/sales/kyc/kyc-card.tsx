@@ -58,7 +58,8 @@ export function KycCard({
   const id = idLine(k)
   const decision = decisionLine(k.decision)
   const decidable = k.status === 'pending' || k.status === 'flagged'
-  const empty = k.status === 'not_collected' && !id && !k.idScan && !k.occupation
+  // Nothing saved yet. Once anything is (even just the PEP answer), the card shows it.
+  const empty = k.savedAt === null
   return (
     <section
       aria-labelledby="kyc-title"
@@ -180,9 +181,9 @@ function Actions({
   decidable: boolean
   empty: boolean
 }) {
-  const refusal = k.refusals.verify
-  const showVerify = decidable && (onVerify !== null || refusal !== undefined)
-  if (!showVerify && !onFlag && !(empty && onEdit)) return null
+  const refusal = decidable && !onVerify ? k.refusals.verify : undefined
+  const showVerify = decidable && onVerify !== null
+  if (!showVerify && !onFlag && !(empty && onEdit) && !refusal) return null
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
       <div className="flex flex-wrap gap-2">
@@ -198,12 +199,7 @@ function Actions({
           </Button>
         )}
         {showVerify && (
-          <Button
-            onClick={onVerify ?? undefined}
-            disabled={!onVerify}
-            aria-describedby={refusal ? 'kyc-verify-refusal' : undefined}
-            className="max-md:h-11"
-          >
+          <Button onClick={onVerify ?? undefined} className="max-md:h-11">
             <CircleCheckIcon aria-hidden />
             Verify KYC
           </Button>
@@ -215,11 +211,7 @@ function Actions({
           </Button>
         )}
       </div>
-      {showVerify && refusal && (
-        <p id="kyc-verify-refusal" className="text-[13px] text-muted-foreground">
-          {refusal}
-        </p>
-      )}
+      {refusal && <p className="text-[13px] text-muted-foreground">{refusal}</p>}
     </div>
   )
 }

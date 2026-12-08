@@ -38,8 +38,12 @@ export function prefetchBuyers(queryClient: QueryClient, search: Omit<BuyersSear
   void queryClient.prefetchQuery(buyersListQuery(buyersListInput(search)))
 }
 
-/** After any buyer write: the Buyers list, the directory, every profile and the KYC cards. */
+/**
+ * After any buyer write: the Buyers list, the directory, every profile and the KYC cards (an
+ * archived buyer's card loses its actions at once).
+ */
 export function invalidateBuyers(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: orpc.sales.buyers.key() })
   void queryClient.invalidateQueries({ queryKey: orpc.sales.contacts.key() })
+  void queryClient.invalidateQueries({ queryKey: orpc.sales.kyc.key() })
 }

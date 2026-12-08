@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ContactDetail } from '@vento/shared'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { kycQuery } from '@/features/contacts/contacts-queries'
@@ -29,6 +30,15 @@ export function KycSection({ contact, sheet, open, close }: Props) {
   const query = useQuery(kycQuery(contact.id))
   const files = useKycFile(contact.id)
   const kyc = query.data
+  // The button that opened a sheet or dialog: focus goes back to it on Cancel or Escape.
+  const opener = useRef<HTMLElement | null>(null)
+  // Each opening starts the dialogs clean (no note left from last time).
+  const [opened, setOpened] = useState(0)
+  const openFrom = (next: Sheet) => () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setOpened((n) => n + 1)
+    open(next)
+  }
   if (!kyc) {
     return query.isError ? (
       <section className="flex flex-col items-start gap-2 rounded-[10px] border bg-card p-4 sm:p-5">
@@ -62,9 +72,9 @@ export function KycSection({ contact, sheet, open, close }: Props) {
       <KycCard
         kyc={kyc}
         company={company}
-        onEdit={kyc.can.save ? () => open('kyc') : null}
-        onVerify={kyc.can.verify ? () => open('verify') : null}
-        onFlag={kyc.can.flag ? () => open('flag') : null}
+        onEdit={kyc.can.save ? openFrom('kyc') : null}
+        onVerify={kyc.can.verify ? openFrom('verify') : null}
+        onFlag={kyc.can.flag ? openFrom('flag') : null}
         onView={kyc.can.openFiles ? (fileId) => void files.view(fileId) : null}
         opening={files.opening}
         onIntent={preloadKycSheet}
@@ -74,12 +84,28 @@ export function KycSection({ contact, sheet, open, close }: Props) {
         contact={contact}
         kyc={kyc}
         onClose={close}
+        returnFocus={opener}
       />
-      {kyc.can.verify && decidable && sheet === 'verify' && (
-        <VerifyDialog open name={contact.name} company={company} kyc={kyc} onClose={close} />
+      {kyc.can.verify && decidable && (
+        <VerifyDialog
+          key={`verify-${opened}`}
+          open={sheet === 'verify'}
+          name={contact.name}
+          company={company}
+          kyc={kyc}
+          onClose={close}
+          returnFocus={opener}
+        />
       )}
-      {kyc.can.flag && sheet === 'flag' && (
-        <FlagDialog open name={contact.name} kyc={kyc} onClose={close} />
+      {kyc.can.flag && (
+        <FlagDialog
+          key={`flag-${opened}`}
+          open={sheet === 'flag'}
+          name={contact.name}
+          kyc={kyc}
+          onClose={close}
+          returnFocus={opener}
+        />
       )}
     </>
   )
