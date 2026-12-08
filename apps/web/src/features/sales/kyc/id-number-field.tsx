@@ -1,5 +1,5 @@
 import type { KycIdType } from '@vento/shared'
-import type { RefObject } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -43,6 +43,15 @@ export function IdNumberField({
   error,
 }: Props) {
   const fieldId = `${id}-idNumber`
+  // Focus follows the person's own choice: into the new input after Replace number, back to
+  // Replace number after Keep (never on first render, which would pop a phone's keyboard).
+  const moved = useRef<'input' | 'replace' | null>(null)
+  const replaceRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (moved.current === 'input' && replacing) inputRef.current?.focus()
+    if (moved.current === 'replace' && !replacing) replaceRef.current?.focus()
+    moved.current = null
+  }, [replacing, inputRef])
   if (masked && !replacing) {
     return (
       <Field>
@@ -55,9 +64,14 @@ export function IdNumberField({
             {masked}
           </output>
           <Button
+            key="replace"
+            ref={replaceRef}
             type="button"
             variant="outline"
-            onClick={() => onReplace(true)}
+            onClick={() => {
+              moved.current = 'input'
+              onReplace(true)
+            }}
             className="h-12 md:h-10"
           >
             Replace number
@@ -94,10 +108,12 @@ export function IdNumberField({
         />
         {masked && (
           <Button
+            key="keep"
             type="button"
             variant="ghost"
             onClick={() => {
               if (inputRef.current) inputRef.current.value = ''
+              moved.current = 'replace'
               onTyped(false)
               onReplace(false)
             }}

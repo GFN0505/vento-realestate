@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { IdNumberField } from './id-number-field'
 
@@ -12,7 +12,7 @@ function Harness({
   onTyped?: (t: boolean) => void
 }) {
   const [replacing, setReplacing] = useState(masked === null)
-  const ref = createRef<HTMLInputElement>()
+  const ref = useRef<HTMLInputElement>(null)
   return (
     <IdNumberField
       id="k"
@@ -35,8 +35,10 @@ describe('IdNumberField', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Replace number' }))
     expect(screen.getByLabelText('ID number')).toHaveValue('')
+    expect(screen.getByLabelText('ID number')).toHaveFocus()
     await userEvent.click(screen.getByRole('button', { name: 'Keep •••••3921' }))
     expect(screen.getByText('•••••3921')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Replace number' })).toHaveFocus()
   })
 
   it('asks browsers and password managers not to keep what is typed, and reports only that something was', async () => {
