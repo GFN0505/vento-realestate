@@ -42,3 +42,19 @@ export function priceChangeWords(percent: string): string | null {
   if (value.isZero()) return null
   return value.isNegative() ? `${value.abs().toString()}% off` : `+${value.toString()}%`
 }
+
+/**
+ * A template's Projects cell: "All projects", the names, and "+2 other projects" for chosen
+ * projects outside the viewer's access (never named).
+ */
+export function templateProjectsText(t: {
+  allProjects: boolean
+  projects: readonly { name: string }[]
+  hiddenProjects: number
+}): string {
+  if (t.allProjects) return 'All projects'
+  const names = t.projects.map((p) => p.name).join(', ')
+  if (t.hiddenProjects === 0) return names
+  const other = `${t.hiddenProjects} other ${t.hiddenProjects === 1 ? 'project' : 'projects'}`
+  return names ? `${names} +${other}` : other.charAt(0).toUpperCase() + other.slice(1)
+}

@@ -13,7 +13,8 @@ import type { DbOrTx } from '@/db/client'
 import { qualified } from '@/db/qualified'
 import { paymentPlanTemplateProjects, paymentPlanTemplates, projects } from '@/db/schema'
 import { pageOffset } from '@/lib/paginate'
-import { loadProject } from '@/modules/projects/project-access'
+import { inProjectScope, loadProject } from '@/modules/projects/project-access'
+import { ensureStartersOnRead } from './starters'
 
 // Reading payment plan templates (plan §7 `plans-read.ts`). Templates are organization-wide: every
 // member with Sales view sees the list. Which projects a template names are shown by name; a
@@ -44,14 +45,23 @@ export async function inUseCounts(
   return new Map()
 }
 
-async function projectsOf(db: DbOrTx, organizationId: string, templateIds: readonly string[]) {
-  const byTemplate = new Map<string, { id: string; name: string }[]>()
+type Scope = Pick<ServiceContext, 'organizationId' | 'member'>
+type Chosen = { shown: { id: string; name: string }[]; hidden: number }
+
+/**
+ * Each template's chosen projects: named when the viewer may see the project (its company and
+ * project limits, `inProjectScope`), otherwise only counted, so a template never leaks the name
+ * of a project outside someone's access.
+ */
+async function projectsOf(db: DbOrTx, scope: Scope, templateIds: readonly string[]) {
+  const byTemplate = new Map<string, Chosen>()
   if (templateIds.length === 0) return byTemplate
   const rows = await db
     .select({
       templateId: paymentPlanTemplateProjects.templateId,
       id: projects.id,
       name: projects.name,
+      entityId: projects.entityId,
     })
     .from(paymentPlanTemplateProjects)
     .innerJoin(
@@ -63,15 +73,16 @@ async function projectsOf(db: DbOrTx, organizationId: string, templateIds: reado
     )
     .where(
       and(
-        eq(paymentPlanTemplateProjects.organizationId, organizationId),
+        eq(paymentPlanTemplateProjects.organizationId, scope.organizationId),
         inArray(paymentPlanTemplateProjects.templateId, [...templateIds]),
       ),
     )
     .orderBy(asc(sql`lower(${projects.name})`), asc(projects.id))
   for (const r of rows) {
-    const list = byTemplate.get(r.templateId) ?? []
-    list.push({ id: r.id, name: r.name })
-    byTemplate.set(r.templateId, list)
+    const chosen = byTemplate.get(r.templateId) ?? { shown: [], hidden: 0 }
+    if (inProjectScope(scope.member, r)) chosen.shown.push({ id: r.id, name: r.name })
+    else chosen.hidden += 1
+    byTemplate.set(r.templateId, chosen)
   }
   return byTemplate
 }
@@ -79,45 +90,62 @@ async function projectsOf(db: DbOrTx, organizationId: string, templateIds: reado
 /** Rows in the shape the contract gives, with their projects and "In use" counts. */
 export async function toTemplateRows(
   db: DbOrTx,
-  organizationId: string,
+  scope: Scope,
   records: readonly TemplateRecord[],
 ): Promise<PlanTemplateRow[]> {
   const ids = records.map((r) => r.id)
   const [chosen, inUse] = await Promise.all([
-    projectsOf(db, organizationId, ids),
-    inUseCounts(db, organizationId, ids),
+    projectsOf(db, scope, ids),
+    inUseCounts(db, scope.organizationId, ids),
   ])
-  return records.map((r) => ({
-    id: r.id,
-    name: r.name,
-    depositMinPercent: r.depositMinPercent,
-    maxMonths: r.maxMonths,
-    priceChangePercent: r.priceChangePercent,
-    allProjects: r.allProjects,
-    projects: r.allProjects ? [] : (chosen.get(r.id) ?? []),
-    isDefault: r.isDefault,
-    retiredAt: r.retiredAt?.toISOString() ?? null,
-    inUse: inUse.get(r.id) ?? 0,
-    version: r.version,
-    createdAt: r.createdAt.toISOString(),
-    updatedAt: r.updatedAt.toISOString(),
-  }))
+  return records.map((r) => {
+    const c = r.allProjects ? null : chosen.get(r.id)
+    return {
+      id: r.id,
+      name: r.name,
+      depositMinPercent: r.depositMinPercent,
+      maxMonths: r.maxMonths,
+      priceChangePercent: r.priceChangePercent,
+      allProjects: r.allProjects,
+      projects: c?.shown ?? [],
+      hiddenProjects: c?.hidden ?? 0,
+      isDefault: r.isDefault,
+      retiredAt: r.retiredAt?.toISOString() ?? null,
+      inUse: inUse.get(r.id) ?? 0,
+      version: r.version,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    }
+  })
 }
 
 export async function templateRow(
   db: DbOrTx,
-  organizationId: string,
+  scope: Scope,
   record: TemplateRecord,
 ): Promise<PlanTemplateRow> {
-  const [row] = await toTemplateRows(db, organizationId, [record])
+  const [row] = await toTemplateRows(db, scope, [record])
   if (!row) throw new Error('Template row missing')
   return row
 }
 
 const byName = [asc(sql`lower(${paymentPlanTemplates.name})`), asc(paymentPlanTemplates.id)]
 
-/** Live (the default) or retired templates, A–Z. */
+/**
+ * Live (the default) or retired templates, A–Z. An organization with none at all gets the starter
+ * plans first (one created mid-deploy, between 0053's insert and the new sign-up code).
+ */
 export async function listPlanTemplates(
+  ctx: ReadCtx,
+  input: z.output<typeof listPlanTemplatesInput>,
+): Promise<PlanTemplateList> {
+  const list = await readList(ctx, input)
+  if (list.total > 0 || input.status !== 'live' || input.page !== 1) return list
+  await ensureStartersOnRead(ctx.db, ctx.organizationId)
+  return readList(ctx, input)
+}
+
+async function readList(
   ctx: ReadCtx,
   input: z.output<typeof listPlanTemplatesInput>,
 ): Promise<PlanTemplateList> {
@@ -138,7 +166,7 @@ export async function listPlanTemplates(
   return {
     items: await toTemplateRows(
       ctx.db,
-      ctx.organizationId,
+      ctx,
       rows.map((r) => r.t),
     ),
     page: input.page,
@@ -149,7 +177,7 @@ export async function listPlanTemplates(
 }
 
 /** Live and offered on the project: all projects, or the project is one of its chosen ones. */
-function offeredOn(organizationId: string, projectId: string): SQL {
+export function offeredOn(organizationId: string, projectId: string): SQL {
   return and(
     eq(paymentPlanTemplates.organizationId, organizationId),
     isNull(paymentPlanTemplates.retiredAt),
@@ -174,11 +202,17 @@ export async function offeredOnProject(
   projectId: string,
 ): Promise<PlanTemplatesForProject> {
   const project = await loadProject(db, ctx, projectId)
-  const rows = await db
-    .select()
-    .from(paymentPlanTemplates)
-    .where(offeredOn(ctx.organizationId, project.id))
-    .orderBy(...byName)
+  const read = () =>
+    db
+      .select()
+      .from(paymentPlanTemplates)
+      .where(offeredOn(ctx.organizationId, project.id))
+      .orderBy(...byName)
+  let rows = await read()
+  if (rows.length === 0) {
+    await ensureStartersOnRead(db, ctx.organizationId)
+    rows = await read()
+  }
   const templates: OfferedPlanTemplate[] = rows.map((r) => ({
     id: r.id,
     name: r.name,

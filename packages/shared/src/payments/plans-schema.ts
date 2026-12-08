@@ -100,8 +100,10 @@ export const planTemplateRow = z.object({
   /** "-5.00", "0.00", "12.00". */
   priceChangePercent: percentStored,
   allProjects: z.boolean(),
-  /** The chosen projects A–Z (empty with all projects). */
+  /** The chosen projects the viewer may see, A–Z (empty with all projects). */
   projects: z.array(planTemplateProject),
+  /** Chosen projects outside the viewer's companies or projects: counted, never named. */
+  hiddenProjects: z.number().int().min(0),
   isDefault: z.boolean(),
   retiredAt: z.iso.datetime().nullable(),
   /** Subscriptions that used it ("In use · 33"); 0 until Sales slice 3 records any. */

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { amountNgn, planPriceChangeAmount, sumAmounts } from './money'
-import { dueDateText, moneyText, planPercentText, priceChangeWords } from './words'
+import {
+  dueDateText,
+  moneyText,
+  planPercentText,
+  priceChangeWords,
+  templateProjectsText,
+} from './words'
 
 describe('planPriceChangeAmount', () => {
   it('rounds the plan change half up to the whole naira, signed', () => {
@@ -46,5 +52,20 @@ describe('schedule words', () => {
     expect(priceChangeWords('-5.00')).toBe('5% off')
     expect(priceChangeWords('12.00')).toBe('+12%')
     expect(priceChangeWords('0.00')).toBeNull()
+  })
+})
+
+describe('templateProjectsText', () => {
+  it('names the projects the viewer may see and counts the rest', () => {
+    const vg = { name: 'Victoria Gardens Phase 2' }
+    expect(templateProjectsText({ allProjects: true, projects: [], hiddenProjects: 0 })).toBe(
+      'All projects',
+    )
+    expect(templateProjectsText({ allProjects: false, projects: [vg], hiddenProjects: 2 })).toBe(
+      'Victoria Gardens Phase 2 +2 other projects',
+    )
+    expect(templateProjectsText({ allProjects: false, projects: [], hiddenProjects: 1 })).toBe(
+      '1 other project',
+    )
   })
 })
