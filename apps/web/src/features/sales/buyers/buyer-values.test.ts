@@ -46,6 +46,10 @@ describe('createValues', () => {
         contactIds: [matchFixture().id],
       },
     })
+    const allHidden = createValues(ifeoma, { reason: 'Her brother', matches: [hidden] })
+    expect(allHidden.ok && allHidden.input).toMatchObject({
+      duplicateOverride: { reason: 'Her brother', contactIds: [] },
+    })
     const short = createValues(ifeoma, { reason: 'x', matches: [matchFixture()] })
     expect(!short.ok && short.problems.reason).toBe('Say why this is a different person or company')
   })

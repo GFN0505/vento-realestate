@@ -57,11 +57,12 @@ describe('DuplicatePanel', () => {
     expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
   })
 
-  it("names nobody the viewer can't open, and offers no Create anyway it couldn't send", () => {
+  it("names nobody the viewer can't open, offers nothing to open, and still lets them create anyway", () => {
     panel([matchFixture({ id: null, name: null, roles: [], canOpen: false })])
     expect(screen.getByText('This phone number belongs to another contact.')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Use|Create anyway/ })).toBeNull()
-    expect(screen.getByText(/Ask your organization owner to check this contact/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Create anyway' })).toBeVisible()
   })
 
   it('offers only Use for an RC number, which is unique', () => {

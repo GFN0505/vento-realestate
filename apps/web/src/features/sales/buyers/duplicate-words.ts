@@ -34,20 +34,18 @@ export function matchAction(m: ContactMatch): 'open' | 'use' | null {
 }
 
 /**
- * Create anyway is offered only when every match allows it (an RC number is unique) and the
- * override can name at least one of them (the API's rule).
+ * Create anyway is offered when every match allows it (an RC number is unique). Matches the
+ * viewer can't open count as seen, so an override may name none of them; the reason is still
+ * asked.
  */
 export function canCreateAnyway(matches: readonly ContactMatch[]): boolean {
-  return matches.every((m) => m.canCreateAnyway) && matches.some((m) => m.id !== null)
+  return matches.every((m) => m.canCreateAnyway)
 }
 
 /** Why there's no Create anyway, when there isn't. */
 export function noCreateAnywayLine(matches: readonly ContactMatch[]): string | null {
   if (canCreateAnyway(matches)) return null
-  if (matches.some((m) => !m.canCreateAnyway)) {
-    return 'RC numbers are unique, so use the company that has it.'
-  }
-  return 'Ask your organization owner to check this contact before adding a new buyer.'
+  return 'RC numbers are unique, so use the company that has it.'
 }
 
 export const DUPLICATE_HINT = 'Pick one. Two records for one person split their history.'

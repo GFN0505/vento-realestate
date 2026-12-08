@@ -113,6 +113,36 @@ describe('adding a buyer', () => {
       })
     }))
 
+  it('creates anyway with no contacts named when every match is hidden from the caller', () =>
+    withRollback(async (tx) => {
+      const w = await buyersWorld(tx)
+      await createVendor(tx, w.org, { phone: '0803 000 4101' })
+      const agent = await salesOnly(tx, w, 'Sales only')
+      const b = await addBuyer(
+        await w.ctx(agent.user),
+        newBuyer({
+          phone: '+2348030004101',
+          duplicateOverride: { reason: 'A different Musa Bello', contactIds: [] },
+        }),
+      )
+      expect(b.roles).toEqual(['buyer'])
+    }))
+
+  it('refuses an empty override when a match the caller can see is not named', () =>
+    withRollback(async (tx) => {
+      const w = await buyersWorld(tx)
+      await createVendor(tx, w.org, { phone: '0803 000 4101' })
+      await expect(
+        addBuyer(
+          await w.ctx(w.grace.user),
+          newBuyer({
+            phone: '+2348030004101',
+            duplicateOverride: { reason: 'A different Musa Bello', contactIds: [] },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'possible_duplicate' } })
+    }))
+
   it('creates anyway with a reason, auditing ids and keys only', () =>
     withRollback(async (tx) => {
       const w = await buyersWorld(tx)

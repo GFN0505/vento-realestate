@@ -72,14 +72,15 @@ describe('the duplicate check keys', () => {
 })
 
 describe('Create anyway', () => {
-  it('needs a reason of at least three characters and at least one contact', () => {
+  it('needs a reason of at least three characters; the contacts may be none (all hidden)', () => {
     const base = { contactIds: ['01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e0f'] }
     expect(duplicateOverride.safeParse({ ...base, reason: '' }).success).toBe(false)
     expect(duplicateOverride.safeParse({ ...base, reason: '  a ' }).success).toBe(false)
     expect(duplicateOverride.safeParse({ ...base, reason: 'Her brother' }).success).toBe(true)
     expect(duplicateOverride.safeParse({ reason: 'Her brother', contactIds: [] }).success).toBe(
-      false,
+      true,
     )
+    expect(duplicateOverride.safeParse({ reason: '', contactIds: [] }).success).toBe(false)
   })
 
   it('still refuses when the override names the wrong contact, or only one of two matches', () =>

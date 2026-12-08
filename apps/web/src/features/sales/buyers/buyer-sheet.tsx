@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { ContactMatch } from '@vento/shared'
 import { LockIcon } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Sheet } from '@/components/ui/sheet'
 import { contactQuery } from '@/features/contacts/contacts-queries'
 import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
@@ -117,6 +117,15 @@ function BuyerForm({ mode, contact, guard, onClose }: FormProps) {
     mode === 'add-role' ? null : probeOf(fields, left, mode === 'edit' ? initial : null, base?.id)
   const live = useDuplicateCheck(probe)
   const matches = live.matches.length > 0 ? live.matches : found
+  // A fixed typo clears the matches: Create anyway and its reason go with them, so the next save
+  // is an ordinary one (an override naming nothing would be refused).
+  const cleared = matches.length === 0 && !live.checking
+  useEffect(() => {
+    if (!cleared) return
+    setOverriding(false)
+    setReason('')
+    setUnresolved(false)
+  }, [cleared])
 
   function set(patch: Partial<BuyerFields>) {
     setFields((f) => {
@@ -169,7 +178,7 @@ function BuyerForm({ mode, contact, guard, onClose }: FormProps) {
       return
     }
     setUnresolved(false)
-    void save.submit(fields, initial, overriding ? { reason, matches } : null)
+    void save.submit(fields, initial, overriding && matches.length > 0 ? { reason, matches } : null)
   }
 
   return (
