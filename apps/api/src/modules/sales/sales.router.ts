@@ -2,6 +2,7 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { findMatches, publicMatch } from '@/modules/contacts/contact-match'
+import { planTemplatesRouter, schedulesRouter } from '@/modules/payments/payments.router'
 import { member } from '@/orpc'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
@@ -198,6 +199,9 @@ export const salesRouter = {
       .use(wholeOrganization)
       .handler(({ context, input }) => updateSalesSettings(serviceContext(context), input)),
   },
+  // Payments slice 1 (decision 0042): built in modules/payments, served under `sales`.
+  planTemplates: planTemplatesRouter,
+  schedules: schedulesRouter,
   home: member.sales.home
     .use(view)
     .handler(({ context, input }) => salesHome(serviceContext(context), input)),
