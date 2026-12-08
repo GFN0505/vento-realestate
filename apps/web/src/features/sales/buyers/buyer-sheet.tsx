@@ -89,6 +89,8 @@ function BuyerForm({ mode, contact, guard, onClose }: FormProps) {
   const [found, setFound] = useState<ContactMatch[]>([])
   const [checking, setChecking] = useState(false)
   const [refreshed, setRefreshed] = useState<string[] | null>(null)
+  /** Save was pressed with a match on screen and no choice made. */
+  const [unresolved, setUnresolved] = useState(false)
   const dirty = JSON.stringify(fields) !== JSON.stringify(initial)
   const discard = useDiscard(dirty, guard, onClose)
   const locked = mode === 'edit' ? (base?.buyer?.sharedFieldsLocked ?? null) : null
@@ -157,11 +159,16 @@ function BuyerForm({ mode, contact, guard, onClose }: FormProps) {
   function submit() {
     setRefreshed(null)
     if (matches.length > 0 && !overriding) {
-      save.setError(
-        new Error('This looks like someone you already have. Use them, or choose Create anyway.'),
+      setUnresolved(true)
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`${id}-dup`)
+          ?.parentElement?.querySelector<HTMLElement>('a, button')
+          ?.focus(),
       )
       return
     }
+    setUnresolved(false)
     void save.submit(fields, initial, overriding ? { reason, matches } : null)
   }
 
@@ -216,6 +223,11 @@ function BuyerForm({ mode, contact, guard, onClose }: FormProps) {
               />
             }
           />
+        )}
+        {unresolved && matches.length > 0 && !overriding && (
+          <p role="alert" className="-mb-2 text-[13px] text-destructive">
+            This looks like someone you already have. Use them, or choose Create anyway.
+          </p>
         )}
         <VendorSheetFooter
           label={mode === 'add-role' ? 'Add as buyer' : 'Save buyer'}

@@ -15,7 +15,9 @@ type Props = {
 
 /** The decision dialogs' note: AML evidence, kept with the review and never in the audit trail. */
 export function NoteField({ id, label, hint, value, onChange, error, inputRef }: Props) {
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
+  // The error replaces the hint rather than repeating it.
+  const showHint = hint && !error
+  const described = [showHint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
   return (
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -29,7 +31,7 @@ export function NoteField({ id, label, hint, value, onChange, error, inputRef }:
         aria-describedby={described || undefined}
         onChange={(e) => onChange(e.target.value)}
       />
-      {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
+      {showHint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   )

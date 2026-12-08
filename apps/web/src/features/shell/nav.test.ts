@@ -211,9 +211,9 @@ describe('contacts', () => {
 
   it('shows wherever Sales does: nowhere without its flag or Sales view', () => {
     const noSales = NAV_FLAGS.filter((f) => f !== 'sales')
-    expect(
-      labels(visibleNav(navAccess(rolePerms('owner'), { features: noSales }))),
-    ).not.toContain('Contacts')
+    expect(labels(visibleNav(navAccess(rolePerms('owner'), { features: noSales })))).not.toContain(
+      'Contacts',
+    )
     expect(labels(visibleNav(perms('hr')))).not.toContain('Contacts')
     expect(labels(visibleNav(perms('sales')))).toContain('Contacts')
   })

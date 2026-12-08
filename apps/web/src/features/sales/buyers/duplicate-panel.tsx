@@ -114,7 +114,7 @@ export function DuplicatePanel(p: Props) {
             onChange={(e) => p.onReason(e.target.value)}
           />
           <FieldDescription id={`${p.id}-reason-hint`}>
-            Say why this is a different person or company. It's kept in the audit trail.
+            A different person or company? Say how. It's kept in the audit trail.
           </FieldDescription>
           <FieldError>{p.reasonError}</FieldError>
           <Button

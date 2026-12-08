@@ -77,18 +77,18 @@ export function Relationships({
       </h2>
       <dl className="flex flex-col divide-y">
         {c.buyer && (
-          <div className="flex flex-col gap-0.5 py-2 text-[13px]">
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-muted-foreground">Buyer</dt>
-              <dd className="font-medium">
+          <div className="flex items-baseline justify-between gap-4 py-2 text-[13px]">
+            <dt className="shrink-0 text-muted-foreground">Buyer</dt>
+            <dd className="min-w-0 text-right">
+              <span className="block font-medium">
                 {c.buyer.archivedAt
                   ? `Archived ${formatDate(c.buyer.archivedAt)}`
                   : `Since ${formatDate(c.buyer.since)}`}
-              </dd>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              Subscriptions appear here once you sell to {callName(c)}.
-            </p>
+              </span>
+              <span className="block text-muted-foreground text-xs">
+                Subscriptions appear here once you sell to {callName(c)}.
+              </span>
+            </dd>
           </div>
         )}
         {c.vendor && vendorRole && (
