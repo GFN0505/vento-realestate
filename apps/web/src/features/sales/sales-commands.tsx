@@ -22,6 +22,31 @@ const MIN_SEARCH = 2
 const FOUND = 5
 
 /**
+ * What a found buyer answers to in ⌘K's own matching: the name, the email and the phone as
+ * people type it ("+234 805 118 2290" and "0805 118 2290"). Kept stable rather than only the
+ * search, because cmdk scores an item when it appears and a result kept from the last search
+ * would otherwise stay hidden for the next one.
+ */
+export function buyerKeywords(
+  buyer: { name: string; email: string | null; phone: string | null },
+  search: string,
+): string[] {
+  const words = [buyer.name, search.trim()]
+  if (buyer.email) words.push(buyer.email)
+  const digits = buyer.phone?.replace(/\D/g, '') ?? ''
+  if (digits) {
+    words.push(digits)
+    // A Nigerian number as written at home: 0 and the 10 digits, grouped 4 · 3 · 4.
+    const local = /^234(\d{10})$/.exec(digits)?.[1]
+    if (local)
+      words.push(`0${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`, `0${local}`)
+    const national = digits.replace(/^(234|44|1)/, '')
+    words.push(`${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`)
+  }
+  return words
+}
+
+/**
  * "Diaspora · UK". Spelt out here: importing the catalog for a few words would put its chunk's
  * name in Home's first load (the palette's preload list).
  */
@@ -221,7 +246,7 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
               <CommandItem
                 key={buyer.id}
                 value={`buyer:${buyer.id}`}
-                keywords={[buyer.name, search.trim()]}
+                keywords={buyerKeywords(buyer, search)}
                 className={searchingBuyers ? 'opacity-60' : undefined}
                 onSelect={go(() =>
                   router.navigate({

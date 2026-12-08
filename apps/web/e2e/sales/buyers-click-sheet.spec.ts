@@ -223,12 +223,15 @@ test('Add buyer: a match the viewer cannot open stays unnamed and offers nothing
   await expect(sheet.getByText(fixture.vendor.name)).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: /^Use / })).toHaveCount(0)
   await expect(sheet.getByRole('link', { name: /^Open / })).toHaveCount(0)
-  await expect(sheet.getByRole('button', { name: 'Create anyway' })).toHaveCount(0)
-  await expect(
-    sheet.getByText('Ask your organization owner to check this contact before adding a new buyer.'),
-  ).toBeVisible()
+  // Code review: hidden matches count as seen, so Create anyway is offered and still asks why.
   await sheet.getByRole('button', { name: 'Save buyer' }).click()
   await expect(sheet.getByText(/This looks like someone you already have/)).toBeVisible()
+  await sheet.getByRole('button', { name: 'Create anyway' }).click()
+  await sheet.getByRole('button', { name: 'Save buyer' }).click()
+  await expect(sheet.getByText('Say why this is a different person or company')).toBeVisible()
+  await sheet.getByLabel('Why?').fill('A new buyer who shares a family line')
+  await sheet.getByRole('button', { name: 'Save buyer' }).click()
+  await expect(grace.getByText('Hidden Match added as a buyer')).toBeVisible()
   await expect(grace.getByText(fixture.vendor.name)).toHaveCount(0)
 })
 

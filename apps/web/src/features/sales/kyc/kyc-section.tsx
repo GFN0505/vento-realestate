@@ -32,12 +32,23 @@ export function KycSection({ contact, sheet, open, close }: Props) {
   const kyc = query.data
   // The button that opened a sheet or dialog: focus goes back to it on Cancel or Escape.
   const opener = useRef<HTMLElement | null>(null)
-  // Each opening starts the dialogs clean (no note left from last time).
-  const [opened, setOpened] = useState(0)
+  // The dialog opened from this card: it stays until closed, even when a reload after a stale
+  // refusal takes the action away (the refusal is what the person needs to read).
+  const [openedHere, setOpenedHere] = useState<Sheet>(undefined)
   const openFrom = (next: Sheet) => () => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setOpened((n) => n + 1)
+    setOpenedHere(next)
     open(next)
+  }
+  // The dialogs are mounted only while open (a closing one never shows a card reloaded under
+  // it), so focus goes back by hand once the address has moved on.
+  const closeDialog = () => {
+    const back = opener.current
+    setOpenedHere(undefined)
+    close()
+    setTimeout(() => {
+      if (back?.isConnected) back.focus()
+    }, 0)
   }
   if (!kyc) {
     return query.isError ? (
@@ -86,26 +97,18 @@ export function KycSection({ contact, sheet, open, close }: Props) {
         onClose={close}
         returnFocus={opener}
       />
-      {kyc.can.verify && decidable && (
+      {sheet === 'verify' && ((kyc.can.verify && decidable) || openedHere === 'verify') && (
         <VerifyDialog
-          key={`verify-${opened}`}
-          open={sheet === 'verify'}
+          open
           name={contact.name}
           company={company}
           kyc={kyc}
-          onClose={close}
+          onClose={closeDialog}
           returnFocus={opener}
         />
       )}
-      {kyc.can.flag && (
-        <FlagDialog
-          key={`flag-${opened}`}
-          open={sheet === 'flag'}
-          name={contact.name}
-          kyc={kyc}
-          onClose={close}
-          returnFocus={opener}
-        />
+      {sheet === 'flag' && (kyc.can.flag || openedHere === 'flag') && (
+        <FlagDialog open name={contact.name} kyc={kyc} onClose={closeDialog} returnFocus={opener} />
       )}
     </>
   )
