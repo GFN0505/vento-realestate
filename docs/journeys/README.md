@@ -38,6 +38,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-ONB-10 | Require two-step for everyone | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
 | J-ONB-12 | Set approval rules | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
 | J-ONB-13 | Find out who changed something (audit log) | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
+| J-ONB-14 | Brand your documents | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | draft |
 | J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`; boundary in slice 3) |
 | J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`) |
 | J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 2, on `feat/land-encumbrances-web`) |
@@ -56,6 +57,8 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-07 | Allocate and hand over a unit | Sales, PM, facility | [04-sales](04-sales.md) | draft |
 | J-SAL-08 | Pay a realtor's commission | Sales manager + finance | [04-sales](04-sales.md) | draft |
 | J-SAL-09 | Add a buyer | Sales manager / agent | [04-sales](04-sales.md) | built (slice 2) |
+| J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | draft |
+| J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
 | J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | draft |
 | J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
@@ -64,6 +67,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
+| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | draft |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
@@ -188,6 +192,21 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - The allocation letter is offered at **50% paid** (the boards say 40%), with KYC verified and no approval.
 - Ending a sale with money received needs **Finance, then Owner**; with nothing received, no approval.
 - Letters go by **email and Share** in Release 1; WhatsApp templates follow `platform.whatsapp`.
+
+**Settled by the owner (8 Dec 2026, [Payments & collections](../specs/payments-and-collections.md) open questions)**
+- Payment plans are **organization-wide** (each for all or chosen projects), set by **Owner and Admin**, with four starter plans; a plan may carry a **price change %** (outright 5% off, 24 months +12%).
+- Instalments are **rounded up to the whole naira** (or pound, dollar, euro) and the **last instalment takes what's left**; due dates **never move for weekends or holidays**; overdue the **day after**, with **no grace period**.
+- Receipts apply **oldest due first only**; anything beyond the balance is kept as **credit**; recording needs **no approval**, reversing needs **Finance** and the recorder can't approve; cheques are recorded **once cleared**.
+- **Cash at or above ₦5m (individual) or ₦10m (company)** is held for AML review: counted on the balance at once, the receipt sent once someone else clears it (limits are statutory rules to verify).
+- Release 1 takes a receipt **in the plan's own currency only**; naira on a GBP plan is R2.
+- "Deposit paid" is the **deposit row alone**; % paid includes charges and is **rounded down**.
+- A receipt dated within the offer but recorded after the offer lapsed is refused; sales starts a **new subscription** (no reinstatement).
+- Receipt numbers run **per organization** (`RCT-0001`), like SUB, LO and PO.
+
+**Still need the owner's yes ([Sales & CRM](../specs/sales-and-crm.md) questions 17–18, 8 Dec 2026)**
+- The application form has its **own flag** (`sales.applications`) so it can wait for its security review.
+- A declined application's personal data and files are **erased after 90 days**.
+- Defaults chosen with the additions: application links work **once** and expire after **14 days**; at most **500 open links** per organization; the price sheet link allows **30 views a minute per IP and 600 an hour per link**; the form **20 views and 5 submits a minute per IP**, locking a link after **10 refused submits**; no third-party CAPTCHA.
 
 **Still need the owner's yes (Land & title slice 2 build)**
 - A list chip **Blocking sales** sits beside **Encumbered**, and the Home tile opens it (Encumbered includes non-blocking mortgages).

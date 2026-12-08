@@ -107,7 +107,7 @@ Spec: [roles-and-organization](../specs/roles-and-organization.md) (brick 3c).
 3. Preview with row-level errors, each fixable in the preview table with one click. Nothing saves until Import ("Row 14: unit A-14 not found", "Row 22: amount is not a number"). Fix in the file and re-upload, or skip bad rows.
 4. "Import 238 rows". Progress, then a summary with links.
 
-**Behind the scenes:** one import job; rows created in batches inside transactions; historical receipts post to the ledger with their original dates in an open period, or to an opening-balance journal if the period is closed. Every created row is tagged with the job id.
+**Behind the scenes:** one import job; rows created in batches inside transactions; every created row is tagged with the job id. Release 1's sales register (Sales spec slice 5) brings each sale's **paid to date as at a date**, which payments stores as one "Paid before Vento Real Estate" line allocated oldest due first (payments spec slice 3): no receipt numbers, PDFs, emails or ledger postings (opening balances are the ledger's). Automatic reminders stay off until someone in finance turns them on.
 **Done when:** the import shows `imported` and the records are visible.
 **Watch for:** duplicates of existing buyers (match by phone/email and offer merge); money in strings like "85m" or "₦85,000,000" (parse or flag); undo is available for 7 days and removes exactly what the import added; blocked with an explanation once those records are used further (e.g. receipts allocated).
 **Target:** under 10 minutes for 500 rows. **Test:** `e2e/settings/excel-import.spec.ts` **Status:** draft
@@ -200,6 +200,20 @@ Spec: [approvals-and-audit](../specs/approvals-and-audit.md) (brick 4).
 **Done when:** you know who made the change, when, from where, what it was before and after, and who approved it.
 **Watch for:** a member limited to some companies or without Settings edit (no access); a field Vento Real Estate has no label for ("Other details changed"); more than 50,000 rows to export; no matches ("No entries match these filters." → Clear filters); a date range over a year; another organization's entry id (not found); 375 px (rows become cards, the entry opens in a sheet).
 **Target:** under 30 seconds and 2 clicks from Settings to the answer. **Test:** `apps/web/e2e/settings/audit-log.spec.ts` and `accessibility-approvals.spec.ts`; `audit-read.service.test.ts`, `audit-search.test.ts`, `audit-table.test.tsx` and `labels.test.ts` underneath. **Status:** built
+
+## J-ONB-14 · Brand your documents
+**Who / how often:** Owner or admin, once at go-live, then when the brand changes.
+**Starts from:** *Settings → Branding*, the price sheet's nudge "Add your logo, colours and contact details in Branding.", the setup checklist ("Add your logo and colours", done once a logo is saved), or ⌘K "Go to Branding".
+
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 3)
+1. *Branding settings:* upload the logo (1) (PNG or JPG, at least 400 px wide, up to 2 MB); pick the **primary colour** and, if wanted, an **accent**; type the phone, email, address and website buyers should use, and a tagline. The preview shows the price sheet's first page and the letter heading as you go. A colour that would make text hard to read shows "We'll use a slightly deeper shade so text stays readable." with both swatches.
+2. **Save branding** (2). Toast "Branding saved. New documents use it."
+3. For an SPV with its own identity: *Settings → Companies* → the company → **Branding** → **Use its own branding** → logo, colours, contact details → **Save**. Its projects' price sheets and application forms, and its letters, use it.
+
+**Behind the scenes:** the logo is a private file served to public pages only through their token routes; text on the brand colour always reaches 4.5:1; documents already issued keep their snapshot; `platform.branding.updated` and `.company_override_set` in the audit trail.
+**Done when:** a new price sheet and letter of offer carry the logo, colour and contact block.
+**Watch for:** an SVG or oversized logo (refused with what's needed); no branding at all (the name wordmark and the default colour); someone limited to one company edits only that company's override; members without Settings edit see it read-only.
+**Target:** under 2 minutes, 2 clicks plus choices. **Test:** `e2e/settings/branding.spec.ts` **Status:** draft
 
 ## J-ONB-05 · Find your way around the workspace
 **Who / how often:** Every member, many times a day. Admins previewing roles: at setup and when roles change.

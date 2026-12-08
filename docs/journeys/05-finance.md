@@ -4,15 +4,15 @@
 **Who / how often:** Finance officer, many times a day.
 **Starts from:** ⌘K "Record receipt", the subscription, or the Finance home.
 
-**Steps**
-1. *Record receipt dialog:* buyer (search by name, phone or unit), amount, date (today by default), method `bank_transfer`, bank account received into, reference.
-2. Allocation preview: oldest due instalment first ("₦2,500,000 → Instalment 4 (₦2,500,000), fully paid"). Change if the buyer asked otherwise.
-3. Confirm button reads "Record ₦2,500,000 receipt" (both currencies for a foreign receipt). Choosing cash above the AML threshold (default ₦5m) turns it into "Send to AML review": the receipt is held, not refused.
-4. Toast with "Send receipt" (WhatsApp/email). Receipt PDF available.
+**Steps** (per [the payments spec](../specs/payments-and-collections.md), slice 2)
+1. From the subscription: **Record receipt** (1). From ⌘K "Record receipt" (1): pick the subscription by buyer, phone, unit or SUB number (2). *Record receipt sheet* (full screen on phones): amount (in the plan's currency), received on (today), method (bank transfer pre-filled), into account (the subscription company's accounts; last used remembered on this device), reference (bank narration, teller or POS slip number); "Email the receipt to adaeze@…" on.
+2. The allocation preview updates as the amount is typed, oldest due first, deposit then charges then instalments on the same date: "₦29,750,000 received: ₦25,500,000 to the deposit (paid), ₦4,250,000 to the legal fee (paid)." "Deposit fully paid. SUB-0142 becomes active." There is no manual split. Anything beyond the whole balance: "₦500,000.00 is more than the balance. It will be kept as credit."
+3. **Record ₦29,750,000.00 receipt** (2, or 3 from ⌘K). Cash at or above the statutory limit reads **Record and hold for review**: the money counts on the balance now, the receipt goes out once someone else with Compliance edit clears it.
+4. Toast "RCT-0031 recorded · emailed to Adaeze" with **Share**. The receipt PDF is on the receipt and on the subscription.
 
-**Behind the scenes:** one transaction: receipt, allocations, instalment statuses, ledger entry in the SPV (Dr bank, Cr customer deposits/receivable), commission earning, AML rule check, audit event, buyer portal updated.
-**Watch for:** overpayment (held as credit on the subscription, applied to the next instalment); a receipt into an entity different from the subscription's (blocked, or intercompany with finance permission); a closed period date (blocked with the reason); duplicate reference warning.
-**Target:** under 20 seconds, 3 clicks. **Test:** `e2e/finance/record-receipt.spec.ts` **Status:** draft
+**Behind the scenes:** one transaction: receipt, allocations, audit event, `sales.onMoneyChanged` (offered → active when the deposit is paid and KYC verified; active → completed when fully paid), and the ledger seam (posting is the ledger spec's; receipts recorded before it ships are posted by its catch-up). The PDF is drawn from a snapshot and emailed after commit. Commission earning (R2) and the buyer portal read the same records.
+**Watch for:** a part deposit (stays offered, won't lapse); a lapsed, cancelled or defaulted subscription (refused with the next step); the same reference and amount within 90 days (warning naming the other receipt, **Record anyway**); a date in the future or before the subscription; two people recording on one subscription at once (both land, in order); offline (input kept, "Receipts are recorded when you're back online."); a failed email ("The receipt wasn't emailed. Share it or try again."). Cheques are recorded once cleared. Receipts into another company's account aren't offered (intercompany is R3); closed periods arrive with period close (R3).
+**Target:** under 20 seconds, 2 clicks from the subscription, 3 from ⌘K. **Test:** `e2e/finance/record-receipt.spec.ts` **Status:** draft
 
 ## J-FIN-02 · Paystack payment lands automatically
 **Who / how often:** Nobody acts; finance reviews exceptions.
@@ -41,24 +41,24 @@
 ## J-FIN-04 · Receive a diaspora payment in GBP
 **Who / how often:** Finance officer, weekly.
 
-**Steps**
-1. *Record receipt dialog* with currency GBP, amount £45,000, received into the domiciliary account.
-2. FX rate locked to the CBN official rate for the receipt date (source shown). Changing it (e.g. to the bank's actual rate, source `bank`) asks for a reason and tags the line "Edited", with a "differs from CBN by 2.1%" note.
-3. NGN equivalent shown before confirming.
+**Steps** (payments spec, slice 2)
+1. Chidi's subscription (plan fixed in GBP) → **Record receipt** (1). The amount is in GBP (the plan's currency), £12,600.00; method **Foreign transfer**; into the Parkview GBP domiciliary account.
+2. FX rate: Finance's CBN rate for the received-on date (source and date shown), or typed with its source and date while Finance has no rates. Changing it (e.g. to the bank's actual rate, source `bank`) asks **Why?** and tags it "Edited", with "differs from CBN by 2.1%".
+3. **Record £12,600.00 (≈ ₦24,696,000) receipt** (2). Allocation is in GBP, so it's exact.
 
-**Behind the scenes:** amount, currency, rate, source and rate date stored; allocation against an NGN-priced subscription uses the NGN equivalent; FX differences at settlement post to FX gain/loss.
-**Watch for:** subscription priced in USD paid in GBP (cross rate via NGN, shown); missing rate for a weekend date (use the last published rate, labelled).
+**Behind the scenes:** amount, currency, rate, source, rate date and NGN equivalent stored; the NGN equivalent is for the ledger and Reports.
+**Watch for:** a weekend date (the last published rate, labelled "CBN · Fri 8 Jan 2027"); a naira payment on a GBP plan is refused in Release 1 ("Chidi Eze's plan is in GBP. Record the GBP amount; naira payments on GBP plans come later."); cross-currency with a cross rate via NGN and FX gain or loss is R2 (payments slice 9).
 **Test:** `e2e/finance/foreign-receipt.spec.ts` **Status:** draft
 
 ## J-FIN-05 · Reverse a wrong receipt
 **Who / how often:** Finance officer, rare. Needs approval.
 **Starts from:** *Receipt detail* → "Reverse receipt".
 
-**Steps**
-1. Reason (duplicate, wrong buyer, bounced cheque, other) and notes. Submit for approval.
-2. Approver approves in the *Approvals inbox*. The person who recorded the receipt can't approve its reversal.
+**Steps** (payments spec, slice 2)
+1. *Receipt detail* ⋯ **Reverse receipt** (1) → reason (*Recorded twice*, *Wrong subscription*, *Wrong amount*, *Payment recalled by the bank*, *AML review*, *Other*) → **Why?** → **Send for approval** (2).
+2. The approver opens it in the *Approvals inbox* and **Approve reversal of ₦3,000,000.00**. The person who recorded the receipt can't approve it; with no rule for the company the request is refused before saving (*Reverse a receipt* never runs on one person's say).
 
-**Behind the scenes:** a reversing ledger entry (never a delete); allocations undone; instalment statuses recalculated; buyer portal and commission updated; the original receipt shows `reversed` with a link to the reversal.
+**Behind the scenes:** on the last approval, one transaction: the receipt is `reversed` (nothing deleted), its allocations stop counting, instalment statuses follow, Sales is told (a subscription never moves back; Home shows "Deposit no longer covered on SUB-0142"), and the ledger seam posts the reversal. Other receipts keep their allocations. The PDF reads "Reversed on 9 Jan 2027". The buyer isn't emailed.
 **Test:** `e2e/finance/reverse-receipt.spec.ts` **Status:** draft
 
 ## J-FIN-06 · Pay a contractor bill with WHT
@@ -95,3 +95,17 @@
 
 **Watch for:** reopening a period (approval, audit event, reason); intercompany out of balance (blocks consolidation, shows the difference).
 **Test:** `e2e/finance/period-close.spec.ts` **Status:** draft
+
+## J-FIN-09 · Set up payment plans and collection accounts
+**Who / how often:** MD or admin for plans, finance manager for accounts; once at go-live, then rarely.
+**Starts from:** Setup checklist ("Add the accounts buyers pay into", done once a collection account exists), *Settings → Payment plans*, *Finance → Bank accounts*, or ⌘K.
+
+**Steps** (per [the payments spec](../specs/payments-and-collections.md), slices 1–2)
+1. *Payment plans settings:* four starter plans are already there: Outright (100%, 0 months), 6 months (40%), 12 months (30%, default), 24 months (30%). Olumide opens **24 months** (1) in the *template sheet*: name, deposit at least, months up to, price change (e.g. +12% when longer plans cost more), projects (all or chosen), use as default. **Save plan** (2). Toast "24 months saved". "Changing a plan never changes existing subscriptions."
+2. **New plan** for anything else ("18 months · 35%"); **Retire** a plan no longer offered (Undo); **Delete** only one nobody used.
+3. Aisha: *Bank accounts* → **Add account** (1) → company, bank, account name, account number, currency, "Show on letters and reminders" (on) → **Save account** (2). Toast "Wema Bank ··6789 added to Victoria Gardens Dev. Ltd". A GBP domiciliary account for Parkview the same way.
+
+**Behind the scenes:** templates are organization-wide; a subscription copies the template's values when it's created. Letters of offer and reminders print the subscription company's accounts in the plan's currency with "Use SUB-0142 as the narration." Audit `sales.plan_template.*` and `finance.collection_account.*`.
+**Done when:** the plan step in a new subscription offers the plans with the default selected, and the letter of offer shows the account.
+**Watch for:** a member without Settings edit sees plans read-only; deleting a plan in use ("24 months is used by 33 subscriptions. Retire it instead."); retiring the default ("Pick another default first."); a plan's currency with no account (Finance queue "No GBP account for Parkview Residences SPV Ltd" and the letter says "Payment details will follow from our finance team."); a 10-digit check on Nigerian account numbers.
+**Target:** under 3 minutes for both. **Test:** `e2e/finance/plans-and-accounts.spec.ts` **Status:** draft
