@@ -10,6 +10,16 @@ export type MatchProbe = { phone?: string; email?: string; rcNumber?: string; ex
 const DEBOUNCE_MS = 400
 
 /**
+ * The number as E.164 once it's whole: a Nigerian one has all 10 digits after +234 (most buyers
+ * are here, and a half-typed one would be a valid-looking E.164); elsewhere E.164's own length.
+ */
+export function completePhone(country: string, national: string): string | null {
+  const e164 = toE164(country, national)
+  if (!e164) return null
+  return country !== 'NG' || e164.length === 14 ? e164 : null
+}
+
+/**
  * The keys worth checking (owner answer 11): a field counts once it has been left (blurred) at
  * least once and holds a complete value: an E.164 phone, a well-formed email, an RC number. On an
  * edit, an unchanged key isn't checked again. Null when there's nothing to ask.
@@ -21,7 +31,7 @@ export function probeOf(
   excludeId: string | undefined,
 ): MatchProbe | null {
   const probe: MatchProbe = {}
-  const phone = toE164(f.phoneCountry, f.phoneNational)
+  const phone = completePhone(f.phoneCountry, f.phoneNational)
   const before = initial && toE164(initial.phoneCountry, initial.phoneNational)
   if (left.has('phone') && phone && phone !== before) probe.phone = phone
   const email = contactEmail.safeParse(f.email)

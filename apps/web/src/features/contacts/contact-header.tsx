@@ -70,7 +70,7 @@ export function ContactHeader({
     [],
   )
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4">
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
         <Avatar name={c.name} className="mt-0.5 size-11 text-sm max-sm:hidden" />
         <div className="flex min-w-0 flex-col gap-1.5">
