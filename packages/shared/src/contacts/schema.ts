@@ -10,6 +10,7 @@ import {
   CONTACT_NAME_MIN,
   CONTACT_PHONE_MAX,
   CONTACT_ROLES,
+  VENDOR_ROLES,
 } from './catalog'
 
 // The fields every contact shares (decision 0036), with the form's words. Role modules extend
@@ -17,6 +18,7 @@ import {
 
 export const contactKind = z.enum(CONTACT_KINDS, { message: 'Choose company or person' })
 export const contactRole = z.enum(CONTACT_ROLES)
+export const vendorRole = z.enum(VENDOR_ROLES)
 
 const noHidden = (v: string) => !hasHiddenCharacters(v)
 

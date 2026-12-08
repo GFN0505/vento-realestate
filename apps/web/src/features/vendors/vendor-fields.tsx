@@ -2,9 +2,9 @@ import {
   CONTACT_KIND_LABELS,
   CONTACT_KINDS,
   CONTACT_ROLE_LABELS,
-  CONTACT_ROLES,
   MAX_VENDOR_TRADES,
   TIN_FOR_PERSON_MESSAGE,
+  VENDOR_ROLES,
   VENDOR_TRADE_LABELS,
   VENDOR_TRADES,
 } from '@vento/shared'
@@ -65,7 +65,7 @@ export function VendorFieldsView({ id, fields: f, set, problems, openLink }: Pro
       <ToggleChips
         id={`${id}-roles`}
         legend="Works as"
-        options={CONTACT_ROLES.map((r) => ({ value: r, label: CONTACT_ROLE_LABELS[r] }))}
+        options={VENDOR_ROLES.map((r) => ({ value: r, label: CONTACT_ROLE_LABELS[r] }))}
         values={f.roles}
         onToggle={(r) => set({ roles: toggle(f.roles, r) })}
         error={problems.roles}

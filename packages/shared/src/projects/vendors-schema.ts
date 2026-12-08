@@ -6,7 +6,7 @@ import {
   hasHiddenCharacters,
   hasHiddenCharactersInText,
 } from '../common/text'
-import { CONTACT_ROLES, TIN_FOR_PERSON_MESSAGE, tinAllowed } from '../contacts/catalog'
+import { TIN_FOR_PERSON_MESSAGE, tinAllowed, VENDOR_ROLES } from '../contacts/catalog'
 import {
   contactAddress,
   contactBase,
@@ -15,8 +15,8 @@ import {
   contactName,
   contactPhone,
   contactRcNumber,
-  contactRole,
   contactTin,
+  vendorRole,
 } from '../contacts/schema'
 import { poRow } from './po-row'
 import {
@@ -43,10 +43,11 @@ const noHidden = (v: string) => !hasHiddenCharacters(v)
 /** No repeats in a picked list (two "Steel" chips are one). */
 const distinct = <T>(v: readonly T[]) => new Set(v).size === v.length
 
+/** Only the vendor sheet's own roles: the service keeps any other role the contact holds. */
 export const vendorRoles = z
-  .array(contactRole)
+  .array(vendorRole)
   .min(1, { message: 'Choose vendor, contractor or both' })
-  .max(CONTACT_ROLES.length)
+  .max(VENDOR_ROLES.length)
   .refine(distinct, { message: 'Choose each role once' })
 
 export const vendorTrades = z
@@ -106,7 +107,7 @@ export type UpdateVendorInput = z.input<typeof updateVendorInput>
 
 export const listVendorsInput = paginationInput.extend({
   search: z.string().trim().max(120).optional(),
-  role: contactRole.optional(),
+  role: vendorRole.optional(),
   /** A current registration expiring within 30 days, or one already expired. */
   registration: z.enum(['expiring', 'expired']).optional(),
   /** true: only archived vendors (the Archived chip). */
@@ -202,7 +203,8 @@ export const vendorRow = z.object({
   id,
   name: z.string(),
   kind: contactKind,
-  roles: z.array(contactRole),
+  /** Only the vendor roles: other modules' roles aren't the vendor pages' to show. */
+  roles: z.array(vendorRole),
   trades: z.array(vendorTrade),
   vatRegistered: z.boolean(),
   /** The current registration closest to expiry (expired first), or none. */

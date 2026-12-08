@@ -2,6 +2,7 @@ import {
   type addRegistrationInput,
   type certificateLinkInput,
   type createVendorInput,
+  isVendorRole,
   registrationBodyName,
   type removeRegistrationInput,
   TIN_FOR_PERSON_MESSAGE,
@@ -95,7 +96,11 @@ export async function createVendor(
 
 type Changes = Omit<z.output<typeof updateVendorInput>, 'id' | 'expectedVersion'>
 
-/** The vendor after an edit: a field left out stays, a blank (null) one clears. */
+/**
+ * The vendor after an edit: a field left out stays, a blank (null) one clears. The sheet sends
+ * only vendor and contractor; any other role the contact holds (a buyer) is kept (Sales slice 2
+ * plan, risk 2), so a vendor edit never drops it.
+ */
 function applyChanges(v: VendorRecord, input: Changes): VendorRecord {
   const pick = <K extends keyof Changes & keyof VendorRecord>(k: K): VendorRecord[K] =>
     input[k] === undefined ? v[k] : (input[k] as VendorRecord[K])
@@ -103,7 +108,10 @@ function applyChanges(v: VendorRecord, input: Changes): VendorRecord {
     ...v,
     kind: pick('kind'),
     name: pick('name'),
-    roles: pick('roles'),
+    roles:
+      input.roles === undefined
+        ? v.roles
+        : [...v.roles.filter((r) => !isVendorRole(r)), ...input.roles],
     trades: pick('trades'),
     phone: pick('phone'),
     email: pick('email'),

@@ -143,3 +143,16 @@ describe('list vendors input', () => {
     expect(listVendorsInput.safeParse({ registration: 'valid' }).success).toBe(false)
   })
 })
+
+describe('vendor roles (Sales slice 2, risk 2)', () => {
+  it('accept only vendor and contractor, so the vendor sheet never sets a buyer', () => {
+    expect(
+      createVendorInput.safeParse({ ...vendor, roles: ['vendor', 'contractor'] }).success,
+    ).toBe(true)
+    expect(createVendorInput.safeParse({ ...vendor, roles: ['buyer'] }).success).toBe(false)
+    expect(
+      updateVendorInput.safeParse({ id: ID, expectedVersion: 1, roles: ['vendor', 'buyer'] })
+        .success,
+    ).toBe(false)
+  })
+})

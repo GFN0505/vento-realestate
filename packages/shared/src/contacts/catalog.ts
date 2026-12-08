@@ -21,6 +21,18 @@ export const CONTACT_ROLE_LABELS: Record<ContactRole, string> = {
   contractor: 'Contractor',
 }
 
+/**
+ * The roles the vendor sheet sets. Its edits touch only these and keep the contact's others
+ * (Sales slice 2 plan, risk 2), so editing a vendor never drops a role another module gave.
+ */
+export const VENDOR_ROLES = ['vendor', 'contractor'] as const satisfies readonly ContactRole[]
+export type VendorRole = (typeof VENDOR_ROLES)[number]
+
+/** Whether a role is one the vendor sheet manages. */
+export function isVendorRole(role: ContactRole): role is VendorRole {
+  return (VENDOR_ROLES as readonly string[]).includes(role)
+}
+
 export const CONTACT_NAME_MIN = 2
 export const CONTACT_NAME_MAX = 120
 export const CONTACT_PHONE_MAX = 20

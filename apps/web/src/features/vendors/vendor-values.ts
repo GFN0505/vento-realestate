@@ -1,13 +1,13 @@
 import { ORPCError } from '@orpc/client'
 import {
   type ContactKind,
-  type ContactRole,
   type CreateVendorInput,
   createVendorInput,
   TIN_FOR_PERSON_MESSAGE,
   type UpdateVendorInput,
   updateVendorInput,
   type VendorDetail,
+  type VendorRole,
   type VendorTrade,
 } from '@vento/shared'
 import { errorReason } from '@/lib/error-data'
@@ -16,7 +16,7 @@ import { errorReason } from '@/lib/error-data'
 export type VendorFields = {
   kind: ContactKind
   name: string
-  roles: ContactRole[]
+  roles: VendorRole[]
   trades: VendorTrade[]
   phone: string
   email: string
