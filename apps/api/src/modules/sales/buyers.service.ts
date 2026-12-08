@@ -24,7 +24,7 @@ import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { changedFields, createdFields } from '@/modules/contacts/contact-audit'
 import { contactChangedBy } from '@/modules/contacts/contact-changed-by'
-import { sharedFieldsLocked } from '@/modules/contacts/contact-edit-rights'
+import { sharedFieldsLocked, visibleRoles } from '@/modules/contacts/contact-edit-rights'
 import {
   assertNoDuplicate,
   type ContactMatchList,
@@ -230,6 +230,8 @@ async function addRoleToContact(
   return ctx.db.transaction(async (tx) => {
     await lockContactKeys(tx, ctx.organizationId)
     const c = await lockContact(tx, ctx, input.contactId)
+    // Only a contact the caller could open (security M2): else it doesn't exist to them.
+    if (visibleRoles(ctx, c.roles).length === 0) throw notFound()
     if (c.roles.includes('buyer')) {
       throw conflict('already_buyer', `${c.name} is already a buyer. Open ${c.name}.`, {
         contact: { id: c.id, name: c.name },

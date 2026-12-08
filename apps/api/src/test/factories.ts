@@ -705,9 +705,14 @@ export async function createReadyFile(
     originalName?: string
     /** Defaults to title_document. */
     purpose?: FilePurpose
+    /** A KYC document as a PDF (a CAC certificate); KYC documents are JPEG photos otherwise. */
+    pdf?: boolean
   },
 ) {
-  const photo = options.purpose === 'site_photo' || options.purpose === 'delivery_note'
+  const photo =
+    options.purpose === 'site_photo' ||
+    options.purpose === 'delivery_note' ||
+    (options.purpose === 'kyc_document' && !options.pdf)
   const bytes = options.bytes ?? (photo ? SAMPLE_JPEG : SAMPLE_PDF)
   const contentType = photo ? 'image/jpeg' : 'application/pdf'
   const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
@@ -2153,12 +2158,17 @@ export async function createBuyer(
 export async function createKycFile(
   db: DbOrTx,
   org: Pick<TestOrg, 'id'>,
-  options: { uploadedBy: Pick<TestUser, 'id'>; storage?: Storage; attached?: boolean },
+  options: {
+    uploadedBy: Pick<TestUser, 'id'>
+    storage?: Storage
+    attached?: boolean
+    pdf?: boolean
+  },
 ) {
   return createReadyFile(db, org, {
     ...options,
     purpose: 'kyc_document',
-    originalName: 'Passport.pdf',
+    originalName: options.pdf ? 'CAC certificate.pdf' : 'Passport.jpg',
   })
 }
 
@@ -2192,7 +2202,11 @@ export async function createKyc(
     { type: idType, country: issuingCountry, number },
   )
   const document = async (kind: 'id_scan' | 'cac_certificate') => {
-    const file = await createKycFile(db, org, { uploadedBy: options.savedBy, attached: true })
+    const file = await createKycFile(db, org, {
+      uploadedBy: options.savedBy,
+      attached: true,
+      pdf: kind === 'cac_certificate',
+    })
     await db.insert(buyerKycDocuments).values({
       organizationId: org.id,
       contactId: buyer.id,
@@ -2228,6 +2242,7 @@ export async function createKyc(
       pepNote: pep ? 'Former local government chairman; enhanced checks done' : null,
       savedAt: new Date(),
       savedByUserId: options.savedBy.id,
+      makerUserIds: [options.savedBy.id],
     })
     .where(and(eq(buyerKyc.organizationId, org.id), eq(buyerKyc.contactId, buyer.id)))
   const status = options.status ?? 'pending'
@@ -2239,6 +2254,7 @@ export async function createKyc(
         decidedAt: new Date(),
         decidedByUserId: (options.decidedBy ?? org.owner).id,
         decisionNote: status === 'flagged' ? 'Name on the ID does not match' : null,
+        makerUserIds: [],
       })
       .where(and(eq(buyerKyc.organizationId, org.id), eq(buyerKyc.contactId, buyer.id)))
   }

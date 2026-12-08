@@ -27,15 +27,16 @@ async function runRewrap(deps: PiiDeps, parsed: Parsed): Promise<void> {
     `Rewrap every organization's data key under ${ring.current.id}.`,
   ])
   if (!ok) return
-  const rewrapped = await rewrapDataKeys(deps.db, ring)
-  await recordPlatformAudit(deps.db, {
-    actor,
-    action: 'pii.keys_rewrapped',
-    targetType: 'data_key',
-    targetKey: ring.current.id,
-    reason,
-    metadata: { rewrapped, kekId: ring.current.id },
-  })
+  const rewrapped = await rewrapDataKeys(deps.db, ring, (tx, count) =>
+    recordPlatformAudit(tx, {
+      actor,
+      action: 'pii.keys_rewrapped',
+      targetType: 'data_key',
+      targetKey: ring.current.id,
+      reason,
+      metadata: { rewrapped: count, kekId: ring.current.id },
+    }),
+  )
   deps.io.print(
     `Data keys rewrapped under ${ring.current.id}: ${rewrapped}. Keys under other KEKs can now be removed from PII_KEKS.`,
   )
@@ -56,20 +57,21 @@ async function runRotate(deps: PiiDeps, parsed: Parsed): Promise<void> {
     `Rotate ${org.name}'s data key: every ID number is re-encrypted under a new key.`,
   ])
   if (!ok) return
-  const result = await rotateDataKey(deps.db, org.id, deps.keyring ?? keyring())
+  const result = await rotateDataKey(deps.db, org.id, deps.keyring ?? keyring(), (tx, done) =>
+    recordPlatformAudit(tx, {
+      actor,
+      action: 'pii.data_key_rotated',
+      targetType: 'organization',
+      targetKey: org.id,
+      organizationId: org.id,
+      reason,
+      metadata: { reencrypted: done.reencrypted },
+    }),
+  )
   if (!result) {
     deps.io.print(`${org.name} has no data key yet: nothing to rotate.`)
     return
   }
-  await recordPlatformAudit(deps.db, {
-    actor,
-    action: 'pii.data_key_rotated',
-    targetType: 'organization',
-    targetKey: org.id,
-    organizationId: org.id,
-    reason,
-    metadata: { reencrypted: result.reencrypted },
-  })
   deps.io.print(`${org.name}'s data key rotated. ID numbers re-encrypted: ${result.reencrypted}.`)
 }
 

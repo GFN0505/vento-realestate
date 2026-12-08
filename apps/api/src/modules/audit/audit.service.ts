@@ -25,18 +25,46 @@ export type AuditInput = {
 const SECRET_KEY = /password|secret|token|code|backup/i
 
 /**
- * Personal ID numbers (decision 0041): KYC services write only markers, and this drops any key
- * that could still hold a number, as a backstop. `nin` is matched as a word of the key ("nin",
- * "ninLast4", "director_nin"), so keys like "planning" or "remaining" are kept.
+ * Personal ID numbers (decision 0041): KYC services write only markers, and this is the
+ * backstop. A key is read without case or separators ("ID_NUMBER", "id-number", "idNumber" are one
+ * key), and short words like `nin` or `id no` are matched as words, so "planning" or "remaining"
+ * stay. An ID-like key keeps only the markers "Added", "Changed" or "Removed"; any other value is
+ * dropped with the key.
  */
-const PII_KEY = /idnumber|passport|licen[cs]e|ciphertext/i
-const NIN_WORD = /(^|[^a-z])nin([^a-z]|$)/
+const ID_FRAGMENTS = [
+  'idnumber',
+  'identitynumber',
+  'nationalid',
+  'documentnumber',
+  'passport',
+  'licence',
+  'license',
+  'ciphertext',
+]
+const ID_WORDS = new Set(['nin', 'nins', 'bvn'])
+const MARKERS = new Set(['Added', 'Changed', 'Removed'])
 
-/** "directorNin" → "director_nin": camel case split into words, for NIN_WORD. */
-const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+/** "directorNIN" → ["director", "nin"]; "ID_NUMBER" → ["id", "number"]. */
+const wordsOf = (key: string) =>
+  key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean)
 
-export function isRedactedKey(key: string): boolean {
-  return SECRET_KEY.test(key) || PII_KEY.test(key) || NIN_WORD.test(words(key))
+export function isIdKey(key: string): boolean {
+  const flat = key.replace(/[^a-z]/gi, '').toLowerCase()
+  if (ID_FRAGMENTS.some((f) => flat.includes(f))) return true
+  const words = wordsOf(key)
+  return words.some(
+    (w, i) => ID_WORDS.has(w) || (w === 'id' && ['no', 'num', 'nr'].includes(words[i + 1] ?? '')),
+  )
+}
+
+/** Whether `redact` drops this key and its value. */
+export function isRedactedKey(key: string, value?: unknown): boolean {
+  if (SECRET_KEY.test(key)) return true
+  return isIdKey(key) && !(typeof value === 'string' && MARKERS.has(value))
 }
 
 /**
@@ -48,7 +76,7 @@ export function redact(value: unknown): unknown {
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !isRedactedKey(key))
+        .filter(([key, v]) => !isRedactedKey(key, v))
         .map(([key, v]) => [key, redact(v)]),
     )
   }

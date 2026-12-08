@@ -3,6 +3,7 @@ import {
   CONTACT_ROLE_LABELS,
   type ContactKind,
   type ContactRole,
+  isVendorRole,
   VENDOR_TRADE_LABELS,
   type VendorTrade,
 } from '@vento/shared'
@@ -200,7 +201,8 @@ export function vendorAuditFields(
   return {
     name: v.name,
     kind: CONTACT_KIND_LABELS[v.kind],
-    roles: v.roles.map((r) => CONTACT_ROLE_LABELS[r]),
+    // Only the vendor sheet's own roles: a buyer role isn't the vendor's audit to record.
+    roles: v.roles.filter(isVendorRole).map((r) => CONTACT_ROLE_LABELS[r]),
     trades: v.trades.map((t) => VENDOR_TRADE_LABELS[t]),
     phone: v.phone,
     email: v.email,

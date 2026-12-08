@@ -3,6 +3,7 @@ import {
   auditDateText,
   hasPermission,
   idExpired,
+  KYC_DOCUMENT_KIND_LABELS,
   KYC_ID_TYPE_LABELS,
   KYC_REVIEWS_SHOWN,
   type KycDetail,
@@ -173,10 +174,12 @@ export async function verifyCheck(
   }
   const agents = await salesAgentsOf(db, ctx, b.id)
   const isAgent = agents.includes(ctx.user.id)
-  const isMaker = k.savedByUserId === ctx.user.id
+  // Everyone who saved since the last review (security M1); the latest saver at least.
+  const makers = [...new Set([...k.makerUserIds, ...(k.savedByUserId ? [k.savedByUserId] : [])])]
+  const isMaker = makers.includes(ctx.user.id)
   if (!isAgent && !isMaker) return { ok: true, noOtherVerifier: false }
   const someoneElse = await otherVerifierExists(db, ctx, {
-    excludeUserIds: [...agents, ...(k.savedByUserId ? [k.savedByUserId] : []), ctx.user.id],
+    excludeUserIds: [...agents, ...makers, ctx.user.id],
     entityIds: await buyerCompaniesOf(db, ctx, b.id),
   })
   if (!someoneElse) return { ok: true, noOtherVerifier: true }
@@ -227,7 +230,8 @@ export async function kycDetail(db: DbOrTx, ctx: ReadCtx, contactId: string): Pr
     return d
       ? {
           fileId: d.fileId,
-          name: d.name,
+          // The kind, never the uploaded file's name: a name can carry the ID number (review 7).
+          name: KYC_DOCUMENT_KIND_LABELS[kind],
           contentType: d.contentType ?? 'application/octet-stream',
           sizeBytes: d.sizeBytes,
           addedAt: d.addedAt.toISOString(),

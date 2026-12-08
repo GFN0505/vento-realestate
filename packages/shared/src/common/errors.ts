@@ -472,6 +472,8 @@ export const conflictReason = z.enum([
   'already_verified',
   /** Flag before any KYC details were saved. */
   'kyc_not_collected',
+  /** Flag on a record that is flagged already (its note stands until it is verified). */
+  'already_flagged',
   /** No `aml.source_of_funds_threshold` rule covers the day (platform configuration missing). */
   'aml_rule_missing',
 ])

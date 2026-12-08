@@ -358,6 +358,13 @@
       "when": 1796717639287,
       "tag": "0050_buyers_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796719480965,
+      "tag": "0051_kyc_makers",
+      "breakpoints": true
     }
   ]
 }

@@ -52,6 +52,38 @@ describe('audit trail', () => {
     })
   })
 
+  it('reads ID keys in any spelling, keeping only the markers (review 6)', () => {
+    const spellings = [
+      'idNumber',
+      'id_number',
+      'ID_NUMBER',
+      'id-number',
+      'identityNumber',
+      'nationalId',
+      'national_id',
+      'idNo',
+      'id_no',
+      'documentNumber',
+      'NIN',
+      'NINs',
+      'directorNin',
+      'passportNo',
+      'driversLicense',
+    ]
+    for (const key of spellings) {
+      expect(redact({ [key]: '00012345678' }), key).toEqual({})
+      expect(redact({ [key]: 'Changed' }), key).toEqual({ [key]: 'Changed' })
+      expect(redact({ [key]: { value: '00012345678' } }), key).toEqual({})
+    }
+    expect(redact({ idType: 'nin', video: 1, paidNow: true, remaining: 2, noted: 'x' })).toEqual({
+      idType: 'nin',
+      video: 1,
+      paidNow: true,
+      remaining: 2,
+      noted: 'x',
+    })
+  })
+
   it('strips passwords, codes, secrets and tokens at any depth', () => {
     expect(
       redact({

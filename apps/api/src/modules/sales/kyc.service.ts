@@ -23,6 +23,7 @@ import {
   buyerKycReviews,
   buyerProfiles,
   contacts,
+  files,
   vendorProfiles,
 } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
@@ -37,7 +38,13 @@ import {
 } from '@/modules/files/files.records'
 import { sealIdNumber } from '@/pii/id-numbers'
 import { lockKycIds } from '@/pii/rotation'
-import { type BuyerRecord, buyerArchivedConflict, buyerTarget, loadBuyer } from './buyer-access'
+import {
+  type BuyerRecord,
+  buyerArchivedConflict,
+  buyerScope,
+  buyerTarget,
+  loadBuyer,
+} from './buyer-access'
 import {
   currentDocuments,
   type KycRow,
@@ -80,13 +87,36 @@ async function lockForChange(
 }
 
 /**
+ * The conflict for an ID already on another buyer: named only when that buyer is in the
+ * caller's scope (review 11; slice 3 gives buyerScope teeth), else just that it is taken.
+ */
+export function idNumberTaken(
+  label: string,
+  other: { id: string; name: string; inScope: boolean },
+) {
+  return other.inScope
+    ? conflict(
+        'id_number_taken',
+        `This ${label} is already on ${other.name}'s KYC. Open ${other.name}.`,
+        {
+          contact: { id: other.id, name: other.name },
+        },
+      )
+    : conflict('id_number_taken', `This ${label} is already on another buyer's KYC.`)
+}
+
+/**
  * The same number already on another live buyer's own KYC: CONFLICT `id_number_taken` (owner
  * answer 4). A company's director may share it with a person or another director.
  */
 async function assertIdFree(tx: DbOrTx, ctx: Ctx, b: BuyerRecord, hash: Buffer, label: string) {
   if (b.kind !== 'individual') return
   const [other] = await tx
-    .select({ id: contacts.id, name: contacts.name })
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      inScope: sql<boolean>`(${buyerScope(ctx)})`,
+    })
     .from(buyerKyc)
     .innerJoin(
       buyerProfiles,
@@ -112,13 +142,7 @@ async function assertIdFree(tx: DbOrTx, ctx: Ctx, b: BuyerRecord, hash: Buffer, 
       ),
     )
     .limit(1)
-  if (other) {
-    throw conflict(
-      'id_number_taken',
-      `This ${label} is already on ${other.name}'s KYC. Open ${other.name}.`,
-      { contact: other },
-    )
-  }
+  if (other) throw idNumberTaken(label, other)
 }
 
 /** The current document of a kind marked replaced (it stays as history), by the caller. */
@@ -158,6 +182,32 @@ async function addDocument(
   return replaced ? 'Replaced' : 'Added'
 }
 
+/**
+ * An ID scan is a JPEG the phone re-encoded without camera metadata (owner answer 12). A PDF can
+ * carry metadata the server doesn't strip (author, GPS from a scanner app), so PDFs are kept for
+ * the CAC certificate, a company document (review 8).
+ */
+async function assertPhoto(ctx: Ctx, fileId: string): Promise<void> {
+  const [file] = await ctx.db
+    .select({ contentType: files.contentType })
+    .from(files)
+    .where(
+      and(
+        eq(files.organizationId, ctx.organizationId),
+        eq(files.id, fileId),
+        // Only the caller's own KYC upload; anything else is keepUpload's file_unavailable.
+        eq(files.uploadedByUserId, ctx.user.id),
+        eq(files.purpose, 'kyc_document'),
+      ),
+    )
+  if (file && file.contentType !== 'image/jpeg') {
+    throw badRequest(
+      'file_type',
+      'Add a photo of the ID (JPG), taken or chosen on your phone, which removes its location data.',
+    )
+  }
+}
+
 /** Where a save leaves the status (plan §2): a save never clears a flag. */
 function nextStatus(was: KycStatus, complete: boolean, changed: boolean): KycStatus {
   if (was === 'not_collected') return complete ? 'pending' : 'not_collected'
@@ -184,6 +234,7 @@ export async function saveKyc(ctx: Ctx, input: SaveInput): Promise<KycDetail> {
   if (input.cacFileId && found.kind !== 'company') {
     throw badRequest('file_unavailable', 'A CAC certificate is only for company buyers.')
   }
+  if (input.idScanFileId) await assertPhoto(ctx, input.idScanFileId)
   for (const fileId of [input.idScanFileId, input.cacFileId]) {
     if (fileId) await keepUpload(ctx, fileId, 'kyc_document')
   }
@@ -296,6 +347,8 @@ export async function saveKyc(ctx: Ctx, input: SaveInput): Promise<KycDetail> {
         status,
         savedAt: new Date(),
         savedByUserId: ctx.user.id,
+        // Every saver since the last review is a maker, not only the latest (security M1).
+        makerUserIds: sql`(select array(select distinct unnest(${buyerKyc.makerUserIds} || ${ctx.user.id}::uuid)))`,
         version: sql`${buyerKyc.version} + 1`,
       })
       .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, b.id)))
@@ -353,6 +406,12 @@ export async function flagKyc(ctx: Ctx, input: z.output<typeof flagKycInput>): P
     if (k.status === 'not_collected') {
       throw conflict('kyc_not_collected', 'Save the KYC details before flagging them.')
     }
+    if (k.status === 'flagged') {
+      throw conflict(
+        'already_flagged',
+        `${b.name}'s KYC is flagged already. Verify it once the flag is resolved.`,
+      )
+    }
     return decide(tx, ctx, b, k, { outcome: 'flagged', note: input.note, noOtherVerifier: false })
   })
 }
@@ -384,6 +443,8 @@ async function decide(
       decidedAt: new Date(),
       decidedByUserId: ctx.user.id,
       decisionNote: review.note,
+      // A review closes the round: the next saver starts a new list of makers.
+      makerUserIds: sql`'{}'::uuid[]`,
       version: sql`${buyerKyc.version} + 1`,
     })
     .where(

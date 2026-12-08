@@ -17,7 +17,7 @@ import { flagKyc, saveKyc, verifyKyc } from '@/modules/sales/kyc.service'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { incomingKey, type Storage } from '@/storage'
 import type { DbOrTx } from './client'
-import { samplePdf } from './sample-files'
+import { sampleJpeg, samplePdf } from './sample-files'
 import { contacts, files } from './schema'
 import { BUYER_SEEDS, type BuyerSeed } from './seed-buyers-data'
 
@@ -59,21 +59,29 @@ async function contextOf(
 }
 
 /** A specimen scan as Grace's finished upload, exactly as `files.completeUpload` leaves one. */
-async function specimenScan(tx: DbOrTx, input: BuyersSeedInput, title: string): Promise<string> {
-  const bytes = samplePdf(`SPECIMEN · ${title}`)
+async function specimenScan(
+  tx: DbOrTx,
+  input: BuyersSeedInput,
+  title: string,
+  kind: 'photo' | 'pdf',
+): Promise<string> {
+  // ID scans are phone photos (JPEG, no metadata); the CAC certificate is a PDF.
+  const photo = kind === 'photo'
+  const bytes = photo ? sampleJpeg([214, 206, 190]) : samplePdf(`SPECIMEN · ${title}`)
+  const contentType = photo ? 'image/jpeg' : 'application/pdf'
   const [idRow] = (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
   if (!idRow) throw new Error('uuidv7() returned nothing')
   const key = incomingKey(input.organizationId, idRow.id)
-  await input.storage.putObject(key, bytes, 'application/pdf')
+  await input.storage.putObject(key, bytes, contentType)
   await tx.insert(files).values({
     id: idRow.id,
     organizationId: input.organizationId,
     purpose: 'kyc_document',
     status: 'ready',
     objectKey: key,
-    originalName: `${title}.pdf`,
-    declaredType: 'application/pdf',
-    contentType: 'application/pdf',
+    originalName: `${title}.${photo ? 'jpg' : 'pdf'}`,
+    declaredType: contentType,
+    contentType,
     sizeBytes: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     uploadedByUserId: input.grace.id,
@@ -119,10 +127,10 @@ async function seedBuyer(
   )
   const k = spec.kyc
   if (!k) return
-  const scan = await specimenScan(tx, input, `${spec.name} · ID`)
+  const scan = await specimenScan(tx, input, `${spec.name} · ID`, 'photo')
   const cac =
     spec.kind === 'company'
-      ? await specimenScan(tx, input, `${spec.name} · CAC certificate`)
+      ? await specimenScan(tx, input, `${spec.name} · CAC certificate`, 'pdf')
       : undefined
   const saved = await saveKyc(
     ctx.grace,

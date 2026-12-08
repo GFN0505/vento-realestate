@@ -109,7 +109,7 @@ describe('adding a buyer', () => {
       await expect(
         addBuyer(await w.ctx(agent.user), newBuyer({ phone: '+2348030004101' })),
       ).rejects.toMatchObject({
-        data: { matches: [{ name: 'BUA Distributors Ltd', roles: [], canOpen: false }] },
+        data: { matches: [{ id: null, name: null, roles: [], canOpen: false }] },
       })
     }))
 

@@ -109,6 +109,11 @@ export const buyerKyc = pgTable(
     pepNote: text(),
     savedAt: timestamptz(),
     savedByUserId: user(),
+    /**
+     * Everyone who saved details since the last verify or flag (maker-checker, security M1): none
+     * of them verifies unless nobody else could. Emptied by each review.
+     */
+    makerUserIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     /** The latest review; buyer_kyc_reviews keeps every one. */
     decidedAt: timestamptz(),
     decidedByUserId: user(),

@@ -18,7 +18,17 @@ export type MatchKeys = {
   excludeId?: string
 }
 
-export type ContactMatchList = ContactMatch[]
+/** A match as the server knows it: always with its id and name, for the checks below. */
+export type FoundMatch = Omit<ContactMatch, 'id' | 'name'> & { id: string; name: string }
+export type ContactMatchList = FoundMatch[]
+
+/**
+ * A match as the viewer may see it (security M2): a contact they can't open is only "someone",
+ * with no id or name, so the check can't be used to learn who holds a phone number.
+ */
+export function publicMatch(m: FoundMatch): ContactMatch {
+  return m.canOpen ? m : { ...m, id: null, name: null }
+}
 
 /** Queues every write that sets a contact's phone or email in this organization. */
 export async function lockContactKeys(tx: DbOrTx, organizationId: string): Promise<void> {
@@ -32,7 +42,7 @@ export async function findMatches(
   db: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId' | 'member' | 'features'>,
   keys: MatchKeys,
-): Promise<ContactMatch[]> {
+): Promise<FoundMatch[]> {
   const phone = phoneKey(keys.phone)
   const email = keys.email?.trim().toLowerCase() || null
   const rc = keys.rcNumber?.trim().toUpperCase() || null
@@ -93,37 +103,47 @@ export async function findMatches(
 }
 
 /** The words of the first match: "This phone number belongs to Chidi Eze." */
-function duplicateMessage(m: ContactMatch): string {
+function duplicateMessage(m: FoundMatch): string {
   const key =
     m.matchedOn[0] === 'email'
       ? 'email'
       : m.matchedOn[0] === 'rc_number'
         ? 'RC number'
         : 'phone number'
-  return `This ${key} belongs to ${m.name}. Use ${m.name}, or create a new buyer anyway.`
+  return m.canOpen
+    ? `This ${key} belongs to ${m.name}. Use ${m.name}, or create a new buyer anyway.`
+    : `This ${key} belongs to another contact. Check it, or create a new buyer anyway.`
 }
 
 /**
- * CONFLICT `possible_duplicate` with the matches, unless an override names every one of them
- * (a new match since the sheet checked asks again). An RC number match can't be overridden:
- * CONFLICT `rc_number_taken`.
+ * CONFLICT `possible_duplicate` with the matches (as the viewer may see them), unless an override
+ * names every match it could see (a new match since the sheet checked asks again; one it can't
+ * open has no id to name). An RC number match can't be overridden: CONFLICT `rc_number_taken`.
  */
 export function assertNoDuplicate(
-  matches: readonly ContactMatch[],
+  matches: readonly FoundMatch[],
   override: { contactIds: readonly string[] } | undefined,
 ): void {
   if (matches.length === 0) return
   const rcHolder = matches.find((m) => m.matchedOn.includes('rc_number'))
   if (override && rcHolder) {
-    throw conflict(
-      'rc_number_taken',
-      `${rcHolder.name} already uses this RC number. Use ${rcHolder.name} instead.`,
-      { contact: { id: rcHolder.id, name: rcHolder.name } },
-    )
+    throw rcHolder.canOpen
+      ? conflict(
+          'rc_number_taken',
+          `${rcHolder.name} already uses this RC number. Use ${rcHolder.name} instead.`,
+          { contact: { id: rcHolder.id, name: rcHolder.name } },
+        )
+      : conflict(
+          'rc_number_taken',
+          'Another contact already uses this RC number. Check the number.',
+        )
   }
   const allowed = new Set(override?.contactIds ?? [])
   const first = matches[0]
-  if (first && !matches.every((m) => allowed.has(m.id))) {
-    throw conflict('possible_duplicate', duplicateMessage(first), { matches: [...matches] })
+  const named = (m: FoundMatch) => (m.canOpen ? allowed.has(m.id) : override !== undefined)
+  if (first && !matches.every(named)) {
+    throw conflict('possible_duplicate', duplicateMessage(first), {
+      matches: matches.map(publicMatch),
+    })
   }
 }

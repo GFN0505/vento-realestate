@@ -82,7 +82,7 @@ describe('saving KYC', () => {
         idType: 'passport',
         idIssuingCountry: 'NG',
         idMasked: '•••••4921',
-        idScan: { name: 'Passport.pdf', contentType: 'application/pdf' },
+        idScan: { name: 'ID scan', contentType: 'image/jpeg' },
         savedBy: { name: 'Grace Umeh' },
         missing: [],
         sourceOfFundsRequired: true,

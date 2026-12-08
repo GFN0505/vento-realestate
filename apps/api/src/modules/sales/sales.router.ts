@@ -1,7 +1,7 @@
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
-import { findMatches } from '@/modules/contacts/contact-match'
+import { findMatches, publicMatch } from '@/modules/contacts/contact-match'
 import { member } from '@/orpc'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
@@ -44,6 +44,8 @@ const decideKyc = requirePermission('compliance', 'edit', 'verify KYC')
 const openKycFiles = requirePermission('compliance', 'edit', 'open KYC documents')
 // So phone numbers can't be enumerated through the duplicate check (plan §5).
 const matchLimit = userRateLimit('sales.contacts.match', 60)
+// Create and edit answer with matches too, so they share the cap's reasoning (security M2).
+const buyerWriteLimit = userRateLimit('sales.buyers.write', 60)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -68,7 +70,7 @@ export const salesRouter = {
       .use(matchLimit)
       .handler(async ({ context, input }) => {
         const ctx = serviceContext(context)
-        return { matches: await findMatches(ctx.db, ctx, input) }
+        return { matches: (await findMatches(ctx.db, ctx, input)).map(publicMatch) }
       }),
   },
   buyers: {
@@ -77,9 +79,11 @@ export const salesRouter = {
       .handler(({ context, input }) => listBuyers(serviceContext(context), input)),
     create: member.sales.buyers.create
       .use(addBuyers)
+      .use(buyerWriteLimit)
       .handler(({ context, input }) => createBuyer(serviceContext(context), input)),
     update: member.sales.buyers.update
       .use(editBuyers)
+      .use(buyerWriteLimit)
       .handler(({ context, input }) => updateBuyer(serviceContext(context), input)),
     archive: member.sales.buyers.archive
       .use(archiveBuyers)

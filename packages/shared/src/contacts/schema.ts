@@ -125,8 +125,9 @@ export type MatchKey = (typeof MATCH_KEYS)[number]
 export const MAX_MATCHES = 5
 
 export const contactMatch = z.object({
-  id,
-  name: z.string(),
+  /** null when the viewer can't open the contact (security M2): only that someone matched. */
+  id: id.nullable(),
+  name: z.string().nullable(),
   kind: contactKind,
   matchedOn: z.array(z.enum(MATCH_KEYS)),
   /** Only the roles the viewer may see. */

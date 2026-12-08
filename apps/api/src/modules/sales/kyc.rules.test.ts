@@ -154,7 +154,7 @@ describe('flagged records', () => {
 })
 
 describe('maker-checker on Verify', () => {
-  it('makes the latest saver the maker: after Ngozi corrects a field, Grace may verify and Ngozi may not', () =>
+  it('makes every saver since the last decision a maker: after Ngozi corrects a field, neither may verify', () =>
     withRollback(async (tx) => {
       const w = await buyersWorld(tx)
       const { chidi, kyc } = await pending(tx, w)
@@ -167,10 +167,21 @@ describe('maker-checker on Verify', () => {
         code: 'FORBIDDEN',
         data: { reason: 'verifier_is_maker' },
       })
-      await expect(verify(w, w.grace.user, chidi.id, corrected.version)).resolves.toMatchObject({
+      await expect(verify(w, w.grace.user, chidi.id, corrected.version)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'verifier_is_maker' },
+      })
+      // Someone who saved nothing verifies.
+      await expect(verify(w, w.org.owner, chidi.id, corrected.version)).resolves.toMatchObject({
         status: 'verified',
         decision: { noOtherVerifier: false },
       })
+      // The review closes the round: the next saver alone is the maker.
+      const [k] = await tx
+        .select({ makers: buyerKyc.makerUserIds })
+        .from(buyerKyc)
+        .where(eq(buyerKyc.contactId, chidi.id))
+      expect(k?.makers).toEqual([])
     }))
 
   it('refuses the maker while another person could verify, and writes no review', () =>

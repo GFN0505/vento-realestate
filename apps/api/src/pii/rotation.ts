@@ -17,7 +17,12 @@ import { type DataKey, unwrapDataKey, wrapDataKey } from './keyring'
 const BATCH = 500
 
 /** Rewraps every data key not under the current KEK. Returns how many changed. */
-export async function rewrapDataKeys(db: DbOrTx, ring: Keyring): Promise<number> {
+export async function rewrapDataKeys(
+  db: DbOrTx,
+  ring: Keyring,
+  /** Runs in the same transaction (the platform audit row), so both commit or neither. */
+  onDone?: (tx: DbOrTx, rewrapped: number) => Promise<void>,
+): Promise<number> {
   return db.transaction(async (tx) => {
     const rows = await tx
       .select({
@@ -37,6 +42,7 @@ export async function rewrapDataKeys(db: DbOrTx, ring: Keyring): Promise<number>
         .set({ wrappedKey: wrapDataKey(ring, row.organizationId, dek), kekId: ring.current.id })
         .where(eq(organizationDataKeys.id, row.id))
     }
+    await onDone?.(tx, rows.length)
     return rows.length
   })
 }
@@ -56,6 +62,8 @@ export async function rotateDataKey(
   db: DbOrTx,
   organizationId: string,
   ring: Keyring,
+  /** Runs in the same transaction (the platform audit row), so both commit or neither. */
+  onDone?: (tx: DbOrTx, result: { reencrypted: number }) => Promise<void>,
 ): Promise<{ reencrypted: number } | null> {
   return db.transaction(async (tx) => {
     await lockKycIds(tx, organizationId)
@@ -131,6 +139,7 @@ export async function rotateDataKey(
       }
       reencrypted += rows.length
     }
+    await onDone?.(tx, { reencrypted })
     return { reencrypted }
   })
 }
