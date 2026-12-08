@@ -5,6 +5,7 @@ import {
   Building2,
   ChartColumn,
   ClipboardList,
+  Contact,
   FileText,
   House,
   LifeBuoy,
@@ -42,6 +43,7 @@ export type NavKey =
   | 'purchase-orders'
   | 'estates'
   | 'sales'
+  | 'contacts'
   | 'finance'
   | 'hr'
   | 'compliance'
@@ -206,6 +208,20 @@ export const NAV: readonly NavItem[] = [
     to: '/sales',
     summary: 'Leads, units and subscriptions',
     icon: Tag,
+    group: 'main',
+  },
+  {
+    // Sales slice 2 (owner answer 9): one list of every person and company the viewer's roles
+    // may see, and each contact's profile, which is also a buyer's page. Inside Sales: it shares
+    // Sales view and its flag, and isn't in the workspace grid (phones: in More).
+    key: 'contacts',
+    flag: 'sales',
+    built: true,
+    module: 'sales',
+    sub: true,
+    label: 'Contacts',
+    to: '/contacts',
+    icon: Contact,
     group: 'main',
   },
   {

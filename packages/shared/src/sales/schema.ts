@@ -517,6 +517,7 @@ export const salesTimelineEvent = z.object({
   what: z.string(),
   changes: z.array(auditFieldChange),
 })
+export type SalesTimelineEvent = z.infer<typeof salesTimelineEvent>
 
 export const priceCharge = z.object({
   position: z.number().int().min(1),

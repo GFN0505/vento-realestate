@@ -15,16 +15,20 @@ type Props = {
   /** After Check the latest: what it did, and the fields both people changed. */
   refreshed: string[] | null
   onCancel: () => void
+  /** The save button's words (the buyer and KYC sheets share this footer). */
+  label?: string
+  /** A line above the buttons about what saving does ("Changing verified details …"). */
+  note?: string | null
 }
 
-/** Why the vendor didn't save, Check the latest when someone saved first, and the buttons. */
+/** Why a save didn't go through, Check the latest when someone saved first, and the buttons. */
 export function VendorSheetFooter(p: Props) {
   return (
     <SheetFooter>
       <SaveErrorAlert error={p.stale ? null : p.error} />
       {p.stale && (
         <div role="alert" className="flex flex-col gap-2 text-sm">
-          <p>{p.error instanceof Error ? p.error.message : 'Someone changed this vendor.'}</p>
+          <p>{p.error instanceof Error ? p.error.message : 'Someone else saved a change first.'}</p>
           <Button
             type="button"
             variant="outline"
@@ -45,6 +49,7 @@ export function VendorSheetFooter(p: Props) {
             : `Showing the latest, with your changes. You both changed ${p.refreshed.join(', ')}: yours is shown, so check it before saving.`}
       </p>
       {!p.online && <p className="text-sm text-muted-foreground">{OFFLINE_SAVE_ERROR}</p>}
+      {p.note && <p className="text-[13px] text-status-amber-fg">{p.note}</p>}
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={p.onCancel} className="max-md:h-11">
           Cancel
@@ -56,7 +61,7 @@ export function VendorSheetFooter(p: Props) {
           className="max-md:h-11 max-md:flex-1"
         >
           {p.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-          Save vendor
+          {p.label ?? 'Save vendor'}
         </Button>
       </div>
     </SheetFooter>

@@ -104,6 +104,10 @@ const FORBIDDEN = [
   '@react-pdf',
   // Sales (slice 1 plan §7): the pages, sheets, Units tab, home parts and ⌘K group are all lazy.
   'features/sales/',
+  // Sales slice 2 plan §8: the Contacts pages and the countries table (only the buyer and KYC
+  // sheets load it).
+  'features/contacts/',
+  'packages/shared/src/geo/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -121,6 +125,8 @@ const ALLOWED = [
   'features/sales/units/units-search.ts',
   'features/sales/prices/price-lists-search.ts',
   'features/procurement/pos-list-search.ts',
+  'features/contacts/contacts-search.ts',
+  'features/sales/buyers/buyers-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -229,6 +235,27 @@ const CHUNK_BUDGETS = [
   { name: 'Price-list sheet', roots: ['src/features/sales/prices/price-list-sheet.tsx'], kb: 20 },
   { name: 'Edit unit', roots: ['src/features/sales/unit/edit-unit-sheet.tsx'], kb: 10 },
   { name: 'Sales home', roots: ['src/features/sales/home/sales-home.ts'], kb: 10 },
+  // Sales slice 2 plan §8: Contacts (directory and profile, one route; Verify and Flag ride in
+  // it) ≤ 30 KB, the Buyers list ≤ 25 KB, the buyer sheet ≤ 18 KB with the countries table, and
+  // the KYC sheet ≤ 20 KB with the upload and the photo re-encoder.
+  {
+    name: 'Contacts and contact profile',
+    roots: [
+      'src/routes/_app/_shell/contacts.{-$contactId}.tsx?tsr-split=component---loader',
+      'src/features/contacts/contacts-pages-impl.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Buyers list',
+    roots: [
+      'src/routes/_app/_shell/sales/buyers.tsx?tsr-split=component---loader',
+      'src/features/sales/buyers/buyers-page.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Buyer sheet', roots: ['src/features/sales/buyers/buyer-sheet.tsx'], kb: 18 },
+  { name: 'KYC sheet', roots: ['src/features/sales/kyc/kyc-sheet.tsx'], kb: 20 },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
