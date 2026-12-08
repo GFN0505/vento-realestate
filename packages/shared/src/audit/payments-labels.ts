@@ -16,4 +16,5 @@ export const paymentsWhat = {
   templateRestored: (e: Event) => on('Restored a payment plan', e),
   templateDeleted: (e: Event) => on('Deleted a payment plan', e),
   templateDefaultSet: (e: Event) => on('Made a payment plan the default', e),
+  templateDefaultCleared: (e: Event) => on('Another payment plan became the default', e),
 }

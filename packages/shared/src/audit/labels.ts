@@ -432,6 +432,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Made a payment plan the default',
     paymentsWhat.templateDefaultSet,
   ),
+  'sales.plan_template.default_cleared': s(
+    'sales',
+    'Another payment plan became the default',
+    paymentsWhat.templateDefaultCleared,
+  ),
 }
 
 export function isAuditAction(value: string): value is AuditAction {

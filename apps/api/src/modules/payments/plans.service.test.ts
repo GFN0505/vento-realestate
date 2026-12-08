@@ -484,3 +484,68 @@ describe('who may change plans', () => {
       })
     }))
 })
+
+describe('review fixes', () => {
+  it('records default_cleared on the old default, so a sheet open on it names who moved it', () =>
+    withRollback(async (tx) => {
+      const { org, client, byName } = await world(tx)
+      const aisha = await createMember(tx, org, { role: 'admin', name: 'Aisha Bello' })
+      const twelve = byName['12 months']
+      await clientAs(tx, aisha.user).client.sales.planTemplates.setDefault({
+        id: byName['24 months']?.id ?? '',
+      })
+      const [cleared] = await auditOf(tx, org, 'sales.plan_template.default_cleared')
+      expect(cleared).toMatchObject({
+        targetId: twelve?.id,
+        actorName: 'Aisha Bello',
+        metadata: { newDefaultId: byName['24 months']?.id, newDefaultName: '24 months' },
+      })
+      await expect(
+        client.sales.planTemplates.update({
+          id: twelve?.id ?? '',
+          expectedVersion: 1,
+          name: '12 months',
+          depositMinPercent: '35',
+          maxMonths: 12,
+        }),
+      ).rejects.toMatchObject({ data: { reason: 'stale', changedByName: 'Aisha Bello' } })
+    }))
+
+  it('gives an organization with no template the starter plans on its first list, once', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const { client } = clientAs(tx, org.owner)
+      const project = await createProject(tx, org)
+      expect(
+        (await client.sales.planTemplates.forProject({ projectId: project.id })).templates,
+      ).toHaveLength(4)
+      expect((await client.sales.planTemplates.list({})).total).toBe(4)
+      expect((await client.sales.planTemplates.list({})).total).toBe(4)
+    }))
+
+  it('names only the chosen projects a limited member may see, and counts the rest', () =>
+    withRollback(async (tx) => {
+      const { org } = await world(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const hers = await createProject(tx, org, {
+        entityId: victoria.id,
+        name: 'Victoria Gardens Phase 2',
+      })
+      const a = await createProject(tx, org, { entityId: victoria.id, name: 'Secret A' })
+      const b = await createProject(tx, org, { name: 'Secret B' })
+      await createPlanTemplate(tx, org, {
+        name: 'Three projects',
+        projectIds: [hers.id, a.id, b.id],
+      })
+      const halima = await createMember(tx, org, { role: 'project_manager', projectIds: [hers.id] })
+      const list = await clientAs(tx, halima.user).client.sales.planTemplates.list({})
+      const row = list.items.find((t) => t.name === 'Three projects')
+      expect(row).toMatchObject({
+        projects: [{ id: hers.id, name: 'Victoria Gardens Phase 2' }],
+        hiddenProjects: 2,
+      })
+      expect(JSON.stringify(list)).not.toContain('Secret')
+      const owner = await clientAs(tx, org.owner).client.sales.planTemplates.list({})
+      expect(owner.items.find((t) => t.name === 'Three projects')?.hiddenProjects).toBe(0)
+    }))
+})

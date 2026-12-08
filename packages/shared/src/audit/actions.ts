@@ -256,6 +256,8 @@ export const AUDIT_ACTIONS = [
   'sales.plan_template.deleted',
   /** `metadata.previousDefaultId`, `previousDefaultName` (null when there was none). */
   'sales.plan_template.default_set',
+  /** On the old default when another takes it: `metadata.newDefaultId`, `newDefaultName`. */
+  'sales.plan_template.default_cleared',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

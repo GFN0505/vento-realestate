@@ -3,7 +3,6 @@ import {
   MAX_LIVE_TEMPLATES,
   type PlanTemplateRow,
   planPercentText,
-  STARTER_TEMPLATES,
   type updatePlanTemplateInput,
 } from '@vento/shared'
 import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
@@ -20,6 +19,7 @@ import { conflict, isForeignKeyViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 import { inUseCounts, type TemplateRecord, templateRow } from './plans-read'
+import { lockTemplates } from './starters'
 
 // Payment plan templates (spec *Payment plan template*, plan §2 and §7). Organization-wide; the
 // router lets only Settings edit with every company in. Every write takes the organization's
@@ -32,11 +32,9 @@ type UpdateInput = z.output<typeof updatePlanTemplateInput>
 
 const TARGET = 'plan_template'
 
-async function lockTemplates(tx: DbOrTx, organizationId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`plan-templates:${organizationId}`}::text, 0))`,
-  )
-}
+/** One template of this organization: every write names both, never the id alone. */
+const ownTemplate = (organizationId: string, id: string) =>
+  and(eq(paymentPlanTemplates.organizationId, organizationId), eq(paymentPlanTemplates.id, id))
 
 async function loadTemplate(tx: DbOrTx, organizationId: string, id: string) {
   const [row] = await tx
@@ -150,11 +148,30 @@ async function replaceProjects(
 }
 
 /** Takes the default from whoever has it, so the new default can be set (one live default). */
-async function clearDefault(tx: DbOrTx, previous: TemplateRecord) {
+async function clearDefault(tx: DbOrTx, organizationId: string, previous: TemplateRecord) {
   await tx
     .update(paymentPlanTemplates)
     .set({ isDefault: false, version: sql`${paymentPlanTemplates.version} + 1` })
-    .where(eq(paymentPlanTemplates.id, previous.id))
+    .where(ownTemplate(organizationId, previous.id))
+}
+
+/**
+ * The old default's own event, so its trail (and the stale message on a sheet still open on it)
+ * says who moved the default away from it.
+ */
+async function auditDefaultCleared(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  previous: TemplateRecord,
+  next: Pick<TemplateRecord, 'id' | 'name'>,
+) {
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'sales.plan_template.default_cleared',
+    actor: actorOf(ctx),
+    target: target(previous),
+    metadata: { newDefaultId: next.id, newDefaultName: next.name },
+  })
 }
 
 /** Words for the audit trail: "30%", "24 months", "+12%", "All projects" or the names. */
@@ -213,7 +230,7 @@ export async function createPlanTemplate(
         : await checkProjects(tx, ctx.organizationId, input.projectIds)
     const previous = await liveDefault(tx, ctx.organizationId)
     const isDefault = input.isDefault || previous === null
-    if (isDefault && previous) await clearDefault(tx, previous)
+    if (isDefault && previous) await clearDefault(tx, ctx.organizationId, previous)
     const [row] = await tx
       .insert(paymentPlanTemplates)
       .values({
@@ -247,7 +264,8 @@ export async function createPlanTemplate(
           ? { previousDefaultId: previous.id, previousDefaultName: previous.name }
           : null,
     })
-    return templateRow(tx, ctx.organizationId, row)
+    if (isDefault && previous) await auditDefaultCleared(tx, ctx, previous, row)
+    return templateRow(tx, ctx, row)
   })
 }
 
@@ -284,10 +302,10 @@ export async function updatePlanTemplate(
     const changed = (Object.keys(after) as (keyof typeof after)[]).filter((k) =>
       k === 'projects' ? projectsChanged : before[k] !== after[k],
     )
-    if (changed.length === 0) return templateRow(tx, ctx.organizationId, row)
+    if (changed.length === 0) return templateRow(tx, ctx, row)
     const previous =
       input.isDefault && !row.isDefault ? await liveDefault(tx, ctx.organizationId) : null
-    if (previous) await clearDefault(tx, previous)
+    if (previous) await clearDefault(tx, ctx.organizationId, previous)
     const [updated] = await tx
       .update(paymentPlanTemplates)
       .set({
@@ -299,7 +317,7 @@ export async function updatePlanTemplate(
         isDefault: input.isDefault,
         version: sql`${paymentPlanTemplates.version} + 1`,
       })
-      .where(eq(paymentPlanTemplates.id, row.id))
+      .where(ownTemplate(ctx.organizationId, row.id))
       .returning()
     if (!updated) throw new Error('Template update returned nothing')
     if (projectsChanged) await replaceProjects(tx, ctx.organizationId, row.id, afterIds ?? [])
@@ -314,7 +332,8 @@ export async function updatePlanTemplate(
         ? { previousDefaultId: previous.id, previousDefaultName: previous.name }
         : null,
     })
-    return templateRow(tx, ctx.organizationId, updated)
+    if (previous) await auditDefaultCleared(tx, ctx, previous, updated)
+    return templateRow(tx, ctx, updated)
   })
 }
 
@@ -335,7 +354,7 @@ export async function retirePlanTemplate(
   return ctx.db.transaction(async (tx) => {
     await lockTemplates(tx, ctx.organizationId)
     const row = await loadTemplate(tx, ctx.organizationId, id)
-    if (row.retiredAt) return templateRow(tx, ctx.organizationId, row)
+    if (row.retiredAt) return templateRow(tx, ctx, row)
     if (row.isDefault) throw pickAnotherDefault(row.name)
     const [updated] = await tx
       .update(paymentPlanTemplates)
@@ -344,7 +363,7 @@ export async function retirePlanTemplate(
         retiredByUserId: ctx.user.id,
         version: sql`${paymentPlanTemplates.version} + 1`,
       })
-      .where(eq(paymentPlanTemplates.id, row.id))
+      .where(ownTemplate(ctx.organizationId, row.id))
       .returning()
     if (!updated) throw new Error('Template retire returned nothing')
     await recordAudit(tx, {
@@ -353,7 +372,7 @@ export async function retirePlanTemplate(
       actor: actorOf(ctx),
       target: target(updated),
     })
-    return templateRow(tx, ctx.organizationId, updated)
+    return templateRow(tx, ctx, updated)
   })
 }
 
@@ -365,7 +384,7 @@ export async function restorePlanTemplate(
   return ctx.db.transaction(async (tx) => {
     await lockTemplates(tx, ctx.organizationId)
     const row = await loadTemplate(tx, ctx.organizationId, id)
-    if (!row.retiredAt) return templateRow(tx, ctx.organizationId, row)
+    if (!row.retiredAt) return templateRow(tx, ctx, row)
     if ((await liveCount(tx, ctx.organizationId)) >= MAX_LIVE_TEMPLATES) throw tooMany()
     await assertNameFree(tx, ctx.organizationId, row.name, row.id)
     const [updated] = await tx
@@ -375,7 +394,7 @@ export async function restorePlanTemplate(
         retiredByUserId: null,
         version: sql`${paymentPlanTemplates.version} + 1`,
       })
-      .where(eq(paymentPlanTemplates.id, row.id))
+      .where(ownTemplate(ctx.organizationId, row.id))
       .returning()
     if (!updated) throw new Error('Template restore returned nothing')
     await recordAudit(tx, {
@@ -384,7 +403,7 @@ export async function restorePlanTemplate(
       actor: actorOf(ctx),
       target: target(updated),
     })
-    return templateRow(tx, ctx.organizationId, updated)
+    return templateRow(tx, ctx, updated)
   })
 }
 
@@ -406,7 +425,7 @@ export async function removePlanTemplate(ctx: ServiceContext, id: string): Promi
       : await chosenProjectIds(tx, ctx.organizationId, row.id)
     try {
       // Its project rows go with it (cascade); a subscription's restricting key refuses it.
-      await tx.delete(paymentPlanTemplates).where(eq(paymentPlanTemplates.id, row.id))
+      await tx.delete(paymentPlanTemplates).where(ownTemplate(ctx.organizationId, row.id))
     } catch (error) {
       if (isForeignKeyViolation(error)) throw inUse(row.name, 0)
       throw error
@@ -430,13 +449,13 @@ export async function setDefaultPlanTemplate(
     await lockTemplates(tx, ctx.organizationId)
     const row = await loadTemplate(tx, ctx.organizationId, id)
     if (row.retiredAt) throw conflict('template_retired', `Restore ${row.name} first.`)
-    if (row.isDefault) return templateRow(tx, ctx.organizationId, row)
+    if (row.isDefault) return templateRow(tx, ctx, row)
     const previous = await liveDefault(tx, ctx.organizationId)
-    if (previous) await clearDefault(tx, previous)
+    if (previous) await clearDefault(tx, ctx.organizationId, previous)
     const [updated] = await tx
       .update(paymentPlanTemplates)
       .set({ isDefault: true, version: sql`${paymentPlanTemplates.version} + 1` })
-      .where(eq(paymentPlanTemplates.id, row.id))
+      .where(ownTemplate(ctx.organizationId, row.id))
       .returning()
     if (!updated) throw new Error('Template default returned nothing')
     await recordAudit(tx, {
@@ -449,34 +468,9 @@ export async function setDefaultPlanTemplate(
         previousDefaultName: previous?.name ?? null,
       },
     })
-    return templateRow(tx, ctx.organizationId, updated)
+    if (previous) await auditDefaultCleared(tx, ctx, previous, updated)
+    return templateRow(tx, ctx, updated)
   })
 }
 
-/**
- * The four starter plans (spec, question 3), for an organization that has no template yet: at
- * sign-up (beside the default approval rules) and in the seed. Idempotent; made by System. The
- * same values as migration 0053's insert for organizations that existed before it.
- */
-export async function ensureStarterTemplates(tx: DbOrTx, organizationId: string): Promise<number> {
-  await lockTemplates(tx, organizationId)
-  const [any] = await tx
-    .select({ id: paymentPlanTemplates.id })
-    .from(paymentPlanTemplates)
-    .where(eq(paymentPlanTemplates.organizationId, organizationId))
-    .limit(1)
-  if (any) return 0
-  await tx.insert(paymentPlanTemplates).values(
-    STARTER_TEMPLATES.map((s) => ({
-      organizationId,
-      name: s.name,
-      depositMinPercent: s.depositMinPercent,
-      maxMonths: s.maxMonths,
-      priceChangePercent: '0.00',
-      allProjects: true,
-      isDefault: s.isDefault,
-      createdByUserId: null,
-    })),
-  )
-  return STARTER_TEMPLATES.length
-}
+export { ensureStarterTemplates } from './starters'
