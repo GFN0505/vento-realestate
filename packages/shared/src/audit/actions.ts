@@ -229,6 +229,23 @@ export const AUDIT_ACTIONS = [
   'sales.price_list.approved',
   /** Organization target: the discount limit before and after. */
   'sales.settings.updated',
+  // Sales & CRM (slice 2). Buyer events target `{ type: 'buyer', id: contactId, label: name }`.
+  // Phone, email, address and every KYC value are only ever markers (NDPA, decision 0041).
+  /** `metadata.existingContact`, `rolesBefore`, `rolesAfter`; `after` per field given. */
+  'sales.buyer.created',
+  /** Before and after per field; personal details as "Added", "Changed" or "Removed". */
+  'sales.buyer.updated',
+  /** `metadata.reason`, `matchedContactIds`, `matchedOn`: never the phone or email. */
+  'sales.buyer.duplicate_overridden',
+  'sales.buyer.archived',
+  'sales.buyer.restored',
+  /** `after`: field → marker; `metadata.statusBefore`, `statusAfter`. Never a value. */
+  'sales.kyc.saved',
+  /** `metadata.reviewId`, `noOtherVerifier`, `note` ("Added" when one was written). */
+  'sales.kyc.verified',
+  'sales.kyc.flagged',
+  /** A 5-minute link to a KYC document: `metadata.fileId`, `kind`. */
+  'sales.file.link_issued',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

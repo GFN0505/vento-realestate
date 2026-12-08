@@ -93,7 +93,7 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
  * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
- * rules, 0043 requests and purchase orders, 0045 goods received, 0047 sales), named in
+ * rules, 0043 requests and purchase orders, 0045 goods received, 0047 sales, 0050 buyers and KYC), named in
  * CONSTRAINT.
  */
 export type GuardName =
@@ -190,6 +190,14 @@ export type GuardName =
   | 'price_lists_approved_frozen'
   | 'price_lists_approved_by_engine'
   | 'sales_no_truncate'
+  | 'buyer_profiles_never_deleted'
+  | 'buyer_kyc_never_deleted'
+  | 'organization_data_keys_kept'
+  | 'contacts_buyer_identity'
+  | 'buyer_kyc_documents_append_only'
+  | 'buyer_kyc_documents_purpose'
+  | 'buyer_kyc_reviews_append_only'
+  | 'buyer_kyc_status_moves'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

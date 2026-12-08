@@ -1,4 +1,5 @@
 import {
+  AUDIT_ACTIONS,
   AUDIT_EXPORT_MAX_ROWS,
   AUDIT_MODULE_LABELS,
   type AuditDetail,
@@ -11,6 +12,7 @@ import {
   auditModuleOf,
   type auditPeopleInput,
   auditWhat,
+  hasPermission,
   type listAuditInput,
   OTHER_ORGANIZATION_ACTOR,
   tooManyRowsMessage,
@@ -23,13 +25,14 @@ import {
   ilike,
   inArray,
   lt,
+  notInArray,
   or,
   type SQL,
   type SQLWrapper,
   sql,
 } from 'drizzle-orm'
 import type { z } from 'zod'
-import { actorOf, type ServiceContext } from '@/access/context'
+import { actorOf, type MemberContext, type ServiceContext } from '@/access/context'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
@@ -97,6 +100,27 @@ export const ACTOR_STANDING = actorStandingOf(auditEvents.actorUserId, auditEven
 
 export type ActorStanding = 'member' | 'staff' | 'other'
 
+/**
+ * Buyer and KYC events a viewer may not read (Sales slice 2 review 2): buyer events need Sales
+ * view; KYC events and their document links need Sales view and Compliance view. From
+ * AUDIT_ACTIONS, so a new buyer or KYC action is hidden the same way.
+ */
+export function hiddenSalesActions(member: Pick<MemberContext, 'permissions'>): string[] {
+  const sales = hasPermission(member.permissions, 'sales', 'view')
+  const kyc = sales && hasPermission(member.permissions, 'compliance', 'view')
+  return AUDIT_ACTIONS.filter(
+    (a) =>
+      (!sales && a.startsWith('sales.buyer.')) ||
+      (!kyc && (a.startsWith('sales.kyc.') || a === 'sales.file.link_issued')),
+  )
+}
+
+/** hiddenSalesActions as a condition on audit_events. */
+export function hiddenSalesEvents(member: Pick<MemberContext, 'permissions'>): SQL | undefined {
+  const hidden = hiddenSalesActions(member)
+  return hidden.length ? notInArray(auditEvents.action, hidden) : undefined
+}
+
 function conditions(ctx: ServiceContext, f: Filters): SQL | undefined {
   const { start, end } = dateRange(f.from, f.to)
   const parts: (SQL | undefined)[] = [
@@ -104,6 +128,7 @@ function conditions(ctx: ServiceContext, f: Filters): SQL | undefined {
     gte(auditEvents.createdAt, start),
     lt(auditEvents.createdAt, end),
     hiddenOnlyEdits(ctx.member),
+    hiddenSalesEvents(ctx.member),
   ]
   if (f.module) {
     const actions = auditActionsInModule(f.module)
@@ -262,6 +287,11 @@ export async function listAuditPeople(
   const { start, end } = dateRange(input.from, input.to)
   const { limit, offset } = pageOffset(input)
   const named = input.q ? sql`and u.name ilike ${likePattern(input.q)}` : sql``
+  // Someone whose only actions here are events the viewer can't read isn't a Person choice.
+  const hidden = hiddenSalesActions(ctx.member)
+  const readable = hidden.length
+    ? sql`and a.action <> all(${sql.raw(`array[${hidden.map((h) => `'${h}'`).join(', ')}]::text[]`)})`
+    : sql``
   const result = await ctx.db.execute<{
     user_id: string
     name: string
@@ -276,7 +306,7 @@ export async function listAuditPeople(
       and exists (
         select 1 from audit_events a
         where a.organization_id = m.organization_id and a.actor_user_id = m.user_id
-          and a.created_at >= ${start} and a.created_at < ${end})
+          and a.created_at >= ${start} and a.created_at < ${end} ${readable})
     group by u.id, u.name
     order by lower(u.name), u.id
     limit ${limit} offset ${offset}
@@ -342,6 +372,7 @@ export async function getAudit(ctx: ServiceContext, id: string): Promise<AuditDe
         eq(auditEvents.organizationId, ctx.organizationId),
         eq(auditEvents.id, id),
         hiddenOnlyEdits(ctx.member),
+        hiddenSalesEvents(ctx.member),
       ),
     )
   if (!stored) throw notFound()

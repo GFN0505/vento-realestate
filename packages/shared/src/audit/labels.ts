@@ -404,6 +404,19 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'sales.price_list.sent': s('sales', 'Sent prices for approval', salesWhat.listSent),
   'sales.price_list.approved': s('sales', 'Approved prices', salesWhat.listApproved),
   'sales.settings.updated': s('sales', 'Changed the sales settings'),
+  'sales.buyer.created': s('sales', 'Added a buyer', salesWhat.buyerCreated),
+  'sales.buyer.updated': s('sales', 'Changed a buyer', salesWhat.buyerUpdated),
+  'sales.buyer.duplicate_overridden': s(
+    'sales',
+    'Added a buyer despite a possible duplicate',
+    salesWhat.duplicateOverridden,
+  ),
+  'sales.buyer.archived': s('sales', 'Archived a buyer', salesWhat.buyerArchived),
+  'sales.buyer.restored': s('sales', 'Restored a buyer', salesWhat.buyerRestored),
+  'sales.kyc.saved': s('compliance', 'Saved KYC details', salesWhat.kycSaved),
+  'sales.kyc.verified': s('compliance', 'Verified KYC', salesWhat.kycVerified),
+  'sales.kyc.flagged': s('compliance', 'Flagged KYC', salesWhat.kycFlagged),
+  'sales.file.link_issued': s('compliance', 'Opened a KYC document', salesWhat.kycFileOpened),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -538,7 +551,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   originalTotal: 'Original budget',
   // Vendors (slice 4 PR 2), stored as words: "Company" or "Person", role and trade labels.
   kind: 'Company or person',
-  roles: 'Vendor or contractor',
+  roles: 'Roles',
   trades: 'Trades',
   phone: 'Phone',
   address: 'Address',
@@ -565,6 +578,25 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   listNote: 'Note',
   discountLimitPercent: 'Discount limit (%)',
   listPrice: 'List price',
+  // Buyers (slice 2), stored as words: the country's code, the segment's label. Phone, email and
+  // address are only ever "Added", "Changed" or "Removed" (NDPA).
+  country: 'Country of residence',
+  city: 'City',
+  timeZone: 'Time zone',
+  segment: 'Segment',
+  // KYC (slice 2): every value is only a marker, never the detail itself (decision 0041).
+  directorName: "Director's name",
+  idType: 'ID type',
+  idIssuingCountry: 'Issuing country',
+  identityNumber: 'ID number',
+  idExpiresOn: 'ID expiry date',
+  idScan: 'ID scan',
+  cacCertificate: 'CAC certificate',
+  occupation: 'Occupation',
+  sourceOfFunds: 'Source of funds',
+  sourceOfFundsNote: 'Source of funds details',
+  pep: 'PEP answer',
+  pepNote: 'PEP note',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'

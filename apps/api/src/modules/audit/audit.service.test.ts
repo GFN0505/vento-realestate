@@ -28,6 +28,62 @@ describe('audit trail', () => {
       }
     }))
 
+  it('drops keys that could hold a personal ID number, as a backstop (decision 0041)', () => {
+    expect(
+      redact({
+        idNumber: '00012345678',
+        nin: '00012345678',
+        directorNin: 'x',
+        director_nin: 'x',
+        passportNumber: 'B04774921',
+        driversLicence: 'x',
+        license: 'x',
+        idNumberCiphertext: 'x',
+        nested: [{ ninLast4: '5678', remaining: 2, planning: 'ok' }],
+        identityNumber: 'Added',
+        idType: 'Added',
+        running: true,
+      }),
+    ).toEqual({
+      nested: [{ remaining: 2, planning: 'ok' }],
+      identityNumber: 'Added',
+      idType: 'Added',
+      running: true,
+    })
+  })
+
+  it('reads ID keys in any spelling, keeping only the markers (review 6)', () => {
+    const spellings = [
+      'idNumber',
+      'id_number',
+      'ID_NUMBER',
+      'id-number',
+      'identityNumber',
+      'nationalId',
+      'national_id',
+      'idNo',
+      'id_no',
+      'documentNumber',
+      'NIN',
+      'NINs',
+      'directorNin',
+      'passportNo',
+      'driversLicense',
+    ]
+    for (const key of spellings) {
+      expect(redact({ [key]: '00012345678' }), key).toEqual({})
+      expect(redact({ [key]: 'Changed' }), key).toEqual({ [key]: 'Changed' })
+      expect(redact({ [key]: { value: '00012345678' } }), key).toEqual({})
+    }
+    expect(redact({ idType: 'nin', video: 1, paidNow: true, remaining: 2, noted: 'x' })).toEqual({
+      idType: 'nin',
+      video: 1,
+      paidNow: true,
+      remaining: 2,
+      noted: 'x',
+    })
+  })
+
   it('strips passwords, codes, secrets and tokens at any depth', () => {
     expect(
       redact({

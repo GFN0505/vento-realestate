@@ -163,6 +163,11 @@ export function describePlatformEvent(e: DescribableEvent): EventWords {
         summary: `Reset ${field(e.before, 'name') ?? 'someone'}'s two-step`,
         change: null,
       }
+    // Key commands (decision 0041), never the console.
+    case 'pii.keys_rewrapped':
+      return { summary: 'Rewrapped the data keys for personal IDs', change: null }
+    case 'pii.data_key_rotated':
+      return { summary: `Rotated ${org}'s data key for personal IDs`, change: null }
     // Written by data migrations (0027 onwards), never by the console.
     case 'coordinate_systems.seeded':
       return { summary: 'Updated the coordinate systems for survey beacons', change: null }

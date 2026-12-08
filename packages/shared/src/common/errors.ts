@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
 import { PASSWORD_ERROR_CODES } from '../auth/error-codes'
+import { contactMatch } from '../contacts/schema'
 import { type FeatureKey, LIMIT_KEYS } from '../features/catalog'
 import { id } from './schemas'
 
@@ -137,6 +138,19 @@ export const badRequestReason = z.enum([
   'no_prices',
   /** Release or hold back units of more than one project at once. */
   'mixed_projects',
+  // Sales & CRM (slice 2): buyers and KYC.
+  /** A phone a buyer can't be reached on, or an existing contact with no phone to use. */
+  'phone_invalid',
+  /** A country with several time zones and none chosen ("Choose the time zone …"). */
+  'time_zone_needed',
+  /** A buyer without a country of residence (Use existing on a contact that has none). */
+  'country_needed',
+  /** An ID number that doesn't fit its type; the message describes it, never echoes it. */
+  'id_number_invalid',
+  /** The ID type or passport country changed without the number being typed again. */
+  'id_number_needed',
+  /** The Buyers list's KYC filter without Compliance view. */
+  'kyc_not_visible',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -179,6 +193,11 @@ export const forbiddenReason = z.enum([
   'not_eligible',
   /** Editing, archiving or hiding photos on someone else's diary entry, or after 24 hours. */
   'not_author',
+  // Sales & CRM (slice 2): KYC maker-checker (owner answer 3).
+  /** The sale's agent verifying their own buyer while someone else could. */
+  'verifier_is_agent',
+  /** Whoever last saved the KYC details verifying them while someone else could. */
+  'verifier_is_maker',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -432,6 +451,31 @@ export const conflictReason = z.enum([
   'parcel_blocks_units',
   /** Removing a project area that live units use ("Block A has 20 units …"). */
   'area_has_units',
+  // Sales & CRM (slice 2): buyers and KYC.
+  /** The phone, email or RC number matches other contacts; `matches` lists them (Create anyway). */
+  'possible_duplicate',
+  /** **Use {name}** on a contact that is already a buyer; `contact` opens it. */
+  'already_buyer',
+  /** Changing a contact's shared details that the editor couldn't change from its other roles. */
+  'shared_fields_locked',
+  /** The buyer is archived: restore it before changing it or its KYC. */
+  'buyer_archived',
+  /** The ID number is already on another buyer's own KYC; `contact` opens it. */
+  'id_number_taken',
+  /** Verify with details missing; `missing` lists them in the form's words. */
+  'kyc_incomplete',
+  /** Verify with an ID that expired before today in Lagos. */
+  'id_expired',
+  /** Verify without source of funds while it's required. */
+  'source_of_funds_needed',
+  /** Verify on a record that's verified already. */
+  'already_verified',
+  /** Flag before any KYC details were saved. */
+  'kyc_not_collected',
+  /** Flag on a record that is flagged already (its note stands until it is verified). */
+  'already_flagged',
+  /** No `aml.source_of_funds_threshold` rule covers the day (platform configuration missing). */
+  'aml_rule_missing',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -527,6 +571,12 @@ export const errorMap = {
       /** `over_receipt`: the PO line over, and what's left on it, so the form marks that line. */
       poLineId: id.optional(),
       left: z.string().optional(),
+      /** `possible_duplicate`: the contacts the phone, email or RC number matched. */
+      matches: z.array(contactMatch).optional(),
+      /** `already_buyer` / `id_number_taken`: the contact to open instead. */
+      contact: z.object({ id, name: z.string() }).optional(),
+      /** `kyc_incomplete`: what's left, in the form's words. */
+      missing: z.array(z.string()).optional(),
     }),
   },
   TOO_MANY_REQUESTS: {

@@ -12,7 +12,7 @@ export type StatutoryRule = {
   id: string
   code: string
   jurisdiction: string
-  /** numeric(9,4) as text, e.g. "7.5000". */
+  /** numeric(18,4) as text, e.g. "7.5000" or "5000000.0000" (widened in 0049 for naira). */
   value: string
   unit: StatutoryUnit
   effectiveFrom: string
@@ -26,12 +26,14 @@ export type StatutoryRule = {
 const MISSING: Record<StatutoryCode, (day: string) => string> = {
   'vat.standard_rate': (day) =>
     `Vento Real Estate has no VAT rate for ${auditDateText(day)} yet, so this can't be worked out. Contact Vento Real Estate support.`,
+  'aml.source_of_funds_threshold': (day) =>
+    `Vento Real Estate has no source-of-funds threshold for ${auditDateText(day)} yet, so source of funds is asked every time.`,
 }
 
-const MISSING_REASON = { 'vat.standard_rate': 'vat_rule_missing' } as const satisfies Record<
-  StatutoryCode,
-  string
->
+const MISSING_REASON = {
+  'vat.standard_rate': 'vat_rule_missing',
+  'aml.source_of_funds_threshold': 'aml_rule_missing',
+} as const satisfies Record<StatutoryCode, string>
 
 /**
  * The rule for `code` in force on `onDate` ("YYYY-MM-DD"): effective from on or before it, and

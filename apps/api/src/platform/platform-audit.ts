@@ -57,6 +57,8 @@ export type PlatformAuditAction =
   | 'superadmin.invitation_withdrawn'
   | 'superadmin.joined'
   | 'superadmin.two_step_reset'
+  | 'pii.keys_rewrapped'
+  | 'pii.data_key_rotated'
 
 /** Vento's own trail. Call inside the change's transaction. */
 export async function recordPlatformAudit(
@@ -64,7 +66,7 @@ export async function recordPlatformAudit(
   input: {
     actor: PlatformActor
     action: PlatformAuditAction
-    targetType: 'feature' | 'plan' | 'organization' | 'user' | 'staff_invitation'
+    targetType: 'feature' | 'plan' | 'organization' | 'user' | 'staff_invitation' | 'data_key'
     targetKey: string | null
     organizationId?: string | null
     before?: Record<string, unknown> | null

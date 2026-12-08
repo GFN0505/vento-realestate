@@ -1,7 +1,13 @@
-import { requireAllEntities, requirePermission } from '@/access/middleware'
+import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
+import { findMatches, publicMatch } from '@/modules/contacts/contact-match'
 import { member } from '@/orpc'
+import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
+import { listBuyers } from './buyers-read'
+import { contactActivity, contactDetail, listContacts } from './contacts-read'
+import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
+import { kycDetail } from './kyc-read'
 import {
   createPriceList,
   removePriceList,
@@ -26,6 +32,20 @@ const editUnits = requirePermission('sales', 'edit', 'edit units')
 const changePrices = requirePermission('sales', 'edit', 'change price lists')
 const archiveUnits = requirePermission('sales', 'delete', 'archive units')
 const changeSettings = requirePermission('settings', 'edit', 'change the sales settings')
+// Slice 2: buyers and KYC. KYC needs Sales view and Compliance (two checks, so a role with only
+// one of them reaches neither the buyer's KYC nor, through KYC, the buyer).
+const seeBuyers = requirePermission('sales', 'view', 'see buyers and contacts')
+const addBuyers = requirePermission('sales', 'create', 'add buyers')
+const editBuyers = requirePermission('sales', 'edit', 'edit buyers')
+const archiveBuyers = requirePermission('sales', 'delete', 'archive buyers')
+const seeKyc = requirePermission('compliance', 'view', 'see KYC')
+const recordKyc = requirePermission('compliance', 'edit', 'record KYC')
+const decideKyc = requirePermission('compliance', 'edit', 'verify KYC')
+const openKycFiles = requirePermission('compliance', 'edit', 'open KYC documents')
+// So phone numbers can't be enumerated through the duplicate check (plan §5).
+const matchLimit = userRateLimit('sales.contacts.match', 60)
+// Create and edit answer with matches too, so they share the cap's reasoning (security M2).
+const buyerWriteLimit = userRateLimit('sales.buyers.write', 60)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -34,6 +54,69 @@ const wholeOrganization = requireAllEntities(
 )
 
 export const salesRouter = {
+  contacts: {
+    list: member.sales.contacts.list
+      .use(seeBuyers)
+      .handler(({ context, input }) => listContacts(serviceContext(context), input)),
+    get: member.sales.contacts.get.use(seeBuyers).handler(({ context, input }) => {
+      const ctx = serviceContext(context)
+      return contactDetail(ctx.db, ctx, input.id)
+    }),
+    activity: member.sales.contacts.activity
+      .use(seeBuyers)
+      .handler(({ context, input }) => contactActivity(serviceContext(context), input)),
+    match: member.sales.contacts.match
+      .use(addBuyers)
+      .use(matchLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        return { matches: (await findMatches(ctx.db, ctx, input)).map(publicMatch) }
+      }),
+  },
+  buyers: {
+    list: member.sales.buyers.list
+      .use(seeBuyers)
+      .handler(({ context, input }) => listBuyers(serviceContext(context), input)),
+    create: member.sales.buyers.create
+      .use(addBuyers)
+      .use(buyerWriteLimit)
+      .handler(({ context, input }) => createBuyer(serviceContext(context), input)),
+    update: member.sales.buyers.update
+      .use(editBuyers)
+      .use(buyerWriteLimit)
+      .handler(({ context, input }) => updateBuyer(serviceContext(context), input)),
+    archive: member.sales.buyers.archive
+      .use(archiveBuyers)
+      .handler(({ context, input }) => archiveBuyer(serviceContext(context), input.id)),
+    restore: member.sales.buyers.restore
+      .use(archiveBuyers)
+      .handler(({ context, input }) => restoreBuyer(serviceContext(context), input.id)),
+  },
+  kyc: {
+    get: member.sales.kyc.get
+      .use(seeBuyers)
+      .use(seeKyc)
+      .handler(({ context, input }) => {
+        const ctx = serviceContext(context)
+        return kycDetail(ctx.db, ctx, input.contactId)
+      }),
+    save: member.sales.kyc.save
+      .use(seeBuyers)
+      .use(recordKyc)
+      .handler(({ context, input }) => saveKyc(serviceContext(context), input)),
+    verify: member.sales.kyc.verify
+      .use(seeBuyers)
+      .use(decideKyc)
+      .handler(({ context, input }) => verifyKyc(serviceContext(context), input)),
+    flag: member.sales.kyc.flag
+      .use(seeBuyers)
+      .use(decideKyc)
+      .handler(({ context, input }) => flagKyc(serviceContext(context), input)),
+    fileLink: member.sales.kyc.fileLink
+      .use(seeBuyers)
+      .use(openKycFiles)
+      .handler(({ context, input }) => kycFileLink(serviceContext(context), input)),
+  },
   unitTypes: {
     list: member.sales.unitTypes.list
       .use(view)

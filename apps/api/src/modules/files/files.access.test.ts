@@ -231,6 +231,22 @@ describe('files procedures: feature, then permission', () => {
       await expect(asOwner.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
+  it('answers KYC documents by Sales, for those who can edit Compliance (owner answer 2)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, name: 'passport.pdf', purpose: 'kyc_document' } as const
+      // Project managers see KYC (Compliance view) but don't capture it.
+      await expect(
+        clientAs(tx, pm.user, { storage: w.storage }).client.files.startUpload(start),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'sales', 'off')
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
   it('keeps the same order in the service for every purpose in the registry', () => {
     // A new purpose needs its own cases above; this fails to remind whoever adds one.
     expect(Object.keys(FILE_PURPOSES)).toEqual([
@@ -240,6 +256,7 @@ describe('files procedures: feature, then permission', () => {
       'vendor_certificate',
       'delivery_note',
       'purchase_order_pdf',
+      'kyc_document',
     ])
   })
 })

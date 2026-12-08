@@ -3,15 +3,15 @@ import {
   CONTACT_ROLE_LABELS,
   type ContactKind,
   type ContactRole,
+  isVendorRole,
   VENDOR_TRADE_LABELS,
   type VendorTrade,
 } from '@vento/shared'
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { auditEvents, contacts, vendorProfiles } from '@/db/schema'
+import { contacts, vendorProfiles } from '@/db/schema'
 import { conflict, isUniqueViolation, notFound } from '@/lib/errors'
-import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
 
 // Who may reach which vendor (plan §6). Vendors are organization-wide contacts with a vendor
 // profile (decision 0036): every member who can see Projects sees them, and one from another
@@ -174,43 +174,6 @@ export function rcRace(rcNumber: string | null) {
   }
 }
 
-/**
- * The actions that bump a vendor's version: only they can make an edit sheet stale, so a
- * certificate link or a registration change in between is never named as the editor.
- */
-const VERSION_EVENTS = [
-  'projects.vendor.created',
-  'projects.vendor.updated',
-  'projects.vendor.archived',
-  'projects.vendor.restored',
-] as const
-
-/** Who last changed the vendor, from its audit trail ("Someone" when it doesn't say). */
-export async function vendorChangedBy(
-  db: DbOrTx,
-  organizationId: string,
-  id: string,
-): Promise<string> {
-  const [row] = await db
-    .select({
-      actorUserId: auditEvents.actorUserId,
-      actorName: auditEvents.actorName,
-      actorStanding: ACTOR_STANDING,
-    })
-    .from(auditEvents)
-    .where(
-      and(
-        eq(auditEvents.organizationId, organizationId),
-        eq(auditEvents.targetType, 'vendor'),
-        eq(auditEvents.targetId, id),
-        inArray(auditEvents.action, [...VERSION_EVENTS]),
-      ),
-    )
-    .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
-    .limit(1)
-  return row ? actorFor(row).name : 'Someone'
-}
-
 export const vendorTarget = (v: Pick<VendorRecord, 'id' | 'name'>) => ({
   type: 'vendor',
   id: v.id,
@@ -238,7 +201,8 @@ export function vendorAuditFields(
   return {
     name: v.name,
     kind: CONTACT_KIND_LABELS[v.kind],
-    roles: v.roles.map((r) => CONTACT_ROLE_LABELS[r]),
+    // Only the vendor sheet's own roles: a buyer role isn't the vendor's audit to record.
+    roles: v.roles.filter(isVendorRole).map((r) => CONTACT_ROLE_LABELS[r]),
     trades: v.trades.map((t) => VENDOR_TRADE_LABELS[t]),
     phone: v.phone,
     email: v.email,
@@ -248,51 +212,4 @@ export function vendorAuditFields(
     vatRegistered: v.vatRegistered,
     paymentTerms: v.paymentTerms,
   }
-}
-
-/** Roles and trades are sets: the order they were picked in isn't a change. */
-const same = (a: unknown, b: unknown) =>
-  Array.isArray(a) && Array.isArray(b)
-    ? [...a].sort().join('\u0000') === [...b].sort().join('\u0000')
-    : a === b
-
-/**
- * Personal contact details (NDPA): the audit trail is kept for ever and read by everyone with
- * the audit log, so it records that these changed, never their values. Name, RC number, kind,
- * roles, trades, terms and VAT are business facts and kept as values.
- */
-const PERSONAL_KEYS = new Set<keyof AuditFields>(['phone', 'email', 'address', 'tin'])
-
-/** "Added", "Changed" or "Removed": what the audit log shows for a personal detail. */
-function personalMarker(was: unknown, now: unknown): string {
-  if (was === null || was === undefined) return 'Added'
-  return now === null || now === undefined ? 'Removed' : 'Changed'
-}
-
-/**
- * Only the fields that changed, before and after. Personal details (PERSONAL_KEYS) appear with
- * no before and a marker after, so their values never reach the audit trail.
- */
-export function changedFields(
-  before: AuditFields,
-  after: AuditFields,
-): { before: Record<string, unknown>; after: Record<string, unknown> } {
-  const keys = (Object.keys(after) as (keyof AuditFields)[]).filter(
-    (k) => !same(before[k], after[k]),
-  )
-  return {
-    before: Object.fromEntries(keys.map((k) => [k, PERSONAL_KEYS.has(k) ? null : before[k]])),
-    after: Object.fromEntries(
-      keys.map((k) => [k, PERSONAL_KEYS.has(k) ? personalMarker(before[k], after[k]) : after[k]]),
-    ),
-  }
-}
-
-/** A new vendor's audit `after`: every field it was given, personal details as "Added". */
-export function createdFields(fields: AuditFields): Record<string, unknown> {
-  return Object.fromEntries(
-    (Object.keys(fields) as (keyof AuditFields)[])
-      .filter((k) => fields[k] !== null)
-      .map((k) => [k, PERSONAL_KEYS.has(k) ? 'Added' : fields[k]]),
-  )
 }

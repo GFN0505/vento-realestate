@@ -2,6 +2,7 @@ import {
   type addRegistrationInput,
   type certificateLinkInput,
   type createVendorInput,
+  isVendorRole,
   registrationBodyName,
   type removeRegistrationInput,
   TIN_FOR_PERSON_MESSAGE,
@@ -14,8 +15,11 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { contacts, vendorProfiles, vendorRegistrations } from '@/db/schema'
-import { badRequest, conflict, notFound } from '@/lib/errors'
+import { badRequest, conflict, isGuardViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { changedFields, createdFields } from '@/modules/contacts/contact-audit'
+import { contactChangedBy } from '@/modules/contacts/contact-changed-by'
+import { assertNoDuplicate, findMatches, lockContactKeys } from '@/modules/contacts/contact-match'
 import {
   attachFile,
   type DownloadLink,
@@ -25,15 +29,12 @@ import {
 import {
   assertRcFree,
   assertVendorNameFree,
-  changedFields,
-  createdFields,
   loadVendor,
   lockVendorNames,
   rcRace,
   type VendorRecord,
   vendorArchivedConflict,
   vendorAuditFields,
-  vendorChangedBy,
   vendorTarget,
 } from './vendors-access'
 import { openPoCount, vendorDetail } from './vendors-read'
@@ -95,7 +96,11 @@ export async function createVendor(
 
 type Changes = Omit<z.output<typeof updateVendorInput>, 'id' | 'expectedVersion'>
 
-/** The vendor after an edit: a field left out stays, a blank (null) one clears. */
+/**
+ * The vendor after an edit: a field left out stays, a blank (null) one clears. The sheet sends
+ * only vendor and contractor; any other role the contact holds (a buyer) is kept (Sales slice 2
+ * plan, risk 2), so a vendor edit never drops it.
+ */
 function applyChanges(v: VendorRecord, input: Changes): VendorRecord {
   const pick = <K extends keyof Changes & keyof VendorRecord>(k: K): VendorRecord[K] =>
     input[k] === undefined ? v[k] : (input[k] as VendorRecord[K])
@@ -103,7 +108,10 @@ function applyChanges(v: VendorRecord, input: Changes): VendorRecord {
     ...v,
     kind: pick('kind'),
     name: pick('name'),
-    roles: pick('roles'),
+    roles:
+      input.roles === undefined
+        ? v.roles
+        : [...v.roles.filter((r) => !isVendorRole(r)), ...input.roles],
     trades: pick('trades'),
     phone: pick('phone'),
     email: pick('email'),
@@ -127,6 +135,38 @@ const CONTACT_KEYS = [
   'vatRegistered',
 ] as const
 
+function buyerNeedsPhone(name: string) {
+  return badRequest('phone_invalid', `${name} is also a buyer, so it needs a phone number.`)
+}
+
+/**
+ * A vendor that is also a buyer (Sales slice 2 review 1): it keeps a phone and its kind, and a new
+ * phone or email goes through the buyers' duplicate check, as the buyer sheet's would.
+ */
+async function assertBuyerKept(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  v: VendorRecord,
+  next: VendorRecord,
+  changed: ReadonlySet<string>,
+): Promise<void> {
+  if (!next.phone) throw buyerNeedsPhone(v.name)
+  if (next.kind !== v.kind) {
+    throw conflict(
+      'shared_fields_locked',
+      `${v.name} is also a buyer, so it stays a ${v.kind === 'company' ? 'company' : 'person'}.`,
+    )
+  }
+  if (changed.has('phone') || changed.has('email')) {
+    const matches = await findMatches(tx, ctx, {
+      phone: changed.has('phone') ? next.phone : null,
+      email: changed.has('email') ? next.email : null,
+      excludeId: v.id,
+    })
+    assertNoDuplicate(matches, undefined)
+  }
+}
+
 /**
  * Edit vendor (projects.edit, every company and project): only the fields sent. CONFLICT
  * `stale` (naming who), `vendor_archived`, `name_taken`, `rc_number_taken`.
@@ -136,10 +176,12 @@ export async function updateVendor(
   input: z.output<typeof updateVendorInput>,
 ): Promise<VendorDetail> {
   return ctx.db.transaction(async (tx) => {
+    // Lock order as the buyer sheet's: contact keys, vendor names, then the row.
+    await lockContactKeys(tx, ctx.organizationId)
     await lockVendorNames(tx, ctx.organizationId)
     const v = await loadVendor(tx, ctx, input.id, { lock: 'update' })
     if (v.version !== input.expectedVersion) {
-      const name = await vendorChangedBy(tx, ctx.organizationId, v.id)
+      const name = await contactChangedBy(tx, ctx.organizationId, v.id)
       throw conflict(
         'stale',
         `${name} changed this vendor a moment ago. Check the latest, then save again.`,
@@ -159,6 +201,7 @@ export async function updateVendor(
       await assertRcFree(tx, ctx, next.rcNumber, v.id)
     }
     const changed = new Set(Object.keys(diff.after))
+    if (v.roles.includes('buyer')) await assertBuyerKept(tx, ctx, v, next, changed)
     if (CONTACT_KEYS.some((k) => changed.has(k))) {
       await tx
         .update(contacts)
@@ -176,6 +219,10 @@ export async function updateVendor(
         })
         .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, v.id)))
         .catch(rcRace(next.rcNumber))
+        .catch((error: unknown) => {
+          // The guard backs up assertBuyerKept: the same answer for a race.
+          throw isGuardViolation(error, 'contacts_buyer_identity') ? buyerNeedsPhone(v.name) : error
+        })
     }
     await tx
       .update(vendorProfiles)

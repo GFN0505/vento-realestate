@@ -48,6 +48,7 @@
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
+ *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1686,6 +1687,45 @@ async function createSalesFixture() {
   return { ...fixture, projects: { ...fixture.projects, 'E2E Gardens': gardens.id } }
 }
 
+/**
+ * Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers through
+ * the services as Grace and Ngozi (seed-buyers.ts), and a vendor, BUA Distributors Ltd, with a
+ * phone made fresh each run (`vendorPhone`, as its vendor sheet holds it) for the duplicate demo.
+ */
+async function createBuyersFixture() {
+  const fixture = await createSalesFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedBuyers } = await import('@/db/seed-buyers')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const f = await import('./factories')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`${email} is missing`)
+    return u
+  }
+  const grace = await person(people.sales?.email)
+  const ngozi = await person(people.landLegal?.email)
+  const owner = await person(people.owner?.email)
+  await seedBuyers(db, {
+    organizationId: fixture.organizationId,
+    grace: { id: grace.id, name: grace.name, email: grace.email },
+    ngozi: { id: ngozi.id, name: ngozi.name, email: ngozi.email },
+    storage: createStorage(env),
+  })
+  const digits = String(Math.floor(Math.random() * 1e7)).padStart(7, '0')
+  const vendorPhone = `0803 ${digits.slice(0, 3)} ${digits.slice(3)}`
+  const org = { id: fixture.organizationId, owner }
+  const bua = await f.createVendor(db, org, { phone: vendorPhone })
+  return { ...fixture, vendor: { id: bua.id, name: bua.name, phone: vendorPhone } }
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -2021,6 +2061,7 @@ async function main() {
     vendors: createVendorsFixture,
     procurement: createProcurementFixture,
     sales: createSalesFixture,
+    buyers: createBuyersFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

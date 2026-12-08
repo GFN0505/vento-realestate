@@ -2,6 +2,29 @@ import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
 import {
+  buyerList,
+  buyerRow,
+  contactActivityInput,
+  contactDetail,
+  contactRow,
+  createBuyerInput,
+  createBuyerOutput,
+  listBuyersInput,
+  listContactsInput,
+  matchContactsInput,
+  matchContactsOutput,
+  updateBuyerInput,
+} from './buyers-schema'
+import {
+  flagKycInput,
+  kycByContact,
+  kycDetail,
+  kycFileLinkInput,
+  kycFileLinkOutput,
+  saveKycInput,
+  verifyKycInput,
+} from './kyc-schema'
+import {
   createPriceListInput,
   createUnitTypeInput,
   listPriceListsInput,
@@ -124,7 +147,74 @@ export const salesSettingsContract = {
   update: sales.input(updateSalesSettingsInput).output(salesSettings),
 }
 
+// Slice 2 (plan §4–§5): contacts, buyers and KYC. Contacts and buyers are organization-wide
+// (decision 0036); company limits reach buyers through their sales from slice 3 (buyerScope).
+// KYC needs Compliance too: view for the masked details, edit to record, verify, flag and open
+// scans (owner answer 2).
+
+export const salesContactsContract = {
+  /** sales.view. Everyone whose roles the viewer may see; a hidden role gives an empty list. */
+  list: sales.input(listContactsInput).output(paginated(contactRow)),
+  /** sales.view. NOT_FOUND also for a contact with no role the viewer may see. */
+  get: sales.input(byId).output(contactDetail),
+  /** sales.view. Its buyer (and visible vendor) events; KYC ones need compliance.view. */
+  activity: sales.input(contactActivityInput).output(paginated(salesTimelineEvent)),
+  /**
+   * sales.create. The duplicate check across every contact, up to 5. TOO_MANY_REQUESTS past 60
+   * a minute per person.
+   */
+  match: sales.input(matchContactsInput).output(matchContactsOutput),
+}
+
+export const salesBuyersContract = {
+  /**
+   * sales.view. Live buyers (or archived); ⌘K uses it with pageSize 5. BAD_REQUEST
+   * `kyc_not_visible` for the KYC filter without compliance.view.
+   */
+  list: sales.input(listBuyersInput).output(buyerList),
+  /**
+   * sales.create. A new contact, or the buyer role on an existing one (blanks filled only).
+   * CONFLICT `possible_duplicate` (with `matches`), `already_buyer`, `rc_number_taken`,
+   * `name_taken`; BAD_REQUEST `time_zone_needed`, `phone_invalid`, `country_needed`.
+   */
+  create: sales.input(createBuyerInput).output(createBuyerOutput),
+  /**
+   * sales.edit. CONFLICT `stale` (changedByName), `shared_fields_locked`, `possible_duplicate`,
+   * `buyer_archived`, `rc_number_taken`, `name_taken`; BAD_REQUEST `time_zone_needed`.
+   */
+  update: sales.input(updateBuyerInput).output(contactDetail),
+  /** sales.delete. Idempotent (Undo). The KYC record stays. */
+  archive: sales.input(byId).output(buyerRow),
+  /** sales.delete. Idempotent. */
+  restore: sales.input(byId).output(buyerRow),
+}
+
+export const salesKycContract = {
+  /** sales.view + compliance.view. The masked details, documents and latest reviews. */
+  get: sales.input(kycByContact).output(kycDetail),
+  /**
+   * sales.view + compliance.edit. Partial saves allowed. CONFLICT `stale`, `id_number_taken`,
+   * `buyer_archived`, `shared_fields_locked`; BAD_REQUEST `id_number_invalid`,
+   * `file_unavailable`, `id_number_needed`.
+   */
+  save: sales.input(saveKycInput).output(kycDetail),
+  /**
+   * sales.view + compliance.edit, not the maker or the sale's agent unless nobody else can.
+   * CONFLICT `stale`, `kyc_incomplete`, `id_expired`, `source_of_funds_needed`,
+   * `already_verified`; BAD_REQUEST `note_required`; FORBIDDEN `verifier_is_agent`,
+   * `verifier_is_maker`.
+   */
+  verify: sales.input(verifyKycInput).output(kycDetail),
+  /** sales.view + compliance.edit. CONFLICT `stale`, `kyc_not_collected`. */
+  flag: sales.input(flagKycInput).output(kycDetail),
+  /** sales.view + compliance.edit (owner answer 2). A 5-minute link, audited. NOT_FOUND. */
+  fileLink: sales.input(kycFileLinkInput).output(kycFileLinkOutput),
+}
+
 export const salesContract = {
+  contacts: salesContactsContract,
+  buyers: salesBuyersContract,
+  kyc: salesKycContract,
   unitTypes: salesUnitTypesContract,
   units: salesUnitsContract,
   priceLists: salesPriceListsContract,

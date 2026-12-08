@@ -3,7 +3,7 @@
 // the code asks for and the units a value is in.
 
 /** Append only: a rule's code. */
-export const STATUTORY_CODES = ['vat.standard_rate'] as const
+export const STATUTORY_CODES = ['vat.standard_rate', 'aml.source_of_funds_threshold'] as const
 export type StatutoryCode = (typeof STATUTORY_CODES)[number]
 
 /** Each is a value of the `statutory_unit` enum. */

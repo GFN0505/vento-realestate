@@ -24,13 +24,59 @@ export type AuditInput = {
 
 const SECRET_KEY = /password|secret|token|code|backup/i
 
-/** Drops any key that could hold a secret, at any depth, so it can never reach the audit trail. */
+/**
+ * Personal ID numbers (decision 0041): KYC services write only markers, and this is the
+ * backstop. A key is read without case or separators ("ID_NUMBER", "id-number", "idNumber" are one
+ * key), and short words like `nin` or `id no` are matched as words, so "planning" or "remaining"
+ * stay. An ID-like key keeps only the markers "Added", "Changed" or "Removed"; any other value is
+ * dropped with the key.
+ */
+const ID_FRAGMENTS = [
+  'idnumber',
+  'identitynumber',
+  'nationalid',
+  'documentnumber',
+  'passport',
+  'licence',
+  'license',
+  'ciphertext',
+]
+const ID_WORDS = new Set(['nin', 'nins', 'bvn'])
+const MARKERS = new Set(['Added', 'Changed', 'Removed'])
+
+/** "directorNIN" → ["director", "nin"]; "ID_NUMBER" → ["id", "number"]. */
+const wordsOf = (key: string) =>
+  key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+
+export function isIdKey(key: string): boolean {
+  const flat = key.replace(/[^a-z]/gi, '').toLowerCase()
+  if (ID_FRAGMENTS.some((f) => flat.includes(f))) return true
+  const words = wordsOf(key)
+  return words.some(
+    (w, i) => ID_WORDS.has(w) || (w === 'id' && ['no', 'num', 'nr'].includes(words[i + 1] ?? '')),
+  )
+}
+
+/** Whether `redact` drops this key and its value. */
+export function isRedactedKey(key: string, value?: unknown): boolean {
+  if (SECRET_KEY.test(key)) return true
+  return isIdKey(key) && !(typeof value === 'string' && MARKERS.has(value))
+}
+
+/**
+ * Drops any key that could hold a secret or a personal ID number, at any depth, so it can never
+ * reach the audit trail.
+ */
 export function redact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redact)
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !SECRET_KEY.test(key))
+        .filter(([key, v]) => !isRedactedKey(key, v))
         .map(([key, v]) => [key, redact(v)]),
     )
   }

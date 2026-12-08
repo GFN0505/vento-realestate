@@ -91,6 +91,14 @@ describe('discarding unfinished staff accounts', () => {
           'boq_items.created_by_user_id',
           'boq_items.updated_by_user_id',
           'budget_baselines.kept_by_user_id',
+          // Buyers and KYC (Sales slice 2), like the rest of Sales, only through `member` procedures.
+          'buyer_kyc.decided_by_user_id',
+          'buyer_kyc.saved_by_user_id',
+          'buyer_kyc_documents.added_by_user_id',
+          'buyer_kyc_documents.replaced_by_user_id',
+          'buyer_kyc_reviews.decided_by_user_id',
+          'buyer_profiles.archived_by_user_id',
+          'buyer_profiles.created_by_user_id',
           // Vendors (slice 4), like the rest of Projects, are written only through `member`
           // procedures.
           'contacts.archived_by_user_id',
