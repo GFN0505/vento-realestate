@@ -6,7 +6,7 @@ import {
   type PlanTemplateRow,
   type PlanTemplatesForProject,
 } from '@vento/shared'
-import { and, asc, eq, exists, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -155,12 +155,10 @@ function offeredOn(organizationId: string, projectId: string): SQL {
     isNull(paymentPlanTemplates.retiredAt),
     or(
       eq(paymentPlanTemplates.allProjects, true),
-      exists(
-        sql`select 1 from ${paymentPlanTemplateProjects} p
-          where p.organization_id = ${qualified(paymentPlanTemplates.organizationId)}
-            and p.template_id = ${qualified(paymentPlanTemplates.id)}
-            and p.project_id = ${projectId}`,
-      ),
+      sql`exists (select 1 from ${paymentPlanTemplateProjects} p
+        where p.organization_id = ${qualified(paymentPlanTemplates.organizationId)}
+          and p.template_id = ${qualified(paymentPlanTemplates.id)}
+          and p.project_id = ${projectId})`,
     ),
   ) as SQL
 }
