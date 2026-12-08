@@ -43,7 +43,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices, and they're current from their date (or the day she approves, if that's later). → J-SAL-01
 8. Lekki Realty registers a lead from the partner portal. Adaeze Okonkwo arrives from an Instagram campaign; Chidi Eze from a UK webinar. → J-RLT-01, J-SAL-02
 9. Grace subscribes Adaeze to **Victoria Gardens A-14** for ₦85,000,000 on a 24-month plan: 30% deposit, then 24 monthly instalments. Chidi subscribes to **Parkview B-02** on a plan fixed in GBP (£42,000), with the ₦ equivalent shown. Letters of offer go out on WhatsApp. → J-SAL-03
-10. Chidi's KYC is verified with his passport; the large purchase asks for source of funds. → J-CMP-01
+10. Grace records Chidi's KYC with his passport, and Ngozi verifies it; source of funds is asked for every buyer until compliance confirms the threshold. → J-SAL-09, J-CMP-01
 11. Adaeze's contract of sale is generated, approved by Ngozi and e-signed. → J-DOC-01
 
 ### 4. Money (Tunde Ola, Aisha)

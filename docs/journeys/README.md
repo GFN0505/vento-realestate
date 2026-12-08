@@ -55,6 +55,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-06 | Default, cancel and refund | Sales manager + finance | [04-sales](04-sales.md) | draft |
 | J-SAL-07 | Allocate and hand over a unit | Sales, PM, facility | [04-sales](04-sales.md) | draft |
 | J-SAL-08 | Pay a realtor's commission | Sales manager + finance | [04-sales](04-sales.md) | draft |
+| J-SAL-09 | Add a buyer | Sales manager / agent | [04-sales](04-sales.md) | built (slice 2) |
 | J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | draft |
 | J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
@@ -68,7 +69,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-FAC-01 | Bill service charge for a quarter | Facility manager | [07-facility](07-facility.md) | draft |
 | J-FAC-02 | Resolve a resident's maintenance request | Facility manager | [07-facility](07-facility.md) | draft |
-| J-CMP-01 | Verify a buyer's KYC | Sales / compliance | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
+| J-CMP-01 | Verify a buyer's KYC | Sales / compliance | [08-compliance-and-documents](08-compliance-and-documents.md) | built (manual, slice 2) |
 | J-CMP-02 | Review an AML flag | Compliance officer | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-CMP-03 | Renew an expiring permit | Land & legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-DOC-01 | Generate, approve and e-sign a contract of sale | Sales + legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |

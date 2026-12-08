@@ -61,5 +61,7 @@ docs/help/
 | [Receive goods on site](projects/receive-goods.md) | J-PRJ-03 (goods received, offline) | written |
 | [Add units](sales/add-units.md) | J-SAL-01 (steps 1–3) | written |
 | [Set unit prices with a price list](sales/set-unit-prices.md) | J-SAL-01 (steps 4–5) | written |
+| [Add a buyer](sales/add-a-buyer.md) | J-SAL-09 | written |
+| [Record and verify a buyer's KYC](compliance/record-and-verify-kyc.md) | J-CMP-01 | written |
 
 Status: `todo` · `written` · `published`
