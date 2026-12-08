@@ -3,7 +3,6 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { type DbOrTx, db } from '@/db/client'
 import { auditEvents, reservations, subscriptions, units } from '@/db/schema'
-import { recordAudit } from '@/modules/audit/audit.service'
 import { contextFor, createBuyer, createKycFile } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { completeKyc } from './buyers.test-world'
@@ -195,11 +194,13 @@ describe('reserve and subscribe under concurrent requests', RACES, () => {
     const ctx = await w.ctxOf(w.grace.user)
     const receipt = () =>
       db.transaction(async (tx) => {
-        await recordAudit(tx, {
+        // A raw row: the marker isn't an audit action the app knows.
+        await tx.insert(auditEvents).values({
           organizationId: w.org.id,
           action: RECEIPT,
-          actor: { userId: null, name: 'System' },
-          target: { type: 'subscription', id: subId, label: 'deposit' },
+          actorName: 'System',
+          targetType: 'subscription',
+          targetId: subId,
         })
         return onMoneyChanged(tx, seamCtxOf(ctx), [subId], lagosTodayIso())
       })

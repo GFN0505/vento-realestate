@@ -16,6 +16,8 @@ function renderPage(canEdit: boolean) {
   renderWithMe(<SalesSettingsPage />, testMe('admin'), undefined, (qc) =>
     qc.setQueryData(salesSettingsQuery().queryKey, {
       discountLimitPercent: '5.00',
+      holdHours: 72,
+      offerDays: 7,
       version: 0,
       can: { edit: canEdit },
     }),

@@ -2,7 +2,6 @@ import { addDays, Decimal } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
-  approvalRequests,
   auditEvents,
   buyerKyc,
   reservations,
@@ -12,13 +11,7 @@ import {
   units,
 } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import {
-  createApprovalRule,
-  createBuyer,
-  createEncumbrance,
-  createKyc,
-  createPriceList,
-} from '@/test/factories'
+import { createBuyer, createKyc, createPriceList } from '@/test/factories'
 import { TODAY } from './sales.test-world'
 import { saleInput, subscribeWorld } from './subscriptions.test-world'
 
