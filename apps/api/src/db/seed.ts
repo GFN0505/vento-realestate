@@ -64,6 +64,7 @@ import { seedProjects } from './seed-projects'
 import { seedPurchasing } from './seed-purchasing'
 import { seedSales } from './seed-sales'
 import { seedSiteDiary } from './seed-site-diary'
+import { seedSubscriptions } from './seed-subscriptions'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
 // (`pnpm db:seed`), never on app start, never in production. Safe to run again: it upserts.
@@ -575,6 +576,7 @@ async function seed() {
     ).map((o) => o.id),
   )
   const branding = await seedVentoBranding()
+  const sold = await seedVentoSubscriptions()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -602,6 +604,9 @@ async function seed() {
     buyers: buyers.buyers,
     paymentPlans: plans.templates,
     brands: branding.brands,
+    offers: sold.offered,
+    discountsWaiting: sold.pending,
+    reservations: sold.reserved,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -988,6 +993,24 @@ async function seedVentoBuyers() {
     ngozi: await person('ngozi@ventohomes.ng'),
     storage: seedStorage,
   })
+}
+
+/**
+ * Offers, a discount waiting and a hold (seed-subscriptions.ts): Grace's sales on the golden
+ * thread. After the buyers, the starter plans and the branding (letters carry the brand).
+ */
+async function seedVentoSubscriptions() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedSubscriptions(db, { organizationId: org.id, grace, storage: seedStorage })
 }
 
 /**
