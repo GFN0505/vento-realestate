@@ -45,7 +45,7 @@ import {
   suggestPhaseDates,
 } from '@vento/shared'
 import { hashPassword } from 'better-auth/crypto'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import { loadMembership, type ServiceContext } from '@/access/context'
 import { syncSystemRoles } from '@/access/system-roles'
 import { RAN_AT_ONCE } from '@/approvals/plugin'
@@ -2313,4 +2313,18 @@ export async function createPlanTemplate(
     )
   }
   return row
+}
+
+/**
+ * Puts units straight into a status for a test's setup ("sold" without a sale), past the
+ * `units_status_moves` guard (0057), which only a real reserve, subscribe or activation passes.
+ */
+export async function forceUnitStatus(
+  db: DbOrTx,
+  where: SQL | undefined,
+  status: (typeof units.$inferSelect)['status'],
+): Promise<void> {
+  await db.execute(sql`set local session_replication_role = replica`)
+  await db.update(units).set({ status }).where(where)
+  await db.execute(sql`set local session_replication_role = origin`)
 }

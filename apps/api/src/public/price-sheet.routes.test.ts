@@ -19,7 +19,7 @@ import { NEVER_PUBLIC, priceSheetWorld, VENTO_MARK } from '@/modules/sales/price
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
-import { createReadyFile, setOverride } from '@/test/factories'
+import { createReadyFile, forceUnitStatus, setOverride } from '@/test/factories'
 import { throwingDb } from '@/test/throwing-db'
 
 // The public price sheet over HTTP (decision 0044, plan §11 "Links"): the page and its PDF for a
@@ -139,7 +139,7 @@ describe('GET /p/:token', () => {
   it('no prices to show is a 200 with the message, and the PDF goes back to the page', () =>
     withRollback(async (tx) => {
       const { w, token, app } = await shared(tx)
-      await tx.update(units).set({ status: 'subscribed' }).where(eq(units.projectId, w.vg.id))
+      await forceUnitStatus(tx, eq(units.projectId, w.vg.id), 'subscribed')
       const res = await app.request(`/p/${token}`)
       expect(res.status).toBe(200)
       expect(await res.text()).not.toContain('Download PDF')

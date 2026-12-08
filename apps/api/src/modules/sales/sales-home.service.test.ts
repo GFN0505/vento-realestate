@@ -118,6 +118,8 @@ describe('sales.settings', () => {
       const owner = w.as(w.olumide.user)
       expect(await owner.sales.settings.get({})).toEqual({
         discountLimitPercent: '5.00',
+        holdHours: 72,
+        offerDays: 7,
         version: 0,
         can: { edit: true },
       })
@@ -125,9 +127,23 @@ describe('sales.settings', () => {
         expectedVersion: 0,
         discountLimitPercent: '7',
       })
-      expect(saved).toEqual({ discountLimitPercent: '7.00', version: 1, can: { edit: true } })
+      expect(saved).toEqual({
+        discountLimitPercent: '7.00',
+        holdHours: 72,
+        offerDays: 7,
+        version: 1,
+        can: { edit: true },
+      })
+      // Slice 3: the hold and offer lengths, left out = unchanged.
+      const longer = await owner.sales.settings.update({
+        expectedVersion: 1,
+        discountLimitPercent: '7',
+        holdHours: 48,
+        offerDays: 10,
+      })
+      expect(longer).toMatchObject({ holdHours: 48, offerDays: 10, version: 2 })
       await expect(
-        owner.sales.settings.update({ expectedVersion: 0, discountLimitPercent: '6' }),
+        owner.sales.settings.update({ expectedVersion: 1, discountLimitPercent: '6' }),
       ).rejects.toMatchObject({ data: { reason: 'stale', changedByName: 'Olumide Bankole' } })
       expect(await w.as(w.grace.user).sales.settings.get({})).toMatchObject({
         discountLimitPercent: '7.00',

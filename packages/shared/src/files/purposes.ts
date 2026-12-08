@@ -164,17 +164,6 @@ export const FILE_PURPOSES = {
     kindMessage: 'Add a photo (JPG).',
     rejectMetadata: true,
   },
-  /** A letter of offer (Sales slice 3), rendered and stored by the server per version (0037). */
-  letter_of_offer_pdf: {
-    feature: 'sales',
-    module: 'sales',
-    action: 'view',
-    doing: 'download letters of offer',
-    maxBytes: 25 * MIB,
-    kinds: ['pdf'],
-    kindMessage: 'Letters of offer are made by Vento Real Estate.',
-    uploadable: false,
-  },
   /** A purchase order's PDF, rendered and stored by the server (decision 0037), never uploaded. */
   purchase_order_pdf: {
     feature: 'projects.procurement',
@@ -216,6 +205,17 @@ export const FILE_PURPOSES = {
     kindMessage: 'Use a PNG or JPG logo, at least 400 px wide and up to 2 MB.',
     minWidth: 400,
     invalidReason: 'logo_invalid',
+  },
+  /** A letter of offer (Sales slice 3), rendered and stored by the server per version (0037). */
+  letter_of_offer_pdf: {
+    feature: 'sales',
+    module: 'sales',
+    action: 'view',
+    doing: 'download letters of offer',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Letters of offer are made by Vento Real Estate.',
+    uploadable: false,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

@@ -15,6 +15,7 @@ import {
   createReadyFile,
   createUnits,
   createUnitType,
+  forceUnitStatus,
 } from '@/test/factories'
 import { pdfText } from '@/test/pdf-text'
 import {
@@ -121,14 +122,14 @@ describe('price sheet model', () => {
   it('says "Sold out" for a type with nothing left, and none_available when every unit is gone', () =>
     withRollback(async (tx) => {
       const w = await priceSheetWorld(tx)
-      await tx.update(units).set({ status: 'subscribed' }).where(eq(units.unitTypeId, w.t4.id))
+      await forceUnitStatus(tx, eq(units.unitTypeId, w.t4.id), 'subscribed')
       const before = await outputs(tx, w)
       expect(before.facts.model.card.types[1]).toMatchObject({
         name: '4-bed terrace',
         available: 0,
       })
       expect(before.html).toContain('Sold out')
-      await tx.update(units).set({ status: 'subscribed' }).where(eq(units.projectId, w.vg.id))
+      await forceUnitStatus(tx, eq(units.projectId, w.vg.id), 'subscribed')
       const after = await loadPriceSheet(tx, w.org.id, w.vg.id, new Date(), LAND_ON)
       expect(after?.model.state).toBe('none_available')
     }))
@@ -173,8 +174,8 @@ describe('what the sheet leaves out (plan §11)', () => {
   it('leaves out reserved, not released and archived units', () =>
     withRollback(async (tx) => {
       const w = await priceSheetWorld(tx)
-      await tx.update(units).set({ status: 'reserved' }).where(unitNamed(w, 'A-02'))
-      await tx.update(units).set({ status: 'not_released' }).where(unitNamed(w, 'A-03'))
+      await forceUnitStatus(tx, unitNamed(w, 'A-02'), 'reserved')
+      await forceUnitStatus(tx, unitNamed(w, 'A-03'), 'not_released')
       await tx.update(units).set({ archivedAt: new Date() }).where(unitNamed(w, 'C-02'))
       const facts = await read(tx, w)
       expect(facts.model.card.available).toBe(2)
@@ -388,7 +389,7 @@ describe('combined sheet', () => {
       await expect(
         combinedSheetPdf(ctx, { entityId: w.parkview.id, projectIds: 'all' }),
       ).rejects.toMatchObject({ data: { reason: 'no_current_list' } })
-      await tx.update(units).set({ status: 'subscribed' }).where(eq(units.projectId, w.vg.id))
+      await forceUnitStatus(tx, eq(units.projectId, w.vg.id), 'subscribed')
       const vg = await getCombinedSheet(ctx, { entityId: w.victoria.id, projectIds: 'all' })
       expect(vg.leftOut).toEqual([
         { id: w.vg.id, name: 'Victoria Gardens Phase 2', reason: 'none_available' },
