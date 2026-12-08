@@ -476,6 +476,15 @@ export const conflictReason = z.enum([
   'already_flagged',
   /** No `aml.source_of_funds_threshold` rule covers the day (platform configuration missing). */
   'aml_rule_missing',
+  // Payments (slice 1): payment plan templates.
+  /** A 21st live template ("Keep up to 20 live plans. Retire one first."). */
+  'too_many_templates',
+  /** Deleting a template a subscription used ("… Retire it instead."). */
+  'template_in_use',
+  /** Retiring, deleting or unsetting the default ("Pick another default first."). */
+  'default_retire',
+  /** Changing or making default a retired template ("Restore 24 months first."). */
+  'template_retired',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

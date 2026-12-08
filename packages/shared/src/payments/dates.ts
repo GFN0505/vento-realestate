@@ -1,0 +1,40 @@
+// Due dates as ISO calendar days ("2027-01-31"), no time and no zone (CLAUDE.md non-negotiable
+// 9). Integer arithmetic on the parts, so a device's clock or zone can't move a date.
+
+function parts(isoDay: string): [number, number, number] {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDay)
+  if (!m) throw new RangeError(`Not a calendar day: ${isoDay}`)
+  return [Number(m[1]), Number(m[2]), Number(m[3])]
+}
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+    return leap ? 29 : 28
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+
+const pad = (n: number, width: number) => String(n).padStart(width, '0')
+
+/**
+ * `first` moved `months` months on, keeping its day; a day the month lacks becomes the month's
+ * last day. Always counted from the first date, so 31 Jan → 28 Feb → 31 Mar → 30 Apr never
+ * drifts to the 28th (spec, *The schedule*).
+ */
+export function addMonthsKeepDay(first: string, months: number): string {
+  if (!Number.isInteger(months)) throw new RangeError('Months must be whole')
+  const [year, month, day] = parts(first)
+  const index = year * 12 + (month - 1) + months
+  const y = Math.floor(index / 12)
+  const m = (index % 12) + 1
+  return `${pad(y, 4)}-${pad(m, 2)}-${pad(Math.min(day, daysInMonth(y, m)), 2)}`
+}
+
+/** A real calendar day ("2027-02-30" is not). */
+export function isCalendarDay(isoDay: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDay)
+  if (!m) return false
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= daysInMonth(y, mo)
+}
