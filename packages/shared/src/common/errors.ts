@@ -154,6 +154,11 @@ export const badRequestReason = z.enum([
   // Payments (slice 1).
   /** A sale's schedule choices the stored plan refuses (the message is the schedule's words). */
   'schedule_invalid',
+  // Sales slice 3: branding.
+  /** An SVG, a file over 2 MB or under 400 px wide ("Use a PNG or JPG logo, …"). */
+  'logo_invalid',
+  /** A brand colour that isn't #RRGGBB. */
+  'colour_invalid',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -488,6 +493,15 @@ export const conflictReason = z.enum([
   'default_retire',
   /** Changing or making default a retired template ("Restore 24 months first."). */
   'template_retired',
+  // Sales slice 3: the availability and price sheet and its share link.
+  /** The project has no current approved price list ("… Prices can be shared once one is approved."). */
+  'no_current_list',
+  /** No unit is sellable ("No units are available to share."). */
+  'none_available',
+  /** Create link while one is live: one live link per project. */
+  'link_exists',
+  /** Undo of a turned-off link after 15 minutes, or once a newer link exists. */
+  'undo_too_late',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

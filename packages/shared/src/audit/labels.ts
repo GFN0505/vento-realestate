@@ -437,6 +437,28 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Another payment plan became the default',
     paymentsWhat.templateDefaultCleared,
   ),
+  'sales.price_sheet.issued': s('sales', 'Made a price sheet', salesWhat.priceSheetIssued),
+  'sales.price_sheet_link.created': s('sales', 'Shared a price sheet link', salesWhat.linkCreated),
+  'sales.price_sheet_link.turned_off': s(
+    'sales',
+    'Turned off a price sheet link',
+    salesWhat.linkTurnedOff,
+  ),
+  'sales.price_sheet_link.restored': s(
+    'sales',
+    'Turned a price sheet link back on',
+    salesWhat.linkRestored,
+  ),
+  'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
+    e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
+  ),
+  'platform.branding.company_override_set': s('settings', 'Changed a company’s branding', (e) => {
+    const own = e.metadata?.mode === 'own'
+    const words = own
+      ? 'Gave a company its own branding'
+      : 'Set a company back to the organization’s branding'
+    return e.targetLabel ? `${words} · ${e.targetLabel}` : words
+  }),
 }
 
 export function isAuditAction(value: string): value is AuditAction {

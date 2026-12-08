@@ -7,6 +7,7 @@ import {
 import { accountContract } from './account/contract'
 import { approvalRulesContract, approvalsContract } from './approvals/contract'
 import { auditContract } from './audit/contract'
+import { brandingContract } from './brand/contract'
 import { filesContract } from './files/contract'
 import { healthContract } from './health/contract'
 import { landContract } from './land/contract'
@@ -31,6 +32,7 @@ export const contract = {
   approvals: approvalsContract,
   approvalRules: approvalRulesContract,
   audit: auditContract,
+  branding: brandingContract,
   files: filesContract,
   land: landContract,
   projects: projectsContract,

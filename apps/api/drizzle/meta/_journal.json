@@ -379,6 +379,20 @@
       "when": 1796756220814,
       "tag": "0053_payment_plans_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796762643836,
+      "tag": "0054_branding_price_sheet",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796762644558,
+      "tag": "0055_branding_guards",
+      "breakpoints": true
     }
   ]
 }

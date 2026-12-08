@@ -16,6 +16,7 @@ import {
   PART_URL_SECONDS,
   partBytes,
   partCount,
+  purposeProblem,
   type SignPartsOutput,
   type StartUploadOutput,
   type signPartsInput,
@@ -31,6 +32,7 @@ import { files } from '@/db/schema'
 import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type CompletedPart, incomingKey, type Storage, StorageError } from '@/storage'
+import { imageWidth } from '@/storage/image-size'
 import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
 import { jpegMetadataProblem } from './jpeg-segments'
 import { removeUnattached } from './remove'
@@ -61,7 +63,7 @@ async function requirePurposeAccess(ctx: FilesContext, purpose: FilePurpose): Pr
   const def = FILE_PURPOSES[purpose]
   // Generated documents (a PO's PDF, decision 0037) are only ever written by the server.
   if (!isUploadable(purpose)) throw notFound()
-  if (!ctx.features.has(def.feature)) throw notFound()
+  if (def.feature !== null && !ctx.features.has(def.feature)) throw notFound()
   if (hasPermission(ctx.member.permissions, def.module, def.action)) {
     await requireWholeOrganization(ctx, def)
     return
@@ -96,6 +98,12 @@ async function requireWholeOrganization(ctx: FilesContext, def: FilePurposeDef):
   )
 }
 
+/** BAD_REQUEST for a file this purpose can't take, in the purpose's own words when it has them. */
+function refusal(purpose: FilePurpose, reason: 'file_type' | 'file_too_large', message: string) {
+  const problem = purposeProblem(purpose, { reason, message })
+  return badRequest(problem.reason, problem.message)
+}
+
 export const inSeconds = (seconds: number): string =>
   new Date(Date.now() + seconds * 1000).toISOString()
 
@@ -128,7 +136,7 @@ export async function startUpload(
   if (problem) throw badRequest(problem.reason, problem.message)
   const kind = declaredKind(input.name, input.type)
   // fileProblem passed, so this can't happen; it narrows the type.
-  if (!kind) throw badRequest('file_type', FILE_PURPOSES[input.purpose].kindMessage)
+  if (!kind) throw refusal(input.purpose, 'file_type', FILE_PURPOSES[input.purpose].kindMessage)
 
   const row = await ctx.db.transaction(async (tx) => {
     // One person's starts queue behind each other, so the cap can't be passed by racing it.
@@ -360,23 +368,30 @@ async function checkStored(ctx: FilesContext, file: OwnFile): Promise<CompleteUp
   const head = await ctx.storage.head(file.objectKey)
   if (head && head.sizeBytes > def.maxBytes) {
     await reject(ctx, file)
-    throw badRequest('file_too_large', tooLargeMessage(head.sizeBytes, file.purpose))
+    throw refusal(file.purpose, 'file_too_large', tooLargeMessage(head.sizeBytes, file.purpose))
   }
   if (!head || head.sizeBytes !== file.sizeBytes) {
     await reject(ctx, file)
     throw badRequest('upload_incomplete', UPLOAD_INCOMPLETE)
   }
   // Site photos are read whole (at most 4 MiB): metadata can sit after a scan or after the
-  // image, not only in the header (decision 0032).
+  // image, not only in the header (decision 0032). So are logos (at most 2 MiB): a JPEG's frame
+  // size can sit after large header segments.
+  const whole = 'rejectMetadata' in def || 'minWidth' in def
   const headBytes = await ctx.storage.readRange(
     file.objectKey,
     0,
-    ('rejectMetadata' in def ? head.sizeBytes : SNIFF_BYTES) - 1,
+    (whole ? head.sizeBytes : SNIFF_BYTES) - 1,
   )
   const kind = sniffKind(headBytes)
   if (!kind || !(def.kinds as readonly FileKind[]).includes(kind)) {
     await reject(ctx, file)
-    throw badRequest('file_type', def.kindMessage)
+    throw refusal(file.purpose, 'file_type', def.kindMessage)
+  }
+  // Logos must print sharp: a width under the purpose's minimum, or one we can't read, is refused.
+  if ('minWidth' in def && (imageWidth(kind, headBytes) ?? 0) < def.minWidth) {
+    await reject(ctx, file)
+    throw refusal(file.purpose, 'file_type', def.kindMessage)
   }
   // Site photos (decision 0032): camera metadata, or a header we can't walk, is refused, so a
   // client that skipped the phone's re-encode can't store GPS or device details.
