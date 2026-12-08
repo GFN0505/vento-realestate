@@ -6,7 +6,13 @@ import { auditEvents, buyerKyc, contacts } from '@/db/schema'
 import { isGuardViolation } from '@/lib/errors'
 import { updateVendor } from '@/modules/projects/vendors.service'
 import { withRollback } from '@/test/db'
-import { createBuyer, createCustomRole, createMember, createVendor } from '@/test/factories'
+import {
+  createBuyer,
+  createCustomRole,
+  createMember,
+  createVendor,
+  setStage,
+} from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { createBuyer as addBuyer, archiveBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { type BuyersWorld, buyersWorld, newBuyer } from './buyers.test-world'
@@ -347,6 +353,37 @@ describe('the vendor sheet beside a buyer (plan risk 2)', () => {
 })
 
 describe('through the router', () => {
+  it('answers not found from every buyer and KYC procedure while Sales is off', () =>
+    withRollback(async (tx) => {
+      const w = await buyersWorld(tx)
+      const chidi = await createBuyer(tx, w.org)
+      await setStage(tx, 'sales', 'off')
+      const { client } = clientAs(tx, w.org.owner)
+      const at = { contactId: chidi.id, expectedVersion: 1 }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['contacts.list', () => client.sales.contacts.list({})],
+        ['contacts.get', () => client.sales.contacts.get({ id: chidi.id })],
+        ['contacts.activity', () => client.sales.contacts.activity({ id: chidi.id })],
+        ['contacts.match', () => client.sales.contacts.match({ phone: '+447911123456' })],
+        ['buyers.list', () => client.sales.buyers.list({})],
+        ['buyers.create', () => client.sales.buyers.create(newBuyer())],
+        ['buyers.update', () => client.sales.buyers.update({ id: chidi.id, expectedVersion: 1 })],
+        ['buyers.archive', () => client.sales.buyers.archive({ id: chidi.id })],
+        ['buyers.restore', () => client.sales.buyers.restore({ id: chidi.id })],
+        ['kyc.get', () => client.sales.kyc.get({ contactId: chidi.id })],
+        ['kyc.save', () => client.sales.kyc.save({ ...at, occupation: 'Banker' })],
+        ['kyc.verify', () => client.sales.kyc.verify(at)],
+        ['kyc.flag', () => client.sales.kyc.flag({ ...at, note: 'Check' })],
+        [
+          'kyc.fileLink',
+          () => client.sales.kyc.fileLink({ contactId: chidi.id, fileId: chidi.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+    }))
+
   it('lets a viewer list buyers but not add one', () =>
     withRollback(async (tx) => {
       const w = await buyersWorld(tx)

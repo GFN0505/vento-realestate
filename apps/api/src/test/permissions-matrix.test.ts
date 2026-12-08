@@ -3,6 +3,7 @@ import {
   defaultRoleAllows,
   lagosTodayIso,
   type PermissionAction,
+  type PermissionModule,
   SYSTEM_ROLE_KEYS,
   type SystemRoleKey,
 } from '@vento/shared'
@@ -18,6 +19,7 @@ import {
   createApprovalRule,
   createBoqItem,
   createBoundary,
+  createBuyer,
   createCoordinateSystem,
   createCustomRole,
   createDiaryEntry,
@@ -27,6 +29,8 @@ import {
   createImportJob,
   createInvitation,
   createIssue,
+  createKyc,
+  createKycFile,
   createMaterial,
   createMaterialRequest,
   createMember,
@@ -2153,5 +2157,171 @@ describe('permissions matrix: Sales', MATRIX, () => {
         })
       }
       expect(defaultRoleAllows('finance', 'sales', 'approve')).toBe(true)
+    }))
+})
+
+/**
+ * Buyers and KYC (Sales slice 2, plan §5): Sales view reads contacts and buyers, create adds,
+ * edit changes, delete archives; KYC needs Sales view and Compliance (view reads it, edit records,
+ * verifies, flags and opens scans). Details are saved by another sales member, so whoever acts is
+ * never the maker. A fresh record for each changing call.
+ */
+async function buyersMatrix(tx: DbOrTx, org: TestOrg, actor: TestUser) {
+  const { client, storage } = clientAs(tx, actor)
+  const maker = await createMember(tx, org, { role: 'sales', name: 'Grace Umeh' })
+  let n = 0
+  const buyer = async (options: { archived?: boolean; kyc?: boolean } = {}) => {
+    n += 1
+    const b = await createBuyer(tx, org, {
+      name: `Buyer ${n}`,
+      phone: `+4477009${String(n).padStart(5, '0')}`,
+      archived: options.archived,
+    })
+    const kyc = options.kyc
+      ? await createKyc(tx, org, b, {
+          savedBy: maker.user,
+          number: `A${String(n).padStart(8, '0')}`,
+        })
+      : null
+    return { ...b, scanId: kyc?.scan.id ?? '' }
+  }
+  const viewed = await buyer({ kyc: true })
+  const edited = await buyer()
+  const archived = await buyer()
+  const restored = await buyer({ archived: true })
+  const saved = await buyer()
+  const verified = await buyer({ kyc: true })
+  const flagged = await buyer({ kyc: true })
+  const scan = await createKycFile(tx, org, { uploadedBy: actor, storage })
+  type Need = [PermissionModule, PermissionAction]
+  type BuyerCase = { name: string; needs: Need[]; call: (c: Client) => Promise<unknown> }
+  const view: Need = ['sales', 'view']
+  const cases: BuyerCase[] = [
+    { name: 'sales.contacts.list', needs: [view], call: (x) => x.sales.contacts.list({}) },
+    {
+      name: 'sales.contacts.get',
+      needs: [view],
+      call: (x) => x.sales.contacts.get({ id: viewed.id }),
+    },
+    {
+      name: 'sales.contacts.activity',
+      needs: [view],
+      call: (x) => x.sales.contacts.activity({ id: viewed.id }),
+    },
+    {
+      name: 'sales.contacts.match',
+      needs: [['sales', 'create']],
+      call: (x) => x.sales.contacts.match({ phone: '+447700911111' }),
+    },
+    { name: 'sales.buyers.list', needs: [view], call: (x) => x.sales.buyers.list({}) },
+    {
+      name: 'sales.buyers.create',
+      needs: [['sales', 'create']],
+      call: (x) =>
+        x.sales.buyers.create({
+          kind: 'individual',
+          name: 'Ifeoma Nnaji',
+          phone: '+447700922222',
+          country: 'GB',
+        }),
+    },
+    {
+      name: 'sales.buyers.update',
+      needs: [['sales', 'edit']],
+      call: (x) => x.sales.buyers.update({ id: edited.id, expectedVersion: 1, city: 'Leeds' }),
+    },
+    {
+      name: 'sales.buyers.archive',
+      needs: [['sales', 'delete']],
+      call: (x) => x.sales.buyers.archive({ id: archived.id }),
+    },
+    {
+      name: 'sales.buyers.restore',
+      needs: [['sales', 'delete']],
+      call: (x) => x.sales.buyers.restore({ id: restored.id }),
+    },
+    {
+      name: 'sales.kyc.get',
+      needs: [view, ['compliance', 'view']],
+      call: (x) => x.sales.kyc.get({ contactId: viewed.id }),
+    },
+    {
+      name: 'sales.kyc.save',
+      needs: [view, ['compliance', 'edit']],
+      call: (x) =>
+        x.sales.kyc.save({
+          contactId: saved.id,
+          expectedVersion: 1,
+          occupation: 'Banker',
+          idScanFileId: scan.id,
+        }),
+    },
+    {
+      name: 'sales.kyc.verify',
+      needs: [view, ['compliance', 'edit']],
+      call: (x) => x.sales.kyc.verify({ contactId: verified.id, expectedVersion: 1 }),
+    },
+    {
+      name: 'sales.kyc.flag',
+      needs: [view, ['compliance', 'edit']],
+      call: (x) =>
+        x.sales.kyc.flag({ contactId: flagged.id, expectedVersion: 1, note: 'Photo blurred' }),
+    },
+    {
+      name: 'sales.kyc.fileLink',
+      needs: [view, ['compliance', 'edit']],
+      call: (x) => x.sales.kyc.fileLink({ contactId: viewed.id, fileId: viewed.scanId }),
+    },
+  ]
+  return { client, cases }
+}
+
+describe('permissions matrix: buyers and KYC', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, actor } = await projectsActor(tx, role)
+      const { client, cases } = await buyersMatrix(tx, org, actor)
+      for (const c of cases) {
+        const allows = c.needs.every(([module, action]) => defaultRoleAllows(role, module, action))
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi (an admin limited to Parkview) do everything: buyers are organization-wide', () =>
+    withRollback(async (tx) => {
+      const { org, actor } = await projectsActor(tx, 'funmi')
+      const { client, cases } = await buyersMatrix(tx, org, actor)
+      for (const c of cases) {
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: 'allowed',
+        })
+      }
+    }))
+
+  it('lets Halima (limited to her projects) read buyers and KYC, and change nothing', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const project = await createProject(tx, org, { entityId: victoria.id })
+      const halima = await createMember(tx, org, {
+        role: 'project_manager',
+        name: 'Halima Yusuf',
+        projectIds: [project.id],
+      })
+      const { client, cases } = await buyersMatrix(tx, org, halima.user)
+      for (const c of cases) {
+        const allows = c.needs.every(([module, action]) =>
+          defaultRoleAllows('project_manager', module, action),
+        )
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
     }))
 })

@@ -13,6 +13,10 @@ import {
   auditEvents,
   boqItems,
   budgetBaselines,
+  buyerKyc,
+  buyerKycDocuments,
+  buyerKycReviews,
+  buyerProfiles,
   contacts,
   diaryEntries,
   diaryPhotos,
@@ -75,12 +79,15 @@ import {
   contextFor,
   createBoqItem,
   createBoundary,
+  createBuyer,
   createCoordinateSystem,
   createCustomRole,
   createEncumbrance,
   createEntity,
   createGoodsReceipt,
   createInvitation,
+  createKyc,
+  createKycFile,
   createMaterial,
   createMaterialRequest,
   createMember,
@@ -1856,5 +1863,108 @@ async function salesRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .select()
       .from(priceListPrices)
       .where(eq(priceListPrices.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: buyers and KYC (Sales slice 2)', () => {
+  it('answers not found for their contacts, buyers and KYC, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const chidi = await createBuyer(tx, theirs)
+      const { scan } = await createKyc(tx, theirs, chidi, { savedBy: theirs.owner })
+      const { client, storage } = clientAs(tx, mine.owner)
+      const myBuyer = await createBuyer(tx, mine, { name: 'Ada Obi', phone: '+2348030000003' })
+      const myScan = await createKycFile(tx, mine, { uploadedBy: mine.owner, storage })
+      const before = await buyerRowsOf(tx, theirs.id)
+      const kycAt = { contactId: chidi.id, expectedVersion: 2 }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['contacts.get', () => client.sales.contacts.get({ id: chidi.id })],
+        ['contacts.activity', () => client.sales.contacts.activity({ id: chidi.id })],
+        [
+          'buyers.create (their contact)',
+          () => client.sales.buyers.create({ contactId: chidi.id, country: 'NG' }),
+        ],
+        [
+          'buyers.update',
+          () => client.sales.buyers.update({ id: chidi.id, expectedVersion: 1, city: 'Leeds' }),
+        ],
+        ['buyers.archive', () => client.sales.buyers.archive({ id: chidi.id })],
+        ['buyers.restore', () => client.sales.buyers.restore({ id: chidi.id })],
+        ['kyc.get', () => client.sales.kyc.get({ contactId: chidi.id })],
+        [
+          'kyc.save',
+          () =>
+            client.sales.kyc.save({ ...kycAt, occupation: 'Mine now', idScanFileId: myScan.id }),
+        ],
+        ['kyc.verify', () => client.sales.kyc.verify(kycAt)],
+        ['kyc.flag', () => client.sales.kyc.flag({ ...kycAt, note: 'Not ours' })],
+        ['kyc.fileLink', () => client.sales.kyc.fileLink({ contactId: chidi.id, fileId: scan.id })],
+        [
+          'kyc.fileLink (their file, my buyer)',
+          () => client.sales.kyc.fileLink({ contactId: myBuyer.id, fileId: scan.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their file on my buyer: the same answer as any file I can't use.
+      await expect(
+        client.sales.kyc.save({ contactId: myBuyer.id, expectedVersion: 1, idScanFileId: scan.id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect(await buyerRowsOf(tx, theirs.id)).toEqual(before)
+      const [still] = await tx.select().from(files).where(eq(files.id, myScan.id))
+      expect(still?.attachedAt).toBeNull()
+    }))
+
+  it("never lists or matches another organization's contacts", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await createBuyer(tx, theirs, { email: 'chidi.eze@gmail.com' })
+      await createVendor(tx, theirs, { phone: '0803 000 4101', rcNumber: 'RC 7000003' })
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.sales.contacts.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.sales.buyers.list({})).toMatchObject({ items: [], total: 0 })
+      for (const keys of [
+        { phone: '+447911123456' },
+        { email: 'chidi.eze@gmail.com' },
+        { phone: '+2348030004101' },
+        { rcNumber: 'RC 7000003' },
+      ]) {
+        expect(await client.sales.contacts.match(keys)).toEqual({ matches: [] })
+      }
+      await expect(
+        client.sales.buyers.create({
+          kind: 'individual',
+          name: 'Chidi Eze',
+          phone: '+447911123456',
+          country: 'GB',
+        }),
+      ).resolves.toMatchObject({ name: 'Chidi Eze' })
+    }))
+})
+
+/** Every buyer and KYC row of an organization, to prove an attempt wrote nothing. */
+async function buyerRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    contacts: await tx.select().from(contacts).where(eq(contacts.organizationId, organizationId)),
+    profiles: await tx
+      .select()
+      .from(buyerProfiles)
+      .where(eq(buyerProfiles.organizationId, organizationId)),
+    kyc: await tx.select().from(buyerKyc).where(eq(buyerKyc.organizationId, organizationId)),
+    documents: await tx
+      .select()
+      .from(buyerKycDocuments)
+      .where(eq(buyerKycDocuments.organizationId, organizationId)),
+    reviews: await tx
+      .select()
+      .from(buyerKycReviews)
+      .where(eq(buyerKycReviews.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
   }
 }
