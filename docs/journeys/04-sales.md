@@ -36,7 +36,7 @@
 1. **Unit** (1, "Start subscription"): pre-selected from the grid; list price from the current price list.
 2. **Buyer** (2): pick an existing buyer or add one as in J-SAL-09 (name, phone with country code, email, country of residence, with the duplicate check). KYC as in J-CMP-01 if not yet verified (or "Add KYC later"). Country of residence sets the segment and the default currency. "Next" (3).
 3. **Price:** discount with a reason (up to the limit at once, above it sent for approval); buyer pays in NGN, USD, GBP or EUR at the CBN rate (edits need a reason); the price is then fixed in that currency with the ₦ equivalent. "Next" (4).
-4. **Plan:** payments' template (outright, 6/12/24 months) → deposit, months, first instalment → schedule preview. "Next" (5).
+4. **Plan:** payments' template (the default offered on the project selected; [payments spec](../specs/payments-and-collections.md) slice 1) → deposit (at least the plan's %, as % or amount), months (up to the plan's), first instalment (one month after the deposit date by default) → the schedule appears as each value changes, worked out in the browser by the same function the server uses: "Deposit ₦25,500,000.00 · 14 Dec 2026", "24 × ₦2,479,167.00 from 14 Jan 2027 · last ₦2,479,159.00", "Legal fee ₦4,250,000.00 · with the deposit", **Show all 26 rows**. "Next" (5).
 5. **Review:** every line with Edit; "Email the letter of offer" on. "Create subscription" (6). Total, deposit (due by the offer date) and first instalment stay pinned under every step.
 6. Done panel: "SUB-0142 created" → "Open subscription", "Share letter of offer".
 
@@ -54,20 +54,20 @@
 2. Select buyers → "Send reminder" → WhatsApp/SMS/email using the reminder template, preview per buyer with their amount and Paystack account. Send.
 3. Open a buyer → log a call outcome or promise-to-pay date in the timeline.
 
-**Behind the scenes:** automatic reminders also go on the schedule set in Settings (e.g. 3 days before, on the day, 7 and 30 days after); replies land in the contact's WhatsApp conversation.
-**Watch for:** buyers who opted out of WhatsApp (fall back to SMS/email); reminders stop once paid; promise-to-pay dates pause automatic reminders until then.
+**Behind the scenes:** ageing comes from payments' read model (oldest overdue row; overdue the day after its due date, no grace period). Automatic reminders (payments slice 4) go by email at 08:00 Lagos, 3 days before a due date, on the day, and 7 and 30 days after while unpaid, at most one a day per subscription; they stay off until someone in finance turns them on in *Settings → Payment plans*. WhatsApp templates follow `platform.whatsapp`; replies landing in a conversation are R2.
+**Watch for:** reminders stop once paid; promise-to-pay dates pause automatic reminders until the day after; buyers without an email are counted and skipped; a diaspora buyer's reminder is in the plan's currency with the account for that currency; **Statement** (PDF, email, Share) answers "what do I owe?".
 **Test:** `e2e/sales/delinquency.spec.ts` **Status:** draft
 
 ## J-SAL-05 · Reschedule a payment plan
 **Who / how often:** Sales manager, occasionally. Needs approval.
 **Starts from:** *Subscription detail* → "Reschedule plan".
 
-**Steps**
-1. *Reschedule / restructure a payment plan:* old schedule on the left, new on the right; options: extend term, change instalment amount, add a penalty or waive one.
-2. The total outstanding must stay equal (or the difference shown as penalty/waiver). Reason required.
-3. "Submit for approval". The approver sees both schedules side by side in the *Approvals inbox*.
+**Steps** (payments spec, slice 6)
+1. *Subscription detail* (active) ⋯ **Reschedule plan** (1). *Reschedule plan sheet:* the unpaid balance (a part-paid instalment's remainder included) over **new months** (1–60) from a **next due date** (today or later), same rounding rule; now on the left, new on the right; "Balance stays ₦29,750,000.00". Reason.
+2. **Send for approval** (2) → **Why?** → **Send for approval** (3). Finance sees both schedules side by side in the *Approvals inbox* and **Approve new schedule**.
 
-**Behind the scenes:** on approval, unpaid instalments are replaced (paid ones never change); old schedule kept in history; buyer notified with the new schedule; audit event.
+**Behind the scenes:** on approval (*Reschedule a payment plan*, default Finance, maker excluded), unpaid and part-paid rows become void (their paid parts stay), the new rows are version 2, the old version stays in history, the buyer is emailed the new schedule, audit event. No penalties or waivers in Release 1.
+**Watch for:** a payment landing while the request waits (it expires: "A payment landed after this was asked. Ask again."); one pending reschedule per subscription; offered subscriptions can't be rescheduled.
 **Test:** `e2e/sales/reschedule-plan.spec.ts` **Status:** draft
 
 ## J-SAL-06 · Default, cancel and refund
@@ -77,7 +77,9 @@
 **Steps**
 1. *Cancel / default a subscription:* reason, effective date. Refund calculation shown: amount paid, contractual deductions (each line quotes the contract clause it comes from), refund due, refund currency.
 2. "Submit for approval". Approver approves.
-3. Finance pays the refund (bank transfer details captured; payment recorded).
+3. Finance pays the refund at the bank, then **Record refund payment** on the subscription (payments slice 5: amount up to what's still due, paid on, from account, reference; part payments over time).
+
+Deductions come from the project's **refund terms** on the letter terms sheet (% kept on cancellation, % kept on default, each with its clause); the cancel sheet may **Change deduction** with a reason, shown to the approvers.
 
 **Behind the scenes:** on approval: subscription `cancelled` or `defaulted`, unit back to `available`, unpaid instalments voided, refund liability posted, commission reversed if unpaid (flagged if already paid), buyer documents marked void, audit events.
 **Watch for:** refund in the original foreign currency (FX gain/loss posted); partial refunds over time; unit already resold before the refund is paid.
@@ -88,7 +90,7 @@
 **Starts from:** "Ready for allocation" card (subscriptions past the allocation threshold, e.g. 50% paid) or *Subscription detail*.
 
 **Steps**
-1. "Issue allocation letter" (offered once the subscription is active, KYC verified and the threshold paid; Sales spec slice 5) → confirm "Allocate A-14" → letter drawn from the snapshot and emailed, no approval. Unit `allocated`.
+1. "Issue allocation letter" (offered once the subscription is active, KYC verified and the threshold paid; Sales spec slice 6) → confirm "Allocate A-14" → letter drawn from the snapshot and emailed, no approval. Unit `allocated`.
 2. When construction completes and the buyer has paid in full: *Handover checklist* (snag items with photos, keys, meter readings, manuals). Buyer or their representative signs on the device.
 3. "Complete handover" → *Handover certificate* PDF. Unit `handed_over`; it appears in the estate.
 
@@ -120,4 +122,36 @@
 **Behind the scenes:** phones are stored in E.164 and matched by a key that also reads vendors' local numbers; the server checks for duplicates again on every save, so a skipped or raced check still asks; `sales.buyer.created`, `.duplicate_overridden`, `.updated`, `.archived`, `.restored` in the audit trail and the contact's Activity.
 **Watch for:** a buyer abroad shows their local time on their page ("13:04 in Manchester"); a vendor contact keeps its own name and phone when it becomes a buyer; an edit someone else saved first offers **Check the latest**.
 **Target:** under 30 seconds, 2 taps after typing. **Test:** `e2e/sales/buyers.spec.ts` **Status:** built (slice 2)
+
+## J-SAL-10 · Share availability and prices
+**Who / how often:** Sales manager or agent, several times a week; often on a phone, answering "what's left?" on WhatsApp.
+**Starts from:** *Sales → Units* (a project picked) or the project's *Units tab* → **Price sheet**, or ⌘K "Share price sheet".
+
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 3)
+1. **Price sheet** (1). The *price sheet sheet* previews the branded sheet: "Victoria Gardens Phase 2 · 18 units available · prices as at 8 Dec 2026, 14:05", "From Phase 2 prices, current since 1 Nov 2026", and what was left out ("Left out: 24 blocked by the caveat on Plot 22 · 3 without a price").
+2. **Share** on a phone (the share sheet, WhatsApp) or **Download PDF** on desktop (2). The *price sheet PDF*: a header band in the company's colour with its logo and tagline, the project summary (available, types, "From ₦85,000,000", "C of O granted" when granted), units grouped by type, payment plans as cards with their deposit, months and price change, the charges, the company's contact block, and the validity note.
+3. For a link that stays current: **Create link** (2) → **Copy link** or **Share** (3). Toast "Link created. Anyone with it sees available units and prices." The *public price sheet page* shows the same, live, in one column on a phone; the PDF now carries its QR code.
+4. Later: **Turn off link** (2 from the Units page), with Undo for the toast.
+
+**Behind the scenes:** prices only from the current approved list (decision 0040); only sellable units; the page is read live, `noindex`, cookie- and analytics-free, rate-limited, and shows nothing about buyers, reservations, discounts or staff; `sales.price_sheet.issued` and the link events in the audit trail.
+**Done when:** the buyer has the PDF or link and sees only what's available today at approved prices.
+**Watch for:** no current price list (Share, Download and Create link off with the reason; a live link says prices aren't available); a scheduled list taking over at Lagos midnight (the link changes by itself; an old PDF keeps its "as at"); units on blocked land (left out, never marked); every unit taken (the staff sheet says so; the link shows "All units … are taken"); a turned-off link (404 page that names no one); too many views (429 "Too many requests. Try again in a minute."); no branding yet (the name wordmark and default colour, with a nudge to Branding).
+**Target:** 2 taps for the PDF, 3 for a link, under 15 seconds. **Test:** `e2e/sales/price-sheet.spec.ts` **Status:** draft
+
+## J-SAL-11 · Send a buyer application form and review it
+**Who / how often:** Sales agent sends, several times a week; the prospect fills it in once; Sales manager reviews daily.
+**Starts from:** *Buyers* → **Send application form**, a unit sheet's ⋯, ⌘K "Send application form"; reviewing from Home's "Application from … to review" or *Applications*.
+
+**Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 4)
+1. **Send application form** (1). *Send application form sheet*: project (remembered), the prospect's name and phone (optional), what they're considering (optional: unit or type, plan). **Create link** (2) → **Share** (3) to their WhatsApp. Toast "Application link ready for Adaeze. It works once and expires on 22 Dec." For a walk-in: **Print form** (the *blank application form PDF*).
+2. The prospect opens the *public application form* (the company's branding and intro): *About you* · *Your ID* (type, number, expiry, a photo or scan, JPEG or PDF) · *Work and funds* (source of funds whenever the rules require it) · *Public office* · *More about you* (the company's chosen questions) · *What you're interested in* · *Declaration* (tick and typed full name) → **Submit application**. "Thank you, Adaeze. Vento Homes has your application and will be in touch."
+3. Home: "Application from Adaeze Okonkwo to review" → **Review** (1). *Application review*: details, masked ID, the scan by a 5-minute link, the duplicate check ("This phone number belongs to …", "This ID is already on …'s KYC").
+4. **Accept** (2) (or **Use {name}** for a match): the buyer exists with KYC "Pending verification" and their answers under "From their application". Done panel → **Open buyer**, or **Reserve A-14** if they named a sellable unit (a separate action). Or **Decline** with a reason.
+5. Someone else verifies the KYC as in J-CMP-01.
+
+**Setup (once per company):** *Settings → Sales → Application form*: pick the company, turn on optional questions (next of kin, employer, preferred contact method, how they heard about us, joint applicant for information only), write the intro and declaration → **Save form**. KYC questions are fixed.
+**Behind the scenes:** the ID number is encrypted on arrival and hashed for matching (decision 0041); the scan goes to private storage and becomes the KYC document on Accept; nothing is reserved and no price changes; declined applications' personal data is erased after 90 days (owner question 18); `sales.application.*` in the audit trail, never with values.
+**Done when:** the prospect is a buyer with KYC pending verification, ready for a subscription.
+**Watch for:** a link used, expired or withdrawn ("This application link has already been used or has expired."); two submits at once (one saved); a wrong NIN length or missing scan (field errors, input kept); an ID already on another person's KYC (can't be a new buyer); abuse (rate limits, honeypot, a link locked after 10 refused submits, with its sender told); a company's options changed after a form was answered (it keeps the declaration it was answered under); the accepter can't verify the same KYC. The slice stays `internal` until the security audit covers the public form.
+**Target:** 3 taps to send; 2 to accept; about 5 minutes for the prospect on a phone. **Test:** `e2e/sales/application-form.spec.ts` **Status:** draft
 

@@ -25,6 +25,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 | Adaeze Okonkwo | Buyer in Lagos (segment `local`), Victoria Gardens A-14 |
 | Chidi Eze | Buyer in the UK (segment `diaspora_uk`), Parkview Residences B-02 |
 | Tunde Bakare | Buyer, Lekki Pearl C-09, falls behind on payments |
+| Kelechi Nwosu | Buyer, Lekki Pearl C-04, pays an instalment in cash that is held for AML review (step 14; payments spec seed) |
 | Lekki Realty | External realtor |
 
 ## The story
