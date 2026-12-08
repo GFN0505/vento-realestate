@@ -9,6 +9,7 @@ import { MONTHS } from '../common/nigeria'
 import { hectares } from '../land/size'
 import { AUDIT_ACTIONS, type AuditAction } from './actions'
 import { beaconCountText, landWhat } from './land-labels'
+import { paymentsWhat } from './payments-labels'
 import { projectsWhat } from './projects-labels'
 import { salesWhat } from './sales-labels'
 
@@ -417,6 +418,25 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'sales.kyc.verified': s('compliance', 'Verified KYC', salesWhat.kycVerified),
   'sales.kyc.flagged': s('compliance', 'Flagged KYC', salesWhat.kycFlagged),
   'sales.file.link_issued': s('compliance', 'Opened a KYC document', salesWhat.kycFileOpened),
+  'sales.plan_template.created': s('sales', 'Added a payment plan', paymentsWhat.templateCreated),
+  'sales.plan_template.updated': s('sales', 'Changed a payment plan', paymentsWhat.templateUpdated),
+  'sales.plan_template.retired': s('sales', 'Retired a payment plan', paymentsWhat.templateRetired),
+  'sales.plan_template.restored': s(
+    'sales',
+    'Restored a payment plan',
+    paymentsWhat.templateRestored,
+  ),
+  'sales.plan_template.deleted': s('sales', 'Deleted a payment plan', paymentsWhat.templateDeleted),
+  'sales.plan_template.default_set': s(
+    'sales',
+    'Made a payment plan the default',
+    paymentsWhat.templateDefaultSet,
+  ),
+  'sales.plan_template.default_cleared': s(
+    'sales',
+    'Another payment plan became the default',
+    paymentsWhat.templateDefaultCleared,
+  ),
 }
 
 export function isAuditAction(value: string): value is AuditAction {

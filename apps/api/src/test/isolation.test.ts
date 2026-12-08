@@ -39,6 +39,8 @@ import {
   parcelBoundaries,
   parcels,
   passkeys,
+  paymentPlanTemplateProjects,
+  paymentPlanTemplates,
   priceListPrices,
   priceLists,
   projectAreas,
@@ -94,6 +96,7 @@ import {
   createOrganization,
   createParcel,
   createPhotoFiles,
+  createPlanTemplate,
   createPriceList,
   createProject,
   createPurchaseOrder,
@@ -1966,5 +1969,73 @@ async function buyerRowsOf(tx: Parameters<typeof createParcel>[0], organizationI
       .select()
       .from(auditEvents)
       .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: payment plan templates (payments slice 1)', () => {
+  it('answers not found for their templates and projects, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs)
+      const theirDefault = await createPlanTemplate(tx, theirs, {
+        name: '12 months',
+        isDefault: true,
+      })
+      const theirs24 = await createPlanTemplate(tx, theirs, {
+        name: '24 months',
+        projectIds: [theirProject.id],
+      })
+      const theirRetired = await createPlanTemplate(tx, theirs, { name: 'Old', retired: true })
+      await createPlanTemplate(tx, mine, { name: 'Mine', isDefault: true })
+      const { client } = clientAs(tx, mine.owner)
+      const before = await planRowsOf(tx, theirs.id)
+      const fields = { name: '24 months', depositMinPercent: '30', maxMonths: 24 }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['forProject', () => client.sales.planTemplates.forProject({ projectId: theirProject.id })],
+        [
+          'update',
+          () =>
+            client.sales.planTemplates.update({ id: theirs24.id, expectedVersion: 1, ...fields }),
+        ],
+        ['retire', () => client.sales.planTemplates.retire({ id: theirs24.id })],
+        ['restore', () => client.sales.planTemplates.restore({ id: theirRetired.id })],
+        ['remove', () => client.sales.planTemplates.remove({ id: theirs24.id })],
+        ['setDefault', () => client.sales.planTemplates.setDefault({ id: theirs24.id })],
+        [
+          'remove (their default)',
+          () => client.sales.planTemplates.remove({ id: theirDefault.id }),
+        ],
+        [
+          'create on their project',
+          () =>
+            client.sales.planTemplates.create({
+              ...fields,
+              name: 'Mine too',
+              projectIds: [theirProject.id],
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await planRowsOf(tx, theirs.id)).toEqual(before)
+      const listed = await client.sales.planTemplates.list({})
+      expect(listed.items.map((t) => t.name)).toEqual(['Mine'])
+      expect((await client.sales.planTemplates.list({ status: 'retired' })).total).toBe(0)
+    }))
+})
+
+/** Every payment plan row of an organization, to prove an attempt wrote nothing. */
+async function planRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    templates: await tx
+      .select()
+      .from(paymentPlanTemplates)
+      .where(eq(paymentPlanTemplates.organizationId, organizationId)),
+    projects: await tx
+      .select()
+      .from(paymentPlanTemplateProjects)
+      .where(eq(paymentPlanTemplateProjects.organizationId, organizationId)),
   }
 }

@@ -246,6 +246,18 @@ export const AUDIT_ACTIONS = [
   'sales.kyc.flagged',
   /** A 5-minute link to a KYC document: `metadata.fileId`, `kind`. */
   'sales.file.link_issued',
+  // Payments (slice 1). Payment plan templates target `{ type: 'plan_template', id, label }`.
+  /** `after`: name, deposit at least, months up to, price change, projects, default. */
+  'sales.plan_template.created',
+  /** Before and after per field changed. */
+  'sales.plan_template.updated',
+  'sales.plan_template.retired',
+  'sales.plan_template.restored',
+  'sales.plan_template.deleted',
+  /** `metadata.previousDefaultId`, `previousDefaultName` (null when there was none). */
+  'sales.plan_template.default_set',
+  /** On the old default when another takes it: `metadata.newDefaultId`, `newDefaultName`. */
+  'sales.plan_template.default_cleared',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

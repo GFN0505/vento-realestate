@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
+import { planTemplatesContract, schedulesContract } from '../payments/contract'
 import {
   buyerList,
   buyerRow,
@@ -219,6 +220,10 @@ export const salesContract = {
   units: salesUnitsContract,
   priceLists: salesPriceListsContract,
   settings: salesSettingsContract,
+  /** Payments slice 1: payment plan templates (Settings → Payment plans). */
+  planTemplates: planTemplatesContract,
+  /** Payments slice 1: the schedule a plan gives, worked out on the server too. */
+  schedules: schedulesContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

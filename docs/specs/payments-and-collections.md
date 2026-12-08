@@ -70,7 +70,7 @@ Worked out by one shared pure function (`packages/shared`, decimal library, no f
 **Inputs** (from Sales' subscription): contract price in the plan's currency, currency, the NGN rate for foreign plans (display only), charges (name, amount in the currency, *with the deposit* or *with the last instalment*), template, deposit (% or amount), months, first instalment date, deposit due date (= the offer's **valid until**).
 
 **Rows**, in this order:
-1. **Deposit**: contract price × deposit %, rounded half up to the kobo or cent. Due on the deposit due date. With a 100% deposit it's labelled **Full payment**.
+1. **Deposit**: contract price × deposit %, rounded half away from zero to the kobo or cent (the same as half up, as a deposit is never negative). Due on the deposit due date. With a 100% deposit it's labelled **Full payment**.
 2. **Charges due with the deposit** ("Legal fee"), each its own row, same date.
 3. **Instalments 1…N**: the remainder (contract price − deposit) over N months. Each instalment is the remainder ÷ N **rounded up to the whole naira, pound, dollar or euro**; the **last instalment takes what's left**, so it's slightly smaller ("short last instalment") and the total is exact. Due on the first instalment date, then the same day each month; a day the month doesn't have becomes its last day (31 Jan → 28 Feb → 31 Mar: the day is kept from the first date, never drifts).
 4. **Charges due with the last instalment**, each its own row on the last instalment's date (with the deposit's date for an outright plan).

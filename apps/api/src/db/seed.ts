@@ -57,6 +57,7 @@ import {
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedPaymentPlans } from './seed-payments'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
 import { seedPurchasing } from './seed-purchasing'
@@ -563,6 +564,15 @@ async function seed() {
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
+  const plans = await seedPaymentPlans(
+    db,
+    (
+      await db
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(inArray(organizations.name, [ORGANIZATION, LEKKI]))
+    ).map((o) => o.id),
+  )
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -588,6 +598,7 @@ async function seed() {
     units: sales.units,
     priceLists: sales.priceLists,
     buyers: buyers.buyers,
+    paymentPlans: plans.templates,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(

@@ -47,5 +47,8 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0039](0039-own-class-merge-instead-of-tailwind-merge.md) | Our own class merge in `cn` instead of tailwind-merge (Home's first load 199.8 → 193.9 KB) | accepted |
 | [0040](0040-list-prices-from-dated-approved-price-lists.md) | A unit's list price is worked out from dated, approved price lists, never stored on the unit | accepted; built (Sales slice 1 PR 1) |
 | [0041](0041-encrypted-personal-ids.md) | Personal ID numbers are encrypted at rest with a data key per organization, matched by a keyed hash, shown only as the last four | built (Sales slice 2 PR 1, 8 Dec 2026) |
+| [0042](0042-the-sales-payments-seam.md) | The Sales–payments seam: stored schedules, money worked out on read, one transaction across two modules | accepted (8 Dec 2026) |
+| [0043](0043-receipts-carry-what-the-ledger-needs.md) | Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships | accepted (8 Dec 2026) |
+| [0044](0044-public-share-pages-rendered-by-the-api.md) | Public share pages: hashed and sealed tokens, rendered by the API without JavaScript | accepted (8 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
