@@ -24,11 +24,11 @@ describe('seedBuyers', { timeout: 60_000 }, () => {
       await createVendor(tx, org, { phone: '0803 000 4101' })
       const storage = createMemoryStorage()
       const input = { organizationId: org.id, grace: grace.user, ngozi: ngozi.user, storage }
-      expect(await seedBuyers(tx, input)).toEqual({ buyers: 6 })
+      expect(await seedBuyers(tx, input)).toEqual({ buyers: 7 })
       expect(await seedBuyers(tx, input)).toEqual({ buyers: 0 })
       const ctx = await contextFor(tx, grace.user, org, storage)
       const list = await listBuyers(ctx, listBuyersInput.parse({}))
-      expect(list.counts).toEqual({ notCollected: 1, pending: 1, verified: 3, flagged: 1 })
+      expect(list.counts).toEqual({ notCollected: 1, pending: 1, verified: 4, flagged: 1 })
       const status = Object.fromEntries(list.items.map((b) => [b.name, b.kyc?.status]))
       expect(status).toEqual({
         'Adaeze Okonkwo': 'verified',
@@ -36,6 +36,7 @@ describe('seedBuyers', { timeout: 60_000 }, () => {
         'Chidi Eze': 'verified',
         'Ebube Holdings Ltd': 'flagged',
         'Ifeoma Nnaji': 'pending',
+        'Kelechi Nwosu': 'verified',
         'Tunde Bakare': 'verified',
       })
       const pending = await listBuyers(ctx, listBuyersInput.parse({ kyc: 'pending' }))
@@ -49,7 +50,7 @@ describe('seedBuyers', { timeout: 60_000 }, () => {
       })
       expect(
         await tx.select().from(buyerKycReviews).where(eq(buyerKycReviews.organizationId, org.id)),
-      ).toHaveLength(4)
+      ).toHaveLength(5)
       const audit = await tx.execute<{ row: string }>(
         sql`select row_to_json(a)::text as row from audit_events a where organization_id = ${org.id}`,
       )

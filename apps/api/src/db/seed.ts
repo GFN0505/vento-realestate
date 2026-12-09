@@ -62,6 +62,7 @@ import { seedPaymentPlans } from './seed-payments'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
 import { seedPurchasing } from './seed-purchasing'
+import { seedReceipts } from './seed-receipts'
 import { seedSales } from './seed-sales'
 import { seedSiteDiary } from './seed-site-diary'
 import { seedSubscriptions } from './seed-subscriptions'
@@ -577,6 +578,7 @@ async function seed() {
   )
   const branding = await seedVentoBranding()
   const sold = await seedVentoSubscriptions()
+  const money = await seedVentoReceipts()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -607,6 +609,8 @@ async function seed() {
     offers: sold.offered,
     discountsWaiting: sold.pending,
     reservations: sold.reserved,
+    bankAccounts: money.accounts,
+    receipts: money.receipts,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1011,6 +1015,33 @@ async function seedVentoSubscriptions() {
     .where(eq(users.email, 'grace@ventohomes.ng'))
   if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
   return seedSubscriptions(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * Bank accounts, two more sales and the receipts (seed-receipts.ts): Adaeze and Chidi active,
+ * Tunde Bakare 61–90 days behind, Kelechi's cash held for AML review. After the subscriptions.
+ */
+async function seedVentoReceipts() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedReceipts(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    tunde: await person('tunde@ventohomes.ng'),
+    storage: seedStorage,
+  })
 }
 
 /**
