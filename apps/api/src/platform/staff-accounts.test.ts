@@ -192,6 +192,12 @@ describe('discarding unfinished staff accounts', () => {
           'sales_documents.issued_by_user_id',
           'subscriptions.offer_extended_by_user_id',
           'subscriptions.sales_agent_user_id',
+          // Receipts and bank accounts (payments slice 2), only through `member` procedures.
+          'collection_accounts.archived_by_user_id',
+          'collection_accounts.created_by_user_id',
+          'receipt_reversals.requested_by_user_id',
+          'receipts.cleared_by_user_id',
+          'receipts.recorded_by_user_id',
         ].sort(),
       )
     }))
