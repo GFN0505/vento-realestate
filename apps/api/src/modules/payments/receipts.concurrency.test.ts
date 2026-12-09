@@ -160,8 +160,13 @@ describe('receipts under concurrent requests', RACES, () => {
       .from(receiptAllocations)
       .where(eq(receiptAllocations.subscriptionId, sub))
     expect(sum?.s).toBe('25500000.00')
-    // Recording it again with a fresh preview allocates the rest oldest first.
-    const again = await tunde.finance.receipts.record(await w.input(sub, '25500000.00', 'FT-B'))
+    // The one refused is recorded again with a fresh preview: the rest, oldest first.
+    const [won] = await db
+      .select({ ref: receipts.bankReference })
+      .from(receipts)
+      .where(eq(receipts.subscriptionId, sub))
+    const lost = won?.ref === 'FT-A' ? 'FT-B' : 'FT-A'
+    const again = await tunde.finance.receipts.record(await w.input(sub, '25500000.00', lost))
     expect(again.receipt.appliedTo[0]).toMatchObject({ label: 'Instalment 1', status: 'paid' })
     const numbers = await db
       .select({ n: receipts.number })
