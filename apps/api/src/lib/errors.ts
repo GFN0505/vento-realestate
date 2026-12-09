@@ -94,7 +94,7 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
  * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
  * rules, 0043 requests and purchase orders, 0045 goods received, 0047 sales, 0050 buyers and KYC,
- * 0053 payment plan templates, 0055 branding and price sheet links), named in
+ * 0053 payment plan templates, 0055 branding and price sheet links, 0057 sales, 0062 receipts), named in
  * CONSTRAINT.
  */
 export type GuardName =
@@ -219,6 +219,14 @@ export type GuardName =
   | 'units_status_moves'
   | 'schedule_rows_fixed'
   | 'schedule_rows_balance'
+  | 'payments_history_kept'
+  | 'payments_append_only'
+  | 'receipts_born'
+  | 'receipts_flow'
+  | 'receipts_reversal_recorded'
+  | 'receipt_allocations_fit'
+  | 'collection_accounts_fixed'
+  | 'collection_accounts_writable'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

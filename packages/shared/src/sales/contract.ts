@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { id, paginated } from '../common/schemas'
-import { planTemplatesContract, schedulesContract } from '../payments/contract'
+import {
+  planTemplatesContract,
+  schedulesContract,
+  subscriptionReceiptsContract,
+} from '../payments/contract'
 import {
   buyerList,
   buyerRow,
@@ -319,6 +323,8 @@ export const salesSubscriptionsContract = {
   letterLink: sales.input(letterLinkInput).output(letterLinkOutput),
   /** sales.create. Emails the current letter to the buyer only. CONFLICT `no_email`, `letter_void`. */
   emailLetter: sales.input(emailLetterInput).output(emailLetterOutput),
+  /** Payments slice 2: the subscription's receipts and a link to each PDF (sales.view). */
+  ...subscriptionReceiptsContract,
 }
 
 export const salesLetterTermsContract = {

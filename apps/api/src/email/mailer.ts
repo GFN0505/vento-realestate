@@ -19,6 +19,8 @@ export type EmailTag =
   | 'projects_alert'
   /** A letter of offer to the buyer, in the developer's branding (no Vento mark). */
   | 'sales_letter'
+  /** A receipt to the buyer, in the developer's branding (no Vento mark, decision 0045). */
+  | 'receipt'
 
 /** A file sent with the message (a letter of offer's PDF). */
 export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }

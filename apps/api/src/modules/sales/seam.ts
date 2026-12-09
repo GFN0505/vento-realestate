@@ -3,6 +3,7 @@ import type { DbOrTx } from '@/db/client'
 import { subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
 import { activateReady } from './activation'
+import { otherVerifierExists } from './kyc-verifiers'
 
 // The Sales side of the Sales–payments seam (decision 0042, amended 9 Dec 2026): the only file in
 // modules/sales that modules/payments may import. Inside every receipt, clearing and reversal
@@ -46,4 +47,21 @@ export async function onMoneyChanged(
   today: string,
 ): Promise<{ activated: string[]; completed: string[] }> {
   return activateReady(tx, ctx, { subscriptionIds }, today)
+}
+
+/**
+ * Whether an active member other than `excludeUserIds` could clear held cash in this company
+ * (payments plan §2): the same people who could verify the buyer's KYC (Compliance edit with
+ * Sales view, covering the company). Clearing by the recorder or the agent is allowed only when
+ * this is false, and recorded "No one else could clear".
+ */
+export function otherClearerExists(
+  db: DbOrTx,
+  ctx: Pick<SeamCtx, 'organizationId'>,
+  options: { excludeUserIds: readonly string[]; entityId: string },
+): Promise<boolean> {
+  return otherVerifierExists(db, ctx, {
+    excludeUserIds: options.excludeUserIds,
+    entityIds: [options.entityId],
+  })
 }

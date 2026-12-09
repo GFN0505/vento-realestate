@@ -1,0 +1,363 @@
+import {
+  RECEIPT_KINDS,
+  RECEIPT_METHODS,
+  RECEIPT_STATUSES,
+  REVERSAL_REASONS,
+} from '@vento/shared'
+import { sql } from 'drizzle-orm'
+import {
+  type AnyPgColumn,
+  boolean,
+  char,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { id, timestamps, timestamptz } from '../columns'
+import { approvalRequests } from './approvals'
+import { users } from './auth'
+import { buyerProfiles } from './buyers'
+import { files } from './files'
+import { entities, organizations } from './organization'
+import { scheduleRows } from './schedules'
+import { statutoryRules } from './statutory'
+import { fxRateSource, subscriptions } from './subscriptions'
+
+// Payments slice 2 (plan §2–§3, decisions 0042 and 0043): collection accounts, receipts, their
+// allocations and reversals. Organization-scoped with composite same-organization keys (0012);
+// owned by the subscription's company through the keys, so it can't differ. Receipts, allocations
+// and reversals are append-only (0062's guards): a mistake is a reversal plus a new receipt, and
+// each receipt row carries everything a journal entry needs (0043).
+
+export const receiptKind = pgEnum('receipt_kind', RECEIPT_KINDS)
+export const receiptMethod = pgEnum('receipt_method', RECEIPT_METHODS)
+export const receiptStatus = pgEnum('receipt_status', RECEIPT_STATUSES)
+export const reversalReason = pgEnum('reversal_reason', REVERSAL_REASONS)
+
+const org = () =>
+  uuid()
+    .notNull()
+    .references(() => organizations.id, { onDelete: 'restrict' })
+
+const byUser = () => uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' })
+
+const money = () => numeric({ precision: 14, scale: 2 })
+
+/** A bank account a company receives buyers' money into. Archived, never deleted. */
+export const collectionAccounts = pgTable(
+  'collection_accounts',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    /** CBN code from NIGERIAN_BANKS; null for a bank abroad. */
+    bankCode: text(),
+    bankName: text().notNull(),
+    accountName: text().notNull(),
+    accountNumber: text().notNull(),
+    currency: char({ length: 3 }).notNull(),
+    showOnLetters: boolean().notNull().default(true),
+    archivedAt: timestamptz(),
+    archivedByUserId: byUser(),
+    version: integer().notNull().default(1),
+    createdByUserId: byUser().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('collection_accounts_org_id_unique').on(t.organizationId, t.id),
+    // Receipts point here with their company and currency, so another company's account, or one
+    // in another currency, can't be used (a database fact, not only a service check).
+    unique('collection_accounts_org_entity_id_currency_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.currency,
+    ),
+    foreignKey({
+      name: 'collection_accounts_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    uniqueIndex('collection_accounts_live_number_unique')
+      .on(t.organizationId, t.entityId, sql`lower(${t.bankName})`, t.accountNumber)
+      .where(sql`${t.archivedAt} is null`),
+    // Payment instructions: the company's live, shown accounts in a currency.
+    index('collection_accounts_shown_idx')
+      .on(t.organizationId, t.entityId, t.currency)
+      .where(sql`${t.archivedAt} is null and ${t.showOnLetters}`),
+    index('collection_accounts_archived_by_idx').on(t.archivedByUserId),
+    index('collection_accounts_created_by_idx').on(t.createdByUserId),
+    check(
+      'collection_accounts_nuban',
+      sql`${t.bankCode} is null or ${t.accountNumber} ~ '^[0-9]{10}$'`,
+    ),
+    check(
+      'collection_accounts_foreign_number',
+      sql`${t.bankCode} is not null or ${t.accountNumber} ~ '^[A-Z0-9]{6,34}$'`,
+    ),
+    check('collection_accounts_bank_code', sql`${t.bankCode} is null or ${t.bankCode} ~ '^[0-9]{3}$'`),
+    check(
+      'collection_accounts_names',
+      sql`char_length(${t.bankName}) between 2 and 80 and char_length(${t.accountName}) between 2 and 80`,
+    ),
+    check('collection_accounts_currency_known', sql`${t.currency} in ('NGN', 'USD', 'GBP', 'EUR')`),
+    check(
+      'collection_accounts_archived_pair',
+      sql`(${t.archivedAt} is null) = (${t.archivedByUserId} is null)`,
+    ),
+    check('collection_accounts_version_positive', sql`${t.version} >= 1`),
+  ],
+)
+
+/** Money a buyer paid, recorded once against one subscription, numbered RCT-0001. */
+export const receipts = pgTable(
+  'receipts',
+  {
+    id: id(),
+    organizationId: org(),
+    /** The subscription's company, through the composite key. */
+    entityId: uuid().notNull(),
+    subscriptionId: uuid().notNull(),
+    /** The buyer, copied from the subscription. */
+    contactId: uuid().notNull(),
+    kind: receiptKind().notNull().default('receipt'),
+    /** Null only for slice 3's opening positions. */
+    number: integer(),
+    receivedOn: date({ mode: 'string' }).notNull(),
+    amount: money().notNull(),
+    /** The plan's currency (Release 1: a receipt is always in it). */
+    currency: char({ length: 3 }).notNull(),
+    fxRate: numeric({ precision: 18, scale: 6 }),
+    fxRateSource: fxRateSource(),
+    fxRateDate: date({ mode: 'string' }),
+    /** amount for NGN; round(amount × fx_rate, 2) otherwise, pinned by a check. */
+    amountNgn: money().notNull(),
+    method: receiptMethod().notNull(),
+    collectionAccountId: uuid(),
+    bankReference: text(),
+    note: text(),
+    status: receiptStatus().notNull().default('recorded'),
+    /** When it was held for AML review; set at record time only. */
+    heldAt: timestamptz(),
+    /** The statutory rule that held it; null when no rule covered the day (held all the same). */
+    heldRuleId: uuid().references(() => statutoryRules.id, { onDelete: 'restrict' }),
+    clearedAt: timestamptz(),
+    clearedByUserId: byUser(),
+    clearNote: text(),
+    /** Cleared by the recorder or the agent because nobody else could. */
+    noOtherClearer: boolean().notNull().default(false),
+    /** **Record anyway** on a possible duplicate. */
+    duplicateOfReceiptId: uuid(),
+    recordedByUserId: byUser().notNull(),
+    /** What the PDF prints, frozen at record (decision 0037). */
+    snapshot: jsonb().notNull(),
+    pdfFileId: uuid(),
+    /** The "Reversed on …" re-render; the original stays. */
+    reversedPdfFileId: uuid(),
+    emailedAt: timestamptz(),
+    reversedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('receipts_org_id_unique').on(t.organizationId, t.id),
+    // Allocations point here with the subscription and currency (they can't differ).
+    unique('receipts_org_id_subscription_currency_unique').on(
+      t.organizationId,
+      t.id,
+      t.subscriptionId,
+      t.currency,
+    ),
+    foreignKey({
+      name: 'receipts_subscription_fk',
+      columns: [t.organizationId, t.subscriptionId, t.entityId],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.entityId],
+    }),
+    foreignKey({
+      name: 'receipts_subscription_currency_fk',
+      columns: [t.organizationId, t.subscriptionId, t.currency],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.currency],
+    }),
+    foreignKey({
+      name: 'receipts_buyer_fk',
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [buyerProfiles.organizationId, buyerProfiles.contactId],
+    }),
+    // The account is the subscription company's and in the receipt's currency.
+    foreignKey({
+      name: 'receipts_collection_account_fk',
+      columns: [t.organizationId, t.entityId, t.collectionAccountId, t.currency],
+      foreignColumns: [
+        collectionAccounts.organizationId,
+        collectionAccounts.entityId,
+        collectionAccounts.id,
+        collectionAccounts.currency,
+      ],
+    }),
+    foreignKey({
+      name: 'receipts_pdf_file_fk',
+      columns: [t.organizationId, t.pdfFileId],
+      foreignColumns: [files.organizationId, files.id],
+    }),
+    foreignKey({
+      name: 'receipts_reversed_pdf_file_fk',
+      columns: [t.organizationId, t.reversedPdfFileId],
+      foreignColumns: [files.organizationId, files.id],
+    }),
+    foreignKey({
+      name: 'receipts_duplicate_of_fk',
+      columns: [t.organizationId, t.duplicateOfReceiptId],
+      foreignColumns: [t.organizationId, t.id],
+    }),
+    uniqueIndex('receipts_org_number_unique')
+      .on(t.organizationId, t.number)
+      .where(sql`${t.number} is not null`),
+    index('receipts_org_subscription_idx').on(t.organizationId, t.subscriptionId, t.receivedOn),
+    // The list and Home, newest first within a company.
+    index('receipts_org_entity_received_idx').on(
+      t.organizationId,
+      t.entityId,
+      t.receivedOn.desc(),
+    ),
+    index('receipts_held_idx').on(t.organizationId, t.status).where(sql`${t.status} = 'held'`),
+    // The duplicate check: same reference (case and spaces ignored) and amount within 90 days.
+    index('receipts_duplicate_check_idx').on(
+      t.organizationId,
+      t.entityId,
+      sql`lower(regexp_replace(${t.bankReference}, '\\s', '', 'g'))`,
+      t.amount,
+      t.receivedOn,
+    ),
+    index('receipts_account_idx').on(t.organizationId, t.collectionAccountId),
+    index('receipts_contact_idx').on(t.organizationId, t.contactId),
+    index('receipts_recorded_by_idx').on(t.recordedByUserId),
+    index('receipts_cleared_by_idx').on(t.clearedByUserId),
+    index('receipts_held_rule_idx').on(t.heldRuleId),
+    index('receipts_duplicate_of_idx').on(t.duplicateOfReceiptId),
+    check('receipts_amount_positive', sql`${t.amount} > 0`),
+    check('receipts_currency_known', sql`${t.currency} in ('NGN', 'USD', 'GBP', 'EUR')`),
+    check('receipts_ngn_has_no_rate', sql`(${t.currency} = 'NGN') = (${t.fxRate} is null)`),
+    check(
+      'receipts_fx_together',
+      sql`num_nonnulls(${t.fxRate}, ${t.fxRateSource}, ${t.fxRateDate}) in (0, 3)`,
+    ),
+    check('receipts_fx_rate_positive', sql`${t.fxRate} is null or ${t.fxRate} > 0`),
+    check(
+      'receipts_amount_ngn',
+      sql`${t.amountNgn} = case when ${t.currency} = 'NGN' then ${t.amount} else round(${t.amount} * ${t.fxRate}, 2) end`,
+    ),
+    check(
+      'receipts_kind_fields',
+      sql`(${t.kind} = 'receipt') = (${t.number} is not null) and (${t.kind} <> 'receipt' or ${t.collectionAccountId} is not null)`,
+    ),
+    check('receipts_held_is_cash', sql`${t.heldAt} is null or ${t.method} = 'cash'`),
+    check('receipts_held_status', sql`${t.status} <> 'held' or (${t.heldAt} is not null and ${t.clearedAt} is null)`),
+    check('receipts_held_rule_only_held', sql`${t.heldRuleId} is null or ${t.heldAt} is not null`),
+    check(
+      'receipts_cleared_together',
+      sql`num_nonnulls(${t.clearedAt}, ${t.clearedByUserId}, ${t.clearNote}) in (0, 3)
+        and (${t.clearedAt} is null or ${t.heldAt} is not null)
+        and (${t.clearedAt} is not null or not ${t.noOtherClearer})`,
+    ),
+    check(
+      'receipts_reversed_at',
+      sql`(${t.status} = 'reversed') = (${t.reversedAt} is not null)`,
+    ),
+    check(
+      'receipts_reversed_pdf_only_reversed',
+      sql`${t.reversedPdfFileId} is null or ${t.status} = 'reversed'`,
+    ),
+    check(
+      'receipts_bank_reference_length',
+      sql`${t.bankReference} is null or char_length(${t.bankReference}) between 1 and 80`,
+    ),
+    check('receipts_note_length', sql`${t.note} is null or char_length(${t.note}) between 1 and 300`),
+    check(
+      'receipts_clear_note_length',
+      sql`${t.clearNote} is null or char_length(${t.clearNote}) between 3 and 500`,
+    ),
+  ],
+)
+
+/** Where a receipt's money went: written once at record time, never moved or deleted. */
+export const receiptAllocations = pgTable(
+  'receipt_allocations',
+  {
+    id: id(),
+    organizationId: org(),
+    receiptId: uuid().notNull(),
+    subscriptionId: uuid().notNull(),
+    scheduleRowId: uuid().notNull(),
+    amount: money().notNull(),
+    currency: char({ length: 3 }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('receipt_allocations_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'receipt_allocations_receipt_fk',
+      columns: [t.organizationId, t.receiptId, t.subscriptionId, t.currency],
+      foreignColumns: [
+        receipts.organizationId,
+        receipts.id,
+        receipts.subscriptionId,
+        receipts.currency,
+      ],
+    }),
+    // The row is one of the receipt's own subscription's rows.
+    foreignKey({
+      name: 'receipt_allocations_row_fk',
+      columns: [t.organizationId, t.scheduleRowId, t.subscriptionId],
+      foreignColumns: [scheduleRows.organizationId, scheduleRows.id, scheduleRows.subscriptionId],
+    }),
+    unique('receipt_allocations_receipt_row_unique').on(t.receiptId, t.scheduleRowId),
+    index('receipt_allocations_org_row_idx').on(t.organizationId, t.scheduleRowId),
+    index('receipt_allocations_org_receipt_idx').on(t.organizationId, t.receiptId),
+    check('receipt_allocations_amount_positive', sql`${t.amount} > 0`),
+  ],
+)
+
+/** One per reversed receipt, written by the approval's last step with the status move. */
+export const receiptReversals = pgTable(
+  'receipt_reversals',
+  {
+    id: id(),
+    organizationId: org(),
+    receiptId: uuid().notNull(),
+    reason: reversalReason().notNull(),
+    note: text().notNull(),
+    requestedByUserId: byUser().notNull(),
+    /** Always a request: reversals never run without a rule or with nobody else to approve. */
+    approvalRequestId: uuid().notNull(),
+    /** Approver names in step order, as the engine passed them. */
+    approvedBy: jsonb().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('receipt_reversals_org_id_unique').on(t.organizationId, t.id),
+    unique('receipt_reversals_receipt_unique').on(t.receiptId),
+    foreignKey({
+      name: 'receipt_reversals_receipt_fk',
+      columns: [t.organizationId, t.receiptId],
+      foreignColumns: [receipts.organizationId, receipts.id],
+    }),
+    foreignKey({
+      name: 'receipt_reversals_approval_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('receipt_reversals_org_receipt_idx').on(t.organizationId, t.receiptId),
+    index('receipt_reversals_approval_request_idx').on(t.organizationId, t.approvalRequestId),
+    index('receipt_reversals_requested_by_idx').on(t.requestedByUserId),
+    check('receipt_reversals_note_length', sql`char_length(${t.note}) between 3 and 500`),
+  ],
+)

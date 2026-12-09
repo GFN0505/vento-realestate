@@ -13,9 +13,8 @@ import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 
 // The money read model (decision 0042, payments plan §2): the only way anyone reads what a
-// subscription was paid. Batched queries per call, `today` (Lagos) passed in. Receipts arrive in
-// payments PR 4: until then the two zero placeholders below stand in, and PR 4 replaces exactly
-// those (allocations per row; counted receipts per subscription).
+// subscription was paid. Batched queries per call, `today` (Lagos) passed in. "Counted" means a
+// receipt that isn't reversed: held cash counts on the balance at once (spec *Large cash*).
 
 const idList = (ids: readonly string[]) =>
   sql.join(
@@ -23,16 +22,23 @@ const idList = (ids: readonly string[]) =>
     sql`, `,
   )
 
+/** What a row has been paid: its counted allocations (receipts not reversed, held cash counts). */
+function paidOnRowSql(row: SQL): SQL<string> {
+  return sql<string>`coalesce((select sum(a.amount) from receipt_allocations a
+      join receipts rc on rc.organization_id = a.organization_id and rc.id = a.receipt_id
+      where a.organization_id = ${row}.organization_id and a.schedule_row_id = ${row}.id
+        and rc.status <> 'reversed'), 0)::numeric(14, 2)`
+}
+
 /**
  * What each row of the newest schedule version has been paid, for the subscriptions `which`
- * picks (a condition on `r`). The one place PR 4 changes for rows: `sum(a.amount)` of
- * allocations whose receipt isn't reversed.
+ * picks (a condition on `r`).
  */
 function rowsWithPaidSql(which: SQL): SQL {
   return sql`
     select r.id, r.organization_id, r.subscription_id, r.position, r.kind::text as kind,
       r.instalment_number, r.label, r.due_on, r.amount, r.currency,
-      r.voided_at is not null as voided, 0::numeric(14, 2) as paid
+      r.voided_at is not null as voided, ${paidOnRowSql(sql`r`)} as paid
     from schedule_rows r
     where ${which}
       and r.version = (select max(v.version) from schedule_rows v
@@ -40,19 +46,20 @@ function rowsWithPaidSql(which: SQL): SQL {
 }
 
 /**
- * What one subscription (the alias `s`) has received, as a scalar SQL expression: the sweep uses
- * it to leave out an ended offer that took money (it never lapses). PR 4: the sum of counted
- * receipts on `s`.
+ * What one subscription (the alias `s`) has received, as a scalar SQL expression: counted
+ * receipts on it, any schedule version. The sweep uses it to leave out an ended offer that took
+ * money (it never lapses).
  */
-export function receivedOnSql(_s: SQL): SQL<string> {
-  return sql<string>`0::numeric(14, 2)`
+export function receivedOnSql(s: SQL): SQL<string> {
+  return sql<string>`coalesce((select sum(rc.amount) from receipts rc
+      where rc.organization_id = ${s}.organization_id and rc.subscription_id = ${s}.id
+        and rc.status <> 'reversed'), 0)::numeric(14, 2)`
 }
 
 /**
  * What each subscription has received: counted receipts on it, whatever the schedule version
  * and whether or not the sale has ended (a lapsed or cancelled sale's money is credit until
- * refunded). The other place PR 4 changes: `sum` of receipts not reversed, held cash included.
- * Only this organization's subscriptions come back, so another's id is simply absent.
+ * refunded). Only this organization's subscriptions come back, so another's id is simply absent.
  */
 function receivedSql(organizationId: string, ids: readonly string[]): SQL {
   return sql`

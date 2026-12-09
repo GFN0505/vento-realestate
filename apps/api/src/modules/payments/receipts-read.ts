@@ -1,0 +1,607 @@
+import {
+  accountTail,
+  allocate,
+  allocationDigest,
+  Decimal,
+  defaultMethodFor,
+  hasPermission,
+  type listReceiptsInput,
+  maskEmail,
+  type ReceiptDetail,
+  type ReceiptDraft,
+  type ReceiptRow,
+  receiptRef,
+  type receiptSubscriptionsInput,
+  subscriptionRef,
+  toMoneyString,
+} from '@vento/shared'
+import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL, sql } from 'drizzle-orm'
+import type { z } from 'zod'
+import type { ServiceContext } from '@/access/context'
+import { pendingRequestId } from '@/approvals/engine'
+import type { DbOrTx } from '@/db/client'
+import {
+  collectionAccounts,
+  contacts,
+  entities,
+  projects,
+  receiptAllocations,
+  receiptReversals,
+  receipts,
+  scheduleRows,
+  subscriptions,
+  units,
+  users,
+} from '@/db/schema'
+import { likePattern } from '@/lib/like'
+import { notFound } from '@/lib/errors'
+import { pageOffset, toPage } from '@/lib/paginate'
+import { cashRuleOn, type PayerKind } from './aml-cash'
+import { neverIssued } from './receipt-delivery'
+import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
+import { allocatable, assertTakesMoney } from './receipts.service'
+import { scheduleOf, subscriptionMoney } from './money-read'
+
+// Reading receipts (payments plan §5): the Receipts list and detail (finance.view), the Record
+// receipt sheet's draft and picker (finance.create), and Sales' view of a subscription's receipts
+// (sales.view). Every read reaches receipts through their subscription's scope: company and
+// project limits. Another organization's or company's id is NOT_FOUND.
+
+type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
+
+const recorder = sql<string>`(select u.name from users u where u.id = ${receipts.recordedByUserId})`
+
+const rowColumns = {
+  id: receipts.id,
+  number: receipts.number,
+  receivedOn: receipts.receivedOn,
+  subscriptionId: receipts.subscriptionId,
+  subscriptionNo: subscriptions.number,
+  buyerName: contacts.name,
+  unitNumber: units.number,
+  projectName: projects.name,
+  entityId: receipts.entityId,
+  amount: receipts.amount,
+  currency: receipts.currency,
+  amountNgn: receipts.amountNgn,
+  method: receipts.method,
+  status: receipts.status,
+}
+
+type RowSelected = { [K in keyof typeof rowColumns]: (typeof rowColumns)[K]['_']['data'] }
+
+function toRow(r: RowSelected): ReceiptRow {
+  return {
+    id: r.id,
+    number: receiptRef(r.number ?? 0),
+    receivedOn: r.receivedOn,
+    subscriptionId: r.subscriptionId,
+    subscriptionNumber: subscriptionRef(r.subscriptionNo),
+    buyerName: r.buyerName,
+    unitNumber: r.unitNumber,
+    projectName: r.projectName,
+    entityId: r.entityId,
+    amount: r.amount,
+    currency: r.currency as ReceiptRow['currency'],
+    amountNgn: r.amountNgn,
+    method: r.method,
+    status: r.status,
+  }
+}
+
+/** Receipts joined to their subscription (for scope), buyer, unit and project. */
+function joined(db: DbOrTx) {
+  return db
+    .select(rowColumns)
+    .from(receipts)
+    .innerJoin(
+      subscriptions,
+      and(
+        eq(subscriptions.organizationId, receipts.organizationId),
+        eq(subscriptions.id, receipts.subscriptionId),
+      ),
+    )
+    .innerJoin(
+      contacts,
+      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+    )
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, receipts.organizationId), eq(units.id, subscriptions.unitId)),
+    )
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, receipts.organizationId),
+        eq(projects.id, subscriptions.projectId),
+      ),
+    )
+}
+
+/** Only numbered receipts appear on Finance's screens (slice 3's opening lines don't). */
+const numbered = sql`${receipts.number} is not null`
+
+/** One receipt in the member's scope, as a list row (NOT_FOUND otherwise). */
+export async function scopedReceipt(db: DbOrTx, ctx: Ctx, id: string): Promise<ReceiptRow> {
+  const [row] = await joined(db).where(and(moneyScope(ctx), numbered, eq(receipts.id, id)))
+  if (!row) throw notFound()
+  return toRow(row)
+}
+
+/** The first day of `today`'s Lagos month. */
+const monthStart = (today: string) => `${today.slice(0, 7)}-01`
+
+export async function listReceipts(
+  ctx: Ctx,
+  input: z.output<typeof listReceiptsInput>,
+  today: string,
+) {
+  const q = input.q?.trim()
+  const search = q
+    ? or(
+        ilike(contacts.name, likePattern(q)),
+        ilike(units.number, likePattern(q)),
+        ilike(receipts.bankReference, likePattern(q)),
+        /^rct-?\d+$/i.test(q)
+          ? eq(receipts.number, Number(q.replace(/\D/g, '')))
+          : undefined,
+        /^sub-?\d+$/i.test(q)
+          ? eq(subscriptions.number, Number(q.replace(/\D/g, '')))
+          : undefined,
+      )
+    : undefined
+  const where = and(
+    moneyScope(ctx),
+    numbered,
+    input.entityId ? eq(receipts.entityId, input.entityId) : undefined,
+    input.status ? eq(receipts.status, input.status) : undefined,
+    input.from ? gte(receipts.receivedOn, input.from) : undefined,
+    input.to ? lte(receipts.receivedOn, input.to) : undefined,
+    search,
+  )
+  const order =
+    input.sort === 'oldest'
+      ? [asc(receipts.receivedOn), asc(receipts.number)]
+      : [desc(receipts.receivedOn), desc(receipts.number)]
+  const { limit, offset } = pageOffset(input)
+  // The month line counts receipts that count (not reversed), in naira, within the same scope.
+  const month = and(
+    moneyScope(ctx),
+    numbered,
+    input.entityId ? eq(receipts.entityId, input.entityId) : undefined,
+    sql`${receipts.status} <> 'reversed'`,
+    gte(receipts.receivedOn, monthStart(today)),
+    lte(receipts.receivedOn, today),
+  )
+  const counted = (where: SQL | undefined) =>
+    ctx.db
+      .select({
+        n: count(),
+        total: sql<string>`coalesce(sum(${receipts.amountNgn}), 0)::numeric(14, 2)::text`,
+      })
+      .from(receipts)
+      .innerJoin(
+        subscriptions,
+        and(
+          eq(subscriptions.organizationId, receipts.organizationId),
+          eq(subscriptions.id, receipts.subscriptionId),
+        ),
+      )
+      .innerJoin(
+        contacts,
+        and(
+          eq(contacts.organizationId, receipts.organizationId),
+          eq(contacts.id, receipts.contactId),
+        ),
+      )
+      .innerJoin(
+        units,
+        and(eq(units.organizationId, receipts.organizationId), eq(units.id, subscriptions.unitId)),
+      )
+      .where(where)
+  const [items, [total], [monthly]] = await Promise.all([
+    joined(ctx.db)
+      .where(where)
+      .orderBy(...order)
+      .limit(limit)
+      .offset(offset),
+    counted(where),
+    counted(month),
+  ])
+  return {
+    ...toPage(items.map(toRow), input, total?.n ?? 0),
+    monthTotalNgn: monthly?.total ?? '0.00',
+    monthCount: monthly?.n ?? 0,
+  }
+}
+
+/** Why `ctx` can't clear this held receipt, or null when they can (nobody-else is checked on Clear). */
+export function clearRefusal(
+  ctx: Pick<Ctx, 'user'>,
+  r: { recordedByUserId: string; agentUserId: string },
+): string | null {
+  if (r.recordedByUserId === ctx.user.id) {
+    return 'You recorded this receipt, so someone else clears it.'
+  }
+  if (r.agentUserId === ctx.user.id) return 'You sold this unit, so someone else clears its cash.'
+  return null
+}
+
+export async function receiptDetail(ctx: Ctx, id: string, today: string): Promise<ReceiptDetail> {
+  const row = await scopedReceipt(ctx.db, ctx, id)
+  const [r] = await ctx.db
+    .select({
+      entityName: entities.name,
+      fxRate: receipts.fxRate,
+      fxRateSource: receipts.fxRateSource,
+      fxRateDate: receipts.fxRateDate,
+      bankName: collectionAccounts.bankName,
+      accountNumber: collectionAccounts.accountNumber,
+      bankReference: receipts.bankReference,
+      note: receipts.note,
+      recordedByUserId: receipts.recordedByUserId,
+      recordedByName: recorder,
+      recordedAt: receipts.createdAt,
+      heldAt: receipts.heldAt,
+      clearedAt: receipts.clearedAt,
+      clearedByName: sql<
+        string | null
+      >`(select u.name from users u where u.id = ${receipts.clearedByUserId})`,
+      clearNote: receipts.clearNote,
+      noOtherClearer: receipts.noOtherClearer,
+      duplicateOfId: receipts.duplicateOfReceiptId,
+      duplicateOfNumber: sql<
+        number | null
+      >`(select d.number from receipts d where d.organization_id = ${receipts.organizationId} and d.id = ${receipts.duplicateOfReceiptId})`,
+      agentUserId: subscriptions.salesAgentUserId,
+      buyerEmail: contacts.email,
+      amount: receipts.amount,
+    })
+    .from(receipts)
+    .innerJoin(
+      entities,
+      and(eq(entities.organizationId, receipts.organizationId), eq(entities.id, receipts.entityId)),
+    )
+    .innerJoin(
+      subscriptions,
+      and(
+        eq(subscriptions.organizationId, receipts.organizationId),
+        eq(subscriptions.id, receipts.subscriptionId),
+      ),
+    )
+    .innerJoin(
+      contacts,
+      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+    )
+    .leftJoin(
+      collectionAccounts,
+      and(
+        eq(collectionAccounts.organizationId, receipts.organizationId),
+        eq(collectionAccounts.id, receipts.collectionAccountId),
+      ),
+    )
+    .where(and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.id, id)))
+  if (!r) throw notFound()
+  const rows = await scheduleOf(ctx.db, ctx.organizationId, row.subscriptionId, today)
+  const statusOf = new Map(rows.map((x) => [x.id, x.status]))
+  const applied = await ctx.db
+    .select({
+      scheduleRowId: receiptAllocations.scheduleRowId,
+      label: scheduleRows.label,
+      amount: receiptAllocations.amount,
+      position: scheduleRows.position,
+    })
+    .from(receiptAllocations)
+    .innerJoin(
+      scheduleRows,
+      and(
+        eq(scheduleRows.organizationId, receiptAllocations.organizationId),
+        eq(scheduleRows.id, receiptAllocations.scheduleRowId),
+      ),
+    )
+    .where(
+      and(
+        eq(receiptAllocations.organizationId, ctx.organizationId),
+        eq(receiptAllocations.receiptId, id),
+      ),
+    )
+    .orderBy(asc(scheduleRows.dueOn), asc(scheduleRows.position))
+  const allocated = applied.reduce((s, a) => s.plus(a.amount), new Decimal(0))
+  const [reversal] = await ctx.db
+    .select({
+      reason: receiptReversals.reason,
+      note: receiptReversals.note,
+      requestedByName: users.name,
+      at: receiptReversals.createdAt,
+      approvedBy: receiptReversals.approvedBy,
+    })
+    .from(receiptReversals)
+    .innerJoin(users, eq(users.id, receiptReversals.requestedByUserId))
+    .where(
+      and(
+        eq(receiptReversals.organizationId, ctx.organizationId),
+        eq(receiptReversals.receiptId, id),
+      ),
+    )
+  const waitingId =
+    row.status === 'reversed'
+      ? null
+      : await pendingRequestId(ctx.db, ctx.organizationId, 'finance.receipt.reverse', {
+          type: RECEIPT_TARGET,
+          id,
+        })
+  const perms = ctx.member.permissions
+  const issued = !neverIssued({ status: row.status, heldAt: r.heldAt, clearedAt: r.clearedAt })
+  const clearRefused =
+    row.status === 'held'
+      ? clearRefusal(ctx, { recordedByUserId: r.recordedByUserId, agentUserId: r.agentUserId })
+      : null
+  const reverseRefusal =
+    row.status === 'reversed'
+      ? 'This receipt is already reversed.'
+      : waitingId
+        ? 'A reversal is already waiting for approval.'
+        : null
+  return {
+    ...row,
+    entityName: r.entityName,
+    fx:
+      r.fxRate && r.fxRateSource && r.fxRateDate
+        ? { rate: r.fxRate, source: r.fxRateSource, date: r.fxRateDate }
+        : null,
+    account: {
+      bankName: r.bankName ?? '',
+      accountTail: r.accountNumber ? accountTail(r.accountNumber) : '',
+    },
+    bankReference: r.bankReference,
+    note: r.note,
+    recordedByName: r.recordedByName,
+    recordedAt: r.recordedAt.toISOString(),
+    appliedTo: applied.map((a) => ({
+      scheduleRowId: a.scheduleRowId,
+      label: a.label,
+      amount: a.amount,
+      status: statusOf.get(a.scheduleRowId) ?? 'void',
+    })),
+    credit: toMoneyString(new Decimal(r.amount).minus(allocated)),
+    held: r.heldAt
+      ? {
+          clearedAt: r.clearedAt?.toISOString() ?? null,
+          clearedByName: r.clearedByName,
+          clearNote: r.clearNote,
+          noOtherClearer: r.noOtherClearer,
+        }
+      : null,
+    reversal: reversal
+      ? {
+          reason: reversal.reason,
+          note: reversal.note,
+          requestedByName: reversal.requestedByName,
+          reversedAt: reversal.at.toISOString(),
+          approvedBy: approverNames(reversal.approvedBy),
+        }
+      : null,
+    waiting: waitingId ? { requestId: waitingId } : null,
+    duplicateOf:
+      r.duplicateOfId && r.duplicateOfNumber !== null
+        ? { id: r.duplicateOfId, number: receiptRef(r.duplicateOfNumber) }
+        : null,
+    can: {
+      reverse: hasPermission(perms, 'finance', 'edit') && reverseRefusal === null,
+      clear: row.status === 'held' && hasPermission(perms, 'compliance', 'edit') && !clearRefused,
+      email: issued && row.status !== 'reversed' && Boolean(r.buyerEmail),
+    },
+    refusals: { reverse: reverseRefusal, clear: clearRefused },
+  }
+}
+
+/** The engine stores approvers as `{ name, position }`; older rows may hold plain names. */
+export function approverNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.map((a) =>
+    typeof a === 'string' ? a : String((a as { name?: unknown } | null)?.name ?? ''),
+  )
+}
+
+/** The Record receipt sheet's one read (finance.create). CONFLICT `subscription_closed`. */
+export async function receiptDraft(
+  ctx: Ctx,
+  subscriptionId: string,
+  today: string,
+): Promise<ReceiptDraft> {
+  const s = await subscriptionInScope(ctx.db, ctx, subscriptionId)
+  assertTakesMoney(s)
+  const [facts] = await ctx.db
+    .select({
+      buyerName: contacts.name,
+      buyerKind: contacts.kind,
+      buyerEmail: contacts.email,
+      unitNumber: units.number,
+      projectName: projects.name,
+      entityName: entities.name,
+    })
+    .from(contacts)
+    .innerJoin(units, and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)))
+    .innerJoin(
+      projects,
+      and(eq(projects.organizationId, contacts.organizationId), eq(projects.id, s.projectId)),
+    )
+    .innerJoin(
+      entities,
+      and(eq(entities.organizationId, contacts.organizationId), eq(entities.id, s.entityId)),
+    )
+    .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, s.contactId)))
+  if (!facts) throw notFound()
+  const [money, rows, accounts, lastRate, rule] = await Promise.all([
+    subscriptionMoney(ctx.db, ctx.organizationId, [s], today),
+    scheduleOf(ctx.db, ctx.organizationId, s.id, today),
+    ctx.db
+      .select({
+        id: collectionAccounts.id,
+        bankName: collectionAccounts.bankName,
+        accountName: collectionAccounts.accountName,
+        accountNumber: collectionAccounts.accountNumber,
+        currency: collectionAccounts.currency,
+      })
+      .from(collectionAccounts)
+      .where(
+        and(
+          eq(collectionAccounts.organizationId, ctx.organizationId),
+          eq(collectionAccounts.entityId, s.entityId),
+          eq(collectionAccounts.currency, s.currency),
+          sql`${collectionAccounts.archivedAt} is null`,
+        ),
+      )
+      .orderBy(asc(collectionAccounts.createdAt), asc(collectionAccounts.id)),
+    s.currency === 'NGN'
+      ? Promise.resolve([])
+      : ctx.db
+          .select({
+            rate: receipts.fxRate,
+            source: receipts.fxRateSource,
+            date: receipts.fxRateDate,
+          })
+          .from(receipts)
+          .where(
+            and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.currency, s.currency)),
+          )
+          .orderBy(desc(receipts.createdAt))
+          .limit(1),
+    cashRuleOn(ctx.db, facts.buyerKind as PayerKind, today),
+  ])
+  const m = money.get(s.id)
+  if (!m) throw notFound()
+  const last = lastRate[0]
+  return {
+    subscription: {
+      id: s.id,
+      number: subscriptionRef(s.number),
+      status: s.status,
+      buyerName: facts.buyerName,
+      unitNumber: facts.unitNumber,
+      projectName: facts.projectName,
+      entityId: s.entityId,
+      entityName: facts.entityName,
+      createdOn: s.subscribedOn,
+    },
+    currency: s.currency as ReceiptDraft['currency'],
+    money: m,
+    rows,
+    accounts: accounts.map((a) => ({ ...a, currency: a.currency as ReceiptDraft['currency'] })),
+    defaultMethod: defaultMethodFor(s.currency),
+    buyerEmail: facts.buyerEmail ? maskEmail(facts.buyerEmail) : null,
+    lastRate:
+      last?.rate && last.source && last.date
+        ? { rate: last.rate, source: last.source, date: last.date }
+        : // No receipt in this currency yet: the sale's own rate.
+          s.fxRate && s.fxRateSource && s.fxRateDate
+          ? { rate: s.fxRate, source: s.fxRateSource, date: s.fxRateDate }
+          : null,
+    cashRule: rule ? { limitNgn: toMoneyString(rule.value), verified: rule.verifiedAt !== null } : null,
+  }
+}
+
+/** The Record receipt picker: SUB number, buyer name or phone, unit (finance.create). */
+export async function receiptSubscriptions(
+  ctx: Ctx,
+  input: z.output<typeof receiptSubscriptionsInput>,
+  today: string,
+) {
+  const q = input.q.trim()
+  const like = likePattern(q)
+  const subNumber = /^(sub-?)?\d+$/i.test(q) ? Number(q.replace(/\D/g, '')) : null
+  const found = await ctx.db
+    .select({
+      id: subscriptions.id,
+      number: subscriptions.number,
+      currency: subscriptions.currency,
+      buyerName: contacts.name,
+      unitNumber: units.number,
+      projectName: projects.name,
+      entityName: entities.name,
+    })
+    .from(subscriptions)
+    .innerJoin(
+      contacts,
+      and(
+        eq(contacts.organizationId, subscriptions.organizationId),
+        eq(contacts.id, subscriptions.contactId),
+      ),
+    )
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, subscriptions.organizationId), eq(units.id, subscriptions.unitId)),
+    )
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, subscriptions.organizationId),
+        eq(projects.id, subscriptions.projectId),
+      ),
+    )
+    .innerJoin(
+      entities,
+      and(
+        eq(entities.organizationId, subscriptions.organizationId),
+        eq(entities.id, subscriptions.entityId),
+      ),
+    )
+    .where(
+      and(
+        moneyScope(ctx),
+        sql`${subscriptions.status} in ('offered', 'active', 'completed')`,
+        or(
+          ilike(contacts.name, like),
+          ilike(contacts.phone, like),
+          ilike(units.number, like),
+          subNumber !== null ? eq(subscriptions.number, subNumber) : undefined,
+        ),
+      ),
+    )
+    .orderBy(desc(subscriptions.number))
+    .limit(input.pageSize)
+  const money = await subscriptionMoney(ctx.db, ctx.organizationId, found, today)
+  return {
+    items: found.map((f) => ({
+      id: f.id,
+      number: subscriptionRef(f.number),
+      buyerName: f.buyerName,
+      unitNumber: f.unitNumber,
+      projectName: f.projectName,
+      entityName: f.entityName,
+      currency: f.currency as ReceiptDraft['currency'],
+      balance: money.get(f.id)?.balance ?? '0.00',
+    })),
+  }
+}
+
+/** Sales' view: the subscription's receipts, oldest first (sales.view, subscription scope). */
+export async function subscriptionReceiptList(ctx: Ctx, subscriptionId: string) {
+  await subscriptionInScope(ctx.db, ctx, subscriptionId)
+  const rows = await joined(ctx.db)
+    .where(and(moneyScope(ctx), numbered, eq(receipts.subscriptionId, subscriptionId)))
+    .orderBy(asc(receipts.receivedOn), asc(receipts.number))
+  return {
+    items: rows.map(toRow).map((r) => ({
+      id: r.id,
+      number: r.number,
+      receivedOn: r.receivedOn,
+      amount: r.amount,
+      currency: r.currency,
+      method: r.method,
+      status: r.status,
+    })),
+  }
+}
+
+/** The digest of what a receipt of `amount` would do now: for tests and the seed (no browser). */
+export async function expectedAllocation(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptionId: string,
+  amount: string,
+  today: string,
+): Promise<string> {
+  const rows = await scheduleOf(db, organizationId, subscriptionId, today)
+  return allocationDigest(allocate(allocatable(rows), amount))
+}
