@@ -79,7 +79,7 @@ describe('sales.subscriptions.extendOffer', () => {
         emailLetter: false,
       })
       const after = await w.dates(sub.id)
-      const moved = after.filter(([label], i) => before[i]?.[1] !== after[i]?.[1]).map(([l]) => l)
+      const moved = after.filter((_, i) => before[i]?.[1] !== after[i]?.[1]).map(([l]) => l)
       expect(moved).toEqual(['Deposit', 'Legal fee'])
       expect(after.find(([l]) => l === 'Deposit')?.[1]).toBe(until)
       const letters = await tx
