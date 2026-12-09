@@ -18,6 +18,7 @@ import {
   units,
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { receiptsWorld } from '@/modules/payments/receipts.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
@@ -2606,4 +2607,87 @@ describe('permissions matrix: branding', MATRIX, () => {
         client.branding.saveCompany({ entityId: victoria.id, mode: 'same' }),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
+})
+
+describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await receiptsWorld(tx)
+      await w.reverseRule()
+      const sub = await w.offer('A-02', w.adaeze.id)
+      const paid = await w.record(w.tunde.user, sub, '1000000.00')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, PermissionModule, PermissionAction, () => Promise<unknown>][] = [
+        ['accounts.list', 'finance', 'view', () => client.finance.collectionAccounts.list({})],
+        [
+          'accounts.create',
+          'finance',
+          'edit',
+          () =>
+            client.finance.collectionAccounts.create({
+              entityId: w.victoria.id,
+              bankCode: '058',
+              bankName: 'Guaranty Trust Bank',
+              accountName: 'Collections',
+              accountNumber: '3333333333',
+              currency: 'NGN',
+              showOnLetters: true,
+            }),
+        ],
+        ['receipts.list', 'finance', 'view', () => client.finance.receipts.list({})],
+        [
+          'receipts.get',
+          'finance',
+          'view',
+          () => client.finance.receipts.get({ id: paid.receipt.id }),
+        ],
+        [
+          'receipts.pdfLink',
+          'finance',
+          'view',
+          () => client.finance.receipts.pdfLink({ id: paid.receipt.id }),
+        ],
+        [
+          'receipts.draft',
+          'finance',
+          'create',
+          () => client.finance.receipts.draft({ subscriptionId: sub }),
+        ],
+        [
+          'receipts.record',
+          'finance',
+          'create',
+          async () =>
+            client.finance.receipts.record(
+              await w.input(sub, '1000.00', { reference: `matrix-${role}`, email: false }),
+            ),
+        ],
+        [
+          'receipts.reverse',
+          'finance',
+          'edit',
+          () =>
+            client.finance.receipts.reverse({
+              id: paid.receipt.id,
+              reason: 'wrong_amount',
+              note: 'Typed the wrong amount',
+            }),
+        ],
+        ['heldCash.list', 'compliance', 'edit', () => client.finance.heldCash.list({})],
+        [
+          'sales receipts',
+          'sales',
+          'view',
+          () => client.sales.subscriptions.receipts({ subscriptionId: sub }),
+        ],
+      ]
+      for (const [name, module, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
 })
