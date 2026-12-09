@@ -13,6 +13,16 @@ export const UNIT_KIND_LABELS: Readonly<Record<UnitKind, string>> = {
   other: 'Other',
 }
 
+/** How finished a type's homes are when sold (design price-sheet.md §7.3); optional. */
+export const FINISH_STATES = ['carcass', 'semi_finished', 'finished'] as const
+export type FinishState = (typeof FINISH_STATES)[number]
+
+export const FINISH_STATE_LABELS: Readonly<Record<FinishState, string>> = {
+  carcass: 'Carcass',
+  semi_finished: 'Semi finished',
+  finished: 'Finished',
+}
+
 /**
  * Stored unit statuses. Slice 1 moves only available ⇄ not_released; the rest arrive with
  * reservations and subscriptions (slice 3), allocation (5) and handover (R4). All six exist now

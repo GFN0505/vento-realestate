@@ -77,6 +77,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Same origin in development: no CORS, and auth cookies just work.
-    proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl },
+    // /p is the public price sheet, rendered by the API (decision 0044).
+    proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl, '/p/': apiUrl },
   },
 })

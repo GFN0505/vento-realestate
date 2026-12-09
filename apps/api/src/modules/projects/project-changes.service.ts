@@ -30,6 +30,7 @@ import { badRequest, conflict } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadActiveEntity } from '@/modules/land/land-access'
+import { turnOffLinksFor } from '@/modules/sales/price-sheet-links'
 import { areaUnitCounts } from '@/modules/sales/project-units'
 import { assertWithinLimit } from '@/platform/limits'
 import { baselineOnConstruction } from './budget-writes'
@@ -460,6 +461,9 @@ async function setArchived(ctx: ServiceContext, id: string, archive: boolean): P
         target: projectTarget(p),
         metadata: { entityId: p.entityId },
       })
+      // An archived project's price link dies with it, for good (restoring doesn't revive it).
+      if (archive)
+        await turnOffLinksFor(tx, ctx.organizationId, { projectIds: [p.id] }, 'project_archived')
     }
     return projectRow(tx, ctx, id)
   })

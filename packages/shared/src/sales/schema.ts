@@ -13,6 +13,7 @@ import { ENCUMBRANCE_TYPES } from '../land/encumbrance'
 import { areaName } from '../projects/schema'
 import {
   CHARGE_NAME_MAX,
+  FINISH_STATES,
   GRID_PAGE_SIZE,
   MAX_BEDROOMS,
   MAX_CHARGES,
@@ -149,12 +150,16 @@ export const discountLimitPercent = z
 
 // Unit types ---------------------------------------------------------------------------------
 
+/** "Not stated" is null. */
+export const finishState = z.enum(FINISH_STATES, { message: 'Choose a finish' })
+
 export const createUnitTypeInput = z.strictObject({
   projectId: id,
   name: typeName,
   kind: unitKind,
   bedrooms: bedrooms.nullish(),
   sizeSqm,
+  finishState: finishState.nullish(),
 })
 export type CreateUnitTypeInput = z.input<typeof createUnitTypeInput>
 
@@ -164,6 +169,7 @@ export const updateUnitTypeInput = z.strictObject({
   kind: unitKind.optional(),
   bedrooms: bedrooms.nullish(),
   sizeSqm: sizeSqm.optional(),
+  finishState: finishState.nullish(),
 })
 export type UpdateUnitTypeInput = z.input<typeof updateUnitTypeInput>
 
@@ -182,6 +188,7 @@ export const newUnitTypeInput = z.strictObject({
   kind: unitKind,
   bedrooms: bedrooms.nullish(),
   sizeSqm,
+  finishState: finishState.nullish(),
 })
 
 export const unitRunRow = z
@@ -360,6 +367,7 @@ export const unitType = z.object({
   kind: unitKind,
   bedrooms: z.number().int().nullable(),
   sizeSqm: sizeText,
+  finishState: finishState.nullable(),
   /** Live units of this type. */
   unitCount: count,
 })

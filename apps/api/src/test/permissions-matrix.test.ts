@@ -10,12 +10,20 @@ import {
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { memberProjectLimits, milestoneEvidence, projects, units } from '@/db/schema'
+import {
+  memberProjectLimits,
+  milestoneEvidence,
+  projectParcels,
+  projects,
+  units,
+} from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
 import {
   archiveEntityRow,
+  contextFor,
   createApprovalRule,
   createBoqItem,
   createBoundary,
@@ -1949,6 +1957,32 @@ async function salesMatrix(
     effectiveFrom: '2099-01-01',
   })
   const fields = { name: 'Phase 3 prices', effectiveFrom: '2099-02-01' }
+  // The price sheet (slice 3): current lists, a live link to turn off and one to restore.
+  for (const [p, t] of [
+    [project, type],
+    [other, otherType],
+    [third, null],
+  ] as const) {
+    await createPriceList(tx, org, p, {
+      name: 'Current prices',
+      status: 'approved',
+      prices: t ? [{ typeId: t.id, price: '85000000.00' }] : [],
+    })
+  }
+  // With Land on, a project sells (and so prints a sheet) only on a linked parcel.
+  const land = await createParcel(tx, org, { entityId, name: `${prefix} land` })
+  await tx.insert(projectParcels).values(
+    [project, other].map((p) => ({
+      organizationId: org.id,
+      projectId: p.id,
+      parcelId: land.id,
+      linkedByUserId: org.owner.id,
+    })),
+  )
+  const ownerCtx = await contextFor(tx, org.owner, org)
+  await createLink(ownerCtx, project.id)
+  const restorable = (await createLink(ownerCtx, other.id)).link
+  await turnOffLink(ownerCtx, other.id)
   type SalesCase = Case & { action: PermissionAction; module?: 'sales' | 'settings' }
   const cases: SalesCase[] = [
     {
@@ -2073,6 +2107,46 @@ async function salesMatrix(
       call: (x) => x.sales.settings.update({ expectedVersion: 0, discountLimitPercent: '6' }),
     },
     { name: 'sales.home', action: 'view', call: (x) => x.sales.home({}) },
+    {
+      name: 'sales.priceSheet.get',
+      action: 'view',
+      call: (x) => x.sales.priceSheet.get({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceSheet.html',
+      action: 'view',
+      call: (x) => x.sales.priceSheet.html({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceSheet.pdf',
+      action: 'view',
+      call: (x) => x.sales.priceSheet.pdf({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceSheet.combined',
+      action: 'view',
+      call: (x) => x.sales.priceSheet.combined({ entityId, projectIds: 'all' }),
+    },
+    {
+      name: 'sales.priceSheet.combinedPdf',
+      action: 'view',
+      call: (x) => x.sales.priceSheet.combinedPdf({ entityId, projectIds: 'all' }),
+    },
+    {
+      name: 'sales.priceSheet.createLink',
+      action: 'edit',
+      call: (x) => x.sales.priceSheet.createLink({ projectId: third.id }),
+    },
+    {
+      name: 'sales.priceSheet.turnOffLink',
+      action: 'edit',
+      call: (x) => x.sales.priceSheet.turnOffLink({ projectId: project.id }),
+    },
+    {
+      name: 'sales.priceSheet.restoreLink',
+      action: 'edit',
+      call: (x) => x.sales.priceSheet.restoreLink({ linkId: restorable.id }),
+    },
   ]
   return { client, cases, projectIds: [project.id, other.id, third.id, removable.id] }
 }
@@ -2140,7 +2214,9 @@ describe('permissions matrix: Sales', MATRIX, () => {
           x.action === 'view' &&
           x.name !== 'sales.units.list' &&
           x.name !== 'sales.home' &&
-          x.name !== 'sales.settings.get',
+          x.name !== 'sales.settings.get' &&
+          // Her company: the combined sheet lists only her projects, none of these.
+          !x.name.startsWith('sales.priceSheet.combined'),
       )) {
         await expect(c.call(other.client), c.name).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
@@ -2455,6 +2531,79 @@ describe('permissions matrix: payment plans', MATRIX, () => {
       const elsewhere = await createProject(tx, org, { entityId: victoria.id, name: 'Elsewhere' })
       await expect(
         client.sales.planTemplates.forProject({ projectId: elsewhere.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+})
+
+/**
+ * Branding (Sales slice 3, plan §6): Settings view reads, Settings edit saves; the organization's
+ * brand needs every company, a company's own needs that company.
+ */
+type BrandingClient = ReturnType<typeof clientAs>['client']
+
+describe('permissions matrix: branding', MATRIX, () => {
+  const draft = {
+    logoFileId: null,
+    primary: '#14532D',
+    accent: null,
+    phone: null,
+    email: null,
+    address: null,
+    website: null,
+    tagline: null,
+    whatsapp: null,
+    instagram: null,
+    facebook: null,
+    xHandle: null,
+    tiktok: null,
+  }
+  const cases = (entityId: string) =>
+    [
+      { name: 'branding.get', action: 'view', call: (x: BrandingClient) => x.branding.get({}) },
+      {
+        name: 'branding.save',
+        action: 'edit',
+        allEntities: true,
+        call: (x: BrandingClient) => x.branding.save({ expectedVersion: 0, ...draft }),
+      },
+      {
+        name: 'branding.saveCompany',
+        action: 'edit',
+        call: (x: BrandingClient) => x.branding.saveCompany({ entityId, mode: 'same' }),
+      },
+      {
+        name: 'branding.preview',
+        action: 'edit',
+        call: (x: BrandingClient) => x.branding.preview(draft),
+      },
+    ] as const
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { victoria, actor } = await projectsActor(tx, role)
+      const { client } = clientAs(tx, actor)
+      for (const c of cases(victoria.id)) {
+        const allows = defaultRoleAllows(role, 'settings', c.action)
+        expect({ procedure: c.name, result: await outcome(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets Funmi brand Parkview but not the organization, and not see Victoria Gardens', () =>
+    withRollback(async (tx) => {
+      const { parkview, victoria, actor } = await projectsActor(tx, 'funmi')
+      const { client } = clientAs(tx, actor)
+      for (const c of cases(parkview.id)) {
+        expect({ procedure: c.name, result: await reasonOf(() => c.call(client)) }).toEqual({
+          procedure: c.name,
+          result: 'allEntities' in c ? 'all_entities_required' : 'allowed',
+        })
+      }
+      await expect(
+        client.branding.saveCompany({ entityId: victoria.id, mode: 'same' }),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 })

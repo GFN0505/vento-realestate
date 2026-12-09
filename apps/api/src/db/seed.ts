@@ -54,6 +54,7 @@ import {
   staffInvitations,
   users,
 } from './schema'
+import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
@@ -573,6 +574,7 @@ async function seed() {
         .where(inArray(organizations.name, [ORGANIZATION, LEKKI]))
     ).map((o) => o.id),
   )
+  const branding = await seedVentoBranding()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -599,6 +601,7 @@ async function seed() {
     priceLists: sales.priceLists,
     buyers: buyers.buyers,
     paymentPlans: plans.templates,
+    brands: branding.brands,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -607,6 +610,10 @@ async function seed() {
   process.stdout.write(
     `Staff invitation for ${STAFF_INVITEE.name} (${STAFF_INVITEE.email}), new each run:\n  ${staffLink}\n\n`,
   )
+  if (branding.linkUrl) {
+    // A share token is a credential: shown once on the console, like the invitation links.
+    process.stdout.write(`Victoria Gardens Phase 2 price sheet, shared:\n  ${branding.linkUrl}\n\n`)
+  }
   for (const [email, secret] of adminSecrets) {
     process.stdout.write(
       `Super-admin ${email}: two-step is on. Add this secret to an authenticator app now; it isn't shown again:\n  ${secret}\n\n`,
@@ -979,6 +986,32 @@ async function seedVentoBuyers() {
     organizationId: org.id,
     grace: await person('grace@ventohomes.ng'),
     ngozi: await person('ngozi@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Branding and the shared price sheet (seed-branding.ts): Olumide's brand for the organization and
+ * Parkview's own; Grace shares Victoria Gardens Phase 2. After the price lists and plans.
+ */
+async function seedVentoBranding() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedBranding(db, {
+    organizationId: org.id,
+    owner: await person('olumide@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
     storage: seedStorage,
   })
 }

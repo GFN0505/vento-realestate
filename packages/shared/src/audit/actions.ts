@@ -258,6 +258,21 @@ export const AUDIT_ACTIONS = [
   'sales.plan_template.default_set',
   /** On the old default when another takes it: `metadata.newDefaultId`, `newDefaultName`. */
   'sales.plan_template.default_cleared',
+  // Sales slice 3: the availability and price sheet and its share link. They target the project
+  // with `metadata.projectId`, `entityId`; never a unit list, a token or its address.
+  /** A PDF made by staff: `metadata.units` (how many), `link` (whether a QR printed). */
+  'sales.price_sheet.issued',
+  /** `metadata.linkId`. */
+  'sales.price_sheet_link.created',
+  /** `metadata.linkId`, `reason` (`person`, `project_archived`, `company_archived`, `feature_off`). */
+  'sales.price_sheet_link.turned_off',
+  /** Undo within 15 minutes: `metadata.linkId`. */
+  'sales.price_sheet_link.restored',
+  // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
+  // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
+  'platform.branding.updated',
+  /** A company's branding: `metadata.mode` (`own` or `same`). */
+  'platform.branding.company_override_set',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

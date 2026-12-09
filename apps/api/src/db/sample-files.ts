@@ -83,6 +83,42 @@ export function samplePng(): Uint8Array {
   )
 }
 
+/**
+ * A `width`×`height` RGB PNG: a solid band of `rgb` with a white plate in the middle, marked
+ * "SPECIMEN" in its Description chunk. The seed's fictional brand logos and the logo tests.
+ */
+export function sampleLogoPng(
+  rgb: [number, number, number],
+  width = 480,
+  height = 160,
+): Uint8Array {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2, 0, 0, 0], 8) // 8-bit RGB, no interlace
+  const rows: Buffer[] = []
+  const inset = Math.floor(height / 4)
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(width * 3 + 1) // filter byte 0, then pixels
+    for (let x = 0; x < width; x++) {
+      const plate = y >= inset && y < height - inset && x >= inset && x < height - inset
+      const [r, g, b] = plate ? [255, 255, 255] : rgb
+      row.set([r, g, b], 1 + x * 3)
+    }
+    rows.push(row)
+  }
+  const text = Buffer.from(`Description\0SPECIMEN logo · ${SAMPLE_CAPTION}`, 'latin1')
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', header),
+      chunk('tEXt', text),
+      chunk('IDAT', deflateSync(Buffer.concat(rows))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+  )
+}
+
 // A solid-colour baseline JPEG, as a phone's canvas would write one (JFIF, no camera
 // metadata): the seed's site photos and the site-photo tests. One quantisation table of ones and
 // DC-only blocks keep the encoder to a few lines; the standard DC code lengths, one AC symbol (EOB).

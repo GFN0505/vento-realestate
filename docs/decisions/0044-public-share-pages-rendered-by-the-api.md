@@ -1,7 +1,7 @@
 # 0044 · Public share pages: hashed and sealed tokens, rendered by the API without JavaScript
 
 - **Date:** 2026-12-08
-- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 plan, question 3)
+- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 plan, question 3); built in Sales slice 3 PR 2 (`apps/api/src/public/`)
 
 ## Context
 The availability and price sheet (Sales slice 3) is the first page anyone can open without

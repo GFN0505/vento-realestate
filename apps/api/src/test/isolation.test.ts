@@ -12,6 +12,7 @@ import {
   approvalRules,
   auditEvents,
   boqItems,
+  brandings,
   budgetBaselines,
   buyerKyc,
   buyerKycDocuments,
@@ -43,6 +44,7 @@ import {
   paymentPlanTemplates,
   priceListPrices,
   priceLists,
+  priceSheetLinks,
   projectAreas,
   projectIssues,
   projectMilestones,
@@ -73,6 +75,8 @@ import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { vendorCalls } from '@/modules/projects/vendors.test-world'
+import { priceSheetWorld } from '@/modules/sales/price-sheet.test-world'
+import { createLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueSuffix, withRollback } from './db'
 import {
@@ -1853,6 +1857,80 @@ describe('organization isolation: Sales units and price lists (slice 1)', () => 
       expect((await client.sales.home({ entityId: theirProject.entityId })).availability).toEqual(
         [],
       )
+    }))
+})
+
+describe('organization isolation: price sheet and branding (Sales slice 3)', () => {
+  it('answers not found for their projects, links and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const theirs = await priceSheetWorld(tx)
+      const { link } = await createLink(await theirs.ctxOf(theirs.grace.user), theirs.vg.id)
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const rows = async () => ({
+        links: await tx
+          .select()
+          .from(priceSheetLinks)
+          .where(eq(priceSheetLinks.organizationId, theirs.org.id)),
+        brands: await tx
+          .select()
+          .from(brandings)
+          .where(eq(brandings.organizationId, theirs.org.id)),
+      })
+      const before = await rows()
+      const projectId = theirs.vg.id
+      const draft = {
+        logoFileId: null,
+        primary: '#14532D',
+        accent: null,
+        phone: null,
+        email: null,
+        address: null,
+        website: null,
+        tagline: null,
+        whatsapp: null,
+        instagram: null,
+        facebook: null,
+        xHandle: null,
+        tiktok: null,
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['priceSheet.get', () => client.sales.priceSheet.get({ projectId })],
+        ['priceSheet.html', () => client.sales.priceSheet.html({ projectId })],
+        ['priceSheet.pdf', () => client.sales.priceSheet.pdf({ projectId })],
+        ['priceSheet.createLink', () => client.sales.priceSheet.createLink({ projectId })],
+        ['priceSheet.turnOffLink', () => client.sales.priceSheet.turnOffLink({ projectId })],
+        ['priceSheet.restoreLink', () => client.sales.priceSheet.restoreLink({ linkId: link.id })],
+        [
+          'priceSheet.combined',
+          () =>
+            client.sales.priceSheet.combined({ entityId: theirs.victoria.id, projectIds: 'all' }),
+        ],
+        [
+          'priceSheet.combinedPdf',
+          () =>
+            client.sales.priceSheet.combinedPdf({
+              entityId: theirs.victoria.id,
+              projectIds: 'all',
+            }),
+        ],
+        [
+          'branding.get (their company)',
+          () => client.branding.get({ entityId: theirs.victoria.id }),
+        ],
+        [
+          'branding.saveCompany',
+          () => client.branding.saveCompany({ entityId: theirs.victoria.id, mode: 'same' }),
+        ],
+        [
+          'branding.preview (their company)',
+          () => client.branding.preview({ ...draft, entityId: theirs.victoria.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await rows()).toEqual(before)
     }))
 })
 

@@ -1,4 +1,5 @@
 import {
+  FINISH_STATES,
   PRICE_CHARGE_BASES,
   PRICE_CHARGE_DUES,
   PRICE_LIST_APPROVAL_BASES,
@@ -36,6 +37,7 @@ import { projectAreas, projects } from './projects'
 // can't name another project's type or unit. List prices are never stored (decision 0040).
 
 export const unitKind = pgEnum('unit_kind', UNIT_KINDS)
+export const finishState = pgEnum('finish_state', FINISH_STATES)
 export const unitStatus = pgEnum('unit_status', UNIT_STATUSES)
 export const priceListStatus = pgEnum('price_list_status', PRICE_LIST_STATUSES)
 export const priceChargeBasis = pgEnum('price_charge_basis', PRICE_CHARGE_BASES)
@@ -61,6 +63,8 @@ export const unitTypes = pgTable(
     bedrooms: smallint(),
     /** Units copy it when created; a later edit doesn't change them. */
     sizeSqm: numeric({ precision: 10, scale: 2 }).notNull(),
+    /** Optional (design price-sheet.md §7.3): null is "not stated". */
+    finishState: finishState(),
     createdByUserId: byUser().notNull(),
     ...timestamps,
   },

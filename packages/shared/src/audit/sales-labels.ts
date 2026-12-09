@@ -64,4 +64,27 @@ export const salesWhat = {
     const kind = text(e, 'kind')
     return on(kind === 'cac_certificate' ? 'Opened the CAC certificate' : 'Opened the ID scan', e)
   },
+  priceSheetIssued: (e: Event) => {
+    const n = e.metadata?.units
+    return on(
+      typeof n === 'number'
+        ? `Made a price sheet of ${n.toLocaleString('en-NG')} ${n === 1 ? 'unit' : 'units'}`
+        : 'Made a price sheet',
+      e,
+    )
+  },
+  linkCreated: (e: Event) => on('Shared a price sheet link', e),
+  linkTurnedOff: (e: Event) => {
+    const reason = text(e, 'reason')
+    const why =
+      reason === 'project_archived'
+        ? ' (project archived)'
+        : reason === 'company_archived'
+          ? ' (company archived)'
+          : reason === 'feature_off'
+            ? ' (Sales not available)'
+            : ''
+    return on(`Turned off the price sheet link${why}`, e)
+  },
+  linkRestored: (e: Event) => on('Turned the price sheet link back on', e),
 }

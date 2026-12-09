@@ -8,7 +8,12 @@ apps/
   api/                     Hono + oRPC server (Node 24)
     src/
       index.ts             starts the HTTP server, graceful shutdown
-      app.ts               createApp({ db, mailer?, storage?, auth? }): middleware, /health, /api/auth/*, /rpc
+      app.ts               createApp({ db, mailer?, storage?, auth? }): middleware, /p (public price
+                           sheet), /health, /api/auth/*, /rpc; the request log redacts /p/<token>
+      public/              the only non-oRPC pages (decision 0044): price-sheet.routes.ts (shape check,
+                           rate limits, one read by token hash, live checks, render; one neutral 404),
+                           price-sheet-html.ts (plain HTML, inline CSS under a nonce, no JavaScript),
+                           semaphore.ts (the PDF render cap)
       env.ts               zod-validated environment, fails fast on startup
       context.ts           BaseContext every procedure receives (db, headers, auth, mailer, storage)
       api-contract.ts      apiContract = { ...contract, console: consoleContract } (the server implements both)
@@ -94,12 +99,20 @@ apps/
                            (sales.price_list.approve), sales-settings, sales-home. Slice 2: buyer-access.ts
                            (buyerScope, loadBuyer, timeZoneFor), buyers.service + buyers-read, contacts-read
                            (directory, profile, activity), kyc.service + kyc-read (save, verify, flag, the
-                           card, verifyCheck), kyc-verifiers.ts (the slice 3 seams), sales.router.ts
+                           card, verifyCheck), kyc-verifiers.ts (the slice 3 seams), sales.router.ts.
+                           Slice 3 PR 2: price-sheet-model.ts (sellable units by type; no unit numbers,
+                           sizes or blocks), price-sheet-render.ts (model → view → HTML or PDF),
+                           price-sheet.service.ts (panel, preview, PDFs, combined), price-sheet-links.ts
+                           (create, turn off, Undo, system turn-off on archive; token hashed and sealed)
       modules/payments/    Payments slice 1 (decision 0042): plans.service.ts (templates: create,
                            update, retire, restore, delete, default, ensureStarterTemplates under the
                            plan-templates:<org> lock), plans-read.ts (list, offeredOnProject),
                            payments.router.ts (served under `sales.planTemplates` and
                            `sales.schedules`), seam.ts (the only file modules/sales may import)
+      modules/branding/    Settings → Branding (on `platform`): branding.service.ts (organization and company
+                           rows, version check, logo kept, audit diff), brand-for.ts (the brand an output
+                           uses: the company's, else the organization's, else the default),
+                           branding-preview.ts (specimen sheet and letter heading, nothing stored)
       modules/contacts/    shared by every role module (vendors, buyers): contact-audit.ts (changedFields,
                            personal details as markers), contact-match.ts (the duplicate check and the
                            contact-keys lock), contact-edit-rights.ts (visible roles, the shared-field

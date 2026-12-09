@@ -27,6 +27,8 @@ const envSchema = z.object({
   EMAIL_DEV_DIR: z.string().min(1).default('.mail'),
   AUTH_RATE_LIMIT: onOff.default('on'),
   TRUSTED_IP_HEADER: optionalText.transform((v) => v?.toLowerCase()),
+  /** Proxies in front of the API that append to TRUSTED_IP_HEADER; the client is that many from the right. */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   SEED_PASSWORD: optionalText,
   /** Seconds between reloads of the feature snapshot; changes reach every server within this. */
   FEATURE_SNAPSHOT_REFRESH_SECONDS: z.coerce.number().int().min(1).max(30).default(10),
@@ -91,6 +93,15 @@ if (
   new URL(parsed.data.WEB_ORIGIN).protocol !== 'https:'
 ) {
   console.error('Invalid environment variables (see .env.example):\n  - WEB_ORIGIN: Use https://')
+  process.exit(1)
+}
+
+// Behind the reverse proxy every request comes from the proxy's address: without the header,
+// every per-IP limit (sign-in, the public price sheet) would be one limit shared by everyone.
+if (parsed.data.NODE_ENV === 'production' && !parsed.data.TRUSTED_IP_HEADER) {
+  console.error(
+    'Invalid environment variables (see .env.example):\n  - TRUSTED_IP_HEADER: Required in production',
+  )
   process.exit(1)
 }
 

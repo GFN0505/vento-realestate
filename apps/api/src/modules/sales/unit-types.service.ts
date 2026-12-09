@@ -1,5 +1,6 @@
 import {
   type createUnitTypeInput,
+  FINISH_STATE_LABELS,
   type listUnitTypesInput,
   MAX_TYPES,
   UNIT_KIND_LABELS,
@@ -39,6 +40,7 @@ function toType(row: TypeRow, unitCount: number): UnitType {
     kind: row.kind,
     bedrooms: row.bedrooms,
     sizeSqm: row.sizeSqm,
+    finishState: row.finishState,
     unitCount,
   }
 }
@@ -78,6 +80,7 @@ export async function typesOf(db: DbOrTx, organizationId: string, projectId: str
       kind: unitTypes.kind,
       bedrooms: unitTypes.bedrooms,
       sizeSqm: unitTypes.sizeSqm,
+      finishState: unitTypes.finishState,
     })
     .from(unitTypes)
     .where(and(eq(unitTypes.organizationId, organizationId), eq(unitTypes.projectId, projectId)))
@@ -124,6 +127,7 @@ export async function insertTypes(
         kind: t.kind,
         bedrooms: t.bedrooms ?? null,
         sizeSqm: t.sizeSqm,
+        finishState: t.finishState ?? null,
         createdByUserId: ctx.user.id,
       })),
     )
@@ -147,12 +151,13 @@ export async function insertTypes(
   return rows
 }
 
-function typeAudit(t: Pick<TypeRow, 'name' | 'kind' | 'bedrooms' | 'sizeSqm'>) {
+function typeAudit(t: Pick<TypeRow, 'name' | 'kind' | 'bedrooms' | 'sizeSqm' | 'finishState'>) {
   return {
     name: t.name,
     unitKind: UNIT_KIND_LABELS[t.kind],
     bedrooms: t.bedrooms === null ? null : String(t.bedrooms),
     sizeSqm: t.sizeSqm,
+    finish: t.finishState === null ? null : FINISH_STATE_LABELS[t.finishState],
   }
 }
 
@@ -238,6 +243,7 @@ export async function updateUnitType(
       kind: input.kind ?? before.kind,
       bedrooms: input.bedrooms === undefined ? before.bedrooms : input.bedrooms,
       sizeSqm: input.sizeSqm ?? before.sizeSqm,
+      finishState: input.finishState === undefined ? before.finishState : input.finishState,
     }
     const was = typeAudit(before)
     const now = typeAudit(next)

@@ -3,6 +3,7 @@ import { accountRouter } from '@/modules/account/account.router'
 import { approvalRulesRouter } from '@/modules/approval-rules/approval-rules.router'
 import { approvalsRouter } from '@/modules/approvals/approvals.router'
 import { auditRouter } from '@/modules/audit/audit.router'
+import { brandingRouter } from '@/modules/branding/branding.router'
 import { checklistRouter } from '@/modules/checklist/checklist.router'
 import { entitiesRouter } from '@/modules/entities/entities.router'
 import { filesRouter } from '@/modules/files/files.router'
@@ -34,6 +35,7 @@ export const router = os.router({
   approvals: approvalsRouter,
   approvalRules: approvalRulesRouter,
   audit: auditRouter,
+  branding: brandingRouter,
   files: filesRouter,
   land: landRouter,
   projects: projectsRouter,

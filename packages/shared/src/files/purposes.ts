@@ -52,8 +52,11 @@ const TYPE_ALIASES: Record<string, FileKind> = {
 }
 
 export type FilePurposeDef = {
-  /** The catalog feature; unavailable → NOT_FOUND, as the middleware would answer. */
-  feature: FeatureKey
+  /**
+   * The catalog feature; unavailable → NOT_FOUND, as the middleware would answer. null: a
+   * platform purpose with no flag (a brand logo).
+   */
+  feature: FeatureKey | null
   /** The permission an upload needs; missing → FORBIDDEN. */
   module: PermissionModule
   action: PermissionAction
@@ -79,6 +82,13 @@ export type FilePurposeDef = {
    * `all_entities_required`.
    */
   wholeOrganization?: true
+  /**
+   * The narrowest an image may be, in pixels, read from the PNG or JPEG header at completion
+   * (a logo has to print sharp). Refused with `kindMessage` and `invalidReason`.
+   */
+  minWidth?: number
+  /** The BAD_REQUEST reason for a wrong kind, size or width; `file_type` / `file_too_large` when absent. */
+  invalidReason?: 'logo_invalid'
 }
 
 // Append only: each is a value of the `file_purpose` enum.
@@ -90,6 +100,7 @@ export const FILE_PURPOSE_KEYS = [
   'delivery_note',
   'purchase_order_pdf',
   'kyc_document',
+  'brand_logo',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -178,6 +189,22 @@ export const FILE_PURPOSES = {
     kindMessage: 'Upload a PDF or a photo (JPG). Photos are prepared on your phone.',
     rejectMetadata: true,
   },
+  /**
+   * The organization's or a company's logo (Sales slice 3, branding): PNG or JPEG only (no SVG,
+   * which can carry scripts), at least 400 px wide, up to 2 MB. The web resizes it to at most
+   * 1,200 px wide first. Platform: no flag. Served to public pages only through their token routes.
+   */
+  brand_logo: {
+    feature: null,
+    module: 'settings',
+    action: 'edit',
+    doing: 'change branding',
+    maxBytes: 2 * MIB,
+    kinds: ['png', 'jpeg'],
+    kindMessage: 'Use a PNG or JPG logo, at least 400 px wide and up to 2 MB.',
+    minWidth: 400,
+    invalidReason: 'logo_invalid',
+  },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 
 /** Whether people may upload files for this purpose (generated documents aren't). */
@@ -237,7 +264,22 @@ export function declaredKind(name: string, type: string): FileKind | null {
   return kinds.find(([, k]) => (k.extensions as readonly string[]).includes(ext))?.[0] ?? null
 }
 
-export type FileProblem = { reason: 'file_type' | 'file_too_large'; message: string }
+export type FileProblem = {
+  reason: 'file_type' | 'file_too_large' | 'logo_invalid'
+  message: string
+}
+
+/**
+ * The refusal for a file this purpose can't take: the purpose's own single message when it has
+ * one (a logo: kind, size and width share one line), else the general one.
+ */
+export function purposeProblem(
+  purpose: FilePurpose,
+  general: { reason: 'file_type' | 'file_too_large'; message: string },
+): FileProblem {
+  const def = FILE_PURPOSES[purpose] as FilePurposeDef
+  return def.invalidReason ? { reason: def.invalidReason, message: def.kindMessage } : general
+}
 
 /**
  * Why this file can't be uploaded for this purpose, or null. The web checks before starting
@@ -250,10 +292,13 @@ export function fileProblem(
   const def = FILE_PURPOSES[purpose]
   const kind = declaredKind(file.name, file.type)
   if (!kind || !(def.kinds as readonly FileKind[]).includes(kind)) {
-    return { reason: 'file_type', message: def.kindMessage }
+    return purposeProblem(purpose, { reason: 'file_type', message: def.kindMessage })
   }
   if (file.size > def.maxBytes) {
-    return { reason: 'file_too_large', message: tooLargeMessage(file.size, purpose) }
+    return purposeProblem(purpose, {
+      reason: 'file_too_large',
+      message: tooLargeMessage(file.size, purpose),
+    })
   }
   return null
 }

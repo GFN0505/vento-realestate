@@ -22,6 +22,7 @@ import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { diff, lockOrganization } from '@/modules/organization/organization.service'
 import { openPoInCompany } from '@/modules/projects/costed'
+import { turnOffLinksFor } from '@/modules/sales/price-sheet-links'
 import { assertWithinLimit } from '@/platform/limits'
 
 type EntityRow = typeof entities.$inferSelect
@@ -303,6 +304,8 @@ export async function archiveEntity(ctx: ServiceContext, id: string): Promise<En
       after: { status: 'archived' },
       metadata: { membersOnlyThisEntity: limitedMembers.count },
     })
+    // Its projects' price links die with the company, for good.
+    await turnOffLinksFor(tx, ctx.organizationId, { entityId: id }, 'company_archived')
     return toEntity(row, ctx.user.name)
   })
 }

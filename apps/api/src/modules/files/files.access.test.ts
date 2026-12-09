@@ -257,6 +257,7 @@ describe('files procedures: feature, then permission', () => {
       'delivery_note',
       'purchase_order_pdf',
       'kyc_document',
+      'brand_logo',
     ])
   })
 })

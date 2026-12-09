@@ -26,6 +26,16 @@ import {
   verifyKycInput,
 } from './kyc-schema'
 import {
+  combinedSheetInput,
+  combinedSheetView,
+  priceSheetHtml,
+  priceSheetInput,
+  priceSheetLinkInput,
+  priceSheetLinkOutput,
+  priceSheetView,
+  restorePriceSheetLinkInput,
+} from './price-sheet-schema'
+import {
   createPriceListInput,
   createUnitTypeInput,
   listPriceListsInput,
@@ -212,6 +222,36 @@ export const salesKycContract = {
   fileLink: sales.input(kycFileLinkInput).output(kycFileLinkOutput),
 }
 
+// Slice 3 (plan §5): the availability and price sheet and its share link (decision 0044). Every
+// procedure reaches scope through the project (projectScope): one outside it is NOT_FOUND.
+export const salesPriceSheetContract = {
+  /** sales.view. The summary, what was left out, and the live link. NOT_FOUND (project). */
+  get: sales.input(priceSheetInput).output(priceSheetView),
+  /** sales.view. The sheet as HTML for a sandboxed `srcdoc` preview. NOT_FOUND. */
+  html: sales.input(priceSheetInput).output(priceSheetHtml),
+  /**
+   * sales.view. The PDF, drawn now and not stored; audited `sales.price_sheet.issued`. CONFLICT
+   * `no_current_list`, `none_available`, `pdf_failed`.
+   */
+  pdf: sales.input(priceSheetInput).output(z.file()),
+  /** sales.edit. CONFLICT `no_current_list`, `link_exists`, `project_archived`, `entity_archived`. */
+  createLink: sales.input(priceSheetLinkInput).output(priceSheetLinkOutput),
+  /** sales.edit. Turns off the live link at once. NOT_FOUND when there is none. */
+  turnOffLink: sales.input(priceSheetLinkInput).output(priceSheetLinkOutput),
+  /** sales.edit. Undo within 15 minutes, while no newer link exists. CONFLICT `undo_too_late`. */
+  restoreLink: sales.input(restorePriceSheetLinkInput).output(priceSheetLinkOutput),
+  /**
+   * sales.view. The combined sheet's projects and those left out (no current list, nothing to sell). Only the
+   * company's projects the member can see. NOT_FOUND (company, or a chosen project).
+   */
+  combined: sales.input(combinedSheetInput).output(combinedSheetView),
+  /**
+   * sales.view. The combined PDF (portrait, projects stacked), drawn now and not stored; one project left is the
+   * single-project sheet. Audited. CONFLICT `no_current_list` (none left), `pdf_failed`.
+   */
+  combinedPdf: sales.input(combinedSheetInput).output(z.file()),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -224,6 +264,8 @@ export const salesContract = {
   planTemplates: planTemplatesContract,
   /** Payments slice 1: the schedule a plan gives, worked out on the server too. */
   schedules: schedulesContract,
+  /** Slice 3: the availability and price sheet. */
+  priceSheet: salesPriceSheetContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }
