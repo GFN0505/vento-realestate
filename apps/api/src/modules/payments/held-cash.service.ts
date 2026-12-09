@@ -1,7 +1,7 @@
+import type { clearHeldCashInput, heldCashRow } from '@vento/shared'
 import { lagosTodayIso, receiptRef, subscriptionRef } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
-import type { clearHeldCashInput, heldCashRow } from '@vento/shared'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { contacts, entities, projects, receipts, subscriptions, units } from '@/db/schema'
@@ -54,7 +54,10 @@ function query(db: DbOrTx) {
     )
     .innerJoin(
       contacts,
-      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+      and(
+        eq(contacts.organizationId, receipts.organizationId),
+        eq(contacts.id, receipts.contactId),
+      ),
     )
     .innerJoin(
       units,
@@ -141,7 +144,10 @@ export async function clearHeldCash(
       .where(and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.id, input.id)))
       .for('update')
     if (now?.status !== 'held') {
-      throw conflict('not_held', `${receiptRef(seen.number ?? 0)} isn't held any more. Reload to see it.`)
+      throw conflict(
+        'not_held',
+        `${receiptRef(seen.number ?? 0)} isn't held any more. Reload to see it.`,
+      )
     }
     const refusal = clearRefusal(ctx, seen)
     let noOtherClearer = false

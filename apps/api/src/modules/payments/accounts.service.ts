@@ -46,9 +46,7 @@ const rowColumns = {
   version: collectionAccounts.version,
 }
 
-type Selected = {
-  [K in keyof typeof rowColumns]: (typeof rowColumns)[K]['_']['data']
-}
+type Selected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
 
 function toRow(r: Selected): CollectionAccountRow {
   return {
@@ -129,7 +127,9 @@ export async function listCollectionAccounts(
     scope(ctx),
     input.entityId ? eq(collectionAccounts.entityId, input.entityId) : undefined,
     input.currency ? eq(collectionAccounts.currency, input.currency) : undefined,
-    input.archived ? isNotNull(collectionAccounts.archivedAt) : isNull(collectionAccounts.archivedAt),
+    input.archived
+      ? isNotNull(collectionAccounts.archivedAt)
+      : isNull(collectionAccounts.archivedAt),
   )
   const { limit, offset } = pageOffset(input)
   const [items, [total]] = await Promise.all([

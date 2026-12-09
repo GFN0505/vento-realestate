@@ -1,9 +1,4 @@
-import {
-  RECEIPT_KINDS,
-  RECEIPT_METHODS,
-  RECEIPT_STATUSES,
-  REVERSAL_REASONS,
-} from '@vento/shared'
+import { RECEIPT_KINDS, RECEIPT_METHODS, RECEIPT_STATUSES, REVERSAL_REASONS } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -105,7 +100,10 @@ export const collectionAccounts = pgTable(
       'collection_accounts_foreign_number',
       sql`${t.bankCode} is not null or ${t.accountNumber} ~ '^[A-Z0-9]{6,34}$'`,
     ),
-    check('collection_accounts_bank_code', sql`${t.bankCode} is null or ${t.bankCode} ~ '^[0-9]{3}$'`),
+    check(
+      'collection_accounts_bank_code',
+      sql`${t.bankCode} is null or ${t.bankCode} ~ '^[0-9]{3}$'`,
+    ),
     check(
       'collection_accounts_names',
       sql`char_length(${t.bankName}) between 2 and 80 and char_length(${t.accountName}) between 2 and 80`,
@@ -223,11 +221,7 @@ export const receipts = pgTable(
       .where(sql`${t.number} is not null`),
     index('receipts_org_subscription_idx').on(t.organizationId, t.subscriptionId, t.receivedOn),
     // The list and Home, newest first within a company.
-    index('receipts_org_entity_received_idx').on(
-      t.organizationId,
-      t.entityId,
-      t.receivedOn.desc(),
-    ),
+    index('receipts_org_entity_received_idx').on(t.organizationId, t.entityId, t.receivedOn.desc()),
     index('receipts_held_idx').on(t.organizationId, t.status).where(sql`${t.status} = 'held'`),
     // The duplicate check: same reference (case and spaces ignored) and amount within 90 days.
     index('receipts_duplicate_check_idx').on(
@@ -260,7 +254,10 @@ export const receipts = pgTable(
       sql`(${t.kind} = 'receipt') = (${t.number} is not null) and (${t.kind} <> 'receipt' or ${t.collectionAccountId} is not null)`,
     ),
     check('receipts_held_is_cash', sql`${t.heldAt} is null or ${t.method} = 'cash'`),
-    check('receipts_held_status', sql`${t.status} <> 'held' or (${t.heldAt} is not null and ${t.clearedAt} is null)`),
+    check(
+      'receipts_held_status',
+      sql`${t.status} <> 'held' or (${t.heldAt} is not null and ${t.clearedAt} is null)`,
+    ),
     check('receipts_held_rule_only_held', sql`${t.heldRuleId} is null or ${t.heldAt} is not null`),
     check(
       'receipts_cleared_together',
@@ -268,10 +265,7 @@ export const receipts = pgTable(
         and (${t.clearedAt} is null or ${t.heldAt} is not null)
         and (${t.clearedAt} is not null or not ${t.noOtherClearer})`,
     ),
-    check(
-      'receipts_reversed_at',
-      sql`(${t.status} = 'reversed') = (${t.reversedAt} is not null)`,
-    ),
+    check('receipts_reversed_at', sql`(${t.status} = 'reversed') = (${t.reversedAt} is not null)`),
     check(
       'receipts_reversed_pdf_only_reversed',
       sql`${t.reversedPdfFileId} is null or ${t.status} = 'reversed'`,
@@ -280,7 +274,10 @@ export const receipts = pgTable(
       'receipts_bank_reference_length',
       sql`${t.bankReference} is null or char_length(${t.bankReference}) between 1 and 80`,
     ),
-    check('receipts_note_length', sql`${t.note} is null or char_length(${t.note}) between 1 and 300`),
+    check(
+      'receipts_note_length',
+      sql`${t.note} is null or char_length(${t.note}) between 1 and 300`,
+    ),
     check(
       'receipts_clear_note_length',
       sql`${t.clearNote} is null or char_length(${t.clearNote}) between 3 and 500`,

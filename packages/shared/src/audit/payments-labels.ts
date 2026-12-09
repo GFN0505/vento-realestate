@@ -27,7 +27,12 @@ export const paymentsWhat = {
   receiptRecorded: (e: Event) => on('Recorded a receipt', e),
   receiptHeld: (e: Event) => on('Held a cash receipt for AML review', e),
   receiptCleared: (e: Event) =>
-    on(e.metadata?.noOtherClearer === true ? 'Cleared held cash (no one else could)' : 'Cleared held cash', e),
+    on(
+      e.metadata?.noOtherClearer === true
+        ? 'Cleared held cash (no one else could)'
+        : 'Cleared held cash',
+      e,
+    ),
   receiptDuplicate: (e: Event) => on('Recorded a receipt with the same reference anyway', e),
   receiptReversed: (e: Event) => on('Reversed a receipt', e),
   receiptEmailed: (e: Event) => on('Emailed a receipt', e),

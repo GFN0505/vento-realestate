@@ -2,7 +2,11 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { findMatches, publicMatch } from '@/modules/contacts/contact-match'
-import { planTemplatesRouter, schedulesRouter } from '@/modules/payments/payments.router'
+import {
+  planTemplatesRouter,
+  schedulesRouter,
+  subscriptionReceiptsRouter,
+} from '@/modules/payments/payments.router'
 import { member } from '@/orpc'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
@@ -312,6 +316,8 @@ export const salesRouter = {
       .use(sendLetters)
       .use(letterLimit)
       .handler(({ context, input }) => emailLetter(serviceContext(context), input, context.mailer)),
+    // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
+    ...subscriptionReceiptsRouter,
   },
   letterTerms: {
     get: member.sales.letterTerms.get

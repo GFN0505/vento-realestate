@@ -13,6 +13,7 @@ import { landRouter } from '@/modules/land/land.router'
 import { membersRouter } from '@/modules/members/members.router'
 import { onboardingRouter } from '@/modules/onboarding/onboarding.router'
 import { organizationRouter } from '@/modules/organization/organization.router'
+import { financeRouter } from '@/modules/payments/payments.router'
 import { projectsRouter } from '@/modules/projects/projects.router'
 import { rolesRouter } from '@/modules/roles/roles.router'
 import { salesRouter } from '@/modules/sales/sales.router'
@@ -40,6 +41,7 @@ export const router = os.router({
   land: landRouter,
   projects: projectsRouter,
   sales: salesRouter,
+  finance: financeRouter,
   console: consoleRouter,
 })
 export type Router = typeof router

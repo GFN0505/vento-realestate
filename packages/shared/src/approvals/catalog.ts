@@ -231,7 +231,8 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     whenNoRule: 'refuse',
     extraCondition: 'Not whoever recorded it',
     rulesFrom: null,
-    approveLabel: (s) => (s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal'),
+    approveLabel: (s) =>
+      s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
     defaults: [{ minAmount: null, steps: [['finance']] }],
   },
 }

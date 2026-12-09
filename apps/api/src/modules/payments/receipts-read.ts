@@ -33,14 +33,14 @@ import {
   units,
   users,
 } from '@/db/schema'
-import { likePattern } from '@/lib/like'
 import { notFound } from '@/lib/errors'
+import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { cashRuleOn, type PayerKind } from './aml-cash'
-import { neverIssued } from './receipt-delivery'
-import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
-import { allocatable, assertTakesMoney } from './receipts.service'
 import { scheduleOf, subscriptionMoney } from './money-read'
+import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
+import { neverIssued } from './receipt-delivery'
+import { allocatable, assertTakesMoney } from './receipts.service'
 
 // Reading receipts (payments plan §5): the Receipts list and detail (finance.view), the Record
 // receipt sheet's draft and picker (finance.create), and Sales' view of a subscription's receipts
@@ -68,7 +68,7 @@ const rowColumns = {
   status: receipts.status,
 }
 
-type RowSelected = { [K in keyof typeof rowColumns]: (typeof rowColumns)[K]['_']['data'] }
+type RowSelected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
 
 function toRow(r: RowSelected): ReceiptRow {
   return {
@@ -103,7 +103,10 @@ function joined(db: DbOrTx) {
     )
     .innerJoin(
       contacts,
-      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+      and(
+        eq(contacts.organizationId, receipts.organizationId),
+        eq(contacts.id, receipts.contactId),
+      ),
     )
     .innerJoin(
       units,
@@ -142,12 +145,8 @@ export async function listReceipts(
         ilike(contacts.name, likePattern(q)),
         ilike(units.number, likePattern(q)),
         ilike(receipts.bankReference, likePattern(q)),
-        /^rct-?\d+$/i.test(q)
-          ? eq(receipts.number, Number(q.replace(/\D/g, '')))
-          : undefined,
-        /^sub-?\d+$/i.test(q)
-          ? eq(subscriptions.number, Number(q.replace(/\D/g, '')))
-          : undefined,
+        /^rct-?\d+$/i.test(q) ? eq(receipts.number, Number(q.replace(/\D/g, ''))) : undefined,
+        /^sub-?\d+$/i.test(q) ? eq(subscriptions.number, Number(q.replace(/\D/g, ''))) : undefined,
       )
     : undefined
   const where = and(
@@ -271,7 +270,10 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
     )
     .innerJoin(
       contacts,
-      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+      and(
+        eq(contacts.organizationId, receipts.organizationId),
+        eq(contacts.id, receipts.contactId),
+      ),
     )
     .leftJoin(
       collectionAccounts,
@@ -421,7 +423,10 @@ export async function receiptDraft(
       entityName: entities.name,
     })
     .from(contacts)
-    .innerJoin(units, and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)))
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)),
+    )
     .innerJoin(
       projects,
       and(eq(projects.organizationId, contacts.organizationId), eq(projects.id, s.projectId)),
@@ -497,7 +502,9 @@ export async function receiptDraft(
           s.fxRate && s.fxRateSource && s.fxRateDate
           ? { rate: s.fxRate, source: s.fxRateSource, date: s.fxRateDate }
           : null,
-    cashRule: rule ? { limitNgn: toMoneyString(rule.value), verified: rule.verifiedAt !== null } : null,
+    cashRule: rule
+      ? { limitNgn: toMoneyString(rule.value), verified: rule.verifiedAt !== null }
+      : null,
   }
 }
 
@@ -530,7 +537,10 @@ export async function receiptSubscriptions(
     )
     .innerJoin(
       units,
-      and(eq(units.organizationId, subscriptions.organizationId), eq(units.id, subscriptions.unitId)),
+      and(
+        eq(units.organizationId, subscriptions.organizationId),
+        eq(units.id, subscriptions.unitId),
+      ),
     )
     .innerJoin(
       projects,

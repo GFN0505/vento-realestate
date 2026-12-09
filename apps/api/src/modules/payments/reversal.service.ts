@@ -29,7 +29,11 @@ export async function requestReversal(
       reason: input.note,
     })
     if (out.ran) return { status: 'done', receiptId: input.id, emails: out.result.emails }
-    return { status: 'pending', requestId: out.requestId, waitingOn: out.waitingOn, emails: out.emails }
+    return {
+      status: 'pending',
+      requestId: out.requestId,
+      waitingOn: out.waitingOn,
+      emails: out.emails,
+    }
   })
 }
-

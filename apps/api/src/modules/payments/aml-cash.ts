@@ -13,7 +13,11 @@ export function cashRuleCode(kind: PayerKind): StatutoryCode {
   return kind === 'company' ? 'aml.cash_limit_company' : 'aml.cash_limit_individual'
 }
 
-export function cashRuleOn(db: DbOrTx, kind: PayerKind, day: string): Promise<StatutoryRule | null> {
+export function cashRuleOn(
+  db: DbOrTx,
+  kind: PayerKind,
+  day: string,
+): Promise<StatutoryRule | null> {
   return findRuleOn(db, cashRuleCode(kind), day)
 }
 

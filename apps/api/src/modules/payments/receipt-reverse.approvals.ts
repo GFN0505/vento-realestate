@@ -1,10 +1,10 @@
 import {
+  lagosTodayIso,
   moneyText,
   REVERSAL_REASON_LABELS,
   REVERSAL_REASONS,
   receiptRef,
   subscriptionRef,
-  lagosTodayIso,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -42,7 +42,12 @@ export type ReversePayload = z.output<typeof reversePayload>
 
 const EXCLUDED_REASON = 'You recorded this receipt, so someone else approves its reversal.'
 
-async function facts(tx: DbOrTx, organizationId: string, scope: ReturnType<typeof moneyScope> | null, id: string) {
+async function facts(
+  tx: DbOrTx,
+  organizationId: string,
+  scope: ReturnType<typeof moneyScope> | null,
+  id: string,
+) {
   const [r] = await tx
     .select({
       id: receipts.id,
@@ -79,7 +84,10 @@ async function facts(tx: DbOrTx, organizationId: string, scope: ReturnType<typeo
     )
     .innerJoin(
       contacts,
-      and(eq(contacts.organizationId, receipts.organizationId), eq(contacts.id, receipts.contactId)),
+      and(
+        eq(contacts.organizationId, receipts.organizationId),
+        eq(contacts.id, receipts.contactId),
+      ),
     )
     .innerJoin(
       units,
@@ -144,7 +152,10 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
   async execute(tx, ctx, p, meta) {
     const seen = await facts(tx, ctx.organizationId, null, p.receiptId)
     if (!seen) throw new StaleError('The receipt is gone')
-    const seam = { organizationId: ctx.organizationId, actor: { userId: ctx.user.id, name: ctx.user.name } }
+    const seam = {
+      organizationId: ctx.organizationId,
+      actor: { userId: ctx.user.id, name: ctx.user.name },
+    }
     // Lock order (decision 0042): the subscription before the receipt.
     await lockForMoney(tx, seam, [seen.subscriptionId])
     const [now] = await tx

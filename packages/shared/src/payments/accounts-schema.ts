@@ -27,7 +27,10 @@ export const FOREIGN_ACCOUNT_MESSAGE = 'Enter 6 to 34 letters and digits, like a
 const accountFields = z.strictObject({
   entityId: id,
   /** A bank from NIGERIAN_BANKS, or null for a bank abroad (typed name). */
-  bankCode: z.string().regex(/^\d{3}$/).nullable(),
+  bankCode: z
+    .string()
+    .regex(/^\d{3}$/)
+    .nullable(),
   bankName: name('bank name'),
   accountName: name('account name'),
   accountNumber,

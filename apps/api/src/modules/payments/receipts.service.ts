@@ -104,7 +104,10 @@ export function allocatable(rows: readonly ScheduleLine[]): AllocatableRow[] {
 
 function checkInput(s: MoneySubscription, input: RecordReceiptParsed, today: string) {
   if (input.method === 'card') {
-    throw badRequest('method_not_allowed', 'Card payments arrive from Paystack. Pick another method.')
+    throw badRequest(
+      'method_not_allowed',
+      'Card payments arrive from Paystack. Pick another method.',
+    )
   }
   if (input.receivedOn > today) throw badRequest('date_in_future', 'Pick today or an earlier date.')
   if (input.receivedOn < s.subscribedOn) {
@@ -200,7 +203,10 @@ async function factsOf(tx: DbOrTx, ctx: ServiceContext, s: MoneySubscription) {
       tin: entities.tin,
     })
     .from(contacts)
-    .innerJoin(units, and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)))
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)),
+    )
     .innerJoin(
       projects,
       and(eq(projects.organizationId, contacts.organizationId), eq(projects.id, s.projectId)),
