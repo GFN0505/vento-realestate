@@ -6,7 +6,7 @@ import { auditEvents, reservations, subscriptions, units } from '@/db/schema'
 import { contextFor, createBuyer, createKycFile } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { completeKyc } from './buyers.test-world'
-import { onMoneyChanged } from './seam'
+import { lockForMoney, onMoneyChanged } from './seam'
 import { sweepSales } from './settle'
 import { seamCtxOf } from './subscription-access'
 import { saleInput, subscribeWorld } from './subscriptions.test-world'
@@ -194,6 +194,8 @@ describe('reserve and subscribe under concurrent requests', RACES, () => {
     const ctx = await w.ctxOf(w.grace.user)
     const receipt = () =>
       db.transaction(async (tx) => {
+        // As Payments will: lock the subscription first, then write, then tell Sales.
+        await lockForMoney(tx, seamCtxOf(ctx), [subId])
         // A raw row: the marker isn't an audit action the app knows.
         await tx.insert(auditEvents).values({
           organizationId: w.org.id,

@@ -1,10 +1,38 @@
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
 import { activateReady } from './activation'
 
-// The Sales side of the Sales–payments seam (decision 0042): the only file in modules/sales that
-// modules/payments may import. Payments calls it inside every receipt, clearing and reversal
-// transaction, after writing its rows, with `today` (Lagos).
+// The Sales side of the Sales–payments seam (decision 0042, amended 9 Dec 2026): the only file in
+// modules/sales that modules/payments may import. Inside every receipt, clearing and reversal
+// transaction Payments calls `lockForMoney` BEFORE writing its rows (the subscription is the
+// lock both sides meet on), then `onMoneyChanged` after, with `today` (Lagos).
+
+/**
+ * Locks these subscriptions in id order (the lock order's subscription step), whatever their
+ * status, before Payments writes receipts or allocations against them. A KYC verify or a sweep
+ * that reaches the same subscription waits here, so it reads the money after the receipt
+ * commits, never half of it. Ids of another organization lock nothing.
+ */
+export async function lockForMoney(
+  tx: DbOrTx,
+  ctx: SeamCtx,
+  subscriptionIds: readonly string[],
+): Promise<void> {
+  if (subscriptionIds.length === 0) return
+  await tx
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.organizationId, ctx.organizationId),
+        inArray(subscriptions.id, [...subscriptionIds]),
+      ),
+    )
+    .orderBy(asc(subscriptions.id))
+    .for('update')
+}
 
 /**
  * Money changed on these subscriptions: lock each (id order), read money and the buyer's KYC, and

@@ -4,7 +4,12 @@ import type { DbOrTx } from '@/db/client'
 import { reservations, salesDocuments, subscriptions, units } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { type SeamCtx, subscriptionMoney, voidSchedule } from '@/modules/payments/seam'
+import {
+  receivedOnSql,
+  type SeamCtx,
+  subscriptionMoney,
+  voidSchedule,
+} from '@/modules/payments/seam'
 import {
   RESERVATION_TARGET,
   SYSTEM_ACTOR,
@@ -189,6 +194,9 @@ async function dueUnits(db: DbOrTx, now: Date, today: string, after: Due | null)
       union all
       select s.organization_id, s.unit_id from subscriptions s
       where s.status = 'offered' and s.offer_valid_until < ${today}::date
+        -- An ended offer that took money never lapses (code review): leave it out, or it would
+        -- come back in every batch of every run.
+        and ${receivedOnSql(sql`s`)} = 0
     ) x
     where true ${from}
     order by x.organization_id, x.unit_id

@@ -40,6 +40,15 @@ function rowsWithPaidSql(which: SQL): SQL {
 }
 
 /**
+ * What one subscription (the alias `s`) has received, as a scalar SQL expression: the sweep uses
+ * it to leave out an ended offer that took money (it never lapses). PR 4: the sum of counted
+ * receipts on `s`.
+ */
+export function receivedOnSql(_s: SQL): SQL<string> {
+  return sql<string>`0::numeric(14, 2)`
+}
+
+/**
  * What each subscription has received: counted receipts on it, whatever the schedule version
  * and whether or not the sale has ended (a lapsed or cancelled sale's money is credit until
  * refunded). The other place PR 4 changes: `sum` of receipts not reversed, held cash included.
@@ -47,7 +56,7 @@ function rowsWithPaidSql(which: SQL): SQL {
  */
 function receivedSql(organizationId: string, ids: readonly string[]): SQL {
   return sql`
-    select s.id as subscription_id, s.currency, 0::numeric(14, 2) as received
+    select s.id as subscription_id, s.currency, ${receivedOnSql(sql`s`)} as received
     from subscriptions s
     where s.organization_id = ${organizationId} and s.id in (${idList(ids)})`
 }

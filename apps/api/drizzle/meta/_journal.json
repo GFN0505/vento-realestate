@@ -421,6 +421,13 @@
       "when": 1796775190821,
       "tag": "0059_sales_fx_tolerance_hold_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796775794264,
+      "tag": "0060_land_lagos_today",
+      "breakpoints": true
     }
   ]
 }

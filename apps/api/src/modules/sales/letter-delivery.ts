@@ -80,32 +80,41 @@ async function render(ctx: Ctx, tx: DbOrTx, s: LetterOfOfferSnapshot, isVoid: bo
   )
 }
 
-/**
- * The letter's stored file (the void re-render for a void letter), rendered under the row's lock
- * when missing, so two calls render once. CONFLICT `pdf_failed` when it can't be drawn.
- */
-async function storedFile(
-  tx: DbOrTx,
-  ctx: Ctx,
-  letterId: string,
-): Promise<{ fileId: string; letter: LetterRow }> {
-  const [letter] = await tx
+async function letterRow(db: DbOrTx, ctx: Ctx, letterId: string, lock: boolean) {
+  const query = db
     .select(letterColumns)
     .from(salesDocuments)
     .where(
       and(eq(salesDocuments.organizationId, ctx.organizationId), eq(salesDocuments.id, letterId)),
     )
-    .for('update')
+  const [letter] = lock ? await query.for('update') : await query
   if (!letter) throw notFound()
-  const isVoid = letter.status === 'void'
-  const existing = isVoid ? letter.voidFileId : letter.fileId
-  if (existing) return { fileId: existing, letter }
+  return letter
+}
+
+const fileOf = (letter: LetterRow) => (letter.status === 'void' ? letter.voidFileId : letter.fileId)
+
+/**
+ * The letter's stored file (the void re-render for a void letter), made when missing. The PDF is
+ * drawn with no lock held (code review: rendering is the slow part); then, under the row's lock,
+ * a file that appeared meanwhile wins and ours is dropped, else ours is stored and linked. The
+ * upload stays under the lock: stored files are write-once, so a lost race must not leave one.
+ * CONFLICT `pdf_failed` when it can't be drawn.
+ */
+async function storedFile(
+  ctx: Ctx,
+  letterId: string,
+): Promise<{ fileId: string; letter: LetterRow }> {
+  const seen = await letterRow(ctx.db, ctx, letterId, false)
+  const ready = fileOf(seen)
+  if (ready) return { fileId: ready, letter: seen }
+  const isVoid = seen.status === 'void'
   let bytes: Uint8Array
   try {
     // A snapshot that doesn't read is a failed render: never a 500, never its contents logged.
-    const s = letterOfOfferSnapshot.safeParse(letter.snapshot)
+    const s = letterOfOfferSnapshot.safeParse(seen.snapshot)
     if (!s.success) throw new TypeError('Letter snapshot does not match its schema')
-    bytes = await render(ctx, tx, s.data, isVoid)
+    bytes = await render(ctx, ctx.db, s.data, isVoid)
   } catch (error) {
     logger.error('Letter PDF render failed', {
       organizationId: ctx.organizationId,
@@ -114,38 +123,43 @@ async function storedFile(
     })
     throw pdfFailed()
   }
-  const file = await storeGenerated(tx, ctx, {
-    purpose: 'letter_of_offer_pdf',
-    bytes,
-    contentType: 'application/pdf',
-    name: fileNameOf(letter),
+  return ctx.db.transaction(async (tx) => {
+    const letter = await letterRow(tx, ctx, letterId, true)
+    const existing = fileOf(letter)
+    // Someone else stored it first, or the letter was voided while we drew the live one.
+    if (existing) return { fileId: existing, letter }
+    if ((letter.status === 'void') !== isVoid) throw pdfFailed()
+    const file = await storeGenerated(tx, ctx, {
+      purpose: 'letter_of_offer_pdf',
+      bytes,
+      contentType: 'application/pdf',
+      name: fileNameOf(letter),
+    })
+    await tx
+      .update(salesDocuments)
+      .set(
+        isVoid
+          ? { voidFileId: file.id, updatedAt: sql`now()` }
+          : { fileId: file.id, updatedAt: sql`now()` },
+      )
+      .where(
+        and(eq(salesDocuments.organizationId, ctx.organizationId), eq(salesDocuments.id, letterId)),
+      )
+    return { fileId: file.id, letter }
   })
-  await tx
-    .update(salesDocuments)
-    .set(
-      isVoid
-        ? { voidFileId: file.id, updatedAt: sql`now()` }
-        : { fileId: file.id, updatedAt: sql`now()` },
-    )
-    .where(
-      and(eq(salesDocuments.organizationId, ctx.organizationId), eq(salesDocuments.id, letterId)),
-    )
-  return { fileId: file.id, letter }
 }
 
 /** The PDF's bytes for an email: rendered and stored first when missing. */
 async function letterBytes(ctx: Ctx, letterId: string) {
-  return ctx.db.transaction(async (tx) => {
-    const { fileId, letter } = await storedFile(tx, ctx, letterId)
-    const [f] = await tx
-      .select({ objectKey: files.objectKey })
-      .from(files)
-      .where(and(eq(files.organizationId, ctx.organizationId), eq(files.id, fileId)))
-    if (!f) throw pdfFailed()
-    const chunks: Uint8Array[] = []
-    for await (const chunk of await ctx.storage.readStream(f.objectKey)) chunks.push(chunk)
-    return { bytes: Buffer.concat(chunks), letter }
-  })
+  const { fileId, letter } = await storedFile(ctx, letterId)
+  const [f] = await ctx.db
+    .select({ objectKey: files.objectKey })
+    .from(files)
+    .where(and(eq(files.organizationId, ctx.organizationId), eq(files.id, fileId)))
+  if (!f) throw pdfFailed()
+  const chunks: Uint8Array[] = []
+  for await (const chunk of await ctx.storage.readStream(f.objectKey)) chunks.push(chunk)
+  return { bytes: Buffer.concat(chunks), letter }
 }
 
 /** The buyer's email, or null. Only the buyer of this subscription: never anyone else. */
@@ -231,7 +245,7 @@ export async function deliverLetter(
   const number = letterRef(letter?.number ?? 0)
   if (!core.emailLetter) {
     try {
-      await ctx.db.transaction((tx) => storedFile(tx, ctx, core.letterId))
+      await storedFile(ctx, core.letterId)
     } catch (error) {
       // The next download retries.
       logger.warn('Letter PDF not rendered after commit', {
@@ -282,16 +296,14 @@ export async function letterLink(
   input: z.output<typeof letterLinkInput>,
 ): Promise<{ url: string; expiresAt: string; fileName: string }> {
   const target = await letterOf(ctx.db, ctx, input.id, input.version)
-  return ctx.db.transaction(async (tx) => {
-    const { fileId, letter } = await storedFile(tx, ctx, target.id)
-    const fileName = fileNameOf(letter)
-    const link = await signDownload({ ...ctx, db: tx }, fileId, {
-      purpose: 'letter_of_offer_pdf',
-      disposition: input.disposition,
-      filename: fileName,
-    })
-    return { ...link, fileName }
+  const { fileId, letter } = await storedFile(ctx, target.id)
+  const fileName = fileNameOf(letter)
+  const link = await signDownload(ctx, fileId, {
+    purpose: 'letter_of_offer_pdf',
+    disposition: input.disposition,
+    filename: fileName,
   })
+  return { ...link, fileName }
 }
 
 /** Email the current letter to the buyer again (sales.create). CONFLICT `no_email`, `letter_void`. */

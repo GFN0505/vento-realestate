@@ -3,6 +3,7 @@
 // Sales slice 3 adds the schedule, the money read and payment instructions.
 export {
   instalmentStatusSql,
+  receivedOnSql,
   scheduleOf,
   subscriptionMoney,
   subscriptionOverdueSql,

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import {
@@ -375,6 +375,36 @@ describe('boundary and coordinate system guards (slice 3)', () => {
           .where(s),
       )
       expect(allowed).toBeUndefined()
+    }))
+
+  it('reads today as Lagos today whatever the session time zone (0060)', () =>
+    withRollback(async (tx) => {
+      // UTC+14 and UTC−12 are 13 hours either side of Lagos: at any moment one of them is on
+      // another calendar day, as UTC is between 00:00 and 01:00 Lagos. Both must agree with Lagos.
+      for (const zone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+        await tx.execute(sql`select set_config('timezone', ${zone}, true)`)
+        const system = await createCoordinateSystem(tx)
+        const row = await createCoordinateSystemDefault(tx, {
+          state: 'Lagos',
+          code: system.code,
+          effectiveFrom: daysFromToday(-400),
+        })
+        const d = eq(coordinateSystemDefaults.id, row.id)
+        await refused(tx, 'coordinate_system_defaults_no_backdating', (i) =>
+          i
+            .update(coordinateSystemDefaults)
+            .set({ effectiveTo: daysFromToday(-1) })
+            .where(d),
+        )
+        expect(
+          await attempt(tx, (i) =>
+            i
+              .update(coordinateSystemDefaults)
+              .set({ effectiveTo: daysFromToday(0) })
+              .where(d),
+          ),
+        ).toBeUndefined()
+      }
     }))
 
   it('keeps state defaults: never deleted, closed once from today on, and naming a real system', () =>
