@@ -24,6 +24,7 @@ import { and, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import {
+  buyerProfiles,
   collectionAccounts,
   contacts,
   entities,
@@ -316,6 +317,16 @@ async function snapshotOf(
  * Records a receipt against one subscription (finance.create). See the file comment for the
  * order. Returns what the router needs to deliver the PDF after commit.
  */
+async function lockBuyerKey(tx: DbOrTx, organizationId: string, contactId: string): Promise<void> {
+  await tx
+    .select({ id: buyerProfiles.contactId })
+    .from(buyerProfiles)
+    .where(
+      and(eq(buyerProfiles.organizationId, organizationId), eq(buyerProfiles.contactId, contactId)),
+    )
+    .for('key share')
+}
+
 export async function recordReceipt(
   ctx: ServiceContext,
   input: RecordReceiptParsed,
@@ -324,7 +335,12 @@ export async function recordReceipt(
   const today = options.today ?? lagosTodayIso()
   return ctx.db.transaction(async (tx) => {
     // Scope first (NOT_FOUND outside it), then the lock, then everything else reads committed.
-    await subscriptionInScope(tx, ctx, input.subscriptionId)
+    const scoped = await subscriptionInScope(tx, ctx, input.subscriptionId)
+    // The receipt row's foreign key to the buyer takes KEY SHARE on buyer_profiles. KYC verify
+    // holds the buyer FOR UPDATE and then locks the subscription to activate it, so taking the
+    // buyer's share lock only after the subscription would deadlock (found by the receipt + KYC
+    // race test). Taking it first keeps both paths buyer → subscription.
+    await lockBuyerKey(tx, ctx.organizationId, scoped.contactId)
     const seam = seamCtxOf(ctx)
     await lockForMoney(tx, seam, [input.subscriptionId])
     const s = await subscriptionNow(tx, ctx.organizationId, input.subscriptionId)

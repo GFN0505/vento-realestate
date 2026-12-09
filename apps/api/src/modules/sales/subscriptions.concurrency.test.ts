@@ -1,56 +1,16 @@
-import { lagosTodayIso, type SubscriptionMoney } from '@vento/shared'
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { type DbOrTx, db } from '@/db/client'
+import { and, eq, sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { db } from '@/db/client'
 import { auditEvents, reservations, subscriptions, units } from '@/db/schema'
-import { contextFor, createBuyer, createKycFile } from '@/test/factories'
+import { contextFor } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
-import { completeKyc } from './buyers.test-world'
-import { lockForMoney, onMoneyChanged } from './seam'
 import { sweepSales } from './settle'
-import { seamCtxOf } from './subscription-access'
 import { saleInput, subscribeWorld } from './subscriptions.test-world'
 
 // Real commits on separate pool connections (slice 3 plan §12 *Concurrency*, decision 0042's lock
 // order): the unit lock makes two sales of one unit end one way; the subscription lock makes a
-// receipt and a KYC verify landing together activate exactly once.
-
-// Receipts arrive in PR 4. Until then a "receipt" is a committed audit row the money read treats
-// as "deposit paid", written in the same transaction that calls the seam, as Payments will.
-const RECEIPT = 'test.deposit_received'
-vi.mock('@/modules/payments/money-read', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/modules/payments/money-read')>()
-  return {
-    ...real,
-    subscriptionMoney: async (
-      dbx: DbOrTx,
-      organizationId: string,
-      subs: readonly { id: string; currency: string }[],
-      today: string,
-    ): Promise<Map<string, SubscriptionMoney>> => {
-      const money = await real.subscriptionMoney(dbx, organizationId, subs, today)
-      if (subs.length === 0) return money
-      const paid = await dbx
-        .select({ id: auditEvents.targetId })
-        .from(auditEvents)
-        .where(
-          and(
-            eq(auditEvents.organizationId, organizationId),
-            eq(auditEvents.action, RECEIPT),
-            inArray(
-              auditEvents.targetId,
-              subs.map((s) => s.id),
-            ),
-          ),
-        )
-      for (const p of paid) {
-        const m = p.id ? money.get(p.id) : undefined
-        if (m && p.id) money.set(p.id, { ...m, depositPaid: true })
-      }
-      return money
-    },
-  }
-})
+// receipt and a KYC verify landing together activate exactly once (that race, with real
+// receipts, is in modules/payments/receipts.concurrency.test.ts).
 
 const RACES = { timeout: 30_000 }
 
@@ -166,68 +126,5 @@ describe('reserve and subscribe under concurrent requests', RACES, () => {
     expect(expiries).toHaveLength(1)
     const [u] = await db.select({ status: units.status }).from(units).where(eq(units.id, c01))
     expect(u?.status).toBe('reserved')
-  })
-
-  it('activates exactly once when the deposit and the KYC verify land at the same moment', async () => {
-    const w = await committedWorld()
-    const emeka = await createBuyer(db, w.org, {
-      name: 'Emeka Obi',
-      phone: '+2348067770011',
-      country: 'NG',
-    })
-    const scan = await createKycFile(db, w.org, { uploadedBy: w.grace.user, storage: w.storage })
-    const saved = await w
-      .client(w.grace.user)
-      .client.sales.kyc.save(completeKyc(emeka.id, 1, scan.id, { idNumber: 'A07211458' }))
-    const out = await w.client(w.grace.user).client.sales.subscriptions.create(
-      saleInput({
-        unitId: await w.unitId('C-02'),
-        contactId: emeka.id,
-        priceListId: w.list.id,
-        listPrice: '98000000.00',
-        plan: w.plan24,
-        emailLetter: false,
-      }),
-    )
-    if (out.status !== 'created') throw new Error('expected created')
-    const subId = out.subscription.id
-    const ctx = await w.ctxOf(w.grace.user)
-    const receipt = () =>
-      db.transaction(async (tx) => {
-        // As Payments will: lock the subscription first, then write, then tell Sales.
-        await lockForMoney(tx, seamCtxOf(ctx), [subId])
-        // A raw row: the marker isn't an audit action the app knows.
-        await tx.insert(auditEvents).values({
-          organizationId: w.org.id,
-          action: RECEIPT,
-          actorName: 'System',
-          targetType: 'subscription',
-          targetId: subId,
-        })
-        return onMoneyChanged(tx, seamCtxOf(ctx), [subId], lagosTodayIso())
-      })
-    const verify = () =>
-      w
-        .client(w.org.owner)
-        .client.sales.kyc.verify({ contactId: emeka.id, expectedVersion: saved.version })
-    const results = await Promise.allSettled([receipt(), verify()])
-    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled'])
-    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.id, subId))
-    expect(sub?.status).toBe('active')
-    const activations = await db
-      .select()
-      .from(auditEvents)
-      .where(
-        and(
-          eq(auditEvents.organizationId, w.org.id),
-          eq(auditEvents.action, 'sales.subscription.activated'),
-        ),
-      )
-    expect(activations).toHaveLength(1)
-    const [u] = await db
-      .select({ status: units.status })
-      .from(units)
-      .where(eq(units.id, sub?.unitId ?? ''))
-    expect(u?.status).toBe('subscribed')
   })
 })
