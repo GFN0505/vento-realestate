@@ -517,6 +517,14 @@ The owner accepted every recommendation on 8 Dec 2026.
 
 ---
 
+## Owner decisions during PR 3 (9 Dec 2026)
+
+All three as recommended:
+
+- **A. FX rate check.** A foreign-currency sale whose rate is more than the tolerance off the last rate the organization used for that currency goes through `sales.discount.approve`, as a discount above the limit does (the request is titled "FX rate 10.00% off · Unit A-02"; its amount is the naira the difference makes). The tolerance is a Sales setting, default 5% (`sales_settings.fx_tolerance_percent`, 0059). No earlier rate in that currency: no check. `sales.subscription.created` records `fxRate` and `fxRateDate` in `after`; the draft returns `fxTolerancePercent` so the flow can warn.
+- **B. Hold limit.** One agent may have at most the organization's hold limit of active holds at once, approval holds included (`sales_settings.hold_limit`, default 10; CONFLICT `hold_limit`: "You already have 10 units on hold, the most allowed. Release one or turn one into a sale first."). Holds whose time has passed but the sweep hasn't reached don't count. `reservations.create` is rate-limited (30 a minute per person). **Releasing:** a hold's maker with Sales edit releases their own; anyone else's hold, or an approval hold, needs Sales edit **and Sales approve** (a sales manager: Owner by default). The permission model has no "manage" action, so approve is the nearest; releasing an approval hold cancels its request.
+- **C. Rejected discount.** When the discount was asked on the buyer's own earlier hold and that hold still has time left, a rejection, expiry or cancel gives the hold back with its original end instead of ending it (`sales.reservation.restored`, reason `discount_not_approved`). A hold made for the request itself still ends.
+
 ## Later slices at a glance
 
 - **Slice 4 · Application form:** reuses 0044's public route pattern (hash-only tokens: single use, no need to show again), branding and form options.

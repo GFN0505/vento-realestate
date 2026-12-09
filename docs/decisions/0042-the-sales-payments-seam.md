@@ -37,6 +37,21 @@ allocation, ending a sale, reschedule, Paystack, the buyer portal, Reports) all 
 - **Seam functions take `today` (and `now`) as arguments**, never read the clock, so seeds, tests
   and the Lagos-midnight cases are exact.
 
+## Amended 9 Dec 2026 (code review of Sales slice 3 PR 3)
+Refinements, not reversals:
+- **Receipts lock first.** A receipt, clearing or reversal calls `lockForMoney(tx, ctx, ids)` on
+  `modules/sales/seam.ts` *before* it writes receipts or allocations, then `onMoneyChanged` after.
+  The subscription row is where Payments, KYC verify and the sweep meet; locking it before any
+  money row exists means whoever waits reads the other's committed money, never half of it.
+- **The activation exception.** Activation moves the unit to `subscribed` after locking the
+  subscription (subscription → unit), the reverse of the sale paths' unit-first order. It is safe
+  because every unit-first path that touches subscriptions (settle, the sweep) takes them with
+  `SKIP LOCKED`, and Extend offer locks project → subscription without the unit; nothing waits on a
+  unit while holding a subscription that activation waits for.
+- **Money read shape for PR 4.** `received` is counted receipts on the subscription (any schedule
+  version, ended sales too) and `credit = received − allocated`; the overdue filter is built from
+  the same rows and status SQL as everything else.
+
 ## Consequences
 - Selling, collecting and lapsing are each one transaction; "no unit sold twice" and "active the
   moment the deposit lands" are database facts, tested with concurrent connections.
