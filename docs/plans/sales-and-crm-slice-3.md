@@ -5,7 +5,7 @@
 - **Released with:** payments slices 1–2, planned in [payments-and-collections-slice-1-2.md](payments-and-collections-slice-1-2.md). One release; §15 has the PR split for both.
 - **Journeys:** J-SAL-03 (new subscription), J-SAL-10 (share availability and prices), J-ONB-14 (brand your documents), the reserve flow (J-SAL-03 step 1), golden thread steps 9–10 and 12.
 - **Branches:** one per PR (§15), each from `main` once the PR before it in its column has merged.
-- **Migrations:** `0052–0053` payment plans (PR 1), `0054_branding_price_sheet` + `0055_branding_guards` (PR 2), `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0058–0059` receipts (PR 4). `0051_kyc_makers` is the latest; renumber by journal position if another branch lands first.
+- **Migrations:** `0052–0053` payment plans (PR 1), `0054_branding_price_sheet` + `0055_branding_guards` (PR 2), `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0061_receipts` + `0062_receipts_guards` (PR 4, built; renumbered after `0060_land_lagos_today`).
 - **Decision records:** **0042** *The Sales–payments seam* (requested by both specs), **0043** *Receipts and the ledger* (payments), **0044** *Public share pages: hashed, sealed tokens, rendered by the API without JavaScript*. All three accepted with this plan (8 Dec 2026).
 - **Written:** 8 Dec 2026 by the architect.
 
@@ -492,7 +492,7 @@ About **22 developer-days** for both plans, in seven PRs behind `sales` and `fin
 | 1 | Payments plans and schedule maths API (`feat/payments-plans-api`): shared maths and property tests, templates, starter templates, `0052–0053`, decision 0042 text | **payments** | `main` | ~2.5 days |
 | 2 | Branding and price sheet API, public page (`feat/sales-price-sheet-api`): §11 PR 2, `0054–0055`, decision 0044 | **backend** | PR 1 merged (plan cards read templates); can start in parallel | ~3.5 days |
 | 3 | Reserve and subscribe API (`feat/sales-subscribe-api`): §11 PR 3, `0056–0057`, schedules and money read | **backend** + **payments** (`modules/payments/*`) | PR 1, PR 2 | ~5 days |
-| 4 | Receipts API (`feat/payments-receipts-api`): payments plan, `0058–0059`, decision 0043 | **payments** | PR 3 | ~4 days |
+| 4 | Receipts API (`feat/payments-receipts-api`): payments plan, `0061–0062`, decision 0043 | **payments** | PR 3 | ~4 days |
 | 5 | Settings and price sheet web (`feat/sales-price-sheet-web`) | **frontend** | PR 1, PR 2 | ~2.5 days |
 | 6 | Reserve and subscribe web (`feat/sales-subscribe-web`) | **frontend** | PR 3 (fixtures from the shared commit earlier) | ~3.5 days |
 | 7 | Receipts web (`feat/payments-receipts-web`) | **frontend** (payments reviews the money copy) | PR 4 | ~2.5 days |

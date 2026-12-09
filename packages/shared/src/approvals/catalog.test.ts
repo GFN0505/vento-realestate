@@ -124,6 +124,7 @@ describe('approvals catalog', () => {
       'projects.po.approve',
       'sales.price_list.approve',
       'sales.discount.approve',
+      'finance.receipt.reverse',
     ])
   })
 
@@ -195,6 +196,6 @@ describe('approvals catalog', () => {
 
   it('recognises its own keys only', () => {
     expect(isApprovalActionKey('access.role.update')).toBe(true)
-    expect(isApprovalActionKey('finance.receipt.reverse')).toBe(false)
+    expect(isApprovalActionKey('finance.receipt.refund')).toBe(false)
   })
 })

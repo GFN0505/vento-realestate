@@ -5,7 +5,7 @@
 - **Ships with:** [Sales & CRM slice 3](sales-and-crm-slice-3.md), in one release (payments question 1). The PR split, release hold, web routes, Home budget and security review are in that plan's §15; this file holds the payments half.
 - **Journeys:** J-FIN-09 (plans and accounts), J-FIN-01, J-FIN-04 (plan's own currency), J-FIN-05, J-SAL-03 step 4 (plan step), golden thread steps 9, 12 and 14.
 - **PRs built by payments:** PR 1 *Payments plans API*, the payments files in PR 3 *Sales subscribe API* (schedules, money read, the payments side of the seam), PR 4 *Receipts API*. Frontend builds PR 7 *Receipts web* and the Payment plans settings page in PR 5.
-- **Migrations:** `0052_payment_plans` + `0053_payment_plans_guards` (PR 1), `schedule_rows` inside Sales' `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0058_receipts` + `0059_receipts_guards` (PR 4). `0051_kyc_makers` is the latest on `main`; renumber by journal position if another branch lands first.
+- **Migrations:** `0052_payment_plans` + `0053_payment_plans_guards` (PR 1), `schedule_rows` inside Sales' `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0061_receipts` + `0062_receipts_guards` (PR 4, built; renumbered after `0060_land_lagos_today`).
 - **Decision records:** **0042** *The Sales–payments seam* (shared with Sales), **0043** *Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships*. Paystack per company (spec record 3) waits for slice 7.
 - **Written:** 8 Dec 2026 by the architect.
 
@@ -102,19 +102,19 @@ All organization-scoped: `id()` (uuidv7), `organization_id` NOT NULL FK restrict
 - Checks: `amount > 0`; currency in (NGN, USD, GBP, EUR); `kind = 'instalment' ⇔ instalment_number is not null`; `kind = 'charge' ⇔ subscription_charge_id is not null`; void pair; label 1–60.
 - Indexes: unique `(subscription_id, version, position)`; `(organization_id, subscription_id) where voided_at is null` (money read); `(organization_id, entity_id, due_on) where voided_at is null` (overdue and Home); unique `(subscription_id, version) where kind = 'deposit'`.
 
-### `collection_accounts` (0058)
+### `collection_accounts` (0061)
 - Checks: `bank_code is null or account_number ~ '^[0-9]{10}$'`; `bank_code is not null or account_number ~ '^[A-Z0-9]{6,34}$'`; names 2–80; archived pair.
 - Indexes: partial unique `(organization_id, entity_id, lower(bank_name), account_number) where archived_at is null`; `(organization_id, entity_id, currency) where archived_at is null and show_on_letters`.
 
-### `receipts` (0058)
+### `receipts` (0061)
 - FKs: `(org, subscription_id, entity_id) → subscriptions`; `(org, contact_id) → buyer_profiles (organization_id, contact_id)`; `(org, entity_id, collection_account_id) → collection_accounts (organization_id, entity_id, id)` (needs that unique on accounts) so **an account of another company can't be used**; `(org, pdf_file_id) → files`; `held_rule_id → statutory_rules`; `(org, duplicate_of_receipt_id) → receipts`.
 - Checks: `amount > 0`; `(currency = 'NGN') = (fx_rate is null)`; fx triple all set or all null; `fx_rate > 0`; `amount_ngn = case when currency = 'NGN' then amount else round(amount * fx_rate, 2) end`; `status = 'held' ⇒ method = 'cash'`; cleared fields set together, and only on a cash receipt (`held_rule_id` is null when no rule covered the date); `reversed_at` iff status `reversed`; `bank_reference` ≤ 80; note ≤ 300; `kind = 'receipt' ⇒ number is not null`.
 - Indexes: unique `(organization_id, number) where number is not null`; `(organization_id, subscription_id, received_on)`; `(organization_id, entity_id, received_on desc)` (list and Home); `(organization_id, status) where status = 'held'`; `(organization_id, entity_id, lower(regexp_replace(bank_reference, '\s', '', 'g')), amount, received_on)` (duplicate check); user ids.
 
-### `receipt_allocations` (0058)
+### `receipt_allocations` (0061)
 - FKs `(org, receipt_id)`, `(org, schedule_row_id) → schedule_rows`. Check `amount > 0`. Unique `(receipt_id, schedule_row_id)`. Indexes `(organization_id, schedule_row_id)`, `(organization_id, receipt_id)`.
 
-### `receipt_reversals` (0058)
+### `receipt_reversals` (0061)
 - FKs `(org, receipt_id)` unique, `(org, approval_request_id) → approval_requests`. Checks as `price_lists` (`approval_basis = 'rule' ⇒ request`); note 3–500.
 
 ### Enums
@@ -123,7 +123,7 @@ From shared constants: `schedule_row_kind`, `schedule_void_reason`, `receipt_kin
 ### Guards
 - **`0053_payment_plans_guards`:** templates never deleted once used (FK) and never moved between organizations; the **starter-template data insert** for every existing organization (idempotent); TRUNCATE refused.
 - **In `0057_subscriptions_guards` (schedule rows):** no delete; only `due_on` (version-1 deposit and with-deposit charge rows, while the subscription is `offered`) and `voided_at`/`void_reason` (once) may change; the **deferred constraint trigger `schedule_rows_balance`**: at commit, for every subscription touched, live rows of the newest version sum to `subscriptions.contract_price + sum(subscription_charges.amount)`.
-- **`0059_receipts_guards`:**
+- **`0062_receipts_guards`:**
   - receipts: no delete; only `status` (`recorded → reversed`, `held → recorded | reversed`), the cleared fields (once), `pdf_file_id` (set or replaced only by a reversal's re-render), `emailed_at` and `reversed_at` (once) change; `reversed` needs a `receipt_reversals` row in the same transaction (deferred);
   - allocations and reversals: append-only;
   - **deferred `receipt_allocations_fit`:** a receipt's allocations sum ≤ its amount; a row's counted allocations (receipts not reversed) sum ≤ the row's amount;
@@ -199,7 +199,7 @@ Plans ride `forFeature('sales')` under `sales.planTemplates.*`; money rides `for
 - **Approval `finance.receipt.reverse`** (catalog entry; plug-in `modules/payments/receipt-reverse.approvals.ts`): module `finance`, feature `finance`, label "Reverse a receipt", chip "Receipts", `hasAmount` (NGN equivalent), `irreversible: false`, `whenNoApprover: 'refuse'`, `whenNoRule: 'refuse'` (0026), `extraCondition` "Not whoever recorded it", `approveLabel` "Approve reversal of ₦3,000,000.00", defaults Any: Finance. `subject` = the receipt; `describe`: number, buyer, unit, amount in both currencies, what it paid, reason; `excluded`: the recorder; `execute` re-checks the receipt isn't reversed (else `StaleError`), writes `receipt_reversals`, moves the status, calls `ledgerPost` and `sales.onMoneyChanged`, audits `finance.receipt.reversed` with `approvalMetadata`. `released`: nothing held.
 - **Not approvals** (question 9): recording and clearing.
 - **Audit** (`audit/actions.ts`, labels in a new `audit/payments-labels.ts`): `sales.plan_template.created`, `.updated` (before → after), `.retired`, `.restored`, `.deleted`, `.default_set`; `sales.schedule.created` (metadata: version, rows, total), `.voided`, `.deposit_moved` (before → after date); `finance.collection_account.created`, `.updated`, `.archived`, `.restored` (account number shown as "··6789"); `finance.receipt.recorded`, `.held`, `.cleared` (`noOtherClearer`), `.duplicate_overridden` (receipt ids only), `.reversal_requested`, `.reversed`, `.emailed`; `finance.file.link_issued`. **Never** a buyer's email or phone, never a bank narration that could hold a name (stored on the receipt, not in audit).
-- **Statutory rules** (in `0059` data; decision 0005; idempotent insert):
+- **Statutory rules** (in `0062` data; decision 0005; idempotent insert):
   - `aml.cash_limit_individual`, NG, `5000000.0000`, `naira`, from `2022-05-12`, unverified;
   - `aml.cash_limit_company`, NG, `10000000.0000`, `naira`, from `2022-05-12`, unverified;
   - source: "Money Laundering (Prevention and Prohibition) Act 2022, s.2(1): no individual or body corporate shall make or accept a cash payment in excess of ₦5,000,000 (individual) or ₦10,000,000 (body corporate) except through a financial institution. Starting point; compliance to confirm against the gazetted text and current SCUML guidance."
