@@ -1,18 +1,20 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
+  approvalRequests,
   auditEvents,
   buyerProfiles,
   projectParcels,
   projects,
   reservations,
+  salesSettings,
   units,
 } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import { createEncumbrance } from '@/test/factories'
+import { createApprovalRule, createEncumbrance, createMember } from '@/test/factories'
 import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
 import { TODAY } from './sales.test-world'
-import { subscribeWorld } from './subscriptions.test-world'
+import { saleInput, subscribeWorld } from './subscriptions.test-world'
 
 // Reservations (slice 3 plan §12 *Reserve*): reserve, refusals, extend once, release and Undo,
 // and an ended hold settled by the next write on its unit.
@@ -204,5 +206,98 @@ describe('reservations', () => {
       await expect(undoRelease(ctx, { id: closed })).rejects.toMatchObject({
         data: { reason: 'project_closed' },
       })
+    }))
+
+  it('caps active holds per agent, approval holds included, at the Sales setting (decision B)', () =>
+    withRollback(async (tx) => {
+      const w = await subscribeWorld(tx)
+      await tx
+        .insert(salesSettings)
+        .values({ organizationId: w.org.id, holdLimit: 2, updatedByUserId: w.org.owner.id })
+      await createApprovalRule(tx, w.org, {
+        actionKey: 'sales.discount.approve',
+        steps: [['owner']],
+      })
+      const grace = w.client(w.grace.user).client
+      await grace.sales.reservations.create({
+        unitId: await w.unitId('A-02'),
+        buyer: { contactId: w.adaeze.id },
+      })
+      // A discount waiting for approval holds C-01 for Chidi: the second hold.
+      const asked = await grace.sales.subscriptions.create(
+        saleInput({
+          unitId: await w.unitId('C-01'),
+          contactId: w.chidi.id,
+          priceListId: w.list.id,
+          listPrice: '98000000.00',
+          plan: w.plan24,
+          discount: { kind: 'percent', value: '8', reason: 'repeat_buyer', note: null },
+          approvalReason: 'Loyal buyer',
+        }),
+      )
+      expect(asked.status).toBe('pending_approval')
+      await expect(
+        grace.sales.reservations.create({
+          unitId: await w.unitId('A-03'),
+          buyer: { contactId: w.adaeze.id },
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'hold_limit' },
+        message: expect.stringContaining('2 units on hold'),
+      })
+    }))
+
+  it("lets only a sales manager release someone else's hold, and an approval hold ends its request", () =>
+    withRollback(async (tx) => {
+      const w = await subscribeWorld(tx)
+      await createApprovalRule(tx, w.org, {
+        actionKey: 'sales.discount.approve',
+        steps: [['owner']],
+      })
+      const tunde = await createMember(tx, w.org, { role: 'sales', name: 'Tunde Agent' })
+      const grace = w.client(w.grace.user).client
+      const held = await grace.sales.reservations.create({
+        unitId: await w.unitId('A-02'),
+        buyer: { contactId: w.adaeze.id },
+      })
+      const other = w.client(tunde.user).client
+      await expect(other.sales.reservations.release({ id: held.id })).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      })
+      const asked = await grace.sales.subscriptions.create(
+        saleInput({
+          unitId: await w.unitId('C-01'),
+          contactId: w.chidi.id,
+          priceListId: w.list.id,
+          listPrice: '98000000.00',
+          plan: w.plan24,
+          discount: { kind: 'percent', value: '8', reason: 'repeat_buyer', note: null },
+          approvalReason: 'Loyal buyer',
+        }),
+      )
+      if (asked.status !== 'pending_approval') throw new Error('expected pending')
+      const [approvalHold] = await tx
+        .select()
+        .from(reservations)
+        .where(eq(reservations.approvalRequestId, asked.requestId))
+      // Grace (no Sales approve) can't let go of the approval hold; the Owner can.
+      await expect(
+        grace.sales.reservations.release({ id: approvalHold?.id ?? '' }),
+      ).rejects.toMatchObject({ data: { reason: 'discount_pending' } })
+      const owner = w.client(w.org.owner).client
+      const released = await owner.sales.reservations.release({ id: approvalHold?.id ?? '' })
+      expect(released.status).toBe('released')
+      await owner.sales.reservations.release({ id: held.id })
+      const [request] = await tx
+        .select({ status: approvalRequests.status })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, asked.requestId))
+      expect(request?.status).toBe('cancelled')
+      const [c01] = await tx
+        .select({ status: units.status })
+        .from(units)
+        .where(eq(units.id, await w.unitId('C-01')))
+      expect(c01?.status).toBe('available')
     }))
 })

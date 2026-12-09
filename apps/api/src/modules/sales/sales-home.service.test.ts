@@ -120,6 +120,8 @@ describe('sales.settings', () => {
         discountLimitPercent: '5.00',
         holdHours: 72,
         offerDays: 7,
+        fxTolerancePercent: '5.00',
+        holdLimit: 10,
         version: 0,
         can: { edit: true },
       })
@@ -131,6 +133,8 @@ describe('sales.settings', () => {
         discountLimitPercent: '7.00',
         holdHours: 72,
         offerDays: 7,
+        fxTolerancePercent: '5.00',
+        holdLimit: 10,
         version: 1,
         can: { edit: true },
       })

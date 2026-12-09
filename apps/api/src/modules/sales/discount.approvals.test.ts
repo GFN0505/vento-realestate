@@ -226,4 +226,64 @@ describe('sales.discount.approve', () => {
         expect.arrayContaining(['approval.requested', 'approval.expired']),
       )
     }))
+
+  it('sends a GBP sale for approval when its rate is over 5% off the last one (decision A)', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const gbp = async (unit: string, rate: string, listPrice = '98000000.00') =>
+        w.grace.sales.subscriptions.create(
+          saleInput({
+            unitId: await w.unitId(unit),
+            contactId: w.chidi.id,
+            priceListId: w.list.id,
+            listPrice,
+            plan: w.plan24,
+            currency: 'GBP',
+            fx: { rate, source: 'cbn_official', date: TODAY },
+            emailLetter: false,
+            approvalReason: 'The rate his bank quoted',
+          }),
+        )
+      // No earlier rate: nothing to compare, created at once.
+      expect((await gbp('C-01', '1960')).status).toBe('created')
+      // 2,000 is 2.04% off 1,960: within. 2,200 is 10% off the last (2,000): approval.
+      expect((await gbp('C-02', '2000')).status).toBe('created')
+      const out = await gbp('A-02', '2200', '85000000.00')
+      expect(out.status).toBe('pending_approval')
+      if (out.status !== 'pending_approval') return
+      const [request] = await tx
+        .select({ summary: approvalRequests.summary })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, out.requestId))
+      expect(JSON.stringify(request?.summary)).toContain('FX rate')
+      const [created] = await tx
+        .select({ after: auditEvents.after })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.subscription.created'),
+          ),
+        )
+        .limit(1)
+      expect(created?.after).toMatchObject({ fxRate: '1960.000000', fxRateDate: TODAY })
+    }))
+
+  it("gives the buyer's earlier hold back with its own end when the discount is rejected (decision C)", () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const a02 = await w.unitId('A-02')
+      const hold = await w.grace.sales.reservations.create({
+        unitId: a02,
+        buyer: { contactId: w.adaeze.id },
+      })
+      const requestId = await w.ask('A-02')
+      await w.owner.approvals.decide({ requestId, decision: 'reject', comment: 'Too much' })
+      const [back] = await tx.select().from(reservations).where(eq(reservations.id, hold.id))
+      expect(back).toMatchObject({ status: 'active', approvalRequestId: null })
+      expect(back?.heldUntil.toISOString()).toBe(hold.heldUntil)
+      const [u] = await tx.select({ status: units.status }).from(units).where(eq(units.id, a02))
+      expect(u?.status).toBe('reserved')
+      expect(await consistent(tx, w.org.id)).toBe(0)
+    }))
 })

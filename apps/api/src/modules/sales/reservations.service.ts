@@ -10,13 +10,17 @@ import { and, eq, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { cancelPendingFor, lockRequest } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { contacts, projects, reservations, units, users } from '@/db/schema'
-import { conflict, notFound } from '@/lib/errors'
+import { conflict, forbidden, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { lockOrganization } from '@/modules/organization/organization.service'
 import { loadProject, projectScope } from '@/modules/projects/project-access'
 import { buyerArchivedConflict, loadBuyer } from './buyer-access'
 import { createBuyer } from './buyers.service'
+import { UNIT_SUBJECT } from './discount.approvals'
+import { assertUnderHoldLimit } from './hold-limit'
 import { assertOpenForSale, assertUnitFree, startSale } from './sale-ready'
 import { lockUnit } from './sales-access'
 import { salesRules } from './sales-settings.service'
@@ -39,7 +43,7 @@ const extender = alias(users, 'reservation_extender')
 /** The reservation as the sheet shows it, with what this member may do now. */
 export async function reservationView(
   db: DbOrTx,
-  ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
+  ctx: Pick<ServiceContext, 'organizationId' | 'member' | 'user'>,
   id: string,
   now: Date = new Date(),
 ): Promise<ReservationView> {
@@ -106,7 +110,7 @@ export async function reservationView(
     version: x.version,
     can: {
       extend: edit && active && !x.extendedAt && !x.approvalRequestId,
-      release: edit && active && !x.approvalRequestId,
+      release: edit && active && mayRelease(ctx, x).allowed,
       undo: edit && undoable(x, now),
     },
   }
@@ -145,6 +149,7 @@ export async function reserve(
         : (await createBuyer({ ...ctx, db: tx }, input.buyer.quickAdd)).id
     const buyer = await loadBuyer(tx, ctx, contactId, { lock: 'share' })
     if (buyer.archivedAt) throw buyerArchivedConflict(buyer.name)
+    await assertUnderHoldLimit(tx, ctx, at.now)
     const { holdHours } = await salesRules(tx, ctx.organizationId)
     const heldUntil = new Date(at.now.getTime() + holdHours * 3_600_000)
     const [row] = await tx
@@ -302,6 +307,22 @@ export async function extendReservation(
   return reservationView(ctx.db, ctx, input.id, at.now)
 }
 
+/**
+ * Who may release a hold (owner decision B, 9 Dec 2026): its maker with Sales edit; anyone else's,
+ * or one waiting on a discount approval, needs Sales approve as well (a sales manager: Owner and
+ * whoever the organization lets approve sales). There is no separate "manage" action.
+ */
+function mayRelease(
+  ctx: Pick<ServiceContext, 'member' | 'user'>,
+  r: Pick<ReservationRecord, 'createdByUserId' | 'approvalRequestId'>,
+) {
+  const manager = hasPermission(ctx.member.permissions, 'sales', 'approve')
+  return {
+    allowed: manager || (r.createdByUserId === ctx.user.id && !r.approvalRequestId),
+    manager,
+  }
+}
+
 /** Release (sales.edit), with Undo for 15 minutes. */
 export async function releaseReservation(
   ctx: Ctx,
@@ -309,14 +330,32 @@ export async function releaseReservation(
   at: At = nowAt(),
 ): Promise<ReservationView> {
   await ctx.db.transaction(async (tx) => {
+    // A manager releasing an approval hold also cancels its request: the organization and the
+    // request are locked first, in the engine's own order, then project → unit → reservation.
+    const [peek] = await tx
+      .select({ approvalRequestId: reservations.approvalRequestId })
+      .from(reservations)
+      .where(
+        and(eq(reservations.organizationId, ctx.organizationId), eq(reservations.id, input.id)),
+      )
+    if (peek?.approvalRequestId && hasPermission(ctx.member.permissions, 'sales', 'approve')) {
+      await lockOrganization(tx, ctx.organizationId)
+      await lockRequest(tx, ctx.organizationId, peek.approvalRequestId)
+    }
     const { project, unit, r } = await lockReservation(tx, ctx, input.id, at)
     if (r.status !== 'active') throw endedConflict()
-    if (r.approvalRequestId) {
-      throw conflict(
-        'discount_pending',
-        'A discount for this unit is waiting for approval. Cancel the request to release the unit.',
-      )
+    const may = mayRelease(ctx, r)
+    if (!may.allowed) {
+      if (r.approvalRequestId) {
+        throw conflict(
+          'discount_pending',
+          'A discount for this unit is waiting for approval. Cancel the request to release the unit.',
+        )
+      }
+      throw forbidden('permission', 'Only a sales manager can release a hold someone else made.')
     }
+    if (r.approvalRequestId && r.approvalRequestId !== peek?.approvalRequestId)
+      throw endedConflict()
     await tx
       .update(reservations)
       .set({
@@ -328,6 +367,16 @@ export async function releaseReservation(
         updatedAt: sql`now()`,
       })
       .where(and(eq(reservations.organizationId, ctx.organizationId), eq(reservations.id, r.id)))
+    if (r.approvalRequestId) {
+      // The discount it waited for has nothing left to hold: its request ends as cancelled.
+      await cancelPendingFor(
+        tx,
+        ctx,
+        'sales.discount.approve',
+        { type: UNIT_SUBJECT, id: unit.id },
+        `${ctx.user.name} released the unit`,
+      )
+    }
     await freeUnitIfUnheld(tx, ctx.organizationId, unit.id)
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
@@ -339,6 +388,7 @@ export async function releaseReservation(
         entityId: project.entityId,
         unitId: unit.id,
         reason: 'person',
+        ...(r.approvalRequestId && { approvalRequestId: r.approvalRequestId }),
       },
     })
   })

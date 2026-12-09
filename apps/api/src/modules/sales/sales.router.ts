@@ -76,6 +76,8 @@ const sendLetters = requirePermission('sales', 'create', 'send letters')
 const editLetterTerms = requirePermission('documents', 'edit', 'edit letter terms')
 // Rendering and emailing a letter: a cap per person, as the price sheet's.
 const letterLimit = userRateLimit('sales.letters', 30)
+// Owner decision B: holds are capped per agent; this stops a script from cycling them.
+const reserveLimit = userRateLimit('sales.reservations.create', 30)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -267,6 +269,7 @@ export const salesRouter = {
   reservations: {
     create: member.sales.reservations.create
       .use(reserveUnits)
+      .use(reserveLimit)
       .handler(({ context, input }) => reserve(serviceContext(context), input)),
     extend: member.sales.reservations.extend
       .use(changeReservations)

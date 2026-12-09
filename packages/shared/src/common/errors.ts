@@ -538,6 +538,8 @@ export const conflictReason = z.enum([
   'discount_pending',
   /** The unit has an open subscription. */
   'already_sold',
+  /** Owner decision B: the agent already has the most active holds allowed (Settings → Sales). */
+  'hold_limit',
   /** Extend offer on a subscription that isn't offered. */
   'not_offered',
   /** Extend offer to or past the first instalment ("The first instalment is due on 14 Jan 2027. …"). */

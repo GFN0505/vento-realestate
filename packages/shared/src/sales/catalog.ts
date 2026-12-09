@@ -154,6 +154,15 @@ export const MAX_HOLD_HOURS = 336
 export const DEFAULT_OFFER_DAYS = 7
 export const MIN_OFFER_DAYS = 1
 export const MAX_OFFER_DAYS = 30
+/**
+ * Owner decision A (9 Dec 2026): a foreign sale's rate more than this % off the organization's
+ * last rate for the currency goes for approval, as a discount above the limit does.
+ */
+export const DEFAULT_FX_TOLERANCE_PERCENT = '5.00'
+/** Owner decision B (9 Dec 2026): active holds one agent may have at once, approval holds too. */
+export const DEFAULT_HOLD_LIMIT = 10
+export const MIN_HOLD_LIMIT = 1
+export const MAX_HOLD_LIMIT = 200
 /** Undo of a released reservation or price link: this long after the release. */
 export const UNDO_MINUTES = 15
 export const RESERVATION_NOTE_MAX = 300

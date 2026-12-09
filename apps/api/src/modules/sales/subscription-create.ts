@@ -41,6 +41,8 @@ import {
 import { projectScope } from '@/modules/projects/project-access'
 import { buyerArchivedConflict, loadBuyer } from './buyer-access'
 import { type DiscountPayload, discountApprovePlugin } from './discount.approvals'
+import { fxCheck } from './fx-check'
+import { assertUnderHoldLimit } from './hold-limit'
 import { deliverLetter, type LetterDelivery } from './letter-delivery'
 import { issueLetter, letterSnapshot } from './letters'
 import { assertPriced, assertUnitFree, type SaleStart, startSale } from './sale-ready'
@@ -388,7 +390,9 @@ export async function createSubscriptionCore(
       contractPriceNgn: sale.lines.contractPriceNgn,
       currency: input.currency,
       contractPrice: sale.contract,
+      fxRate: input.fx?.rate ?? null,
       fxRateSource: input.fx?.source ?? null,
+      fxRateDate: input.fx?.date ?? null,
       depositAmount: totals.deposit,
       months: totals.months,
       offerValidUntil: sale.offerValidUntil,
@@ -450,6 +454,7 @@ async function holdForApproval(
       .where(and(eq(reservations.organizationId, ctx.organizationId), eq(reservations.id, holdId)))
     return
   }
+  await assertUnderHoldLimit(tx, ctx, now)
   const { holdHours } = await salesRules(tx, ctx.organizationId)
   const [row] = await tx
     .insert(reservations)
@@ -509,8 +514,10 @@ export async function createSubscription(
     }
     const { listPrice } = assertSamePrice(start, input)
     const discount = discountOf(listPrice, input)
-    const { discountLimitPercent } = await salesRules(tx, ctx.organizationId)
-    if (withinDiscountLimit(listPrice, discount, discountLimitPercent)) {
+    const { discountLimitPercent, fxTolerancePercent } = await salesRules(tx, ctx.organizationId)
+    // Decision A: a rate far off the last one needs the same approval as a big discount.
+    const fx = await fxCheck(tx, ctx.organizationId, input, fxTolerancePercent)
+    if (withinDiscountLimit(listPrice, discount, discountLimitPercent) && fx?.within !== false) {
       const core = await createSubscriptionCore(tx, ctx, input, RAN_AT_ONCE, {
         ...at,
         digestOn: at.today,
@@ -537,7 +544,11 @@ export async function createSubscription(
       action: 'sales.discount.requested',
       actor: actorOf(ctx),
       target: { type: 'unit', id: start.unit.id, label: `Unit ${start.unit.number}` },
-      after: { discountAmount: discount, listPrice },
+      after: {
+        discountAmount: discount,
+        listPrice,
+        ...(fx && !fx.within && { fxRate: input.fx?.rate, lastFxRate: fx.lastRate }),
+      },
       metadata: {
         projectId: start.project.id,
         entityId: start.project.entityId,

@@ -73,7 +73,14 @@ BEGIN
       OR NEW.extended_by_user_id IS DISTINCT FROM OLD.extended_by_user_id
       OR NEW.extension_reason IS DISTINCT FROM OLD.extension_reason))
     OR (OLD.approval_request_id IS NOT NULL
-      AND NEW.approval_request_id IS DISTINCT FROM OLD.approval_request_id)
+      AND NEW.approval_request_id IS DISTINCT FROM OLD.approval_request_id
+      -- Owner decision C (9 Dec 2026): a rejected discount gives the buyer's earlier hold back as
+      -- it was, once its request has ended (never while it waits, never another request).
+      AND NOT (NEW.approval_request_id IS NULL AND was = 'active' AND now_status = 'active'
+        AND NEW.held_until = OLD.held_until
+        AND NOT EXISTS (SELECT 1 FROM approval_requests q
+          WHERE q.organization_id = OLD.organization_id AND q.id = OLD.approval_request_id
+            AND q.status = 'pending')))
   THEN
     RAISE EXCEPTION 'a reservation keeps its unit, buyer, author, extension and request'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'reservations_flow';

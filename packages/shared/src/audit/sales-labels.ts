@@ -96,7 +96,13 @@ export const salesWhat = {
         : 'Released a reservation',
       e,
     ),
-  reservationRestored: (e: Event) => on('Undid a reservation release', e),
+  reservationRestored: (e: Event) =>
+    on(
+      text(e, 'reason') === 'discount_not_approved'
+        ? 'Gave a reservation back (discount not approved)'
+        : 'Undid a reservation release',
+      e,
+    ),
   reservationExpired: (e: Event) => on('A reservation ended', e),
   reservationConverted: (e: Event) => on('Turned a reservation into a subscription', e),
   subscriptionCreated: (e: Event) => on('Created a subscription', e),

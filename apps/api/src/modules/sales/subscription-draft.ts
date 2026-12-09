@@ -179,6 +179,7 @@ export async function subscriptionDraft(
     plans: plans.templates,
     defaultPlanId: plans.defaultId,
     discountLimitPercent: rules.discountLimitPercent,
+    fxTolerancePercent: rules.fxTolerancePercent,
     offerDays: rules.offerDays,
     today,
     offerValidUntil: offerValidUntil(today, rules.offerDays),

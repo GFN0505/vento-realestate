@@ -414,6 +414,13 @@
       "when": 1796774952563,
       "tag": "0058_schedule_rows_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796775190821,
+      "tag": "0059_sales_fx_tolerance_hold_limit",
+      "breakpoints": true
     }
   ]
 }

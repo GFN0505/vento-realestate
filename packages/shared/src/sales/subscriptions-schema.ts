@@ -205,6 +205,8 @@ export const subscriptionDraft = z.object({
   plans: z.array(offeredPlanTemplate),
   defaultPlanId: id.nullable(),
   discountLimitPercent: z.string(),
+  /** Decision A: a rate further than this % from `lastRates` goes for approval. */
+  fxTolerancePercent: z.string(),
   offerDays: z.number().int(),
   today: isoDate,
   offerValidUntil: isoDate,

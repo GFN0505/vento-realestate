@@ -19,12 +19,14 @@ import {
   MAX_CHARGES,
   MAX_HOLD_HOURS,
   MAX_NEW_TYPES,
+  MAX_HOLD_LIMIT,
   MAX_OFFER_DAYS,
   MAX_RUN_ROWS,
   MAX_TYPES,
   MAX_UNIT_PRICES,
   MAX_UNITS_PER_RUN,
   MIN_HOLD_HOURS,
+  MIN_HOLD_LIMIT,
   MIN_OFFER_DAYS,
   PRICE_CHARGE_BASES,
   PRICE_CHARGE_DUES,
@@ -361,6 +363,15 @@ export const updateSalesSettingsInput = z.strictObject({
     .min(MIN_OFFER_DAYS, { message: `Enter ${MIN_OFFER_DAYS} day or more` })
     .max(MAX_OFFER_DAYS, { message: `Enter ${MAX_OFFER_DAYS} days or fewer` })
     .optional(),
+  /** Decision A: a rate this % off the last one goes for approval; left out = unchanged. */
+  fxTolerancePercent: discountLimitPercent.optional(),
+  /** Decision B: active holds per agent; left out = unchanged. */
+  holdLimit: z
+    .number()
+    .int({ message: 'Enter a whole number' })
+    .min(MIN_HOLD_LIMIT, { message: `Enter ${MIN_HOLD_LIMIT} or more` })
+    .max(MAX_HOLD_LIMIT, { message: `Enter ${MAX_HOLD_LIMIT} or fewer` })
+    .optional(),
 })
 
 export const salesHomeInput = z.strictObject({
@@ -655,6 +666,8 @@ export const salesSettings = z.object({
   discountLimitPercent: z.string().regex(/^\d{1,3}\.\d{2}$/),
   holdHours: z.number().int(),
   offerDays: z.number().int(),
+  fxTolerancePercent: z.string().regex(/^\d{1,3}\.\d{2}$/),
+  holdLimit: z.number().int(),
   /** 0 until the first save (the defaults). */
   version: z.number().int().min(0),
   /** Settings edit with every company: Owner and Admin by default. */
