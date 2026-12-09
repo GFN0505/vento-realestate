@@ -14,7 +14,7 @@ import { contacts, files, salesDocuments, subscriptions } from '@/db/schema'
 import { loadLogo } from '@/documents/pdf/brand'
 import { LetterOfOfferDocument } from '@/documents/pdf/letter-of-offer'
 import { renderPdf } from '@/documents/pdf/render'
-import type { Mailer } from '@/email/mailer'
+import { type Mailer, withSafeHeaders } from '@/email/mailer'
 import { letterOfOfferEmail } from '@/email/templates/letter-of-offer'
 import { errorSummary } from '@/lib/error-summary'
 import { conflict, notFound } from '@/lib/errors'
@@ -178,13 +178,19 @@ async function sendLetter(
     if (!to) return 'skipped'
     const s = letterOfOfferSnapshot.parse(letter.snapshot)
     const email = letterOfOfferEmail(s)
-    const result = await mailer.send({
-      to: to.toLowerCase(),
-      ...email,
-      tag: 'sales_letter',
-      fromName: s.company.name,
-      attachments: [{ name: fileNameOf(letter), contentType: 'application/pdf', content: bytes }],
-    })
+    const replyTo = s.brand.contact?.email
+    // Header values are one line here too (the transport also checks): names are user text.
+    const result = await mailer.send(
+      withSafeHeaders({
+        to: to.toLowerCase(),
+        ...email,
+        tag: 'sales_letter',
+        fromName: s.company.name,
+        // Decision 0045: replies reach the developer, never a Vento box.
+        ...(replyTo && { replyTo: { name: s.company.name, email: replyTo } }),
+        attachments: [{ name: fileNameOf(letter), contentType: 'application/pdf', content: bytes }],
+      }),
+    )
     if (result.status !== 'sent') return result.status === 'skipped' ? 'skipped' : 'failed'
     await recordAudit(ctx.db, {
       organizationId: ctx.organizationId,

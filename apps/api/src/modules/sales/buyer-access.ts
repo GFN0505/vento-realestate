@@ -41,8 +41,8 @@ function projectLimitSql(member: ServiceContext['member']): SQL | undefined {
 
 /**
  * The company and project limits on buyers (slice 3 plan §4), one SQL fragment every buyer and
- * KYC read and write uses, correlated on `contacts`: a buyer with no reservation or subscription
- * at all, or with one in a project the member reaches ("or none yet", spec). Members without
+ * KYC read and write uses, correlated on `contacts`: a buyer with no live hold or open sale at
+ * all, or with one in a project the member reaches ("or none yet", spec). Members without
  * limits see every buyer.
  */
 export function buyerScope(ctx: Pick<ServiceContext, 'organizationId' | 'member'>): SQL {
@@ -50,17 +50,21 @@ export function buyerScope(ctx: Pick<ServiceContext, 'organizationId' | 'member'
   if (!limit) return sql`true`
   const org = qualified(contacts.organizationId)
   const id = qualified(contacts.id)
+  // Only live ties count (security review): an ended hold or a lapsed or cancelled offer in a
+  // project the member reaches doesn't open the buyer to them, and doesn't hide one with none.
+  const liveHold = sql`br.status = 'active'`
+  const openSale = sql`bs.status in ('offered', 'active', 'completed')`
   return sql`(
     (not exists (select 1 from reservations br
-        where br.organization_id = ${org} and br.contact_id = ${id})
+        where br.organization_id = ${org} and br.contact_id = ${id} and ${liveHold})
       and not exists (select 1 from subscriptions bs
-        where bs.organization_id = ${org} and bs.contact_id = ${id}))
+        where bs.organization_id = ${org} and bs.contact_id = ${id} and ${openSale}))
     or exists (select 1 from reservations br
         join projects p on p.organization_id = br.organization_id and p.id = br.project_id
-        where br.organization_id = ${org} and br.contact_id = ${id} and ${limit})
+        where br.organization_id = ${org} and br.contact_id = ${id} and ${liveHold} and ${limit})
     or exists (select 1 from subscriptions bs
         join projects p on p.organization_id = bs.organization_id and p.id = bs.project_id
-        where bs.organization_id = ${org} and bs.contact_id = ${id} and ${limit}))`
+        where bs.organization_id = ${org} and bs.contact_id = ${id} and ${openSale} and ${limit}))`
 }
 
 /** A contact joined to its buyer profile (same organization by the composite key). */
