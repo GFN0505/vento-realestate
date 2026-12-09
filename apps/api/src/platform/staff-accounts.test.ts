@@ -184,6 +184,14 @@ describe('discarding unfinished staff accounts', () => {
           'vendor_profiles.archived_by_user_id',
           'vendor_registrations.added_by_user_id',
           'vendor_registrations.removed_by_user_id',
+          // Reserve and subscribe (Sales slice 3), only through `member` procedures.
+          'project_letter_terms.updated_by_user_id',
+          'reservations.created_by_user_id',
+          'reservations.ended_by_user_id',
+          'reservations.extended_by_user_id',
+          'sales_documents.issued_by_user_id',
+          'subscriptions.offer_extended_by_user_id',
+          'subscriptions.sales_agent_user_id',
         ].sort(),
       )
     }))

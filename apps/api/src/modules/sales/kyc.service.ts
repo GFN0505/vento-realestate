@@ -38,6 +38,7 @@ import {
 } from '@/modules/files/files.records'
 import { sealIdNumber } from '@/pii/id-numbers'
 import { lockKycIds } from '@/pii/rotation'
+import { activateReady } from './activation'
 import {
   type BuyerRecord,
   buyerArchivedConflict,
@@ -54,6 +55,7 @@ import {
   loadKyc,
   verifyCheck,
 } from './kyc-read'
+import { seamCtxOf } from './subscription-access'
 
 // Buyer KYC (Sales slice 2 plan §2, owner answers 3, 4 and 12): save (partial or complete),
 // verify and flag. Maker-checker: whoever saved the details doesn't verify them unless nobody
@@ -391,11 +393,15 @@ export async function verifyKyc(
           : 'Write a note on how the flag was resolved.',
       )
     }
-    return decide(tx, ctx, b, k, {
+    const detail = await decide(tx, ctx, b, k, {
       outcome: 'verified',
       note,
       noOtherVerifier: check.noOtherVerifier,
     })
+    // The buyer's offers whose deposit is in go active now, in this transaction (decision 0042):
+    // each is locked before its money is read, so a receipt landing at once activates it once.
+    await activateReady(tx, seamCtxOf(ctx), { contactId: b.id }, lagosTodayIso())
+    return detail
   })
 }
 

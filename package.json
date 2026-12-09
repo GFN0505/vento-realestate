@@ -25,6 +25,7 @@
     "plans": "pnpm --silent --filter @vento/api plans",
     "superadmin": "pnpm --silent --filter @vento/api superadmin",
     "approvals": "pnpm --silent --filter @vento/api approvals",
+    "sales": "pnpm --silent --filter @vento/api sales",
     "files": "pnpm --silent --filter @vento/api files",
     "imports": "pnpm --silent --filter @vento/api imports",
     "pii": "pnpm --silent --filter @vento/api pii"

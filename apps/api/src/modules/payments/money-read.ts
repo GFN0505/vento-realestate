@@ -1,0 +1,250 @@
+import {
+  type Currency,
+  Decimal,
+  DUE_WINDOW_DAYS,
+  type InstalmentStatus,
+  overdueBucket,
+  percentPaid,
+  type ScheduleLine,
+  type SubscriptionMoney,
+  toMoneyString,
+} from '@vento/shared'
+import { type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx } from '@/db/client'
+
+// The money read model (decision 0042, payments plan §2): the only way anyone reads what a
+// subscription was paid. Batched queries per call, `today` (Lagos) passed in. Receipts arrive in
+// payments PR 4: until then the two zero placeholders below stand in, and PR 4 replaces exactly
+// those (allocations per row; counted receipts per subscription).
+
+const idList = (ids: readonly string[]) =>
+  sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )
+
+/**
+ * What each row of the newest schedule version has been paid, for the subscriptions `which`
+ * picks (a condition on `r`). The one place PR 4 changes for rows: `sum(a.amount)` of
+ * allocations whose receipt isn't reversed.
+ */
+function rowsWithPaidSql(which: SQL): SQL {
+  return sql`
+    select r.id, r.organization_id, r.subscription_id, r.position, r.kind::text as kind,
+      r.instalment_number, r.label, r.due_on, r.amount, r.currency,
+      r.voided_at is not null as voided, 0::numeric(14, 2) as paid
+    from schedule_rows r
+    where ${which}
+      and r.version = (select max(v.version) from schedule_rows v
+        where v.organization_id = r.organization_id and v.subscription_id = r.subscription_id)`
+}
+
+/**
+ * What one subscription (the alias `s`) has received, as a scalar SQL expression: the sweep uses
+ * it to leave out an ended offer that took money (it never lapses). PR 4: the sum of counted
+ * receipts on `s`.
+ */
+export function receivedOnSql(_s: SQL): SQL<string> {
+  return sql<string>`0::numeric(14, 2)`
+}
+
+/**
+ * What each subscription has received: counted receipts on it, whatever the schedule version
+ * and whether or not the sale has ended (a lapsed or cancelled sale's money is credit until
+ * refunded). The other place PR 4 changes: `sum` of receipts not reversed, held cash included.
+ * Only this organization's subscriptions come back, so another's id is simply absent.
+ */
+function receivedSql(organizationId: string, ids: readonly string[]): SQL {
+  return sql`
+    select s.id as subscription_id, s.currency, ${receivedOnSql(sql`s`)} as received
+    from subscriptions s
+    where s.organization_id = ${organizationId} and s.id in (${idList(ids)})`
+}
+
+/**
+ * A row's status in SQL, the twin of the shared `instalmentStatus` (parity test in
+ * money-read.test.ts): void → paid → overdue → partially paid → due (within 7 days) → upcoming.
+ */
+export function instalmentStatusSql(
+  row: { dueOn: SQL; amount: SQL; voided: SQL; paid: SQL },
+  today: string,
+): SQL<InstalmentStatus> {
+  return sql<InstalmentStatus>`case
+    when ${row.voided} then 'void'
+    when ${row.paid} >= ${row.amount} then 'paid'
+    when ${today}::date > ${row.dueOn} then 'overdue'
+    when ${row.paid} > 0 then 'partially_paid'
+    when ${today}::date + ${DUE_WINDOW_DAYS}::int >= ${row.dueOn} then 'due'
+    else 'upcoming' end`
+}
+
+type PaidRow = {
+  id: string
+  subscription_id: string
+  position: number
+  kind: 'deposit' | 'charge' | 'instalment'
+  instalment_number: number | null
+  label: string
+  due_on: string
+  amount: string
+  currency: Currency
+  voided: boolean
+  paid: string
+  status: InstalmentStatus
+}
+
+async function paidRows(
+  db: DbOrTx,
+  organizationId: string,
+  ids: readonly string[],
+  today: string,
+): Promise<PaidRow[]> {
+  if (ids.length === 0) return []
+  const status = instalmentStatusSql(
+    { dueOn: sql`p.due_on`, amount: sql`p.amount`, voided: sql`p.voided`, paid: sql`p.paid` },
+    today,
+  )
+  const which = sql`r.organization_id = ${organizationId} and r.subscription_id in (${idList(ids)})`
+  const { rows } = await db.execute<PaidRow>(sql`
+    with p as (${rowsWithPaidSql(which)})
+    select p.id, p.subscription_id, p.position, p.kind, p.instalment_number, p.label,
+      p.due_on::text as due_on, p.amount::text as amount, p.currency, p.voided,
+      p.paid::text as paid, ${status} as status
+    from p order by p.subscription_id, p.position`)
+  return rows
+}
+
+/**
+ * What a subscription without live rows reads (a lapsed or ended sale): nothing owed; whatever
+ * was received is credit until refunded.
+ */
+function emptyMoney(
+  subscriptionId: string,
+  currency: Currency,
+  received: Decimal,
+): SubscriptionMoney {
+  return {
+    subscriptionId,
+    currency,
+    contractTotal: '0.00',
+    received: toMoneyString(received),
+    balance: '0.00',
+    credit: toMoneyString(received),
+    percentPaid: 0,
+    depositAmount: '0.00',
+    depositReceived: '0.00',
+    depositPaid: false,
+    nextDue: null,
+    overdue: null,
+    fullyPaid: false,
+  }
+}
+
+function moneyOf(
+  subscriptionId: string,
+  currency: Currency,
+  receivedTotal: string,
+  rows: readonly PaidRow[],
+  today: string,
+): SubscriptionMoney {
+  const received = new Decimal(receivedTotal)
+  const live = rows.filter((r) => !r.voided)
+  if (live.length === 0) return emptyMoney(subscriptionId, currency, received)
+  const total = live.reduce((s, r) => s.plus(r.amount), new Decimal(0))
+  const allocated = live.reduce((s, r) => s.plus(r.paid), new Decimal(0))
+  // Received but on no live row (overpaid, or awaiting allocation).
+  const credit = Decimal.max(0, received.minus(allocated))
+  const deposit = live.find((r) => r.kind === 'deposit')
+  const owing = (r: PaidRow) => new Decimal(r.amount).minus(r.paid)
+  const next = live.find((r) => r.status !== 'paid' && r.status !== 'overdue')
+  const overdueRows = live.filter((r) => r.status === 'overdue')
+  const oldest = overdueRows[0]
+  const fullyPaid = received.gte(total)
+  return {
+    subscriptionId,
+    currency,
+    contractTotal: toMoneyString(total),
+    received: toMoneyString(received),
+    balance: toMoneyString(Decimal.max(0, total.minus(received))),
+    credit: toMoneyString(credit),
+    percentPaid: percentPaid(received.toFixed(2), total.toFixed(2)),
+    depositAmount: deposit ? deposit.amount : '0.00',
+    depositReceived: deposit ? deposit.paid : '0.00',
+    depositPaid: deposit ? new Decimal(deposit.paid).gte(deposit.amount) : false,
+    nextDue: next ? { dueOn: next.due_on, amount: toMoneyString(owing(next)) } : null,
+    overdue: oldest
+      ? {
+          amount: toMoneyString(overdueRows.reduce((s, r) => s.plus(owing(r)), new Decimal(0))),
+          oldestDueOn: oldest.due_on,
+          ...overdueBucket(oldest.due_on, today),
+        }
+      : null,
+    fullyPaid,
+  }
+}
+
+/**
+ * Money for these subscriptions, by id (in their currency). Ids of another organization are
+ * simply absent. One query for the rows, whatever the number of subscriptions.
+ */
+export async function subscriptionMoney(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptions: readonly { id: string; currency: string }[],
+  today: string,
+): Promise<Map<string, SubscriptionMoney>> {
+  const ids = subscriptions.map((s) => s.id)
+  if (ids.length === 0) return new Map()
+  const [rows, received] = await Promise.all([
+    paidRows(db, organizationId, ids, today),
+    db.execute<{ subscription_id: string; currency: Currency; received: string }>(
+      sql`select subscription_id, currency, received::text as received
+        from (${receivedSql(organizationId, ids)}) x`,
+    ),
+  ])
+  const bySub = new Map<string, PaidRow[]>()
+  for (const r of rows) bySub.set(r.subscription_id, [...(bySub.get(r.subscription_id) ?? []), r])
+  return new Map(
+    received.rows.map((s) => [
+      s.subscription_id,
+      moneyOf(s.subscription_id, s.currency, s.received, bySub.get(s.subscription_id) ?? [], today),
+    ]),
+  )
+}
+
+/** The Payment plan card: every row of the newest version, with what was paid and its status. */
+export async function scheduleOf(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptionId: string,
+  today: string,
+): Promise<ScheduleLine[]> {
+  const rows = await paidRows(db, organizationId, [subscriptionId], today)
+  return rows.map((r) => ({
+    id: r.id,
+    position: r.position,
+    kind: r.kind,
+    instalmentNumber: r.instalment_number,
+    label: r.label,
+    dueOn: r.due_on,
+    amount: r.amount,
+    currency: r.currency,
+    paid: r.paid,
+    status: r.status,
+  }))
+}
+
+/**
+ * "Overdue" for a list filter, correlated on `subscriptions`: some row of the newest version
+ * reads overdue, by the same rows and the same status as everything else (one rule).
+ */
+export function subscriptionOverdueSql(today: string): SQL<boolean> {
+  const which = sql`r.organization_id = "subscriptions"."organization_id"
+    and r.subscription_id = "subscriptions"."id"`
+  const status = instalmentStatusSql(
+    { dueOn: sql`od.due_on`, amount: sql`od.amount`, voided: sql`od.voided`, paid: sql`od.paid` },
+    today,
+  )
+  return sql<boolean>`exists (select 1 from (${rowsWithPaidSql(which)}) od
+    where ${status} = 'overdue')`
+}

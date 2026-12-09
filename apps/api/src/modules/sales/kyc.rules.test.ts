@@ -105,7 +105,9 @@ describe('PEP and source of funds notes', () => {
       await expect(verify(w, w.ngozi.user, chidi.id, 1, '  ')).rejects.toMatchObject({
         data: { reason: 'note_required' },
       })
-      expect(await tx.select().from(buyerKycReviews)).toHaveLength(0)
+      expect(
+        await tx.select().from(buyerKycReviews).where(eq(buyerKycReviews.organizationId, w.org.id)),
+      ).toHaveLength(0)
     }))
 })
 
@@ -191,7 +193,9 @@ describe('maker-checker on Verify', () => {
       await expect(verify(w, w.grace.user, chidi.id, kyc.version)).rejects.toMatchObject({
         message: 'You entered these details, so someone else verifies them.',
       })
-      expect(await tx.select().from(buyerKycReviews)).toHaveLength(0)
+      expect(
+        await tx.select().from(buyerKycReviews).where(eq(buyerKycReviews.organizationId, w.org.id)),
+      ).toHaveLength(0)
       expect(await versionOf(tx, chidi.id)).toBe(kyc.version)
     }))
 
@@ -213,7 +217,11 @@ describe('maker-checker on Verify', () => {
       await createMember(tx, w.org, { role: 'viewer' })
       const done = await verify(w, w.grace.user, chidi.id, await versionOf(tx, chidi.id))
       expect(done.decision).toMatchObject({ noOtherVerifier: true })
-      const [review] = await tx.select().from(buyerKycReviews)
+      // Only this world's reviews: concurrency tests commit theirs to the same database.
+      const [review] = await tx
+        .select()
+        .from(buyerKycReviews)
+        .where(eq(buyerKycReviews.organizationId, w.org.id))
       expect(review?.noOtherVerifier).toBe(true)
     }))
 

@@ -268,6 +268,49 @@ export const AUDIT_ACTIONS = [
   'sales.price_sheet_link.turned_off',
   /** Undo within 15 minutes: `metadata.linkId`. */
   'sales.price_sheet_link.restored',
+  // Sales slice 3: reserve and subscribe. Reservations target the unit ("A-14 · Victoria Gardens
+  // Phase 2") with `metadata.reservationId`, `contactId`; subscriptions target
+  // `{ type: 'subscription', id, label: 'SUB-0142 · A-14' }`. The buyer only ever by id: never a
+  // phone, email, ID number or bank detail (NDPA).
+  /** `metadata.heldUntil`; `after.note` as "Added" when one was written. */
+  'sales.reservation.created',
+  /** `before`/`after` heldUntil, `metadata.reason`. */
+  'sales.reservation.extended',
+  /** `metadata.reason`: `person`, `undo`… or `discount_not_approved` (System or the decider). */
+  'sales.reservation.released',
+  /** Undo of a release: `metadata.heldUntil`. */
+  'sales.reservation.restored',
+  /** System: the hold passed. */
+  'sales.reservation.expired',
+  /** Became `metadata.subscriptionId`. */
+  'sales.reservation.converted',
+  /** Price lines, plan, currency and rate source (`after`); `metadata.contactId`, discount basis. */
+  'sales.subscription.created',
+  /** `before`/`after` offer valid until, `metadata.reason`. */
+  'sales.subscription.offer_extended',
+  /** Deposit paid and KYC satisfied, whichever came last: `metadata.trigger` (`money`, `kyc`). */
+  'sales.subscription.activated',
+  'sales.subscription.completed',
+  /** System: the offer ended with nothing received. */
+  'sales.subscription.lapsed',
+  /** A discount above the limit sent for approval: `metadata.requestId`, amount in naira. */
+  'sales.discount.requested',
+  /** A letter of offer: `metadata.number`, `version`. */
+  'sales.document.issued',
+  'sales.document.emailed',
+  /** `metadata.reason` (`lapsed`, `ended`). */
+  'sales.document.voided',
+  /** A sale found the buyer's ID expired: KYC back to pending, `metadata.reason = 'id_expired'`. */
+  'sales.kyc.reopened',
+  /** A project's letter terms: body length before → after, never the text. */
+  'sales.letter_terms.updated',
+  // Payments (Sales slice 3 PR 3): schedules. They target the subscription.
+  /** `metadata.version`, `rows`, `total`, `currency`. */
+  'sales.schedule.created',
+  /** `metadata.reason` (`lapsed`, `ended`, `rescheduled`), `rows`. */
+  'sales.schedule.voided',
+  /** Extend offer: `before`/`after` deposit due date. */
+  'sales.schedule.deposit_moved',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

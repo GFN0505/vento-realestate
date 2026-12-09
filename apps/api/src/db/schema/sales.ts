@@ -295,6 +295,14 @@ export const salesSettings = pgTable(
     organizationId: org(),
     /** Discounts up to this need no approval (slice 3). A product setting, not a statutory rule. */
     discountLimitPercent: numeric({ precision: 5, scale: 2 }).notNull().default('5.00'),
+    /** Slice 3: a reservation holds a unit this long. */
+    holdHours: smallint().notNull().default(72),
+    /** Slice 3: an offer stands this many days; its deposit is due by then. */
+    offerDays: smallint().notNull().default(7),
+    /** Owner decision A: a foreign rate this % off the last one goes for approval. */
+    fxTolerancePercent: numeric({ precision: 5, scale: 2 }).notNull().default('5.00'),
+    /** Owner decision B: active holds per agent, approval holds included. */
+    holdLimit: smallint().notNull().default(10),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,
@@ -305,5 +313,9 @@ export const salesSettings = pgTable(
     index('sales_settings_updated_by_idx').on(t.updatedByUserId),
     check('sales_settings_discount_range', sql`${t.discountLimitPercent} between 0 and 100`),
     check('sales_settings_version_positive', sql`${t.version} >= 1`),
+    check('sales_settings_hold_range', sql`${t.holdHours} between 1 and 336`),
+    check('sales_settings_offer_range', sql`${t.offerDays} between 1 and 30`),
+    check('sales_settings_fx_tolerance_range', sql`${t.fxTolerancePercent} between 0 and 100`),
+    check('sales_settings_hold_limit_range', sql`${t.holdLimit} between 1 and 200`),
   ],
 )

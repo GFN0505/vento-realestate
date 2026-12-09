@@ -382,7 +382,8 @@ export async function updateBuyer(
 
 /**
  * Archive the buyer role (sales.delete): it leaves the Buyers list; the contact's other roles,
- * its KYC and history stay. Twice is fine (Undo). Slice 3 refuses it with an open sale.
+ * its KYC and history stay. Twice is fine (Undo). Refused with an open reservation or
+ * subscription (CONFLICT `buyer_has_sale`).
  */
 export async function archiveBuyer(ctx: ServiceContext, id: string): Promise<BuyerRow> {
   return setArchived(ctx, id, true)
@@ -393,10 +394,34 @@ export async function restoreBuyer(ctx: ServiceContext, id: string): Promise<Buy
   return setArchived(ctx, id, false)
 }
 
+/**
+ * A buyer with a live hold or an open subscription stays: archiving would hide a sale in progress.
+ * Reserve and subscribe lock the buyer FOR SHARE, so neither races this.
+ */
+async function assertNoOpenSale(
+  tx: DbOrTx,
+  organizationId: string,
+  b: { id: string; name: string },
+) {
+  const { rows } = await tx.execute<{ open: boolean }>(sql`
+    select exists (select 1 from reservations r
+        where r.organization_id = ${organizationId} and r.contact_id = ${b.id} and r.status = 'active')
+      or exists (select 1 from subscriptions s
+        where s.organization_id = ${organizationId} and s.contact_id = ${b.id}
+          and s.status in ('offered', 'active')) as open`)
+  if (rows[0]?.open) {
+    throw conflict(
+      'buyer_has_sale',
+      `${b.name} has a reservation or subscription in progress, so they stay on the list.`,
+    )
+  }
+}
+
 async function setArchived(ctx: ServiceContext, id: string, archive: boolean): Promise<BuyerRow> {
   return ctx.db.transaction(async (tx) => {
     const b = await loadBuyer(tx, ctx, id, { lock: 'update' })
     if (Boolean(b.archivedAt) === archive) return buyerRow(tx, ctx, b.id)
+    if (archive) await assertNoOpenSale(tx, ctx.organizationId, b)
     await tx
       .update(buyerProfiles)
       .set({

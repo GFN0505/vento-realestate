@@ -1,0 +1,51 @@
+import { z } from 'zod'
+import { currency, id, isoDate } from '../common/schemas'
+import { INSTALMENT_STATUSES, OVERDUE_BUCKETS } from './catalog'
+
+// The money read model (decision 0042, payments plan §2): `subscriptionMoney`, the only way
+// anyone reads what a subscription has been paid. Amounts in the plan's currency.
+
+const amount = z.string().regex(/^-?\d{1,14}\.\d{2}$/)
+
+export const subscriptionMoney = z.object({
+  subscriptionId: id,
+  currency,
+  /** Contract price plus charges: the live rows of the newest schedule version. */
+  contractTotal: amount,
+  /** Counted allocations plus credit (held cash counts; reversed receipts don't). */
+  received: amount,
+  balance: amount,
+  /** Paid beyond the total, or not allocated to a row. */
+  credit: amount,
+  /** Rounded down; 100 only when fully paid. */
+  percentPaid: z.number().int().min(0).max(100),
+  depositAmount: amount,
+  depositReceived: amount,
+  /** The deposit row alone; charges due with it don't count. */
+  depositPaid: z.boolean(),
+  nextDue: z.object({ dueOn: isoDate, amount }).nullable(),
+  overdue: z
+    .object({
+      amount,
+      oldestDueOn: isoDate,
+      days: z.number().int().min(1),
+      bucket: z.enum(OVERDUE_BUCKETS),
+    })
+    .nullable(),
+  fullyPaid: z.boolean(),
+})
+export type SubscriptionMoney = z.infer<typeof subscriptionMoney>
+
+export const scheduleLine = z.object({
+  id,
+  position: z.number().int().min(1),
+  kind: z.enum(['deposit', 'charge', 'instalment']),
+  instalmentNumber: z.number().int().nullable(),
+  label: z.string(),
+  dueOn: isoDate,
+  amount,
+  currency,
+  paid: amount,
+  status: z.enum(INSTALMENT_STATUSES),
+})
+export type ScheduleLine = z.infer<typeof scheduleLine>

@@ -1,0 +1,37 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// Decision 0042: Sales and Payments meet only at their seams. Each module's code may import the
+// other's seam.ts and nothing else (the Sales router also mounts Payments' plan routes, as before
+// slice 3). Tests may reach further.
+
+const modules = join(import.meta.dirname, '..', 'modules')
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sources(path)
+    return /\.tsx?$/.test(name) && !/\.test(-world)?\.tsx?$/.test(name) ? [path] : []
+  })
+}
+
+function crossImports(from: string, to: string, allowed: readonly string[]): string[] {
+  const pattern = new RegExp(`from '(?:@/modules/${to}|\\.\\./${to})/([^']+)'`, 'g')
+  return sources(join(modules, from)).flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(pattern)]
+      .map((m) => m[1] ?? '')
+      .filter((target) => !allowed.includes(target))
+      .map((target) => `${path.slice(modules.length + 1)} → ${to}/${target}`),
+  )
+}
+
+describe('module boundaries', () => {
+  it('Sales imports only the Payments seam (and its router to mount)', () => {
+    expect(crossImports('sales', 'payments', ['seam', 'payments.router'])).toEqual([])
+  })
+
+  it('Payments imports only the Sales seam', () => {
+    expect(crossImports('payments', 'sales', ['seam'])).toEqual([])
+  })
+})

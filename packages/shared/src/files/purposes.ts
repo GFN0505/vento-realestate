@@ -101,6 +101,7 @@ export const FILE_PURPOSE_KEYS = [
   'purchase_order_pdf',
   'kyc_document',
   'brand_logo',
+  'letter_of_offer_pdf',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -204,6 +205,17 @@ export const FILE_PURPOSES = {
     kindMessage: 'Use a PNG or JPG logo, at least 400 px wide and up to 2 MB.',
     minWidth: 400,
     invalidReason: 'logo_invalid',
+  },
+  /** A letter of offer (Sales slice 3), rendered and stored by the server per version (0037). */
+  letter_of_offer_pdf: {
+    feature: 'sales',
+    module: 'sales',
+    action: 'view',
+    doing: 'download letters of offer',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Letters of offer are made by Vento Real Estate.',
+    uploadable: false,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

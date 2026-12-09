@@ -87,4 +87,36 @@ export const salesWhat = {
     return on(`Turned off the price sheet link${why}`, e)
   },
   linkRestored: (e: Event) => on('Turned the price sheet link back on', e),
+  reservationCreated: (e: Event) => on('Reserved a unit', e),
+  reservationExtended: (e: Event) => on('Extended a reservation', e),
+  reservationReleased: (e: Event) =>
+    on(
+      text(e, 'reason') === 'discount_not_approved'
+        ? 'Released a reservation (discount not approved)'
+        : 'Released a reservation',
+      e,
+    ),
+  reservationRestored: (e: Event) =>
+    on(
+      text(e, 'reason') === 'discount_not_approved'
+        ? 'Gave a reservation back (discount not approved)'
+        : 'Undid a reservation release',
+      e,
+    ),
+  reservationExpired: (e: Event) => on('A reservation ended', e),
+  reservationConverted: (e: Event) => on('Turned a reservation into a subscription', e),
+  subscriptionCreated: (e: Event) => on('Created a subscription', e),
+  offerExtended: (e: Event) => on('Extended an offer', e),
+  subscriptionActivated: (e: Event) => on('A subscription became active', e),
+  subscriptionCompleted: (e: Event) => on('A subscription was paid in full', e),
+  subscriptionLapsed: (e: Event) => on('An offer lapsed', e),
+  discountRequested: (e: Event) => on('Asked for a discount above the limit', e),
+  documentIssued: (e: Event) => {
+    const n = text(e, 'number')
+    return on(n ? `Issued letter of offer ${n}` : 'Issued a letter of offer', e)
+  },
+  documentEmailed: (e: Event) => on('Emailed a letter of offer', e),
+  documentVoided: (e: Event) => on('Voided a letter of offer', e),
+  kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
+  letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
 }
