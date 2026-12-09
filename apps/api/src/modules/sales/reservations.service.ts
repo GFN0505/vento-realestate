@@ -17,7 +17,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject, projectScope } from '@/modules/projects/project-access'
 import { buyerArchivedConflict, loadBuyer } from './buyer-access'
 import { createBuyer } from './buyers.service'
-import { assertUnitFree, startSale } from './sale-ready'
+import { assertOpenForSale, assertUnitFree, startSale } from './sale-ready'
 import { lockUnit } from './sales-access'
 import { salesRules } from './sales-settings.service'
 import { freeUnitIfUnheld, settleUnit } from './settle'
@@ -357,6 +357,11 @@ export async function undoRelease(
       conflict('undo_too_late', "It's too late to undo this. Reserve the unit again.")
     if (!undoable(r, at.now)) throw tooLate()
     if (unit.status !== 'available' || unit.archivedAt) throw tooLate()
+    // Undo is a new hold in all but name (code review): the project, its land and the buyer must
+    // still allow one, with the same refusals as Reserve.
+    await assertOpenForSale(tx, ctx, project)
+    const buyer = await loadBuyer(tx, ctx, r.contactId, { lock: 'share' })
+    if (buyer.archivedAt) throw buyerArchivedConflict(buyer.name)
     await assertUnitFree(tx, ctx, { project, unit, listId: null, listPrice: null }, null, {
       ownHoldOk: false,
       now: at.now,

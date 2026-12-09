@@ -1,6 +1,13 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { auditEvents, projectParcels, reservations, units } from '@/db/schema'
+import {
+  auditEvents,
+  buyerProfiles,
+  projectParcels,
+  projects,
+  reservations,
+  units,
+} from '@/db/schema'
 import { withRollback } from '@/test/db'
 import { createEncumbrance } from '@/test/factories'
 import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
@@ -162,5 +169,40 @@ describe('reservations', () => {
       expect(fresh.buyer.name).toBe('Chidi Eze')
       const [ended] = await tx.select().from(reservations).where(eq(reservations.id, held.id))
       expect(ended).toMatchObject({ status: 'expired', endedByUserId: null })
+    }))
+
+  it('refuses Undo when the land became blocked, the project closed or the buyer was archived', () =>
+    withRollback(async (tx) => {
+      const w = await subscribeWorld(tx)
+      const ctx = await w.ctxOf(w.grace.user)
+      const released = async (n: string) => {
+        const held = await reserve(ctx, {
+          unitId: await w.unitId(n),
+          buyer: { contactId: w.adaeze.id },
+        })
+        await releaseReservation(ctx, { id: held.id })
+        return held.id
+      }
+      const blocked = await released('A-02')
+      const archivedBuyer = await released('A-03')
+      const closed = await released('C-01')
+      await tx.execute(sql`savepoint undo_checks`)
+      await createEncumbrance(tx, w.org, w.plot, { type: 'court_order', blocksSales: true })
+      await expect(undoRelease(ctx, { id: blocked })).rejects.toMatchObject({
+        data: { reason: 'sales_blocked' },
+      })
+      await tx.execute(sql`rollback to savepoint undo_checks`)
+      await tx
+        .update(buyerProfiles)
+        .set({ archivedAt: new Date(), archivedByUserId: w.grace.user.id })
+        .where(eq(buyerProfiles.contactId, w.adaeze.id))
+      await expect(undoRelease(ctx, { id: archivedBuyer })).rejects.toMatchObject({
+        data: { reason: 'buyer_archived' },
+      })
+      await tx.execute(sql`rollback to savepoint undo_checks`)
+      await tx.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, w.vg.id))
+      await expect(undoRelease(ctx, { id: closed })).rejects.toMatchObject({
+        data: { reason: 'project_closed' },
+      })
     }))
 })

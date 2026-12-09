@@ -34,17 +34,14 @@ function closedConflict(p: ProjectRecord) {
 }
 
 /**
- * Locks the project (open for sale and its land not blocked), then the unit, and settles the unit
- * (an ended hold expires, an ended offer with nothing received lapses). NOT_FOUND outside scope.
+ * The locked project may take a new hold or sale: it and its company aren't archived, its land
+ * is linked (with Land on) and none of it blocks sales. Undo of a release checks it too.
  */
-export async function startSale(
+export async function assertOpenForSale(
   tx: DbOrTx,
   ctx: Ctx,
-  projectId: string,
-  unitId: string,
-  at: { now: Date; today: string },
-): Promise<SaleStart> {
-  const project = await loadProject(tx, ctx, projectId, { lock: true })
+  project: ProjectRecord,
+): Promise<void> {
   if (project.archivedAt || project.entityArchived) throw closedConflict(project)
   const links = await tx
     .select({ parcelId: projectParcels.parcelId })
@@ -66,6 +63,21 @@ export async function startSale(
     ctx,
     links.map((l) => l.parcelId),
   )
+}
+
+/**
+ * Locks the project (open for sale and its land not blocked), then the unit, and settles the unit
+ * (an ended hold expires, an ended offer with nothing received lapses). NOT_FOUND outside scope.
+ */
+export async function startSale(
+  tx: DbOrTx,
+  ctx: Ctx,
+  projectId: string,
+  unitId: string,
+  at: { now: Date; today: string },
+): Promise<SaleStart> {
+  const project = await loadProject(tx, ctx, projectId, { lock: true })
+  await assertOpenForSale(tx, ctx, project)
   const unit = await lockUnit(tx, ctx, project.id, unitId)
   await settleUnit(
     tx,
