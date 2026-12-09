@@ -137,8 +137,15 @@ export async function moveDepositDate(
       `The first instalment is due on ${dueDateText(firstInstalment.dueOn)}. Extend the offer to an earlier date.`,
     )
   }
+  // With no instalments (an outright plan) every live row falls with the deposit, charges due
+  // "with the last instalment" included, so all move (the 0057 guard allows the same).
   const moving = rows
-    .filter((r) => r.kind === 'deposit' || (r.kind === 'charge' && r.chargeDue === 'with_deposit'))
+    .filter(
+      (r) =>
+        !firstInstalment ||
+        r.kind === 'deposit' ||
+        (r.kind === 'charge' && r.chargeDue === 'with_deposit'),
+    )
     .map((r) => r.id)
   await tx
     .update(scheduleRows)

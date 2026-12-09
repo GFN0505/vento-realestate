@@ -94,6 +94,7 @@ export function saleInput(o: {
   fx?: { rate: string; source: 'cbn_official' | 'bank' | 'manual'; date: string } | null
   months?: number
   depositPercent?: string
+  firstInstalmentOn?: string
   charges?: { label: string; amount: string; due: 'with_deposit' | 'with_last_instalment' }[]
   today?: string
   offerDays?: number
@@ -121,6 +122,7 @@ export function saleInput(o: {
       deposit,
       months,
       depositDueOn: offerValidUntil(o.today ?? TODAY, o.offerDays ?? DEFAULT_OFFER_DAYS),
+      ...(o.firstInstalmentOn && { firstInstalmentOn: o.firstInstalmentOn }),
       charges: o.charges ?? [],
     }),
   )
@@ -133,7 +135,12 @@ export function saleInput(o: {
     discount,
     currency,
     fx: o.fx ?? null,
-    plan: { templateId: o.plan.id, deposit, months },
+    plan: {
+      templateId: o.plan.id,
+      deposit,
+      months,
+      ...(o.firstInstalmentOn && { firstInstalmentOn: o.firstInstalmentOn }),
+    },
     scheduleDigest: built.digest,
     emailLetter: o.emailLetter ?? true,
     approvalReason: o.approvalReason ?? null,

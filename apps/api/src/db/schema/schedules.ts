@@ -60,10 +60,21 @@ export const scheduleRows = pgTable(
       columns: [t.organizationId, t.subscriptionId, t.entityId],
       foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.entityId],
     }),
+    // The row's currency is its subscription's (money review): a ₦ row on a £ sale can't exist.
+    foreignKey({
+      name: 'schedule_rows_subscription_currency_fk',
+      columns: [t.organizationId, t.subscriptionId, t.currency],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.currency],
+    }),
+    // A charge row points at a charge of its own subscription, never another sale's.
     foreignKey({
       name: 'schedule_rows_charge_fk',
-      columns: [t.organizationId, t.subscriptionChargeId],
-      foreignColumns: [subscriptionCharges.organizationId, subscriptionCharges.id],
+      columns: [t.organizationId, t.subscriptionId, t.subscriptionChargeId],
+      foreignColumns: [
+        subscriptionCharges.organizationId,
+        subscriptionCharges.subscriptionId,
+        subscriptionCharges.id,
+      ],
     }),
     unique('schedule_rows_position_unique').on(t.subscriptionId, t.version, t.position),
     uniqueIndex('schedule_rows_one_deposit')

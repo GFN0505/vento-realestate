@@ -372,6 +372,11 @@ export const subscriptionCharges = pgTable(
   },
   (t) => [
     unique('subscription_charges_org_id_unique').on(t.organizationId, t.id),
+    unique('subscription_charges_org_subscription_id_unique').on(
+      t.organizationId,
+      t.subscriptionId,
+      t.id,
+    ),
     foreignKey({
       name: 'subscription_charges_subscription_fk',
       columns: [t.organizationId, t.subscriptionId, t.currency],

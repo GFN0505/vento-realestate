@@ -306,8 +306,8 @@ CREATE TRIGGER units_status_moves
   FOR EACH ROW EXECUTE FUNCTION units_status_moves();
 --> statement-breakpoint
 -- Payments' schedule rows (payments plan §3): what a row belongs to, its kind, amount and order
--- never change. Two things may: the due date of the version-1 deposit and of charges due with it,
--- while the subscription is offered (Extend offer, payments question 13); and the void stamp,
+-- never change. Two things may: the due date of the version-1 deposit and of charges due with it
+-- (every live row on an outright plan), while the subscription is offered (Extend offer, payments question 13); and the void stamp,
 -- once.
 CREATE FUNCTION schedule_rows_fixed() RETURNS trigger
 LANGUAGE plpgsql
@@ -316,6 +316,7 @@ AS $$
 DECLARE
   sub_status text;
   with_deposit boolean;
+  no_instalments boolean;
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
     OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
@@ -341,8 +342,15 @@ BEGIN
       WHERE s.organization_id = NEW.organization_id AND s.id = NEW.subscription_id;
     SELECT c.due::text = 'with_deposit' INTO with_deposit FROM subscription_charges c
       WHERE c.organization_id = NEW.organization_id AND c.id = NEW.subscription_charge_id;
+    -- An outright plan has no instalments: its last-instalment charges fall with the deposit and
+    -- move with it too (money review).
+    SELECT NOT EXISTS (SELECT 1 FROM schedule_rows i
+      WHERE i.organization_id = NEW.organization_id AND i.subscription_id = NEW.subscription_id
+        AND i.version = OLD.version AND i.kind::text = 'instalment')
+      INTO no_instalments;
     IF NOT (OLD.version = 1 AND OLD.voided_at IS NULL AND sub_status = 'offered'
-      AND (OLD.kind::text = 'deposit' OR (OLD.kind::text = 'charge' AND with_deposit)))
+      AND (OLD.kind::text = 'deposit' OR (OLD.kind::text = 'charge' AND with_deposit)
+        OR no_instalments))
     THEN
       RAISE EXCEPTION 'only the deposit (and charges due with it) move, while the offer stands'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'schedule_rows_fixed';
@@ -390,6 +398,30 @@ BEGIN
       AND r.version = newest AND r.voided_at IS NULL;
   IF (live_count = 0 AND open_sale) OR (live_count > 0 AND live_sum <> expected) THEN
     RAISE EXCEPTION 'a schedule must add up to the contract price plus charges'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'schedule_rows_balance';
+  END IF;
+  -- Each charge has exactly one live row of the newest version, for exactly its amount.
+  IF live_count > 0 AND EXISTS (
+    SELECT 1 FROM subscription_charges c
+    WHERE c.organization_id = org_id AND c.subscription_id = sub_id
+      AND (SELECT count(*) FILTER (WHERE r.amount = c.amount) = 1 AND count(*) = 1
+        FROM schedule_rows r
+        WHERE r.organization_id = org_id AND r.subscription_id = sub_id
+          AND r.subscription_charge_id = c.id AND r.version = newest
+          AND r.voided_at IS NULL) IS NOT TRUE)
+  THEN
+    RAISE EXCEPTION 'each charge has one schedule row for its amount'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'schedule_rows_balance';
+  END IF;
+  -- A foreign charge is its naira amount at the sale's rate, to the kobo (pence), half up.
+  IF EXISTS (
+    SELECT 1 FROM subscription_charges c
+    JOIN subscriptions s ON s.organization_id = c.organization_id AND s.id = c.subscription_id
+    WHERE c.organization_id = org_id AND c.subscription_id = sub_id
+      AND c.amount <> CASE WHEN s.fx_rate IS NULL THEN c.amount_ngn
+        ELSE round(c.amount_ngn / s.fx_rate, 2) END)
+  THEN
+    RAISE EXCEPTION 'a charge must be its naira amount at the sale''s rate'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'schedule_rows_balance';
   END IF;
   RETURN NULL;
