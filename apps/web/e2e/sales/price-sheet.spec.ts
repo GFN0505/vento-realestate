@@ -137,7 +137,7 @@ test('Settings → Sales: an Auditor reads it, the owner tabs through it in orde
   }
   await owner.getByLabel('Default finish').selectOption('Semi finished')
   await owner.getByRole('button', { name: 'Save' }).click()
-  await expect(owner.getByText('Sales settings saved')).toBeVisible()
+  await expect(owner.getByText('Default finish set to Semi finished')).toBeVisible()
   await owner.reload()
   await expect(owner.getByLabel('Default finish')).toHaveValue('semi_finished')
 })

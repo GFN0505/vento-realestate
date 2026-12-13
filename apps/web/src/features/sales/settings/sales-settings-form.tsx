@@ -21,7 +21,14 @@ import {
   Group,
   NumberField,
 } from './sales-settings-fields'
-import { parseSettings, SETTINGS_FIELDS, sameSettings, valuesFrom } from './sales-settings-values'
+import {
+  parseSettings,
+  SETTINGS_FIELDS,
+  type SettingsValues,
+  sameSettings,
+  valuesFrom,
+} from './sales-settings-values'
+import { changedKeys, savedToast, typedWords } from './sales-settings-words'
 
 /** The settings, kept as typed through every failure; one Save for all of them. */
 export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
@@ -32,6 +39,8 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
   const [problems, setProblems] = useState<Record<string, string>>({})
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
+  // Someone saved first: theirs is shown, with what this person typed and a way to use it.
+  const [stale, setStale] = useState<{ message: string; typed: SettingsValues } | null>(null)
   const readOnly = !settings.can.edit
   const dirty = !sameSettings(values, saved)
   const guard = useUnsavedGuard(dirty)
@@ -40,6 +49,7 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
   async function save() {
     if (pending) return
     setError(null)
+    setStale(null)
     // Always against the latest version: a refetch after "someone saved first" moves it on.
     const parsed = parseSettings(values, settings.version)
     if (!parsed.ok) {
@@ -55,11 +65,17 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
       const fresh = valuesFrom(next)
       setSaved(fresh)
       setValues(fresh)
-      toast.success('Sales settings saved', SALES_TOAST)
+      toast.success(savedToast(saved, fresh), SALES_TOAST)
     } catch (caught) {
-      setError(caught)
-      // Someone saved first: theirs is loaded; saving again puts what this person typed on top.
-      if (errorReason(caught) === 'stale') void queryClient.invalidateQueries(salesSettingsQuery())
+      if (errorReason(caught) === 'stale' && caught instanceof Error) {
+        const typed = values
+        const latest = valuesFrom(
+          await queryClient.fetchQuery({ ...salesSettingsQuery(), staleTime: 0 }),
+        )
+        setSaved(latest)
+        setValues(latest)
+        setStale({ message: caught.message, typed })
+      } else setError(caught)
     } finally {
       setPending(false)
     }
@@ -102,6 +118,16 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
         </p>
       ) : (
         <div className="flex flex-col gap-3">
+          {stale && (
+            <StaleNote
+              message={stale.message}
+              typed={typedWords(changedKeys(saved, stale.typed), stale.typed)}
+              onUseMine={() => {
+                setValues(stale.typed)
+                setStale(null)
+              }}
+            />
+          )}
           <SaveErrorAlert error={error} />
           <Button
             type="submit"
@@ -116,5 +142,29 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
       )}
       <UnsavedChangesDialog guard={guard} title="Discard changes to Sales settings?" />
     </form>
+  )
+}
+
+type StaleProps = { message: string; typed: string; onUseMine: () => void }
+
+/** The latest values are on the page; this says so, and offers back what was typed. */
+function StaleNote({ message, typed, onUseMine }: StaleProps) {
+  return (
+    <div role="alert" className="flex max-w-xl flex-col items-start gap-2 text-[13px]">
+      <p>
+        {message} The latest is shown.{typed && ` You typed ${typed}.`}
+      </p>
+      {typed && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onUseMine}
+          className="max-md:h-11"
+        >
+          Use what I typed
+        </Button>
+      )}
+    </div>
   )
 }
