@@ -57,6 +57,19 @@ export function receivedOnSql(s: SQL): SQL<string> {
 }
 
 /**
+ * Whether one subscription's (the alias `s`) deposit row on its latest schedule is paid in full,
+ * as a scalar SQL boolean: the same rule as `depositPaid` in `moneyOf`, for counting in SQL.
+ */
+export function depositPaidSql(s: SQL): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from schedule_rows r
+      where r.organization_id = ${s}.organization_id and r.subscription_id = ${s}.id
+        and r.kind = 'deposit' and r.voided_at is null
+        and r.version = (select max(v.version) from schedule_rows v
+          where v.organization_id = r.organization_id and v.subscription_id = r.subscription_id)
+        and ${paidOnRowSql(sql`r`)} >= r.amount)`
+}
+
+/**
  * What each subscription has received: counted receipts on it, whatever the schedule version
  * and whether or not the sale has ended (a lapsed or cancelled sale's money is credit until
  * refunded). Only this organization's subscriptions come back, so another's id is simply absent.

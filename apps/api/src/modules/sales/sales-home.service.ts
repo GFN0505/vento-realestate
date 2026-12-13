@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { runQueries } from '@/db/run-queries'
 import { projects, subscriptions, units } from '@/db/schema'
-import { subscriptionMoney } from '@/modules/payments/seam'
+import { depositPaidSql } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
 import { unitBlockedSql, unitCurrentListSql, unitPriceOnSql } from './price-sql'
 import { unitCountColumns } from './project-units'
@@ -28,28 +28,33 @@ export async function salesHome(
 ): Promise<SalesHome> {
   const price = unitPriceOnSql(unitCurrentListSql(today))
   const sellable = sql`${units.status} = 'available' and not ${unitBlockedSql}`
-  const rows = await ctx.db
-    .select({
-      projectId: projects.id,
-      name: projects.name,
-      ...unitCountColumns(today),
-      // A sum of many prices can pass numeric(14,2): plain numeric, rounded to the kobo.
-      value: sql<string>`round(coalesce(sum((${price})::numeric) filter (where ${sellable}), 0), 2)::text`,
-      unpriced: sql<number>`(count(*) filter (where ${sellable} and ${price} is null))::int`,
-    })
-    .from(units)
-    .innerJoin(projects, unitProjectJoin)
-    .where(
-      and(
-        projectScope(ctx),
-        isNull(projects.archivedAt),
-        isNull(units.archivedAt),
-        input.entityId ? eq(projects.entityId, input.entityId) : undefined,
-        input.projectId ? eq(projects.id, input.projectId) : undefined,
-      ),
-    )
-    .groupBy(projects.id, projects.name)
-  const sales = await saleTiles(ctx, input, today)
+  // One round trip for the units and the sale tiles (code review).
+  const [rows, [totals]] = await runQueries(ctx.db, [
+    () =>
+      ctx.db
+        .select({
+          projectId: projects.id,
+          name: projects.name,
+          ...unitCountColumns(today),
+          // A sum of many prices can pass numeric(14,2): plain numeric, rounded to the kobo.
+          value: sql<string>`round(coalesce(sum((${price})::numeric) filter (where ${sellable}), 0), 2)::text`,
+          unpriced: sql<number>`(count(*) filter (where ${sellable} and ${price} is null))::int`,
+        })
+        .from(units)
+        .innerJoin(projects, unitProjectJoin)
+        .where(
+          and(
+            projectScope(ctx),
+            isNull(projects.archivedAt),
+            isNull(units.archivedAt),
+            input.entityId ? eq(projects.entityId, input.entityId) : undefined,
+            input.projectId ? eq(projects.id, input.projectId) : undefined,
+          ),
+        )
+        .groupBy(projects.id, projects.name),
+    () => saleTotals(ctx, input, today),
+  ])
+  const sales = saleTiles(totals)
   const byAvailable = [...rows].sort(
     (a, b) => b.available - a.available || a.name.localeCompare(b.name),
   )
@@ -88,41 +93,57 @@ export async function salesHome(
 /** The day `activated_at` fell on in Lagos, for "this month" and "this year". */
 const activatedOn = sql`(${subscriptions.activatedAt} at time zone 'Africa/Lagos')::date`
 
+type SaleTotals = {
+  monthCount: number
+  monthValue: string
+  yearValue: string
+  offered: number
+  offeredPaid: number
+}
+
 /**
- * Tiles 1 and 3 and the MD's *Sales booked* (plan §7): activations this month and this year at
- * contract prices in naira, and offers waiting, split by the deposit (payments' read model).
- * Same filters as the units: the member's companies and projects, then ?entity= and ?project=.
+ * Tiles 1 and 3 and the MD's *Sales booked* (plan §7), as one row: activations this month and
+ * this year at contract prices in naira, and offers waiting, split by whether the deposit is paid
+ * (payments' rule, counted in SQL). Same filters as the units: the member's companies and
+ * projects, archived projects left out, then ?entity= and ?project=.
  */
-async function saleTiles(ctx: Ctx, input: z.output<typeof salesHomeInput>, today: string) {
-  const where = and(
-    subscriptionScope(ctx),
-    input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
-    input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
-  )
+function saleTotals(ctx: Ctx, input: z.output<typeof salesHomeInput>, today: string) {
   const monthStart = `${today.slice(0, 8)}01`
   const yearStart = `${today.slice(0, 4)}-01-01`
   const sold = sql`${subscriptions.status} in ('active', 'completed')`
-  const [[totals], offered] = await runQueries(ctx.db, [
-    () =>
-      ctx.db
-        .select({
-          monthCount: sql<number>`(count(*) filter (where ${sold} and ${activatedOn} >= ${monthStart}::date))::int`,
-          monthValue: sql<string>`coalesce(sum(${subscriptions.contractPriceNgn}) filter (where ${sold} and ${activatedOn} >= ${monthStart}::date), 0)::numeric(20,2)::text`,
-          yearValue: sql<string>`coalesce(sum(${subscriptions.contractPriceNgn}) filter (where ${sold} and ${activatedOn} >= ${yearStart}::date), 0)::numeric(20,2)::text`,
-        })
-        .from(subscriptions)
-        .where(where),
-    () =>
-      ctx.db
-        .select({ id: subscriptions.id, currency: subscriptions.currency })
-        .from(subscriptions)
-        .where(and(where, eq(subscriptions.status, 'offered'))),
-  ])
-  const money = await subscriptionMoney(ctx.db, ctx.organizationId, offered, today)
-  const forKyc = offered.filter((o) => money.get(o.id)?.depositPaid).length
+  const offered = sql`${subscriptions.status} = 'offered'`
+  return ctx.db
+    .select({
+      monthCount: sql<number>`(count(*) filter (where ${sold} and ${activatedOn} >= ${monthStart}::date))::int`,
+      monthValue: sql<string>`coalesce(sum(${subscriptions.contractPriceNgn}) filter (where ${sold} and ${activatedOn} >= ${monthStart}::date), 0)::numeric(20,2)::text`,
+      yearValue: sql<string>`coalesce(sum(${subscriptions.contractPriceNgn}) filter (where ${sold} and ${activatedOn} >= ${yearStart}::date), 0)::numeric(20,2)::text`,
+      offered: sql<number>`(count(*) filter (where ${offered}))::int`,
+      offeredPaid: sql<number>`(count(*) filter (where ${offered} and ${depositPaidSql(sql`${subscriptions}`)}))::int`,
+    })
+    .from(subscriptions)
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, subscriptions.organizationId),
+        eq(projects.id, subscriptions.projectId),
+      ),
+    )
+    .where(
+      and(
+        subscriptionScope(ctx),
+        isNull(projects.archivedAt),
+        input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
+        input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
+      ),
+    ) as Promise<SaleTotals[]>
+}
+
+function saleTiles(t: SaleTotals | undefined) {
+  const offered = t?.offered ?? 0
+  const forKyc = t?.offeredPaid ?? 0
   return {
-    soldThisMonth: { count: totals?.monthCount ?? 0, value: totals?.monthValue ?? '0.00' },
-    offersWaiting: { count: offered.length, forDeposit: offered.length - forKyc, forKyc },
-    booked: { valueThisYear: totals?.yearValue ?? '0.00' },
+    soldThisMonth: { count: t?.monthCount ?? 0, value: t?.monthValue ?? '0.00' },
+    offersWaiting: { count: offered, forDeposit: offered - forKyc, forKyc },
+    booked: { valueThisYear: t?.yearValue ?? '0.00' },
   }
 }

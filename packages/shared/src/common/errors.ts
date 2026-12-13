@@ -519,6 +519,8 @@ export const conflictReason = z.enum([
   'default_retire',
   /** Changing or making default a retired template ("Restore 24 months first."). */
   'template_retired',
+  /** A letter with the placeholder terms can't be emailed or shared ("Set the project's letter terms…"). */
+  'terms_placeholder',
   // Sales slice 3: the availability and price sheet and its share link.
   /** The project has no current approved price list ("… Prices can be shared once one is approved."). */
   'no_current_list',

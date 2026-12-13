@@ -31,7 +31,7 @@ import { subscriptionScope } from './subscription-access'
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'user' | 'storage'>
 
-export type LetterDelivery = { number: string; emailed: 'sent' | 'failed' | 'skipped' }
+export type LetterDelivery = { number: string; emailed: 'sent' | 'failed' | 'skipped' | 'held' }
 
 type LetterRow = {
   id: string
@@ -90,6 +90,19 @@ async function letterRow(db: DbOrTx, ctx: Ctx, letterId: string, lock: boolean) 
   const [letter] = lock ? await query.for('update') : await query
   if (!letter) throw notFound()
   return letter
+}
+
+/** A letter printed before the project's terms were set (plan §2): never goes to the buyer. */
+export function hasPlaceholderTerms(snapshot: unknown): boolean {
+  const s = letterOfOfferSnapshot.safeParse(snapshot)
+  return !s.success || s.data.terms.isPlaceholder
+}
+
+function placeholderRefused() {
+  return conflict(
+    'terms_placeholder',
+    "This letter has the placeholder terms. Set the project's letter terms, then issue the letter again.",
+  )
 }
 
 const fileOf = (letter: LetterRow) => (letter.status === 'void' ? letter.voidFileId : letter.fileId)
@@ -188,6 +201,7 @@ async function sendLetter(
 ): Promise<LetterDelivery['emailed']> {
   try {
     const { bytes, letter } = await letterBytes(ctx, letterId)
+    if (hasPlaceholderTerms(letter.snapshot)) return 'held'
     const to = await buyerEmailOf(ctx.db, ctx.organizationId, letter.subscriptionId)
     if (!to) return 'skipped'
     const s = letterOfOfferSnapshot.parse(letter.snapshot)
@@ -265,9 +279,13 @@ async function letterOf(
   ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
   subscriptionId: string,
   version?: number,
-): Promise<{ id: string; status: LetterRow['status'] }> {
+): Promise<{ id: string; status: LetterRow['status']; snapshot: unknown }> {
   const [row] = await db
-    .select({ id: salesDocuments.id, status: salesDocuments.status })
+    .select({
+      id: salesDocuments.id,
+      status: salesDocuments.status,
+      snapshot: salesDocuments.snapshot,
+    })
     .from(salesDocuments)
     .innerJoin(
       subscriptions,
@@ -290,12 +308,16 @@ async function letterOf(
   return row
 }
 
-/** A 5-minute link to the letter's PDF (sales.view), made on the first call. */
+/**
+ * A 5-minute link to the letter's PDF (sales.view), made on the first call. Staff can always read
+ * it; `share` (for the buyer) is refused with `terms_placeholder` while it has the placeholder terms.
+ */
 export async function letterLink(
   ctx: ServiceContext,
   input: z.output<typeof letterLinkInput>,
 ): Promise<{ url: string; expiresAt: string; fileName: string }> {
   const target = await letterOf(ctx.db, ctx, input.id, input.version)
+  if (input.share && hasPlaceholderTerms(target.snapshot)) throw placeholderRefused()
   const { fileId, letter } = await storedFile(ctx, target.id)
   const fileName = fileNameOf(letter)
   const link = await signDownload(ctx, fileId, {
@@ -306,7 +328,10 @@ export async function letterLink(
   return { ...link, fileName }
 }
 
-/** Email the current letter to the buyer again (sales.create). CONFLICT `no_email`, `letter_void`. */
+/**
+ * Email the current letter to the buyer again (sales.create). CONFLICT `no_email`, `letter_void`,
+ * `terms_placeholder`.
+ */
 export async function emailLetter(
   ctx: ServiceContext,
   input: z.output<typeof emailLetterInput>,
@@ -319,6 +344,7 @@ export async function emailLetter(
       'This letter is void: the offer lapsed. Start a new subscription.',
     )
   }
+  if (hasPlaceholderTerms(target.snapshot)) throw placeholderRefused()
   if (!(await buyerEmailOf(ctx.db, ctx.organizationId, input.id))) {
     throw conflict('no_email', 'The buyer has no email address. Add one, or share the letter.')
   }

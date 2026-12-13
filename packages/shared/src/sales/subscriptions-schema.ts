@@ -137,6 +137,8 @@ export const letterLinkInput = z.strictObject({
   id,
   version: z.number().int().min(1).optional(),
   disposition: z.enum(['inline', 'attachment']).default('attachment'),
+  /** For the buyer (Share): refused while the letter has the placeholder terms. */
+  share: z.boolean().default(false),
 })
 export const letterLinkOutput = z.object({
   url: z.string(),
@@ -264,7 +266,8 @@ export const createSubscriptionOutput = z.discriminatedUnion('status', [
       id,
       number: z.string(),
       /** After commit: a failed send keeps the sale ("The letter wasn't emailed. Share it or try again."). */
-      emailed: z.enum(['sent', 'failed', 'skipped']),
+      /** `held`: the letter has the placeholder terms, so it isn't sent until they're set. */
+      emailed: z.enum(['sent', 'failed', 'skipped', 'held']),
     }),
   }),
   z.object({
@@ -285,6 +288,8 @@ export const subscriptionLetter = z.object({
   issuedAt: z.iso.datetime(),
   issuedByName: z.string(),
   voidedAt: z.iso.datetime().nullable(),
+  /** Printed with the placeholder terms: it can't be emailed or shared to the buyer. */
+  placeholderTerms: z.boolean(),
 })
 
 export const subscriptionDetail = subscriptionRow.extend({

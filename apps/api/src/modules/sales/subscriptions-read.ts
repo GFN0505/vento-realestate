@@ -290,6 +290,8 @@ export async function getSubscription(
           createdAt: salesDocuments.createdAt,
           voidedAt: salesDocuments.voidedAt,
           issuedByName: issuer.name,
+          // The flag only, not the whole snapshot.
+          placeholderTerms: sql<boolean>`coalesce((${salesDocuments.snapshot}->'terms'->>'isPlaceholder')::boolean, true)`,
         })
         .from(salesDocuments)
         .innerJoin(issuer, eq(issuer.id, salesDocuments.issuedByUserId))
@@ -400,6 +402,7 @@ export async function getSubscription(
       status: l.status,
       issuedAt: l.createdAt.toISOString(),
       issuedByName: l.issuedByName,
+      placeholderTerms: l.placeholderTerms,
       voidedAt: l.voidedAt?.toISOString() ?? null,
     })),
     reservations: holds.map((h) => ({
