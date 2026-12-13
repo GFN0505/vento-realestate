@@ -237,7 +237,8 @@ function Card({ rows, p }: { rows: SheetRowView[]; p: SheetPalette }) {
       style={{
         backgroundColor: p.tint1,
         borderWidth: 0.75,
-        borderColor: p.tint3,
+        // A near-white brand gives a near-white card: the rule keeps its edge visible.
+        borderColor: p.bandNeedsEdge ? p.rule : p.tint3,
         borderRadius: 10,
         overflow: 'hidden',
       }}

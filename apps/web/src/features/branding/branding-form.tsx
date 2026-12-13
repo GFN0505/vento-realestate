@@ -14,6 +14,8 @@ import { PreviewFrame } from './preview-frame'
 import { BrandingSection } from './section'
 import { BRANDING_FORM_ID, type BrandingForm, useBrandingForm } from './use-branding-form'
 
+const PREVIEW_ID = 'branding-preview'
+
 type Props = {
   view: BrandingView
   /** Above the fields: the read-only note, or the company's "Use … branding" line. */
@@ -61,7 +63,12 @@ export function BrandingFormLayout({ view, notice }: Props) {
           <BrandingFields form={form} readOnly={readOnly} />
         </div>
         {!readOnly && (
-          <aside aria-label={BRANDING_COPY.preview} className="min-w-0 xl:sticky xl:top-4">
+          <aside
+            id={PREVIEW_ID}
+            aria-label={BRANDING_COPY.preview}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-4 outline-hidden xl:sticky xl:top-4"
+          >
             <PreviewFrame values={form.values} entityId={view.company?.entityId} />
           </aside>
         )}
@@ -78,15 +85,30 @@ function SaveBar({ form }: { form: BrandingForm }) {
   return (
     <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-(--tabbar-height) max-md:z-30 max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-2">
       <div className="flex flex-col gap-3 md:flex-row-reverse md:items-center md:justify-start">
-        <Button
-          type="submit"
-          disabled={form.pending || !online || !form.dirty || form.waitingForLogo}
-          aria-busy={form.pending || undefined}
-          className="max-md:h-11 max-md:w-full"
-        >
-          {form.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-          {BRANDING_COPY.save}
-        </Button>
+        <div className="flex gap-2 md:contents">
+          {/* Phones: the preview is below every field, so one tap jumps to it. */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const preview = document.getElementById(PREVIEW_ID)
+              preview?.scrollIntoView({ block: 'start' })
+              preview?.focus({ preventScroll: true })
+            }}
+            className="h-11 md:hidden"
+          >
+            {BRANDING_COPY.preview}
+          </Button>
+          <Button
+            type="submit"
+            disabled={form.pending || !online || !form.dirty || form.waitingForLogo}
+            aria-busy={form.pending || undefined}
+            className="max-md:h-11 max-md:flex-1"
+          >
+            {form.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+            {BRANDING_COPY.save}
+          </Button>
+        </div>
         {form.waitingForLogo && (
           <p aria-live="polite" className="text-[13px] text-muted-foreground">
             {BRANDING_COPY.waitingForLogo}

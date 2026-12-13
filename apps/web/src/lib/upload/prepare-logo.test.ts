@@ -27,4 +27,11 @@ describe('preparing a logo', () => {
     expect(logoTarget(2400, 600)).toEqual({ width: 1200, height: 300 })
     expect(logoTarget(1600, 3200)).toEqual({ width: 1200, height: 2400 })
   })
+
+  it('refuses a logo over 2 MB before decoding it, saying how big it is', async () => {
+    const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'logo.png', { type: 'image/png' })
+    await expect(prepareLogoFile(big)).rejects.toThrow(
+      'This file is 2.1 MB. Upload files up to 2 MB.',
+    )
+  })
 })

@@ -9,8 +9,8 @@ import { BRANDING_COPY } from './branding-words'
 
 type Props = {
   companyId: string
-  /** Closes the sheet; false when it has unsaved changes (it asks first, and we stay). */
-  onLeave: () => boolean
+  /** Closes the sheet, then calls `next`; with unsaved changes it asks first (and `next` waits). */
+  onLeave: (next: () => void) => void
 }
 
 /**
@@ -25,10 +25,10 @@ export function CompanyBrandingSection({ companyId, onLeave }: Props) {
   const company = query.data?.company
   const own = company?.mode === 'own'
   const editable = query.data?.can.editCompany === true
-  const go = () => {
-    if (!onLeave()) return
-    void router.navigate({ to: '/settings/branding', search: { company: companyId } })
-  }
+  const go = () =>
+    onLeave(
+      () => void router.navigate({ to: '/settings/branding', search: { company: companyId } }),
+    )
   if (query.isError) return null
   return (
     <section aria-labelledby="company-branding" className="flex flex-col gap-2 border-t pt-5">

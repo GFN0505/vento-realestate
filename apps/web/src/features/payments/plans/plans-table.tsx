@@ -25,18 +25,18 @@ type Props = {
 function Name({ plan, onOpen }: { plan: PlanTemplateRow; onOpen: Props['onOpen'] }) {
   const open = onOpen && plan.retiredAt === null ? onOpen : null
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       {open ? (
         <button
           type="button"
           data-plan-row={plan.id}
           onClick={() => open(plan)}
-          className="truncate rounded-sm text-left font-semibold outline-hidden hover:underline hover:underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="min-w-0 rounded-sm text-left font-semibold [overflow-wrap:anywhere] outline-hidden hover:underline hover:underline-offset-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {plan.name}
         </button>
       ) : (
-        <span className="truncate font-semibold">{plan.name}</span>
+        <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{plan.name}</span>
       )}
       {plan.isDefault && <StatusBadge tone="blue">{PLANS_COPY.default}</StatusBadge>}
     </span>
@@ -53,9 +53,9 @@ export function PlansTable({ rows, onOpen, menu }: Props) {
       <table className="w-full table-fixed text-[13px]">
         <caption className="sr-only">{PLANS_COPY.title}</caption>
         <colgroup>
-          <col className="w-[24%]" />
-          <col className="w-[11%]" />
-          <col className="w-[16%]" />
+          <col className="w-[30%]" />
+          <col className="w-[10%]" />
+          <col className="w-[15%]" />
           <col className="w-[13%]" />
           <col />
           <col className="w-[9%]" />

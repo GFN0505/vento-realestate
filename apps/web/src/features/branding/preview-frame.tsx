@@ -16,7 +16,10 @@ type Props = { values: BrandingValues; entityId?: string }
  */
 export function PreviewFrame({ values, entityId }: Props) {
   const valid = parseBranding(values).ok
-  const draft = useDebouncedValue(JSON.stringify(draftOf(values)), 400)
+  const now = JSON.stringify(draftOf(values))
+  const draft = useDebouncedValue(now, 400)
+  // While someone is typing nothing is said: the last good preview stays until they pause.
+  const settled = draft === now
   const preview = useQuery({
     ...orpc.branding.preview.queryOptions({
       input: { ...(JSON.parse(draft) as ReturnType<typeof draftOf>), entityId },
@@ -28,11 +31,13 @@ export function PreviewFrame({ values, entityId }: Props) {
     enabled: valid,
   })
   const data = preview.data
-  const note = !valid
-    ? BRANDING_COPY.previewWaiting
-    : preview.isError && !preview.isFetching
-      ? BRANDING_COPY.previewFailed
-      : null
+  const note = !settled
+    ? null
+    : !valid
+      ? BRANDING_COPY.previewWaiting
+      : preview.isError && !preview.isFetching
+        ? BRANDING_COPY.previewFailed
+        : null
 
   return (
     <div className="flex flex-col gap-4" aria-busy={preview.isFetching || undefined}>

@@ -5,6 +5,9 @@
  * their transparency). The server checks all of it again by content.
  */
 
+import { FILE_PURPOSES, tooLargeMessage } from '@vento/shared'
+
+export const LOGO_MAX_BYTES = FILE_PURPOSES.brand_logo.maxBytes
 export const LOGO_MIN_WIDTH = 400
 export const LOGO_MAX_WIDTH = 1200
 export const LOGO_RULE = 'Use a PNG or JPG logo, at least 400 px wide and up to 2 MB.'
@@ -35,9 +38,15 @@ export function logoTarget(width: number, height: number) {
   }
 }
 
+/** Over 2 MB is refused before anything is decoded: a huge image could stall a phone. */
+export function assertLogoSize(sizeBytes: number) {
+  if (sizeBytes > LOGO_MAX_BYTES) throw new LogoProblem(tooLargeMessage(sizeBytes, 'brand_logo'))
+}
+
 export async function prepareLogoFile(file: File): Promise<File> {
   const type = logoType(file)
   if (!type) throw new LogoProblem(LOGO_RULE)
+  assertLogoSize(file.size)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)

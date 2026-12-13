@@ -108,6 +108,8 @@ function EditableCompany({
   const save = useSaveCompany(form)
   const archive = useArchiveCompany()
   const [discarding, setDiscarding] = useState(false)
+  // Branding's link waits for the discard confirm, then goes on.
+  const afterDiscard = useRef<(() => void) | null>(null)
   const dirty = form.formState.isDirty
   guard.current = dirty
     ? () => {
@@ -128,13 +130,14 @@ function EditableCompany({
       {company && (
         <CompanyBrandingSection
           companyId={company.id}
-          onLeave={() => {
+          onLeave={(next) => {
             if (dirty) {
+              afterDiscard.current = next
               setDiscarding(true)
-              return false
+              return
             }
             onClose()
-            return true
+            next()
           }}
         />
       )}
@@ -176,14 +179,20 @@ function EditableCompany({
       <ArchiveCompanyConfirm actions={archive} onArchived={onClose} />
       <ConfirmDialog
         open={discarding}
-        onOpenChange={setDiscarding}
+        onOpenChange={(open) => {
+          setDiscarding(open)
+          if (!open) afterDiscard.current = null
+        }}
         title="Discard your changes?"
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         onConfirm={() => {
+          const next = afterDiscard.current
+          afterDiscard.current = null
           setDiscarding(false)
           guard.current = null
           onClose()
+          next?.()
         }}
       >
         {company
@@ -208,9 +217,9 @@ function ReadOnlyCompany({
       {!archived && (
         <CompanyBrandingSection
           companyId={company.id}
-          onLeave={() => {
+          onLeave={(next) => {
             onClose()
-            return true
+            next()
           }}
         />
       )}

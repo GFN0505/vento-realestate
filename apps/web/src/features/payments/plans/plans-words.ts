@@ -48,6 +48,9 @@ export const PLANS_COPY = {
   defaultSet: (name: string) => `${name} is the default plan`,
   deleteTitle: (name: string) => `Delete ${name}?`,
   deleteBody: 'No subscription has used it, so it goes for good.',
+  /** The list shows at most 100 plans per chip. */
+  capped: (shown: number, total: number) =>
+    `Showing the first ${shown} of ${total} plans. Delete unused ones to see the rest.`,
   noProjects: 'No projects yet. Choose All projects, or add a project first.',
 } as const
 
@@ -61,9 +64,9 @@ export function monthsText(t: Pick<PlanTemplateRow, 'maxMonths'>): string {
   return t.maxMonths === 1 ? '1 month' : `Up to ${t.maxMonths} months`
 }
 
-/** "+12%", "5% off", or "None". */
+/** "+12%", "5% off", or "No price change". */
 export const changeText = (t: Pick<PlanTemplateRow, 'priceChangePercent'>) =>
-  priceChangeWords(t.priceChangePercent) ?? 'None'
+  priceChangeWords(t.priceChangePercent) ?? 'No price change'
 
 export const projectsText = templateProjectsText
 

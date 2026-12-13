@@ -4,6 +4,7 @@ import { CalendarRangeIcon, LoaderCircleIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
@@ -82,9 +83,25 @@ function Editor({ plan, actions, guard, onClose }: EditorProps) {
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
   const dirty = !plan || !samePlan(values, start)
-  const discard = useDiscard(dirty && !samePlan(values, NEW_PLAN), guard, onClose, 'plan')
+  const changed = dirty && !samePlan(values, NEW_PLAN)
+  const discard = useDiscard(changed, guard, onClose, 'plan')
+  const [retiring, setRetiring] = useState(false)
+  const [askRetire, setAskRetire] = useState(false)
+
+  // Retire leaves the sheet: unsaved changes are asked about first, and it runs once.
+  async function retire() {
+    if (!plan || retiring) return
+    setAskRetire(false)
+    setRetiring(true)
+    const done = await actions.retire(plan)
+    setRetiring(false)
+    if (!done) return
+    discard.saved()
+    onClose()
+  }
 
   async function save() {
+    if (pending) return
     setError(null)
     const update = plan ? parsePlanUpdate(values, plan) : null
     const create = plan ? null : parseNewPlan(values)
@@ -146,9 +163,12 @@ function Editor({ plan, actions, guard, onClose }: EditorProps) {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => void actions.retire(plan).then((done) => done && onClose())}
+              disabled={retiring || pending}
+              aria-busy={retiring || undefined}
+              onClick={() => (changed && plan ? setAskRetire(true) : void retire())}
               className="-ml-2.5 text-muted-foreground max-md:h-11"
             >
+              {retiring && <LoaderCircleIcon aria-hidden className="animate-spin" />}
               {PLANS_COPY.retire}
             </Button>
           )}
@@ -168,6 +188,16 @@ function Editor({ plan, actions, guard, onClose }: EditorProps) {
         </div>
       </SheetFooter>
       {discard.dialog}
+      <ConfirmDialog
+        open={askRetire}
+        onOpenChange={setAskRetire}
+        title={`Retire ${plan?.name ?? 'this plan'} without saving?`}
+        confirmLabel="Discard changes and retire"
+        cancelLabel="Keep editing"
+        onConfirm={() => void retire()}
+      >
+        Your changes to this plan aren't saved. Retiring discards them.
+      </ConfirmDialog>
     </form>
   )
 }

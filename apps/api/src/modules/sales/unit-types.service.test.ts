@@ -40,13 +40,11 @@ describe('sales.unitTypes', () => {
   it('starts a type that says no finish with the Settings → Sales default; null stays not stated', () =>
     withRollback(async (tx) => {
       const w = await salesWorld(tx)
-      await w
-        .as(w.olumide.user)
-        .sales.settings.update({
-          expectedVersion: 0,
-          discountLimitPercent: '5',
-          defaultFinishState: 'semi_finished',
-        })
+      await w.as(w.olumide.user).sales.settings.update({
+        expectedVersion: 0,
+        discountLimitPercent: '5',
+        defaultFinishState: 'semi_finished',
+      })
       const client = w.as(w.grace.user)
       const base = { projectId: w.vg.id, kind: 'house' as const, sizeSqm: '180' }
       const unsaid = await client.sales.unitTypes.create({ ...base, name: '3-bed terrace' })

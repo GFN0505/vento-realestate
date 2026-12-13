@@ -104,6 +104,11 @@ export function PlansPage() {
         ) : (
           <PlansTable rows={rows} onOpen={canEdit ? open : null} menu={menu} />
         )}
+        {data && data.total > rows.length && (
+          <p className="mt-3 text-[13px] text-muted-foreground">
+            {PLANS_COPY.capped(rows.length, data.total)}
+          </p>
+        )}
       </div>
       {canEdit && (
         <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 px-4 pb-2 md:hidden">

@@ -162,6 +162,22 @@ describe('price sheet model', () => {
     }))
 })
 
+describe('a brand close to white', () => {
+  it('fills the Download button with ink and rules the cards on the page', () =>
+    withRollback(async (tx) => {
+      const w = await priceSheetWorld(tx)
+      await tx.insert(brandings).values({
+        organizationId: w.org.id,
+        entityId: null,
+        primaryColour: '#FFFFF0',
+        updatedByUserId: w.org.owner.id,
+      })
+      const out = await outputs(tx, w)
+      expect(out.html).toContain('<div class="page edge">')
+      expect(out.html).toContain('.page.edge .btn{background:var(--ink)')
+    }))
+})
+
 describe('what the sheet leaves out (plan §11)', () => {
   const read = (tx: DbOrTx, w: PriceSheetWorld, now = new Date(), reader = LAND_ON) =>
     loadPriceSheet(tx, w.org.id, w.vg.id, now, reader).then((f) => {

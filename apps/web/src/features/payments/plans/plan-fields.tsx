@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { TEMPLATE_NAME_MAX } from '@vento/shared'
 import type { ComponentProps } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -26,18 +27,25 @@ type Props = {
 export function PlanFields({ values, problems, onChange, autoFocusName }: Props) {
   return (
     <div className="flex flex-col gap-4">
-      <Field id="name" label={PLANS_COPY.name} error={problems.name}>
+      <Field
+        id="name"
+        label={PLANS_COPY.name}
+        // The limit is visible as they type; a longer paste is kept and the error says so.
+        hint={
+          <span className="tabular-nums">{`${values.name.length} of ${TEMPLATE_NAME_MAX} characters`}</span>
+        }
+        error={problems.name}
+      >
         <Input
-          {...common('name', problems.name)}
+          {...common('name', problems.name, true)}
           value={values.name}
-          maxLength={40}
           autoComplete="off"
           placeholder="24 months"
           autoFocus={autoFocusName}
           onChange={(e) => onChange({ name: e.target.value })}
         />
       </Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 items-start gap-4">
         <Field id="depositMinPercent" label={PLANS_COPY.deposit} error={problems.depositMinPercent}>
           <Suffix suffix="%">
             <Input
