@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { settle } from '../support/projects'
 import { expect, gardensOf, test } from '../support/sales'
+import { flowOf, openUnitSheet, test as subscriptionsTest } from '../support/subscriptions'
 
 // Serious and critical axe violations fail the build on Sales' screens, in both themes. The phone
 // project is 375 px wide and the desktop one 1280 px, so each runs both widths.
@@ -60,3 +61,48 @@ test("Abuja Heights' units read Blocked · caveat, with Land's banner", async ({
   await grace.getByRole('button', { name: /^AH-01,/ }).click()
   await expect(grace.getByRole('dialog', { name: 'Unit AH-01' })).toContainText('Blocked · caveat')
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  subscriptionsTest(
+    `Subscriptions, a subscription, New subscription and a hold pass axe (${theme})`,
+    async ({ fixture, signIn }) => {
+      const grace = await signIn('sales')
+      if (theme === 'dark')
+        await grace.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+
+      await grace.goto('/sales/subscriptions')
+      await expect(grace.getByRole('link', { name: /Adaeze Okonkwo/ }).first()).toBeVisible()
+      await expectNoSeriousViolations(grace)
+
+      await grace
+        .getByRole('link', { name: /Adaeze Okonkwo/ })
+        .first()
+        .click()
+      await expect(grace.getByRole('heading', { level: 1, name: /^SUB-/ })).toBeVisible()
+      await expectNoSeriousViolations(grace)
+
+      const sheet = await openUnitSheet(grace, fixture.projects['Lekki Pearl'] ?? '', 'C-05')
+      await expect(sheet.getByRole('heading', { name: /^Reserved for Ifeoma Nnaji/ })).toBeVisible()
+      await expectNoSeriousViolations(grace)
+
+      await grace.goto(`/sales/subscriptions?sheet=new`)
+      const flow = flowOf(grace)
+      await flow.getByRole('searchbox', { name: 'Unit' }).fill('A-2')
+      await flow
+        .getByRole('button', { name: /^A-2\d ·/ })
+        .first()
+        .click()
+      await flow.getByRole('button', { name: 'Next' }).click()
+      await flow.getByRole('searchbox', { name: 'Buyer' }).fill('Tunde')
+      await flow.getByRole('button', { name: /^Tunde Bakare/ }).click()
+      await flow.getByRole('button', { name: 'Next' }).click()
+      await flow.getByRole('button', { name: 'GBP' }).click()
+      await expect(flow.getByText('Exchange rate')).toBeVisible()
+      await expectNoSeriousViolations(grace)
+      await flow.getByRole('button', { name: 'NGN' }).click()
+      await flow.getByRole('button', { name: 'Next' }).click()
+      await expect(flow.getByRole('heading', { name: /^Schedule/ })).toBeVisible()
+      await expectNoSeriousViolations(grace)
+    },
+  )
+}
