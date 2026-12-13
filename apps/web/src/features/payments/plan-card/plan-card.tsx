@@ -8,7 +8,7 @@ import {
 } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { ScheduleTable } from '../schedule-table'
-import { moneyLine, overdueLine } from './plan-card-words'
+import { creditLine, heldLine, moneyLine, overdueLine } from './plan-card-words'
 
 type Props = {
   money: SubscriptionMoney
@@ -28,6 +28,8 @@ type Props = {
 export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
   const currency = money.currency as Currency
   const overdue = overdueLine(money)
+  const held = heldLine(money)
+  const credit = creditLine(money)
   return (
     <section
       aria-labelledby="plan-card"
@@ -45,6 +47,7 @@ export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
       <div className="flex flex-col gap-2">
         <p className="text-[13px]">
           <span className="font-semibold tabular-nums">{moneyLine(money)}</span>
+          {held && <span className="text-muted-foreground tabular-nums">, {held}</span>}
         </p>
         <div
           role="progressbar"
@@ -66,12 +69,25 @@ export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
           </div>
           <div className="flex flex-col">
             <dt className="text-muted-foreground text-xs">Next due</dt>
-            <dd className="font-medium tabular-nums">
-              {money.nextDue
-                ? `${moneyText(money.nextDue.amount, currency)} · ${dueDateText(money.nextDue.dueOn)}`
-                : 'Nothing due'}
+            <dd className="flex flex-col font-medium tabular-nums">
+              {money.nextDue ? (
+                <>
+                  <span>{moneyText(money.nextDue.amount, currency)}</span>
+                  <span className="font-normal text-muted-foreground text-xs">
+                    {dueDateText(money.nextDue.dueOn)}
+                  </span>
+                </>
+              ) : (
+                'Nothing due'
+              )}
             </dd>
           </div>
+          {credit && (
+            <div className="flex flex-col">
+              <dt className="text-muted-foreground text-xs">Credit</dt>
+              <dd className="font-medium tabular-nums">{credit.replace(/^Credit /, '')}</dd>
+            </div>
+          )}
           {overdue && (
             <div className="col-span-2 flex flex-col sm:col-span-1">
               <dt className="text-muted-foreground text-xs">Overdue</dt>

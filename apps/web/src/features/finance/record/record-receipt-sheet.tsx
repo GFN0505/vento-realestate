@@ -49,7 +49,7 @@ function Body({
   height,
 }: RecordReceiptProps & { guard: Guard; height: number | null }) {
   const [today] = useState(todayInLagos)
-  const [held, setHeld] = useState<RecordReceiptOutput | null>(null)
+  const [held, setHeld] = useState<{ out: RecordReceiptOutput; outcome: string[] } | null>(null)
   const draft = useQuery({
     ...orpc.finance.receipts.draft.queryOptions({
       input: { subscriptionId: subscriptionId ?? '' },
@@ -72,7 +72,7 @@ function Body({
     <SheetFrame
       height={height}
       className="sm:w-[min(100vw,560px)]"
-      title={held ? `${held.receipt.number} held for AML review` : 'Record receipt'}
+      title={held ? `${held.out.receipt.number} held for AML review` : 'Record receipt'}
       description={description}
       lead={<ReceiptTextIcon aria-hidden className="size-5 text-muted-foreground" />}
       onOpenAutoFocus={(event) => {
@@ -84,7 +84,7 @@ function Body({
       }}
     >
       {held ? (
-        <HeldDone out={held} onClose={onClose} />
+        <HeldDone out={held.out} outcome={held.outcome} onClose={onClose} />
       ) : !subscriptionId ? (
         <SubscriptionPicker onPick={(id) => onPick?.(id)} />
       ) : draft.isError && !d ? (

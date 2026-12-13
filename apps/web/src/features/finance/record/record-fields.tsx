@@ -1,25 +1,22 @@
 import {
   accountTail,
-  FX_RATE_SOURCE_LABELS,
-  FX_RATE_SOURCES,
-  type FxRateSource,
+  moneyText,
   RECEIPT_METHOD_LABELS,
   RECORDABLE_METHODS,
   type ReceiptDraft,
 } from '@vento/shared'
 import { ChevronDownIcon } from 'lucide-react'
-import { type ComponentProps, useState } from 'react'
+import { useState } from 'react'
 import { MoneyInput } from '@/components/money-input'
 import { NativeSelect } from '@/components/native-select'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { RadioChips } from '@/features/vendors/pick-chips'
-import { cn } from '@/lib/utils'
-import type { RecordValues } from './record-values'
+import { common, Field, fid, RECORD_FORM_ID } from './field-bits'
+import { FxFields } from './fx-fields'
+import { amountNgnOf, type RecordValues } from './record-values'
 
-export const RECORD_FORM_ID = 'record'
-const fid = (key: string) => `${RECORD_FORM_ID}-${key}`
+export { RECORD_FORM_ID }
 
 type Props = {
   d: ReceiptDraft
@@ -27,12 +24,15 @@ type Props = {
   values: RecordValues
   problems: Record<string, string>
   onChange: (patch: Partial<RecordValues>) => void
+  /** The amount box refused an edit (two points, a comma after the point…), or took one. */
+  onRefuse: (problem: string | null) => void
 }
 
 /** Amount, Received on, Method, Into account, Reference, the FX block and More options. */
-export function RecordFields({ d, today, values: v, problems, onChange }: Props) {
+export function RecordFields({ d, today, values: v, problems, onChange, onRefuse }: Props) {
   const currency = d.currency
   const [more, setMore] = useState(v.note !== '')
+  const ngn = currency === 'NGN' ? null : amountNgnOf(d, v)
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_11rem]">
@@ -43,8 +43,14 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
             value={v.amount}
             placeholder="0.00"
             onChange={(amount) => onChange({ amount })}
+            onRefuse={onRefuse}
             className="h-11 font-semibold text-base"
           />
+          {ngn && (
+            <p className="pt-1 text-muted-foreground text-xs tabular-nums">
+              ≈ {moneyText(ngn, 'NGN')}
+            </p>
+          )}
         </Field>
         <Field id="receivedOn" label="Received on" error={problems.receivedOn}>
           <Input
@@ -58,7 +64,15 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
           />
         </Field>
       </div>
-      {v.fx && <FxFields values={v} d={d} today={today} problems={problems} onChange={onChange} />}
+      {v.fx && (
+        <FxFields
+          d={d}
+          today={today}
+          fx={v.fx}
+          problems={problems}
+          onChange={(fx) => onChange({ fx })}
+        />
+      )}
       <div className="flex flex-col gap-1.5">
         <RadioChips
           id={fid('method')}
@@ -101,7 +115,7 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
           spellCheck={false}
           maxLength={80}
           value={v.bankReference}
-          placeholder="FT26346XY"
+          placeholder="e.g. FT26346XY"
           onChange={(e) => onChange({ bankReference: e.target.value })}
           className="h-11"
         />
@@ -129,77 +143,4 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
       )}
     </div>
   )
-}
-
-function FxFields({ values: v, d, today, problems, onChange }: Props) {
-  const fx = v.fx
-  if (!fx) return null
-  const set = (patch: Partial<NonNullable<RecordValues['fx']>>) =>
-    onChange({ fx: { ...fx, ...patch } })
-  return (
-    <fieldset className="flex flex-col gap-3 rounded-[10px] border p-3.5">
-      <legend className="px-1 font-medium text-sm">Exchange rate</legend>
-      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_8rem_10rem]">
-        <Field id="fx.rate" label={`FX rate · 1 ${d.currency} =`} error={problems['fx.rate']}>
-          <div className="relative">
-            <span
-              aria-hidden
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm"
-            >
-              ₦
-            </span>
-            <Input
-              {...common('fx.rate', problems['fx.rate'])}
-              inputMode="decimal"
-              value={fx.rate}
-              placeholder="1960"
-              onChange={(e) => set({ rate: e.target.value.replace(/[^\d.]/g, '') })}
-              className="h-11 pl-7 tabular-nums"
-            />
-          </div>
-        </Field>
-        <Field id="fx.source" label="Source" error={problems['fx.source']}>
-          <NativeSelect
-            {...common('fx.source', problems['fx.source'])}
-            value={fx.source}
-            onChange={(e) => set({ source: e.target.value as FxRateSource | '' })}
-            className="h-11"
-          >
-            <option value="">Choose</option>
-            {FX_RATE_SOURCES.map((s) => (
-              <option key={s} value={s}>
-                {FX_RATE_SOURCE_LABELS[s]}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field id="fx.date" label="Rate date" error={problems['fx.date']}>
-          <Input
-            {...common('fx.date', problems['fx.date'])}
-            type="date"
-            max={today}
-            value={fx.date}
-            onChange={(e) => set({ date: e.target.value })}
-            className="h-11 tabular-nums"
-          />
-        </Field>
-      </div>
-      <p className={cn('text-muted-foreground text-xs')}>
-        {d.lastRate
-          ? 'Pre-filled from the last rate used. The plan stays in its own currency; the naira is for the books.'
-          : 'Type the rate with its source and date. The plan stays in its own currency; the naira is for the books.'}
-      </p>
-    </fieldset>
-  )
-}
-
-const common = (key: string, error?: string, hint = false) => ({
-  id: fid(key),
-  name: key,
-  autoComplete: 'off',
-  ...describedBy(fid(key), error, hint),
-})
-
-function Field({ id, ...rest }: Omit<ComponentProps<typeof LabeledField>, 'id'> & { id: string }) {
-  return <LabeledField id={fid(id)} {...rest} />
 }

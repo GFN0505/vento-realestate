@@ -49,7 +49,9 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
         title={RECEIPTS_COPY.title}
         description={
           data ? (
-            <span className="tabular-nums">{monthLine(data.monthTotalNgn, data.monthCount)}</span>
+            <span className="tabular-nums">
+              {monthLine(data.monthTotalNgn, data.monthCount, data.monthHeldNgn)}
+            </span>
           ) : (
             <span className="invisible">Loading</span>
           )

@@ -68,8 +68,8 @@ function Row({ account: a, onOpen }: { account: CollectionAccountRow; onOpen: Pr
         </span>
         <span className="truncate text-muted-foreground text-xs">
           {a.accountName}
-          {' · '}
-          {a.showOnLetters ? ACCOUNTS_COPY.shown : ACCOUNTS_COPY.notShown}
+          {/* The page says once that letters show the accounts; only the exceptions say so. */}
+          {!a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-2">

@@ -76,7 +76,7 @@ export function AccountFields({ values, problems, companies, frozen, editing, on
             autoComplete="organization"
             value={values.bankName}
             disabled={frozen}
-            placeholder="Barclays UK"
+            placeholder="e.g. Barclays UK"
             onChange={(e) => onChange({ bankName: e.target.value })}
           />
         </Field>
@@ -85,7 +85,7 @@ export function AccountFields({ values, problems, companies, frozen, editing, on
         <Input
           {...common('accountName', problems.accountName)}
           value={values.accountName}
-          placeholder="Victoria Gardens Dev. Ltd"
+          placeholder="e.g. Victoria Gardens Dev. Ltd"
           onChange={(e) => onChange({ accountName: e.target.value })}
         />
       </Field>

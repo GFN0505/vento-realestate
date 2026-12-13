@@ -1,6 +1,7 @@
 import {
   accountTail,
   type Currency,
+  Decimal,
   dueDateText,
   moneyText,
   RECEIPT_STATUS_LABELS,
@@ -59,9 +60,12 @@ export function receiptBadge(status: ReceiptStatus): { tone: StatusTone; label: 
 }
 
 /** "₦184,000,000.00 received this month · 23 receipts". */
-export function monthLine(totalNgn: string, count: number): string {
+export function monthLine(totalNgn: string, count: number, heldNgn = '0.00'): string {
   if (count === 0) return 'Nothing received yet this month'
-  return `${moneyText(totalNgn, 'NGN')} received this month · ${count} ${count === 1 ? 'receipt' : 'receipts'}`
+  const held = new Decimal(heldNgn).gt(0)
+    ? `, of which ${moneyText(heldNgn, 'NGN')} held for AML review`
+    : ''
+  return `${moneyText(totalNgn, 'NGN')} received this month${held} · ${count} ${count === 1 ? 'receipt' : 'receipts'}`
 }
 
 /** "≈ ₦24,696,000.00" beside a foreign amount; null for naira. */

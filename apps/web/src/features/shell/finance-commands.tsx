@@ -10,6 +10,8 @@ import { canViewModule } from './nav'
 
 const MIN_SEARCH = 2
 const FOUND = 5
+/** The pages Finance's Go to commands open (⌘K leaves them out of Recently opened). */
+export const FINANCE_GO_PATHS = ['/finance/receipts', '/finance/bank-accounts'] as const
 const SUBSCRIPTION_ROUTE = '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
 
 /** The subscription's id when ⌘K was opened on one: Record receipt then opens there, filled. */

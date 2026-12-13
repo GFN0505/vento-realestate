@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ReceiptDraft, RecordReceiptOutput } from '@vento/shared'
+import { moneyText, type ReceiptDraft, type RecordReceiptOutput } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
@@ -11,6 +11,7 @@ import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
 import { firstName } from '../receipts/receipt-words'
 import { moneyKeys } from '../receipts/receipts-queries'
 import { rememberAccount } from './account-memory'
+import { outcomeLines } from './outcome-words'
 import { parseRecord, type RecordValues } from './record-values'
 
 export type Duplicate = { id: string; number: string; message: string }
@@ -25,7 +26,7 @@ function duplicateOf(error: unknown): Duplicate | null {
 }
 
 /** After commit: the toast says what happened to the email, with Share (phones) or Download. */
-function recordedToast(out: RecordReceiptOutput, d: ReceiptDraft) {
+function recordedToast(out: RecordReceiptOutput, outcome: string[]) {
   const r = out.receipt
   const first = firstName(r.buyerName)
   const share = {
@@ -40,21 +41,17 @@ function recordedToast(out: RecordReceiptOutput, d: ReceiptDraft) {
         )
         .catch((error: unknown) => toast.error(apiErrorMessage(error))),
   }
-  const activated =
-    d.subscription.status === 'offered' && out.subscriptionStatus === 'active'
-      ? `${d.subscription.number} is now active.`
-      : out.subscriptionStatus === 'completed' && d.subscription.status !== 'completed'
-        ? `${d.subscription.number} is fully paid.`
-        : undefined
+  const description = outcome.length > 0 ? outcome.join(' ') : undefined
+  const what = `${r.number} · ${moneyText(r.amount, r.currency)} recorded`
   if (out.emailed === 'failed') {
-    toast.warning(`${r.number} recorded. The receipt wasn't emailed. Share it or try again.`, {
+    toast.warning(`${what}. The receipt wasn't emailed. Share it or try again.`, {
       action: share,
-      description: activated,
+      description,
     })
     return
   }
   const emailed = out.emailed === 'sent' ? ` · emailed to ${first}` : ''
-  toast.success(`${r.number} recorded${emailed}`, { action: share, description: activated })
+  toast.success(`${what}${emailed}`, { action: share, description })
 }
 
 /**
@@ -65,7 +62,7 @@ function recordedToast(out: RecordReceiptOutput, d: ReceiptDraft) {
 export function useRecord(
   d: ReceiptDraft,
   today: string,
-  onDone: (out: RecordReceiptOutput) => void,
+  onDone: (out: RecordReceiptOutput, outcome: string[]) => void,
 ) {
   const queryClient = useQueryClient()
   const [requestKey] = useState(() => crypto.randomUUID())
@@ -91,8 +88,9 @@ export function useRecord(
       rememberAccount(values.collectionAccountId)
       setDuplicate(null)
       await Promise.all(moneyKeys().map((queryKey) => queryClient.invalidateQueries({ queryKey })))
-      if (!out.held) recordedToast(out, d)
-      onDone(out)
+      const outcome = outcomeLines(d, values, out)
+      if (!out.held) recordedToast(out, outcome)
+      onDone(out, outcome)
     } catch (caught) {
       const match = duplicateOf(caught)
       if (match) setDuplicate(match)

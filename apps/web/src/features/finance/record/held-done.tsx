@@ -9,9 +9,18 @@ import { firstName } from '../receipts/receipt-words'
  * it, or a rate far from the sale's): why, that it already counts on the balance, and that the
  * receipt goes out once someone else with Compliance edit clears it.
  */
-export function HeldDone({ out, onClose }: { out: RecordReceiptOutput; onClose: () => void }) {
+export function HeldDone({
+  out,
+  outcome,
+  onClose,
+}: {
+  out: RecordReceiptOutput
+  /** "SUB-0142 is now active.", "Credit ₦… kept." from the server's answer. */
+  outcome: string[]
+  onClose: () => void
+}) {
   const r = out.receipt
-  const reason = r.held ? HOLD_REASON_LABELS[r.held.reason] : HOLD_REASON_LABELS.cash_limit
+  const reason = r.held ? HOLD_REASON_LABELS[r.held.reason] : null
   return (
     <div className="flex flex-col gap-5">
       <div
@@ -21,12 +30,17 @@ export function HeldDone({ out, onClose }: { out: RecordReceiptOutput; onClose: 
         <ShieldAlertIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-status-amber-fg" />
         <div className="flex flex-col gap-1 text-[13px] leading-relaxed">
           <p className="font-semibold text-status-amber-fg">
-            {moneyText(r.amount, r.currency)} recorded · {reason}
+            {moneyText(r.amount, r.currency)} recorded{reason ? ` · ${reason}` : ''}
           </p>
           <p>
-            It counts on {firstName(r.buyerName)}'s balance now. No receipt goes to the buyer until
-            someone else with Compliance access clears it.
+            It counts on what {firstName(r.buyerName)} has paid now. No receipt goes to the buyer
+            until someone else with Compliance access clears it.
           </p>
+          {outcome.map((line) => (
+            <p key={line} className="font-medium">
+              {line}
+            </p>
+          ))}
         </div>
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

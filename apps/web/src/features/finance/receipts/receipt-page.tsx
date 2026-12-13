@@ -90,12 +90,16 @@ function Loaded({ r, sheet }: { r: ReceiptDetail; sheet: ReceiptsSearch['sheet']
           }
         />
       )}
-      {r.status !== 'held' && <HeldNote r={r} />}
+      {/* One banner: a reversed receipt shows its reversal, not also the hold it once had. */}
+      {r.status === 'recorded' && <HeldNote r={r} />}
       {r.waiting && <ReceiptWaiting requestId={r.waiting.requestId} />}
       <ReversedNote r={r} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
         <ReceiptFacts r={r} />
-        <AppliedCard r={r} />
+        {/* On phones what it paid comes first, under the header. */}
+        <div className="max-lg:order-first">
+          <AppliedCard r={r} />
+        </div>
       </div>
       <ReverseSheet
         open={r.can.reverse && sheet === 'reverse'}

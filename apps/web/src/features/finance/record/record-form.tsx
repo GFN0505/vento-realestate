@@ -1,23 +1,22 @@
-import { Link } from '@tanstack/react-router'
 import type { ReceiptDraft, RecordReceiptOutput } from '@vento/shared'
-import { CopyIcon, LoaderCircleIcon, ShieldAlertIcon } from 'lucide-react'
+import { LoaderCircleIcon, ShieldAlertIcon } from 'lucide-react'
 import { useState } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { focusFirst } from '@/features/sales/form-parts'
 import { useOnline } from '@/lib/connection'
 import { rememberedAccount } from './account-memory'
 import { AllocationPreview } from './allocation-preview'
+import { holdNotice } from './aml-preview'
 import { RECORD_FORM_ID, RecordFields } from './record-fields'
+import { DuplicatePanel, EmailLine, NoAccount } from './record-parts'
 import {
-  amlNotice,
+  amountOf,
   confirmLabel,
-  holdLikely,
+  holdOf,
   previewOf,
   RECORD_FIELDS,
   type RecordValues,
@@ -33,7 +32,7 @@ type Props = {
   /** ⌘K: back to the picker. */
   onChange: (() => void) | null
   onClose: () => void
-  onHeld: (out: RecordReceiptOutput) => void
+  onHeld: (held: { out: RecordReceiptOutput; outcome: string[] }) => void
 }
 
 /** The Record receipt form: fields, the AML notice, the preview, email, and the sticky confirm. */
@@ -44,13 +43,13 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
   const [problems, setProblems] = useState<Record<string, string>>({})
   const dirty = touched(values, start)
   const discard = useDiscard(dirty, guard, onClose)
-  const rec = useRecord(d, today, (out) => {
+  const rec = useRecord(d, today, (out, outcome) => {
     discard.saved()
-    if (out.held) onHeld(out)
+    if (out.held) onHeld({ out, outcome })
     else onClose()
   })
   const preview = previewOf(d, values)
-  const hold = holdLikely(d, values)
+  const hold = holdOf(d, values)
   const deposit = d.subscription.status === 'offered' && !d.money.depositPaid
   const depositRowId = deposit ? (d.rows.find((r) => r.kind === 'deposit')?.id ?? null) : null
 
@@ -88,6 +87,12 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
           today={today}
           values={values}
           problems={problems}
+          onRefuse={(problem) =>
+            setProblems((p) => {
+              const { amount: _was, ...rest } = p
+              return problem ? { ...p, amount: problem } : rest
+            })
+          }
           onChange={(patch) => {
             setValues((v) => ({ ...v, ...patch }))
             rec.clearDuplicate()
@@ -105,7 +110,18 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
       {hold && (
         <Alert variant="warning" role="status">
           <ShieldAlertIcon aria-hidden />
-          <AlertDescription>{amlNotice(d)}</AlertDescription>
+          <AlertDescription>
+            {holdNotice(
+              d,
+              {
+                method: values.method,
+                amount: amountOf(values),
+                receivedOn: values.receivedOn,
+                rate: values.fx?.rate ?? null,
+              },
+              hold,
+            )}
+          </AlertDescription>
         </Alert>
       )}
       <AllocationPreview allocation={preview} currency={d.currency} depositRowId={depositRowId} />
@@ -113,38 +129,16 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
         email={d.buyerEmail}
         buyer={d.subscription.buyerName}
         on={values.emailReceipt}
-        hold={hold}
+        hold={hold !== null}
         onChange={(emailReceipt) => setValues((v) => ({ ...v, emailReceipt }))}
       />
       <SheetFooter>
         {rec.duplicate ? (
-          <Alert variant="warning" aria-live="polite">
-            <CopyIcon aria-hidden />
-            <AlertDescription className="gap-2.5">
-              <p>{rec.duplicate.message}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void submit(rec.duplicate?.id ?? null)}
-                  disabled={rec.pending}
-                  className="max-md:h-11"
-                >
-                  Record anyway
-                </Button>
-                <Button asChild type="button" size="sm" variant="outline" className="max-md:h-11">
-                  <Link
-                    to="/finance/receipts/{-$receiptId}"
-                    params={{ receiptId: rec.duplicate.id }}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    Open {rec.duplicate.number}
-                  </Link>
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
+          <DuplicatePanel
+            duplicate={rec.duplicate}
+            pending={rec.pending}
+            onAnyway={() => void submit(rec.duplicate?.id ?? null)}
+          />
         ) : (
           <SaveErrorAlert error={rec.error} />
         )}
@@ -174,61 +168,5 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
       </SheetFooter>
       {discard.dialog}
     </form>
-  )
-}
-
-function EmailLine({
-  email,
-  buyer,
-  on,
-  hold,
-  onChange,
-}: {
-  email: string | null
-  buyer: string
-  on: boolean
-  hold: boolean
-  onChange: (on: boolean) => void
-}) {
-  const first = buyer.trim().split(/\s+/)[0] ?? buyer
-  if (!email) {
-    return (
-      <p className="text-[13px] text-muted-foreground">
-        {first} has no email, so the receipt isn't emailed. Share it once it's recorded.
-      </p>
-    )
-  }
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-lg border px-3.5 py-3">
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="record-email" className="font-semibold text-[13px]">
-          Email the receipt to {email}
-        </Label>
-        {hold && <p className="text-muted-foreground text-xs">It goes once the cash is cleared.</p>}
-      </div>
-      <Switch id="record-email" checked={on} onCheckedChange={onChange} />
-    </div>
-  )
-}
-
-/** No account in the plan's currency for this company: say so, and where to add one. */
-function NoAccount({ d }: { d: ReceiptDraft }) {
-  return (
-    <Alert variant="warning">
-      <ShieldAlertIcon aria-hidden />
-      <AlertDescription className="gap-2">
-        <p>
-          {d.subscription.entityName} has no {d.currency} bank account yet. Add the account the
-          money came into, then record it.
-        </p>
-        <Link
-          to="/finance/bank-accounts"
-          search={{ account: 'new' }}
-          className="w-fit rounded-sm font-semibold text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          Add account
-        </Link>
-      </AlertDescription>
-    </Alert>
   )
 }

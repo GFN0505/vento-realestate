@@ -1,13 +1,6 @@
 import type { ReceiptDraft } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import {
-  amlNotice,
-  confirmLabel,
-  holdLikely,
-  parseRecord,
-  previewOf,
-  startValues,
-} from './record-values'
+import { confirmLabel, holdOf, parseRecord, previewOf, startValues } from './record-values'
 
 const SUB = '0190c0de-0000-7000-8000-0000000000a1'
 const ACCOUNT = '0190c0de-0000-7000-8000-0000000000b1'
@@ -72,6 +65,12 @@ const draft = {
   buyerEmail: 'a••••@gmail.com',
   lastRate: null,
   cashRule: { limitNgn: '5000000.00', verified: false },
+  aml: {
+    cashLimits: [{ from: '2026-01-01', to: null, limitNgn: '5000000.00' }],
+    cashByDay: [{ day: '2026-12-13', ngn: '3000000.00' }],
+    saleRate: null,
+    fxTolerancePercent: null,
+  },
 } satisfies ReceiptDraft
 
 const TODAY = '2026-12-13'
@@ -103,22 +102,36 @@ describe('Record receipt values', () => {
     expect(previewOf(draft, { amount: '0' })).toBeNull()
   })
 
-  it('names the amount on the button, and the hold for cash at the limit', () => {
+  it('names the amount on the button, and the hold the server will make', () => {
     expect(confirmLabel(draft, { ...start, amount: '29750000' })).toBe(
       'Record ₦29,750,000.00 receipt',
     )
     const cash = { ...start, amount: '5000000', method: 'cash' as const }
-    expect(holdLikely(draft, cash)).toBe(true)
+    expect(holdOf(draft, cash)).toBe('cash_limit')
     expect(confirmLabel(draft, cash)).toBe('Record and hold for review')
-    expect(holdLikely(draft, { ...cash, amount: '4999999.99' })).toBe(false)
+    // ₦3m already in cash today: ₦2m more reaches the limit (structuring), ₦1.9m doesn't.
+    expect(holdOf(draft, { ...cash, amount: '2000000' })).toBe('structuring')
+    expect(holdOf(draft, { ...cash, amount: '1999999.99' })).toBeNull()
+    // Another day has no cash yet.
+    expect(holdOf(draft, { ...cash, amount: '2000000', receivedOn: '2026-12-12' })).toBeNull()
   })
 
-  it('holds every cash receipt on a day with no rule', () => {
-    const noRule = { ...draft, cashRule: null }
-    expect(holdLikely(noRule, { ...start, amount: '10', method: 'cash' })).toBe(true)
-    expect(amlNotice(noRule)).toMatch(
-      /^Every cash receipt is held for AML review\. It counts on Adaeze's/,
-    )
+  it('holds every cash receipt on a day no rule covers', () => {
+    const noRule = { ...draft, aml: { ...draft.aml, cashLimits: [] } }
+    expect(holdOf(noRule, { ...start, amount: '10', method: 'cash' })).toBe('cash_limit')
+  })
+
+  it('measures foreign cash at the higher rate and holds a rate off the sale by more than the tolerance', () => {
+    const gbp = {
+      ...draft,
+      currency: 'GBP' as const,
+      aml: { ...draft.aml, cashByDay: [], saleRate: '1900.000000', fxTolerancePercent: '5.00' },
+    }
+    const v = { ...startValues(gbp, TODAY, ACCOUNT), method: 'cash' as const }
+    // £2,600 at the sale's ₦1,900 is ₦4.94m, but the typed ₦1,960 makes it ₦5.096m.
+    expect(holdOf(gbp, { ...v, amount: '2600', fx: { ...fx(v), rate: '1960' } })).toBe('cash_limit')
+    expect(holdOf(gbp, { ...v, amount: '100', fx: { ...fx(v), rate: '1990' } })).toBeNull()
+    expect(holdOf(gbp, { ...v, amount: '100', fx: { ...fx(v), rate: '2000' } })).toBe('fx_rate')
   })
 
   it('sends the confirmed digest and the sheet key, and asks for the amount in plain words', () => {
@@ -140,9 +153,21 @@ describe('Record receipt values', () => {
       lastRate: { rate: '1960.000000', source: 'cbn_official' as const, date: '2026-12-07' },
     }
     const v = startValues(gbp, TODAY, ACCOUNT)
-    expect(v.fx).toEqual({ rate: '1960', source: 'cbn_official', date: '2026-12-07' })
+    expect(v.fx).toEqual({ rate: '1960', source: 'cbn_official', date: '2026-12-07', why: '' })
     expect(confirmLabel(gbp, { ...v, amount: '12600' })).toBe(
       'Record £12,600.00 (≈ ₦24,696,000) receipt',
     )
   })
 })
+
+function fx(v: {
+  fx: {
+    rate: string
+    source: '' | 'cbn_official' | 'bank' | 'manual'
+    date: string
+    why: string
+  } | null
+}) {
+  if (!v.fx) throw new Error('expected a foreign plan')
+  return v.fx
+}

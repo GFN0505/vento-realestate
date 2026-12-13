@@ -7,6 +7,8 @@ import {
   Share2Icon,
   Undo2Icon,
 } from 'lucide-react'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +38,8 @@ const source = {
  */
 export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: () => void }) {
   const pdf = useReceiptPdf(source)
+  const [confirmEmail, setConfirmEmail] = useState(false)
+  const to = r.emailTo ?? firstName(r.buyerName)
   const badge = receiptBadge(r.status)
   const issued = r.status !== 'held' && !(r.held && !r.held.clearedAt)
   const title = `Receipt ${r.number} · ${r.unitNumber} · ${r.buyerName}`
@@ -87,7 +91,7 @@ export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: (
           <Button
             variant="outline"
             disabled={pdf.busy !== null}
-            onClick={() => void pdf.email(r.id, firstName(r.buyerName))}
+            onClick={() => setConfirmEmail(true)}
             className="max-md:h-11"
           >
             {pdf.pending('email', r.id) ? (
@@ -115,6 +119,18 @@ export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: (
           </DropdownMenu>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmEmail}
+        onOpenChange={setConfirmEmail}
+        title={`Email ${r.number} to ${to}?`}
+        confirmLabel="Email receipt"
+        onConfirm={() => {
+          setConfirmEmail(false)
+          void pdf.email(r.id, to)
+        }}
+      >
+        {firstName(r.buyerName)} gets the receipt PDF again at the address on their record.
+      </ConfirmDialog>
     </header>
   )
 }

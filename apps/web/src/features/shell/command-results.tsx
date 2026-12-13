@@ -53,7 +53,7 @@ import { NAV_COPY } from '@/features/shell/nav-copy'
 import { browserSupportsPasskeys } from '@/lib/passkey-support'
 import { can } from '@/lib/permissions'
 import { setTheme, useTheme } from '@/lib/theme'
-import { FinanceCommands } from './finance-commands'
+import { FINANCE_GO_PATHS, FinanceCommands } from './finance-commands'
 import { canView, type NavPath, navItemForModule, navTag, visibleNav } from './nav'
 import { readRecentPages } from './recent-pages'
 import { shellUi } from './shell-ui'
@@ -71,6 +71,9 @@ const SECTION_ICONS: Record<SettingsKey, typeof UsersIcon> = {
   'payment-plans': CalendarRangeIcon,
   security: LockKeyholeIcon,
 }
+
+/** Pages a command already opens by name ("Go to Receipts"): never also a recent page. */
+const GO_TO_PATHS: ReadonlySet<string> = new Set(FINANCE_GO_PATHS)
 
 type Props = {
   page: 'root' | 'preview'
@@ -150,8 +153,10 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
 
   const recent = me.organization
     ? readRecentPages(me.user.id, me.organization.id).filter((p) => {
-        // The page you're on isn't "recent".
-        if (p.href.split('?')[0] === pathname) return false
+        const path = p.href.split('?')[0] ?? ''
+        // The page you're on isn't "recent", and a list with its own Go to isn't shown twice.
+        if (path === pathname || GO_TO_PATHS.has(path)) return false
+        if (visibleNav(access).some((item) => item.to === path)) return false
         const item = p.module ? navItemForModule(p.module) : undefined
         return !item || canView(access, item)
       })

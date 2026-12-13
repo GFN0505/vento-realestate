@@ -7,14 +7,7 @@ import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { INSTALMENT_TONES } from '@/features/payments/schedule-table'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import {
-  appliedStatus,
-  fxLine,
-  heldLine,
-  receivedLine,
-  reversalReason,
-  reversedLine,
-} from './receipt-words'
+import { appliedStatus, fxLine, heldLine, reversalReason, reversedLine } from './receipt-words'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -25,7 +18,11 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Receipt (board ReceiptDetail): amount, how and when it came, company, who recorded it. */
+/**
+ * Receipt (board ReceiptDetail): what the header doesn't already say: the rate, the company, the
+ * subscription, who recorded it, the note. Amount, date, method, account and reference are in the
+ * header.
+ */
 export function ReceiptFacts({ r }: { r: ReceiptDetail }) {
   const fx = fxLine(r)
   return (
@@ -34,11 +31,7 @@ export function ReceiptFacts({ r }: { r: ReceiptDetail }) {
         Receipt
       </h2>
       <dl className="flex flex-col gap-2.5">
-        <Fact label="Amount">
-          <span className="font-semibold">{moneyText(r.amount, r.currency)}</span>
-          {fx && <span className="block text-muted-foreground text-xs">{fx}</span>}
-        </Fact>
-        <Fact label="Received">{receivedLine(r).replace(/^Received /, '')}</Fact>
+        {fx && <Fact label="Exchange rate">{fx}</Fact>}
         <Fact label="Company">{r.entityName}</Fact>
         <Fact label="Subscription">
           <Link

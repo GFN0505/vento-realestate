@@ -92,9 +92,11 @@ export function ClearHeldDialog({ receipt, onClose }: Props) {
         if (open) return
         setError(null)
         setProblem(null)
+        // A note is about one receipt: the next one starts empty.
+        setNote('')
         onClose()
       }}
-      title={`Clear ${shown?.number ?? 'this receipt'}?`}
+      title={`Clear held cash, ${shown?.number ?? 'this receipt'}`}
       confirmLabel="Clear and send receipt"
       pending={pending}
       initialFocus={box}
@@ -110,12 +112,12 @@ export function ClearHeldDialog({ receipt, onClose }: Props) {
               rows={3}
               maxLength={CLEAR_NOTE_MAX}
               value={note}
-              placeholder="Source of funds seen, bank deposit slip matches"
+              placeholder="e.g. Teller slip and ID seen; source of funds explained"
               aria-invalid={problem ? true : undefined}
               aria-describedby={problem ? `${id}-error` : undefined}
               onChange={(e) => {
                 setNote(e.target.value)
-                if (e.target.value.trim()) setProblem(null)
+                if (e.target.value.trim().length >= CLEAR_NOTE_MIN) setProblem(null)
               }}
             />
             <FieldError id={`${id}-error`} role="alert">

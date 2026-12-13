@@ -1,4 +1,4 @@
-import { type Currency, moneyText, type SubscriptionMoney } from '@vento/shared'
+import { type Currency, Decimal, moneyText, type SubscriptionMoney } from '@vento/shared'
 
 /** "Received ₦29,750,000.00 of ₦89,250,000.00 · 33%". */
 export function moneyLine(money: SubscriptionMoney): string {
@@ -11,4 +11,16 @@ export function overdueLine(money: SubscriptionMoney): string | null {
   if (!money.overdue) return null
   const days = money.overdue.days
   return `${moneyText(money.overdue.amount, money.currency as Currency)} · ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+/** "of which ₦6,000,000.00 held for AML review", or null when none is held. */
+export function heldLine(money: SubscriptionMoney): string | null {
+  if (new Decimal(money.held).lte(0)) return null
+  return `of which ${moneyText(money.held, money.currency as Currency)} held for AML review`
+}
+
+/** "Credit ₦5,600,000.00 kept": paid beyond the total or on no row, or null. */
+export function creditLine(money: SubscriptionMoney): string | null {
+  if (new Decimal(money.credit).lte(0)) return null
+  return `Credit ${moneyText(money.credit, money.currency as Currency)} kept`
 }

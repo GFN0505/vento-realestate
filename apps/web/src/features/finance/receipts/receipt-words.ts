@@ -59,5 +59,5 @@ export function firstName(name: string): string {
 
 /** "The ₦29,750,000.00 comes off Adaeze's balance. Nothing is deleted." */
 export function reverseConsequence(amount: string, currency: Currency, buyerName: string): string {
-  return `The ${moneyText(amount, currency)} comes off ${firstName(buyerName)}'s balance. Nothing is deleted.`
+  return `This comes off what ${firstName(buyerName)} has paid: ${moneyText(amount, currency)}. Nothing is deleted.`
 }

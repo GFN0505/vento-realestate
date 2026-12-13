@@ -23,6 +23,7 @@ import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection, useOnline } from '@/lib/connection'
 import { client, orpc } from '@/lib/orpc'
 import { hasFinePointer } from '@/lib/pointer'
+import { ComesOff } from './comes-off'
 import { reverseConsequence } from './receipt-words'
 import { moneyKeys } from './receipts-queries'
 
@@ -128,6 +129,7 @@ function Body({ r, onClose }: Omit<Props, 'open'>) {
         }}
         className="flex flex-col gap-4"
       >
+        <ComesOff r={r} />
         <LabeledField id={`${id}-reason`} label="Reason" error={problems.reason}>
           <NativeSelect
             id={`${id}-reason`}
@@ -162,7 +164,8 @@ function Body({ r, onClose }: Omit<Props, 'open'>) {
             placeholder={APPROVAL_COPY.whyPlaceholder}
             onChange={(e) => {
               setNote(e.target.value)
-              if (e.target.value.trim()) setProblems((p) => ({ ...p, note: undefined }))
+              if (e.target.value.trim().length >= REVERSAL_NOTE_MIN)
+                setProblems((p) => ({ ...p, note: undefined }))
             }}
             onKeyDown={(e) => {
               // ⌘↵ sends from the box; a plain Enter is a new line.

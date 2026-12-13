@@ -82,7 +82,8 @@ export function ScheduleTable({
                 <th scope="col" className={th}>
                   Payment
                 </th>
-                <th scope="col" className={th}>
+                {/* Up to 1280 px the date sits under the label, so amounts never clip. */}
+                <th scope="col" className={cn(th, 'max-xl:hidden')}>
                   Due
                 </th>
                 <th scope="col" className={cn(th, 'text-right')}>
@@ -98,8 +99,13 @@ export function ScheduleTable({
             <tbody className="divide-y">
               {shown.map((r) => (
                 <tr key={r.key} className={cn(r.status === 'void' && 'text-muted-foreground')}>
-                  <td className={cn(td, 'whitespace-nowrap font-medium')}>{r.label}</td>
-                  <td className={cn(td, 'whitespace-nowrap tabular-nums')}>
+                  <td className={cn(td, 'font-medium')}>
+                    {r.label}
+                    <span className="block font-normal text-muted-foreground text-xs tabular-nums xl:hidden">
+                      {dueDateText(r.dueOn)}
+                    </span>
+                  </td>
+                  <td className={cn(td, 'whitespace-nowrap tabular-nums max-xl:hidden')}>
                     {dueDateText(r.dueOn)}
                   </td>
                   {/* The naira sits under a foreign amount, not in a column of its own: the
@@ -113,7 +119,7 @@ export function ScheduleTable({
                     )}
                   </td>
                   {withStatus && (
-                    <td className={td}>
+                    <td className={cn(td, 'whitespace-nowrap')}>
                       {r.status && (
                         <StatusBadge tone={INSTALMENT_TONES[r.status]}>
                           {INSTALMENT_STATUS_LABELS[r.status]}

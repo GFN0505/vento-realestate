@@ -11,6 +11,7 @@ import {
   recordReceiptInput,
 } from '@vento/shared'
 import { type Issues, problemsOf } from '@/features/sales/form-parts'
+import { holdReasonOf } from './aml-preview'
 
 /*
  * The Record receipt sheet's values and what they mean (payments plan §8). The allocation preview
@@ -29,8 +30,11 @@ export type RecordValues = {
   collectionAccountId: string
   bankReference: string
   note: string
-  /** A foreign plan's rate in naira per unit, its source and date; null for naira. */
-  fx: { rate: string; source: FxRateSource | ''; date: string } | null
+  /**
+   * A foreign plan's rate in naira per unit, its source and date, and why it was changed from
+   * the one carried over (kept in the receipt's note); null for naira.
+   */
+  fx: { rate: string; source: FxRateSource | ''; date: string; why: string } | null
   emailReceipt: boolean
 }
 
@@ -62,6 +66,7 @@ export function startValues(d: ReceiptDraft, today: string, accountId: string): 
           rate: d.lastRate ? new Decimal(d.lastRate.rate).toString() : '',
           source: d.lastRate?.source ?? '',
           date: d.lastRate?.date ?? today,
+          why: '',
         }
       : null,
     emailReceipt: d.buyerEmail !== null,
@@ -104,35 +109,25 @@ export function amountNgnOf(d: ReceiptDraft, v: RecordValues): string | null {
   return displayAmountNgn(amount, rate)
 }
 
-/**
- * Cash at or above the buyer's limit (or any cash on a day with no rule) is held for AML review.
- * The server also holds same-day cash adding up to the limit and a far-off rate; it says so after.
- */
-export function holdLikely(d: ReceiptDraft, v: RecordValues): boolean {
-  if (v.method !== 'cash' || !amountOf(v)) return false
-  if (!d.cashRule) return true
-  const ngn = amountNgnOf(d, v)
-  return ngn !== null && new Decimal(ngn).gte(d.cashRule.limitNgn)
+/** Why the server will hold it for AML review (aml-preview.ts mirrors its checks), or null. */
+export function holdOf(d: ReceiptDraft, v: RecordValues) {
+  return holdReasonOf(d, {
+    method: v.method,
+    amount: amountOf(v),
+    receivedOn: v.receivedOn,
+    rate: v.fx ? v.fx.rate.trim() : null,
+  })
 }
 
 /** "Record ₦29,750,000.00 receipt", "Record £12,600.00 (≈ ₦24,696,000) receipt", or the hold's. */
 export function confirmLabel(d: ReceiptDraft, v: RecordValues): string {
-  if (holdLikely(d, v)) return 'Record and hold for review'
+  if (holdOf(d, v)) return 'Record and hold for review'
   const amount = amountOf(v)
   if (!amount) return 'Record receipt'
   const typed = moneyText(amount, d.currency)
   const ngn = d.currency === 'NGN' ? null : amountNgnOf(d, v)
   if (!ngn) return `Record ${typed} receipt`
   return `Record ${typed} (≈ ${moneyText(ngn, 'NGN').replace(/\.00$/, '')}) receipt`
-}
-
-/** "Cash of ₦5,000,000 or more is held for AML review. It counts on Kelechi's balance now; …". */
-export function amlNotice(d: ReceiptDraft): string {
-  const first = d.subscription.buyerName.trim().split(/\s+/)[0] ?? d.subscription.buyerName
-  const limit = d.cashRule
-    ? `Cash of ${moneyText(d.cashRule.limitNgn, 'NGN').replace(/\.00$/, '')} or more`
-    : 'Every cash receipt'
-  return `${limit} is held for AML review. It counts on ${first}'s balance now; the receipt goes out once someone else clears it.`
 }
 
 type Parsed =
@@ -154,7 +149,7 @@ export function parseRecord(
     method: v.method,
     collectionAccountId: v.collectionAccountId,
     bankReference: v.bankReference,
-    note: v.note,
+    note: noteOf(v),
     fx: v.fx ? { rate: v.fx.rate, source: v.fx.source, date: v.fx.date } : null,
     expectedAllocation: preview ? allocationDigest(preview) : '-',
     duplicateOf: extra.duplicateOf,
@@ -183,4 +178,10 @@ export function touched(v: RecordValues, start: RecordValues): boolean {
     v.receivedOn !== start.receivedOn ||
     v.fx?.rate !== start.fx?.rate
   )
+}
+
+/** The receipt's note, with why the rate was changed first when it was. */
+export function noteOf(v: Pick<RecordValues, 'note' | 'fx'>): string {
+  const why = v.fx?.why.trim()
+  return [why ? `Rate: ${why}` : '', v.note.trim()].filter(Boolean).join(' · ')
 }
