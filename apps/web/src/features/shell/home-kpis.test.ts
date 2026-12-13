@@ -49,7 +49,9 @@ describe('home numbers', () => {
       features: NAV_FLAGS.filter((f) => f !== 'finance'),
     })
     expect(homeKpis(noFinance, 'owner').every((k) => k.module !== 'finance')).toBe(true)
-    const unbuilt = NAV_FLAGS.filter((f) => f !== 'land' && f !== 'projects' && f !== 'sales')
+    const unbuilt = NAV_FLAGS.filter(
+      (f) => f !== 'land' && f !== 'projects' && f !== 'sales' && f !== 'finance',
+    )
     expect(
       homeKpis(navAccess(perms('owner'), { internal: false, features: unbuilt }), 'owner'),
     ).toEqual([])
