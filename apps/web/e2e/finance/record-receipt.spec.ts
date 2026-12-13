@@ -109,7 +109,9 @@ test("cash at the limit is held; Aisha can't clear her own; Ngozi clears it from
   await confirm.getByLabel('Note').fill('Teller slip and ID seen; source of funds explained.')
   await confirm.getByRole('button', { name: 'Clear and send receipt' }).click()
   await expect(toastOf(ngozi, /RCT-\d{4} cleared/)).toBeVisible()
-  await expect(payments.getByText('Recorded', { exact: true })).toBeVisible()
+  // Cleared: no longer held, and its PDF is on the row.
+  await expect(payments.getByText('Held for AML review')).toHaveCount(0)
+  await expect(payments.getByRole('button', { name: /^Download PDF, RCT-\d{4}$/ })).toBeVisible()
 
   await page.goto(receiptUrl)
   await expect(page.getByText(/Cleared by/).first()).toBeVisible()
