@@ -2,9 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { SubscriptionDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
+import { useFeature } from '@/features/availability/use-available-features'
+import { RecordButton } from '@/features/finance/record/record-button'
+import { LazyRecordReceipt } from '@/features/finance/record/record-receipt-lazy'
+import { PaymentsCard } from '@/features/finance/subscription/payments-card'
 import { PlanCard } from '@/features/payments/plan-card/plan-card'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { LazyLetterTermsSheet } from '@/features/sales/letter-terms/letter-terms-lazy'
 import { usePageTitle } from '@/features/shell/use-page-title'
+import { can } from '@/lib/permissions'
 import { subscriptionQuery } from '../subscriptions-queries'
 import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
@@ -18,9 +24,12 @@ import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
 import { useLetterActions } from './use-letter-actions'
 
+const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
+
 /**
  * A subscription (board SubscriptionDetail, detail archetype): the header, what it waits for,
- * the payment plan, and beside them the price and the letters. Extend offer is in the address
+ * the payment plan and its payments, and beside them the price and the letters. **Record receipt**
+ * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
  * (`?sheet=extend`), so Back closes it.
  */
 export function SubscriptionPage({
@@ -67,6 +76,10 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
   const letters = useLetterActions(s.id, `Letter of offer · ${s.unit.number} · ${s.buyer.name}`)
   const current = s.letters.find((l) => l.status === 'issued')
   const canExtend = s.status === 'offered' && s.can.extendOffer
+  // Money lands on offered, active and completed sales (spec *Receipt*); Finance create records it.
+  const money = useFeature('finance')
+  const perms = useEffectiveAccess().permissions
+  const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
   const onShare = share ? () => void letters.share(current.version) : null
@@ -86,7 +99,13 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
             schedule={s.schedule}
             planLine={planLine(s)}
             rate={s.lines.fx?.rate ?? null}
+            action={
+              canRecord && (
+                <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
+              )
+            }
           />
+          {money && <PaymentsCard s={s} />}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <PriceCard s={s} />
@@ -94,6 +113,11 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
         </div>
       </div>
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
+      <LazyRecordReceipt
+        open={canRecord && sheet === 'record-receipt'}
+        subscriptionId={s.id}
+        onClose={address.closeSheet}
+      />
       <LazyLetterTermsSheet
         open={sheet === 'letter-terms'}
         project={s.project}

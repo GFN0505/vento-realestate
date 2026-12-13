@@ -1,12 +1,23 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { SalesLayout } from '@/features/sales/sales-layout'
 import { moduleGuard } from '@/features/shell/module-route'
 
-// Sales' layout (slice 1): Units and Price lists under one guard; Buyers and Subscriptions join
-// the tabs in slices 2 and 3.
+const guard = moduleGuard('sales')
+
+// Sales' layout: Units, Price lists, Buyers and Subscriptions under one guard.
 export const Route = createFileRoute('/_app/_shell/sales')({
   staticData: { module: 'sales' },
-  // Before any loader: a module the organization lacks is a 404, a role without view a 403.
-  beforeLoad: moduleGuard('sales'),
+  beforeLoad: (ctx) => {
+    // Before any loader: a module the organization lacks is a 404, a role without view a 403.
+    guard(ctx)
+    // `/sales` opens Units before anything renders, so Back from Units isn't sent forward again.
+    if (ctx.location.pathname.replace(/\/$/, '') === '/sales') {
+      throw redirect({
+        to: '/sales/units',
+        search: (prev) => ({ entity: (prev as { entity?: string }).entity }),
+        replace: true,
+      })
+    }
+  },
   component: SalesLayout,
 })

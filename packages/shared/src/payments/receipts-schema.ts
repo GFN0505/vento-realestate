@@ -102,6 +102,18 @@ export const receiptDraft = z.object({
   lastRate: receiptFx.nullable(),
   /** The cash limit for this buyer's kind on today; null when no rule (every cash receipt is held). */
   cashRule: z.object({ limitNgn: amount, verified: z.boolean() }).nullable(),
+  /**
+   * What the sheet needs to warn exactly as the server will hold (aml-cash.ts): the cash limit's
+   * versions for the buyer's kind from the sale's date (`to` exclusive; a day none covers holds
+   * every cash receipt), the buyer's counted cash in naira per day since then, and for a foreign
+   * sale its rate and the organization's FX tolerance.
+   */
+  aml: z.object({
+    cashLimits: z.array(z.object({ from: isoDate, to: isoDate.nullable(), limitNgn: amount })),
+    cashByDay: z.array(z.object({ day: isoDate, ngn: amount })),
+    saleRate: z.string().nullable(),
+    fxTolerancePercent: z.string().nullable(),
+  }),
 })
 export type ReceiptDraft = z.infer<typeof receiptDraft>
 
@@ -163,6 +175,8 @@ export const receiptDetail = receiptRow.extend({
   /** A reversal waiting for approval: Cancel request opens it. */
   waiting: z.object({ requestId: id }).nullable(),
   duplicateOf: z.object({ id, number: z.string() }).nullable(),
+  /** "a••••@gmail.com": where **Email receipt** sends it, or null when the buyer has none. */
+  emailTo: z.string().nullable(),
   can: z.object({ reverse: z.boolean(), clear: z.boolean(), email: z.boolean() }),
   /** Why an action is refused, in the person's words (shown in place of the button). */
   refusals: z.object({ reverse: z.string().nullable(), clear: z.string().nullable() }),
@@ -193,6 +207,8 @@ export const listReceiptsInput = paginationInput.extend({
 export const receiptList = paginated(receiptRow).extend({
   /** "₦184,000,000 received this month · 23 receipts": counted receipts, Lagos month. */
   monthTotalNgn: amount,
+  /** Of the month's total, cash held for AML review. */
+  monthHeldNgn: amount,
   monthCount: z.number().int().min(0),
 })
 
@@ -257,6 +273,8 @@ export const heldCashRow = z.object({
   refusal: z.string().nullable(),
 })
 
+export type HeldCashRow = z.infer<typeof heldCashRow>
+
 export const heldCashList = z.object({ items: z.array(heldCashRow) })
 
 export const clearHeldCashInput = z.strictObject({
@@ -282,6 +300,7 @@ export const subscriptionReceipt = z.object({
   method: z.enum(RECEIPT_METHODS),
   status: z.enum(RECEIPT_STATUSES),
 })
+export type SubscriptionReceipt = z.infer<typeof subscriptionReceipt>
 
 export const subscriptionReceipts = z.object({ items: z.array(subscriptionReceipt) })
 

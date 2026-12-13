@@ -1,5 +1,5 @@
 import { auditDateText, NIGERIA, type StatutoryCode, type StatutoryUnit } from '@vento/shared'
-import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { statutoryRules } from '@/db/schema'
 import { conflict } from '@/lib/errors'
@@ -89,4 +89,37 @@ export async function findRuleOn(
     .orderBy(desc(statutoryRules.effectiveFrom))
     .limit(1)
   return row ?? null
+}
+
+/**
+ * Every version of `code` that is still in force on or after `fromDate`, oldest first: for a
+ * sheet that must know the rule on whichever day the person picks (Record receipt's cash limit).
+ */
+export async function rulesFrom(
+  db: DbOrTx,
+  code: StatutoryCode,
+  fromDate: string,
+  jurisdiction: string = NIGERIA,
+): Promise<StatutoryRule[]> {
+  return db
+    .select({
+      id: statutoryRules.id,
+      code: statutoryRules.code,
+      jurisdiction: statutoryRules.jurisdiction,
+      value: statutoryRules.value,
+      unit: statutoryRules.unit,
+      effectiveFrom: statutoryRules.effectiveFrom,
+      effectiveTo: statutoryRules.effectiveTo,
+      source: statutoryRules.source,
+      verifiedAt: statutoryRules.verifiedAt,
+    })
+    .from(statutoryRules)
+    .where(
+      and(
+        eq(statutoryRules.code, code),
+        eq(statutoryRules.jurisdiction, jurisdiction),
+        or(isNull(statutoryRules.effectiveTo), gt(statutoryRules.effectiveTo, fromDate)),
+      ),
+    )
+    .orderBy(asc(statutoryRules.effectiveFrom))
 }

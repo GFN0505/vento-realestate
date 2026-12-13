@@ -17,6 +17,8 @@ export const subscriptionMoney = z.object({
   balance: amount,
   /** Paid beyond the total, or not allocated to a row. */
   credit: amount,
+  /** Of `received`, cash held for AML review (it counts; no receipt has gone out yet). */
+  held: amount,
   /** Rounded down; 100 only when fully paid. */
   percentPaid: z.number().int().min(0).max(100),
   depositAmount: amount,

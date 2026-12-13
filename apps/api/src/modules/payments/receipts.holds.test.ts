@@ -169,6 +169,25 @@ describe('the record sheet’s request key', () => {
         client.finance.receipts.record(await w.input(other, '5.00', { requestKey: key })),
       ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'request_key_reused' } })
     }))
+
+  it('refuses the key for different money on the same subscription: amount, account or day', () =>
+    withRollback(async (tx) => {
+      const w = await receiptsWorld(tx)
+      const sub = await w.offer('A-02', w.adaeze.id)
+      const key = '01937c1e-0000-7000-8000-00000000abce'
+      const { client } = w.client(w.tunde.user)
+      await client.finance.receipts.record(await w.input(sub, '1000000.00', { requestKey: key }))
+      const reused = { code: 'CONFLICT', data: { reason: 'request_key_reused' } }
+      for (const changed of [
+        await w.input(sub, '1000001.00', { requestKey: key }),
+        await w.input(sub, '1000000.00', { requestKey: key, receivedOn: '2026-12-01' }),
+      ]) {
+        await expect(client.finance.receipts.record(changed)).rejects.toMatchObject(reused)
+      }
+      expect(await tx.select().from(receipts).where(eq(receipts.subscriptionId, sub))).toHaveLength(
+        1,
+      )
+    }))
 })
 
 describe('the receipt guards', () => {

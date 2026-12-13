@@ -225,13 +225,14 @@ export const NAV: readonly NavItem[] = [
     group: 'main',
   },
   {
+    // Payments slice 2: Receipts and Bank accounts.
     key: 'finance',
     flag: 'finance',
-    built: false,
+    built: true,
     module: 'finance',
     label: 'Finance',
     to: '/finance',
-    summary: 'Receipts, ledgers and tax',
+    summary: 'Receipts and bank accounts',
     icon: Wallet,
     group: 'main',
   },

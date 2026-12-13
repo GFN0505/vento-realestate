@@ -1,7 +1,7 @@
+import { test as receipts } from '../support/receipts'
 import { expect, test, visible } from '../support/sales'
 
 // J-FIN-09 (Payments slice 1), the plans part: the owner sets up the payment plans Sales offers.
-// Collection accounts join this spec with Payments slice 2.
 
 test.setTimeout(120_000)
 
@@ -103,4 +103,49 @@ test('the plan sheet tabs through name, deposit, months and price change in orde
     await page.keyboard.press('Tab')
     await expect(sheet.getByLabel(label, { exact: true })).toBeFocused()
   }
+})
+
+// J-FIN-09, the accounts part (payments slice 2): Aisha adds the account buyers pay into, the
+// NUBAN is checked, archive offers Undo, and an archived account can be restored.
+receipts.describe('bank accounts', () => {
+  receipts('Aisha adds an account, archives it (with Undo) and restores it', async ({ signIn }) => {
+    const page = await signIn('finance')
+    await page.goto('/finance/bank-accounts')
+    await expect(page.getByRole('heading', { name: 'Bank accounts', level: 1 })).toBeVisible()
+    await expect(page.getByText('Wema Bank').first()).toBeVisible()
+
+    await visible(page, 'Add account').click()
+    const sheet = page.getByRole('dialog', { name: 'Add account' })
+    await sheet.getByLabel('Company').selectOption({ label: 'Victoria Gardens Dev. Ltd' })
+    await sheet.getByLabel('Bank', { exact: true }).selectOption({ label: 'Guaranty Trust Bank' })
+    await sheet.getByLabel('Account name').fill('Victoria Gardens Dev. Ltd – Deposits')
+    await sheet.getByLabel('Account number').fill('01234')
+    await sheet.getByRole('button', { name: 'Save account' }).click()
+    await expect(sheet.getByText('A Nigerian account number has 10 digits.')).toBeVisible()
+    await expect(sheet.getByLabel('Account number')).toBeFocused()
+    await sheet.getByLabel('Account number').fill('0234567891')
+    await sheet.getByRole('button', { name: 'Save account' }).click()
+    await expect(page.getByText(/added to Victoria Gardens Dev\. Ltd/)).toBeVisible()
+    await expect(page.getByText('0234567891')).toBeVisible()
+
+    const menu = page.getByRole('button', { name: /^Actions for Guaranty Trust Bank/ })
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Archive' }).click()
+    await expect(page.getByText(/Guaranty Trust Bank ··7891 archived/)).toBeVisible()
+    await expect(page.getByText('0234567891')).toBeHidden()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByText('0234567891')).toBeVisible()
+
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Archive' }).click()
+    await page
+      .getByRole('radio', { name: 'Archived' })
+      .or(page.getByRole('button', { name: 'Archived' }))
+      .first()
+      .click()
+    await expect(page.getByText('0234567891')).toBeVisible()
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Restore' }).click()
+    await expect(page.getByText(/Guaranty Trust Bank ··7891 restored/)).toBeVisible()
+  })
 })

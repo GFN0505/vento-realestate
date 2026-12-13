@@ -228,7 +228,7 @@ export const forbiddenReason = z.enum([
   /** Whoever last saved the KYC details verifying them while someone else could. */
   'verifier_is_maker',
   // Payments (slice 2): clearing held cash is the checker for recording it.
-  /** "You recorded this receipt, so someone else clears it." */
+  /** "You recorded this receipt, so someone else with Compliance access clears it." */
   'clearer_is_recorder',
   /** The sale's agent clearing their own buyer's cash while someone else could. */
   'clearer_is_agent',

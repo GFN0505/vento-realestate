@@ -6,7 +6,9 @@ import { conflict } from '@/lib/errors'
 
 // Record receipt is idempotent on the sheet's `requestKey` (a retry after a dropped connection
 // must never record the money twice). Looked up after the subscription lock, so a retry that
-// raced the first send reads it committed. A repeat sends no second email.
+// raced the first send reads it committed. A repeat sends no second email. The key only repeats
+// the same money: another subscription, amount, currency, account or day is `request_key_reused`
+// (review, PR 7), so a stale key can never pass off a different receipt as recorded.
 
 export type RepeatCore = {
   receiptId: string
@@ -17,12 +19,22 @@ export type RepeatCore = {
   subscriptionStatus: string
 }
 
+export type RepeatFacts = {
+  subscriptionId: string
+  requestKey?: string | null | undefined
+  /** As parsed: "29750000.00". */
+  amount: string
+  currency: string
+  collectionAccountId: string
+  receivedOn: string
+}
+
 export async function repeatOf(
   tx: DbOrTx,
   organizationId: string,
-  subscriptionId: string,
-  requestKey: string | null | undefined,
+  facts: RepeatFacts,
 ): Promise<RepeatCore | null> {
+  const { requestKey } = facts
   if (!requestKey) return null
   const [r] = await tx
     .select({
@@ -30,6 +42,9 @@ export async function repeatOf(
       number: receipts.number,
       status: receipts.status,
       amount: receipts.amount,
+      currency: receipts.currency,
+      collectionAccountId: receipts.collectionAccountId,
+      receivedOn: receipts.receivedOn,
       subscriptionId: receipts.subscriptionId,
       subscriptionStatus: subscriptions.status,
       allocated: sql<string>`(select coalesce(sum(${receiptAllocations.amount}), 0)::text
@@ -47,7 +62,13 @@ export async function repeatOf(
     )
     .where(and(eq(receipts.organizationId, organizationId), eq(receipts.requestKey, requestKey)))
   if (!r) return null
-  if (r.subscriptionId !== subscriptionId) throw keyReused()
+  const same =
+    r.subscriptionId === facts.subscriptionId &&
+    new Decimal(r.amount).eq(facts.amount) &&
+    r.currency === facts.currency &&
+    r.collectionAccountId === facts.collectionAccountId &&
+    r.receivedOn === facts.receivedOn
+  if (!same) throw keyReused()
   return {
     receiptId: r.id,
     number: receiptRef(r.number ?? 0),

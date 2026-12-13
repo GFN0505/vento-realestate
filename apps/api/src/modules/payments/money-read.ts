@@ -76,7 +76,10 @@ export function depositPaidSql(s: SQL): SQL<boolean> {
  */
 function receivedSql(organizationId: string, ids: readonly string[]): SQL {
   return sql`
-    select s.id as subscription_id, s.currency, ${receivedOnSql(sql`s`)} as received
+    select s.id as subscription_id, s.currency, ${receivedOnSql(sql`s`)} as received,
+      coalesce((select sum(rc.amount) from receipts rc
+        where rc.organization_id = s.organization_id and rc.subscription_id = s.id
+          and rc.status = 'held'), 0)::numeric(14, 2) as held
     from subscriptions s
     where s.organization_id = ${organizationId} and s.id in (${idList(ids)})`
 }
@@ -142,6 +145,7 @@ function emptyMoney(
   subscriptionId: string,
   currency: Currency,
   received: Decimal,
+  held: string,
 ): SubscriptionMoney {
   return {
     subscriptionId,
@@ -150,6 +154,7 @@ function emptyMoney(
     received: toMoneyString(received),
     balance: '0.00',
     credit: toMoneyString(received),
+    held: toMoneyString(held),
     percentPaid: 0,
     depositAmount: '0.00',
     depositReceived: '0.00',
@@ -163,13 +168,13 @@ function emptyMoney(
 function moneyOf(
   subscriptionId: string,
   currency: Currency,
-  receivedTotal: string,
+  totals: { received: string; held: string },
   rows: readonly PaidRow[],
   today: string,
 ): SubscriptionMoney {
-  const received = new Decimal(receivedTotal)
+  const received = new Decimal(totals.received)
   const live = rows.filter((r) => !r.voided)
-  if (live.length === 0) return emptyMoney(subscriptionId, currency, received)
+  if (live.length === 0) return emptyMoney(subscriptionId, currency, received, totals.held)
   const total = live.reduce((s, r) => s.plus(r.amount), new Decimal(0))
   const allocated = live.reduce((s, r) => s.plus(r.paid), new Decimal(0))
   // Received but on no live row (overpaid, or awaiting allocation).
@@ -187,6 +192,7 @@ function moneyOf(
     received: toMoneyString(received),
     balance: toMoneyString(Decimal.max(0, total.minus(received))),
     credit: toMoneyString(credit),
+    held: toMoneyString(totals.held),
     percentPaid: percentPaid(received.toFixed(2), total.toFixed(2)),
     depositAmount: deposit ? deposit.amount : '0.00',
     depositReceived: deposit ? deposit.paid : '0.00',
@@ -217,8 +223,8 @@ export async function subscriptionMoney(
   if (ids.length === 0) return new Map()
   const [rows, received] = await Promise.all([
     paidRows(db, organizationId, ids, today),
-    db.execute<{ subscription_id: string; currency: Currency; received: string }>(
-      sql`select subscription_id, currency, received::text as received
+    db.execute<{ subscription_id: string; currency: Currency; received: string; held: string }>(
+      sql`select subscription_id, currency, received::text as received, held::text as held
         from (${receivedSql(organizationId, ids)}) x`,
     ),
   ])
@@ -227,7 +233,13 @@ export async function subscriptionMoney(
   return new Map(
     received.rows.map((s) => [
       s.subscription_id,
-      moneyOf(s.subscription_id, s.currency, s.received, bySub.get(s.subscription_id) ?? [], today),
+      moneyOf(
+        s.subscription_id,
+        s.currency,
+        { received: s.received, held: s.held },
+        bySub.get(s.subscription_id) ?? [],
+        today,
+      ),
     ]),
   )
 }

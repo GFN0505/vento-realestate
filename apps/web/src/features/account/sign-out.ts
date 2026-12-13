@@ -30,6 +30,8 @@ export async function signOut(queryClient: QueryClient) {
     removeByPrefix('vento:land:')
     // The diary form's memory (last project and area).
     removeByPrefix('vento:diary:')
+    // Record receipt's last account (ids only).
+    removeByPrefix('vento:finance:')
     clearPreview()
     forgetTabOrganization()
     resetForNewSession(queryClient)

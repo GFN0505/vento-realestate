@@ -69,5 +69,9 @@ docs/help/
 | [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
 | [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
+| [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
+| [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
+| [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |
+| [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
 
 Status: `todo` · `written` · `published`

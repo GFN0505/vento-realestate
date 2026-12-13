@@ -49,6 +49,7 @@
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
+ *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
@@ -1780,6 +1781,39 @@ async function createSubscriptionsFixture() {
   return fixture
 }
 
+/**
+ * Receipts (payments slice 2 PR 7): the subscriptions fixture plus the companies' bank accounts,
+ * Tunde Bakare's sale behind on its instalments and Kelechi's ₦6m in cash held for AML review,
+ * all recorded by Aisha (Finance). Adaeze's A-14 and Chidi's B-02 stay offered: the specs record
+ * their deposits.
+ */
+async function createReceiptsFixture() {
+  const fixture = await createSubscriptionsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedReceipts } = await import('@/db/seed-receipts')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The receipts fixture is missing ${email}`)
+    return u
+  }
+  await seedReceipts(db, {
+    organizationId: fixture.organizationId,
+    aisha: await person(people.finance?.email),
+    grace: await person(people.sales?.email),
+    storage: createStorage(env),
+    skipUnits: ['A-14', 'B-02'],
+  })
+  return fixture
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -2117,6 +2151,7 @@ async function main() {
     sales: createSalesFixture,
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,
+    receipts: createReceiptsFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

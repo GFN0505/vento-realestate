@@ -59,15 +59,15 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-09 | Add a buyer | Sales manager / agent | [04-sales](04-sales.md) | built (slice 2) |
 | J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | changed (built; §8 table, no QR, combined sheet) |
 | J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
-| J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | draft |
+| J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | draft |
 | J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
-| J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | draft |
-| J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | draft |
+| J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | built (changed) |
+| J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | built |
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
-| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built for plans; accounts draft (Payments slice 2) |
+| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |

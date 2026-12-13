@@ -99,7 +99,7 @@ export function PoDocument({ snapshot: s }: { snapshot: PoSnapshot }) {
             <Text style={styles.muted}>{dateText(s.poDate)}</Text>
           </View>
         </View>
-        <Text style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>
+        <Text style={{ fontSize: 16, lineHeight: 1.25, fontWeight: 600, marginBottom: 10 }}>
           Purchase order {s.reference}
         </Text>
         <View style={{ marginBottom: 14 }}>

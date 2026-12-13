@@ -25,6 +25,26 @@ export function cleanMoneyText(text: string): string {
   return `${whole || '0'}.${fraction}`
 }
 
+/**
+ * Why typed or pasted text can't be an amount as it stands, or null. Refused rather than cleaned
+ * (review, PR 7): "1.000.000,50" quietly read as 1,000,000.00 would record the wrong money.
+ */
+export function moneyTextProblem(text: string): string | null {
+  const points = (text.match(/\./g) ?? []).length
+  if (points > 1) return 'Use one decimal point, like 1,000,000.50'
+  const point = text.indexOf('.')
+  if (point !== -1 && text.slice(point + 1).includes(',')) {
+    return 'Use commas only for thousands, before the point, like 1,000,000.50'
+  }
+  if (point === -1 && /,\d{1,2}$/.test(text.trim())) {
+    return 'Use a point for kobo and cents, like 1,000,000.50'
+  }
+  if (point !== -1 && text.slice(point + 1).replace(/\D/g, '').length > 2) {
+    return 'Enter at most 2 decimal places'
+  }
+  return null
+}
+
 /** Leading zeros go ("007" → "7"), but a lone "0" stays. */
 const stripZeros = (digits: string) => digits.replace(/^0+(?=\d)/, '')
 
@@ -60,6 +80,11 @@ type Props = Omit<
   /** e.g. react-hook-form's `field.ref`, so a failed submit can focus it. */
   ref?: Ref<HTMLInputElement>
   currency?: keyof typeof SYMBOLS
+  /**
+   * Told why an edit was refused (two points, a comma after the point, a third decimal), or null
+   * once an edit is taken. A refused edit leaves the value as it was, never a cleaned guess.
+   */
+  onRefuse?: (problem: string | null) => void
 }
 
 export function MoneyInput({
@@ -68,6 +93,7 @@ export function MoneyInput({
   className,
   ref: outer,
   currency = 'NGN',
+  onRefuse,
   'aria-describedby': describedBy,
   ...props
 }: Props) {
@@ -109,13 +135,16 @@ export function MoneyInput({
         aria-describedby={describedBy ? `${currencyId} ${describedBy}` : currencyId}
         onChange={(event) => {
           const input = event.currentTarget
-          if ((input.value.match(/\./g) ?? []).length > 1) {
-            // A second point is refused, not merged ("1.5" + "." stays "1.5"); the caret stays put.
+          const problem = moneyTextProblem(input.value)
+          if (problem) {
+            // Refused, not merged or cut: the value stays and the caret stays put.
             pendingCaret.current = null
             const at = Math.max(0, (input.selectionStart ?? 1) - 1)
             window.requestAnimationFrame(() => input.setSelectionRange(at, at))
+            onRefuse?.(problem)
             return
           }
+          onRefuse?.(null)
           const clean = cleanMoneyText(input.value)
           pendingCaret.current = significantBefore(input.value, input.selectionStart ?? 0)
           onChange(clean)

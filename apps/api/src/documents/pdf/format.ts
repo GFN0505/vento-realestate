@@ -24,3 +24,10 @@ export function dateText(day: string): string {
 export function percentText(rate: string): string {
   return rate.includes('.') ? rate.replace(/\.?0+$/, '') : rate
 }
+
+/** "1960.000000" → "1,960"; "1960.125000" → "1,960.125". Every stored decimal kept, none rounded. */
+export function fxRateText(rate: string): string {
+  const [whole = '0', fraction = ''] = rate.split('.')
+  const kept = fraction.replace(/0+$/, '')
+  return `${group(whole)}${kept ? `.${kept}` : ''}`
+}

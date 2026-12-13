@@ -1,9 +1,16 @@
-import { amountNgn, Decimal, type HoldReason, type StatutoryCode } from '@vento/shared'
-import { and, eq, ne, sql } from 'drizzle-orm'
+import {
+  amountNgn,
+  Decimal,
+  type HoldReason,
+  type ReceiptDraft,
+  type StatutoryCode,
+  toMoneyString,
+} from '@vento/shared'
+import { and, asc, eq, gte, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { receipts } from '@/db/schema'
 import { badRequest } from '@/lib/errors'
-import { findRuleOn, type StatutoryRule } from '@/platform/statutory'
+import { findRuleOn, rulesFrom, type StatutoryRule } from '@/platform/statutory'
 
 // The AML cash hold (spec *Large cash*; owner 13 Dec 2026 for structuring and the FX check). Only
 // cash is held, and held cash still counts on the balance. In order:
@@ -103,4 +110,54 @@ export async function cashHold(db: DbOrTx, facts: CashFacts): Promise<CashHold> 
   if (day.gte(rule.value)) return { held: true, rule, reason: 'structuring' }
   if (facts.fx && rateOff(facts.fx)) return { held: true, rule, reason: 'fx_rate' }
   return NOT_HELD
+}
+
+/**
+ * What Record receipt needs to warn as `cashHold` will decide (review, PR 7): the limit's versions
+ * from the sale's date, the buyer's counted cash per day since then (the same sum as
+ * `sameDayCashNgn`), and a foreign sale's rate with the tolerance. Read-only; the hold itself is
+ * decided again under the locks when the receipt is recorded.
+ */
+export async function amlDraft(
+  db: DbOrTx,
+  facts: {
+    organizationId: string
+    contactId: string
+    payer: PayerKind
+    from: string
+    saleRate: string | null
+    tolerancePercent: () => Promise<string>
+  },
+): Promise<ReceiptDraft['aml']> {
+  const [limits, days, tolerance] = await Promise.all([
+    rulesFrom(db, cashRuleCode(facts.payer), facts.from),
+    db
+      .select({
+        day: receipts.receivedOn,
+        ngn: sql<string>`coalesce(sum(${receipts.amountNgn}), 0)::text`,
+      })
+      .from(receipts)
+      .where(
+        and(
+          eq(receipts.organizationId, facts.organizationId),
+          eq(receipts.contactId, facts.contactId),
+          gte(receipts.receivedOn, facts.from),
+          eq(receipts.method, 'cash'),
+          ne(receipts.status, 'reversed'),
+        ),
+      )
+      .groupBy(receipts.receivedOn)
+      .orderBy(asc(receipts.receivedOn)),
+    facts.saleRate ? facts.tolerancePercent() : Promise.resolve(null),
+  ])
+  return {
+    cashLimits: limits.map((r) => ({
+      from: r.effectiveFrom,
+      to: r.effectiveTo,
+      limitNgn: toMoneyString(r.value),
+    })),
+    cashByDay: days.map((d) => ({ day: d.day, ngn: toMoneyString(d.ngn) })),
+    saleRate: facts.saleRate,
+    fxTolerancePercent: tolerance,
+  }
 }

@@ -1,0 +1,152 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useRouter, useRouterState } from '@tanstack/react-router'
+import { LandmarkIcon, LoaderCircleIcon, ReceiptIcon, ReceiptTextIcon } from 'lucide-react'
+import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { orpc } from '@/lib/orpc'
+import { can } from '@/lib/permissions'
+import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { canViewModule } from './nav'
+
+const MIN_SEARCH = 2
+const FOUND = 5
+/** The pages Finance's Go to commands open (⌘K leaves them out of Recently opened). */
+export const FINANCE_GO_PATHS = ['/finance/receipts', '/finance/bank-accounts'] as const
+const SUBSCRIPTION_ROUTE = '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
+
+/** The subscription's id when ⌘K was opened on one: Record receipt then opens there, filled. */
+function useSubscriptionPageId(): string | undefined {
+  return useRouterState({
+    select: (s) => s.matches.find((m) => m.routeId === SUBSCRIPTION_ROUTE)?.params.subscriptionId,
+  })
+}
+
+/**
+ * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
+ * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to
+ * Receipts**, **Go to Bank accounts**, **Add bank account** (Finance edit) and receipts the server
+ * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
+ * to the client directly, so Home's first load names no Finance chunk.
+ */
+export function FinanceCommands({ search, close }: { search: string; close: () => void }) {
+  const access = useEffectiveAccess()
+  const router = useRouter()
+  const viewable = canViewModule(access, 'finance')
+  const canCreate = viewable && can(access.permissions, 'finance', 'create')
+  const canEdit = viewable && can(access.permissions, 'finance', 'edit')
+  const subscriptionId = useSubscriptionPageId()
+  const q = useDebouncedValue(search.trim(), 200)
+  const asking = viewable && q.length >= MIN_SEARCH
+  const results = useQuery({
+    ...orpc.finance.receipts.list.queryOptions({
+      input: { q, page: 1, pageSize: FOUND, sort: 'newest' },
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+    enabled: asking,
+  })
+  if (!viewable) return null
+  const go = (fn: () => Promise<void>) => () => {
+    close()
+    void fn()
+  }
+  const receipts = (sheet?: 'record-receipt') =>
+    router.navigate({
+      to: '/finance/receipts/{-$receiptId}',
+      params: { receiptId: undefined },
+      search: (prev) => ({ entity: prev.entity, sheet }),
+    })
+  const items = asking ? (results.data?.items ?? []) : []
+  const searching =
+    asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
+  return (
+    <>
+      <CommandGroup heading="Finance">
+        {canCreate && (
+          <CommandItem
+            value="finance:record-receipt"
+            keywords={[
+              'Record receipt',
+              'payment received money in deposit instalment transfer cash',
+            ]}
+            onSelect={go(() =>
+              subscriptionId
+                ? router.navigate({
+                    to: '/sales/subscriptions/{-$subscriptionId}',
+                    params: { subscriptionId },
+                    search: (prev) => ({ entity: prev.entity, sheet: 'record-receipt' }),
+                  })
+                : receipts('record-receipt'),
+            )}
+          >
+            <ReceiptTextIcon aria-hidden />
+            Record receipt
+          </CommandItem>
+        )}
+        <CommandItem
+          value="finance:receipts"
+          keywords={['Go to Receipts', 'finance payments RCT held reversed']}
+          onSelect={go(() => receipts())}
+        >
+          <ReceiptIcon aria-hidden />
+          Go to Receipts
+        </CommandItem>
+        <CommandItem
+          value="finance:bank-accounts"
+          keywords={['Go to Bank accounts', 'finance collection accounts banks']}
+          onSelect={go(() => router.navigate({ to: '/finance/bank-accounts' }))}
+        >
+          <LandmarkIcon aria-hidden />
+          Go to Bank accounts
+        </CommandItem>
+        {canEdit && (
+          <CommandItem
+            value="finance:add-account"
+            keywords={['Add bank account', 'new collection account bank']}
+            onSelect={go(() =>
+              router.navigate({ to: '/finance/bank-accounts', search: { account: 'new' } }),
+            )}
+          >
+            <LandmarkIcon aria-hidden />
+            Add bank account
+          </CommandItem>
+        )}
+      </CommandGroup>
+      {(items.length > 0 || searching) && (
+        <CommandGroup heading="Receipts found">
+          {searching && items.length === 0 && (
+            <CommandItem
+              value="rct:searching"
+              keywords={[search.trim()]}
+              disabled
+              className="text-muted-foreground"
+            >
+              <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
+              Searching receipts…
+            </CommandItem>
+          )}
+          {items.map((r) => (
+            <CommandItem
+              key={r.id}
+              value={`rct:${r.id}`}
+              keywords={[`${r.number} ${r.buyerName} ${r.unitNumber}`, search.trim()]}
+              className={searching ? 'opacity-60' : undefined}
+              onSelect={go(() =>
+                router.navigate({
+                  to: '/finance/receipts/{-$receiptId}',
+                  params: { receiptId: r.id },
+                }),
+              )}
+            >
+              <ReceiptIcon aria-hidden />
+              <span className="truncate">
+                {r.number} · {r.buyerName}
+              </span>
+              <CommandHint>{r.unitNumber}</CommandHint>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
+    </>
+  )
+}
