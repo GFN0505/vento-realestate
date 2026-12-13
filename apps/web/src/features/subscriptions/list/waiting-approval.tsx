@@ -14,7 +14,7 @@ export function WaitingApproval({ count }: { count: number }) {
       </span>
       <Link
         to="/approvals"
-        className="shrink-0 font-medium text-primary underline-offset-4 hover:underline max-md:py-2"
+        className="shrink-0 rounded-sm font-semibold text-link underline underline-offset-4 outline-hidden hover:decoration-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-2"
       >
         Open Approvals
       </Link>

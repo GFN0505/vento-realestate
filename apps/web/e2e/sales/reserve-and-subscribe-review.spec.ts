@@ -35,17 +35,17 @@ test('⌘K Reserve a unit lists the available units and reserves one', async ({ 
   await grace.getByRole('option', { name: 'Reserve a unit' }).click()
   const sheet = grace.getByRole('dialog', { name: 'Reserve a unit' })
   await expect(sheet).toBeVisible()
-  await sheet.getByRole('searchbox', { name: 'Unit' }).fill('A-21')
-  await sheet.getByRole('button', { name: /^A-21 ·/ }).click()
-  const form = sheet.getByRole('form', { name: 'Reserve A-21' })
+  await sheet.getByRole('searchbox', { name: 'Unit' }).fill('B-17')
+  await sheet.getByRole('button', { name: /^B-17 ·/ }).click()
+  const form = sheet.getByRole('form', { name: 'Reserve B-17' })
   await form.getByRole('searchbox', { name: 'Buyer' }).fill('Tunde')
   await form.getByRole('button', { name: /^Tunde Bakare/ }).click()
   await form.getByRole('button', { name: /^Reserve for/ }).click()
-  await expect(toastOf(grace, 'A-21 reserved for Tunde Bakare')).toBeVisible()
+  await expect(toastOf(grace, 'B-17 reserved for Tunde Bakare')).toBeVisible()
   // The unit opens with its hold.
   await expect(
     grace
-      .getByRole('dialog', { name: 'Unit A-21' })
+      .getByRole('dialog', { name: 'Unit B-17' })
       .getByRole('heading', { name: /^Reserved for Tunde Bakare/ }),
   ).toBeVisible()
 })
@@ -58,7 +58,7 @@ test('A new buyer added inside the flow, and Total payable on Price, Review and 
   const sheet = await openUnitSheet(
     grace,
     fixture.projects['Victoria Gardens Phase 2'] ?? '',
-    'A-22',
+    'B-18',
   )
   await sheet.getByRole('button', { name: 'Start subscription' }).click()
   const flow = flowOf(grace)
