@@ -327,6 +327,12 @@ async function lockBuyerKey(tx: DbOrTx, organizationId: string, contactId: strin
     .for('key share')
 }
 
+async function lockBuyerCash(tx: DbOrTx, organizationId: string, contactId: string) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`buyer-cash:${organizationId}:${contactId}`}::text, 0))`,
+  )
+}
+
 export async function recordReceipt(
   ctx: ServiceContext,
   input: RecordReceiptParsed,
@@ -355,6 +361,10 @@ async function record(
     // buyer's share lock only after the subscription would deadlock (found by the receipt + KYC
     // race test). Taking it first keeps both paths buyer → subscription.
     await lockBuyerKey(tx, ctx.organizationId, scoped.contactId)
+    // Cash only: one buyer's cash is recorded one at a time, across all their sales, so two
+    // receipts landing together can't each read the day's cash without the other and both slip
+    // under the AML limit. Still buyer → subscription (decision 0042, amended 13 Dec 2026).
+    if (input.method === 'cash') await lockBuyerCash(tx, ctx.organizationId, scoped.contactId)
     const seam = seamCtxOf(ctx)
     await lockForMoney(tx, seam, [input.subscriptionId])
     const repeat = await repeatOf(tx, ctx.organizationId, input.subscriptionId, input.requestKey)

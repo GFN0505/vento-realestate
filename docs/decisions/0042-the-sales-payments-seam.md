@@ -52,6 +52,9 @@ Refinements, not reversals:
   receipt + KYC race test). The receipt row's foreign key to `buyer_profiles` takes KEY SHARE on
   the buyer; KYC verify holds the buyer FOR UPDATE and then locks the subscription. Taking the
   buyer's share first keeps both paths buyer → subscription, so they queue instead of deadlocking.
+  A **cash** receipt then also takes `pg_advisory_xact_lock` on the buyer (`buyer-cash:` org and
+  buyer id), still before the subscription (amended 13 Dec 2026): one buyer's cash is recorded one
+  at a time across all their sales, so the same-day structuring total is never read half-way.
 - **Money read shape for PR 4.** `received` is counted receipts on the subscription (any schedule
   version, ended sales too) and `credit = received − allocated`; the overdue filter is built from
   the same rows and status SQL as everything else.

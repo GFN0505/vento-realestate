@@ -174,4 +174,20 @@ describe('receipts under concurrent requests', RACES, () => {
       .where(eq(receipts.organizationId, w.org.id))
     expect(numbers.map((r) => r.n).sort()).toEqual([1, 2])
   })
+
+  it('holds exactly one of two same-day cash receipts of 0.6 × the limit on two sales of one buyer', async () => {
+    const w = await committedWorld()
+    const a02 = await w.offer('A-02', w.adaeze.id)
+    const a03 = await w.offer('A-03', w.adaeze.id)
+    const cash = async (sub: string, reference: string) => ({
+      ...(await w.input(sub, '3000000.00', reference)),
+      method: 'cash' as const,
+    })
+    const inputs = [await cash(a02, 'CASH-A02'), await cash(a03, 'CASH-A03')]
+    const tunde = w.client(w.tunde.user).client
+    const results = await Promise.allSettled(inputs.map((i) => tunde.finance.receipts.record(i)))
+    expect(results.map(outcome)).toEqual(['ok', 'ok'])
+    const held = results.map((r) => r.status === 'fulfilled' && r.value.held).sort()
+    expect(held).toEqual([false, true])
+  })
 })
