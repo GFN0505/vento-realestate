@@ -1,4 +1,9 @@
-import { type SalesSettings, updateSalesSettingsInput } from '@vento/shared'
+import {
+  FINISH_STATES,
+  type FinishState,
+  type SalesSettings,
+  updateSalesSettingsInput,
+} from '@vento/shared'
 import { type Issues, problemsOf } from '../form-parts'
 
 /*
@@ -14,7 +19,11 @@ export const SETTINGS_FIELDS = [
   'offerDays',
 ] as const
 export type SettingsKey = (typeof SETTINGS_FIELDS)[number]
-export type SettingsValues = Record<SettingsKey, string>
+/** The numbers as typed, and the default finish ('' = not stated). */
+export type SettingsValues = Record<SettingsKey, string> & { defaultFinishState: FinishState | '' }
+
+const finishOf = (v: string): FinishState | null =>
+  (FINISH_STATES as readonly string[]).includes(v) ? (v as FinishState) : null
 
 /** "5.00" → "5", "7.50" → "7.5". */
 export const shownPercent = (percent: string) =>
@@ -27,6 +36,7 @@ export function valuesFrom(s: SalesSettings): SettingsValues {
     holdHours: String(s.holdHours),
     holdLimit: String(s.holdLimit),
     offerDays: String(s.offerDays),
+    defaultFinishState: s.defaultFinishState ?? '',
   }
 }
 
@@ -46,6 +56,7 @@ export function parseSettings(values: SettingsValues, version: number) {
     holdHours: whole(values.holdHours),
     holdLimit: whole(values.holdLimit),
     offerDays: whole(values.offerDays),
+    defaultFinishState: finishOf(values.defaultFinishState),
   }
   const result = updateSalesSettingsInput.safeParse(input)
   if (result.success) return { ok: true as const, input }
@@ -58,4 +69,5 @@ export function parseSettings(values: SettingsValues, version: number) {
 }
 
 export const sameSettings = (a: SettingsValues, b: SettingsValues) =>
+  a.defaultFinishState === b.defaultFinishState &&
   SETTINGS_FIELDS.every((k) => a[k].trim() === b[k].trim())

@@ -159,7 +159,13 @@ export async function unitGrid(
   ])
   return {
     ...toPage(rows, input, count?.n ?? 0),
-    project: { id: p.id, name: p.name, entityName: p.entityName, readOnly: readOnlyReason(p) },
+    project: {
+      id: p.id,
+      name: p.name,
+      entityId: p.entityId,
+      entityName: p.entityName,
+      readOnly: readOnlyReason(p),
+    },
     types,
     areas: areas.map(({ id, name }) => ({ id, name })),
     counts: counts ?? NO_UNITS,

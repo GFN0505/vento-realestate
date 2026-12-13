@@ -4,6 +4,7 @@ import {
   DEFAULT_HOLD_HOURS,
   DEFAULT_HOLD_LIMIT,
   DEFAULT_OFFER_DAYS,
+  type FinishState,
   hasPermission,
   type SalesSettings,
   type updateSalesSettingsInput,
@@ -19,7 +20,7 @@ import { lastChangedBy } from './sales-access'
 
 // Settings → Sales (plan §2, question 10): the discount limit, and from slice 3 how long a
 // reservation holds a unit and an offer stands, the FX rate tolerance and the per-agent hold cap
-// (owner decisions A and B, 9 Dec 2026). One row per organization once saved; no row means the defaults (version 0). A product
+// (owner decisions A and B, 9 Dec 2026), and the finish a new unit type starts with. One row per organization once saved; no row means the defaults (version 0). A product
 // setting, not a statutory rule. Changing it is organization-wide: Settings edit with every
 // company (the router).
 
@@ -43,6 +44,7 @@ async function rowOf(db: DbOrTx, organizationId: string, lock = false) {
       offerDays: salesSettings.offerDays,
       fxTolerancePercent: salesSettings.fxTolerancePercent,
       holdLimit: salesSettings.holdLimit,
+      defaultFinishState: salesSettings.defaultFinishState,
       version: salesSettings.version,
     })
     .from(salesSettings)
@@ -62,6 +64,7 @@ type SalesRules = {
   offerDays: number
   fxTolerancePercent: string
   holdLimit: number
+  defaultFinishState: FinishState | null
 }
 
 function rulesOf(row: Awaited<ReturnType<typeof rowOf>>): SalesRules {
@@ -71,6 +74,7 @@ function rulesOf(row: Awaited<ReturnType<typeof rowOf>>): SalesRules {
     offerDays: row?.offerDays ?? DEFAULT_OFFER_DAYS,
     fxTolerancePercent: row?.fxTolerancePercent ?? DEFAULT_FX_TOLERANCE_PERCENT,
     holdLimit: row?.holdLimit ?? DEFAULT_HOLD_LIMIT,
+    defaultFinishState: row?.defaultFinishState ?? null,
   }
 }
 
@@ -112,6 +116,10 @@ export async function updateSalesSettings(
       offerDays: input.offerDays ?? before.offerDays,
       fxTolerancePercent: input.fxTolerancePercent ?? before.fxTolerancePercent,
       holdLimit: input.holdLimit ?? before.holdLimit,
+      defaultFinishState:
+        input.defaultFinishState === undefined
+          ? before.defaultFinishState
+          : input.defaultFinishState,
     }
     const changed = (Object.keys(after) as (keyof typeof after)[]).filter(
       (k) => after[k] !== before[k],

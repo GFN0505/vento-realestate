@@ -5,7 +5,6 @@ import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { useCurrentProject } from '@/features/projects/filter/use-current-project'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
@@ -102,11 +101,10 @@ function ProjectChoice() {
   )
 }
 
-/** The project's company, matched from the switcher's list (Sales may not read projects). */
+/** The project's company, from the grid (Sales may not read projects). */
 function Combined({ projectId }: { projectId: string }) {
-  const grid = useQuery(gridQuery(projectId))
-  const companies = useQuery(entitiesQuery())
-  const name = grid.data?.project.entityName
-  const company = companies.data?.items.find((c) => c.name === name)
-  return company ? <CombinedSection company={company} /> : null
+  const project = useQuery(gridQuery(projectId)).data?.project
+  return project ? (
+    <CombinedSection company={{ id: project.entityId, name: project.entityName }} />
+  ) : null
 }

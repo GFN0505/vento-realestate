@@ -65,6 +65,7 @@ export function useBrandingForm(view: BrandingView) {
   }
 
   async function save() {
+    if (pending) return
     setError(null)
     const parsed = parseBranding(values)
     if (!parsed.ok) {

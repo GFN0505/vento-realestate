@@ -8,6 +8,7 @@ const settings: SalesSettings = {
   holdHours: 72,
   holdLimit: 10,
   offerDays: 7,
+  defaultFinishState: 'semi_finished',
   version: 2,
   can: { edit: true },
 }
@@ -20,12 +21,19 @@ describe('Settings → Sales values', () => {
       holdHours: '72',
       holdLimit: '10',
       offerDays: '7',
+      defaultFinishState: 'semi_finished',
     })
   })
 
   it('sends every setting with the version it was loaded at', () => {
-    const parsed = parseSettings({ ...valuesFrom(settings), holdLimit: ' 12 ' }, 2)
-    expect(parsed).toMatchObject({ ok: true, input: { expectedVersion: 2, holdLimit: 12 } })
+    const parsed = parseSettings(
+      { ...valuesFrom(settings), holdLimit: ' 12 ', defaultFinishState: '' },
+      2,
+    )
+    expect(parsed).toMatchObject({
+      ok: true,
+      input: { expectedVersion: 2, holdLimit: 12, defaultFinishState: null },
+    })
   })
 
   it('says what is needed for each field', () => {

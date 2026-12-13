@@ -28,7 +28,7 @@ export function BrandingFormLayout({ view, notice }: Props) {
   const form = useBrandingForm(view)
   const readOnly = view.company ? !view.can.editCompany : !view.can.edit
   const guard = useUnsavedGuard(form.dirty)
-  useSaveShortcut(!readOnly && form.dirty, () => void form.save())
+  useSaveShortcut(!readOnly && form.dirty && !form.pending, () => void form.save())
   return (
     <form
       id={BRANDING_FORM_ID}

@@ -449,6 +449,13 @@
       "when": 1797161627270,
       "tag": "0063_receipts_holds",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797174344076,
+      "tag": "0064_sales_default_finish_state",
+      "breakpoints": true
     }
   ]
 }

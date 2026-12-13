@@ -372,6 +372,8 @@ export const updateSalesSettingsInput = z.strictObject({
     .min(MIN_HOLD_LIMIT, { message: `Enter ${MIN_HOLD_LIMIT} or more` })
     .max(MAX_HOLD_LIMIT, { message: `Enter ${MAX_HOLD_LIMIT} or fewer` })
     .optional(),
+  /** The finish a new unit type starts with; null = "Not stated"; left out = unchanged. */
+  defaultFinishState: finishState.nullable().optional(),
 })
 
 export const salesHomeInput = z.strictObject({
@@ -445,7 +447,14 @@ export type UnitTile = z.infer<typeof unitTile>
 export const projectReadOnly = z.enum(['archived', 'entity_archived']).nullable()
 
 export const unitGrid = paginated(unitTile).extend({
-  project: z.object({ id, name: z.string(), entityName: z.string(), readOnly: projectReadOnly }),
+  project: z.object({
+    id,
+    name: z.string(),
+    /** Its company: the price sheet's combined section is that company's. */
+    entityId: id,
+    entityName: z.string(),
+    readOnly: projectReadOnly,
+  }),
   types: z.array(unitType.omit({ unitCount: true })),
   areas: z.array(named),
   /** The whole project's units, whatever the filters. */
@@ -668,6 +677,8 @@ export const salesSettings = z.object({
   offerDays: z.number().int(),
   fxTolerancePercent: z.string().regex(/^\d{1,3}\.\d{2}$/),
   holdLimit: z.number().int(),
+  /** The finish a new unit type starts with; null = "Not stated". */
+  defaultFinishState: finishState.nullable(),
   /** 0 until the first save (the defaults). */
   version: z.number().int().min(0),
   /** Settings edit with every company: Owner and Admin by default. */

@@ -25,6 +25,7 @@ function renderPage(canEdit: boolean) {
       offerDays: 7,
       fxTolerancePercent: '5.00',
       holdLimit: 10,
+      defaultFinishState: 'semi_finished',
       version: 0,
       can: { edit: canEdit },
     }),
@@ -55,6 +56,9 @@ describe('Settings → Sales', () => {
     expect(screen.getByLabelText('Reservation hold')).toHaveValue('72')
     expect(screen.getByLabelText('Holds per agent')).toHaveValue('10')
     expect(screen.getByLabelText('Offer stands for')).toHaveValue('7')
+    expect(screen.getByLabelText('Default finish')).toHaveValue('semi_finished')
+    // What 72 hours means, inside the field: nothing moves as it changes.
+    expect(screen.getByText(/hours · 3 days/)).toBeVisible()
     expect(screen.getByRole('heading', { name: 'What needs approval' })).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Holds and offers' })).toBeVisible()
   })
