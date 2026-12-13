@@ -94,3 +94,28 @@ test('a company gets its own branding from its sheet, and can go back to the org
   await confirm.getByRole('button', { name: /^Use .+'s branding$/ }).click()
   await expect(page.getByRole('button', { name: 'Use its own branding' })).toBeVisible()
 })
+
+test('an Auditor reads Branding and changes nothing', async ({ signIn }) => {
+  const page = await signIn('auditor')
+  await page.goto('/settings/branding')
+  await expect(page.getByRole('heading', { name: 'Branding', level: 1 })).toBeVisible()
+  await expect(page.getByText('Only owners and admins can change branding.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save branding' })).toHaveCount(0)
+  await expect(page.getByLabel('Tagline', { exact: true })).not.toBeEditable()
+  await expect(page.getByLabel('Choose file', { exact: true })).toHaveCount(0)
+})
+
+test('keyboard order on Branding follows the page: logo, colours, then contact details', async ({
+  signIn,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Tab order is checked with a keyboard')
+  const page = await signIn('owner')
+  await page.goto('/settings/branding')
+  await page.getByLabel('Primary colour', { exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Pick the accent colour')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Accent colour', { exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Phone', { exact: true })).toBeFocused()
+})

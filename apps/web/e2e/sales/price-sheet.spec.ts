@@ -45,6 +45,13 @@ test('Grace previews the price sheet, downloads it and shares a link she can tur
   ).toBeVisible()
   const address = await sheet.getByRole('textbox', { name: 'Share link' }).inputValue()
   const path = new URL(address).pathname
+  // Copy link says so, and the clipboard holds the address (desktop: the phone shares instead).
+  if (test.info().project.name === 'desktop') {
+    await grace.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await sheet.getByRole('button', { name: 'Copy link' }).click()
+    await expect(grace.getByText('Link copied')).toBeVisible()
+    expect(await grace.evaluate(() => navigator.clipboard.readText())).toBe(address)
+  }
   expect(path).toMatch(/^\/p\/[\w-]+$/)
 
   // The public page, with no cookies: who isn't signed in sees the sheet, and nothing private.
@@ -99,6 +106,40 @@ test('⌘K opens the price sheet for the project in hand', async ({ fixture, sig
   await expect(grace).toHaveURL(/sheet=price-sheet/)
   const sheet = grace.getByRole('dialog', { name: 'Availability and price sheet' })
   await expect(sheet.getByText(/^Victoria Gardens Phase 2 · /)).toBeVisible()
+  // The Units page's own Price sheet button opens the same sheet.
+  await grace.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await grace.getByRole('button', { name: 'Price sheet' }).click()
+  await expect(sheet).toBeVisible()
+})
+
+test('Settings → Sales: an Auditor reads it, the owner tabs through it in order and saves the default finish', async ({
+  signIn,
+}, testInfo) => {
+  const kemi = await signIn('auditor')
+  await kemi.goto('/settings/sales')
+  await expect(kemi.getByLabel('Default finish')).toBeDisabled()
+  await expect(kemi.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  test.skip(testInfo.project.name !== 'desktop', 'Tab order is checked with a keyboard')
+  const owner = await signIn('owner')
+  await owner.goto('/settings/sales')
+  await owner.getByLabel('Discount limit').focus()
+  for (const label of [
+    'FX rate tolerance',
+    'Reservation hold',
+    'Holds per agent',
+    'Offer stands for',
+    'Default finish',
+  ]) {
+    await owner.keyboard.press('Tab')
+    await expect(owner.getByLabel(label)).toBeFocused()
+  }
+  await owner.getByLabel('Default finish').selectOption('Semi finished')
+  await owner.getByRole('button', { name: 'Save' }).click()
+  await expect(owner.getByText('Sales settings saved')).toBeVisible()
+  await owner.reload()
+  await expect(owner.getByLabel('Default finish')).toHaveValue('semi_finished')
 })
 
 test('Finance reads the price sheet but has no share link controls', async ({

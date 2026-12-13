@@ -78,3 +78,29 @@ test("Grace, without Settings, can't open Payment plans", async ({ signIn }) => 
   await grace.goto('/settings/payment-plans')
   await expect(grace.getByRole('heading', { name: 'Payment plans', level: 1 })).toHaveCount(0)
 })
+
+test('an Auditor reads Payment plans: no New plan, no menus, no sheet', async ({ signIn }) => {
+  const page = await signIn('auditor')
+  await page.goto('/settings/payment-plans')
+  await expect(page.getByRole('heading', { name: 'Payment plans', level: 1 })).toBeVisible()
+  await expect(page.getByText('Only owners and admins change payment plans.')).toBeVisible()
+  await expect(page.getByText('Outright', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New plan' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0)
+  await page.goto('/settings/payment-plans?plan=new')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the plan sheet tabs through name, deposit, months and price change in order', async ({
+  signIn,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Tab order is checked with a keyboard')
+  const page = await signIn('owner')
+  await page.goto('/settings/payment-plans?plan=new')
+  const sheet = page.getByRole('dialog', { name: 'New plan' })
+  await expect(sheet.getByLabel('Name', { exact: true })).toBeFocused()
+  for (const label of ['Deposit at least', 'Months, up to', 'Price change']) {
+    await page.keyboard.press('Tab')
+    await expect(sheet.getByLabel(label, { exact: true })).toBeFocused()
+  }
+})

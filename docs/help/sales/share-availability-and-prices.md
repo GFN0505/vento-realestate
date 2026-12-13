@@ -4,7 +4,7 @@ The price sheet shows buyers what's left and what it costs: each home type with 
 
 **Send the price sheet**
 1. Open **Sales → Units** and pick the project, or open the project's **Units** tab. Click **Price sheet**. You can also press ⌘K and type "Share price sheet".
-2. Check the summary: "Victoria Gardens Phase 2 · 18 units available · prices as at …", the price list the prices come from, and anything left out ("Left out: 24 blocked by the caveat on Plot 22 · 3 without a price").
+2. Check the summary: "Victoria Gardens Phase 2 · 18 of 60 units available · prices as at …", the price list the prices come from, and anything left out ("Left out: 24 blocked by the caveat on Plot 22 · 3 without a price").
 3. On a phone, tap **Share** and pick WhatsApp or another app. On a computer, click **Download PDF**.
 
 Prices come only from the project's current approved price list. With no current list, the sheet says so and there's nothing to send yet.

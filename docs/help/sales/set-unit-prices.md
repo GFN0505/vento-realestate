@@ -26,8 +26,12 @@ The page lays each unit type against the latest past list, the current one, any 
 **Approve a price list (Finance)**
 Open **Approvals**, then the request ("Phase 3 prices · Victoria Gardens Phase 2"). It shows each type's price before and after with the change, the unit prices, the charges and how many available units it reprices. Click **Approve Phase 3 prices**, or reject it with a comment. Whoever drafted or changed the list can't approve it.
 
-**The discount limit**
-Owners and admins with access to every company set the **Discount limit** in **Settings → Sales**: discounts up to it will need no approval once subscriptions arrive.
+**Sales settings**
+Owners and admins with access to every company set these in **Settings → Sales**:
+- **Discount limit**: discounts up to it need no approval.
+- **FX rate tolerance**: a foreign sale whose rate is further than this from the last one used for that currency needs approval.
+- **Reservation hold**, **Holds per agent** and **Offer stands for**: how long a reservation keeps a unit, how many units one person can hold at once, and how long an offer stands before an unpaid one lapses.
+- **Default finish**: the finish a new unit type starts with (Carcass, Semi finished or Finished), printed under the price on the price sheet. A type can still say its own.
 
 **Related**
 - [Add units](add-units.md)
