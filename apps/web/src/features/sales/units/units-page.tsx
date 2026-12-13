@@ -8,8 +8,10 @@ import { can } from '@/lib/permissions'
 import { uuidParam } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { LazyAddUnits } from '../bulk/add-units-lazy'
+import { LazyPriceSheet } from '../price-sheet/price-sheet-lazy'
 import { LazyEditUnitSheet, LazyUnitSheet, LazyUnitTypesSheet } from '../unit/unit-sheet-lazy'
 import { AddUnitsButton } from './add-units-button'
+import { PriceSheetButton } from './price-sheet-button'
 import { ProjectGrid } from './project-grid'
 import { ProjectPicker } from './project-picker'
 import { UNITS_COPY, unitsCount, unitsLine } from './unit-words'
@@ -71,6 +73,7 @@ export function UnitsPage() {
                 onView={(l) => address.filter({ view: l ? 'list' : undefined, type: undefined })}
               />
             )}
+            {projectId && <PriceSheetButton onClick={() => address.openSheet('price-sheet')} />}
             {showAdd && <AddUnitsButton onClick={openAdd} className="max-md:hidden" />}
           </>
         }
@@ -126,6 +129,11 @@ export function UnitsPage() {
       />
       <LazyUnitTypesSheet
         projectId={search.sheet === 'types' ? projectId : undefined}
+        onClose={address.closeSheet}
+      />
+      <LazyPriceSheet
+        open={search.sheet === 'price-sheet'}
+        projectId={projectId}
         onClose={address.closeSheet}
       />
       <LazyAddUnits

@@ -108,6 +108,16 @@ const FORBIDDEN = [
   // chunks, the routes take the address as typed) and the countries table.
   'features/contacts/',
   'packages/shared/src/geo/',
+  // Sales slice 3 plan §8: Branding, Payment plans, the price sheet and (later PRs) subscriptions,
+  // receipts and their maths all load lazily; the contrast maths runs only in the branding chunk.
+  'features/branding/',
+  'features/payments/',
+  'features/subscriptions/',
+  'features/finance/',
+  'packages/shared/src/payments/',
+  'packages/shared/src/brand/contrast',
+  'lib/pdf-share.ts',
+  'lib/upload/prepare-logo.ts',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -125,6 +135,8 @@ const ALLOWED = [
   'features/sales/units/units-search.ts',
   'features/sales/prices/price-lists-search.ts',
   'features/procurement/pos-list-search.ts',
+  'features/branding/branding-search.ts',
+  'features/payments/plans/plans-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -254,6 +266,23 @@ const CHUNK_BUDGETS = [
   },
   { name: 'Buyer sheet', roots: ['src/features/sales/buyers/buyer-sheet.tsx'], kb: 18 },
   { name: 'KYC sheet', roots: ['src/features/sales/kyc/kyc-sheet.tsx'], kb: 20 },
+  // Sales slice 3 plan §8: Branding ≤ 18 KB (route chunk with its loader and the page), Payment
+  // plans ≤ 18 KB, and the price sheet sheet ≤ 10 KB.
+  {
+    name: 'Branding',
+    roots: ['src/routes/_app/_shell/settings/branding.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
+  {
+    name: 'Payment plans',
+    roots: ['src/routes/_app/_shell/settings/payment-plans.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
+  {
+    name: 'Price sheet sheet',
+    roots: ['src/features/sales/price-sheet/price-sheet-sheet.tsx'],
+    kb: 10,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's

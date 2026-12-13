@@ -61,4 +61,9 @@ describe('the Units address', () => {
     })
     expect(validateUnitsSearch({ sheet: 'add' }).sheet).toBe('add')
   })
+
+  it('opens the price sheet over the grid or the list', () => {
+    expect(validateUnitsSearch({ sheet: 'price-sheet' }).sheet).toBe('price-sheet')
+    expect(validateUnitsSearch({ view: 'list', sheet: 'price-sheet' }).sheet).toBe('price-sheet')
+  })
 })
