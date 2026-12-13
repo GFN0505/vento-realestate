@@ -149,7 +149,12 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
           <SaveErrorAlert error={rec.error} />
         )}
         <div className="flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={discard.cancel} className="max-md:h-12">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={discard.cancel}
+            className="shrink-0 max-md:h-12"
+          >
             Cancel
           </Button>
           <Button
@@ -159,7 +164,8 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
             title={
               online ? undefined : "You're offline. Receipts are recorded when you're back online."
             }
-            className="max-md:h-12 max-md:flex-1"
+            // A long amount with its naira wraps on phones rather than pushing Cancel off.
+            className="max-md:h-auto max-md:min-h-12 max-md:min-w-0 max-md:flex-1 max-md:whitespace-normal max-md:py-2"
           >
             {rec.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             {confirmLabel(d, values)}

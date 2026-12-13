@@ -21,13 +21,13 @@ export function ReceiptsTable({ rows }: { rows: readonly ReceiptRow[] }) {
       <table className="w-full table-fixed text-sm">
         <caption className="sr-only">Receipts</caption>
         <colgroup>
-          <col className="w-28" />
+          <col className="w-32" />
           <col className="w-28" />
           <col />
-          <col className="hidden w-[18%] lg:table-column" />
-          <col className="w-[20%]" />
-          <col className="hidden w-36 xl:table-column" />
-          <col className="w-44" />
+          <col className="hidden w-[15%] lg:table-column" />
+          <col className="w-[18%]" />
+          <col className="hidden w-32 2xl:table-column" />
+          <col className="w-40" />
         </colgroup>
         <thead className="border-b bg-muted/40">
           <tr>
@@ -46,7 +46,7 @@ export function ReceiptsTable({ rows }: { rows: readonly ReceiptRow[] }) {
             <th scope="col" className={cn(th, 'text-right')}>
               Amount
             </th>
-            <th scope="col" className={cn(th, 'max-xl:hidden')}>
+            <th scope="col" className={cn(th, 'max-2xl:hidden')}>
               Method
             </th>
             <th scope="col" className={th}>
@@ -61,7 +61,9 @@ export function ReceiptsTable({ rows }: { rows: readonly ReceiptRow[] }) {
             const reversed = r.status === 'reversed'
             return (
               <tr key={r.id} className="relative transition-colors hover:bg-muted/50">
-                <td className={cn(td, 'tabular-nums')}>{dayText(r.receivedOn)}</td>
+                <td className={cn(td, 'whitespace-nowrap tabular-nums')}>
+                  {dayText(r.receivedOn)}
+                </td>
                 <td className={td}>
                   <Link
                     to={RECEIPT}
@@ -104,7 +106,7 @@ export function ReceiptsTable({ rows }: { rows: readonly ReceiptRow[] }) {
                     <span className="block truncate text-muted-foreground text-xs">{ngn}</span>
                   )}
                 </td>
-                <td className={cn(td, 'max-xl:hidden')}>{RECEIPT_METHOD_LABELS[r.method]}</td>
+                <td className={cn(td, 'max-2xl:hidden')}>{RECEIPT_METHOD_LABELS[r.method]}</td>
                 <td className={td}>
                   <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                 </td>

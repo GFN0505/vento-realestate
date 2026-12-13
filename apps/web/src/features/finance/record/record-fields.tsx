@@ -3,7 +3,6 @@ import {
   FX_RATE_SOURCE_LABELS,
   FX_RATE_SOURCES,
   type FxRateSource,
-  moneyText,
   RECEIPT_METHOD_LABELS,
   RECORDABLE_METHODS,
   type ReceiptDraft,
@@ -34,7 +33,6 @@ type Props = {
 export function RecordFields({ d, today, values: v, problems, onChange }: Props) {
   const currency = d.currency
   const [more, setMore] = useState(v.note !== '')
-  const quick = quickAmounts(d)
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_11rem]">
@@ -47,20 +45,6 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
             onChange={(amount) => onChange({ amount })}
             className="h-11 font-semibold text-base"
           />
-          {quick.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {quick.map((q) => (
-                <button
-                  key={q.label}
-                  type="button"
-                  onClick={() => onChange({ amount: q.amount })}
-                  className="inline-flex h-11 items-center rounded-full border px-3 font-medium text-muted-foreground text-xs tabular-nums outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:h-7"
-                >
-                  {q.label} {moneyText(q.amount, currency)}
-                </button>
-              ))}
-            </div>
-          )}
         </Field>
         <Field id="receivedOn" label="Received on" error={problems.receivedOn}>
           <Input
@@ -145,21 +129,6 @@ export function RecordFields({ d, today, values: v, problems, onChange }: Props)
       )}
     </div>
   )
-}
-
-/** "Next due ₦2,479,167.00" and "Balance ₦59,500,000.00": one tap fills the usual amounts. */
-function quickAmounts(d: ReceiptDraft): { label: string; amount: string }[] {
-  const out: { label: string; amount: string }[] = []
-  const next = d.money.overdue
-    ? { label: 'Overdue', amount: d.money.overdue.amount }
-    : d.money.nextDue
-      ? { label: 'Next due', amount: d.money.nextDue.amount }
-      : null
-  if (next) out.push(next)
-  if (d.money.balance !== '0.00' && d.money.balance !== next?.amount) {
-    out.push({ label: 'Balance', amount: d.money.balance })
-  }
-  return out
 }
 
 function FxFields({ values: v, d, today, problems, onChange }: Props) {

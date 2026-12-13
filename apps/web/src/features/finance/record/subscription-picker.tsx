@@ -82,15 +82,9 @@ export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void })
                 className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate font-semibold text-sm">
-                    {s.buyerName}
-                    <span className="font-normal text-muted-foreground tabular-nums">
-                      {' · '}
-                      {s.number}
-                    </span>
-                  </span>
-                  <span className="truncate text-muted-foreground text-xs">
-                    {s.projectName} {s.unitNumber} · {s.entityName}
+                  <span className="truncate font-semibold text-sm">{s.buyerName}</span>
+                  <span className="truncate text-muted-foreground text-xs tabular-nums">
+                    {s.number} · {s.projectName} {s.unitNumber}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
