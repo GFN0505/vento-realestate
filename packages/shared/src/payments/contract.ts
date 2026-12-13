@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import {
+  collectionAccountById,
+  collectionAccountList,
+  collectionAccountRow,
+  createCollectionAccountInput,
+  listCollectionAccountsInput,
+  updateCollectionAccountInput,
+} from './accounts-schema'
+import {
   createPlanTemplateInput,
   listPlanTemplatesInput,
   planTemplateById,
@@ -10,6 +18,29 @@ import {
   planTemplatesForProjectInput,
   updatePlanTemplateInput,
 } from './plans-schema'
+import {
+  clearHeldCashInput,
+  clearHeldCashOutput,
+  emailReceiptOutput,
+  heldCashList,
+  heldCashRow,
+  listReceiptsInput,
+  receiptById,
+  receiptDetail,
+  receiptDraft,
+  receiptLinkInput,
+  receiptLinkOutput,
+  receiptList,
+  receiptSubscriptions,
+  receiptSubscriptionsInput,
+  recordReceiptInput,
+  recordReceiptOutput,
+  reverseReceiptInput,
+  reverseReceiptOutput,
+  subscriptionReceiptLinkInput,
+  subscriptionReceipts,
+  subscriptionReceiptsInput,
+} from './receipts-schema'
 import { scheduleInput, scheduleResult } from './schedule-schema'
 
 // Payments slice 1 (plan §5). Plans and schedules ride the `sales` flag under `sales.*`: the plan
@@ -48,4 +79,78 @@ export const schedulesContract = {
    * digest the browser works out. Nothing is read or written.
    */
   preview: sales.input(scheduleInput).output(scheduleResult),
+}
+
+// Payments slice 2 (plan §5): money rides the `finance` flag under `finance.*`. Company and
+// project limits apply everywhere (the subscription's company and project); another company's or
+// organization's id is NOT_FOUND.
+const finance = forFeature('finance')
+
+export const collectionAccountsContract = {
+  /** finance.view. Within the viewer's companies; `entityId` narrows. */
+  list: finance.input(listCollectionAccountsInput).output(collectionAccountList),
+  /** finance.edit in the company. CONFLICT `account_taken`; NOT_FOUND (company). */
+  create: finance.input(createCollectionAccountInput).output(collectionAccountRow),
+  /**
+   * finance.edit in the company. CONFLICT `stale`, `account_taken`, `account_in_use` (number,
+   * bank or currency changed once a receipt names it).
+   */
+  update: finance.input(updateCollectionAccountInput).output(collectionAccountRow),
+  /** finance.edit. Idempotent. */
+  archive: finance.input(collectionAccountById).output(collectionAccountRow),
+  /** finance.edit. Idempotent. CONFLICT `account_taken`. */
+  restore: finance.input(collectionAccountById).output(collectionAccountRow),
+}
+
+export const receiptsContract = {
+  /** finance.create. The Record receipt picker: SUB, buyer, phone or unit. Rate-limited. */
+  subscriptions: finance.input(receiptSubscriptionsInput).output(receiptSubscriptions),
+  /** finance.create. One read for the sheet. CONFLICT `subscription_closed`. */
+  draft: finance.input(subscriptionReceiptsInput).output(receiptDraft),
+  /**
+   * finance.create. One transaction: the subscription locked first, receipt, allocations, audit,
+   * ledger seam, Sales told. CONFLICT `subscription_closed`, `allocation_changed`,
+   * `possible_duplicate_receipt` (with the match), `wrong_currency`, `account_not_company`;
+   * BAD_REQUEST `date_in_future`, `date_before_subscription`, `fx_needed`, `method_not_allowed`.
+   */
+  record: finance.input(recordReceiptInput).output(recordReceiptOutput),
+  /** finance.view. Newest first; the month's counted total. */
+  list: finance.input(listReceiptsInput).output(receiptList),
+  /** finance.view. */
+  get: finance.input(receiptById).output(receiptDetail),
+  /** finance.view. A 5-minute link. CONFLICT `receipt_held`, `pdf_failed`. */
+  pdfLink: finance.input(receiptLinkInput).output(receiptLinkOutput),
+  /** finance.view. Emails the PDF to the buyer only. CONFLICT `receipt_held`, `no_email`. */
+  email: finance.input(receiptById).output(emailReceiptOutput),
+  /**
+   * finance.edit. Always through approval (`finance.receipt.reverse`, never without a rule).
+   * CONFLICT `already_reversed`, `approval_pending`, `no_rule`, `no_approver`.
+   */
+  reverse: finance.input(reverseReceiptInput).output(reverseReceiptOutput),
+}
+
+export const heldCashContract = {
+  /** compliance.edit. Held receipts in the viewer's companies, oldest first. */
+  list: finance.input(z.strictObject({})).output(heldCashList),
+  /** compliance.edit. */
+  get: finance.input(receiptById).output(heldCashRow),
+  /**
+   * compliance.edit, not the recorder or the sale's agent (unless nobody else could). Issues and
+   * emails the receipt after commit. FORBIDDEN `clearer_is_recorder`, `clearer_is_agent`;
+   * CONFLICT `not_held`.
+   */
+  clear: finance.input(clearHeldCashInput).output(clearHeldCashOutput),
+}
+
+export const financeContract = {
+  collectionAccounts: collectionAccountsContract,
+  receipts: receiptsContract,
+  heldCash: heldCashContract,
+}
+
+/** Sales' view of a subscription's receipts (sales.view, subscription scope). */
+export const subscriptionReceiptsContract = {
+  receipts: forFeature('sales').input(subscriptionReceiptsInput).output(subscriptionReceipts),
+  /** A held receipt has no PDF yet: CONFLICT `receipt_held`. */
+  receiptLink: forFeature('sales').input(subscriptionReceiptLinkInput).output(receiptLinkOutput),
 }

@@ -2,6 +2,7 @@ import type { ApprovalActionKey } from '@vento/shared'
 import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
 import { makeOwnerPlugin } from '@/modules/members/approvals'
+import { receiptReversePlugin } from '@/modules/payments/receipt-reverse.approvals'
 import { boqChangePlugin } from '@/modules/projects/boq-change.approvals'
 import { poApprovePlugin } from '@/modules/projects/po.approvals'
 import { roleUpdatePlugin } from '@/modules/roles/approvals'
@@ -23,5 +24,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'projects.po.approve': registerPlugin(poApprovePlugin),
     'sales.price_list.approve': registerPlugin(priceListApprovePlugin),
     'sales.discount.approve': registerPlugin(discountApprovePlugin),
+    'finance.receipt.reverse': registerPlugin(receiptReversePlugin),
   }
 }

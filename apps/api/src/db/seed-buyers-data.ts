@@ -103,6 +103,24 @@ export const BUYER_SEEDS: readonly BuyerSeed[] = [
       review: { outcome: 'verified' },
     },
   },
+  // Payments slice 2: a Lekki Pearl buyer whose large cash payment is held for AML review.
+  {
+    kind: 'individual',
+    name: 'Kelechi Nwosu',
+    phone: '+2348023345561',
+    email: 'kelechi.nwosu@example.com',
+    country: 'NG',
+    city: 'Lagos',
+    address: '7 Admiralty Way, Lekki Phase 1, Lagos',
+    kyc: {
+      idType: 'nin',
+      idNumber: '00023345561',
+      occupation: 'Importer',
+      sourceOfFunds: 'business',
+      pep: false,
+      review: { outcome: 'verified' },
+    },
+  },
   { kind: 'individual', name: 'Bola Ade', phone: '+2348097710042', country: 'NG' },
   {
     kind: 'company',

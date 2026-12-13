@@ -9,6 +9,7 @@ export type CounterKind =
   | 'goods_receipt'
   | 'subscription'
   | 'letter_of_offer'
+  | 'receipt'
 
 /**
  * The next number of this kind for the organization: 1, 2, 3… One upsert, so two creates at once

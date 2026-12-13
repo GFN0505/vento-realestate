@@ -74,6 +74,7 @@ export const APPROVAL_ACTION_KEYS = [
   'projects.po.approve',
   'sales.price_list.approve',
   'sales.discount.approve',
+  'finance.receipt.reverse',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -214,6 +215,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} discount` : 'Approve discount'),
     defaults: [{ minAmount: null, steps: [['owner']] }],
+  },
+  // Payments slice 2 (plan §6): money comes off a buyer's balance, so it never runs on one
+  // person's word, even with the rule deleted (decision 0026), and never with nobody else to
+  // approve. The person who recorded the receipt can't approve its reversal.
+  'finance.receipt.reverse': {
+    module: 'finance',
+    feature: 'finance',
+    label: 'Reverse a receipt',
+    doing: 'Reversing a receipt',
+    chip: 'Receipts',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever recorded it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
   },
 }
 

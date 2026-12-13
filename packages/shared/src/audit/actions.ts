@@ -311,6 +311,25 @@ export const AUDIT_ACTIONS = [
   'sales.schedule.voided',
   /** Extend offer: `before`/`after` deposit due date. */
   'sales.schedule.deposit_moved',
+  // Payments slice 2: collection accounts (target the account, labelled "Wema Bank ··6789").
+  'finance.collection_account.created',
+  /** `before`/`after` per field; the account number only as its last four digits. */
+  'finance.collection_account.updated',
+  'finance.collection_account.archived',
+  'finance.collection_account.restored',
+  // Receipts (target the receipt, labelled "RCT-0031"). Never a buyer's email, phone or the
+  // bank narration (it can hold a name): those stay on the receipt.
+  /** `metadata`: subscriptionId, entityId, amount, currency, amountNgn, method, rows allocated. */
+  'finance.receipt.recorded',
+  /** Large cash held for AML review: `metadata.ruleId` (null when no rule covered the day). */
+  'finance.receipt.held',
+  /** `metadata.noOtherClearer` when nobody else could clear it. */
+  'finance.receipt.cleared',
+  /** **Record anyway** on a possible duplicate: `metadata.duplicateOfReceiptId`. */
+  'finance.receipt.duplicate_overridden',
+  /** The last approval: `metadata.reason`, approvers. */
+  'finance.receipt.reversed',
+  'finance.receipt.emailed',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

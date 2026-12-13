@@ -1,7 +1,17 @@
-import { buildSchedule } from '@vento/shared'
+import { buildSchedule, lagosTodayIso } from '@vento/shared'
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
+import { sendAll } from '@/email/mailer'
+import { notFound } from '@/lib/errors'
 import { member } from '@/orpc'
+import {
+  archiveCollectionAccount,
+  createCollectionAccount,
+  listCollectionAccounts,
+  restoreCollectionAccount,
+  updateCollectionAccount,
+} from './accounts.service'
+import { clearHeldCash, getHeldCash, listHeldCash } from './held-cash.service'
 import {
   createPlanTemplate,
   removePlanTemplate,
@@ -11,6 +21,17 @@ import {
   updatePlanTemplate,
 } from './plans.service'
 import { listPlanTemplates, offeredOnProject } from './plans-read'
+import { deliverReceipt, emailReceiptAgain, receiptPdfLink } from './receipt-delivery'
+import { recordReceipt } from './receipts.service'
+import {
+  listReceipts,
+  receiptDetail,
+  receiptDraft,
+  receiptSubscriptions,
+  scopedReceipt,
+  subscriptionReceiptList,
+} from './receipts-read'
+import { requestReversal } from './reversal.service'
 
 // Payments slice 1 (plan §5–§6). Plans and schedules ride `member.sales.*`, so the `sales` gate
 // answers NOT_FOUND when Sales isn't available, before any permission. Reads need Sales view;
@@ -64,4 +85,133 @@ export const schedulesRouter = {
     .use(view)
     .use(previewLimit)
     .handler(({ input }) => buildSchedule(input)),
+}
+
+// Payments slice 2 (plan §5–§6): money rides `member.finance.*`, so the `finance` gate answers
+// NOT_FOUND when Finance isn't available, before any permission. Emails and PDFs go after the
+// service's transaction commits: a mail failure never undoes a receipt.
+const seeMoney = requirePermission('finance', 'view', 'see receipts')
+const recordMoney = requirePermission('finance', 'create', 'record receipts')
+const editMoney = requirePermission('finance', 'edit', 'manage bank accounts')
+const reverseMoney = requirePermission('finance', 'edit', 'reverse receipts')
+const clearCash = requirePermission('compliance', 'edit', 'clear held cash')
+const seeSales = requirePermission('sales', 'view', 'see subscriptions')
+const pickerLimit = userRateLimit('receipt-subscriptions', 60)
+const pdfLimit = userRateLimit('receipt-pdf', 30)
+
+const today = () => lagosTodayIso()
+
+export const financeRouter = {
+  collectionAccounts: {
+    list: member.finance.collectionAccounts.list
+      .use(seeMoney)
+      .handler(({ context, input }) => listCollectionAccounts(serviceContext(context), input)),
+    create: member.finance.collectionAccounts.create
+      .use(editMoney)
+      .handler(({ context, input }) => createCollectionAccount(serviceContext(context), input)),
+    update: member.finance.collectionAccounts.update
+      .use(editMoney)
+      .handler(({ context, input }) => updateCollectionAccount(serviceContext(context), input)),
+    archive: member.finance.collectionAccounts.archive
+      .use(editMoney)
+      .handler(({ context, input }) => archiveCollectionAccount(serviceContext(context), input)),
+    restore: member.finance.collectionAccounts.restore
+      .use(editMoney)
+      .handler(({ context, input }) => restoreCollectionAccount(serviceContext(context), input)),
+  },
+  receipts: {
+    subscriptions: member.finance.receipts.subscriptions
+      .use(recordMoney)
+      .use(pickerLimit)
+      .handler(({ context, input }) =>
+        receiptSubscriptions(serviceContext(context), input, today()),
+      ),
+    draft: member.finance.receipts.draft
+      .use(recordMoney)
+      .handler(({ context, input }) =>
+        receiptDraft(serviceContext(context), input.subscriptionId, today()),
+      ),
+    record: member.finance.receipts.record.use(recordMoney).handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const at = today()
+      const core = await recordReceipt(ctx, input, { today: at })
+      const emailed = await deliverReceipt(ctx, context.mailer, core)
+      return {
+        receipt: await receiptDetail(ctx, core.receiptId, at),
+        credit: core.credit,
+        held: core.held,
+        subscriptionStatus: core.subscriptionStatus,
+        emailed,
+      }
+    }),
+    list: member.finance.receipts.list
+      .use(seeMoney)
+      .handler(({ context, input }) => listReceipts(serviceContext(context), input, today())),
+    get: member.finance.receipts.get
+      .use(seeMoney)
+      .handler(({ context, input }) => receiptDetail(serviceContext(context), input.id, today())),
+    pdfLink: member.finance.receipts.pdfLink
+      .use(seeMoney)
+      .use(pdfLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        await scopedReceipt(ctx.db, ctx, input.id)
+        return receiptPdfLink(ctx, input.id, input.disposition)
+      }),
+    email: member.finance.receipts.email
+      .use(seeMoney)
+      .use(pdfLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        await scopedReceipt(ctx.db, ctx, input.id)
+        return emailReceiptAgain(ctx, context.mailer, input.id)
+      }),
+    reverse: member.finance.receipts.reverse
+      .use(reverseMoney)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        const out = await requestReversal(ctx, input)
+        await sendAll(context.mailer, out.emails)
+        if (out.status === 'pending') {
+          return { status: 'pending' as const, requestId: out.requestId, waitingOn: out.waitingOn }
+        }
+        return { status: 'done' as const, receipt: await receiptDetail(ctx, input.id, today()) }
+      }),
+  },
+  heldCash: {
+    list: member.finance.heldCash.list
+      .use(clearCash)
+      .handler(({ context }) => listHeldCash(serviceContext(context))),
+    get: member.finance.heldCash.get
+      .use(clearCash)
+      .handler(({ context, input }) => getHeldCash(serviceContext(context), input.id)),
+    clear: member.finance.heldCash.clear.use(clearCash).handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const out = await clearHeldCash(ctx, input, today())
+      const emailed = await deliverReceipt(ctx, context.mailer, {
+        receiptId: out.receiptId,
+        held: false,
+        emailReceipt: true,
+      })
+      return { receipt: out.receipt, noOtherClearer: out.noOtherClearer, emailed }
+    }),
+  },
+}
+
+/** Mounted under `sales.subscriptions` (Sales view of a subscription's receipts). */
+export const subscriptionReceiptsRouter = {
+  receipts: member.sales.subscriptions.receipts
+    .use(seeSales)
+    .handler(({ context, input }) =>
+      subscriptionReceiptList(serviceContext(context), input.subscriptionId),
+    ),
+  receiptLink: member.sales.subscriptions.receiptLink
+    .use(seeSales)
+    .use(pdfLimit)
+    .handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const row = await scopedReceipt(ctx.db, ctx, input.receiptId)
+      if (row.subscriptionId !== input.subscriptionId) throw notFound()
+      return receiptPdfLink(ctx, input.receiptId, input.disposition)
+    }),
 }

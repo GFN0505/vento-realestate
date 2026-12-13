@@ -1,4 +1,4 @@
-import { projectsHomeInput } from '@vento/shared'
+import { addDays, lagosTodayIso, projectsHomeInput } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import {
@@ -19,13 +19,19 @@ import { projectsHome } from './projects-home.service'
 
 // The PM Home's purchasing parts (plan §8): the *POs in approval* tile, the four queue items and
 // deliveries due for *Today on site*, all in view (company and project filters, Halima's project
-// limit) and each leaving once its record moves on. TODAY is fixed; nothing reads the clock.
+// limit) and each leaving once its record moves on. TODAY is fixed, except where approving
+// a PO reads the clock (registration expiry).
 
 type World = Awaited<ReturnType<typeof procurementWorld>>
 
-async function home(w: World, user = w.kunle.user, filter: { projectId?: string } = {}) {
+async function home(
+  w: World,
+  user = w.kunle.user,
+  filter: { projectId?: string } = {},
+  today = TODAY,
+) {
   const ctx = await w.ctxOf(user)
-  const out = await projectsHome(ctx, projectsHomeInput.parse({ view: 'pm', ...filter }), TODAY)
+  const out = await projectsHome(ctx, projectsHomeInput.parse({ view: 'pm', ...filter }), today)
   return out.pm?.procurement
 }
 
@@ -159,23 +165,28 @@ describe('PM Home: purchasing', () => {
 
   it('names a vendor with an open PO whose registration expires within 30 days', () =>
     withRollback(async (tx) => {
+      // Relative to the real day: approving the PO checks the registration against the clock,
+      // so a fixed expiry date goes stale (it did on 13 Dec 2026).
+      const today = lagosTodayIso()
+      const expiresOn = addDays(today, 10)
       const w = await procurementWorld(tx)
       const bayo = await createVendor(tx, w.org, { name: 'Bayo Finishes Ltd' })
-      await createRegistration(tx, w.org, bayo, { body: 'corbon', expiresOn: '2026-12-12' })
+      await createRegistration(tx, w.org, bayo, { body: 'corbon', expiresOn })
       await createPurchaseOrder(tx, w.org, w.vg, bayo, {
         status: 'approved',
-        poDate: '2026-11-28',
-        deliverBy: '2026-12-20',
+        poDate: addDays(today, -4),
+        deliverBy: addDays(today, 18),
       })
-      expect((await home(w))?.queue.items).toEqual([
+      const items = (await home(w, w.kunle.user, {}, today))?.queue.items ?? []
+      expect(items.filter((i) => i.kind === 'registration_expiring')).toEqual([
         {
           kind: 'registration_expiring',
-          due: '2026-12-12',
+          due: expiresOn,
           tone: 'amber',
           vendorId: bayo.id,
           vendorName: 'Bayo Finishes Ltd',
           body: 'CORBON',
-          expiresOn: '2026-12-12',
+          expiresOn,
           days: 10,
         },
       ])

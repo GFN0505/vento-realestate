@@ -18,6 +18,7 @@ import {
   buyerKycDocuments,
   buyerKycReviews,
   buyerProfiles,
+  collectionAccounts,
   contacts,
   diaryEntries,
   diaryPhotos,
@@ -53,6 +54,7 @@ import {
   projects,
   purchaseOrderLines,
   purchaseOrders,
+  receipts,
   roles,
   sessions,
   titleDocuments,
@@ -71,6 +73,7 @@ import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { landWorld } from '@/modules/land/land.test-world'
+import { receiptsWorld } from '@/modules/payments/receipts.test-world'
 import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
@@ -2115,5 +2118,90 @@ async function planRowsOf(tx: Parameters<typeof createParcel>[0], organizationId
       .select()
       .from(paymentPlanTemplateProjects)
       .where(eq(paymentPlanTemplateProjects.organizationId, organizationId)),
+  }
+}
+
+describe('isolation: receipts, bank accounts and held cash (payments slice 2)', () => {
+  it('answers NOT_FOUND for every receipt, account and held cash of another organization, and writes nothing', () =>
+    withRollback(async (tx) => {
+      const w = await receiptsWorld(tx)
+      const sub = await w.offer('A-02', w.adaeze.id)
+      const paid = await w.record(w.tunde.user, sub, '1000000.00')
+      const held = await w.record(w.tunde.user, sub, '6000000.00', { method: 'cash' })
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Mine Ltd' })
+      const { client } = clientAs(tx, mine.owner)
+      const before = await receiptRowsOf(tx, w.org.id)
+      const fields = {
+        entityId: w.victoria.id,
+        bankCode: '035',
+        bankName: 'Wema Bank',
+        accountName: 'Mine',
+        accountNumber: '2222222222',
+        currency: 'NGN' as const,
+        showOnLetters: true,
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['draft', () => client.finance.receipts.draft({ subscriptionId: sub })],
+        ['record', async () => client.finance.receipts.record(await w.input(sub, '5.00'))],
+        ['get', () => client.finance.receipts.get({ id: paid.receipt.id })],
+        ['pdfLink', () => client.finance.receipts.pdfLink({ id: paid.receipt.id })],
+        ['email', () => client.finance.receipts.email({ id: paid.receipt.id })],
+        [
+          'reverse',
+          () =>
+            client.finance.receipts.reverse({
+              id: paid.receipt.id,
+              reason: 'other',
+              note: 'Not ours at all',
+            }),
+        ],
+        ['heldCash.get', () => client.finance.heldCash.get({ id: held.receipt.id })],
+        [
+          'heldCash.clear',
+          () => client.finance.heldCash.clear({ id: held.receipt.id, note: 'Not ours at all' }),
+        ],
+        ['account create on their company', () => client.finance.collectionAccounts.create(fields)],
+        [
+          'account update',
+          () =>
+            client.finance.collectionAccounts.update({
+              ...fields,
+              entityId: myEntity.id,
+              id: w.wema,
+              expectedVersion: 1,
+            }),
+        ],
+        ['account archive', () => client.finance.collectionAccounts.archive({ id: w.access })],
+        ['account restore', () => client.finance.collectionAccounts.restore({ id: w.access })],
+        ['sales receipts', () => client.sales.subscriptions.receipts({ subscriptionId: sub })],
+        [
+          'sales receiptLink',
+          () =>
+            client.sales.subscriptions.receiptLink({
+              subscriptionId: sub,
+              receiptId: paid.receipt.id,
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await receiptRowsOf(tx, w.org.id)).toEqual(before)
+      expect((await client.finance.receipts.list({})).total).toBe(0)
+      expect((await client.finance.heldCash.list({})).items).toEqual([])
+      expect((await client.finance.collectionAccounts.list({})).total).toBe(0)
+      expect((await client.finance.receipts.subscriptions({ q: 'Adaeze' })).items).toEqual([])
+    }))
+})
+
+/** Every receipt-side row of an organization, to prove an attempt wrote nothing. */
+async function receiptRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    receipts: await tx.select().from(receipts).where(eq(receipts.organizationId, organizationId)),
+    accounts: await tx
+      .select()
+      .from(collectionAccounts)
+      .where(eq(collectionAccounts.organizationId, organizationId)),
   }
 }

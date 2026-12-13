@@ -222,12 +222,12 @@ describe('files procedures: feature, then permission', () => {
       await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
-  it('never takes an upload for a purpose only the server writes (a PO PDF, a letter of offer)', () =>
+  it('never takes an upload for a purpose only the server writes (a PO PDF, a letter of offer, a receipt)', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
       // The owner holds every permission, and both features are available: still missing.
       const asOwner = clientAs(tx, w.org.owner, { storage: w.storage }).client
-      for (const purpose of ['purchase_order_pdf', 'letter_of_offer_pdf'] as const) {
+      for (const purpose of ['purchase_order_pdf', 'letter_of_offer_pdf', 'receipt_pdf'] as const) {
         await expect(asOwner.files.startUpload({ ...START, purpose })).rejects.toMatchObject({
           code: 'NOT_FOUND',
         })
@@ -262,6 +262,7 @@ describe('files procedures: feature, then permission', () => {
       'kyc_document',
       'brand_logo',
       'letter_of_offer_pdf',
+      'receipt_pdf',
     ])
   })
 })

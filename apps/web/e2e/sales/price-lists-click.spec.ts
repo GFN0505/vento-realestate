@@ -1,3 +1,4 @@
+import { toastOf } from '../support/land'
 import {
   api,
   decideInInbox,
@@ -111,7 +112,8 @@ test('a waiting list can be read, followed to its request and cancelled; then it
   )
 
   await sheet.getByRole('button', { name: 'Cancel request' }).click()
-  await expect(grace.getByText('Request cancelled', { exact: true })).toBeVisible()
+  // The toast, not the sheet's own status line with the same words.
+  await expect(toastOf(grace, 'Request cancelled')).toBeVisible()
   // It is a draft again: editable, with the note, and Delete draft asks first.
   await expect(sheet.getByLabel('Name')).toHaveValue('Phase 3 prices')
   await expect(sheet.getByText('Request cancelled', { exact: true })).toBeVisible()

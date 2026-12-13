@@ -172,6 +172,14 @@ export const badRequestReason = z.enum([
   'date_in_past',
   /** The FX rate's date is after today. */
   'fx_date_invalid',
+  // Payments (slice 2): receipts and collection accounts.
+  /** A receipt dated after today (Lagos): "Pick today or an earlier date." */
+  'date_in_future',
+  /** A receipt dated before its subscription was created. */
+  'date_before_subscription',
+  /** Card receipts come from Paystack only. */
+  'method_not_allowed',
+  'amount_too_large',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -219,6 +227,11 @@ export const forbiddenReason = z.enum([
   'verifier_is_agent',
   /** Whoever last saved the KYC details verifying them while someone else could. */
   'verifier_is_maker',
+  // Payments (slice 2): clearing held cash is the checker for recording it.
+  /** "You recorded this receipt, so someone else clears it." */
+  'clearer_is_recorder',
+  /** The sale's agent clearing their own buyer's cash while someone else could. */
+  'clearer_is_agent',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -550,6 +563,26 @@ export const conflictReason = z.enum([
   'letter_void',
   /** Archive a buyer with an open reservation or subscription. */
   'buyer_has_sale',
+  // Payments (slice 2): receipts and collection accounts.
+  /** A receipt on a lapsed, cancelled or defaulted subscription ("SUB-0142 lapsed on …"). */
+  'subscription_closed',
+  /** The allocation preview no longer matches ("SUB-0142 changed while you were recording…"). */
+  'allocation_changed',
+  /** Same reference and amount in the company within 90 days; `receipt` opens it. Record anyway. */
+  'possible_duplicate_receipt',
+  /** A receipt in another currency than the plan's (Release 1). */
+  'wrong_currency',
+  /** The account isn't the subscription company's, or not in the plan's currency. */
+  'account_not_company',
+  /** The company already has a live account with this bank and number. */
+  'account_taken',
+  /** A receipt names the account: its number, bank and currency are frozen. */
+  'account_in_use',
+  /** A held receipt has no PDF or email until it's cleared. */
+  'receipt_held',
+  /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
+  'not_held',
+  'request_key_reused',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -653,6 +686,8 @@ export const errorMap = {
       missing: z.array(z.string()).optional(),
       /** `prices_changed`: the unit's list price now (null when it has none), for the Price step. */
       newListPrice: z.string().nullable().optional(),
+      /** `possible_duplicate_receipt`: the receipt with the same reference and amount. */
+      receipt: z.object({ id, number: z.string(), receivedOn: z.string() }).optional(),
     }),
   },
   TOO_MANY_REQUESTS: {

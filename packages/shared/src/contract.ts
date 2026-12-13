@@ -12,6 +12,7 @@ import { filesContract } from './files/contract'
 import { healthContract } from './health/contract'
 import { landContract } from './land/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
+import { financeContract } from './payments/contract'
 import { projectsContract } from './projects/contract'
 import { salesContract } from './sales/contract'
 import { checklistContract, teamContract } from './team/contract'
@@ -37,5 +38,6 @@ export const contract = {
   land: landContract,
   projects: projectsContract,
   sales: salesContract,
+  finance: financeContract,
 }
 export type Contract = typeof contract

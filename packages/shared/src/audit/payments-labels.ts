@@ -20,4 +20,20 @@ export const paymentsWhat = {
   scheduleCreated: (e: Event) => on('Made the payment schedule', e),
   scheduleVoided: (e: Event) => on('Voided the payment schedule', e),
   depositMoved: (e: Event) => on('Moved the deposit date', e),
+  accountCreated: (e: Event) => on('Added a bank account', e),
+  accountUpdated: (e: Event) => on('Changed a bank account', e),
+  accountArchived: (e: Event) => on('Archived a bank account', e),
+  accountRestored: (e: Event) => on('Restored a bank account', e),
+  receiptRecorded: (e: Event) => on('Recorded a receipt', e),
+  receiptHeld: (e: Event) => on('Held a cash receipt for AML review', e),
+  receiptCleared: (e: Event) =>
+    on(
+      e.metadata?.noOtherClearer === true
+        ? 'Cleared held cash (no one else could)'
+        : 'Cleared held cash',
+      e,
+    ),
+  receiptDuplicate: (e: Event) => on('Recorded a receipt with the same reference anyway', e),
+  receiptReversed: (e: Event) => on('Reversed a receipt', e),
+  receiptEmailed: (e: Event) => on('Emailed a receipt', e),
 }

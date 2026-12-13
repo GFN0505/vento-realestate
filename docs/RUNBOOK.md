@@ -183,6 +183,9 @@ Checks to run against production **before** the release step, for migrations tha
 
 - **`0051_kyc_makers`** adds `buyer_kyc.maker_user_ids uuid[] not null default '{}'` (a constant default: no rewrite). Everyone who saved KYC details since the last verify or flag is kept there, so none of them verifies while someone else could. No pre-check, no backfill (no KYC exists in production before this release).
 
+### 0061–0063 receipts
+Receipts, allocations and reversals are append-only by trigger (`payments_history_kept`, `receipts_flow`), with checks such as `reversed_at` set exactly when a receipt is reversed. A superuser or the table owner can turn triggers off (`session_replication_role = replica`), so in production the API **must** connect as `vento_app` (section 1): never a superuser and never the tables' owner. Run the migrations as the owner role only.
+
 ### Local development after 0014
 The seed makes Ada Okafor (`ada@ventoerp.com`) and Tunde Bello (`tunde@ventoerp.com`) staff accounts with no organization and prints a link for Chika Obi's open staff invitation. On a local database seeded before staff accounts, Ada is still a customer account and her kind can't change, so the seed stops and prints the reset command. It **deletes all local development data** (Docker volumes):
 ```sh

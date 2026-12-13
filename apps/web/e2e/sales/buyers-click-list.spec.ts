@@ -24,7 +24,7 @@ test('Buyers: search, segment, every KYC chip and Show archived narrow the list 
 }) => {
   const ngozi = await signInAt('landLegal')
   await ngozi.goto('/sales/buyers')
-  await expect(ngozi.getByText(/6 buyers · 1 pending verification · 1 flagged/)).toBeVisible()
+  await expect(ngozi.getByText(/7 buyers · 1 pending verification · 1 flagged/)).toBeVisible()
   for (const name of Object.values(BUYERS)) await expect(buyerLink(ngozi, name)).toBeVisible()
 
   // Search by name, by phone digits and by email; blank brings everyone back.
@@ -55,7 +55,7 @@ test('Buyers: search, segment, every KYC chip and Show archived narrow the list 
   const chips: [string, string[]][] = [
     ['Not collected', [BUYERS.bola]],
     ['Pending verification', [BUYERS.ifeoma]],
-    ['Verified', [BUYERS.adaeze, BUYERS.chidi, BUYERS.tunde]],
+    ['Verified', [BUYERS.adaeze, BUYERS.chidi, BUYERS.tunde, BUYERS.kelechi]],
     ['Flagged', [BUYERS.ebube]],
   ]
   for (const [label, names] of chips) {
@@ -106,7 +106,7 @@ test('Buyers: the owner archives from the profile with Undo and restores from th
   // Left to stand: the list drops them, Show archived finds them, and Restore buyer undoes it.
   await owner.goto('/sales/buyers')
   await expect(buyerLink(owner, BUYERS.tunde)).toHaveCount(0)
-  await expect(owner.getByText(/5 buyers/)).toBeVisible()
+  await expect(owner.getByText(/6 buyers/)).toBeVisible()
   await owner.getByLabel('Show archived').click()
   await expect(owner).toHaveURL(/archived=true/)
   await expect(buyerLink(owner, BUYERS.tunde)).toBeVisible()

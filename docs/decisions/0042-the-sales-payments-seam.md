@@ -1,7 +1,7 @@
 # 0042 · The Sales–payments seam: stored schedules, money worked out on read, one transaction across two modules
 
 - **Date:** 2026-12-08
-- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1); built for Sales slice 3 PR 3 (schedule rows, the money read with nothing paid yet, activation on KYC verify, the seams and the boundary test `apps/api/src/test/module-boundaries.test.ts`); receipts call `onMoneyChanged` from payments slice 2
+- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1); built for Sales slice 3 PR 3 (schedule rows, the money read with nothing paid yet, activation on KYC verify, the seams and the boundary test `apps/api/src/test/module-boundaries.test.ts`); receipts, clearing and reversal call `lockForMoney` then `onMoneyChanged` (built in Sales slice 3 PR 4)
 
 ## Context
 Sales records a sale; payments owns its schedule and every naira or pound paid against it
@@ -48,6 +48,13 @@ Refinements, not reversals:
   because every unit-first path that touches subscriptions (settle, the sweep) takes them with
   `SKIP LOCKED`, and Extend offer locks project → subscription without the unit; nothing waits on a
   unit while holding a subscription that activation waits for.
+- **A receipt takes the buyer's key-share lock before the subscription** (found in PR 4 by the
+  receipt + KYC race test). The receipt row's foreign key to `buyer_profiles` takes KEY SHARE on
+  the buyer; KYC verify holds the buyer FOR UPDATE and then locks the subscription. Taking the
+  buyer's share first keeps both paths buyer → subscription, so they queue instead of deadlocking.
+  A **cash** receipt then also takes `pg_advisory_xact_lock` on the buyer (`buyer-cash:` org and
+  buyer id), still before the subscription (amended 13 Dec 2026): one buyer's cash is recorded one
+  at a time across all their sales, so the same-day structuring total is never read half-way.
 - **Money read shape for PR 4.** `received` is counted receipts on the subscription (any schedule
   version, ended sales too) and `credit = received − allocated`; the overdue filter is built from
   the same rows and status SQL as everything else.

@@ -29,7 +29,7 @@ import { RESERVATION_SEED, SALE_SEEDS, type SaleSeed } from './seed-subscription
 // are stored but never emailed. Run after seed-buyers.ts, the starter plans and the branding.
 // Idempotent: a unit with an open sale or hold is left alone.
 
-type Person = { id: string; name: string; email: string }
+export type Person = { id: string; name: string; email: string }
 
 export type SubscriptionsSeedInput = {
   organizationId: string
@@ -42,7 +42,11 @@ export type SubscriptionsSeedInput = {
 
 export type SubscriptionsSeedResult = { offered: number; pending: number; reserved: number }
 
-async function contextOf(db: DbOrTx, input: SubscriptionsSeedInput): Promise<ServiceContext> {
+/** A service context for one seed person (the receipts seed uses it too). */
+export async function seedContextOf(
+  db: DbOrTx,
+  input: { organizationId: string; grace: Person; storage: Storage },
+): Promise<ServiceContext> {
   const membership = await loadMembership(db, input.grace.id, input.organizationId)
   if (membership?.organizationId !== input.organizationId) {
     throw new Error(`${input.grace.name} is not a member of the seed organization`)
@@ -59,7 +63,12 @@ async function contextOf(db: DbOrTx, input: SubscriptionsSeedInput): Promise<Ser
   }
 }
 
-async function unitAndBuyer(ctx: ServiceContext, project: string, unit: string, buyer: string) {
+export async function unitAndBuyer(
+  ctx: ServiceContext,
+  project: string,
+  unit: string,
+  buyer: string,
+) {
   const [u] = await ctx.db
     .select({ id: units.id })
     .from(units)
@@ -83,7 +92,7 @@ async function unitAndBuyer(ctx: ServiceContext, project: string, unit: string, 
 }
 
 /** Whether the unit already has an open sale or hold (a re-run). */
-async function taken(ctx: ServiceContext, unitId: string): Promise<boolean> {
+export async function taken(ctx: ServiceContext, unitId: string): Promise<boolean> {
   const [sale] = await ctx.db
     .select({ id: subscriptions.id })
     .from(subscriptions)
@@ -108,7 +117,7 @@ async function taken(ctx: ServiceContext, unitId: string): Promise<boolean> {
 }
 
 /** The create input the flow would send, from the flow's own read and the shared maths. */
-async function saleInputOf(
+export async function saleInputOf(
   ctx: ServiceContext,
   seed: SaleSeed,
   ids: { unitId: string; contactId: string },
@@ -173,7 +182,7 @@ export async function seedSubscriptions(
   input: SubscriptionsSeedInput,
 ): Promise<SubscriptionsSeedResult> {
   assertLocalOnly({ ...env, CI: process.env.CI })
-  const ctx = await contextOf(db, input)
+  const ctx = await seedContextOf(db, input)
   const today = input.today ?? lagosTodayIso()
   const now = input.now ?? new Date()
   // Seeds never email: the letters are stored for download only.

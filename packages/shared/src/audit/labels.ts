@@ -493,6 +493,40 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'sales.schedule.created': s('sales', 'Made the payment schedule', paymentsWhat.scheduleCreated),
   'sales.schedule.voided': s('sales', 'Voided the payment schedule', paymentsWhat.scheduleVoided),
   'sales.schedule.deposit_moved': s('sales', 'Moved the deposit date', paymentsWhat.depositMoved),
+  'finance.collection_account.created': s(
+    'finance',
+    'Added a bank account',
+    paymentsWhat.accountCreated,
+  ),
+  'finance.collection_account.updated': s(
+    'finance',
+    'Changed a bank account',
+    paymentsWhat.accountUpdated,
+  ),
+  'finance.collection_account.archived': s(
+    'finance',
+    'Archived a bank account',
+    paymentsWhat.accountArchived,
+  ),
+  'finance.collection_account.restored': s(
+    'finance',
+    'Restored a bank account',
+    paymentsWhat.accountRestored,
+  ),
+  'finance.receipt.recorded': s('finance', 'Recorded a receipt', paymentsWhat.receiptRecorded),
+  'finance.receipt.held': s(
+    'compliance',
+    'Held a cash receipt for AML review',
+    paymentsWhat.receiptHeld,
+  ),
+  'finance.receipt.cleared': s('compliance', 'Cleared held cash', paymentsWhat.receiptCleared),
+  'finance.receipt.duplicate_overridden': s(
+    'finance',
+    'Recorded a receipt with the same reference anyway',
+    paymentsWhat.receiptDuplicate,
+  ),
+  'finance.receipt.reversed': s('finance', 'Reversed a receipt', paymentsWhat.receiptReversed),
+  'finance.receipt.emailed': s('finance', 'Emailed a receipt', paymentsWhat.receiptEmailed),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

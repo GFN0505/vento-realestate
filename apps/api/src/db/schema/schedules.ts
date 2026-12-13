@@ -55,6 +55,9 @@ export const scheduleRows = pgTable(
   },
   (t) => [
     unique('schedule_rows_org_id_unique').on(t.organizationId, t.id),
+    // Receipt allocations point here with their subscription (payments slice 2), so a receipt
+    // can only pay its own subscription's rows.
+    unique('schedule_rows_org_id_subscription_unique').on(t.organizationId, t.id, t.subscriptionId),
     foreignKey({
       name: 'schedule_rows_subscription_fk',
       columns: [t.organizationId, t.subscriptionId, t.entityId],

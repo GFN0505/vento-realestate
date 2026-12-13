@@ -102,6 +102,7 @@ export const FILE_PURPOSE_KEYS = [
   'kyc_document',
   'brand_logo',
   'letter_of_offer_pdf',
+  'receipt_pdf',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -215,6 +216,20 @@ export const FILE_PURPOSES = {
     maxBytes: 25 * MIB,
     kinds: ['pdf'],
     kindMessage: 'Letters of offer are made by Vento Real Estate.',
+    uploadable: false,
+  },
+  /**
+   * A receipt (payments slice 2), rendered and stored by the server (0037): the issued one, and a
+   * "Reversed" re-render after a reversal. Links come from the receipt procedures only.
+   */
+  receipt_pdf: {
+    feature: 'finance',
+    module: 'finance',
+    action: 'view',
+    doing: 'download receipts',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Receipts are made by Vento Real Estate.',
     uploadable: false,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>

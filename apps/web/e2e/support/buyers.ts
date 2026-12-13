@@ -32,6 +32,8 @@ export const BUYERS = {
   tunde: 'Tunde Bakare',
   bola: 'Bola Ade',
   ebube: 'Ebube Holdings Ltd',
+  // Payments slice 2: the Lekki Pearl buyer whose cash is held for AML review.
+  kelechi: 'Kelechi Nwosu',
 } as const
 
 /** A photo with the camera's GPS in it: the KYC sheet re-encodes it without. */
