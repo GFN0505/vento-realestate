@@ -38,7 +38,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-ONB-10 | Require two-step for everyone | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
 | J-ONB-12 | Set approval rules | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
 | J-ONB-13 | Find out who changed something (audit log) | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
-| J-ONB-14 | Brand your documents | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | draft |
+| J-ONB-14 | Brand your documents | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | changed (built; company fields on Settings → Branding; no checklist item yet) |
 | J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`; boundary in slice 3) |
 | J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`) |
 | J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 2, on `feat/land-encumbrances-web`) |
@@ -57,7 +57,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-07 | Allocate and hand over a unit | Sales, PM, facility | [04-sales](04-sales.md) | draft |
 | J-SAL-08 | Pay a realtor's commission | Sales manager + finance | [04-sales](04-sales.md) | draft |
 | J-SAL-09 | Add a buyer | Sales manager / agent | [04-sales](04-sales.md) | built (slice 2) |
-| J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | draft |
+| J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | changed (built; §8 table, no QR, combined sheet) |
 | J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
 | J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | draft |
@@ -67,7 +67,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
-| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | draft |
+| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built for plans; accounts draft (Payments slice 2) |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |

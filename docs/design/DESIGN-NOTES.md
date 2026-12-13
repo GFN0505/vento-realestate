@@ -64,6 +64,8 @@ The app opens in **light mode** (owner's decision, 25 Nov 2026). Dark mode is a 
 ### Surfaces that stay light in dark mode
 Buyer portal, receipts, letters and the board pack stay light on purpose: they are documents people print or forward. Customer-facing portals and sign-in use the **developer's own brand**, not Vento's navy.
 
+Brand colours are data, not tokens: a developer's primary and accent appear only inside their documents (price sheets, letters, the public page), the iframe previews of them, and the swatches in *Settings → Branding*, as inline values. App chrome never takes them. A document's white paper behind a logo uses the `document` token (white in both themes).
+
 ## Product rules the designs set
 These are decisions, not decoration. They're folded into the journeys (`docs/journeys/`) and `docs/DOMAIN.md`; amounts and periods are configuration defaults.
 

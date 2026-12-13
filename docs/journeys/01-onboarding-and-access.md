@@ -203,17 +203,17 @@ Spec: [approvals-and-audit](../specs/approvals-and-audit.md) (brick 4).
 
 ## J-ONB-14 · Brand your documents
 **Who / how often:** Owner or admin, once at go-live, then when the brand changes.
-**Starts from:** *Settings → Branding*, the price sheet's nudge "Add your logo, colours and contact details in Branding.", the setup checklist ("Add your logo and colours", done once a logo is saved), or ⌘K "Go to Branding".
+**Starts from:** *Settings → Branding*, the price sheet's nudge "Add your logo, colours and contact details in Branding." (**Go to Branding**), or ⌘K "Branding". *(Changed: the setup checklist item is not built yet.)*
 
 **Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 3)
 1. *Branding settings:* upload the logo (1) (PNG or JPG, at least 400 px wide, up to 2 MB); pick the **primary colour** and, if wanted, an **accent**; type the phone, email, address and website buyers should use, and a tagline. The preview shows the price sheet's first page and the letter heading as you go. A colour that would make text hard to read shows "We'll use a slightly deeper shade so text stays readable." with both swatches.
 2. **Save branding** (2). Toast "Branding saved. New documents use it."
-3. For an SPV with its own identity: *Settings → Companies* → the company → **Branding** → **Use its own branding** → logo, colours, contact details → **Save**. Its projects' price sheets and application forms, and its letters, use it.
+3. For an SPV with its own identity: *Settings → Companies* → the company → its sheet's **Branding** ("Same as Vento Homes Ltd") → **Use its own branding** opens *Settings → Branding* for that company → **Use its own branding** → logo, colours, contact details → **Save branding**. Its projects' price sheets and application forms, and its letters, use it. **Use Vento Homes Ltd's branding** (asks first) goes back.
 
 **Behind the scenes:** the logo is a private file served to public pages only through their token routes; text on the brand colour always reaches 4.5:1; documents already issued keep their snapshot; `platform.branding.updated` and `.company_override_set` in the audit trail.
 **Done when:** a new price sheet and letter of offer carry the logo, colour and contact block.
 **Watch for:** an SVG or oversized logo (refused with what's needed); no branding at all (the name wordmark and the default colour); someone limited to one company edits only that company's override; members without Settings edit see it read-only.
-**Target:** under 2 minutes, 2 clicks plus choices. **Test:** `e2e/settings/branding.spec.ts` **Status:** draft
+**Target:** under 2 minutes, 2 clicks plus choices. **Test:** `e2e/settings/branding.spec.ts` **Status:** changed (built in Sales slice 3 PR 5; the company's fields are on Settings → Branding, not in its sheet; no checklist item yet)
 
 ## J-ONB-05 · Find your way around the workspace
 **Who / how often:** Every member, many times a day. Admins previewing roles: at setup and when roles change.
