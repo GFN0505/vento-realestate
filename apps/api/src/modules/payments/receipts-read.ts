@@ -36,7 +36,8 @@ import {
 import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { cashRuleOn, type PayerKind } from './aml-cash'
+import { fxTolerancePercent } from '@/modules/sales/seam'
+import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
 import { neverIssued } from './receipt-delivery'
@@ -177,6 +178,7 @@ export async function listReceipts(
       .select({
         n: count(),
         total: sql<string>`coalesce(sum(${receipts.amountNgn}), 0)::numeric(14, 2)::text`,
+        held: sql<string>`coalesce(sum(${receipts.amountNgn}) filter (where ${receipts.status} = 'held'), 0)::numeric(14, 2)::text`,
       })
       .from(receipts)
       .innerJoin(
@@ -210,6 +212,7 @@ export async function listReceipts(
   return {
     ...toPage(items.map(toRow), input, total?.n ?? 0),
     monthTotalNgn: monthly?.total ?? '0.00',
+    monthHeldNgn: monthly?.held ?? '0.00',
     monthCount: monthly?.n ?? 0,
   }
 }
@@ -220,9 +223,10 @@ export function clearRefusal(
   r: { recordedByUserId: string; agentUserId: string },
 ): string | null {
   if (r.recordedByUserId === ctx.user.id) {
-    return 'You recorded this receipt, so someone else clears it.'
+    return 'You recorded this receipt, so someone else with Compliance access clears it.'
   }
-  if (r.agentUserId === ctx.user.id) return 'You sold this unit, so someone else clears its cash.'
+  if (r.agentUserId === ctx.user.id)
+    return 'You sold this unit, so someone else with Compliance access clears its cash.'
   return null
 }
 
@@ -390,6 +394,7 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
       r.duplicateOfId && r.duplicateOfNumber !== null
         ? { id: r.duplicateOfId, number: receiptRef(r.duplicateOfNumber) }
         : null,
+    emailTo: r.buyerEmail ? maskEmail(r.buyerEmail) : null,
     can: {
       reverse: hasPermission(perms, 'finance', 'edit') && reverseRefusal === null,
       clear: row.status === 'held' && hasPermission(perms, 'compliance', 'edit') && !clearRefused,
@@ -439,7 +444,7 @@ export async function receiptDraft(
     )
     .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, s.contactId)))
   if (!facts) throw notFound()
-  const [money, rows, accounts, lastRate, rule] = await Promise.all([
+  const [money, rows, accounts, lastRate, rule, aml] = await Promise.all([
     subscriptionMoney(ctx.db, ctx.organizationId, [s], today),
     scheduleOf(ctx.db, ctx.organizationId, s.id, today),
     ctx.db
@@ -475,6 +480,14 @@ export async function receiptDraft(
           .orderBy(desc(receipts.createdAt))
           .limit(1),
     cashRuleOn(ctx.db, facts.buyerKind as PayerKind, today),
+    amlDraft(ctx.db, {
+      organizationId: ctx.organizationId,
+      contactId: s.contactId,
+      payer: facts.buyerKind as PayerKind,
+      from: s.subscribedOn,
+      saleRate: s.currency === 'NGN' ? null : s.fxRate,
+      tolerancePercent: () => fxTolerancePercent(ctx.db, ctx),
+    }),
   ])
   const m = money.get(s.id)
   if (!m) throw notFound()
@@ -507,6 +520,7 @@ export async function receiptDraft(
     cashRule: rule
       ? { limitNgn: toMoneyString(rule.value), verified: rule.verifiedAt !== null }
       : null,
+    aml,
   }
 }
 
@@ -587,12 +601,12 @@ export async function receiptSubscriptions(
   }
 }
 
-/** Sales' view: the subscription's receipts, oldest first (sales.view, subscription scope). */
+/** Sales' view: the subscription's receipts, newest first (sales.view, subscription scope). */
 export async function subscriptionReceiptList(ctx: Ctx, subscriptionId: string) {
   await subscriptionInScope(ctx.db, ctx, subscriptionId)
   const rows = await joined(ctx.db)
     .where(and(moneyScope(ctx), numbered, eq(receipts.subscriptionId, subscriptionId)))
-    .orderBy(asc(receipts.receivedOn), asc(receipts.number))
+    .orderBy(desc(receipts.receivedOn), desc(receipts.number))
   return {
     items: rows.map(toRow).map((r) => ({
       id: r.id,

@@ -367,7 +367,7 @@ async function record(
     if (input.method === 'cash') await lockBuyerCash(tx, ctx.organizationId, scoped.contactId)
     const seam = seamCtxOf(ctx)
     await lockForMoney(tx, seam, [input.subscriptionId])
-    const repeat = await repeatOf(tx, ctx.organizationId, input.subscriptionId, input.requestKey)
+    const repeat = await repeatOf(tx, ctx.organizationId, input)
     if (repeat) return repeat
     const s = await subscriptionNow(tx, ctx.organizationId, input.subscriptionId)
     assertTakesMoney(s)
