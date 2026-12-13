@@ -1,9 +1,9 @@
 import { Decimal, moneyText, type SubscriptionDraft } from '@vento/shared'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PickList } from '@/features/sales/reserve/pick-list'
+import { useBuyerPicker } from '@/features/sales/reserve/use-buyer-picker'
 import { kycLine } from './flow-words'
-import { PickList } from './pick-list'
-import { useBuyerPicker } from './use-pickers'
 
 type Props = {
   buyerId: string | undefined

@@ -3,4 +3,4 @@
  * towards Home's first load. Every module's chunk exports the same two names.
  */
 export { AvailabilityPanel as HomeSection } from './availability-panel'
-export { UnitsAvailableTile as HomeTile } from './units-available-tile'
+export { SalesTile as HomeTile } from './sales-tile'

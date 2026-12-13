@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { CONTACT_ROLE_LABELS, type ContactDetail, VENDOR_TRADE_LABELS } from '@vento/shared'
 import type { ReactNode } from 'react'
+import { BuyerSales } from '@/features/subscriptions/buyer-sales'
 import { formatDate } from '@/lib/format'
 import { phoneText, placeText, telHref } from './contact-words'
 
@@ -59,8 +60,8 @@ const callName = (c: ContactDetail) =>
   c.kind === 'individual' ? (c.name.split(' ')[0] ?? c.name) : c.name
 
 /**
- * Relationships (board ContactProfile): one row per role the viewer may see. A buyer's sales
- * arrive with slice 3; a vendor opens its own page for those who can see vendors.
+ * Relationships (board ContactProfile): one row per role the viewer may see. A buyer's row
+ * lists their subscriptions; a vendor opens its own page for those who can see vendors.
  */
 export function Relationships({
   contact: c,
@@ -85,9 +86,7 @@ export function Relationships({
                   ? `Archived ${formatDate(c.buyer.archivedAt)}`
                   : `Since ${formatDate(c.buyer.since)}`}
               </span>
-              <span className="block text-muted-foreground text-xs">
-                Subscriptions appear here once you sell to {callName(c)}.
-              </span>
+              <BuyerSales contactId={c.id} firstName={callName(c)} />
             </dd>
           </div>
         )}

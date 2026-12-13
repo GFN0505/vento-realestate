@@ -14,6 +14,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
+import { preloadNewSubscription } from '@/features/subscriptions/new/new-subscription-lazy'
 import type { ContactMenuActions } from './contact-menu'
 import { buyerSinceText, phoneText, telHref, whatsappHref } from './contact-words'
 import { localTimeLine } from './local-time'
@@ -27,6 +28,8 @@ type Props = {
   onArchive: (() => void) | null
   onRestore: (() => void) | null
   onAddBuyer: (() => void) | null
+  /** **Start subscription**: a live buyer, for those who create sales. */
+  onStart: (() => void) | null
   busy: 'archive' | 'restore' | null
   /** Heading for Edit or Add as buyer: the sheet's code starts loading. */
   onIntent: () => void
@@ -46,6 +49,7 @@ export function ContactHeader({
   onArchive,
   onRestore,
   onAddBuyer,
+  onStart,
   busy,
   onIntent,
 }: Props) {
@@ -153,6 +157,16 @@ export function ContactHeader({
           >
             <UserPlusIcon aria-hidden />
             Add as buyer
+          </Button>
+        )}
+        {onStart && (
+          <Button
+            onClick={onStart}
+            onPointerEnter={preloadNewSubscription}
+            onFocus={preloadNewSubscription}
+            className="max-md:h-11"
+          >
+            Start subscription
           </Button>
         )}
         {onArchive && (

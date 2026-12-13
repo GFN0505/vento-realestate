@@ -19,6 +19,9 @@ export type LiveKpi =
   | 'projects_issues'
   | 'projects_pos'
   | 'sales_units_available'
+  | 'sales_sold_month'
+  | 'sales_offers'
+  | 'sales_booked'
 
 export type HomeKpi = {
   label: string
@@ -37,7 +40,8 @@ const EXECUTIVE: readonly HomeKpi[] = [
   },
   { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
   { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
-  { label: 'Units sold', icon: 'key-round', module: 'sales' },
+  // Sales slice 3: value activated this year with units sold of all (the MD's tile).
+  { label: 'Sales booked', icon: 'key-round', module: 'sales', live: 'sales_booked' },
 ]
 
 export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
@@ -61,17 +65,17 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'POs in approval', icon: 'clipboard-check', module: 'projects', live: 'projects_pos' },
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
-  // The Sales spec's set: *Units available* is live from slice 1; the rest arrive with slices 3
-  // and 6.
+  // The Sales spec's set: *Units available* from slice 1, *Sold this month* and *Offers waiting*
+  // from slice 3; *Overdue* arrives with slice 6.
   sales: [
-    { label: 'Sold this month', icon: 'trending-up', module: 'sales' },
+    { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
     {
       label: 'Units available',
       icon: 'building-2',
       module: 'sales',
       live: 'sales_units_available',
     },
-    { label: 'Offers waiting', icon: 'file-pen', module: 'sales' },
+    { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
     { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
   ],
   finance: [

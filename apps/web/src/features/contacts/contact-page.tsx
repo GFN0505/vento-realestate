@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import type { ContactDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -90,6 +90,13 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
   const canEdit = live && buyer.can.edit
   const seesKyc = buyer !== null && can(access.permissions, 'compliance', 'view')
   const canOpenVendor = canView(access, navItem('vendors'))
+  const navigate = useNavigate()
+  const startSale = () =>
+    void navigate({
+      to: '/sales/subscriptions/{-$subscriptionId}',
+      params: { subscriptionId: undefined },
+      search: (prev) => ({ entity: prev.entity, project: prev.project, sheet: 'new', buyer: c.id }),
+    })
   return (
     <>
       <ContactHeader
@@ -98,6 +105,7 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
         onArchive={live && buyer.can.archive ? () => void actions.archive() : null}
         onRestore={buyer?.archivedAt && buyer.can.restore ? () => void actions.restore() : null}
         onAddBuyer={c.can.addBuyerRole ? () => open('add-role') : null}
+        onStart={live && can(access.permissions, 'sales', 'create') ? startSale : null}
         busy={actions.busy}
         onIntent={preloadBuyerSheet}
       />

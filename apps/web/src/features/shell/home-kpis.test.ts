@@ -30,7 +30,7 @@ describe('home numbers', () => {
     const noFinance = { ...perms('owner'), finance: [] }
     const labels = homeKpis(navAccess(noFinance), 'owner').map((k) => k.label)
     expect(labels).toHaveLength(4)
-    expect(labels.slice(0, 3)).toEqual(['Project completion', 'Overdue', 'Units sold'])
+    expect(labels.slice(0, 3)).toEqual(['Project completion', 'Overdue', 'Sales booked'])
     expect(homeKpis(navAccess(noFinance), 'owner').every((k) => k.module !== 'finance')).toBe(true)
   })
 
@@ -56,8 +56,8 @@ describe('home numbers', () => {
   })
 
   it('names the modules the numbers wait for', () => {
-    expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance', 'sales'])
-    // Units available is live, so Sales' other tiles arrive unannounced.
+    // Sales booked is live, so the owner's Overdue arrives unannounced.
+    expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance'])
     expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
     expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
@@ -74,6 +74,7 @@ describe('home numbers', () => {
         module: 'projects',
         live: 'projects_completion',
       },
+      { label: 'Sales booked', icon: 'key-round', module: 'sales', live: 'sales_booked' },
       { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
       {
         label: 'Encumbrances blocking sales',
@@ -90,12 +91,14 @@ describe('home numbers', () => {
         live: 'projects_pos',
       },
       { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
+      { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
       {
         label: 'Units available',
         icon: 'building-2',
         module: 'sales',
         live: 'sales_units_available',
       },
+      { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
     ])
   })
 
@@ -125,11 +128,11 @@ describe('home numbers', () => {
 describe("Home's module sections", () => {
   const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
 
-  it("gives Sales the Availability panel and the Units available tile's reads", () => {
+  it("gives Sales the Availability panel, and the owner Sales booked's read", () => {
     expect(showsSalesSection(as('sales'))).toBe(true)
     expect(needsSalesHome(as('sales'))).toBe(true)
     expect(showsSalesSection(as('owner'))).toBe(false)
-    expect(needsSalesHome(as('owner'))).toBe(false)
+    expect(needsSalesHome(as('owner'))).toBe(true)
     expect(needsSalesHome(as('land_legal'))).toBe(false)
   })
 

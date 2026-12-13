@@ -12,7 +12,11 @@ export function SalesLayout() {
   const matchRoute = useMatchRoute()
   const onUnit =
     Boolean(matchRoute({ to: '/sales/units/$unitId' })) ||
-    Boolean(matchRoute({ to: '/sales/subscriptions/$subscriptionId' as '/sales/subscriptions/{-$subscriptionId}' }))
+    Boolean(
+      matchRoute({
+        to: '/sales/subscriptions/$subscriptionId' as '/sales/subscriptions/{-$subscriptionId}',
+      }),
+    )
   // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
   // the company and project.
   if (matchRoute({ to: '/sales' })) return <Navigate to="/sales/units" replace />

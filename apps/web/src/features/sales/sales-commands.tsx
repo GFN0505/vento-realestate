@@ -18,6 +18,7 @@ import { canViewModule } from '@/features/shell/nav'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { SubscriptionCommandItems, SubscriptionsFound } from './subscription-commands'
 
 const MIN_SEARCH = 2
 const FOUND = 5
@@ -70,7 +71,7 @@ function useProjectPageId(): string | undefined {
 
 /**
  * Sales in ⌘K (slice 1 plan §7, slice 2 plan §7, slice 3 plan §7): **Go to Units**, **Go to Price
- * lists**, **Go to Buyers**, **Share price sheet** (the shell's project, or pick one), **Add
+ * lists**, **Go to Buyers**, the subscription commands, **Share price sheet** (the shell's project, or pick one), **Add
  * units** and **Add buyer** (Sales create), **New price list** (Sales edit), on a project's page
  * **Add units to this project**, units the server finds by number ("A-14 · Victoria Gardens
  * Phase 2") and buyers by name, phone or email ("Chidi Eze · Diaspora · UK").
@@ -141,6 +142,7 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           <UsersIcon aria-hidden />
           Go to Buyers
         </CommandItem>
+        <SubscriptionCommandItems go={go} canCreate={canCreate} />
         <CommandItem
           value="sales:price-sheet"
           keywords={['Share price sheet', 'availability prices pdf whatsapp link what is left']}
@@ -247,6 +249,7 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           ))}
         </CommandGroup>
       )}
+      <SubscriptionsFound q={q} search={search} asking={asking} go={go} />
       {(buyers.length > 0 || searchingBuyers) && (
         <CommandGroup heading="Buyers found">
           {searchingBuyers && buyers.length === 0 && (

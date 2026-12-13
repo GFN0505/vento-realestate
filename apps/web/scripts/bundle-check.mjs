@@ -283,6 +283,21 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/sales/price-sheet/price-sheet-sheet.tsx'],
     kb: 10,
   },
+  // Plan §8: the list ≤ 25 KB and the detail ≤ 30 KB share one chunk (one route), so 30 KB
+  // together; the New subscription sheet ≤ 35 KB.
+  {
+    name: 'Subscriptions list and detail',
+    roots: [
+      'src/routes/_app/_shell/sales/subscriptions.{-$subscriptionId}.tsx?tsr-split=component---loader',
+      'src/features/subscriptions/subscriptions-pages.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'New subscription sheet',
+    roots: ['src/features/subscriptions/new/new-subscription-sheet.tsx'],
+    kb: 35,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
