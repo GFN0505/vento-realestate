@@ -81,7 +81,15 @@ export function UnitTileButton({
       </span>
       <span className="truncate font-semibold text-xs">{status} </span>
       {/* From sm up the type fits; phones keep four tiles a row and the type in the name. */}
-      <span className="hidden truncate text-xs opacity-80 sm:block">{typeName} </span>
+      {/* A coloured tile's words keep full strength: amber at 80% falls under 4.5:1. */}
+      <span
+        className={cn(
+          'hidden truncate text-xs sm:block',
+          (dimmed || look === 'available') && 'opacity-80',
+        )}
+      >
+        {typeName}{' '}
+      </span>
     </button>
   )
 }

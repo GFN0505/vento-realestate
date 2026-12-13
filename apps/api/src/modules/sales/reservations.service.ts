@@ -112,6 +112,12 @@ export async function reservationView(
       extend: edit && active && !x.extendedAt && !x.approvalRequestId,
       release: edit && active && mayRelease(ctx, x).allowed,
       undo: edit && undoable(x, now),
+      subscribe:
+        hasPermission(ctx.member.permissions, 'sales', 'create') &&
+        active &&
+        !x.approvalRequestId &&
+        (x.createdByUserId === ctx.user.id ||
+          hasPermission(ctx.member.permissions, 'sales', 'approve')),
     },
   }
 }

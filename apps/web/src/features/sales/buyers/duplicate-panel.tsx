@@ -17,6 +17,11 @@ type Props = {
   matches: readonly ContactMatch[]
   /** **Use {name}**: the buyer role on that contact; null while the sheet can't (an edit). */
   onUse: ((match: ContactMatch) => void) | null
+  /**
+   * Inside a flow (Reserve, New subscription): an existing buyer is picked with **Use {name}**
+   * rather than opened, so the flow isn't left.
+   */
+  onPick?: (match: ContactMatch) => void
   /** The match being added as a buyer right now. */
   using: string | null
   /** **Create anyway** asked: the reason box shows. */
@@ -58,7 +63,18 @@ export function DuplicatePanel(p: Props) {
                 />
                 {matchLine(m)}
               </p>
-              {action === 'open' && m.id && (
+              {action === 'open' && m.id && p.onPick && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => p.onPick?.(m)}
+                  className="self-start max-md:h-11"
+                >
+                  <UserPlusIcon aria-hidden />
+                  Use {m.name}
+                </Button>
+              )}
+              {action === 'open' && m.id && !p.onPick && (
                 <Button asChild size="sm" className="self-start max-md:h-11">
                   <Link
                     to="/contacts/{-$contactId}"

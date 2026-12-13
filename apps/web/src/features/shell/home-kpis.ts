@@ -19,12 +19,22 @@ export type LiveKpi =
   | 'projects_issues'
   | 'projects_pos'
   | 'sales_units_available'
+  | 'sales_sold_month'
+  | 'sales_offers'
+  | 'sales_booked'
 
 export type HomeKpi = {
   label: string
   icon: KpiGlyphName
   module: PermissionModule
   live?: LiveKpi
+}
+
+const SALES_BOOKED: HomeKpi = {
+  label: 'Sales booked',
+  icon: 'key-round',
+  module: 'sales',
+  live: 'sales_booked',
 }
 
 const EXECUTIVE: readonly HomeKpi[] = [
@@ -37,7 +47,8 @@ const EXECUTIVE: readonly HomeKpi[] = [
   },
   { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
   { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
-  { label: 'Units sold', icon: 'key-round', module: 'sales' },
+  // Sales slice 3: value activated this year with units sold of all (the MD's tile).
+  SALES_BOOKED,
 ]
 
 export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
@@ -61,18 +72,19 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'POs in approval', icon: 'clipboard-check', module: 'projects', live: 'projects_pos' },
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
-  // The Sales spec's set: *Units available* is live from slice 1; the rest arrive with slices 3
-  // and 6.
+  // The Sales spec's set: *Units available* from slice 1, *Sold this month* and *Offers waiting*
+  // from slice 3, and *Sales booked* in the fourth place until *Overdue* goes live with slice 6:
+  // no "not live yet" tile on a sales Home (PR 6 review).
   sales: [
-    { label: 'Sold this month', icon: 'trending-up', module: 'sales' },
+    { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
     {
       label: 'Units available',
       icon: 'building-2',
       module: 'sales',
       live: 'sales_units_available',
     },
-    { label: 'Offers waiting', icon: 'file-pen', module: 'sales' },
-    { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
+    { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+    SALES_BOOKED,
   ],
   finance: [
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },

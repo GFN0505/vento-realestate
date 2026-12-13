@@ -137,6 +137,8 @@ export const letterLinkInput = z.strictObject({
   id,
   version: z.number().int().min(1).optional(),
   disposition: z.enum(['inline', 'attachment']).default('attachment'),
+  /** For the buyer (Share): refused while the letter has the placeholder terms. */
+  share: z.boolean().default(false),
 })
 export const letterLinkOutput = z.object({
   url: z.string(),
@@ -230,8 +232,8 @@ export const subscriptionDraft = z.object({
   }),
   /** The verified source-of-funds threshold in naira, or null when it applies to every sale. */
   sourceOfFundsAt: amount.nullable(),
-  /** Someone else's hold on the unit, when there is one. */
-  heldFor: z.object({ name: z.string(), until: z.iso.datetime() }).nullable(),
+  /** Someone else's hold on the unit, when there is one, and who made it. */
+  heldFor: z.object({ name: z.string(), until: z.iso.datetime(), byName: z.string() }).nullable(),
   /** Why it can't be sold now (blocked land, no price, closed project…), checked again on create. */
   refusal: refusal.nullable(),
 })
@@ -254,7 +256,13 @@ export const subscriptionRow = z.object({
   offerValidUntil: isoDate,
 })
 export type SubscriptionRow = z.infer<typeof subscriptionRow>
-export const subscriptionList = paginated(subscriptionRow)
+export const subscriptionList = paginated(subscriptionRow).extend({
+  /**
+   * Offers sent for approval (a discount over the limit or an off rate) and not decided yet, in the
+   * same company and project filter: "2 waiting for approval" above the list (PR 6 review).
+   */
+  waitingApproval: z.number().int().min(0),
+})
 
 export const createSubscriptionOutput = z.discriminatedUnion('status', [
   z.object({
@@ -264,7 +272,8 @@ export const createSubscriptionOutput = z.discriminatedUnion('status', [
       id,
       number: z.string(),
       /** After commit: a failed send keeps the sale ("The letter wasn't emailed. Share it or try again."). */
-      emailed: z.enum(['sent', 'failed', 'skipped']),
+      /** `held`: the letter has the placeholder terms, so it isn't sent until they're set. */
+      emailed: z.enum(['sent', 'failed', 'skipped', 'held']),
     }),
   }),
   z.object({
@@ -285,6 +294,8 @@ export const subscriptionLetter = z.object({
   issuedAt: z.iso.datetime(),
   issuedByName: z.string(),
   voidedAt: z.iso.datetime().nullable(),
+  /** Printed with the placeholder terms: it can't be emailed or shared to the buyer. */
+  placeholderTerms: z.boolean(),
 })
 
 export const subscriptionDetail = subscriptionRow.extend({

@@ -2,6 +2,7 @@
 // that modules/sales may import. Slice 1 PR 1 offers the templates and the plan a sale must use;
 // Sales slice 3 adds the schedule, the money read and payment instructions.
 export {
+  depositPaidSql,
   instalmentStatusSql,
   receivedOnSql,
   scheduleOf,

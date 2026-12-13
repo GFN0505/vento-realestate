@@ -20,8 +20,20 @@ import { subscriptionDraft } from '@/modules/sales/subscription-draft'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
 import type { DbOrTx } from './client'
-import { contacts, projects, reservations, subscriptions, units } from './schema'
-import { RESERVATION_SEED, SALE_SEEDS, type SaleSeed } from './seed-subscriptions-data'
+import {
+  contacts,
+  projectLetterTerms,
+  projects,
+  reservations,
+  subscriptions,
+  units,
+} from './schema'
+import {
+  LETTER_TERMS_SEED,
+  RESERVATION_SEED,
+  SALE_SEEDS,
+  type SaleSeed,
+} from './seed-subscriptions-data'
 
 // The golden thread's sales (Sales slice 3 plan §10), through the real services and the same
 // figures the New subscription flow sends: Grace offers A-14 to Adaeze and B-02 to Chidi (fixed
@@ -177,6 +189,26 @@ export async function saleInputOf(
   })
 }
 
+/** The sample terms, before any letter is issued; a project that has terms keeps its own. */
+async function seedLetterTerms(ctx: ServiceContext) {
+  for (const t of LETTER_TERMS_SEED) {
+    const [p] = await ctx.db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.organizationId, ctx.organizationId), eq(projects.name, t.project)))
+    if (!p) continue
+    await ctx.db
+      .insert(projectLetterTerms)
+      .values({
+        organizationId: ctx.organizationId,
+        projectId: p.id,
+        body: t.body,
+        updatedByUserId: ctx.user.id,
+      })
+      .onConflictDoNothing()
+  }
+}
+
 export async function seedSubscriptions(
   db: DbOrTx,
   input: SubscriptionsSeedInput,
@@ -188,6 +220,7 @@ export async function seedSubscriptions(
   // Seeds never email: the letters are stored for download only.
   const mailer = createMemoryTransport()
   const out: SubscriptionsSeedResult = { offered: 0, pending: 0, reserved: 0 }
+  await seedLetterTerms(ctx)
   for (const seed of SALE_SEEDS) {
     const ids = await unitAndBuyer(ctx, seed.project, seed.unit, seed.buyer)
     if (await taken(ctx, ids.unitId)) continue

@@ -1,0 +1,97 @@
+import {
+  type Currency,
+  displayAmountNgn,
+  dueDateText,
+  moneyText,
+  type ScheduleLine,
+  type SubscriptionMoney,
+} from '@vento/shared'
+import type { ReactNode } from 'react'
+import { ScheduleTable } from '../schedule-table'
+import { moneyLine, overdueLine } from './plan-card-words'
+
+type Props = {
+  money: SubscriptionMoney
+  schedule: readonly ScheduleLine[]
+  /** "24 months · 30% deposit". */
+  planLine: string
+  /** NGN per unit for a foreign plan: the "≈ ₦" beside each row. */
+  rate: string | null
+  /** Payments slice 2 adds **Record receipt** here. */
+  action?: ReactNode
+}
+
+/**
+ * The Payment plan card (payments plan §8, board SubscriptionDetail): received of the total with
+ * its %, balance, next due and anything overdue, then the rows with their derived badges.
+ */
+export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
+  const currency = money.currency as Currency
+  const overdue = overdueLine(money)
+  return (
+    <section
+      aria-labelledby="plan-card"
+      className="flex flex-col gap-4 rounded-[10px] border bg-card p-4 sm:p-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="plan-card" className="font-heading font-semibold text-[15px]">
+            Payment plan
+          </h2>
+          <p className="text-[13px] text-muted-foreground">{planLine}</p>
+        </div>
+        {action}
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-[13px]">
+          <span className="font-semibold tabular-nums">{moneyLine(money)}</span>
+        </p>
+        <div
+          role="progressbar"
+          aria-label="Paid"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={money.percentPaid}
+          className="h-1.5 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full rounded-full bg-brand"
+            style={{ width: `${money.percentPaid}%` }}
+          />
+        </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-3">
+          <div className="flex flex-col">
+            <dt className="text-muted-foreground text-xs">Balance</dt>
+            <dd className="font-medium tabular-nums">{moneyText(money.balance, currency)}</dd>
+          </div>
+          <div className="flex flex-col">
+            <dt className="text-muted-foreground text-xs">Next due</dt>
+            <dd className="font-medium tabular-nums">
+              {money.nextDue
+                ? `${moneyText(money.nextDue.amount, currency)} · ${dueDateText(money.nextDue.dueOn)}`
+                : 'Nothing due'}
+            </dd>
+          </div>
+          {overdue && (
+            <div className="col-span-2 flex flex-col sm:col-span-1">
+              <dt className="text-muted-foreground text-xs">Overdue</dt>
+              <dd className="font-medium text-destructive tabular-nums">{overdue}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <ScheduleTable
+        caption="Payment schedule"
+        rows={schedule.map((r) => ({
+          key: r.id,
+          label: r.label,
+          dueOn: r.dueOn,
+          amount: r.amount,
+          currency: r.currency,
+          amountNgn: rate && r.currency !== 'NGN' ? displayAmountNgn(r.amount, rate) : null,
+          status: r.status,
+        }))}
+      />
+    </section>
+  )
+}

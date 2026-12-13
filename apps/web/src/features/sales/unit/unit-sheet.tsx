@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
 import { SheetFrame } from '@/features/team/sheet-frame'
+import { UnitSaleSection } from '../reserve/unit-sale-section'
 import { sqm } from '../units/unit-words'
 import { unitQuery } from '../units/units-queries'
 import { UnitActionsBar } from './unit-actions-bar'
@@ -20,8 +21,8 @@ export const unitLine = (u: Pick<UnitDetail, 'type' | 'sizeSqm' | 'area'>) =>
 
 /**
  * The unit sheet (board Sales, aside): status, type and size, list price, what blocks a sale, and
- * **Release for sale** / **Hold back**, **Edit**, ⋯ Archive and **Open unit**. Reserve and Start
- * subscription arrive with slice 3. Full screen on phones.
+ * **Release for sale** / **Hold back**, **Edit**, ⋯ Archive and **Open unit**. The sale: Reserve, Start
+ * subscription, the hold or the subscription. Full screen on phones.
  */
 export function UnitSheet({ unitId, onClose, onEdit, showProject }: UnitSheetProps) {
   const query = useQuery({ ...unitQuery(unitId ?? ''), enabled: Boolean(unitId) })
@@ -91,12 +92,14 @@ function UnitSheetBody({ unit }: { unit: UnitDetail }) {
       )}
       <ListPrice unit={unit} />
       <SaleBlockers unit={unit} canViewLand={canViewLand} />
+      <UnitSaleSection unit={unit} />
       {unit.status === 'not_released' && !unit.readOnly && (
         <p className="text-[13px] text-muted-foreground">
           Not released. It isn't offered for sale until it's released.
         </p>
       )}
-      {unit.refusals.holdBack && unit.status !== 'not_released' && (
+      {/* A hold or a sale already says why it can't be held back. */}
+      {unit.refusals.holdBack && unit.status !== 'not_released' && !unit.hold && !unit.sale && (
         <p className="text-[13px] text-muted-foreground">{unit.refusals.holdBack}</p>
       )}
       {unit.notes && (

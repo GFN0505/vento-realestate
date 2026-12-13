@@ -1,0 +1,127 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useRouter } from '@tanstack/react-router'
+import { FileSignatureIcon, LoaderCircleIcon, ReceiptTextIcon, TimerIcon } from 'lucide-react'
+import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
+import { orpc } from '@/lib/orpc'
+
+const FOUND = 5
+
+type Go = (fn: () => Promise<void>) => () => void
+
+/**
+ * Slice 3 in ⌘K (plan §7): **Go to Subscriptions**, and for Sales create **New subscription** and
+ * **Reserve a unit** (a sheet over Units: pick one of the available units, then reserve it). Kept apart from the subscriptions
+ * feature: the palette's chunk names no Sales chunk in Home's first load.
+ */
+export function SubscriptionCommandItems({ go, canCreate }: { go: Go; canCreate: boolean }) {
+  const router = useRouter()
+  const subscriptions = (search: Record<string, string | undefined>) =>
+    router.navigate({
+      to: '/sales/subscriptions/{-$subscriptionId}',
+      params: { subscriptionId: undefined },
+      search: (prev) => ({ entity: prev.entity, project: prev.project, ...search }),
+    })
+  return (
+    <>
+      <CommandItem
+        value="sales:subscriptions"
+        keywords={['Go to Subscriptions', 'sales subscriptions offers sold contracts SUB']}
+        onSelect={go(() => subscriptions({}))}
+      >
+        <FileSignatureIcon aria-hidden />
+        Go to Subscriptions
+      </CommandItem>
+      {canCreate && (
+        <CommandItem
+          value="sales:new-subscription"
+          keywords={['New subscription', 'sell a unit start sale offer letter payment plan']}
+          onSelect={go(() => subscriptions({ sheet: 'new' }))}
+        >
+          <ReceiptTextIcon aria-hidden />
+          New subscription
+        </CommandItem>
+      )}
+      {canCreate && (
+        <CommandItem
+          value="sales:reserve"
+          keywords={['Reserve a unit', 'hold a unit for a buyer reservation']}
+          onSelect={go(() =>
+            router.navigate({
+              to: '/sales/units',
+              search: (prev) => ({
+                entity: prev.entity,
+                project: prev.project,
+                sheet: 'reserve',
+              }),
+            }),
+          )}
+        >
+          <TimerIcon aria-hidden />
+          Reserve a unit
+        </CommandItem>
+      )}
+    </>
+  )
+}
+
+/** Subscriptions the server finds by number, buyer or unit: "SUB-0142 · Adaeze Okonkwo". */
+export function SubscriptionsFound({
+  q,
+  search,
+  asking,
+  go,
+}: {
+  q: string
+  search: string
+  asking: boolean
+  go: Go
+}) {
+  const router = useRouter()
+  const results = useQuery({
+    ...orpc.sales.subscriptions.list.queryOptions({
+      input: { q, page: 1, pageSize: FOUND, sort: 'subscribed', dir: 'desc' },
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+    enabled: asking,
+  })
+  const items = asking ? (results.data?.items ?? []) : []
+  const searching =
+    asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
+  if (items.length === 0 && !searching) return null
+  return (
+    <CommandGroup heading="Subscriptions found">
+      {searching && items.length === 0 && (
+        <CommandItem
+          value="sub:searching"
+          keywords={[search.trim()]}
+          disabled
+          className="text-muted-foreground"
+        >
+          <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
+          Searching subscriptions…
+        </CommandItem>
+      )}
+      {items.map((s) => (
+        <CommandItem
+          key={s.id}
+          value={`sub:${s.id}`}
+          keywords={[`${s.number} ${s.buyer.name} ${s.unit.number}`, search.trim()]}
+          className={searching ? 'opacity-60' : undefined}
+          onSelect={go(() =>
+            router.navigate({
+              to: '/sales/subscriptions/{-$subscriptionId}',
+              params: { subscriptionId: s.id },
+            }),
+          )}
+        >
+          <FileSignatureIcon aria-hidden />
+          <span className="truncate">
+            {s.number} · {s.buyer.name}
+          </span>
+          <CommandHint>{s.unit.number}</CommandHint>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}

@@ -102,12 +102,17 @@ describe('sales.discount.approve', () => {
         .from(reservations)
         .where(eq(reservations.approvalRequestId, out.requestId))
       expect(hold).toMatchObject({ status: 'active', contactId: w.adaeze.id })
+      // The Subscriptions list says one is waiting; a member limited to Parkview sees none.
+      expect((await grace.sales.subscriptions.list({})).waitingApproval).toBe(1)
+      const funmi = w.client(w.funmi.user).client
+      expect((await funmi.sales.subscriptions.list({})).waitingApproval).toBe(0)
       // Another agent can't take the unit meanwhile; the maker can't approve her own request.
       await expect(
         grace.approvals.decide({ requestId: out.requestId, decision: 'approve' }),
       ).rejects.toBeTruthy()
       const owner = w.client(w.org.owner).client
       await owner.approvals.decide({ requestId: out.requestId, decision: 'approve' })
+      expect((await grace.sales.subscriptions.list({})).waitingApproval).toBe(0)
       const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.unitId, a02))
       expect(sub).toMatchObject({
         status: 'offered',

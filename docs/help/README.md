@@ -65,6 +65,9 @@ docs/help/
 | [Record and verify a buyer's KYC](compliance/record-and-verify-kyc.md) | J-CMP-01 | written |
 | [Brand your documents](getting-started/brand-your-documents.md) | J-ONB-14 | written |
 | [Share availability and prices](sales/share-availability-and-prices.md) | J-SAL-10 | written |
+| [Reserve a unit](sales/reserve-a-unit.md) | J-SAL-03 | written |
+| [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
+| [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
 
 Status: `todo` · `written` · `published`

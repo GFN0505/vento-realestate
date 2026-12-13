@@ -40,3 +40,27 @@ export const RESERVATION_SEED = {
   endsInHours: 31,
   note: 'Deciding between C-05 and C-06 with her husband',
 } as const
+
+/**
+ * Letter terms for two of the golden thread's projects (slice 3 plan §10); Parkview Residences
+ * has none, so Chidi's letter shows the placeholder and can't go to him until they're set.
+ */
+export const LETTER_TERMS_SEED: readonly { project: string; body: string }[] = [
+  {
+    project: 'Victoria Gardens Phase 2',
+    body: [
+      '1. This offer is open until the date above. It lapses if the deposit is not received by then.',
+      '2. The price is fixed in the currency shown. Instalments are due on the dates in the schedule.',
+      '3. The unit is allocated once 50% of the price is paid and your KYC is verified.',
+      '4. These sample clauses are for your lawyers to review and replace.',
+    ].join('\n'),
+  },
+  {
+    project: 'Lekki Pearl',
+    body: [
+      '1. This offer is open until the date above. It lapses if the deposit is not received by then.',
+      '2. Payments are made to the account shown, quoting the narration.',
+      '3. These sample clauses are for your lawyers to review and replace.',
+    ].join('\n'),
+  },
+]

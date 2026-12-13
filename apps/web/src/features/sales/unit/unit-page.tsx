@@ -10,6 +10,7 @@ import { canViewModule } from '@/features/shell/nav'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { isNotFound } from '@/lib/error-data'
 import { formatDate } from '@/lib/format'
+import { UnitSaleSection } from '../reserve/unit-sale-section'
 import { sqm } from '../units/unit-words'
 import { unitQuery } from '../units/units-queries'
 import { PriceHistory } from './price-history'
@@ -114,6 +115,7 @@ function LoadedUnit({ unit, onEdit }: { unit: UnitDetail; onEdit: () => void }) 
       )}
       <SaleBlockers unit={unit} canViewLand={canViewLand} />
       <ListPrice unit={unit} />
+      <UnitSaleSection unit={unit} />
       {/* One slim line of facts under the price (UI review U7). */}
       <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
         {[

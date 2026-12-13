@@ -13,7 +13,7 @@ import {
 } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { units } from '@/db/schema'
+import { projectLetterTerms, projects, units } from '@/db/schema'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { createBuyer, createKyc, createPlanTemplate } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
@@ -26,7 +26,7 @@ import { TODAY } from './sales.test-world'
 // default) and *Outright* (100%, −5%), and two buyers: Adaeze (Lagos, NIN verified, an email) and
 // Chidi (Manchester, passport verified).
 
-export async function subscribeWorld(db: DbOrTx) {
+export async function subscribeWorld(db: DbOrTx, opts: { letterTerms?: boolean } = {}) {
   const w = await priceSheetWorld(db)
   const plan24 = await createPlanTemplate(db, w.org, {
     name: '24 months',
@@ -69,6 +69,19 @@ export async function subscribeWorld(db: DbOrTx) {
     if (!u) throw new Error(`no unit ${number}`)
     return u.id
   }
+  // Every project has its terms, so letters go to the buyer; a test removes them to see the hold.
+  const projectRows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.organizationId, w.org.id))
+  for (const p of opts.letterTerms === false ? [] : projectRows) {
+    await db.insert(projectLetterTerms).values({
+      organizationId: w.org.id,
+      projectId: p.id,
+      body: '1. Sample terms for tests.',
+      updatedByUserId: w.org.owner.id,
+    })
+  }
   const storage = createMemoryStorage()
   const client = (user: typeof w.grace.user) =>
     clientAs(db, user, { activeOrganizationId: w.org.id, storage })
@@ -83,7 +96,7 @@ type Plan = { id: string; depositMinPercent: string; maxMonths: number; priceCha
  * A create input as the flow would send it: the price lines and the schedule's digest worked out
  * with the shared maths, exactly as the browser does.
  */
-export function saleInput(o: {
+type SaleOptions = {
   unitId: string
   contactId: string
   priceListId: string
@@ -100,8 +113,10 @@ export function saleInput(o: {
   offerDays?: number
   emailLetter?: boolean
   approvalReason?: string
-}): CreateSubscriptionParsed {
-  const currency = o.currency ?? 'NGN'
+}
+
+/** The schedule the flow would build for these choices, with its totals and digest. */
+export function saleSchedule(o: SaleOptions) {
   const discount = o.discount ?? null
   const lines = contractPrice({
     listPrice: o.listPrice,
@@ -115,7 +130,7 @@ export function saleInput(o: {
   const built = buildSchedule(
     scheduleInput.parse({
       contractPrice: contract,
-      currency,
+      currency: o.currency ?? 'NGN',
       ngnRate: rate,
       depositMinPercent: o.plan.depositMinPercent,
       maxMonths: o.plan.maxMonths,
@@ -127,13 +142,18 @@ export function saleInput(o: {
     }),
   )
   if (built.errors.length) throw new Error(`test schedule: ${built.errors[0]?.message}`)
+  return { built, contract, deposit, months }
+}
+
+export function saleInput(o: SaleOptions): CreateSubscriptionParsed {
+  const { built, deposit, months } = saleSchedule(o)
   return createSubscriptionInput.parse({
     unitId: o.unitId,
     contactId: o.contactId,
     priceListId: o.priceListId,
     listPrice: o.listPrice,
-    discount,
-    currency,
+    discount: o.discount ?? null,
+    currency: o.currency ?? 'NGN',
     fx: o.fx ?? null,
     plan: {
       templateId: o.plan.id,

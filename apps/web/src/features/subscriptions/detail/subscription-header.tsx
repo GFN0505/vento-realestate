@@ -1,0 +1,103 @@
+import { Link } from '@tanstack/react-router'
+import { dueDateText, type SubscriptionDetail } from '@vento/shared'
+import { CalendarPlusIcon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
+import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
+import { statusBadge } from '../subscription-words'
+
+const link =
+  'rounded-sm text-link underline underline-offset-4 outline-hidden hover:decoration-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+
+type Props = {
+  s: SubscriptionDetail
+  onExtend: (() => void) | null
+  /** **Share letter of offer**: the phone's share sheet, else the download. */
+  onShare: (() => void) | null
+  sharing: boolean
+}
+
+/** "Offer until 14 Dec 2026 · extended", "Active since 9 Dec 2026", "Lapsed on 15 Dec 2026". */
+function stateLine(s: SubscriptionDetail): string {
+  if (s.status === 'offered') {
+    const extended = s.offer.extension ? ' · extended' : ''
+    return `Offer until ${dueDateText(s.offer.validUntil)}${extended}`
+  }
+  if (s.activatedAt) return `Active since ${dueDateText(s.activatedAt.slice(0, 10))}`
+  if (s.lapsedAt) return `Lapsed on ${dueDateText(s.lapsedAt.slice(0, 10))}`
+  return `Subscribed on ${dueDateText(s.subscribedOn)}`
+}
+
+/**
+ * The subscription's header (board SubscriptionDetail): SUB number and status, the buyer and
+ * unit as links, the project and company, and the offer's date; **Extend offer** (offered only)
+ * and **Share letter of offer**.
+ */
+export function SubscriptionHeader({ s, onExtend, onShare, sharing }: Props) {
+  const badge = statusBadge(s.status)
+  return (
+    <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1
+            tabIndex={-1}
+            className="font-heading font-semibold text-[22px] leading-tight tracking-[-0.02em] outline-hidden tabular-nums sm:text-2xl"
+          >
+            {s.number}
+          </h1>
+          <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+          {s.overdue && <StatusBadge tone="rose">Overdue</StatusBadge>}
+        </div>
+        <p className="text-pretty text-[13px] text-muted-foreground">
+          <Link
+            to="/contacts/{-$contactId}"
+            params={{ contactId: s.buyer.id }}
+            search={{ from: 'buyers' }}
+            preload="intent"
+            className={`${link} font-semibold`}
+          >
+            {s.buyer.name}
+          </Link>
+          {' · '}
+          <Link
+            to="/sales/units/$unitId"
+            params={{ unitId: s.unit.id }}
+            preload="intent"
+            className={link}
+          >
+            Unit {s.unit.number}
+          </Link>
+          {` · ${s.unitTypeName} · ${s.project.name} · ${s.entityName}`}
+        </p>
+        <p className="text-[13px] tabular-nums">
+          {stateLine(s)}
+          <span className="text-muted-foreground"> · sold by {s.salesAgentName}</span>
+        </p>
+      </div>
+      {(onExtend || onShare) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onExtend && (
+            <Button variant="outline" onClick={onExtend} className="max-md:h-11 max-md:flex-1">
+              <CalendarPlusIcon aria-hidden />
+              Extend offer
+            </Button>
+          )}
+          {onShare && (
+            <Button
+              onClick={onShare}
+              disabled={sharing}
+              aria-busy={sharing || undefined}
+              className="max-md:h-11 max-md:flex-1"
+            >
+              {sharing ? (
+                <LoaderCircleIcon aria-hidden className="animate-spin" />
+              ) : (
+                <Share2Icon aria-hidden />
+              )}
+              Share letter of offer
+            </Button>
+          )}
+        </div>
+      )}
+    </header>
+  )
+}

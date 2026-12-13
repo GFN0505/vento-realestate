@@ -36,6 +36,7 @@ import {
   PRICE_LIST_NOTE_MAX,
   PRICE_LIST_PHASES,
   PRICE_LIST_STATUSES,
+  SUBSCRIPTION_STATUSES,
   TYPE_NAME_MAX,
   TYPE_NAME_MIN,
   UNIT_GRID_FILTERS,
@@ -47,6 +48,7 @@ import {
   UNIT_NUMBER_PATTERN,
   UNIT_STATUSES,
 } from './catalog'
+import { reservationView } from './reservations-schema'
 
 // Sales slice 1 (plan §4). Inputs are strict and their messages are the forms'. Money is 2-dp
 // text in NGN; sizes are m² with 2 decimals; dates are Lagos calendar days.
@@ -515,6 +517,17 @@ export const unitDetail = unitRow.extend({
   /** Why Hold back or Archive is refused, shown in place. */
   refusals: z.object({ holdBack: z.string().optional(), archive: z.string().optional() }),
   readOnly: z.enum(['archived', 'project_archived', 'entity_archived']).nullable(),
+  /** Slice 3: the unit's active hold, with what this member may do to it; null when none. */
+  hold: reservationView.nullable(),
+  /** Slice 3: the unit's open subscription (offered, active or completed), when in the member's scope. */
+  sale: z
+    .object({
+      id,
+      number: z.string(),
+      status: z.enum(SUBSCRIPTION_STATUSES),
+      buyerName: z.string(),
+    })
+    .nullable(),
 })
 export type UnitDetail = z.infer<typeof unitDetail>
 
@@ -710,5 +723,11 @@ export const salesHome = z.object({
     }),
   ),
   more: count,
+  /** Slice 3 tile 1: activated this month (Lagos), valued at contract prices in naira. */
+  soldThisMonth: z.object({ count, value: totalText }),
+  /** Slice 3 tile 3: offers not yet active; those waiting for the deposit and those for KYC. */
+  offersWaiting: z.object({ count, forDeposit: count, forKyc: count }),
+  /** Slice 3 MD tile *Sales booked*: activated this year (Lagos) in naira, and units sold of all. */
+  booked: z.object({ valueThisYear: totalText, unitsSold: count, unitsTotal: count }),
 })
 export type SalesHome = z.infer<typeof salesHome>
