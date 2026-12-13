@@ -13,6 +13,7 @@ import { BOQ_CHANGE } from './boq-import-rows'
 const PO_APPROVE = 'projects.po.approve'
 /** Spelt out for the same reason: Sales' constant lives in its lazy queries module. */
 const PRICE_LIST_APPROVE = 'sales.price_list.approve'
+const RECEIPT_REVERSE = 'finance.receipt.reverse'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -63,6 +64,11 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   }
   // A price list's decision (Sales slice 1): its lists, the grid's prices and Home's values.
   if (actionKey === PRICE_LIST_APPROVE) keys.push(orpc.sales.key())
+  // A receipt's reversal (payments slice 2), decided or cancelled: the receipt, the lists and
+  // the subscription's money.
+  if (actionKey === RECEIPT_REVERSE) {
+    keys.push(orpc.finance.key(), orpc.sales.subscriptions.key())
+  }
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 

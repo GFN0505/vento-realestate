@@ -24,7 +24,7 @@ export type ScheduleTableRow = {
   status?: InstalmentStatus
 }
 
-const TONES: Record<InstalmentStatus, StatusTone> = {
+export const INSTALMENT_TONES: Record<InstalmentStatus, StatusTone> = {
   upcoming: 'slate',
   due: 'amber',
   partially_paid: 'amber',
@@ -115,7 +115,7 @@ export function ScheduleTable({
                   {withStatus && (
                     <td className={td}>
                       {r.status && (
-                        <StatusBadge tone={TONES[r.status]}>
+                        <StatusBadge tone={INSTALMENT_TONES[r.status]}>
                           {INSTALMENT_STATUS_LABELS[r.status]}
                         </StatusBadge>
                       )}
@@ -144,7 +144,7 @@ export function ScheduleTable({
                     </span>
                   )}
                   {r.status && (
-                    <StatusBadge tone={TONES[r.status]}>
+                    <StatusBadge tone={INSTALMENT_TONES[r.status]}>
                       {INSTALMENT_STATUS_LABELS[r.status]}
                     </StatusBadge>
                   )}
