@@ -78,10 +78,28 @@ export function BrandingFields({ form, readOnly }: Props) {
             autoComplete="off"
             placeholder="+234 801 234 5678"
           />
-          <Text form={form} k="instagram" readOnly={readOnly} placeholder="@yourcompany" />
-          <Text form={form} k="facebook" readOnly={readOnly} placeholder="yourcompany" />
-          <Text form={form} k="xHandle" readOnly={readOnly} placeholder="@yourcompany" />
-          <Text form={form} k="tiktok" readOnly={readOnly} placeholder="@yourcompany" />
+          <Text
+            form={form}
+            k="instagram"
+            readOnly={readOnly}
+            {...HANDLE}
+            placeholder="@yourcompany"
+          />
+          <Text
+            form={form}
+            k="facebook"
+            readOnly={readOnly}
+            {...HANDLE}
+            placeholder="yourcompany"
+          />
+          <Text
+            form={form}
+            k="xHandle"
+            readOnly={readOnly}
+            {...HANDLE}
+            placeholder="@yourcompany"
+          />
+          <Text form={form} k="tiktok" readOnly={readOnly} {...HANDLE} placeholder="@yourcompany" />
         </div>
       </BrandingSection>
       <BrandingSection title={BRANDING_COPY.tagline}>
@@ -146,6 +164,9 @@ type TextProps = Omit<ComponentProps<typeof Input>, 'form'> & {
   readOnly: boolean
   hint?: string
 }
+
+/** Handles are typed as they are: no autofill, capitals or spelling fixes. */
+const HANDLE = { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false } as const
 
 function Text({ form, k, readOnly, hint, ...input }: TextProps) {
   const id = fieldId(k)

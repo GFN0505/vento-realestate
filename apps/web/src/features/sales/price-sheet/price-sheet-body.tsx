@@ -92,19 +92,23 @@ export function PriceSheetBody({ view }: { view: PriceSheetView }) {
   )
 }
 
-/** The sheet as the public page draws it, in a sandboxed frame (no scripts, no access out). */
+/**
+ * The sheet as the public page draws it, in a sandboxed frame (no scripts, no access out). A
+ * fixed 3:4 page that takes no pointer input, so scrolling the sheet never gets caught inside it;
+ * the whole thing is the PDF.
+ */
 function Preview({ projectId }: { projectId: string }) {
   const html = useQuery(priceSheetHtmlQuery(projectId))
   if (html.isError && !html.data) {
     return <p className="text-[13px] text-muted-foreground">{PRICE_SHEET_COPY.previewFailed}</p>
   }
-  if (!html.data) return <Skeleton aria-hidden className="h-[420px] w-full rounded-lg" />
+  if (!html.data) return <Skeleton aria-hidden className="aspect-[3/4] w-full rounded-lg" />
   return (
     <iframe
       title={`${PRICE_SHEET_COPY.preview}: ${PRICE_SHEET_COPY.title}`}
       srcDoc={html.data.html}
       sandbox=""
-      className="h-[420px] w-full rounded-lg border bg-document"
+      className="pointer-events-none aspect-[3/4] w-full rounded-lg border bg-document"
     />
   )
 }

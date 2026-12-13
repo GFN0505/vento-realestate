@@ -50,7 +50,7 @@ export function CombinedSection({ company }: Props) {
         ) : (
           <>
             <p className="tabular-nums">
-              {data.projects.map((p) => `${p.name} (${p.available})`).join(' · ') ||
+              {data.projects.map((p) => `${p.name} (${p.available} available)`).join(' · ') ||
                 PRICE_SHEET_COPY.combinedFew}
             </p>
             {leftOut && <p className="text-muted-foreground">{leftOut}</p>}

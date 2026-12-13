@@ -9,7 +9,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { usePageTitle } from '@/features/shell/use-page-title'
-import { apiErrorMessage } from '@/lib/api-errors'
 import { isNotFound } from '@/lib/error-data'
 import { BrandingFormLayout } from './branding-form'
 import { brandingQuery } from './branding-queries'
@@ -30,6 +29,7 @@ export function BrandingPage() {
   const organization = me.organization?.name ?? 'your organization'
   const query = useQuery(brandingQuery(company))
   const view = query.data
+  const missing = Boolean(company) && query.isError && !view && isNotFound(query.error)
   const title = view?.company ? BRANDING_COPY.companyTitle(view.company.name) : BRANDING_COPY.title
   const description = view?.company
     ? BRANDING_COPY.companyDescription(organization)
@@ -47,13 +47,25 @@ export function BrandingPage() {
         </Link>
       )}
       <PageHeader
-        title={view || !company ? title : <Skeleton className="h-7 w-56" />}
+        title={view || !company || missing ? title : <Skeleton className="h-7 w-56" />}
         description={description}
       />
-      {query.isError && !view ? (
+      {missing ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-[13px] text-muted-foreground">
-            {isNotFound(query.error) ? apiErrorMessage(query.error) : BRANDING_COPY.loadFailed}
+            {BRANDING_COPY.companyMissing}
+          </p>
+          <Link
+            to="/settings/companies"
+            className="inline-flex items-center rounded-sm font-semibold text-[13px] text-link outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:h-11"
+          >
+            {BRANDING_COPY.goToCompanies}
+          </Link>
+        </div>
+      ) : query.isError && !view ? (
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-[13px] text-muted-foreground">
+            {BRANDING_COPY.loadFailed}
           </p>
           <Button
             variant="outline"

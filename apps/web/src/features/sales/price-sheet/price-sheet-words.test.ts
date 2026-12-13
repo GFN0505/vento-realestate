@@ -9,9 +9,21 @@ describe('the price sheet words', () => {
       sheetSubtitle({
         project: { id: 'p', name: 'Victoria Gardens Phase 2' },
         available: 18,
+        total: 60,
         asAt: '2026-12-08T13:05:00.000Z',
       }),
-    ).toBe('Victoria Gardens Phase 2 · 18 units available · prices as at 8 Dec 2026, 14:05')
+    ).toBe('Victoria Gardens Phase 2 · 18 of 60 units available · prices as at 8 Dec 2026, 14:05')
+  })
+
+  it('says none are left out of how many, rather than that there are none', () => {
+    expect(
+      sheetSubtitle({
+        project: { id: 'p', name: 'Lekki Pearl' },
+        available: 0,
+        total: 1,
+        asAt: '2026-12-08T13:05:00.000Z',
+      }),
+    ).toMatch(/^Lekki Pearl · 0 of 1 unit available ·/)
   })
 
   it('names the list the prices come from', () => {

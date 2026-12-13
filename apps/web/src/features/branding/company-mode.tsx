@@ -32,14 +32,10 @@ export function CompanySameCard({
       >
         <PaletteIcon className="size-5" strokeWidth={1.8} />
       </span>
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold text-[15px]">
-          {BRANDING_COPY.usingOrganization(company.name, organization)}
-        </p>
-        <p className="text-[13px] text-muted-foreground">
-          {BRANDING_COPY.companyDescription(organization)}
-        </p>
-      </div>
+      {/* The page description already says what its own branding does: not said twice. */}
+      <p className="font-semibold text-[15px]">
+        {BRANDING_COPY.usingOrganization(company.name, organization)}
+      </p>
       {view.can.editCompany ? (
         <Button onClick={onUseOwn} className="max-md:h-11 max-md:w-full">
           {BRANDING_COPY.useOwn}

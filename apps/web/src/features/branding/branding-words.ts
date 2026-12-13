@@ -8,6 +8,9 @@ export const BRANDING_COPY = {
   companyDescription: (organization: string) =>
     `Its own logo, colours and contact details. Its projects' price sheets and its letters use them instead of ${organization}'s.`,
   backToCompanies: 'Companies',
+  companyMissing:
+    "That company isn't here. It may have been removed, or you don't have access to it.",
+  goToCompanies: 'Go to Companies',
   logo: 'Logo',
   logoHint: 'PNG or JPG, at least 400 px wide, up to 2 MB.',
   logoDrop: 'Drop your logo here',

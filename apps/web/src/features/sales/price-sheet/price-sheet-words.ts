@@ -45,9 +45,12 @@ export const PRICE_SHEET_COPY = {
   combinedLoading: 'Checking projects…',
 } as const
 
-/** "Victoria Gardens Phase 2 · 18 units available · prices as at 8 Dec 2026, 14:05". */
-export function sheetSubtitle(view: Pick<PriceSheetView, 'project' | 'available' | 'asAt'>) {
-  const units = PRICE_SHEET_WORDS.unitsAvailable(view.available)
+/** "Victoria Gardens Phase 2 · 18 of 60 units available · prices as at 8 Dec 2026, 14:05". */
+export function sheetSubtitle(
+  view: Pick<PriceSheetView, 'project' | 'available' | 'total' | 'asAt'>,
+) {
+  // Staff see the whole: "0 of 60 units" says the project isn't empty, it's taken.
+  const units = `${view.available} of ${view.total} ${view.total === 1 ? 'unit' : 'units'} available`
   return `${view.project.name} · ${units} · prices as at ${formatDateTimeYear(view.asAt)}`
 }
 

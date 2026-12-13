@@ -52,7 +52,8 @@ export function ColourField({
           value={value}
           placeholder="#14532D"
           autoComplete="off"
-          autoCapitalize="characters"
+          // Typed as typed: an invalid value isn't upper-cased into something else.
+          autoCapitalize="none"
           spellCheck={false}
           maxLength={7}
           disabled={disabled}

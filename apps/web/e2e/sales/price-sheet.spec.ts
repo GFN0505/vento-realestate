@@ -23,7 +23,7 @@ test('Grace previews the price sheet, downloads it and shares a link she can tur
   await visible(grace, 'Price sheet').click()
   const sheet = grace.getByRole('dialog', { name: 'Availability and price sheet' })
   await expect(
-    sheet.getByText(/^Victoria Gardens Phase 2 · \d+ units? available · prices as at/),
+    sheet.getByText(/^Victoria Gardens Phase 2 · \d+ of \d+ units available · prices as at/),
   ).toBeVisible()
   await expect(sheet.getByText(/^From Phase 2 prices, current since/)).toBeVisible()
   // The preview is the document itself, drawn by the server in a sandbox.

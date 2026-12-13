@@ -78,7 +78,7 @@ export function LogoField({
                   setReplacing(false)
                   onRemove()
                 }}
-                className="text-muted-foreground max-md:h-11"
+                className="max-md:h-11"
               >
                 {BRANDING_COPY.remove}
               </Button>

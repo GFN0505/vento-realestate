@@ -35,6 +35,7 @@ function rootVars(p: SheetPalette): string {
   return `:root{--band:${colour(p.band, '#1E2235')};--bt:${colour(p.bandText, '#FFFFFF')};--accent:${colour(p.accent, '#7B84A8')};--t1:${colour(p.tint1, '#F5F5F6')};--t2:${colour(p.tint2, '#EBEBED')};--t3:${colour(p.tint3, '#D8D8DC')};--ink:#15172B;--mu:#4A4F6E;--rule:#E3E5F3;--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}`
 }
 
+// The band's text lines up with the table below: .in is main's width less its side padding.
 // A brand too close to white (bandNeedsEdge, under 1.3:1) can't carry the button or outline the
 // cards: the button is filled with ink and the card and its rows take the rule colour.
 // From the mock's public page, without its captions and A4 papers. The body is white (the mock's
@@ -43,7 +44,7 @@ function rootVars(p: SheetPalette): string {
 const CSS = `*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#fff;font:16px/1.5 var(--font);color:var(--ink)}h1,h2,p{margin:0}
 a{color:inherit}a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}.cf a:focus-visible{outline-color:var(--bt)}
 .page{background:#fff;max-width:1280px;margin:0 auto}
-.band{background:var(--band);color:var(--bt);border-bottom:4px solid var(--accent);padding:24px 20px 32px}.band.edge{box-shadow:inset 0 -1px 0 var(--rule)}.in{max-width:760px;margin:0 auto}
+.band{background:var(--band);color:var(--bt);border-bottom:4px solid var(--accent);padding:24px 20px 32px}.band.edge{box-shadow:inset 0 -1px 0 var(--rule)}.in{max-width:720px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px}.plate{background:#fff;border-radius:10px;padding:8px 12px;min-height:48px;display:flex;align-items:center}.plate img{display:block}
 .org{font-weight:600;overflow-wrap:anywhere}.tag{font-size:14px}.wordmark{font-weight:600;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
 .band h1{font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.01em;margin-top:32px;overflow-wrap:anywhere}.band .sub{margin-top:6px;font-size:16px}.band .asat{margin-top:2px;font-size:14px}
@@ -63,7 +64,7 @@ main{max-width:760px;margin:0 auto;padding:32px 20px 8px}
 .ft{padding:0 20px 24px;font-size:13px;color:var(--mu);max-width:760px;margin:0 auto}
 @media(min-width:640px){.band{padding:32px}.band h1{font-size:44px}main{padding:48px 32px 8px}.btn{width:auto}
 .hd,.r{display:grid;grid-template-columns:1.6fr 2.2fr .9fr 2.1fr;grid-template-areas:none;gap:16px;align-items:start}.hd{padding:12px 18px;font:600 11px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);border-bottom:1px solid var(--t3)}.hd [role=columnheader]:nth-child(2){text-align:right}.pr{text-align:right}.pr b{white-space:nowrap}.hd [role=columnheader]:nth-child(3){text-align:center}
-.ty,.pr,.un,.pl{grid-area:auto}.un{text-align:center}.pl{font-size:15px;margin-top:0}.lf{display:none}.in,main{max-width:880px}.cf{margin:32px auto 24px;max-width:816px;display:flex;flex-wrap:wrap;column-gap:28px;row-gap:0}.cf p{min-height:36px;white-space:nowrap;overflow-wrap:normal}.ft{max-width:880px;padding:0 32px 24px}}
+.ty,.pr,.un,.pl{grid-area:auto}.un{text-align:center}.pl{font-size:15px;margin-top:0}.lf{display:none}.in{max-width:816px}main{max-width:880px}.cf{margin:32px auto 24px;max-width:816px;display:flex;flex-wrap:wrap;column-gap:28px;row-gap:0}.cf p{min-height:36px;white-space:nowrap;overflow-wrap:normal}.ft{max-width:880px;padding:0 32px 24px}}
 @media print{.btn{display:none}.band,.cf{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`
 
 /** Fits the logo in the plate's 110 × 30 box without stretching. */
