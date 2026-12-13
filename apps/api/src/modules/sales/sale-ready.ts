@@ -110,6 +110,9 @@ async function priceOn(tx: DbOrTx, organizationId: string, listId: string, unitI
   return row?.price ?? null
 }
 
+/** "Grace" from "Grace Umeh": how a colleague is named in what to do next. */
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
+
 /**
  * The unit is free for this buyer: available, or reserved by this buyer's own active hold (which
  * a subscription converts). Otherwise CONFLICT `unit_reserved` (held for someone else, named with
@@ -161,7 +164,7 @@ export async function assertUnitFree(
     }
     throw conflict(
       'unit_reserved',
-      `${u.number} is reserved for ${hold.buyerName} until ${heldUntilText(hold.heldUntil)}. Release it first.`,
+      `${u.number} is reserved for ${hold.buyerName} by ${hold.byName} until ${heldUntilText(hold.heldUntil)}. Ask ${firstName(hold.byName)} to release it, or pick another unit.`,
     )
   }
   const [open] = await tx

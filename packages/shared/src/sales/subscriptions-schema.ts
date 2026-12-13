@@ -232,8 +232,8 @@ export const subscriptionDraft = z.object({
   }),
   /** The verified source-of-funds threshold in naira, or null when it applies to every sale. */
   sourceOfFundsAt: amount.nullable(),
-  /** Someone else's hold on the unit, when there is one. */
-  heldFor: z.object({ name: z.string(), until: z.iso.datetime() }).nullable(),
+  /** Someone else's hold on the unit, when there is one, and who made it. */
+  heldFor: z.object({ name: z.string(), until: z.iso.datetime(), byName: z.string() }).nullable(),
   /** Why it can't be sold now (blocked land, no price, closed project…), checked again on create. */
   refusal: refusal.nullable(),
 })
@@ -256,7 +256,13 @@ export const subscriptionRow = z.object({
   offerValidUntil: isoDate,
 })
 export type SubscriptionRow = z.infer<typeof subscriptionRow>
-export const subscriptionList = paginated(subscriptionRow)
+export const subscriptionList = paginated(subscriptionRow).extend({
+  /**
+   * Offers sent for approval (a discount over the limit or an off rate) and not decided yet, in the
+   * same company and project filter: "2 waiting for approval" above the list (PR 6 review).
+   */
+  waitingApproval: z.number().int().min(0),
+})
 
 export const createSubscriptionOutput = z.discriminatedUnion('status', [
   z.object({

@@ -67,6 +67,15 @@ export const reservationView = z.object({
   approvalRequestId: id.nullable(),
   subscriptionId: id.nullable(),
   version: z.number().int().min(1),
-  can: z.object({ extend: z.boolean(), release: z.boolean(), undo: z.boolean() }),
+  can: z.object({
+    extend: z.boolean(),
+    release: z.boolean(),
+    undo: z.boolean(),
+    /**
+     * **Start subscription** for the held buyer: whoever made the hold, or someone who approves
+     * sales. Others see who holds it and whom to ask (PR 6 review).
+     */
+    subscribe: z.boolean(),
+  }),
 })
 export type ReservationView = z.infer<typeof reservationView>

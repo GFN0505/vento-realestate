@@ -14,6 +14,7 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import {
+  approvalRequests,
   contacts,
   entities,
   priceLists,
@@ -29,7 +30,9 @@ import {
 import { notFound } from '@/lib/errors'
 import { pageOffset } from '@/lib/paginate'
 import { scheduleOf, subscriptionMoney, subscriptionOverdueSql } from '@/modules/payments/seam'
+import { projectScope } from '@/modules/projects/project-access'
 import { kycFactOf, kycNeed } from './activation'
+import { discountApprovePlugin, UNIT_SUBJECT } from './discount.approvals'
 import { subscriptionScope } from './subscription-access'
 
 // Subscriptions list and detail (slice 3 plan §5): scoped by company (entityScope) and project;
@@ -160,7 +163,7 @@ export async function listSubscriptions(
         ? dir(subscriptions.contractPriceNgn)
         : dir(subscriptions.subscribedOn)
   const { limit, offset } = pageOffset(input)
-  const [rows, [count]] = await runQueries(ctx.db, [
+  const [rows, [count], [waiting]] = await runQueries(ctx.db, [
     () =>
       from(ctx.db)
         .where(where)
@@ -186,13 +189,44 @@ export async function listSubscriptions(
           ),
         )
         .where(where),
+    () => waitingApproval(ctx, input),
   ])
   return {
     items: await toRows(ctx.db, ctx.organizationId, rows, today),
     page: input.page,
     pageSize: input.pageSize,
     total: count?.n ?? 0,
+    waitingApproval: waiting?.n ?? 0,
   }
+}
+
+/** Pending discount approvals on units the member can see, in the list's company and project. */
+function waitingApproval(ctx: ReadCtx, input: z.output<typeof listSubscriptionsInput>) {
+  return ctx.db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(approvalRequests)
+    .innerJoin(
+      units,
+      and(
+        eq(units.organizationId, approvalRequests.organizationId),
+        eq(units.id, approvalRequests.subjectId),
+      ),
+    )
+    .innerJoin(
+      projects,
+      and(eq(projects.organizationId, units.organizationId), eq(projects.id, units.projectId)),
+    )
+    .where(
+      and(
+        eq(approvalRequests.organizationId, ctx.organizationId),
+        eq(approvalRequests.actionKey, discountApprovePlugin.key),
+        eq(approvalRequests.subjectType, UNIT_SUBJECT),
+        eq(approvalRequests.status, 'pending'),
+        projectScope(ctx),
+        input.projectId ? eq(projects.id, input.projectId) : undefined,
+        input.entityId ? eq(projects.entityId, input.entityId) : undefined,
+      ),
+    )
 }
 
 /** One subscription as the list shows it (create answers with it). */

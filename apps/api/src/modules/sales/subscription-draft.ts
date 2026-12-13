@@ -21,6 +21,7 @@ import {
   reservations,
   units,
   unitTypes,
+  users,
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { offeredOnProject } from '@/modules/payments/seam'
@@ -134,8 +135,10 @@ export async function subscriptionDraft(
       contactId: reservations.contactId,
       name: contacts.name,
       until: reservations.heldUntil,
+      byName: users.name,
     })
     .from(reservations)
+    .innerJoin(users, eq(users.id, reservations.createdByUserId))
     .innerJoin(
       contacts,
       and(
@@ -187,7 +190,11 @@ export async function subscriptionDraft(
     lastRates: await lastRates(ctx),
     sourceOfFundsAt: sofRule?.verifiedAt ? new Decimal(sofRule.value).toFixed(2) : null,
     heldFor: heldForOther
-      ? { name: heldForOther.name, until: heldForOther.until.toISOString() }
+      ? {
+          name: heldForOther.name,
+          until: heldForOther.until.toISOString(),
+          byName: heldForOther.byName,
+        }
       : null,
     refusal,
   }
