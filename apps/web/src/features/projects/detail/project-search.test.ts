@@ -89,6 +89,7 @@ describe("a project's address", () => {
       units: 'edit',
     })
     expect(validateProjectSearch({ tab: 'units', units: 'add' }).units).toBe('add')
+    expect(validateProjectSearch({ tab: 'units', units: 'price-sheet' }).units).toBe('price-sheet')
     expect(validateProjectSearch({ tab: 'units', units: 'edit' }).units).toBeUndefined()
     expect(validateProjectSearch({ tab: 'boq', unit, units: 'add' })).toMatchObject({
       unit: undefined,
