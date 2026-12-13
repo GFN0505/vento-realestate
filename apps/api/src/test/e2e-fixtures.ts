@@ -49,6 +49,7 @@
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
+ *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
@@ -1750,6 +1751,35 @@ async function createBuyersFixture() {
   return { ...fixture, vendor: { id: bua.id, name: bua.name, phone: vendorPhone } }
 }
 
+/**
+ * Reserve and subscribe (Sales slice 3 PR 6): the buyers fixture plus the starter payment plans
+ * and the golden thread's sales: Adaeze's offer on A-14, Chidi's in pounds on Parkview B-02,
+ * Bola Ade's 7% discount on Lekki Pearl C-11 waiting for the owner, and Ifeoma's hold on C-05.
+ */
+async function createSubscriptionsFixture() {
+  const fixture = await createBuyersFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedPaymentPlans } = await import('@/db/seed-payments')
+  const { seedSubscriptions } = await import('@/db/seed-subscriptions')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, people.sales?.email ?? ''))
+  if (!grace) throw new Error('The sales fixture has no Grace')
+  await seedPaymentPlans(db, [fixture.organizationId])
+  await seedSubscriptions(db, {
+    organizationId: fixture.organizationId,
+    grace,
+    storage: createStorage(env),
+  })
+  return fixture
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -2086,6 +2116,7 @@ async function main() {
     procurement: createProcurementFixture,
     sales: createSalesFixture,
     buyers: createBuyersFixture,
+    subscriptions: createSubscriptionsFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

@@ -41,6 +41,7 @@ import {
 import { NO_UNITS, unitCountColumns, unitCounts } from './project-units'
 import { hasSaleConflict, projectIdOf, unitProjectJoin } from './sales-access'
 import { projectBlock } from './unit-blocks'
+import { unitSaleState } from './unit-sale-state'
 import { typesOf } from './unit-types.service'
 
 // How units read (plan §4): the grid (one project, by block, ≤ 300 a page, its types and areas
@@ -317,13 +318,13 @@ function unitReadOnly(
 
 /** The unit sheet and page. */
 export async function unitDetail(
-  ctx: ReadCtx,
+  ctx: ReadCtx & Pick<ServiceContext, 'user'>,
   id: string,
   today: string = lagosTodayIso(),
 ): Promise<UnitDetail> {
   const projectId = await projectIdOf(ctx.db, ctx, units, id)
   const p = await loadProject(ctx.db, ctx, projectId)
-  const [[u], history, block] = await runQueries(ctx.db, [
+  const [[u], history, block, saleState] = await runQueries(ctx.db, [
     () =>
       ctx.db
         .select({
@@ -348,6 +349,7 @@ export async function unitDetail(
         .where(and(eq(units.organizationId, ctx.organizationId), eq(units.id, id))),
     () => priceHistory(ctx.db, ctx.organizationId, p.id, id),
     () => projectBlock(ctx.db, ctx, p.id),
+    () => unitSaleState(ctx.db, ctx, id),
   ])
   if (!u) throw new Error('unit in scope is gone')
   const unit = u.unit
@@ -403,12 +405,13 @@ export async function unitDetail(
       ...(saleRefusal('archived') && { archive: saleRefusal('archived') }),
     },
     readOnly,
+    ...saleState,
   }
 }
 
 /** A unit as a list row (archive and restore answer with it). */
 export async function unitRowOf(
-  ctx: ReadCtx,
+  ctx: ReadCtx & Pick<ServiceContext, 'user'>,
   id: string,
   today = lagosTodayIso(),
 ): Promise<UnitRow> {
