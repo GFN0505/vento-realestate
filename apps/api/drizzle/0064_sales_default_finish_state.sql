@@ -1,0 +1,1 @@
+ALTER TABLE "sales_settings" ADD COLUMN "default_finish_state" "finish_state";

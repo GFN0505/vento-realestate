@@ -128,15 +128,16 @@ Deductions come from the project's **refund terms** on the letter terms sheet (%
 **Starts from:** *Sales → Units* (a project picked) or the project's *Units tab* → **Price sheet**, or ⌘K "Share price sheet".
 
 **Steps** (per [the Sales spec](../specs/sales-and-crm.md), slice 3)
-1. **Price sheet** (1). The *price sheet sheet* previews the branded sheet: "Victoria Gardens Phase 2 · 18 units available · prices as at 8 Dec 2026, 14:05", "From Phase 2 prices, current since 1 Nov 2026", and what was left out ("Left out: 24 blocked by the caveat on Plot 22 · 3 without a price").
-2. **Share** on a phone (the share sheet, WhatsApp) or **Download PDF** on desktop (2). The *price sheet PDF*: a header band in the company's colour with its logo and tagline, the project summary (available, types, "From ₦85,000,000", "C of O granted" when granted), units grouped by type, payment plans as cards with their deposit, months and price change, the charges, the company's contact block, and the validity note.
-3. For a link that stays current: **Create link** (2) → **Copy link** or **Share** (3). Toast "Link created. Anyone with it sees available units and prices." The *public price sheet page* shows the same, live, in one column on a phone; the PDF now carries its QR code.
-4. Later: **Turn off link** (2 from the Units page), with Undo for the toast.
+1. **Price sheet** (1). The *price sheet sheet* previews the branded sheet: "Victoria Gardens Phase 2 · 18 of 60 units available · prices as at 8 Dec 2026, 14:05", "From Phase 2 prices, current since 1 Nov 2026", and what was left out ("Left out: 24 blocked by the caveat on Plot 22 · 3 without a price").
+2. **Share** on a phone (the share sheet, WhatsApp) or **Download PDF** on desktop (2). The *price sheet PDF* (design price-sheet.md §8): a band in the company's colour with its logo and tagline, the project name, location and "Prices as at"; one table of home type, price with its finish state, units left or "Sold out", and plan names; the validity note and the contact bar. No unit numbers, sizes or blocks.
+3. For a link that stays current: **Create link** (2) → **Copy link** or **Share link** (3). Toast "Link created. Anyone with it sees available units and prices." The *public price sheet page* shows the same, live, in one column on a phone, with **Download PDF**. *(Changed: no QR code, §8.)*
+4. Later: **Turn off link** (2 from the Units page), with Undo on the toast ("Link turned off"); the same address works again.
+5. For buyers weighing several projects: **All projects in {company}** at the foot of the sheet → **Download combined PDF** (one table per project, up to 50; projects with no current list or nothing to sell are named as left out).
 
 **Behind the scenes:** prices only from the current approved list (decision 0040); only sellable units; the page is read live, `noindex`, cookie- and analytics-free, rate-limited, and shows nothing about buyers, reservations, discounts or staff; `sales.price_sheet.issued` and the link events in the audit trail.
 **Done when:** the buyer has the PDF or link and sees only what's available today at approved prices.
 **Watch for:** no current price list (Share, Download and Create link off with the reason; a live link says prices aren't available); a scheduled list taking over at Lagos midnight (the link changes by itself; an old PDF keeps its "as at"); units on blocked land (left out, never marked); every unit taken (the staff sheet says so; the link shows "All units … are taken"); a turned-off link (404 page that names no one); too many views (429 "Too many requests. Try again in a minute."); no branding yet (the name wordmark and default colour, with a nudge to Branding).
-**Target:** 2 taps for the PDF, 3 for a link, under 15 seconds. **Test:** `e2e/sales/price-sheet.spec.ts` **Status:** draft
+**Target:** 2 taps for the PDF, 3 for a link, under 15 seconds. **Test:** `e2e/sales/price-sheet.spec.ts` **Status:** changed (built in Sales slice 3 PRs 2 and 5; the §8 table replaces plan cards and the QR code; the combined sheet added)
 
 ## J-SAL-11 · Send a buyer application form and review it
 **Who / how often:** Sales agent sends, several times a week; the prospect fills it in once; Sales manager reviews daily.

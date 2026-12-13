@@ -18,7 +18,10 @@ import { stubTiles } from './stub-tiles'
 
 export { expect }
 
-export type SalesFixture = ProjectsFixture
+/** Kemi Adebayo, an Auditor: Settings and Sales view, nothing more. */
+export type SalesFixture = Omit<ProjectsFixture, 'members'> & {
+  members: ProjectsFixture['members'] & { auditor: { email: string; name: string } }
+}
 
 export const GARDENS = 'E2E Gardens'
 

@@ -303,6 +303,8 @@ export const salesSettings = pgTable(
     fxTolerancePercent: numeric({ precision: 5, scale: 2 }).notNull().default('5.00'),
     /** Owner decision B: active holds per agent, approval holds included. */
     holdLimit: smallint().notNull().default(10),
+    /** The finish a new unit type starts with (Add units); null = not stated. */
+    defaultFinishState: finishState(),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,

@@ -18,6 +18,7 @@ import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject, type ProjectRecord, projectTarget } from '@/modules/projects/project-access'
 import { lockWritableProject, projectIdOf, salesMetadata } from './sales-access'
+import { salesRules } from './sales-settings.service'
 
 // Unit types (plan §2, question 9): per project, up to 30, editable, removed only while no unit
 // and no price uses them. A new size doesn't change existing units (they copied it). Every
@@ -117,6 +118,10 @@ export async function insertTypes(
 ): Promise<TypeRow[]> {
   if (input.length === 0) return []
   await assertTypeRoom(tx, ctx.organizationId, p.id, input.length)
+  // A type that doesn't say its finish starts with Settings → Sales' default; null says "not stated".
+  const fallback = input.some((t) => t.finishState === undefined)
+    ? (await salesRules(tx, ctx.organizationId)).defaultFinishState
+    : null
   const rows = await tx
     .insert(unitTypes)
     .values(
@@ -127,7 +132,7 @@ export async function insertTypes(
         kind: t.kind,
         bedrooms: t.bedrooms ?? null,
         sizeSqm: t.sizeSqm,
-        finishState: t.finishState ?? null,
+        finishState: t.finishState === undefined ? fallback : t.finishState,
         createdByUserId: ctx.user.id,
       })),
     )

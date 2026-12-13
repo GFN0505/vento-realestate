@@ -22,8 +22,8 @@ export const LIST_FILTERS: readonly UnitListFilter[] = [
 ]
 export const LIST_SORTS: readonly UnitListSort[] = ['number', 'price', 'status', 'updated']
 
-/** Add units, Edit unit (with `unit`), Unit types. */
-export const UNITS_SHEETS = ['add', 'edit', 'types'] as const
+/** Add units, Edit unit (with `unit`), Unit types, the price sheet (slice 3). */
+export const UNITS_SHEETS = ['add', 'edit', 'types', 'price-sheet'] as const
 export type UnitsSheet = (typeof UNITS_SHEETS)[number]
 
 export type UnitsSearch = {

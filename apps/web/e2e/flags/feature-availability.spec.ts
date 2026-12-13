@@ -109,9 +109,10 @@ async function expectNoModulesAnywhere(page: Page, mobile: boolean, owner = fals
     await page.keyboard.press('Escape')
   }
   await openPalette(page)
+  // Settings sections are core on every plan; Branding is one (platform, no flag: decision 0045).
   await expect(
     page.getByRole('option', {
-      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Roles|My security|Approval|Audit)/,
+      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Branding|Roles|My security|Approval|Audit)/,
     }),
   ).toHaveCount(0)
   await page.getByPlaceholder('Type a page or action').fill('parcels')

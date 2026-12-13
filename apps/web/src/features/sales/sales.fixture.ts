@@ -11,6 +11,7 @@ export const IDS = {
   unit: '01900000-0000-7000-8000-0000000000d1',
   phase2: '01900000-0000-7000-8000-0000000000e2',
   phase3: '01900000-0000-7000-8000-0000000000e3',
+  entity: '01900000-0000-7000-8000-0000000000f1',
 } as const
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -49,6 +50,7 @@ export function gridFixture(overrides: Partial<UnitGrid> = {}): UnitGrid {
     project: {
       id: IDS.project,
       name: 'Victoria Gardens Phase 2',
+      entityId: IDS.entity,
       entityName: 'Victoria Gardens Dev. Ltd',
       readOnly: null,
     },

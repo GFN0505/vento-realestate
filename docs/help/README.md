@@ -63,5 +63,8 @@ docs/help/
 | [Set unit prices with a price list](sales/set-unit-prices.md) | J-SAL-01 (steps 4–5) | written |
 | [Add a buyer](sales/add-a-buyer.md) | J-SAL-09 | written |
 | [Record and verify a buyer's KYC](compliance/record-and-verify-kyc.md) | J-CMP-01 | written |
+| [Brand your documents](getting-started/brand-your-documents.md) | J-ONB-14 | written |
+| [Share availability and prices](sales/share-availability-and-prices.md) | J-SAL-10 | written |
+| [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
 
 Status: `todo` · `written` · `published`

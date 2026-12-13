@@ -1684,7 +1684,31 @@ async function createSalesFixture() {
     managerMemberId: null,
   })
   for (const name of ['Block A', 'Block B', 'Block C']) await f.createArea(db, org, gardens, name)
-  return { ...fixture, projects: { ...fixture.projects, 'E2E Gardens': gardens.id } }
+  // Kemi Adebayo, an auditor: reads Settings and Sales, changes nothing (the read-only views).
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const auditorRole = await f.createCustomRole(
+    db,
+    { id: fixture.organizationId },
+    {
+      name: 'Auditor',
+      permissions: { settings: ['view'], sales: ['view'], projects: ['view'] },
+    },
+  )
+  const kemi = await passwordUser(db, 'Kemi Adebayo', 'e2e.sales.auditor')
+  const roleOrg = {
+    id: fixture.organizationId,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  await f.createMember(db, roleOrg as Parameters<typeof f.createMember>[1], {
+    role: 'viewer',
+    roleId: auditorRole.id,
+    user: kemi,
+  })
+  return {
+    ...fixture,
+    members: { ...fixture.members, auditor: { email: kemi.email, name: kemi.name } },
+    projects: { ...fixture.projects, 'E2E Gardens': gardens.id },
+  }
 }
 
 /**

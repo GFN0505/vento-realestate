@@ -236,6 +236,16 @@ describe('previewBranding', () => {
       expect(preview.sheetHtml).toContain('+234 801 234 5678')
       expect(preview.sheetHtml).not.toContain('Vento Real Estate')
     }))
+
+  it("draws a company's own branding in the company's name", () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const owner = await w.ctx(w.org.owner)
+      const preview = await previewBranding(owner, { ...input({}), entityId: w.parkview.id })
+      expect(preview.sheetHtml).toContain('<p class="wordmark">Parkview Residences SPV Ltd</p>')
+      expect(preview.letterHeadHtml).toContain('Parkview Residences SPV Ltd')
+      expect(preview.letterHeadHtml).not.toContain(w.org.name)
+    }))
 })
 
 describe('brand_logo uploads', () => {

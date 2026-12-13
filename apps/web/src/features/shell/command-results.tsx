@@ -3,6 +3,7 @@ import { useLocation, useRouter } from '@tanstack/react-router'
 import {
   Building2Icon,
   BuildingIcon,
+  CalendarRangeIcon,
   ClockIcon,
   EyeIcon,
   EyeOffIcon,
@@ -15,6 +16,7 @@ import {
   ListChecksIcon,
   LockKeyholeIcon,
   LogOutIcon,
+  PaletteIcon,
   PlusIcon,
   ShieldCheckIcon,
   ShieldPlusIcon,
@@ -59,11 +61,13 @@ import { useShellActions } from './use-shell-actions'
 const SECTION_ICONS: Record<SettingsKey, typeof UsersIcon> = {
   organization: Building2Icon,
   companies: BuildingIcon,
+  branding: PaletteIcon,
   team: UsersIcon,
   roles: ShieldCheckIcon,
   'approval-rules': WorkflowIcon,
   'audit-log': HistoryIcon,
   sales: TagIcon,
+  'payment-plans': CalendarRangeIcon,
   security: LockKeyholeIcon,
 }
 

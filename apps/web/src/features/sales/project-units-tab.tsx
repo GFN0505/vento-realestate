@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
 import { LazyAddUnits } from './bulk/add-units-lazy'
+import { LazyPriceSheet } from './price-sheet/price-sheet-lazy'
 import type { ProjectUnitsTabProps } from './project-units-tab-lazy'
 import { LazyEditUnitSheet, LazyUnitSheet } from './unit/unit-sheet-lazy'
 import { AddUnitsButton } from './units/add-units-button'
+import { PriceSheetButton } from './units/price-sheet-button'
 import { ProjectGrid } from './units/project-grid'
 
 const link =
@@ -13,7 +15,8 @@ const link =
 
 /**
  * Units on a project (pattern, Sales slice 1): the same grid as Sales → Units for this project,
- * **Add units**, a link to its price lists, and Land's banner when the land blocks sales.
+ * **Price sheet** (slice 3), **Add units**, a link to its price lists, and Land's banner when the
+ * land blocks sales.
  */
 export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabProps) {
   const access = useEffectiveAccess()
@@ -41,9 +44,12 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
             Price lists
           </Link>
         </div>
-        {project.units && canAdd && (
-          <AddUnitsButton onClick={address.openAddUnits} className="max-md:hidden" />
-        )}
+        <div className="flex items-center gap-2">
+          {project.units && <PriceSheetButton onClick={address.openPriceSheet} />}
+          {project.units && canAdd && (
+            <AddUnitsButton onClick={address.openAddUnits} className="max-md:hidden" />
+          )}
+        </div>
       </div>
       <ProjectGrid
         projectId={project.id}
@@ -63,6 +69,11 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
       <LazyEditUnitSheet
         unitId={search.units === 'edit' ? search.unit : undefined}
         onClose={address.closeEditUnit}
+      />
+      <LazyPriceSheet
+        open={search.units === 'price-sheet'}
+        projectId={project.id}
+        onClose={address.closeUnitsSheet}
       />
       <LazyAddUnits
         open={search.units === 'add'}

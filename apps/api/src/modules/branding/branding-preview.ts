@@ -79,7 +79,9 @@ export async function previewBranding(ctx: ServiceContext, input: Input): Promis
   const logo = await loadLogo(ctx.db, ctx.storage, ctx.organizationId, input.logoFileId, {
     ownUploadBy: ctx.user.id,
   })
-  const model = specimen(ctx.organizationName, company, new Date())
+  // A company's own branding stands in its own name: the wordmark and the letter heading say it.
+  const shownName = input.entityId ? company : ctx.organizationName
+  const model = specimen(shownName, company, new Date())
   model.contact = {
     phone: input.phone,
     email: input.email,
@@ -95,11 +97,11 @@ export async function previewBranding(ctx: ServiceContext, input: Input): Promis
   const uri = dataUriLogo(logo)
   const mark = uri
     ? html`<img src="${uri.src}" alt="" style="max-height:32px;max-width:140px">`
-    : html`<strong>${ctx.organizationName}</strong>`
+    : html`<strong>${shownName}</strong>`
   return {
     sheetHtml: sheetHtml(model, brand, { nonce: 'preview', logo: uri, pdfHref: null }),
     letterHeadHtml: String(
-      html`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:3px solid ${colours.primary};font:14px/1.4 ui-sans-serif,system-ui,sans-serif;color:#15172B">${mark}<div><div style="font-weight:600">${ctx.organizationName}</div><div style="color:#5E6387">${company}</div></div></div>`,
+      html`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:3px solid ${colours.primary};font:14px/1.4 ui-sans-serif,system-ui,sans-serif;color:#15172B">${mark}<div><div style="font-weight:600">${shownName}</div></div></div>`,
     ),
     deepened: colours.primaryDeepened || colours.accentDeepened,
   }

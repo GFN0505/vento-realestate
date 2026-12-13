@@ -30,9 +30,7 @@ test('Settings → Sales: Save waits for a change, refuses a non-percentage, sav
   await owner.goto('/settings/sales')
   await expect(owner.getByRole('heading', { name: 'Sales', level: 1 })).toBeVisible()
   await expect(owner.getByText('How your team sells units.')).toBeVisible()
-  await expect(
-    owner.getByText('Discounts up to this need no approval. Used when subscriptions arrive.'),
-  ).toBeVisible()
+  await expect(owner.getByText('Discounts up to this need no approval.')).toBeVisible()
   const limit = owner.getByLabel('Discount limit')
   const save = owner.getByRole('button', { name: 'Save', exact: true })
   await expect(limit).toHaveValue('5')
@@ -77,6 +75,11 @@ test('Settings → Sales: a change made meanwhile is refused as stale and the ne
   await expect(owner.getByLabel('Discount limit')).toHaveValue('9')
   // ...and says why, so the 8 that was typed doesn't vanish without a word.
   await expect(owner.getByRole('alert')).toContainText(/changed .* a moment ago/)
+  await expect(owner.getByRole('alert')).toContainText('You typed Discount limit 8%.')
+  await owner.getByRole('button', { name: 'Use what I typed' }).click()
+  await expect(owner.getByLabel('Discount limit')).toHaveValue('8')
+  await owner.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(owner.getByText('Discount limit set to 8%')).toBeVisible()
 })
 
 test('Settings → Sales: loading and the error with Try again; Sales staff (no Settings) get the 403', async ({

@@ -128,6 +128,7 @@ export const LIST_STATUS_CHIPS = [
 export const UNITS_COPY = {
   title: 'Units',
   add: 'Add units',
+  priceSheet: 'Price sheet',
   empty: 'No units yet. Units are what you sell: plots, houses, flats or shops, each with a price.',
   filtered: 'No units match these filters.',
   loadError: "Units couldn't load. Check your connection and try again.",

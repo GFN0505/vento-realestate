@@ -32,6 +32,8 @@ export type FileDropProps = {
    * device without its location (KYC). A thrown error's message is shown, and the file isn't added.
    */
   prepare?: (file: File) => Promise<File>
+  /** The zone's line while `prepare` runs; defaults to the photo wording. */
+  preparingTitle?: string
   /** What the pickers offer, when it's wider than the purpose's kinds (photos `prepare` converts). */
   accept?: string
 }
@@ -58,6 +60,7 @@ export function FileDrop({
   disabled = false,
   className,
   prepare,
+  preparingTitle = 'Preparing the photo…',
   accept,
 }: FileDropProps) {
   const [dragging, setDragging] = useState(false)
@@ -135,7 +138,7 @@ export function FileDrop({
       >
         <UploadIcon aria-hidden className="mb-1 size-5 text-muted-foreground" strokeWidth={1.8} />
         <p className="font-semibold text-[13px] text-foreground">
-          {preparing ? 'Preparing the photo…' : title}
+          {preparing ? preparingTitle : title}
         </p>
         <p className="text-muted-foreground text-xs">
           {hint ?? `Up to ${formatFileSize(def.maxBytes)}.`}

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   Building2Icon,
+  FileTextIcon,
   LayoutGridIcon,
   LoaderCircleIcon,
   PlusIcon,
@@ -68,10 +69,11 @@ function useProjectPageId(): string | undefined {
 }
 
 /**
- * Sales in ⌘K (slice 1 plan §7, slice 2 plan §7): **Go to Units**, **Go to Price lists**, **Go to
- * Buyers**, **Add units** and **Add buyer** (Sales create), **New price list** (Sales edit), on a
- * project's page **Add units to this project**, units the server finds by number ("A-14 ·
- * Victoria Gardens Phase 2") and buyers by name, phone or email ("Chidi Eze · Diaspora · UK").
+ * Sales in ⌘K (slice 1 plan §7, slice 2 plan §7, slice 3 plan §7): **Go to Units**, **Go to Price
+ * lists**, **Go to Buyers**, **Share price sheet** (the shell's project, or pick one), **Add
+ * units** and **Add buyer** (Sales create), **New price list** (Sales edit), on a project's page
+ * **Add units to this project**, units the server finds by number ("A-14 · Victoria Gardens
+ * Phase 2") and buyers by name, phone or email ("Chidi Eze · Diaspora · UK").
  * "Go to Contacts" comes from the navigation registry. ID numbers are never searchable here.
  */
 export function SalesCommands({ search, close }: { search: string; close: () => void }) {
@@ -138,6 +140,24 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
         >
           <UsersIcon aria-hidden />
           Go to Buyers
+        </CommandItem>
+        <CommandItem
+          value="sales:price-sheet"
+          keywords={['Share price sheet', 'availability prices pdf whatsapp link what is left']}
+          onSelect={go(() =>
+            router.navigate({
+              to: '/sales/units',
+              // The shell's company and project stay: the sheet is that project's.
+              search: (prev) => ({
+                entity: prev.entity,
+                project: prev.project,
+                sheet: 'price-sheet',
+              }),
+            }),
+          )}
+        >
+          <FileTextIcon aria-hidden />
+          Share price sheet
         </CommandItem>
         {canCreate && (
           <CommandItem

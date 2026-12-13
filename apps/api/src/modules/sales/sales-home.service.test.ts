@@ -122,6 +122,7 @@ describe('sales.settings', () => {
         offerDays: 7,
         fxTolerancePercent: '5.00',
         holdLimit: 10,
+        defaultFinishState: null,
         version: 0,
         can: { edit: true },
       })
@@ -135,6 +136,7 @@ describe('sales.settings', () => {
         offerDays: 7,
         fxTolerancePercent: '5.00',
         holdLimit: 10,
+        defaultFinishState: null,
         version: 1,
         can: { edit: true },
       })
