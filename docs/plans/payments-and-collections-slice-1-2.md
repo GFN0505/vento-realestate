@@ -253,10 +253,10 @@ Plans ride `forFeature('sales')` under `sales.planTemplates.*`; money rides `for
 Through the real services, with `today` passed explicitly so back-dated rows are exact:
 - Starter templates (from organization creation); no price changes, so the golden thread's prices hold.
 - Collection accounts (fictional): Victoria Gardens Dev. Ltd · Wema Bank · 0123456789 · NGN; Parkview Residences SPV Ltd · Access Bank NGN and Access Bank GBP domiciliary 1234567890; Lekki Pearl Estates Ltd · Zenith Bank NGN.
-- Adaeze, SUB A-14: RCT by Tunde Ola, ₦29,750,000.00 bank transfer into Wema → deposit and legal fee paid → `active`.
+- Adaeze, SUB A-14: RCT by Aisha Bello (Finance; Tunde Ola stays a viewer in the seed, owner's decision 12, so the owner is there to approve a reversal and Ngozi to clear cash), ₦29,750,000.00 bank transfer into Wema → deposit and legal fee paid → `active`.
 - Chidi, Parkview B-02, GBP: £12,600.00 foreign transfer at ₦1,960/£ (`cbn_official`, the subscription date) = ₦24,696,000.00 → `active`.
 - Tunde Bakare, Lekki Pearl C-09: deposit ₦21,600,000 and five instalments of ₦4,200,000 paid; the last three unpaid → about 61–90 days, ₦12,600,000.00 overdue.
-- Kelechi Nwosu, Lekki Pearl C-04: deposit by transfer → `active`; ₦6,000,000.00 **cash** by Tunde Ola **held for AML review**.
+- Kelechi Nwosu, Lekki Pearl C-04: deposit by transfer → `active`; ₦6,000,000.00 **cash** by Aisha Bello **held for AML review**.
 - `seed-payments.test.ts`: totals, statuses, the held receipt, Tunde's bucket, no reversal.
 
 ---

@@ -33,16 +33,16 @@ import {
 import { type Person, saleInputOf, seedContextOf, taken, unitAndBuyer } from './seed-subscriptions'
 
 // The golden thread's money (payments plan §9), through the real services: the companies' bank
-// accounts (Aisha), Tunde Bakare's and Kelechi's sales (Grace), and the receipts (Tunde Ola):
+// accounts and the receipts (Aisha, Finance), Tunde Bakare's and Kelechi's sales (Grace):
 // Adaeze's and Chidi's deposits activate their sales, Tunde Bakare is 61–90 days behind, and
-// Kelechi's ₦6m in cash is held for AML review. Receipts are never emailed. Run after
-// seed-subscriptions.ts. Idempotent: an account, sale or receipt already there is left alone.
+// Kelechi's ₦6m in cash is held for AML review. Aisha records, so someone else is there for the
+// demo: the owner approves a reversal (Finance or Owner by default) and Ngozi (Compliance edit)
+// clears the cash. Receipts are never emailed. Run after seed-subscriptions.ts. Idempotent: an account, sale or receipt already there is left alone.
 
 export type ReceiptsSeedInput = {
   organizationId: string
   aisha: Person
   grace: Person
-  tunde: Person
   storage: Storage
   today?: string
   now?: Date
@@ -270,7 +270,6 @@ export async function seedReceipts(
   const base = { organizationId: input.organizationId, storage: input.storage }
   const aisha = await seedContextOf(db, { ...base, grace: input.aisha })
   const grace = await seedContextOf(db, { ...base, grace: input.grace })
-  const tunde = await seedContextOf(db, { ...base, grace: input.tunde })
   const out: ReceiptsSeedResult = { accounts: await seedAccounts(aisha), sales: 0, receipts: 0 }
 
   const mailer = createMemoryTransport()
@@ -284,9 +283,9 @@ export async function seedReceipts(
     out.sales++
   }
 
-  out.receipts += await tundeBakare(tunde)
+  out.receipts += await tundeBakare(aisha)
   for (const r of RECEIPT_SEEDS) {
-    const ok = await record(tunde, { ...r, currency: r.fx ? 'GBP' : 'NGN', receivedOn: today })
+    const ok = await record(aisha, { ...r, currency: r.fx ? 'GBP' : 'NGN', receivedOn: today })
     if (ok) out.receipts++
   }
   return out

@@ -359,10 +359,10 @@ Subscription "Refund due ₦23,800,000.00" → **Record refund payment** (1) →
 ## Seed data (golden thread)
 - **Templates** (organization): Outright (100%, 0 months), 6 months (40%), 12 months (30%, default), 24 months (30%), all 0% price change (the boards' +5% and +12% aren't seeded, so the golden thread's prices hold).
 - **Collection accounts**: Victoria Gardens Dev. Ltd · Wema Bank · 0123456789 · NGN; Parkview Residences SPV Ltd · Access Bank · NGN, and Access Bank · GBP domiciliary · 1234567890; Lekki Pearl Estates Ltd · Zenith Bank · NGN. All fictional.
-- **Adaeze, SUB A-14** (24 months, as in the worked example): RCT recorded by Tunde Ola for ₦29,750,000.00 by bank transfer into Wema, covering deposit and legal fee, so the subscription is `active` (Sales' seed says so).
+- **Adaeze, SUB A-14** (24 months, as in the worked example): RCT recorded by Aisha Bello (in the seed; Tunde Ola is a viewer there until custom roles) for ₦29,750,000.00 by bank transfer into Wema, covering deposit and legal fee, so the subscription is `active` (Sales' seed says so).
 - **Chidi, Parkview B-02** (GBP, 12 months): deposit £12,600.00 by foreign transfer at ₦1,960/£ (CBN) = ₦24,696,000.00 (golden step 12).
 - **Tunde Bakare, Lekki Pearl C-09** (₦72,000,000, 12 months, 30%): deposit ₦21,600,000 and five instalments of ₦4,200,000 paid; the three due on the 1st of the last three months unpaid, so on the seed date he is about 61–90 days overdue, ₦12,600,000.00 (golden step 18; the boards' "₦9.8m · 4 buyers" gives way). Dates are relative to the seed date.
-- **New buyer for golden step 14's large cash** (a Sales seed row this spec adds): **Kelechi Nwosu** (Lagos, `local`, NIN verified), **Lekki Pearl C-04**, ₦72,000,000, 12 months, 30% deposit paid by transfer, so `active`; a ₦6,000,000.00 **cash** receipt for his first instalments is **held for AML review**, recorded by Tunde Ola and not yet cleared (Ngozi clears it in the demo).
+- **New buyer for golden step 14's large cash** (a Sales seed row this spec adds): **Kelechi Nwosu** (Lagos, `local`, NIN verified), **Lekki Pearl C-04**, ₦72,000,000, 12 months, 30% deposit paid by transfer, so `active`; a ₦6,000,000.00 **cash** receipt for his first instalments is **held for AML review**, recorded by Aisha Bello and not yet cleared (Ngozi clears it in the demo).
 - **Lekki Pearl refund terms** (slice 5): cancellation 10% (clause 9.1), default 15% (clause 9.2).
 - **Automatic reminders** off (as for a new customer).
 

@@ -7,6 +7,7 @@ import { ensureStarterTemplates } from '@/modules/payments/plans.service'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createEntity, createMember, createOrganization } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
 import type { DbOrTx } from './client'
 import { collectionAccounts, receiptReversals, receipts, subscriptions, units } from './schema'
 import { seedBranding } from './seed-branding'
@@ -36,7 +37,8 @@ async function world(tx: DbOrTx) {
   const aisha = await createMember(tx, org, { role: 'finance', name: 'Aisha Bello' })
   const kunle = await createMember(tx, org, { role: 'project_manager', name: 'Kunle Ojo' })
   const grace = await createMember(tx, org, { role: 'sales', name: 'Grace Umeh' })
-  const tunde = await createMember(tx, org, { role: 'finance', name: 'Tunde Ola' })
+  // As seed.ts: Tunde Ola stays a viewer (owner's decision 12), Aisha records.
+  await createMember(tx, org, { role: 'viewer', name: 'Tunde Ola' })
   await seedDefaultRules(tx, org.id, org.ownerMemberId)
   const storage = createMemoryStorage()
   await seedLand(tx, {
@@ -52,7 +54,7 @@ async function world(tx: DbOrTx) {
   await ensureStarterTemplates(tx, org.id)
   await seedBranding(tx, { organizationId: org.id, owner: org.owner, grace: grace.user, storage })
   await seedSubscriptions(tx, { organizationId: org.id, grace: grace.user, storage })
-  return { org, aisha, grace, tunde, storage }
+  return { org, aisha, grace, ngozi, storage }
 }
 
 describe('seedReceipts', { timeout: 180_000 }, () => {
@@ -63,7 +65,6 @@ describe('seedReceipts', { timeout: 180_000 }, () => {
         organizationId: w.org.id,
         aisha: w.aisha.user,
         grace: w.grace.user,
-        tunde: w.tunde.user,
         storage: w.storage,
       }
       // Tunde Bakare's deposit + 5 instalments, Adaeze, Chidi, Kelechi's deposit and cash.
@@ -126,7 +127,7 @@ describe('seedReceipts', { timeout: 180_000 }, () => {
         .from(receipts)
         .where(and(eq(receipts.organizationId, w.org.id), eq(receipts.status, 'held')))
       expect(held.map((r) => [r.amount, r.method, r.recordedByUserId])).toEqual([
-        ['6000000.00', 'cash', w.tunde.user.id],
+        ['6000000.00', 'cash', w.aisha.user.id],
       ])
       expect(
         await tx
@@ -134,5 +135,28 @@ describe('seedReceipts', { timeout: 180_000 }, () => {
           .from(receiptReversals)
           .where(eq(receiptReversals.organizationId, w.org.id)),
       ).toEqual([])
+
+      // The demo works with someone other than the recorder: Ngozi may clear the cash, and
+      // Aisha's reversal request waits for the owner, who can approve it.
+      const ngozi = clientAs(tx, w.ngozi.user, { storage: w.storage }).client
+      const [cashRow] = (await ngozi.finance.heldCash.list({})).items
+      expect(cashRow).toMatchObject({ amount: '6000000.00', reason: 'cash_limit', refusal: null })
+      const asked = await clientAs(tx, w.aisha.user, {
+        storage: w.storage,
+      }).client.finance.receipts.reverse({
+        id: held[0]?.id ?? '',
+        reason: 'wrong_amount',
+        note: 'Demo: checking who approves',
+      })
+      if (asked.status !== 'pending') throw new Error('expected the reversal to wait')
+      await clientAs(tx, w.org.owner, { storage: w.storage }).client.approvals.decide({
+        requestId: asked.requestId,
+        decision: 'approve',
+      })
+      const [reversed] = await tx
+        .select()
+        .from(receipts)
+        .where(eq(receipts.id, held[0]?.id ?? ''))
+      expect(reversed?.status).toBe('reversed')
     }))
 })

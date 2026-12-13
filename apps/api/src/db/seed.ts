@@ -1039,7 +1039,6 @@ async function seedVentoReceipts() {
     organizationId: org.id,
     aisha: await person('aisha@ventohomes.ng'),
     grace: await person('grace@ventohomes.ng'),
-    tunde: await person('tunde@ventohomes.ng'),
     storage: seedStorage,
   })
 }
