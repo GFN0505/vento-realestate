@@ -1,0 +1,79 @@
+import { type Currency, dueDateText, moneyText } from '@vento/shared'
+import { LoaderCircleIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { Sale } from './sale-values'
+
+type Props = {
+  sale: Sale | null
+  currency: Currency
+  first: boolean
+  last: boolean
+  approval: boolean
+  pending: boolean
+  online: boolean
+  onBack: () => void
+  onNext: () => void
+}
+
+/**
+ * Pinned under every step (spec *New subscription*): Total, Deposit · due by, First instalment,
+ * then Back and Next (or **Create subscription** / **Send for approval** on Review). The figures
+ * keep their space while they're worked out, so nothing jumps.
+ */
+export function FlowFooter({
+  sale,
+  currency,
+  first,
+  last,
+  approval,
+  pending,
+  online,
+  onBack,
+  onNext,
+}: Props) {
+  const t = sale?.schedule?.totals ?? null
+  const money = (v: string | null | undefined) => (v ? moneyText(v, currency) : '—')
+  return (
+    <div className="flex flex-col gap-3">
+      <dl aria-live="polite" className="grid grid-cols-3 gap-2 text-[12px] leading-tight">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground">Total</dt>
+          <dd className="truncate font-semibold text-[13px] tabular-nums">{money(t?.total)}</dd>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="truncate text-muted-foreground">
+            Deposit{t ? ` · due by ${dueDateText(t.depositDueOn).replace(/ \d{4}$/, '')}` : ''}
+          </dt>
+          <dd className="truncate font-semibold text-[13px] tabular-nums">{money(t?.deposit)}</dd>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="truncate text-muted-foreground">First instalment</dt>
+          <dd className="truncate font-semibold text-[13px] tabular-nums">
+            {t?.fullPayment
+              ? 'None'
+              : t?.firstInstalmentOn
+                ? dueDateText(t.firstInstalmentOn)
+                : '—'}
+          </dd>
+        </div>
+      </dl>
+      <div className="flex items-center justify-end gap-2">
+        {!first && (
+          <Button type="button" variant="outline" onClick={onBack} className="mr-auto max-md:h-11">
+            Back
+          </Button>
+        )}
+        <Button
+          type="button"
+          onClick={onNext}
+          disabled={pending || (last && !online)}
+          aria-busy={pending || undefined}
+          className="max-md:h-11 max-md:flex-1"
+        >
+          {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+          {last ? (approval ? 'Send for approval' : 'Create subscription') : 'Next'}
+        </Button>
+      </div>
+    </div>
+  )
+}

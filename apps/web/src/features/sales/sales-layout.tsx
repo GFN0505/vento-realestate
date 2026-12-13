@@ -5,12 +5,14 @@ const tab =
   'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
- * Sales' pages under one row of tabs: Units, Price lists and Buyers (Subscriptions joins with
- * slice 3). A unit's own page has a back link instead. `/sales` itself opens Units.
+ * Sales' pages under one row of tabs: Units, Price lists, Buyers and Subscriptions. A
+ * unit's or a subscription's own page has a back link instead. `/sales` itself opens Units.
  */
 export function SalesLayout() {
   const matchRoute = useMatchRoute()
-  const onUnit = Boolean(matchRoute({ to: '/sales/units/$unitId' }))
+  const onUnit =
+    Boolean(matchRoute({ to: '/sales/units/$unitId' })) ||
+    Boolean(matchRoute({ to: '/sales/subscriptions/$subscriptionId' as '/sales/subscriptions/{-$subscriptionId}' }))
   // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
   // the company and project.
   if (matchRoute({ to: '/sales' })) return <Navigate to="/sales/units" replace />
@@ -26,6 +28,7 @@ export function SalesLayout() {
               ['/sales/units', 'Units'],
               ['/sales/price-lists', 'Price lists'],
               ['/sales/buyers', 'Buyers'],
+              ['/sales/subscriptions/{-$subscriptionId}', 'Subscriptions'],
             ] as const
           ).map(([to, label]) => (
             <Link

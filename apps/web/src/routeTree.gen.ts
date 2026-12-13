@@ -77,6 +77,7 @@ import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_she
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
 import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
+import { Route as AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport } from './routes/_app/_shell/sales/subscriptions.{-$subscriptionId}'
 import { Route as AppShellSalesUnitsUnitIdRouteImport } from './routes/_app/_shell/sales/units_.$unitId'
 import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_shell/settings/roles/index'
 import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_shell/settings/roles/$roleId'
@@ -435,6 +436,12 @@ const AppShellProjectsProjectIdImportBoqRoute =
     path: '/$projectId/import-boq',
     getParentRoute: () => AppShellProjectsRoute,
   } as any)
+const AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route =
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport.update({
+    id: '/subscriptions/{-$subscriptionId}',
+    path: '/subscriptions/{-$subscriptionId}',
+    getParentRoute: () => AppShellSalesRoute,
+  } as any)
 const AppShellSalesUnitsUnitIdRoute =
   AppShellSalesUnitsUnitIdRouteImport.update({
     id: '/units_/$unitId',
@@ -520,6 +527,7 @@ export interface FileRoutesByFullPath {
   '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
@@ -584,6 +592,7 @@ export interface FileRoutesByTo {
   '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
@@ -658,6 +667,7 @@ export interface FileRoutesById {
   '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/_app/_shell/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/_app/_shell/sales/units_/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
@@ -730,6 +740,7 @@ export interface FileRouteTypes {
     | '/purchase-orders/'
     | '/settings/'
     | '/projects/$projectId/import-boq'
+    | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
     | '/settings/roles/'
@@ -794,6 +805,7 @@ export interface FileRouteTypes {
     | '/purchase-orders'
     | '/settings'
     | '/projects/$projectId/import-boq'
+    | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
     | '/settings/roles'
@@ -867,6 +879,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/purchase-orders/'
     | '/_app/_shell/settings/'
     | '/_app/_shell/projects/$projectId_/import-boq'
+    | '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
     | '/_app/_shell/sales/units_/$unitId'
     | '/_app/_shell/settings/roles/$roleId'
     | '/_app/_shell/settings/roles/'
@@ -1357,6 +1370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellProjectsProjectIdImportBoqRouteImport
       parentRoute: typeof AppShellProjectsRoute
     }
+    '/_app/_shell/sales/subscriptions/{-$subscriptionId}': {
+      id: '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
+      path: '/subscriptions/{-$subscriptionId}'
+      fullPath: '/sales/subscriptions/{-$subscriptionId}'
+      preLoaderRoute: typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
     '/_app/_shell/sales/units_/$unitId': {
       id: '/_app/_shell/sales/units_/$unitId'
       path: '/units/$unitId'
@@ -1429,6 +1449,7 @@ interface AppShellSalesRouteChildren {
   AppShellSalesBuyersRoute: typeof AppShellSalesBuyersRoute
   AppShellSalesPriceListsRoute: typeof AppShellSalesPriceListsRoute
   AppShellSalesUnitsRoute: typeof AppShellSalesUnitsRoute
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route: typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   AppShellSalesUnitsUnitIdRoute: typeof AppShellSalesUnitsUnitIdRoute
 }
 
@@ -1436,6 +1457,8 @@ const AppShellSalesRouteChildren: AppShellSalesRouteChildren = {
   AppShellSalesBuyersRoute: AppShellSalesBuyersRoute,
   AppShellSalesPriceListsRoute: AppShellSalesPriceListsRoute,
   AppShellSalesUnitsRoute: AppShellSalesUnitsRoute,
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route:
+    AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route,
   AppShellSalesUnitsUnitIdRoute: AppShellSalesUnitsUnitIdRoute,
 }
 

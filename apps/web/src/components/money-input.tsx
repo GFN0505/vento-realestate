@@ -5,8 +5,12 @@ import { cn } from '@/lib/utils'
 /*
  * A naira amount (design-system MoneyInput). The value is a decimal string ("840000000.50"),
  * never a number: what's shown is that string with thousands commas, and every edit hands back
- * the string without them. Only ₦ today; other currencies arrive with foreign receipts.
+ * the string without them. Naira unless `currency` says otherwise (a plan in pounds, dollars or
+ * euros: the New subscription flow's deposit).
  */
+
+const SYMBOLS = { NGN: '₦', USD: '$', GBP: '£', EUR: '€' } as const
+const NAMES = { NGN: 'in naira', USD: 'in US dollars', GBP: 'in pounds', EUR: 'in euros' } as const
 
 /** "₦1,250,000.5" → "1250000.5": digits and one point, at most 2 decimals. Never rounds. */
 export function cleanMoneyText(text: string): string {
@@ -55,6 +59,7 @@ type Props = Omit<
   onChange: (value: string) => void
   /** e.g. react-hook-form's `field.ref`, so a failed submit can focus it. */
   ref?: Ref<HTMLInputElement>
+  currency?: keyof typeof SYMBOLS
 }
 
 export function MoneyInput({
@@ -62,6 +67,7 @@ export function MoneyInput({
   onChange,
   className,
   ref: outer,
+  currency = 'NGN',
   'aria-describedby': describedBy,
   ...props
 }: Props) {
@@ -91,7 +97,7 @@ export function MoneyInput({
         aria-hidden
         className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm"
       >
-        ₦
+        {SYMBOLS[currency]}
       </span>
       <Input
         ref={setRef}
@@ -118,7 +124,7 @@ export function MoneyInput({
         {...props}
       />
       <span id={currencyId} className="sr-only">
-        in naira
+        {NAMES[currency]}
       </span>
     </div>
   )

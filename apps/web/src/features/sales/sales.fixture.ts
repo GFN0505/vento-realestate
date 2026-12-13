@@ -117,6 +117,8 @@ export function unitFixture(overrides: Partial<UnitDetail> = {}): UnitDetail {
     can: { edit: true, release: true, holdBack: true, archive: true, restore: false },
     refusals: {},
     readOnly: null,
+    hold: null,
+    sale: null,
     ...overrides,
   }
 }
