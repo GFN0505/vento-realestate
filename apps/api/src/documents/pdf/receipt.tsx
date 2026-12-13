@@ -1,6 +1,7 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { dueDateText, FX_RATE_SOURCE_LABELS, moneyText, RECEIPT_METHOD_LABELS } from '@vento/shared'
 import type { ReceiptSnapshot } from '@/modules/payments/receipt-snapshot'
+import { fxRateText } from './format'
 import { DOCUMENT_FONT } from './render'
 import { INK, MUTED, RULE } from './theme'
 
@@ -40,7 +41,7 @@ function Band({ s, logo }: { s: ReceiptSnapshot; logo: ReceiptPdfLogo | null }) 
           <Image src={{ data: logo.data, format: logo.format }} style={logoBox(logo)} />
         </View>
       ) : (
-        <Text style={{ color: s.brand.onPrimary, fontSize: 15, fontWeight: 600 }}>
+        <Text style={{ color: s.brand.onPrimary, fontSize: 15, lineHeight: 1.25, fontWeight: 600 }}>
           {s.company.organizationName}
         </Text>
       )}
@@ -138,7 +139,7 @@ function Body({ s }: { s: ReceiptSnapshot }) {
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
         <View>
-          <Text style={{ fontSize: 17, fontWeight: 600 }}>Receipt</Text>
+          <Text style={{ fontSize: 17, lineHeight: 1.25, fontWeight: 600 }}>Receipt</Text>
           <Text style={{ color: MUTED }}>
             {s.number} · {s.subscriptionNumber}
           </Text>
@@ -147,11 +148,13 @@ function Body({ s }: { s: ReceiptSnapshot }) {
       </View>
       <Text>Received from</Text>
       <Text style={{ fontWeight: 600 }}>{s.buyer.name}</Text>
-      <Text style={{ fontSize: 20, fontWeight: 600, marginTop: 10 }}>{money(s.amount)}</Text>
+      <Text style={{ fontSize: 20, lineHeight: 1.25, fontWeight: 600, marginTop: 10 }}>
+        {money(s.amount)}
+      </Text>
       {fx ? (
         <Text style={{ color: MUTED }}>
-          ≈ {moneyText(s.amountNgn, 'NGN')} at ₦{fx.rate}/{cur} ({FX_RATE_SOURCE_LABELS[fx.source]},{' '}
-          {dueDateText(fx.date)})
+          ≈ {moneyText(s.amountNgn, 'NGN')} at ₦{fxRateText(fx.rate)}/{cur} (
+          {FX_RATE_SOURCE_LABELS[fx.source]}, {dueDateText(fx.date)})
         </Text>
       ) : null}
       <Text style={{ marginTop: 8 }}>

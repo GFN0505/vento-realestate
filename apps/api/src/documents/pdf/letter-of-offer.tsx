@@ -7,6 +7,7 @@ import {
   moneyText,
 } from '@vento/shared'
 import type { ReactNode } from 'react'
+import { fxRateText } from './format'
 import { DOCUMENT_FONT } from './render'
 import { INK, MUTED, RULE } from './theme'
 
@@ -44,7 +45,7 @@ function Band({ s, logo }: { s: LetterOfOfferSnapshot; logo: LetterPdfLogo | nul
           <Image src={{ data: logo.data, format: logo.format }} style={logoBox(logo)} />
         </View>
       ) : (
-        <Text style={{ color: s.brand.onPrimary, fontSize: 15, fontWeight: 600 }}>
+        <Text style={{ color: s.brand.onPrimary, fontSize: 15, lineHeight: 1.25, fontWeight: 600 }}>
           {s.company.organizationName}
         </Text>
       )}
@@ -150,7 +151,7 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
         <View>
-          <Text style={{ fontSize: 17, fontWeight: 600 }}>Letter of offer</Text>
+          <Text style={{ fontSize: 17, lineHeight: 1.25, fontWeight: 600 }}>Letter of offer</Text>
           <Text style={{ color: MUTED }}>
             {s.number}
             {s.letterVersion > 1 ? ` · version ${s.letterVersion}` : ''} · {s.subscriptionNumber}
@@ -188,7 +189,7 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
       <Line label="Contract price" value={ngn(s.price.contractPriceNgn)} strong />
       {foreign ? (
         <Line
-          label={`Contract price in ${cur} at ₦${foreign.rate}/${cur} (${FX_RATE_SOURCE_LABELS[foreign.source]}, ${dueDateText(foreign.date)})`}
+          label={`Contract price in ${cur} at ₦${fxRateText(foreign.rate)}/${cur} (${FX_RATE_SOURCE_LABELS[foreign.source]}, ${dueDateText(foreign.date)})`}
           value={moneyText(s.price.contractPrice, cur)}
           strong
         />
@@ -258,7 +259,7 @@ function Annex({ s }: { s: LetterOfOfferSnapshot }) {
   const cell = { paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: RULE }
   return (
     <>
-      <Text style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+      <Text style={{ fontSize: 14, lineHeight: 1.25, fontWeight: 600, marginBottom: 2 }}>
         Annex: payment schedule
       </Text>
       <Text style={{ color: MUTED, marginBottom: 10 }}>

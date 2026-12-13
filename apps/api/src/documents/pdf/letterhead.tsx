@@ -45,12 +45,14 @@ export function Letterhead({ company }: { company: LetterheadCompany }) {
           marginRight: 10,
         }}
       >
-        <Text style={{ color: '#FFFFFF', fontWeight: 600, fontSize: 12 }}>
+        <Text style={{ color: '#FFFFFF', fontWeight: 600, fontSize: 12, lineHeight: 1.25 }}>
           {initials(company.organizationName)}
         </Text>
       </View>
       <View>
-        <Text style={{ fontWeight: 600, fontSize: 12 }}>{company.organizationName}</Text>
+        <Text style={{ fontWeight: 600, fontSize: 12, lineHeight: 1.25 }}>
+          {company.organizationName}
+        </Text>
         <Text style={styles.muted}>{[company.name, ...ids].join(' · ')}</Text>
       </View>
     </View>
