@@ -25,6 +25,7 @@ describe('settings sections', () => {
     const order = [
       'Organization',
       'Companies',
+      'Branding',
       'Team',
       'Roles & permissions',
       'Approval rules',
@@ -85,5 +86,18 @@ describe('settings sections', () => {
     expect(labels(access('admin'))).not.toContain('Sales')
     // Sales staff have no Settings: no settings page, so /settings still lands on My security.
     expect(labels({ ...access('sales'), features })).not.toContain('Sales')
+  })
+
+  it('adds Payment plans beside Sales, under the same conditions', () => {
+    const features = new Map([['sales', { earlyAccess: false }]]) as never
+    const labels = (a: Parameters<typeof visibleSections>[0]) =>
+      visibleSections(a).map((x) => x.label)
+    expect(labels({ ...access('owner'), features }).slice(-3)).toEqual([
+      'Sales',
+      'Payment plans',
+      'My security',
+    ])
+    expect(labels(access('owner'))).not.toContain('Payment plans')
+    expect(labels({ ...access('sales'), features })).not.toContain('Payment plans')
   })
 })

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
@@ -9,6 +10,10 @@ import { SalesSettingsPage } from './sales-settings-page'
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // No router here: the page title is the shell's job.
 vi.mock('@/features/shell/use-page-title', () => ({ usePageTitle: () => undefined }))
+vi.mock('@/lib/use-unsaved-guard', () => ({
+  useUnsavedGuard: () => ({ asking: false, discard: vi.fn(), keepEditing: vi.fn() }),
+  useSaveShortcut: () => undefined,
+}))
 
 holdNetwork()
 
@@ -42,5 +47,27 @@ describe('Settings → Sales', () => {
     renderPage(true)
     expect(screen.getByLabelText('Discount limit')).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('shows the FX tolerance, the hold, the hold limit and the offer days with their units', () => {
+    renderPage(true)
+    expect(screen.getByLabelText('FX rate tolerance')).toHaveValue('5')
+    expect(screen.getByLabelText('Reservation hold')).toHaveValue('72')
+    expect(screen.getByLabelText('Holds per agent')).toHaveValue('10')
+    expect(screen.getByLabelText('Offer stands for')).toHaveValue('7')
+    expect(screen.getByRole('heading', { name: 'What needs approval' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Holds and offers' })).toBeVisible()
+  })
+
+  it('says what is wrong next to the field and keeps what was typed', async () => {
+    const user = userEvent.setup()
+    renderPage(true)
+    const limit = screen.getByLabelText('Holds per agent')
+    await user.clear(limit)
+    await user.type(limit, '0')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter 1 or more')).toBeVisible()
+    expect(limit).toHaveValue('0')
+    expect(limit).toHaveAttribute('aria-invalid', 'true')
   })
 })

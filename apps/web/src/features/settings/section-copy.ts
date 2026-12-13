@@ -22,6 +22,19 @@ export const SECTION_COPY: Record<
     // "entity" stays a keyword so people who say it still find the page (decision 0018).
     keywords: ['companies', 'spv', 'entity', 'entities', 'rc number', 'tin', 'vat'],
   },
+  branding: {
+    summary: 'Logo, colours and contact details on documents',
+    keywords: [
+      'branding',
+      'logo',
+      'colours',
+      'colors',
+      'letterhead',
+      'brand',
+      'tagline',
+      'whatsapp',
+    ],
+  },
   team: {
     summary: 'People, invitations and what each one can see',
     keywords: ['members', 'people', 'users', 'invite', 'invitations', 'staff'],
@@ -39,9 +52,23 @@ export const SECTION_COPY: Record<
     keywords: ['history', 'who changed', 'activity', 'export'],
   },
   sales: {
-    summary: 'Discount limit for subscriptions',
+    summary: 'Discount limit, holds and offers',
     command: 'Settings → Sales',
-    keywords: ['sales', 'discount', 'discount limit', 'fees', 'sales defaults'],
+    keywords: [
+      'sales',
+      'discount',
+      'discount limit',
+      'hold',
+      'reservation',
+      'offer',
+      'fx tolerance',
+      'exchange rate',
+      'sales defaults',
+    ],
+  },
+  'payment-plans': {
+    summary: 'Deposits, months and price changes buyers can pick',
+    keywords: ['payment plans', 'plans', 'instalments', 'deposit', 'outright', 'templates'],
   },
   security: {
     summary: 'Password, two-step, passkeys and devices',

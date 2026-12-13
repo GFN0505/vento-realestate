@@ -12,21 +12,25 @@ import { can } from '@/lib/permissions'
 export type SettingsPath =
   | '/settings/organization'
   | '/settings/companies'
+  | '/settings/branding'
   | '/settings/team'
   | '/settings/roles'
   | '/settings/approval-rules'
   | '/settings/audit-log'
   | '/settings/sales'
+  | '/settings/payment-plans'
   | '/settings/security'
 
 export type SettingsKey =
   | 'organization'
   | 'companies'
+  | 'branding'
   | 'team'
   | 'roles'
   | 'approval-rules'
   | 'audit-log'
   | 'sales'
+  | 'payment-plans'
   | 'security'
 
 type SectionAccess = Pick<NavAccess, 'permissions' | 'allEntities'> &
@@ -66,6 +70,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     can: canViewSettings,
   },
   {
+    // Sales slice 3: how letters, price sheets and forms look to buyers. Platform (no flag);
+    // everyone with Settings view reads it, owners and admins with every company change it.
+    key: 'branding',
+    label: 'Branding',
+    group: 'organization',
+    to: '/settings/branding',
+    can: canViewSettings,
+  },
+  {
     key: 'team',
     label: 'Team',
     group: 'organization',
@@ -102,6 +115,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: 'Sales',
     group: 'organization',
     to: '/settings/sales',
+    can: (access) =>
+      access.features?.has('sales') === true &&
+      canViewSettings(access) &&
+      can(access.permissions, 'sales', 'view'),
+  },
+  {
+    // Payments slice 1: the plans a sale picks from. Read with Sales view, changed by owners and
+    // admins with every company; rides the `sales` flag like the section above.
+    key: 'payment-plans',
+    label: 'Payment plans',
+    group: 'organization',
+    to: '/settings/payment-plans',
     can: (access) =>
       access.features?.has('sales') === true &&
       canViewSettings(access) &&
