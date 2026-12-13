@@ -5,10 +5,10 @@ If a receipt was recorded twice, against the wrong subscription or for the wrong
 **Ask for the reversal**
 1. Open the receipt (**Finance → Receipts**, or the receipt number on the subscription's *Payments*).
 2. Click **⋯** → **Reverse receipt**.
-3. Pick the **Reason** and tell the approver **Why?** The buyer isn't emailed.
+3. The sheet lists what comes off each instalment or charge the receipt paid. Pick the **Reason** and tell the approver **Why?** The buyer isn't emailed.
 4. Click **Send for approval**. You'll see "Sent to Aisha Bello for approval".
 
-While it waits, the receipt reads "Reversal waiting for approval" and the money still counts on the buyer's balance. Changed your mind? Click **Cancel request**.
+While it waits, the receipt reads "Reversal waiting for approval" and the money still counts in what the buyer has paid. Changed your mind? Click **Cancel request**.
 
 **Approve it**
 The approver opens it from **Approvals**. Whoever recorded the receipt can't approve its reversal.
