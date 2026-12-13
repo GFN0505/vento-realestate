@@ -46,6 +46,8 @@ export type ReceiptsSeedInput = {
   storage: Storage
   today?: string
   now?: Date
+  /** Units whose receipts are left out (e2e records them itself, so they stay offered). */
+  skipUnits?: readonly string[]
 }
 
 export type ReceiptsSeedResult = { accounts: number; sales: number; receipts: number }
@@ -285,6 +287,7 @@ export async function seedReceipts(
 
   out.receipts += await tundeBakare(aisha)
   for (const r of RECEIPT_SEEDS) {
+    if (input.skipUnits?.includes(r.unit)) continue
     const ok = await record(aisha, { ...r, currency: r.fx ? 'GBP' : 'NGN', receivedOn: today })
     if (ok) out.receipts++
   }
