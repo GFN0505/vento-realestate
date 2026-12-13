@@ -5,7 +5,7 @@
 - **Ships with:** [Sales & CRM slice 3](sales-and-crm-slice-3.md), in one release (payments question 1). The PR split, release hold, web routes, Home budget and security review are in that plan's §15; this file holds the payments half.
 - **Journeys:** J-FIN-09 (plans and accounts), J-FIN-01, J-FIN-04 (plan's own currency), J-FIN-05, J-SAL-03 step 4 (plan step), golden thread steps 9, 12 and 14.
 - **PRs built by payments:** PR 1 *Payments plans API*, the payments files in PR 3 *Sales subscribe API* (schedules, money read, the payments side of the seam), PR 4 *Receipts API*. Frontend builds PR 7 *Receipts web* and the Payment plans settings page in PR 5.
-- **Migrations:** `0052_payment_plans` + `0053_payment_plans_guards` (PR 1), `schedule_rows` inside Sales' `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0061_receipts` + `0062_receipts_guards` (PR 4, built; renumbered after `0060_land_lagos_today`).
+- **Migrations:** `0052_payment_plans` + `0053_payment_plans_guards` (PR 1), `schedule_rows` inside Sales' `0056_subscriptions` + `0057_subscriptions_guards` (PR 3), `0061_receipts` + `0062_receipts_guards` (PR 4, built; renumbered after `0060_land_lagos_today`), and `0063_receipts_holds` (hold reason, the record sheet's `requestKey`; owner, 13 Dec 2026: same-day cash adding up to the limit and foreign cash at the higher rate are held too).
 - **Decision records:** **0042** *The Sales–payments seam* (shared with Sales), **0043** *Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships*. Paystack per company (spec record 3) waits for slice 7.
 - **Written:** 8 Dec 2026 by the architect.
 
