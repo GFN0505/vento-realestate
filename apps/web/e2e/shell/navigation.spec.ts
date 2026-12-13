@@ -247,22 +247,22 @@ test('a permitted module that is not built yet opens its Coming soon page', asyn
   const page = await as('owner')
   await page.goto('/')
 
-  // Sales shipped (slice 1): Finance is the example of a module not built yet.
+  // Finance shipped (payments slice 2): HR & payroll is the example of a module not built yet.
   if (isMobile(testInfo)) {
     const sheet = await openMore(page)
-    await sheet.getByRole('link', { name: /^Finance/ }).click()
+    await sheet.getByRole('link', { name: /^HR & payroll/ }).click()
   } else {
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: /^Finance/ })
+      .getByRole('link', { name: /^HR & payroll/ })
       .click()
   }
 
-  await expect(page).toHaveURL(/\/finance$/)
-  await expect(page.getByRole('heading', { name: 'Finance' })).toBeVisible()
+  await expect(page).toHaveURL(/\/hr$/)
+  await expect(page.getByRole('heading', { name: 'HR & payroll' })).toBeVisible()
   await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
-  await expect(page.getByText('Receipts, ledgers per company, FX')).toBeVisible()
-  await expect(page).toHaveTitle(/^Finance · Vento Homes /)
+  await expect(page.getByText('Staff, site workers and payroll')).toBeVisible()
+  await expect(page).toHaveTitle(/^HR & payroll · Vento Homes /)
 })
 
 test('an unknown address shows the 404 inside the shell', async ({ as }, testInfo) => {
@@ -285,7 +285,7 @@ test('the entity filter survives navigation, back, forward and a pasted link', a
   await expect(page.getByRole('button', { name: new RegExp(escapeRegExp(name)) })).toBeVisible()
 
   if (isMobile(testInfo)) {
-    // Owners' third tab is Approvals now, so Finance is in More (a plain page, no redirect).
+    // Owners' third tab is Approvals now, so Finance is in More. `/finance` opens Receipts.
     const sheet = await openMore(page)
     await sheet.getByRole('link', { name: /^Finance/ }).click()
   } else {
@@ -294,12 +294,12 @@ test('the entity filter survives navigation, back, forward and a pasted link', a
       .getByRole('link', { name: /^Finance/ })
       .click()
   }
-  await expect(page).toHaveURL(new RegExp(`/finance\\?entity=${id}$`))
+  await expect(page).toHaveURL(new RegExp(`/finance/receipts\\?entity=${id}$`))
 
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/\\?entity=${id}$`))
   await page.goForward()
-  await expect(page).toHaveURL(new RegExp(`/finance\\?entity=${id}$`))
+  await expect(page).toHaveURL(new RegExp(`/finance/receipts\\?entity=${id}$`))
 
   await page.goto(`/documents?entity=${id}`)
   await expect(page.getByRole('button', { name: new RegExp(escapeRegExp(name)) })).toBeVisible()

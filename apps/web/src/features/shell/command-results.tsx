@@ -156,7 +156,6 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
         const path = p.href.split('?')[0] ?? ''
         // The page you're on isn't "recent", and a list with its own Go to isn't shown twice.
         if (path === pathname || GO_TO_PATHS.has(path)) return false
-        if (visibleNav(access).some((item) => item.to === path)) return false
         const item = p.module ? navItemForModule(p.module) : undefined
         return !item || canView(access, item)
       })

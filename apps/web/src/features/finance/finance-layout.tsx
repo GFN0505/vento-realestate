@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useMatchRoute } from '@tanstack/react-router'
+import { Link, Outlet, useMatchRoute } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 
 const tab =
@@ -12,17 +12,6 @@ const RECEIPT = '/finance/receipts/$receiptId' as '/finance/receipts/{-$receiptI
  */
 export function FinanceLayout() {
   const matchRoute = useMatchRoute()
-  // No index route: one less route in the entry bundle. The shell keeps the company.
-  if (matchRoute({ to: '/finance' })) {
-    return (
-      <Navigate
-        to="/finance/receipts/{-$receiptId}"
-        params={{ receiptId: undefined }}
-        search={(prev) => ({ entity: (prev as { entity?: string }).entity })}
-        replace
-      />
-    )
-  }
   const onReceipt = Boolean(matchRoute({ to: RECEIPT }))
   return (
     <div className="flex flex-col gap-5">

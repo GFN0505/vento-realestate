@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useMatchRoute } from '@tanstack/react-router'
+import { Link, Outlet, useMatchRoute } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 
 const tab =
@@ -19,7 +19,6 @@ export function SalesLayout() {
     )
   // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
   // the company and project.
-  if (matchRoute({ to: '/sales' })) return <Navigate to="/sales/units" replace />
   return (
     <div className="flex flex-col gap-5">
       {!onUnit && (
