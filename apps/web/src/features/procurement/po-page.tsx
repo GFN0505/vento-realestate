@@ -10,9 +10,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SendForApprovalSheet } from '@/features/approvals/send/send-for-approval-sheet'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { apiErrorMessage } from '@/lib/api-errors'
+import { client } from '@/lib/orpc'
 import { useOverlayHistory } from '@/lib/overlay-history'
+import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
 import { cn } from '@/lib/utils'
-import { canShareFiles, downloadPoPdf, sharePoPdf } from './pdf-share'
 import { PoDeliveries } from './po-deliveries'
 import { PoDialogs } from './po-dialogs'
 import { PoHeader, type PoHeaderActions } from './po-header'
@@ -106,8 +107,9 @@ function LoadedPo({ po }: { po: PoDetail }) {
   const pdfRun = (kind: 'pdf' | 'share') => async () => {
     setBusy(kind)
     try {
-      if (kind === 'pdf') await downloadPoPdf(po.id)
-      else await sharePoPdf(po.id, `${po.reference} · ${po.vendor.name}`)
+      const link = await client.projects.po.pdfLink({ id: po.id, disposition: 'attachment' })
+      if (kind === 'pdf') followLink(link.url)
+      else await shareLinkedPdf(link, `${po.reference} · ${po.vendor.name}`)
     } catch (error) {
       toast.error(apiErrorMessage(error))
     } finally {

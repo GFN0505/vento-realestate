@@ -110,6 +110,8 @@
   /* QR codes stay dark-on-white in both themes so phone cameras can read them. */
   --qr-background: #ffffff;
   --qr-foreground: #15172b;
+  /* Paper: what buyers get (logos, PDFs, the price sheet preview) stays light in both themes. */
+  --document: #ffffff;
 
   --status-emerald: #10b981;
   --status-emerald-fg: #047857;
@@ -284,6 +286,7 @@
   --color-logo-dot: var(--logo-dot);
   --color-qr-background: var(--qr-background);
   --color-qr-foreground: var(--qr-foreground);
+  --color-document: var(--document);
 
   --color-status-emerald: var(--status-emerald);
   --color-status-emerald-fg: var(--status-emerald-fg);
