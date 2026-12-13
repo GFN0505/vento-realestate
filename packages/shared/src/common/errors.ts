@@ -179,6 +179,7 @@ export const badRequestReason = z.enum([
   'date_before_subscription',
   /** Card receipts come from Paystack only. */
   'method_not_allowed',
+  'amount_too_large',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -581,6 +582,7 @@ export const conflictReason = z.enum([
   'receipt_held',
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
+  'request_key_reused',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

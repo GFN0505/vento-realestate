@@ -9,6 +9,7 @@ import {
   BANK_REFERENCE_MAX,
   CLEAR_NOTE_MAX,
   CLEAR_NOTE_MIN,
+  HOLD_REASONS,
   RECEIPT_METHODS,
   RECEIPT_NOTE_MAX,
   RECEIPT_STATUSES,
@@ -61,6 +62,8 @@ export const recordReceiptInput = z.strictObject({
   /** **Record anyway** on a possible duplicate: the receipt it matched. */
   duplicateOf: id.nullish(),
   emailReceipt: z.boolean(),
+  /** The sheet's own key: sending the same one again returns the first receipt. */
+  requestKey: z.uuid().nullish(),
 })
 export type RecordReceiptInput = z.input<typeof recordReceiptInput>
 export type RecordReceiptParsed = z.output<typeof recordReceiptInput>
@@ -141,6 +144,7 @@ export const receiptDetail = receiptRow.extend({
   credit: amount,
   held: z
     .object({
+      reason: z.enum(HOLD_REASONS),
       clearedAt: z.iso.datetime({ offset: true }).nullable(),
       clearedByName: z.string().nullable(),
       clearNote: z.string().nullable(),
@@ -248,6 +252,7 @@ export const heldCashRow = z.object({
   currency,
   amountNgn: amount,
   recordedByName: z.string(),
+  reason: z.enum(HOLD_REASONS),
   /** Why this person can't clear it, or null when they can. */
   refusal: z.string().nullable(),
 })

@@ -38,6 +38,19 @@ export const RECEIPT_METHOD_LABELS: Readonly<Record<ReceiptMethod, string>> = {
 export const RECEIPT_STATUSES = ['recorded', 'held', 'reversed'] as const
 export type ReceiptStatus = (typeof RECEIPT_STATUSES)[number]
 
+/**
+ * Why cash is held for AML review: one receipt at or above the limit (or no limit for the day),
+ * the buyer's cash on one day adding up to it (structuring, owner 13 Dec 2026), or a foreign cash
+ * receipt whose rate is more than the FX tolerance off the sale's rate.
+ */
+export const HOLD_REASONS = ['cash_limit', 'structuring', 'fx_rate'] as const
+export type HoldReason = (typeof HOLD_REASONS)[number]
+export const HOLD_REASON_LABELS: Record<HoldReason, string> = {
+  cash_limit: 'Cash at or above the limit',
+  structuring: 'Same-day cash adds up to the limit',
+  fx_rate: "The rate is far from the sale's rate",
+}
+
 export const RECEIPT_STATUS_LABELS: Readonly<Record<ReceiptStatus, string>> = {
   recorded: 'Recorded',
   held: 'Held for AML review',

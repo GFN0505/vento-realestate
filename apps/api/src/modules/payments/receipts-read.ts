@@ -242,6 +242,7 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
       recordedByName: recorder,
       recordedAt: receipts.createdAt,
       heldAt: receipts.heldAt,
+      holdReason: receipts.holdReason,
       clearedAt: receipts.clearedAt,
       clearedByName: sql<
         string | null
@@ -368,6 +369,7 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
     credit: toMoneyString(new Decimal(r.amount).minus(allocated)),
     held: r.heldAt
       ? {
+          reason: r.holdReason ?? 'cash_limit',
           clearedAt: r.clearedAt?.toISOString() ?? null,
           clearedByName: r.clearedByName,
           clearNote: r.clearNote,

@@ -38,6 +38,7 @@ const columns = {
   currency: receipts.currency,
   amountNgn: receipts.amountNgn,
   recordedByUserId: receipts.recordedByUserId,
+  holdReason: receipts.holdReason,
   recordedByName: sql<string>`(select u.name from users u where u.id = ${receipts.recordedByUserId})`,
 }
 
@@ -92,6 +93,7 @@ function toRow(ctx: Ctx, r: Selected): HeldRow {
     currency: r.currency as HeldRow['currency'],
     amountNgn: r.amountNgn,
     recordedByName: r.recordedByName,
+    reason: r.holdReason ?? 'cash_limit',
     refusal: r.status === 'held' ? clearRefusal(ctx, r) : null,
   }
 }

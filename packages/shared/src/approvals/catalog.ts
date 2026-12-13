@@ -233,7 +233,7 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) =>
       s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
-    defaults: [{ minAmount: null, steps: [['finance']] }],
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
   },
 }
 

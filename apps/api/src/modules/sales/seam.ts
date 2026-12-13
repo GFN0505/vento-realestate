@@ -4,6 +4,7 @@ import { subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
 import { activateReady } from './activation'
 import { otherVerifierExists } from './kyc-verifiers'
+import { salesRules } from './sales-settings.service'
 
 // The Sales side of the Sales–payments seam (decision 0042, amended 9 Dec 2026): the only file in
 // modules/sales that modules/payments may import. Inside every receipt, clearing and reversal
@@ -64,4 +65,15 @@ export function otherClearerExists(
     excludeUserIds: options.excludeUserIds,
     entityIds: [options.entityId],
   })
+}
+
+/**
+ * The Sales setting for how far a rate may sit from the last one (percent, e.g. "5.00"). Payments
+ * holds foreign cash whose typed rate is further than this from the sale's own rate.
+ */
+export async function fxTolerancePercent(
+  db: DbOrTx,
+  ctx: Pick<SeamCtx, 'organizationId'>,
+): Promise<string> {
+  return (await salesRules(db, ctx.organizationId)).fxTolerancePercent
 }

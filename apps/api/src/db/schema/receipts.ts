@@ -1,4 +1,10 @@
-import { RECEIPT_KINDS, RECEIPT_METHODS, RECEIPT_STATUSES, REVERSAL_REASONS } from '@vento/shared'
+import {
+  HOLD_REASONS,
+  RECEIPT_KINDS,
+  RECEIPT_METHODS,
+  RECEIPT_STATUSES,
+  REVERSAL_REASONS,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -38,6 +44,7 @@ export const receiptKind = pgEnum('receipt_kind', RECEIPT_KINDS)
 export const receiptMethod = pgEnum('receipt_method', RECEIPT_METHODS)
 export const receiptStatus = pgEnum('receipt_status', RECEIPT_STATUSES)
 export const reversalReason = pgEnum('reversal_reason', REVERSAL_REASONS)
+export const holdReason = pgEnum('receipt_hold_reason', HOLD_REASONS)
 
 const org = () =>
   uuid()
@@ -149,6 +156,8 @@ export const receipts = pgTable(
     heldAt: timestamptz(),
     /** The statutory rule that held it; null when no rule covered the day (held all the same). */
     heldRuleId: uuid().references(() => statutoryRules.id, { onDelete: 'restrict' }),
+    /** Why it was held (set with `heldAt`, never changed). */
+    holdReason: holdReason(),
     clearedAt: timestamptz(),
     clearedByUserId: byUser(),
     clearNote: text(),
@@ -159,6 +168,8 @@ export const receipts = pgTable(
     recordedByUserId: byUser().notNull(),
     /** What the PDF prints, frozen at record (decision 0037). */
     snapshot: jsonb().notNull(),
+    /** The client's idempotency key for Record receipt; null for seeds and old rows. */
+    requestKey: uuid(),
     pdfFileId: uuid(),
     /** The "Reversed on …" re-render; the original stays. */
     reversedPdfFileId: uuid(),
@@ -216,6 +227,14 @@ export const receipts = pgTable(
       columns: [t.organizationId, t.duplicateOfReceiptId],
       foreignColumns: [t.organizationId, t.id],
     }),
+    // The Record sheet's idempotency key: a repeat returns the first receipt.
+    uniqueIndex('receipts_org_request_key_unique')
+      .on(t.organizationId, t.requestKey)
+      .where(sql`${t.requestKey} is not null`),
+    // Same-day cash per buyer (the structuring hold).
+    index('receipts_org_contact_cash_day_idx')
+      .on(t.organizationId, t.contactId, t.receivedOn)
+      .where(sql`${t.method} = 'cash' and ${t.status} <> 'reversed'`),
     uniqueIndex('receipts_org_number_unique')
       .on(t.organizationId, t.number)
       .where(sql`${t.number} is not null`),
@@ -259,6 +278,7 @@ export const receipts = pgTable(
       sql`${t.status} <> 'held' or (${t.heldAt} is not null and ${t.clearedAt} is null)`,
     ),
     check('receipts_held_rule_only_held', sql`${t.heldRuleId} is null or ${t.heldAt} is not null`),
+    check('receipts_hold_reason_with_held', sql`(${t.holdReason} is null) = (${t.heldAt} is null)`),
     check(
       'receipts_cleared_together',
       sql`num_nonnulls(${t.clearedAt}, ${t.clearedByUserId}, ${t.clearNote}) in (0, 3)

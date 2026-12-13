@@ -285,24 +285,22 @@ describe('large cash held for AML review', () => {
 
   it('holds every cash receipt on a day no rule covers', () =>
     withRollback(async (tx) => {
+      const facts = {
+        organizationId: '00000000-0000-7000-8000-000000000000',
+        contactId: '00000000-0000-7000-8000-000000000001',
+        payer: 'individual' as const,
+        fx: null,
+      }
       expect(
-        await cashHold(tx, {
-          method: 'cash',
-          amountNgn: '1.00',
-          receivedOn: '2020-01-01',
-          payer: 'individual',
-        }),
-      ).toEqual({ held: true, rule: null })
-      expect(
-        (
-          await cashHold(tx, {
-            method: 'pos',
-            amountNgn: '99000000.00',
-            receivedOn: TODAY,
-            payer: 'individual',
-          })
-        ).held,
-      ).toBe(false)
+        await cashHold(tx, { ...facts, method: 'cash', amount: '1.00', receivedOn: '2020-01-01' }),
+      ).toEqual({ held: true, rule: null, reason: 'cash_limit' })
+      const pos = await cashHold(tx, {
+        ...facts,
+        method: 'pos',
+        amount: '99000000.00',
+        receivedOn: TODAY,
+      })
+      expect(pos.held).toBe(false)
     }))
 
   it('lets Compliance clear it (not the recorder) and then sends the receipt', () =>

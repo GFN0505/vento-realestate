@@ -40,11 +40,12 @@ export async function receiptsWorld(db: DbOrTx) {
   const wema = await account(w.victoria.id, 'Wema Bank', '0123456789')
   const vgGbp = await account(w.victoria.id, 'Wema Bank GBP', 'GB29NWBK60161331926819', 'GBP')
   const access = await account(w.parkview.id, 'Access Bank', '0987654321')
+  const vgUsd = await account(w.victoria.id, 'Wema Bank USD', 'US64SVBKUS6S3300958879', 'USD')
   /** An offered sale of `unit` to `contactId` on 24 months (NGN unless fx). */
   const offer = async (
     unit: string,
     contactId: string,
-    o: { listPrice?: string; fx?: { rate: string } } = {},
+    o: { listPrice?: string; fx?: { rate: string; currency?: 'GBP' | 'USD' } } = {},
   ) => {
     const out = await w.client(w.grace.user).client.sales.subscriptions.create(
       saleInput({
@@ -55,7 +56,7 @@ export async function receiptsWorld(db: DbOrTx) {
         plan: w.plan24,
         emailLetter: false,
         ...(o.fx && {
-          currency: 'GBP' as const,
+          currency: o.fx.currency ?? ('GBP' as const),
           fx: { rate: o.fx.rate, source: 'cbn_official' as const, date: TODAY },
         }),
       }),
@@ -76,6 +77,7 @@ export async function receiptsWorld(db: DbOrTx) {
       receivedOn?: string
       duplicateOf?: string | null
       email?: boolean
+      requestKey?: string
     } = {},
   ) => ({
     subscriptionId,
@@ -90,6 +92,7 @@ export async function receiptsWorld(db: DbOrTx) {
     expectedAllocation: await expectedAllocation(db, w.org.id, subscriptionId, amount, TODAY),
     duplicateOf: o.duplicateOf ?? null,
     emailReceipt: o.email ?? true,
+    requestKey: o.requestKey ?? null,
   })
   const record = async (user: TestUser, ...args: Parameters<typeof input>) =>
     w.client(user).client.finance.receipts.record(await input(...args))
@@ -102,7 +105,20 @@ export async function receiptsWorld(db: DbOrTx) {
     )[0]?.status
   const reverseRule = () =>
     createApprovalRule(db, w.org, { actionKey: 'finance.receipt.reverse', steps: [['finance']] })
-  return { ...w, tunde, ngozi, wema, vgGbp, access, offer, input, record, status, reverseRule }
+  return {
+    ...w,
+    tunde,
+    ngozi,
+    wema,
+    vgGbp,
+    vgUsd,
+    access,
+    offer,
+    input,
+    record,
+    status,
+    reverseRule,
+  }
 }
 
 export type ReceiptsWorld = Awaited<ReturnType<typeof receiptsWorld>>

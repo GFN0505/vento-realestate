@@ -5,7 +5,6 @@ import {
   addDays,
   allocate,
   allocationDigest,
-  amountNgn,
   auditDateText,
   Decimal,
   DUPLICATE_WINDOW_DAYS,
@@ -34,11 +33,11 @@ import {
   units,
 } from '@/db/schema'
 import { nextNumber } from '@/lib/counters'
-import { badRequest, conflict, notFound } from '@/lib/errors'
+import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { brandFor } from '@/modules/branding/brand-for'
-import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
-import { cashHold, type PayerKind } from './aml-cash'
+import { fxTolerancePercent, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
+import { cashHold, ngnOrRefuse, type PayerKind } from './aml-cash'
 import { ledgerPost } from './ledger-seam'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import {
@@ -47,6 +46,7 @@ import {
   subscriptionInScope,
   subscriptionNow,
 } from './receipt-access'
+import { keyReused, repeatOf } from './receipt-repeat'
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot } from './receipt-snapshot'
 import type { SeamCtx } from './schedules'
 
@@ -333,6 +333,20 @@ export async function recordReceipt(
   options: RecordOptions = {},
 ): Promise<RecordCore> {
   const today = options.today ?? lagosTodayIso()
+  try {
+    return await record(ctx, input, today)
+  } catch (error) {
+    // Two sends of one key on different subscriptions don't share a lock: the index decides.
+    if (isUniqueViolation(error, 'receipts_org_request_key_unique')) throw keyReused()
+    throw error
+  }
+}
+
+async function record(
+  ctx: ServiceContext,
+  input: RecordReceiptParsed,
+  today: string,
+): Promise<RecordCore> {
   return ctx.db.transaction(async (tx) => {
     // Scope first (NOT_FOUND outside it), then the lock, then everything else reads committed.
     const scoped = await subscriptionInScope(tx, ctx, input.subscriptionId)
@@ -343,6 +357,8 @@ export async function recordReceipt(
     await lockBuyerKey(tx, ctx.organizationId, scoped.contactId)
     const seam = seamCtxOf(ctx)
     await lockForMoney(tx, seam, [input.subscriptionId])
+    const repeat = await repeatOf(tx, ctx.organizationId, input.subscriptionId, input.requestKey)
+    if (repeat) return repeat
     const s = await subscriptionNow(tx, ctx.organizationId, input.subscriptionId)
     assertTakesMoney(s)
     checkInput(s, input, today)
@@ -364,13 +380,23 @@ export async function recordReceipt(
         { receipt: { id: duplicate.id, number, receivedOn: duplicate.receivedOn } },
       )
     }
-    const ngn = input.fx ? amountNgn(input.amount, input.fx.rate) : input.amount
+    const ngn = input.fx ? ngnOrRefuse(input.amount, input.fx.rate) : input.amount
     const facts = await factsOf(tx, ctx, s)
     const hold = await cashHold(tx, {
+      organizationId: ctx.organizationId,
+      contactId: s.contactId,
       method: input.method,
-      amountNgn: ngn,
+      amount: input.amount,
       receivedOn: input.receivedOn,
       payer: facts.buyerKind as PayerKind,
+      fx:
+        input.fx && s.fxRate
+          ? {
+              typed: input.fx.rate,
+              sale: s.fxRate,
+              tolerancePercent: await fxTolerancePercent(tx, seam),
+            }
+          : null,
     })
     const money = (await subscriptionMoney(tx, ctx.organizationId, [s], today)).get(s.id)
     if (!money) throw notFound()
@@ -408,6 +434,8 @@ export async function recordReceipt(
         status: hold.held ? 'held' : 'recorded',
         heldAt: hold.held ? sql`now()` : null,
         heldRuleId: hold.held ? (hold.rule?.id ?? null) : null,
+        holdReason: hold.reason,
+        requestKey: input.requestKey ?? null,
         duplicateOfReceiptId: duplicate?.id ?? null,
         recordedByUserId: ctx.user.id,
         snapshot,
@@ -456,7 +484,7 @@ export async function recordReceipt(
         action: 'finance.receipt.held',
         actor: actorOf(ctx),
         target,
-        metadata: { ...base, ruleId: hold.rule?.id ?? null, amountNgn: ngn },
+        metadata: { ...base, ruleId: hold.rule?.id ?? null, reason: hold.reason, amountNgn: ngn },
       })
     }
     if (duplicate) {

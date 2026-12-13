@@ -107,6 +107,8 @@ BEGIN
     OR NEW.note IS DISTINCT FROM OLD.note
     OR NEW.held_at IS DISTINCT FROM OLD.held_at
     OR NEW.held_rule_id IS DISTINCT FROM OLD.held_rule_id
+    OR NEW.hold_reason IS DISTINCT FROM OLD.hold_reason
+    OR NEW.request_key IS DISTINCT FROM OLD.request_key
     OR NEW.duplicate_of_receipt_id IS DISTINCT FROM OLD.duplicate_of_receipt_id
     OR NEW.recorded_by_user_id IS DISTINCT FROM OLD.recorded_by_user_id
     OR NEW.snapshot IS DISTINCT FROM OLD.snapshot
@@ -341,7 +343,7 @@ audited AS (
     jsonb_build_object(
       'action', 'Reverse a receipt',
       'when', 'Any amount',
-      'approvedBy', 'Finance',
+      'approvedBy', 'Owner or Finance',
       'companies', 'All companies'),
     jsonb_build_object(
       'actionKey', 'finance.receipt.reverse',
@@ -352,4 +354,4 @@ audited AS (
 INSERT INTO approval_rule_step_roles (organization_id, step_id, role_id)
 SELECT d.organization_id, d.step_id, r.id
 FROM defaults d
-JOIN roles r ON r.organization_id = d.organization_id AND r.key = 'finance' AND r.is_system;
+JOIN roles r ON r.organization_id = d.organization_id AND r.key IN ('finance', 'owner') AND r.is_system;
