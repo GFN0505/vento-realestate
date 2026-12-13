@@ -11,7 +11,7 @@ import { MoneyInput } from '@/components/money-input'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScheduleTable } from '@/features/payments/schedule-table'
-import { cn } from '@/lib/utils'
+import { PlanCards } from './plan-cards'
 import { type Problems, type Sale, type SaleValues, withPlan } from './sale-values'
 
 type Props = {
@@ -51,39 +51,12 @@ export function PlanStep({ d, v, sale, set, problems, refusal }: Props) {
           {refusal}
         </p>
       )}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium text-sm">Plan</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {d.plans.map((p) => {
-            const on = p.id === v.planId
-            const change = priceChangeWords(p.priceChangePercent)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => !on && set(withPlan(v, p))}
-                className={cn(
-                  'flex min-h-14 flex-col items-start gap-0.5 rounded-[10px] border bg-card px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring',
-                  on && 'border-selected-border bg-selected',
-                )}
-              >
-                <span className="flex w-full items-center justify-between gap-2 font-semibold text-sm">
-                  {p.name}
-                  {change && (
-                    <span className="font-medium text-muted-foreground text-xs">{change}</span>
-                  )}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {planPercentText(p.depositMinPercent)} deposit
-                  {p.maxMonths > 0 ? ` · up to ${p.maxMonths} months` : ' · pay in full'}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        <FieldError>{problems.plan}</FieldError>
-      </fieldset>
+      <PlanCards
+        plans={d.plans}
+        picked={v.planId}
+        onPick={(p) => set(withPlan(v, p))}
+        error={problems.plan}
+      />
       {t && (
         <>
           <p className="text-[13px] text-muted-foreground">{planChangeLine(sale)}</p>

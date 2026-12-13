@@ -16,7 +16,7 @@ type Props = {
 }
 
 /**
- * Pinned under every step (spec *New subscription*): Total, Deposit · due by, First instalment,
+ * Pinned under every step (spec *New subscription*): Total, Deposit with its due date, First instalment,
  * then Back and Next (or **Create subscription** / **Send for approval** on Review). The figures
  * keep their space while they're worked out, so nothing jumps.
  */
@@ -41,10 +41,15 @@ export function FlowFooter({
           <dd className="truncate font-semibold text-[13px] tabular-nums">{money(t?.total)}</dd>
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="truncate text-muted-foreground">
-            Deposit{t ? ` · due by ${dueDateText(t.depositDueOn).replace(/ \d{4}$/, '')}` : ''}
-          </dt>
-          <dd className="truncate font-semibold text-[13px] tabular-nums">{money(t?.deposit)}</dd>
+          <dt className="truncate text-muted-foreground">Deposit</dt>
+          <dd className="truncate font-semibold text-[13px] tabular-nums">
+            {money(t?.deposit)}
+            {t && (
+              <span className="block font-normal text-muted-foreground text-xs">
+                by {dueDateText(t.depositDueOn).replace(/ \d{4}$/, '')}
+              </span>
+            )}
+          </dd>
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="truncate text-muted-foreground">First instalment</dt>

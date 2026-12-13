@@ -98,7 +98,8 @@ function UnitSheetBody({ unit }: { unit: UnitDetail }) {
           Not released. It isn't offered for sale until it's released.
         </p>
       )}
-      {unit.refusals.holdBack && unit.status !== 'not_released' && (
+      {/* A hold or a sale already says why it can't be held back. */}
+      {unit.refusals.holdBack && unit.status !== 'not_released' && !unit.hold && !unit.sale && (
         <p className="text-[13px] text-muted-foreground">{unit.refusals.holdBack}</p>
       )}
       {unit.notes && (

@@ -76,12 +76,19 @@ export function PickList(p: Props) {
                 onClick={() => p.onPick(o.id)}
                 className={cn(
                   'flex min-h-14 w-full items-center gap-3 rounded-[10px] border bg-card px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring',
-                  on && 'border-selected-border bg-selected',
+                  on && 'border-selected-border bg-selected text-selected-foreground',
                 )}
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate font-semibold text-sm">{o.title}</span>
-                  <span className="truncate text-muted-foreground text-xs">{o.detail}</span>
+                  <span
+                    className={cn(
+                      'truncate text-xs',
+                      on ? 'text-selected-foreground' : 'text-muted-foreground',
+                    )}
+                  >
+                    {o.detail}
+                  </span>
                 </span>
                 {o.aside && (
                   <span className="shrink-0 font-medium text-[13px] tabular-nums">{o.aside}</span>

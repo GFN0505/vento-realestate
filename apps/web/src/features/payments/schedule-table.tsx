@@ -37,7 +37,7 @@ const td = 'h-11 px-3 align-middle first:pl-4 last:pr-4'
 
 /**
  * The schedule (payments plan §8, board SubscriptionDetail): label, due date, amount (and the
- * naira beside a foreign one, muted) and, once stored, its derived status. A table from 768 px,
+ * naira under a foreign one, muted) and, once stored, its derived status. A table from 768 px,
  * one line per row on phones. Long plans show the first rows with **Show all 26 rows**.
  */
 export function ScheduleTable({
@@ -52,7 +52,6 @@ export function ScheduleTable({
   const [all, setAll] = useState(false)
   const shown = all || rows.length <= limit + 1 ? rows : rows.slice(0, limit)
   const withStatus = rows.some((r) => r.status)
-  const foreign = rows.some((r) => r.amountNgn)
   return (
     <div className="flex flex-col gap-2">
       <div className="overflow-hidden rounded-[10px] border">
@@ -69,11 +68,6 @@ export function ScheduleTable({
               <th scope="col" className={cn(th, 'text-right')}>
                 Amount
               </th>
-              {foreign && (
-                <th scope="col" className={cn(th, 'text-right')}>
-                  In naira
-                </th>
-              )}
               {withStatus && (
                 <th scope="col" className={th}>
                   Status
@@ -84,16 +78,18 @@ export function ScheduleTable({
           <tbody className="divide-y">
             {shown.map((r) => (
               <tr key={r.key} className={cn(r.status === 'void' && 'text-muted-foreground')}>
-                <td className={cn(td, 'font-medium')}>{r.label}</td>
-                <td className={cn(td, 'tabular-nums')}>{dueDateText(r.dueOn)}</td>
-                <td className={cn(td, 'text-right font-medium tabular-nums')}>
+                <td className={cn(td, 'whitespace-nowrap font-medium')}>{r.label}</td>
+                <td className={cn(td, 'whitespace-nowrap tabular-nums')}>{dueDateText(r.dueOn)}</td>
+                {/* The naira sits under a foreign amount, not in a column of its own: the
+                    table fits the subscription's main column without scrolling. */}
+                <td className={cn(td, 'whitespace-nowrap text-right font-medium tabular-nums')}>
                   {moneyText(r.amount, r.currency)}
+                  {r.amountNgn && (
+                    <span className="block font-normal text-muted-foreground text-xs">
+                      ≈ {moneyText(r.amountNgn, 'NGN')}
+                    </span>
+                  )}
                 </td>
-                {foreign && (
-                  <td className={cn(td, 'text-right text-muted-foreground tabular-nums')}>
-                    {r.amountNgn ? `≈ ${moneyText(r.amountNgn, 'NGN')}` : ''}
-                  </td>
-                )}
                 {withStatus && (
                   <td className={td}>
                     {r.status && (
