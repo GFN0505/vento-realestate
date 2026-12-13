@@ -179,7 +179,8 @@ test('Home: no units yet reads 0 with Add units, loading holds the space and an 
   await expect(
     grace.getByRole('region', { name: 'Availability' }).getByRole('alert'),
   ).toContainText("Availability couldn't load. Check your connection and try again.")
-  await expect(grace.getByRole('button', { name: "Couldn't load. Try again" })).toBeVisible()
+  // Every Sales tile reads sales/home, so each one offers its own Try again.
+  await expect(grace.getByRole('button', { name: "Couldn't load. Try again" })).toHaveCount(4)
   await fail.release()
   await grace
     .getByRole('region', { name: 'Availability' })
