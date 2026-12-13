@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
+import { CompanyBrandingSection } from '@/features/branding/company-branding-section'
 import { ArchiveCompanyConfirm } from '@/features/companies/archive-company-confirm'
 import {
   type CompanyRights,
@@ -124,6 +125,19 @@ function EditableCompany({
         autoFocusName={company === null && hasFinePointer()}
         onSubmit={(values) => void (company ? save.save(company, values) : save.add(values))}
       />
+      {company && (
+        <CompanyBrandingSection
+          companyId={company.id}
+          onLeave={() => {
+            if (dirty) {
+              setDiscarding(true)
+              return false
+            }
+            onClose()
+            return true
+          }}
+        />
+      )}
       <SheetFooter>
         <CompanySaveError error={save.error} />
         <div className="flex items-center gap-2">
@@ -191,6 +205,15 @@ function ReadOnlyCompany({
     <>
       {!archived && <OrgWideReadOnlyNote refusal="permission" />}
       <CompanyFacts company={company} />
+      {!archived && (
+        <CompanyBrandingSection
+          companyId={company.id}
+          onLeave={() => {
+            onClose()
+            return true
+          }}
+        />
+      )}
       {archived && rights.archive && (
         <SheetFooter>
           <div className="flex justify-end">
