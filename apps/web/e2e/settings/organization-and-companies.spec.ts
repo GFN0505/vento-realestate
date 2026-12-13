@@ -70,12 +70,15 @@ test.describe('on a laptop', () => {
       await expect(nav.getByRole('link')).toHaveText([
         'Organization',
         'Companies',
+        // Sales slice 3: Branding, organization-wide.
+        'Branding',
         'Team',
         'Roles & permissions',
         'Approval rules',
         'Audit log',
         // Sales slice 1: Settings → Sales, for those who see Settings and Sales.
         'Sales',
+        'Payment plans',
         'My security',
       ])
       await expect(switcher(page)).toHaveCount(0)
