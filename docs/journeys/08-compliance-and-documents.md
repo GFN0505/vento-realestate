@@ -24,6 +24,7 @@
 2. Decide: `cleared` with notes, or `escalated` → record the NFIU report reference in *SCUML / NFIU filing records* once filed outside the app.
 
 **Watch for:** the thresholds are configuration with effective dates; tipping-off risk (the buyer never sees flags).
+**Until the queue ships (payments slice 2):** cash held for AML review is cleared from the receipt or the subscription's *Payments* card: **Clear** → a note → **Clear and send receipt**, by someone with Compliance edit who didn't record it and didn't make the sale (see [Clear held cash](../help/finance/clear-held-cash.md); tested in `e2e/finance/record-receipt.spec.ts`).
 **Test:** `e2e/compliance/aml-review.spec.ts` **Status:** draft
 
 ## J-CMP-03 · Renew an expiring permit
