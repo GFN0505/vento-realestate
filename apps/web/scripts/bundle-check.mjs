@@ -297,6 +297,26 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/subscriptions/new/new-subscription-sheet.tsx'],
     kb: 35,
   },
+  // Payments slice 2 plan §8: Receipts (list and receipt, one route) ≤ 25 KB, the Record receipt
+  // sheet ≤ 25 KB, and Bank accounts ≤ 18 KB (route chunk with its loader and the sheet).
+  {
+    name: 'Receipts list and receipt',
+    roots: [
+      'src/routes/_app/_shell/finance/receipts.{-$receiptId}.tsx?tsr-split=component---loader',
+      'src/features/finance/receipts/receipts-pages.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Record receipt sheet',
+    roots: ['src/features/finance/record/record-receipt-sheet.tsx'],
+    kb: 25,
+  },
+  {
+    name: 'Bank accounts',
+    roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's

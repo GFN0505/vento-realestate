@@ -53,6 +53,7 @@ import { NAV_COPY } from '@/features/shell/nav-copy'
 import { browserSupportsPasskeys } from '@/lib/passkey-support'
 import { can } from '@/lib/permissions'
 import { setTheme, useTheme } from '@/lib/theme'
+import { FinanceCommands } from './finance-commands'
 import { canView, type NavPath, navItemForModule, navTag, visibleNav } from './nav'
 import { readRecentPages } from './recent-pages'
 import { shellUi } from './shell-ui'
@@ -208,6 +209,7 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
       <ParcelCommands search={search} close={close} />
       <ProjectCommands search={search} close={close} />
       <SalesCommands search={search} close={close} />
+      <FinanceCommands search={search} close={close} />
       <MaterialCommands search={search} close={close} />
       {canSeeRoles && roles.length > 0 && (
         <CommandGroup heading="Roles">

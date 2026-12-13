@@ -3,7 +3,7 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 /*
  * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
- * subscription flow and `?sheet=extend` on a subscription. The company and project are the shell's
+ * subscription flow and `?sheet=extend` or `?sheet=record-receipt` on a subscription. The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
  * route takes the address as typed, so none of this reaches Home's first load. The API checks
  * them again.
@@ -26,15 +26,18 @@ export type SubscriptionsSearch = {
   sort?: 'buyer' | 'price'
   dir?: 'asc' | 'desc'
   page?: number
-  /** **New subscription** (list), **Extend offer** or the project's **Letter terms** (a subscription). */
-  sheet?: 'new' | 'extend' | 'letter-terms'
+  /**
+   * **New subscription** (list), **Extend offer**, the project's **Letter terms** or **Record
+   * receipt** (a subscription).
+   */
+  sheet?: 'new' | 'extend' | 'letter-terms' | 'record-receipt'
   /** The unit and buyer the flow starts with. */
   unit?: string
   buyer?: string
 }
 
 export function validateSubscriptionsSearch(search: Record<string, unknown>): SubscriptionsSearch {
-  const sheet = oneOf(search.sheet, ['new', 'extend', 'letter-terms'] as const)
+  const sheet = oneOf(search.sheet, ['new', 'extend', 'letter-terms', 'record-receipt'] as const)
   return {
     status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),
     q: textParam(search.q, 60),

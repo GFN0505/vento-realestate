@@ -1,0 +1,108 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { moneyText } from '@vento/shared'
+import { ChevronRightIcon, LoaderCircleIcon, SearchIcon } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { apiErrorMessage } from '@/lib/api-errors'
+import { orpc } from '@/lib/orpc'
+import { hasFinePointer } from '@/lib/pointer'
+import { useDebouncedValue } from '@/lib/use-debounced-value'
+
+const MIN = 2
+
+/**
+ * Record receipt from ⌘K: find the subscription by buyer, phone, unit or SUB number (spec
+ * *Receipt*), up to 8 with their balance. Picking one fills the sheet.
+ */
+export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void }) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const q = useDebouncedValue(text.trim(), 250)
+  const enabled = q.length >= MIN
+  const found = useQuery({
+    ...orpc.finance.receipts.subscriptions.queryOptions({
+      input: { q, pageSize: 8 },
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+    enabled,
+  })
+  const items = enabled ? (found.data?.items ?? []) : []
+  const searching = enabled && (q !== text.trim() || found.isFetching)
+  return (
+    <div className="flex flex-col gap-3">
+      <label htmlFor={`${id}-q`} className="font-semibold text-sm">
+        Subscription
+      </label>
+      <div className="relative">
+        <SearchIcon
+          aria-hidden
+          className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-muted-foreground"
+        />
+        <Input
+          id={`${id}-q`}
+          type="search"
+          name="subscription"
+          autoComplete="off"
+          spellCheck={false}
+          // The cursor starts here on desktop only; phones keep the keyboard down.
+          autoFocus={hasFinePointer()}
+          value={text}
+          placeholder="Buyer, phone, unit or SUB number"
+          aria-describedby={`${id}-status`}
+          onChange={(e) => setText(e.target.value)}
+          className="pl-9"
+        />
+        {searching && (
+          <LoaderCircleIcon
+            aria-hidden
+            className="-translate-y-1/2 absolute top-1/2 right-3 size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+          />
+        )}
+      </div>
+      <p id={`${id}-status`} aria-live="polite" className="text-muted-foreground text-xs">
+        {found.isError && enabled
+          ? apiErrorMessage(found.error)
+          : !enabled
+            ? 'Type at least 2 letters or digits.'
+            : !searching && items.length === 0
+              ? `No open subscription matches “${q}”.`
+              : ''}
+      </p>
+      {items.length > 0 && (
+        <ul
+          aria-label="Subscriptions found"
+          className="flex flex-col divide-y rounded-[10px] border"
+        >
+          {items.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => onPick(s.id)}
+                className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate font-semibold text-sm">
+                    {s.buyerName}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                      {' · '}
+                      {s.number}
+                    </span>
+                  </span>
+                  <span className="truncate text-muted-foreground text-xs">
+                    {s.projectName} {s.unitNumber} · {s.entityName}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
+                  <span className="text-muted-foreground">Balance</span>
+                  <span className="font-medium">{moneyText(s.balance, s.currency)}</span>
+                </span>
+                <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
