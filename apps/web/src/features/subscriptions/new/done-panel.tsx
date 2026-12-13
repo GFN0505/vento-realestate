@@ -8,7 +8,6 @@ import {
 } from '@vento/shared'
 import { CircleCheckIcon, Clock3Icon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { canShareFiles } from '@/lib/pdf-share'
 import { useLetterActions } from '../detail/use-letter-actions'
 
 type Props = {
@@ -22,7 +21,8 @@ type Props = {
 /**
  * Done (spec *Done*): "SUB-0142 created. A-14 is reserved for Adaeze Okonkwo until 14 Dec. The
  * deposit of ₦25,500,000.00 is due by then." → **Open subscription**, **Share letter of offer**.
- * Sent for approval: who decides and that the unit is held meanwhile.
+ * A letter with the placeholder terms isn't shared. Sent for approval: who decides, that the unit
+ * is held meanwhile, and **Open Approvals**.
  */
 export function DonePanel({ out, d, deposit, currency, onClose }: Props) {
   const id = out.status === 'created' ? out.subscription.id : ''
@@ -39,14 +39,19 @@ export function DonePanel({ out, d, deposit, currency, onClose }: Props) {
           {d.unit.number} stays held for {d.buyer?.name} while {out.waitingOn} decides. The
           subscription is created the moment it's approved.
         </p>
-        <Button onClick={onClose} className="max-md:h-11 max-md:w-full">
-          Done
-        </Button>
+        <div className="flex w-full flex-wrap gap-2">
+          <Button asChild variant="outline" className="max-md:h-11 max-md:flex-1">
+            <Link to="/approvals">Open Approvals</Link>
+          </Button>
+          <Button onClick={onClose} className="max-md:h-11 max-md:flex-1">
+            Done
+          </Button>
+        </div>
       </div>
     )
   }
   const s = out.subscription
-  const until = dueDateText(s.offerValidUntil).replace(/ \d{4}$/, '')
+  const until = dueDateText(s.offerValidUntil)
   return (
     <div role="status" className="flex flex-col items-start gap-3">
       <CircleCheckIcon aria-hidden className="size-8 text-status-emerald" />
@@ -58,6 +63,12 @@ export function DonePanel({ out, d, deposit, currency, onClose }: Props) {
       {out.letter.emailed === 'sent' && (
         <p className="text-[13px] text-muted-foreground">
           Letter of offer {out.letter.number} emailed.
+        </p>
+      )}
+      {out.letter.emailed === 'held' && (
+        <p role="alert" className="text-[13px] text-status-amber-fg">
+          {d.unit.projectName} has no letter terms yet, so the letter wasn't emailed. Open the
+          subscription to set them.
         </p>
       )}
       {out.letter.emailed === 'failed' && (
@@ -75,19 +86,21 @@ export function DonePanel({ out, d, deposit, currency, onClose }: Props) {
             Open subscription
           </Link>
         </Button>
-        <Button
-          onClick={() => void (canShareFiles() ? letters.share(1) : letters.download(1))}
-          disabled={letters.busy !== null}
-          aria-busy={letters.busy !== null || undefined}
-          className="max-md:h-11 max-md:flex-1"
-        >
-          {letters.busy ? (
-            <LoaderCircleIcon aria-hidden className="animate-spin" />
-          ) : (
-            <Share2Icon aria-hidden />
-          )}
-          Share letter of offer
-        </Button>
+        {out.letter.emailed !== 'held' && (
+          <Button
+            onClick={() => void letters.share(1)}
+            disabled={letters.busy !== null}
+            aria-busy={letters.busy !== null || undefined}
+            className="max-md:h-11 max-md:flex-1"
+          >
+            {letters.busy ? (
+              <LoaderCircleIcon aria-hidden className="animate-spin" />
+            ) : (
+              <Share2Icon aria-hidden />
+            )}
+            Share letter of offer
+          </Button>
+        )}
       </div>
     </div>
   )

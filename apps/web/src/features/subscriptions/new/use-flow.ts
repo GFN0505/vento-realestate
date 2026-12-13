@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CreateSubscriptionOutput, SubscriptionDraft } from '@vento/shared'
 import { useEffect, useState } from 'react'
+import { heldUntilText } from '@/features/sales/reserve/hold-words'
 import { invalidateSales } from '@/features/sales/units/units-queries'
 import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
@@ -60,6 +61,11 @@ export function useFlow({ unitId, buyerId }: Ids) {
       v?.planId && d.plans.some((p) => p.id === v.planId) ? keepBuyer(v, d) : startValues(d),
     )
   }, [d, draftKey, seenKey])
+
+  // A unit or buyer picked settles the step's "Choose the …" (PR 6 review: errors clear once fixed).
+  useEffect(() => {
+    if (unitId || buyerId) setProblems(({ unit: _u, buyer: _b, ...rest }) => rest)
+  }, [unitId, buyerId])
 
   const sale = d && values ? saleOf(d, values) : null
   const blocked = d ? blockedWords(d) : null
@@ -128,14 +134,9 @@ export function useFlow({ unitId, buyerId }: Ids) {
 function blockedWords(d: SubscriptionDraft): string | null {
   if (d.refusal) return d.refusal.message
   if (d.heldFor) {
-    const until = new Date(d.heldFor.until).toLocaleString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Africa/Lagos',
-    })
-    return `${d.unit.number} is reserved for ${d.heldFor.name} until ${until}. Pick another unit.`
+    const until = heldUntilText(d.heldFor.until)
+    const by = d.heldFor.byName
+    return `${d.unit.number} is reserved for ${d.heldFor.name} by ${by} until ${until}. Ask ${by.split(' ')[0]} to release it, or pick another unit.`
   }
   if (!d.priceList || !d.listPrice) return `${d.unit.number} has no price on a current list.`
   if (d.plans.length === 0)

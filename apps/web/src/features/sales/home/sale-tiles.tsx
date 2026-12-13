@@ -6,12 +6,18 @@ import { type SalesTileProps, SalesTileShell, tileLink } from './sales-tile-shel
 
 const count = (n: number) => n.toLocaleString('en-NG')
 
-function SubscriptionsLink({ chip, children }: { chip?: 'offered'; children: ReactNode }) {
+function SubscriptionsLink({
+  status,
+  children,
+}: {
+  status?: 'offered' | 'active'
+  children: ReactNode
+}) {
   return (
     <Link
       to="/sales/subscriptions/{-$subscriptionId}"
       params={{ subscriptionId: undefined }}
-      search={chip ? { chip } : {}}
+      search={status ? { status } : {}}
       preload="intent"
       className={tileLink}
     >
@@ -25,7 +31,7 @@ export function SoldThisMonthTile(props: SalesTileProps) {
   return (
     <SalesTileShell {...props}>
       {({ soldThisMonth: s }) => (
-        <SubscriptionsLink>
+        <SubscriptionsLink status="active">
           <StatCard
             {...props}
             value={count(s.count)}
@@ -47,7 +53,7 @@ export function OffersWaitingTile(props: SalesTileProps) {
   return (
     <SalesTileShell {...props}>
       {({ offersWaiting: o }) => (
-        <SubscriptionsLink chip="offered">
+        <SubscriptionsLink status="offered">
           <StatCard
             {...props}
             value={count(o.count)}

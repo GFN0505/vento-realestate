@@ -18,7 +18,7 @@ import { ParcelsCards } from './parcels-cards'
 import { isFiltered, nextSort, PARCELS_PAGE_SIZE } from './parcels-list'
 import { LazyParcelsMapView } from './parcels-map-view-lazy'
 import { parcelsListQuery } from './parcels-queries'
-import type { ParcelsSearch } from './parcels-search'
+import { type ParcelsSearch, validateParcelsSearch } from './parcels-search'
 import { AddParcelButton, ParcelsEmpty, ParcelsError, ParcelsSkeleton } from './parcels-states'
 import { ParcelsTable } from './parcels-table'
 import { ParcelsToolbar } from './parcels-toolbar'
@@ -35,7 +35,8 @@ export function ParcelsPage() {
   usePageTitle(LAND_TITLE, { module: 'land' })
   const access = useEffectiveAccess()
   const phone = useMediaQuery(PHONE_QUERY)
-  const search = route.useSearch()
+  const raw = route.useSearch() as Record<string, unknown> & { entity?: string }
+  const search: ParcelsSearch = { ...validateParcelsSearch(raw), entity: raw.entity }
   const navigate = route.useNavigate()
   const entity = useCurrentEntity()
   const list = useQuery(parcelsListQuery(search))

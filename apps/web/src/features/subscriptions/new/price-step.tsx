@@ -4,6 +4,7 @@ import { DiscountField } from './discount-field'
 import { listLine } from './flow-words'
 import { FxBlock } from './fx-block'
 import { fxStart, type Problems, type Sale, type SaleValues } from './sale-values'
+import { TotalLines } from './total-lines'
 
 const CURRENCIES: readonly { value: Currency; label: string }[] = [
   { value: 'NGN', label: 'NGN' },
@@ -72,16 +73,9 @@ export function PriceStep({ d, v, sale, set, problems, refusal }: Props) {
           problems={problems}
         />
       )}
-      {sale.contract && foreign && sale.lines && (
-        <p className="text-[13px]">
-          Price in {foreign}{' '}
-          <span className="font-semibold tabular-nums">{moneyText(sale.contract, foreign)}</span>
-          <span className="text-muted-foreground">
-            {' '}
-            = {moneyText(sale.lines.contractPriceNgn, 'NGN')} with the {sale.template?.name} plan.
-          </span>
-        </p>
-      )}
+      <div className="rounded-[10px] border bg-card px-3.5 py-3">
+        <TotalLines sale={sale} currency={v.currency} />
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { totalPayable } from '../subscription-words'
 import { createInput } from './create-input'
 import { draftFixture } from './draft.fixture'
 import { saleOf, startValues, stepProblems, withPlan } from './sale-values'
@@ -24,6 +25,23 @@ describe('the New subscription flow values', () => {
     expect(sale.schedule?.errors).toEqual([])
     expect(sale.schedule?.totals?.deposit).toBe('28560000.00')
     expect(createInput(d, startValues(d), sale, ids).scheduleDigest).toBe(sale.schedule?.digest)
+  })
+
+  it('makes Total payable the contract price plus the fees, to the kobo, in pounds too', () => {
+    const d = draftFixture({ listPrice: '73500000.00' })
+    const v = {
+      ...startValues(d),
+      currency: 'GBP' as const,
+      fx: { rate: '1960.37', source: 'cbn_official' as const, date: '2026-12-07' },
+    }
+    const sale = saleOf(d, v)
+    // ₦73.5m + 12% is £41,992.07; the legal fee's ₦4,250,000.00 is £2,167.96 at ₦1,960.37.
+    expect(sale.contract).toBe('41992.07')
+    expect(sale.schedule?.totals).toMatchObject({ chargesTotal: '2167.96', total: '44160.03' })
+    // The detail's Price card adds the stored figures the same way.
+    expect(
+      totalPayable({ lines: { contractPrice: '41992.07' }, charges: [{ amount: '2167.96' }] }),
+    ).toEqual({ fees: '2167.96', total: '44160.03' })
   })
 
   it('sends a 7% discount on ₦72,000,000 for approval, worked out to the naira', () => {
@@ -91,7 +109,7 @@ describe('the New subscription flow values', () => {
       fxRate: 'Enter the FX rate and its source.',
       fxSource: 'Choose where the rate is from',
       fxDate: "The rate's date can't be in the future.",
-      discountNote: 'Say what the discount is for',
+      discountNote: 'Add a note: what is the discount for?',
     })
   })
 

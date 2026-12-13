@@ -132,7 +132,6 @@ const ALLOWED = [
   'features/projects/costs/import/import-search.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
-  'features/sales/units/units-search.ts',
   'features/sales/prices/price-lists-search.ts',
   'features/procurement/pos-list-search.ts',
   'features/branding/branding-search.ts',

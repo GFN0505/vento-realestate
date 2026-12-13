@@ -80,7 +80,7 @@ export function Relationships({
         {c.buyer && (
           <div className="flex flex-col gap-0.5 py-2 text-[13px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
             <dt className="shrink-0 text-muted-foreground">Buyer</dt>
-            <dd className="min-w-0 sm:text-right">
+            <dd className="w-full min-w-0 sm:text-right">
               <span className="block font-medium">
                 {c.buyer.archivedAt
                   ? `Archived ${formatDate(c.buyer.archivedAt)}`

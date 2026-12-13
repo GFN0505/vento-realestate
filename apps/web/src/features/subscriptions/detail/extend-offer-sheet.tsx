@@ -85,7 +85,7 @@ function ExtendForm({ s, guard, onClose }: Omit<Props, 'open'> & { guard: Guard 
       })
       invalidateSales(queryClient)
       discard.saved()
-      toast.success(`Offer extended to ${dueDateText(until).replace(/ \d{4}$/, '')}`, SALES_TOAST)
+      toast.success(`Offer extended to ${dueDateText(until)}`, SALES_TOAST)
       onClose()
     } catch (error) {
       const why = errorReason(error)

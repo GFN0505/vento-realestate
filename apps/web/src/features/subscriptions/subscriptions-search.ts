@@ -1,7 +1,7 @@
 import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 
 /*
- * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?chip=offered&q=ada`
+ * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
  * subscription flow and `?sheet=extend` on a subscription. The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
@@ -19,23 +19,24 @@ export const SUBSCRIPTION_CHIP_VALUES = [
 export type SubscriptionsChip = (typeof SUBSCRIPTION_CHIP_VALUES)[number]
 
 export type SubscriptionsSearch = {
-  chip?: SubscriptionsChip
+  /** The status chip; the API calls it `chip`. */
+  status?: SubscriptionsChip
   q?: string
   /** Newest first is the bare address. */
   sort?: 'buyer' | 'price'
   dir?: 'asc' | 'desc'
   page?: number
-  /** **New subscription** (list) or **Extend offer** (a subscription). */
-  sheet?: 'new' | 'extend'
+  /** **New subscription** (list), **Extend offer** or the project's **Letter terms** (a subscription). */
+  sheet?: 'new' | 'extend' | 'letter-terms'
   /** The unit and buyer the flow starts with. */
   unit?: string
   buyer?: string
 }
 
 export function validateSubscriptionsSearch(search: Record<string, unknown>): SubscriptionsSearch {
-  const sheet = oneOf(search.sheet, ['new', 'extend'] as const)
+  const sheet = oneOf(search.sheet, ['new', 'extend', 'letter-terms'] as const)
   return {
-    chip: oneOf(search.chip, SUBSCRIPTION_CHIP_VALUES),
+    status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),
     q: textParam(search.q, 60),
     sort: oneOf(search.sort, ['buyer', 'price'] as const),
     dir: oneOf(search.dir, ['asc', 'desc'] as const),

@@ -23,6 +23,7 @@ import { useSubscriptionsAddress } from '../use-subscriptions-address'
 import { SubscriptionsCards } from './subscriptions-cards'
 import { NewSubscriptionButton, SubscriptionsEmpty } from './subscriptions-states'
 import { SubscriptionsTable } from './subscriptions-table'
+import { WaitingApproval } from './waiting-approval'
 
 /**
  * Sales → Subscriptions (pattern: list, plan §8): every sale in the viewer's companies and
@@ -38,7 +39,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
   const input = subscriptionsListInput(search)
   const list = useQuery(subscriptionsListQuery(input))
   const data = list.data
-  const filtered = Boolean(search.q || search.chip)
+  const filtered = Boolean(search.q || search.status)
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
   useEffect(() => {
     if (pastEnd && search.page) address.filter({})
@@ -69,11 +70,12 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
         <FilterChips
           label="Status"
           chips={CHIPS}
-          value={search.chip ?? 'all'}
-          onChange={(chip) => address.filter({ chip: chip === 'all' ? undefined : chip })}
+          value={search.status ?? 'all'}
+          onChange={(chip) => address.filter({ status: chip === 'all' ? undefined : chip })}
           className={CHIP_ROW}
         />
       </div>
+      {data && data.waitingApproval > 0 && <WaitingApproval count={data.waitingApproval} />}
       <div
         aria-busy={list.isFetching || undefined}
         className={cn(
@@ -92,7 +94,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
         ) : data.items.length === 0 ? (
           <SubscriptionsEmpty
             filtered={filtered}
-            onClear={() => address.filter({ q: undefined, chip: undefined })}
+            onClear={() => address.filter({ q: undefined, status: undefined })}
             onNew={canCreate ? () => address.openNew({}) : null}
           />
         ) : phone ? (

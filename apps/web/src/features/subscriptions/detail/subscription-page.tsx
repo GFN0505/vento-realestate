@@ -3,8 +3,8 @@ import { Link } from '@tanstack/react-router'
 import type { SubscriptionDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
 import { PlanCard } from '@/features/payments/plan-card/plan-card'
+import { LazyLetterTermsSheet } from '@/features/sales/letter-terms/letter-terms-lazy'
 import { usePageTitle } from '@/features/shell/use-page-title'
-import { canShareFiles } from '@/lib/pdf-share'
 import { subscriptionQuery } from '../subscriptions-queries'
 import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
@@ -13,7 +13,6 @@ import { DetailSkeleton } from './detail-skeleton'
 import { ExtendOfferSheet } from './extend-offer-sheet'
 import { LettersCard } from './letters-card'
 import { SubscriptionLoadError } from './load-error'
-import { PaymentsPlaceholder } from './payments-placeholder'
 import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
@@ -68,11 +67,9 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
   const letters = useLetterActions(s.id, `Letter of offer · ${s.unit.number} · ${s.buyer.name}`)
   const current = s.letters.find((l) => l.status === 'issued')
   const canExtend = s.status === 'offered' && s.can.extendOffer
-  const share = current && s.can.shareLetter
-  const onShare = share
-    ? () =>
-        void (canShareFiles() ? letters.share(current.version) : letters.download(current.version))
-    : null
+  // Only a letter that can go to the buyer: never one with the placeholder terms.
+  const share = current && s.can.shareLetter && !current.placeholderTerms
+  const onShare = share ? () => void letters.share(current.version) : null
   return (
     <>
       <SubscriptionHeader
@@ -90,14 +87,18 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
             planLine={planLine(s)}
             rate={s.lines.fx?.rate ?? null}
           />
-          <PaymentsPlaceholder s={s} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <PriceCard s={s} />
-          <LettersCard s={s} />
+          <LettersCard s={s} onSetTerms={address.openLetterTerms} />
         </div>
       </div>
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
+      <LazyLetterTermsSheet
+        open={sheet === 'letter-terms'}
+        project={s.project}
+        onClose={address.closeSheet}
+      />
     </>
   )
 }

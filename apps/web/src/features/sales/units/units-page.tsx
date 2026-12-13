@@ -9,6 +9,7 @@ import { uuidParam } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { LazyAddUnits } from '../bulk/add-units-lazy'
 import { LazyPriceSheet } from '../price-sheet/price-sheet-lazy'
+import { LazyReserveSheet } from '../reserve/reserve-sheet-lazy'
 import { LazyEditUnitSheet, LazyUnitSheet, LazyUnitTypesSheet } from '../unit/unit-sheet-lazy'
 import { AddUnitsButton } from './add-units-button'
 import { PriceSheetButton } from './price-sheet-button'
@@ -18,6 +19,7 @@ import { UNITS_COPY, unitsCount, unitsLine } from './unit-words'
 import { UnitsListBody } from './units-list-body'
 import { gridQuery, unitsListQuery, unitsPageInput } from './units-queries'
 import { unitsRoute } from './units-route'
+import { validateUnitsSearch } from './units-search'
 import { UnitsToolbar, ViewToggle } from './units-toolbar'
 import { useUnitsAddress } from './use-units-address'
 
@@ -31,7 +33,8 @@ export function UnitsPage() {
   const access = useEffectiveAccess()
   const canCreate = can(access.permissions, 'sales', 'create')
   const canEdit = can(access.permissions, 'sales', 'edit')
-  const search = unitsRoute.useSearch()
+  const raw = unitsRoute.useSearch() as Record<string, unknown> & Shell
+  const search = { ...validateUnitsSearch(raw), entity: raw.entity, project: raw.project }
   const address = useUnitsAddress()
   const projects = useCurrentProject()
   const projectId = uuidParam(search.project)
@@ -136,6 +139,12 @@ export function UnitsPage() {
         projectId={projectId}
         onClose={address.closeSheet}
       />
+      <LazyReserveSheet
+        open={search.sheet === 'reserve'}
+        projectId={projectId}
+        onClose={address.closeSheet}
+        onReserved={address.openUnit}
+      />
       <LazyAddUnits
         open={search.sheet === 'add'}
         projectId={projectId}
@@ -145,3 +154,5 @@ export function UnitsPage() {
     </div>
   )
 }
+
+type Shell = { entity?: string; project?: string }

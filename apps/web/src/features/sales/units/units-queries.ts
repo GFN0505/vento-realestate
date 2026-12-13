@@ -114,6 +114,9 @@ export function invalidateSales(queryClient: QueryClient): void {
   ]) {
     void queryClient.invalidateQueries({ queryKey })
   }
+  // The grid's tiles refresh even while a unit's page covers them (PR 6 review: a hold or
+  // release shows on the tile the moment you're back).
+  void queryClient.invalidateQueries({ queryKey: orpc.sales.units.grid.key(), refetchType: 'all' })
 }
 
 /** The Units route's loader: the grid of the chosen project, the list, or the project cards. */

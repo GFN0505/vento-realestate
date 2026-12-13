@@ -23,7 +23,8 @@ type Props = {
 }
 
 /**
- * Discount (spec *New subscription*): % or ₦, why ("Why the discount?"; a note for Other), and
+ * Discount (spec *New subscription*): % or ₦, one reason ("Choose a reason for the discount") and a note, optional
+ * unless the reason is Other,, and
  * "Up to 5% needs no approval." Above it, the line says it goes for approval. Stored in naira.
  */
 export function DiscountField({ value: v, onChange, limitPercent, sale, problems }: Props) {
@@ -92,14 +93,15 @@ export function DiscountField({ value: v, onChange, limitPercent, sale, problems
       </FieldDescription>
       <FieldError>{problems.discountValue}</FieldError>
       <Field data-invalid={!!problems.discountReason}>
-        <FieldLabel htmlFor={`${id}-reason`}>Why the discount?</FieldLabel>
+        <FieldLabel htmlFor={`${id}-reason`}>Choose a reason for the discount</FieldLabel>
         <NativeSelect
           id={`${id}-reason`}
           value={v.reason}
           onChange={(e) => set({ reason: e.target.value as DiscountReason | '' })}
+          name="discount-reason"
           aria-invalid={!!problems.discountReason}
         >
-          <option value="">Choose why</option>
+          <option value="">Choose a reason</option>
           {DISCOUNT_REASONS.map((r) => (
             <option key={r} value={r}>
               {DISCOUNT_REASON_LABELS[r]}
@@ -108,19 +110,21 @@ export function DiscountField({ value: v, onChange, limitPercent, sale, problems
         </NativeSelect>
         <FieldError>{problems.discountReason}</FieldError>
       </Field>
-      {v.reason === 'other' && (
-        <Field data-invalid={!!problems.discountNote}>
-          <FieldLabel htmlFor={`${id}-note`}>What is it for?</FieldLabel>
-          <Input
-            id={`${id}-note`}
-            maxLength={300}
-            value={v.note}
-            onChange={(e) => set({ note: e.target.value })}
-            aria-invalid={!!problems.discountNote}
-          />
-          <FieldError>{problems.discountNote}</FieldError>
-        </Field>
-      )}
+      <Field data-invalid={!!problems.discountNote}>
+        <FieldLabel htmlFor={`${id}-note`}>
+          {v.reason === 'other' ? 'Note' : 'Note (optional)'}
+        </FieldLabel>
+        <Input
+          id={`${id}-note`}
+          name="discount-note"
+          autoComplete="off"
+          maxLength={300}
+          value={v.note}
+          onChange={(e) => set({ note: e.target.value })}
+          aria-invalid={!!problems.discountNote}
+        />
+        <FieldError>{problems.discountNote}</FieldError>
+      </Field>
       <Button
         type="button"
         variant="ghost"

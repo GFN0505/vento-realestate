@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { rateWords } from '../subscription-words'
 import { planChangeLine } from './plan-step'
 import type { Problems, Sale, SaleValues, Step } from './sale-values'
+import { TotalLines } from './total-lines'
 
 type Props = {
   d: SubscriptionDraft
@@ -106,16 +107,8 @@ export function ReviewStep({ d, v, sale, set, problems, refusal, onEdit }: Props
             </span>
           )}
         </Line>
-        <div className="flex items-baseline justify-between gap-3 py-3 text-[13px]">
-          <dt className="font-semibold">Contract price</dt>
-          <dd className="text-right font-semibold tabular-nums">
-            {sale.contract && moneyText(sale.contract, c)}
-            {c !== 'NGN' && l && (
-              <span className="block font-normal text-muted-foreground text-xs">
-                ≈ {moneyText(l.contractPriceNgn, 'NGN')}
-              </span>
-            )}
-          </dd>
+        <div className="py-3">
+          <TotalLines sale={sale} currency={c} />
         </div>
       </dl>
       {d.buyer?.emailMasked ? (

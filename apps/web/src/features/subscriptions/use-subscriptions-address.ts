@@ -16,6 +16,7 @@ export function useSubscriptionsAddress() {
     openNew: (start: { unit?: string; buyer?: string }) =>
       overlay.opened(go((prev) => ({ ...prev, sheet: 'new', ...start }))),
     openExtend: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'extend' }))),
+    openLetterTerms: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'letter-terms' }))),
     closeSheet: () =>
       overlay.close(
         () =>

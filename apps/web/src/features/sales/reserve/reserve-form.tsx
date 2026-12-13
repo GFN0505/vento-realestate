@@ -7,14 +7,14 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { apiErrorMessage } from '@/lib/api-errors'
 import { useOnline } from '@/lib/connection'
-import { errorReason } from '@/lib/error-data'
-import { type BuyerProblems, blankBuyer, createValues } from '../buyers/buyer-values'
 import { salesSettingsQuery } from '../units/units-queries'
+import { focusFirst } from './focus-first'
 import { useHoldActions } from './hold-actions'
 import { heldUntilText, hoursText } from './hold-words'
 import { PickList } from './pick-list'
-import { QuickAddFields } from './quick-add-fields'
+import { QuickAddBuyer } from './quick-add-buyer'
 import { useBuyerPicker } from './use-buyer-picker'
+import { useQuickAdd } from './use-quick-add'
 
 type QuickAdd = Extract<CreateReservationInput['buyer'], { quickAdd: unknown }>['quickAdd']
 
@@ -23,7 +23,16 @@ type QuickAdd = Extract<CreateReservationInput['buyer'], { quickAdd: unknown }>[
  * 12 Dec, 14:00", then **Reserve for 72 hours**. A unit someone took a moment ago, or a hold limit
  * reached, says so here and keeps what was typed.
  */
-export function ReserveForm({ unit, onDone }: { unit: UnitDetail; onDone: () => void }) {
+export function ReserveForm({
+  unit,
+  onDone,
+  onReserved,
+}: {
+  unit: UnitDetail
+  /** Cancel, and done unless `onReserved` says otherwise. */
+  onDone: () => void
+  onReserved?: () => void
+}) {
   const id = useId()
   const online = useOnline()
   const actions = useHoldActions()
@@ -31,9 +40,9 @@ export function ReserveForm({ unit, onDone }: { unit: UnitDetail; onDone: () => 
   const settings = useQuery(salesSettingsQuery())
   const [buyerId, setBuyerId] = useState<string>()
   const [adding, setAdding] = useState(false)
-  const [fields, setFields] = useState(() => blankBuyer())
+  const quick = useQuickAdd()
   const [note, setNote] = useState('')
-  const [problems, setProblems] = useState<BuyerProblems & { buyer?: string }>({})
+  const [problems, setProblems] = useState<{ buyer?: string }>({})
   const [refusal, setRefusal] = useState<string | null>(null)
   const hours = settings.data?.holdHours
   const until = hours ? heldUntilText(new Date(Date.now() + hours * 3_600_000).toISOString()) : null
@@ -42,23 +51,22 @@ export function ReserveForm({ unit, onDone }: { unit: UnitDetail; onDone: () => 
     setRefusal(null)
     let buyer: CreateReservationInput['buyer']
     if (adding) {
-      const checked = createValues(fields, null)
-      if (!checked.ok) return setProblems(checked.problems)
+      const checked = quick.check()
+      if (!checked.ok) return focusFirst(id)
       // createValues built the new-buyer shape; its type is the wider create union.
       buyer = { quickAdd: checked.input as QuickAdd }
     } else {
-      if (!buyerId) return setProblems({ buyer: 'Choose the buyer, or add them' })
+      if (!buyerId) {
+        setProblems({ buyer: 'Choose the buyer, or add them' })
+        return focusFirst(id)
+      }
       buyer = { contactId: buyerId }
     }
     try {
       await actions.reserve({ unitId: unit.id, buyer, note })
-      onDone()
+      ;(onReserved ?? onDone)()
     } catch (error) {
-      setRefusal(
-        errorReason(error) === 'possible_duplicate'
-          ? `${apiErrorMessage(error)} Search for them above instead.`
-          : apiErrorMessage(error),
-      )
+      if (!quick.refused(error)) setRefusal(apiErrorMessage(error))
     }
   }
 
@@ -70,24 +78,31 @@ export function ReserveForm({ unit, onDone }: { unit: UnitDetail; onDone: () => 
         e.preventDefault()
         void submit()
       }}
+      data-form={id}
       className="flex flex-col gap-4 rounded-[10px] border p-4"
     >
       <h3 id={`${id}-h`} className="font-semibold text-sm">
         Reserve {unit.number}
       </h3>
       {adding ? (
-        <QuickAddFields
+        <QuickAddBuyer
           id={id}
-          fields={fields}
-          set={(p) => setFields((f) => ({ ...f, ...p }))}
-          problems={problems}
+          q={quick}
+          onUsed={(contactId, name) => {
+            setAdding(false)
+            picker.setText(name)
+            setBuyerId(contactId)
+          }}
         />
       ) : (
         <PickList
           label="Buyer"
           placeholder="Name, phone or email"
           text={picker.text}
-          onText={picker.setText}
+          onText={(t) => {
+            picker.setText(t)
+            setProblems({})
+          }}
           options={picker.options}
           picked={buyerId}
           onPick={(b) => {

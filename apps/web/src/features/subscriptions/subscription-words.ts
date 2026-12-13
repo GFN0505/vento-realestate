@@ -1,6 +1,7 @@
 import {
   CURRENCY_SYMBOLS,
   type Currency,
+  Decimal,
   dueDateText,
   FX_RATE_SOURCE_LABELS,
   type FxRateSource,
@@ -61,4 +62,16 @@ export function rateWords(
 /** "Offer until 14 Dec 2026", or what the money says for an offer. */
 export function offerUntilWords(validUntil: string): string {
   return `Offer until ${dueDateText(validUntil)}`
+}
+
+/**
+ * Total payable on a subscription: its contract price and its charges (fees), in its currency,
+ * the same sum the stored schedule makes (subscription-totals.test.ts on the API).
+ */
+export function totalPayable(s: {
+  lines: { contractPrice: string }
+  charges: readonly { amount: string }[]
+}): { fees: string; total: string } {
+  const fees = s.charges.reduce((sum, c) => sum.plus(c.amount), new Decimal(0))
+  return { fees: fees.toFixed(2), total: fees.plus(s.lines.contractPrice).toFixed(2) }
 }

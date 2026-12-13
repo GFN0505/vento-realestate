@@ -132,7 +132,8 @@ export function HoldPanel({ hold }: { hold: ReservationView }) {
           )}
           {!hold.can.release && !hold.approvalRequestId && (
             <p className="text-[13px] text-muted-foreground">
-              Only {hold.createdByName} or someone who approves sales can release it.
+              Held by {hold.createdByName}. Ask them to release it or start the subscription, or
+              pick another unit.
             </p>
           )}
           {hold.extension && !hold.can.extend && (

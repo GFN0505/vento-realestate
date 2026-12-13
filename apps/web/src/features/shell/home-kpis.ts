@@ -30,6 +30,13 @@ export type HomeKpi = {
   live?: LiveKpi
 }
 
+const SALES_BOOKED: HomeKpi = {
+  label: 'Sales booked',
+  icon: 'key-round',
+  module: 'sales',
+  live: 'sales_booked',
+}
+
 const EXECUTIVE: readonly HomeKpi[] = [
   // Spec question 16: replaces *Cash across companies* (Finance's later number).
   {
@@ -41,7 +48,7 @@ const EXECUTIVE: readonly HomeKpi[] = [
   { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
   { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
   // Sales slice 3: value activated this year with units sold of all (the MD's tile).
-  { label: 'Sales booked', icon: 'key-round', module: 'sales', live: 'sales_booked' },
+  SALES_BOOKED,
 ]
 
 export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
@@ -66,7 +73,8 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
   // The Sales spec's set: *Units available* from slice 1, *Sold this month* and *Offers waiting*
-  // from slice 3; *Overdue* arrives with slice 6.
+  // from slice 3, and *Sales booked* in the fourth place until *Overdue* goes live with slice 6:
+  // no "not live yet" tile on a sales Home (PR 6 review).
   sales: [
     { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
     {
@@ -76,7 +84,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
       live: 'sales_units_available',
     },
     { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
-    { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
+    SALES_BOOKED,
   ],
   finance: [
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },

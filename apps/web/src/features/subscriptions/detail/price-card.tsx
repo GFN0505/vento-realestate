@@ -7,7 +7,7 @@ import {
 } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
-import { ngnBeside, rateWords } from '../subscription-words'
+import { ngnBeside, rateWords, totalPayable } from '../subscription-words'
 
 function Line({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -31,14 +31,15 @@ function discountHint(s: SubscriptionDetail): string | undefined {
 
 /**
  * Price (board SubscriptionDetail): list price and its list, the discount with its reason, the
- * plan's change, charges, and the contract price in its currency with the naira and the rate.
- * Charges are never discounted.
+ * plan's change, the contract price in its currency with the naira and the rate, the charges, and
+ * Total payable (contract price and fees). Charges are never discounted.
  */
 export function PriceCard({ s }: { s: SubscriptionDetail }) {
   const l = s.lines
   const currency = s.currency as Currency
   const change = priceChangeWords(l.planChangePercent)
   const ngn = ngnBeside(currency, l.contractPriceNgn)
+  const { fees, total } = totalPayable(s)
   return (
     <section aria-labelledby="price-card" className={CARD}>
       <h2 id="price-card" className={CARD_TITLE}>
@@ -71,6 +72,11 @@ export function PriceCard({ s }: { s: SubscriptionDetail }) {
             {moneyText(c.amount, currency)}
           </Line>
         ))}
+        {s.charges.length > 0 && (
+          <Line label="Total payable" hint={`With ${moneyText(fees, currency)} in fees`}>
+            <span className="block font-semibold">{moneyText(total, currency)}</span>
+          </Line>
+        )}
       </dl>
     </section>
   )

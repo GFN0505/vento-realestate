@@ -66,12 +66,13 @@ function Flow({
             pending={flow.pending}
             online={online}
             onBack={flow.back}
+            onCancel={discard.cancel}
             onNext={() => (step === 'review' ? void flow.create() : flow.next())}
           />
         )
       }
     >
-      <FlowBody flow={flow} {...props} onCancel={discard.cancel} onSaved={discard.saved} />
+      <FlowBody flow={flow} {...props} onSaved={discard.saved} />
       {discard.dialog}
     </SheetFrame>
   )

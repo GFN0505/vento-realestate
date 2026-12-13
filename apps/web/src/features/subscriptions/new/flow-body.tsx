@@ -9,10 +9,10 @@ import { StepsNav } from './steps-nav'
 import { UnitStep } from './unit-step'
 import type { Flow } from './use-flow'
 
-type Props = NewSubscriptionProps & { flow: Flow; onCancel: () => void; onSaved: () => void }
+type Props = NewSubscriptionProps & { flow: Flow; onSaved: () => void }
 
 /** The current step's fields under the steps, or the done panel once it's created or sent. */
-export function FlowBody({ flow, onCancel, onSaved, ...props }: Props) {
+export function FlowBody({ flow, onSaved, ...props }: Props) {
   const { d, values: v, sale, step, problems, refusal } = flow
   const here = refusal?.step === step ? refusal.message : null
   if (flow.done && d) {
@@ -80,15 +80,6 @@ export function FlowBody({ flow, onCancel, onSaved, ...props }: Props) {
           onEdit={flow.setStep}
         />
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={onCancel}
-        className="mt-auto self-start text-muted-foreground max-md:h-11"
-      >
-        Cancel
-      </Button>
     </>
   )
 }

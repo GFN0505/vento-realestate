@@ -10,7 +10,7 @@ type Go = (fn: () => Promise<void>) => () => void
 
 /**
  * Slice 3 in ⌘K (plan §7): **Go to Subscriptions**, and for Sales create **New subscription** and
- * **Reserve a unit** (the available units, to pick one). Kept apart from the subscriptions
+ * **Reserve a unit** (a sheet over Units: pick one of the available units, then reserve it). Kept apart from the subscriptions
  * feature: the palette's chunk names no Sales chunk in Home's first load.
  */
 export function SubscriptionCommandItems({ go, canCreate }: { go: Go; canCreate: boolean }) {
@@ -51,7 +51,7 @@ export function SubscriptionCommandItems({ go, canCreate }: { go: Go; canCreate:
               search: (prev) => ({
                 entity: prev.entity,
                 project: prev.project,
-                status: 'available',
+                sheet: 'reserve',
               }),
             }),
           )}

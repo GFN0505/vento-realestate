@@ -13,7 +13,8 @@ const link =
 
 /**
  * A unit's sale on its sheet and page: **Reserve** and **Start subscription** while it's free, the
- * hold while it's reserved, and the subscription once it's on offer or sold.
+ * hold while it's reserved (Start subscription only for whoever made it, or a sales approver),
+ * and the subscription once it's on offer or sold.
  */
 export function UnitSaleSection({ unit }: { unit: UnitDetail }) {
   const navigate = useNavigate()
@@ -67,14 +68,16 @@ export function UnitSaleSection({ unit }: { unit: UnitDetail }) {
                 Reserve
               </Button>
             )}
-            <Button
-              onClick={start}
-              onPointerEnter={preloadNewSubscription}
-              onFocus={preloadNewSubscription}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              Start subscription
-            </Button>
+            {(!hold || hold.can.subscribe) && (
+              <Button
+                onClick={start}
+                onPointerEnter={preloadNewSubscription}
+                onFocus={preloadNewSubscription}
+                className="max-md:h-11 max-md:flex-1"
+              >
+                Start subscription
+              </Button>
+            )}
           </div>
         )
       )}

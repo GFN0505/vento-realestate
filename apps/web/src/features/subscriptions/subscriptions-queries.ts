@@ -19,7 +19,7 @@ export function subscriptionsListInput(search: SubscriptionsSearch & Shell) {
     page: search.page ?? 1,
     pageSize: SUBSCRIPTIONS_PAGE_SIZE,
     q: search.q,
-    chip: search.chip,
+    chip: search.status,
     projectId: uuidParam(search.project),
     entityId: uuidParam(search.entity),
     sort,

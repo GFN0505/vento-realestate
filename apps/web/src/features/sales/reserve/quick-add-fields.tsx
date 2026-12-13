@@ -1,6 +1,6 @@
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import type { BuyerFields, BuyerProblems } from '../buyers/buyer-values'
+import type { BuyerField, BuyerFields, BuyerProblems } from '../buyers/buyer-values'
 import { CountryField } from '../buyers/country-field'
 import { PhoneField } from '../buyers/phone-field'
 
@@ -9,10 +9,12 @@ type Props = {
   fields: BuyerFields
   set: (patch: Partial<BuyerFields>) => void
   problems: BuyerProblems
+  /** A field left once: the duplicate check asks about it. */
+  onLeave?: (field: BuyerField) => void
 }
 
 /** A buyer added on the spot: name, phone (WhatsApp) and country; the rest can follow on their page. */
-export function QuickAddFields({ id, fields: f, set, problems }: Props) {
+export function QuickAddFields({ id, fields: f, set, problems, onLeave }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <Field data-invalid={!!problems.name}>
@@ -34,7 +36,7 @@ export function QuickAddFields({ id, fields: f, set, problems }: Props) {
         phoneCountry={f.phoneCountry}
         phoneNational={f.phoneNational}
         onChange={set}
-        onBlur={() => {}}
+        onBlur={() => onLeave?.('phone')}
         error={problems.phone}
       />
       <CountryField

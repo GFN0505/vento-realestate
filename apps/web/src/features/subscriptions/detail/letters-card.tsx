@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { formatDate } from '@/lib/format'
 import { canShareFiles } from '@/lib/pdf-share'
+import { PlaceholderNote } from './placeholder-note'
 import { useLetterActions } from './use-letter-actions'
 
 const STATUS = {
@@ -16,10 +17,12 @@ const STATUS = {
 /**
  * Letters (board SubscriptionDetail): each version of the letter of offer, newest first, with
  * **Download PDF**, and on the current one **Share** (phones) and **Email again** (Sales create).
+ * A letter with the placeholder terms is for staff only: the note says why and how to fix it.
  */
-export function LettersCard({ s }: { s: SubscriptionDetail }) {
+export function LettersCard({ s, onSetTerms }: { s: SubscriptionDetail; onSetTerms: () => void }) {
   const actions = useLetterActions(s.id, `Letter of offer · ${s.unit.number} · ${s.buyer.name}`)
   const share = s.can.shareLetter && canShareFiles()
+  const held = s.letters.find((l) => l.status === 'issued')?.placeholderTerms ?? false
   const letters = [...s.letters].sort((a, b) => b.version - a.version)
   const pending = (kind: 'download' | 'share' | 'email', version: number) =>
     actions.busy?.kind === kind && actions.busy.version === version
@@ -28,6 +31,7 @@ export function LettersCard({ s }: { s: SubscriptionDetail }) {
       <h2 id="letters-card" className={CARD_TITLE}>
         Letters
       </h2>
+      {held && <PlaceholderNote s={s} onSetTerms={onSetTerms} />}
       {letters.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">No letter yet.</p>
       ) : (
@@ -63,7 +67,7 @@ export function LettersCard({ s }: { s: SubscriptionDetail }) {
                     )}
                     Download PDF
                   </Button>
-                  {current && share && (
+                  {current && share && !l.placeholderTerms && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -79,7 +83,7 @@ export function LettersCard({ s }: { s: SubscriptionDetail }) {
                       Share
                     </Button>
                   )}
-                  {current && s.can.emailLetter && (
+                  {current && s.can.emailLetter && !l.placeholderTerms && (
                     <Button
                       variant="outline"
                       size="sm"

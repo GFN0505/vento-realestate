@@ -1,15 +1,25 @@
 import { CheckIcon } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { STEP_LABELS, STEPS, type Step } from './sale-values'
 
 /**
  * Unit · Buyer · Price · Plan · Review (board NewSubscription): done steps can be revisited, the
- * current one is marked for screen readers, later ones wait. Scrolls sideways on a narrow phone.
+ * current one is marked for screen readers, later ones wait. Scrolls sideways on a narrow phone; a new step brings the sheet back to the top.
  */
 export function StepsNav({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
   const at = STEPS.indexOf(step)
+  const ref = useRef<HTMLElement>(null)
+  const shown = useRef(step)
+  // Every step starts at the top of the sheet, not where the last one was scrolled to.
+  useEffect(() => {
+    if (shown.current === step) return
+    shown.current = step
+    ref.current?.scrollIntoView({ block: 'start' })
+  }, [step])
   return (
     <nav
+      ref={ref}
       aria-label="Steps"
       className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none] sm:-mx-6 sm:px-6"
     >

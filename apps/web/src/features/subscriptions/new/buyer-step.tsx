@@ -1,8 +1,20 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Decimal, moneyText, type SubscriptionDraft } from '@vento/shared'
+import { LoaderCircleIcon } from 'lucide-react'
+import { useId, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { invalidateBuyers } from '@/features/sales/buyers/buyers-queries'
+import { focusFirst } from '@/features/sales/reserve/focus-first'
 import { PickList } from '@/features/sales/reserve/pick-list'
+import { QuickAddBuyer } from '@/features/sales/reserve/quick-add-buyer'
 import { useBuyerPicker } from '@/features/sales/reserve/use-buyer-picker'
+import { useQuickAdd } from '@/features/sales/reserve/use-quick-add'
+import { SALES_TOAST } from '@/features/sales/sales-toast'
+import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
+import { useOnline } from '@/lib/connection'
+import { client } from '@/lib/orpc'
 import { kycLine } from './flow-words'
 
 type Props = {
@@ -21,7 +33,6 @@ type Props = {
  * the offer goes active once it's verified.
  */
 export function BuyerStep({ buyerId, d, loading, contractNgn, onPick, blocked, error }: Props) {
-  const picker = useBuyerPicker()
   const buyer = d?.buyer
   if (buyerId && (loading || !buyer))
     return <Skeleton aria-hidden className="h-20 rounded-[10px]" />
@@ -61,22 +72,88 @@ export function BuyerStep({ buyerId, d, loading, contractNgn, onPick, blocked, e
       </div>
     )
   }
+  return <FindOrAdd buyerId={buyerId} onPick={onPick} error={error} />
+}
+
+/**
+ * No buyer yet: search, or **New buyer** for the quick add (name, phone, country) with the
+ * duplicate check; **Add buyer** saves them and the flow goes on with them.
+ */
+function FindOrAdd({ buyerId, onPick, error }: Pick<Props, 'buyerId' | 'onPick' | 'error'>) {
+  const id = useId()
+  const picker = useBuyerPicker()
+  const quick = useQuickAdd()
+  const queryClient = useQueryClient()
+  const online = useOnline()
+  const [adding, setAdding] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+
+  async function add() {
+    setRefusal(null)
+    const checked = quick.check()
+    if (!checked.ok) return focusFirst(id)
+    if (!online) return setRefusal(OFFLINE_SAVE_ERROR)
+    setPending(true)
+    try {
+      const buyer = await client.sales.buyers.create(checked.input)
+      invalidateBuyers(queryClient)
+      toast.success(`${buyer.name} added as a buyer`, SALES_TOAST)
+      onPick(buyer.id)
+    } catch (caught) {
+      if (!quick.refused(caught)) setRefusal(apiErrorMessage(caught))
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
-    <PickList
-      label="Buyer"
-      placeholder="Name, phone or email"
-      text={picker.text}
-      onText={picker.setText}
-      options={picker.options}
-      picked={buyerId}
-      onPick={onPick}
-      searching={picker.searching}
-      none={
-        picker.q.length < 2
-          ? 'Type at least 2 letters of their name, phone or email.'
-          : 'No buyers match. Add them in Sales → Buyers first.'
-      }
-      error={error}
-    />
+    <div data-form={id} className="flex flex-col gap-3">
+      {adding ? (
+        <>
+          <QuickAddBuyer id={id} q={quick} onUsed={(contactId) => onPick(contactId)} />
+          {refusal && (
+            <p role="alert" className="text-[13px] text-destructive">
+              {refusal}
+            </p>
+          )}
+          <Button
+            type="button"
+            onClick={() => void add()}
+            disabled={pending || !online}
+            aria-busy={pending || undefined}
+            className="self-start max-md:h-11 max-md:w-full"
+          >
+            {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+            Add buyer
+          </Button>
+        </>
+      ) : (
+        <PickList
+          label="Buyer"
+          placeholder="Name, phone or email"
+          text={picker.text}
+          onText={picker.setText}
+          options={picker.options}
+          picked={buyerId}
+          onPick={onPick}
+          searching={picker.searching}
+          none={
+            picker.q.length < 2
+              ? 'Type at least 2 letters of their name, phone or email.'
+              : 'No buyers match. Add them as a new buyer.'
+          }
+          error={error}
+        />
+      )}
+      <Button
+        type="button"
+        variant="link"
+        onClick={() => setAdding((a) => !a)}
+        className="h-auto self-start p-0 max-md:min-h-11"
+      >
+        {adding ? 'Find an existing buyer' : 'New buyer'}
+      </Button>
+    </div>
   )
 }

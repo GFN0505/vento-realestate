@@ -212,9 +212,9 @@ export function stepProblems(
             : 'Enter the discount in naira'
       else if (d.listPrice && new Decimal(ngn).gte(d.listPrice))
         p.discountValue = "The discount can't be the whole list price or more."
-      if (!v.discount.reason) p.discountReason = 'Choose why'
+      if (!v.discount.reason) p.discountReason = 'Choose a reason for the discount'
       if (v.discount.reason === 'other' && !v.discount.note.trim())
-        p.discountNote = 'Say what the discount is for'
+        p.discountNote = 'Add a note: what is the discount for?'
     }
     if (v.currency !== 'NGN') {
       if (!sale.rate) p.fxRate = 'Enter the FX rate and its source.'

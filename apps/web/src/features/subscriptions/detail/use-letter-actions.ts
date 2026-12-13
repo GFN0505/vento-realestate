@@ -5,7 +5,7 @@ import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
-import { followLink, shareLinkedPdf } from '@/lib/pdf-share'
+import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
 
 type Busy = { kind: 'download' | 'share' | 'email'; version: number } | null
 
@@ -41,10 +41,27 @@ export function useLetterActions(subscriptionId: string, title: string) {
         const link = await client.sales.subscriptions.letterLink({ id: subscriptionId, version })
         followLink(link.url)
       }),
+    /**
+     * For the buyer: the phone's share sheet, or on a computer the file downloads with a toast
+     * saying so (UI review: the button must answer). The server refuses a letter with the
+     * placeholder terms.
+     */
     share: (version: number) =>
       run({ kind: 'share', version }, async () => {
-        const link = await client.sales.subscriptions.letterLink({ id: subscriptionId, version })
-        await shareLinkedPdf(link, title)
+        const link = await client.sales.subscriptions.letterLink({
+          id: subscriptionId,
+          version,
+          share: true,
+        })
+        if (canShareFiles()) {
+          await shareLinkedPdf(link, title)
+          return
+        }
+        followLink(link.url)
+        toast.success(
+          `${link.fileName} downloaded. Send it to the buyer from your downloads.`,
+          SALES_TOAST,
+        )
       }),
     email: (version: number, to: string) =>
       run({ kind: 'email', version }, async () => {
