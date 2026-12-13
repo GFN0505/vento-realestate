@@ -71,7 +71,8 @@ test('Grace reserves for a new buyer added on the spot', async ({ fixture, signI
   await form.getByRole('textbox', { name: 'Full name' }).fill('Emeka Obi')
   const digits = String(Date.now()).slice(-7)
   await form.getByRole('textbox', { name: 'Phone (WhatsApp)' }).fill(`803${digits}`)
-  await form.getByRole('combobox', { name: 'Country of residence' }).selectOption('NG')
+  // A +234 number: the country is Nigeria already.
+  await expect(form.getByRole('combobox', { name: 'Country of residence' })).toHaveValue('NG')
   await form.getByRole('button', { name: /^Reserve for/ }).click()
   await expect(toastOf(grace, 'A-16 reserved for Emeka Obi')).toBeVisible()
 })
@@ -88,6 +89,8 @@ test("Ifeoma's hold on C-05: the owner may release it, the auditor only reads it
   ).toBeVisible()
   await expect(seen.getByRole('button', { name: 'Release', exact: true })).toHaveCount(0)
   await expect(seen.getByRole('button', { name: 'Start subscription' })).toHaveCount(0)
+  // Whose hold it is, and what to do about it.
+  await expect(seen.getByText(/^Held by Grace Umeh\. Ask them to release it/)).toBeVisible()
 
   const owner = await signIn('owner')
   const sheet = await openUnitSheet(owner, lekki, 'C-05')

@@ -74,8 +74,12 @@ test('A 7% discount goes for approval with a reason', async ({ fixture, signIn }
   await flow.getByRole('textbox', { name: 'Discount in %' }).fill('7')
   await expect(flow.getByText(/off · 7% · needs approval$/)).toBeVisible()
   await flow.getByRole('button', { name: 'Next' }).click()
-  await expect(flow.getByRole('paragraph').filter({ hasText: /^Choose why$/ })).toBeVisible()
-  await flow.getByRole('combobox', { name: 'Why the discount?' }).selectOption({ index: 1 })
+  await expect(
+    flow.getByRole('paragraph').filter({ hasText: /^Choose a reason for the discount$/ }),
+  ).toBeVisible()
+  await flow
+    .getByRole('combobox', { name: 'Choose a reason for the discount' })
+    .selectOption({ index: 1 })
   await flow.getByRole('button', { name: 'Next' }).click()
   await flow.getByRole('button', { name: 'Next' }).click()
 
