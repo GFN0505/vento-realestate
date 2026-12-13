@@ -16,7 +16,7 @@ Press **Ctrl K** (or **⌘K** on a Mac), choose **Record receipt**, and find the
 A plan in another currency asks for the **FX rate**, where it came from and its date. The last rate used is filled in for you. The button shows both amounts: **Record £12,600.00 (≈ ₦24,696,000) receipt**.
 
 **If something's not right**
-- *Same reference and amount as another receipt:* Vento names it. Click **Open RCT-0029** to check, or **Record anyway** if it really is a second payment.
+- *Same reference and amount as another receipt:* the sheet names it. Click **Open RCT-0029** to check, or **Record anyway** if it really is a second payment.
 - *Someone else recorded on this subscription while you were typing:* the preview updates. Check it, then record again; what you typed stays.
 - *No signal:* nothing is lost. Record it when you're back online.
 - *The email didn't go:* share the receipt from the message or from the receipt itself.
