@@ -53,7 +53,7 @@ export function LettersCard({ s }: { s: SubscriptionDetail }) {
                     disabled={actions.busy !== null}
                     aria-busy={pending('download', l.version) || undefined}
                     onClick={() => void actions.download(l.version)}
-                    aria-label={`Download ${label} PDF`}
+                    aria-label={`Download PDF, ${label}`}
                     className="max-md:h-11"
                   >
                     {pending('download', l.version) ? (

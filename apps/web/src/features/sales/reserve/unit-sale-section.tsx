@@ -9,7 +9,7 @@ import { HoldPanel } from './hold-panel'
 import { ReserveForm } from './reserve-form'
 
 const link =
-  'rounded-sm font-semibold text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+  'rounded-sm font-semibold text-link underline underline-offset-4 outline-hidden hover:decoration-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
  * A unit's sale on its sheet and page: **Reserve** and **Start subscription** while it's free, the

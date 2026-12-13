@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { statusBadge } from '../subscription-words'
 
 const link =
-  'rounded-sm text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+  'rounded-sm text-link underline underline-offset-4 outline-hidden hover:decoration-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 type Props = {
   s: SubscriptionDetail

@@ -6,7 +6,7 @@ import { statusBadge } from './subscription-words'
 import { buyerSubscriptionsQuery } from './subscriptions-queries'
 
 const link =
-  'rounded-sm font-semibold text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+  'rounded-sm font-semibold text-link underline underline-offset-4 outline-hidden hover:decoration-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
  * A buyer's subscriptions on their page (board ContactProfile, Relationships): "SUB-0142 · A-14 ·
