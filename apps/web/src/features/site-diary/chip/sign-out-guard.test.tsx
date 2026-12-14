@@ -26,11 +26,14 @@ describe('sign-out with entries on the phone', () => {
 
   it('asks in its own dialog, with no outbox chip on the page', async () => {
     await saveEntry(newEntry(HALIMA), [])
+    const hosts = document.body.childElementCount
     const answer = confirmSignOut(HALIMA.userId, askInDialog)
     await screen.findByRole('alertdialog', { name: "1 entry hasn't synced" })
     await userEvent.click(screen.getByRole('button', { name: 'Sign out anyway' }))
     expect(await answer).toBe(true)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    // The dialog's root unmounts on a timer after it closes: wait for it, or it fires after teardown ("window is not defined").
+    await waitFor(() => expect(document.body.childElementCount).toBe(hosts))
   })
 })
 
