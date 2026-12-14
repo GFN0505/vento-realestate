@@ -68,6 +68,7 @@ const SECTION_ICONS: Record<SettingsKey, typeof UsersIcon> = {
   'approval-rules': WorkflowIcon,
   'audit-log': HistoryIcon,
   sales: TagIcon,
+  'application-form': ListChecksIcon,
   'payment-plans': CalendarRangeIcon,
   security: LockKeyholeIcon,
 }

@@ -5,7 +5,8 @@ const tab =
   'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
- * Sales' pages under one row of tabs: Units, Price lists, Buyers and Subscriptions. A
+ * Sales' pages under one row of tabs: Units, Price lists, Buyers (with Applications) and
+ * Subscriptions. A
  * unit's or a subscription's own page has a back link instead. `/sales` itself opens Units.
  */
 export function SalesLayout() {
@@ -17,6 +18,13 @@ export function SalesLayout() {
         to: '/sales/subscriptions/$subscriptionId' as '/sales/subscriptions/{-$subscriptionId}',
       }),
     )
+  // Applications is a tab of Buyers (slice 4): Buyers stays lit there.
+  const onApplications = Boolean(
+    matchRoute({
+      to: '/sales/applications/{-$applicationId}',
+      fuzzy: true,
+    }),
+  )
   // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
   // the company and project.
   return (
@@ -40,9 +48,13 @@ export function SalesLayout() {
               preload="intent"
               activeOptions={{ includeSearch: false }}
               activeProps={{ 'aria-current': 'page', className: 'border-brand text-foreground' }}
-              inactiveProps={{
-                className: 'border-transparent text-muted-foreground hover:text-foreground',
-              }}
+              inactiveProps={
+                onApplications && to === '/sales/buyers'
+                  ? { 'aria-current': 'page', className: 'border-brand text-foreground' }
+                  : {
+                      className: 'border-transparent text-muted-foreground hover:text-foreground',
+                    }
+              }
               className={cn(tab)}
             >
               {label}

@@ -116,6 +116,9 @@ const FORBIDDEN = [
   'features/finance/',
   'packages/shared/src/payments/',
   'packages/shared/src/brand/contrast',
+  // Sales slice 4: the application schemas and the form's question lists load with its pages.
+  'packages/shared/src/sales/applications-schema',
+  'packages/shared/src/sales/application-form-schema',
   'lib/pdf-share.ts',
   'lib/upload/prepare-logo.ts',
 ]
@@ -316,6 +319,26 @@ const CHUNK_BUDGETS = [
     name: 'Bank accounts',
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
     kb: 18,
+  },
+  // Sales slice 4 plan §8 (PR 4): the Applications list ≤ 18 KB (route chunk and page; the review
+  // joins it in PR 5), the Send sheet ≤ 10 KB, and Application form settings ≤ 12 KB.
+  {
+    name: 'Applications list',
+    roots: [
+      'src/routes/_app/_shell/sales/applications.{-$applicationId}.tsx?tsr-split=component---loader',
+      'src/features/sales/applications/applications-pages.tsx',
+    ],
+    kb: 18,
+  },
+  {
+    name: 'Send application sheet',
+    roots: ['src/features/sales/applications/send-sheet.tsx'],
+    kb: 10,
+  },
+  {
+    name: 'Application form settings',
+    roots: ['src/routes/_app/_shell/settings/application-form.tsx?tsr-split=component---loader'],
+    kb: 12,
   },
 ]
 

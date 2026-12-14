@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import type { UnitDetail } from '@vento/shared'
-import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon, LoaderCircleIcon } from 'lucide-react'
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  EllipsisIcon,
+  LoaderCircleIcon,
+  SendIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -8,15 +14,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useOnline } from '@/lib/connection'
+import { can } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
+import { useOpenSend } from '../applications/use-open-send'
 import { useRelease } from '../units/use-release'
 import { useArchiveUnit } from './unit-actions'
 import { preloadEditUnit } from './unit-sheet-lazy'
 
 /**
  * A unit's actions (the sheet's footer and the unit's page): **Release for sale** or **Hold back**
- * (Undo), **Edit**, ⋯ Archive or Restore, and on the sheet **Open unit**.
+ * (Undo), **Edit**, ⋯ Send application form (an available unit, slice 4), Archive or Restore,
+ * and on the sheet **Open unit**.
  */
 export function UnitActionsBar({
   unit,
@@ -32,7 +42,14 @@ export function UnitActionsBar({
   const archive = useArchiveUnit(unit)
   const releasable = unit.can.release && unit.status === 'not_released'
   const holdable = unit.can.holdBack && unit.status === 'available'
-  const menu = unit.can.archive || unit.can.restore
+  const access = useEffectiveAccess()
+  const openSend = useOpenSend()
+  const sendable =
+    unit.status === 'available' &&
+    unit.readOnly === null &&
+    access.features.has('sales.applications') &&
+    can(access.permissions, 'sales', 'create')
+  const menu = unit.can.archive || unit.can.restore || sendable
   const viewOnly = !menu && !unit.can.edit && !releasable && !holdable
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -60,6 +77,15 @@ export function UnitActionsBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
+            {sendable && (
+              <DropdownMenuItem
+                onSelect={() => openSend({ project: unit.project.id, unit: unit.id })}
+                className="max-md:min-h-11"
+              >
+                <SendIcon aria-hidden />
+                Send application form
+              </DropdownMenuItem>
+            )}
             {unit.can.archive && (
               <DropdownMenuItem
                 variant="destructive"

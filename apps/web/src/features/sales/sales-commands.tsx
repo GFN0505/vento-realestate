@@ -3,9 +3,11 @@ import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   Building2Icon,
   FileTextIcon,
+  FileUserIcon,
   LayoutGridIcon,
   LoaderCircleIcon,
   PlusIcon,
+  SendIcon,
   TagIcon,
   TagsIcon,
   UserIcon,
@@ -18,6 +20,7 @@ import { canViewModule } from '@/features/shell/nav'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { useOpenSend } from './applications/use-open-send'
 import { SubscriptionCommandItems, SubscriptionsFound } from './subscription-commands'
 
 const MIN_SEARCH = 2
@@ -71,7 +74,8 @@ function useProjectPageId(): string | undefined {
 
 /**
  * Sales in ⌘K (slice 1 plan §7, slice 2 plan §7, slice 3 plan §7): **Go to Units**, **Go to Price
- * lists**, **Go to Buyers**, the subscription commands, **Share price sheet** (the shell's project, or pick one), **Add
+ * lists**, **Go to Buyers**, **Go to Applications** and **Send application form** (slice 4, behind
+ * `sales.applications`), the subscription commands, **Share price sheet** (the shell's project, or pick one), **Add
  * units** and **Add buyer** (Sales create), **New price list** (Sales edit), on a project's page
  * **Add units to this project**, units the server finds by number ("A-14 · Victoria Gardens
  * Phase 2") and buyers by name, phone or email ("Chidi Eze · Diaspora · UK").
@@ -84,6 +88,9 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
   const canCreate = viewable && can(access.permissions, 'sales', 'create')
   const canEdit = viewable && can(access.permissions, 'sales', 'edit')
   const projectId = useProjectPageId()
+  // Slice 4: the application form has its own flag.
+  const applications = viewable && access.features.has('sales.applications')
+  const openSend = useOpenSend()
   const q = useDebouncedValue(search.trim(), 200)
   const enabled = viewable && q.length >= MIN_SEARCH
   // Straight from the client: the palette's chunk names no Sales chunk in Home's first load.
@@ -142,6 +149,35 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           <UsersIcon aria-hidden />
           Go to Buyers
         </CommandItem>
+        {applications && (
+          <CommandItem
+            value="sales:applications"
+            keywords={['Go to Applications', 'application forms prospects to review kyc']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/sales/applications/{-$applicationId}',
+                params: { applicationId: undefined },
+                search: (prev) => ({ entity: prev.entity, project: prev.project }),
+              }),
+            )}
+          >
+            <FileUserIcon aria-hidden />
+            Go to Applications
+          </CommandItem>
+        )}
+        {applications && canCreate && (
+          <CommandItem
+            value="sales:send-application"
+            keywords={[
+              'Send application form',
+              'application link prospect whatsapp kyc form print blank form walk-in',
+            ]}
+            onSelect={go(async () => openSend({ project: projectId }))}
+          >
+            <SendIcon aria-hidden />
+            Send application form
+          </CommandItem>
+        )}
         <SubscriptionCommandItems go={go} canCreate={canCreate} />
         <CommandItem
           value="sales:price-sheet"
