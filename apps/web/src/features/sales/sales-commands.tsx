@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   Building2Icon,
+  FileCheckIcon,
   FileTextIcon,
   FileUserIcon,
   LayoutGridIcon,
@@ -163,6 +164,26 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           >
             <FileUserIcon aria-hidden />
             Go to Applications
+          </CommandItem>
+        )}
+        {applications && (
+          <CommandItem
+            value="sales:applications-to-review"
+            keywords={['Review applications', 'applications to review accept decline new buyer']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/sales/applications/{-$applicationId}',
+                params: { applicationId: undefined },
+                search: (prev) => ({
+                  entity: prev.entity,
+                  project: prev.project,
+                  chip: 'to_review' as const,
+                }),
+              }),
+            )}
+          >
+            <FileCheckIcon aria-hidden />
+            Review applications
           </CommandItem>
         )}
         {applications && canCreate && (

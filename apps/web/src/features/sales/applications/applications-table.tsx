@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { APPLICATIONS_COPY, applicantText, statusBadge, statusDetail } from './applications-words'
+import { ReviewLink } from './review-link'
 import { type RowActionProps, RowActions } from './row-actions'
 
 const th =
@@ -47,7 +48,8 @@ function SortHeader({
 
 /**
  * Applications (pattern: list; spec UI copy): Applicant (name, APP number) · Project · Interest ·
- * Sent (date, by) · Status (word, then when). Sorted by applicant or sent from the headers.
+ * Sent (date, by) · Status (word, then when). Sorted by applicant or sent from the headers. A row
+ * opens its review.
  */
 export function ApplicationsTable({ rows, sort, onSort, actions }: Props) {
   return (
@@ -85,17 +87,18 @@ export function ApplicationsTable({ rows, sort, onSort, actions }: Props) {
             const badge = statusBadge(row.status)
             const name = applicantText(row)
             return (
-              <tr key={row.id} className="transition-colors hover:bg-muted/50">
+              <tr key={row.id} className="relative transition-colors hover:bg-muted/50">
                 <td className={td}>
-                  <span
+                  <ReviewLink
+                    row={row}
                     title={name ?? undefined}
                     className={cn(
-                      'block truncate',
+                      'block max-w-full truncate after:absolute after:inset-0 hover:underline hover:underline-offset-4',
                       name ? 'font-semibold' : 'text-muted-foreground italic',
                     )}
                   >
                     {name ?? APPLICATIONS_COPY.noName}
-                  </span>
+                  </ReviewLink>
                   <span className={cn(sub, 'tabular-nums')}>{row.number}</span>
                 </td>
                 <td className={td}>

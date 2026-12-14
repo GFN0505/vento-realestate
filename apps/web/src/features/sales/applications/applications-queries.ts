@@ -5,8 +5,8 @@ import { uuidParam } from '@/lib/search-params'
 import { type ApplicationsSearch, validateApplicationsSearch } from './applications-search'
 
 /*
- * Applications' reads, shared by the list, the Send sheet, the Buyers tab's count and the
- * settings page's company. No zod and no copy here: the route's loader imports it.
+ * Applications' reads, shared by the list, the review, the Send sheet, the Buyers tab's count,
+ * the buyer page's card and the settings page's company. No zod and no copy here: the route's loader imports it.
  */
 
 const STALE_MS = 30_000
@@ -42,20 +42,31 @@ export function applicationsListQuery(input: ReturnType<typeof applicationsListI
 }
 
 /**
- * The "Applications 2" count on the Buyers tab, for the shell's company and project as the page
- * line counts them. The list has no count-only read yet, so this asks for one row (follow-up).
+ * The "Applications 2" count on the Buyers tab: the To review chip's count for the shell's
+ * company and project, without reading a row.
  */
 export function toReviewQuery(shell: Shell) {
-  return orpc.sales.applications.list.queryOptions({
-    input: {
-      page: 1,
-      pageSize: 1,
-      entityId: uuidParam(shell.entity),
-      projectId: uuidParam(shell.project),
-      sort: 'sent',
-      dir: 'desc',
-    },
+  return orpc.sales.applications.toReviewCount.queryOptions({
+    input: { entityId: uuidParam(shell.entity), projectId: uuidParam(shell.project) },
     staleTime: STALE_MS,
+    retry: 1,
+  })
+}
+
+/** One application, as the review reads it (matches and what this person may do). */
+export function applicationQuery(id: string) {
+  return orpc.sales.applications.get.queryOptions({
+    input: { id },
+    staleTime: STALE_MS,
+    retry: 1,
+  })
+}
+
+/** "From their application" on a buyer's page. */
+export function forBuyerQuery(contactId: string) {
+  return orpc.sales.applications.forBuyer.queryOptions({
+    input: { contactId },
+    staleTime: 60_000,
     retry: 1,
   })
 }
@@ -67,6 +78,10 @@ export function applicationFormQuery(entityId: string) {
     staleTime: 60_000,
     retry: 1,
   })
+}
+
+export function prefetchApplication(queryClient: QueryClient, id: string) {
+  void queryClient.prefetchQuery(applicationQuery(id))
 }
 
 export function prefetchApplications(queryClient: QueryClient, search: Record<string, unknown>) {

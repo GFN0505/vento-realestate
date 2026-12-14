@@ -4,6 +4,7 @@ import { can } from '@/lib/permissions'
 import { ApplicationsPage } from './applications-page'
 import { applicationsRoute } from './applications-route'
 import { validateApplicationsSearch } from './applications-search'
+import { LazyReview } from './review/review-lazy'
 import { LazySendSheet, type SendOutcome } from './send-sheet-lazy'
 import { useApplicationsAddress } from './use-applications-address'
 import { useLinkActions } from './use-link-actions'
@@ -12,11 +13,13 @@ import { useOpenSend } from './use-open-send'
 type Shell = { entity?: string; project?: string }
 
 /**
- * `/sales/applications`: the list, with the Send sheet over it. A link just made (by the sheet,
+ * `/sales/applications`: the list, and `/sales/applications/<id>` an application's review (its
+ * own chunk), with the Send sheet over either. A link just made (by the sheet,
  * or **Send again** on a row) is held here, in memory only: it's shown once and never goes in the
  * address or the browser's storage.
  */
 export function ApplicationsPages() {
+  const { applicationId } = applicationsRoute.useParams()
   const raw = applicationsRoute.useSearch() as Record<string, unknown> & Shell
   const search = { ...validateApplicationsSearch(raw), entity: raw.entity, project: raw.project }
   const address = useApplicationsAddress()
@@ -39,7 +42,11 @@ export function ApplicationsPages() {
   }, [open])
   return (
     <>
-      <ApplicationsPage search={search} links={links} onSend={() => openSend()} />
+      {applicationId ? (
+        <LazyReview key={applicationId} id={applicationId} sheet={search.sheet} links={links} />
+      ) : (
+        <ApplicationsPage search={search} links={links} onSend={() => openSend()} />
+      )}
       <LazySendSheet
         open={open}
         start={{

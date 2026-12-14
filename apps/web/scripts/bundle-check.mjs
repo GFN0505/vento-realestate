@@ -320,8 +320,8 @@ const CHUNK_BUDGETS = [
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
     kb: 18,
   },
-  // Sales slice 4 plan §8 (PR 4): the Applications list ≤ 18 KB (route chunk and page; the review
-  // joins it in PR 5), the Send sheet ≤ 10 KB, and Application form settings ≤ 12 KB.
+  // Sales slice 4 plan §8 (PR 4): the Applications list ≤ 18 KB (route chunk and page), the Send
+  // sheet ≤ 10 KB, and Application form settings ≤ 12 KB.
   {
     name: 'Applications list',
     roots: [
@@ -339,6 +339,18 @@ const CHUNK_BUDGETS = [
     name: 'Application form settings',
     roots: ['src/routes/_app/_shell/settings/application-form.tsx?tsr-split=component---loader'],
     kb: 12,
+  },
+  // PR 5: the review in its own chunk ≤ 22 KB, and the buyer page's "From their application"
+  // card ≤ 4 KB.
+  {
+    name: 'Application review',
+    roots: ['src/features/sales/applications/review/review-page.tsx'],
+    kb: 22,
+  },
+  {
+    name: 'From their application card',
+    roots: ['src/features/contacts/application-card.tsx'],
+    kb: 4,
   },
 ]
 

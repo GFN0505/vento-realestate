@@ -24,6 +24,9 @@ export function useApplicationsAddress() {
           plan: undefined,
         })),
       ),
+    /** The review's **Decline** dialog or the done panel's **Reserve** sheet, closed by Back. */
+    openReview: (sheet: 'decline' | 'reserve') =>
+      overlay.opened(go((prev) => ({ ...prev, sheet }))),
     /** A sheet the person can't use: gone from the address without a step in history. */
     dropSheet: () =>
       void go(

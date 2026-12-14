@@ -135,7 +135,11 @@ export function HomePage() {
         </section>
       )}
       {sections.map((door) => (
-        <LazyHomeSection key={door} module={door} />
+        <LazyHomeSection
+          key={door}
+          module={door}
+          split={door === 'sales' && access.features.has('sales.applications')}
+        />
       ))}
       {!entity.noCompany && <WorkspaceGrid modules={modules} access={access} />}
     </div>

@@ -8,9 +8,13 @@ import {
   statusBadge,
   statusDetail,
 } from './applications-words'
+import { ReviewLink } from './review-link'
 import { type RowActionProps, RowActions } from './row-actions'
 
-/** Phones: one card per application (applicant and status, then project, interest and when). */
+/**
+ * Phones: one card per application (applicant and status, then project, interest and when); the
+ * card opens its review.
+ */
 export function ApplicationsCards({
   rows,
   actions,
@@ -25,21 +29,22 @@ export function ApplicationsCards({
           <li
             key={row.id}
             className={cn(
-              'flex min-h-14 items-center gap-2 rounded-xl border bg-card py-3 pl-3.5',
+              'relative flex min-h-14 items-center gap-2 rounded-xl border bg-card py-3 pl-3.5 transition-colors active:bg-muted',
               // The ⋯ button brings its own room; without it the card keeps even sides.
               actions && canSendAgain(row) ? 'pr-1.5' : 'pr-3.5',
             )}
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-start justify-between gap-2">
-                <span
+                <ReviewLink
+                  row={row}
                   className={cn(
-                    'min-w-0 text-sm',
+                    'min-w-0 text-sm after:absolute after:inset-0 after:rounded-xl',
                     name ? 'font-semibold' : 'text-muted-foreground italic',
                   )}
                 >
                   {name ?? APPLICATIONS_COPY.noName}
-                </span>
+                </ReviewLink>
                 <StatusBadge tone={badge.tone} className="shrink-0">
                   {badge.label}
                 </StatusBadge>

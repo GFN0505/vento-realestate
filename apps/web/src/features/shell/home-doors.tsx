@@ -92,14 +92,15 @@ export function LazyHomeTile({ module, ...props }: TileProps & { module: HomeDoo
 
 /**
  * A module's queue and panels. Their space is held while the chunk arrives, so nothing jumps:
- * *Needs attention* and Sales' *Availability* are one card; the others a queue beside a panel.
+ * *Needs attention* and Sales' *Availability* alone are one card; the others (and Sales with its
+ * queue, `split`) a queue beside a panel.
  */
-export function LazyHomeSection({ module }: { module: HomeDoor }) {
+export function LazyHomeSection({ module, split }: { module: HomeDoor; split?: boolean }) {
   const Section = useState(() => part(module, 'HomeSection'))[0] as unknown as ComponentType
   return (
     <Suspense
       fallback={
-        module === 'attention' || module === 'sales' ? (
+        module === 'attention' || (module === 'sales' && !split) ? (
           <div aria-hidden className="h-[244px] rounded-xl border bg-card" />
         ) : (
           <div aria-hidden className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">

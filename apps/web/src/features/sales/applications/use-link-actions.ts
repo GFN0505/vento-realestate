@@ -9,6 +9,9 @@ import { SALES_TOAST } from '../sales-toast'
 import { invalidateApplications } from './applications-queries'
 import type { SendOutcome } from './send-sheet-lazy'
 
+/** What Send again and Withdraw need of a link: a list row or the review's application. */
+export type LinkRef = Pick<ApplicationRow, 'id' | 'number' | 'status'>
+
 /**
  * A sent link's two actions (Sales create): **Send again** makes a new link with the same details
  * and withdraws the old one, then shows it in the Send sheet; **Withdraw link** stops it at once.
@@ -18,7 +21,7 @@ export function useLinkActions(onResent: (result: SendOutcome) => void) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
 
-  async function run(row: ApplicationRow, job: () => Promise<void>) {
+  async function run(row: LinkRef, job: () => Promise<void>) {
     if (busy) return
     if (!connection.isOnline()) return void toast.error(OFFLINE_SAVE_ERROR, SALES_TOAST)
     setBusy(row.id)
@@ -34,7 +37,7 @@ export function useLinkActions(onResent: (result: SendOutcome) => void) {
 
   return {
     busy,
-    sendAgain: (row: ApplicationRow) =>
+    sendAgain: (row: LinkRef) =>
       run(row, async () => {
         const result = await client.sales.applications.resend({ id: row.id })
         toast.success(
@@ -47,7 +50,7 @@ export function useLinkActions(onResent: (result: SendOutcome) => void) {
         // An open link stops working now; one that had run out already had.
         onResent({ ...result, replaced: row.status === 'sent' ? row.number : null })
       }),
-    withdraw: (row: ApplicationRow) =>
+    withdraw: (row: LinkRef) =>
       run(row, async () => {
         await client.sales.applications.withdraw({ id: row.id })
         toast.success(`${row.number} link withdrawn`, SALES_TOAST)

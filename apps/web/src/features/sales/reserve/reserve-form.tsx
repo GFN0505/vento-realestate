@@ -25,10 +25,13 @@ type QuickAdd = Extract<CreateReservationInput['buyer'], { quickAdd: unknown }>[
  */
 export function ReserveForm({
   unit,
+  buyer,
   onDone,
   onReserved,
 }: {
   unit: UnitDetail
+  /** Picked already (an application just accepted): the buyer it holds the unit for. */
+  buyer?: { id: string; name: string }
   /** Cancel, and done unless `onReserved` says otherwise. */
   onDone: () => void
   onReserved?: () => void
@@ -36,9 +39,9 @@ export function ReserveForm({
   const id = useId()
   const online = useOnline()
   const actions = useHoldActions()
-  const picker = useBuyerPicker()
+  const picker = useBuyerPicker(buyer?.name)
   const settings = useQuery(salesSettingsQuery())
-  const [buyerId, setBuyerId] = useState<string>()
+  const [buyerId, setBuyerId] = useState<string | undefined>(buyer?.id)
   const [adding, setAdding] = useState(false)
   const quick = useQuickAdd()
   const [note, setNote] = useState('')
