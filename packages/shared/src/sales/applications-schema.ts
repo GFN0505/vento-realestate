@@ -24,6 +24,7 @@ import {
   APPLICATION_DECLINE_NOTE_MIN,
   APPLICATION_DECLINE_REASONS,
   APPLICATION_ERASED_REASONS,
+  APPLICATION_LIST_SORTS,
   APPLICATION_PREFILL_NAME_MAX,
   APPLICATION_STATUSES,
   APPLICATION_WITHDRAWN_REASONS,
@@ -144,8 +145,6 @@ export const declineApplicationInput = z
     }
   })
 export type DeclineApplicationInput = z.input<typeof declineApplicationInput>
-
-export const APPLICATION_LIST_SORTS = ['submitted', 'sent', 'applicant'] as const
 
 export const listApplicationsInput = paginationInput.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),

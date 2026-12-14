@@ -44,6 +44,9 @@ export const APPLICATION_STATUS_LABELS: Readonly<Record<ApplicationStatus, strin
 export const APPLICATION_CHIPS = ['to_review', 'sent', 'accepted', 'declined', 'expired'] as const
 export type ApplicationChip = (typeof APPLICATION_CHIPS)[number]
 
+/** How the list sorts; plain here so the web's address parser carries no zod. */
+export const APPLICATION_LIST_SORTS = ['submitted', 'sent', 'applicant'] as const
+
 export const APPLICATION_CHIP_LABELS: Readonly<Record<ApplicationChip, string>> = {
   to_review: 'To review',
   sent: 'Sent',
