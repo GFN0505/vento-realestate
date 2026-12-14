@@ -316,6 +316,8 @@ export const APPLICATION_MATCH_KEYS = ['phone', 'email', 'rc_number', 'id'] as c
  */
 export const applicationMatch = contactMatch.extend({
   matchedOn: z.array(z.enum(APPLICATION_MATCH_KEYS)),
+  /** null, with no roles or buyer-since, when the viewer can't open the match (security review). */
+  kind: contactKind.nullable(),
 })
 export type ApplicationMatch = z.infer<typeof applicationMatch>
 
