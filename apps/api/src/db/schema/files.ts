@@ -20,6 +20,10 @@ import { organizations } from './organization'
 // `incoming/org/{organization_id}/{id}`; attaching copies them to `kept/org/{organization_id}/{id}`
 // and `object_key` moves there (the one change it may make). A row doesn't know its record: the
 // record points here (e.g. title_document_versions.file_id) and attaches in the same transaction.
+// Held for review (decision 0047): `application_document` files come from a public form with no
+// uploader, written straight to `review/org/{organization_id}/{id}` as attached, and may be
+// released (`deleting`) and removed, unlike kept files. The purpose is compared as text: the
+// enum value arrives in the same migration (0065) and can't be used as one there.
 
 /** From the shared purposes registry, so the enum and FILE_PURPOSES can't drift. */
 export const filePurpose = pgEnum('file_purpose', FILE_PURPOSE_KEYS)
@@ -54,9 +58,8 @@ export const files = pgTable(
     /** Pixels, measured when an image purpose that needs them completes (brand logos). */
     imageWidth: integer(),
     imageHeight: integer(),
-    uploadedByUserId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Null only for files held for review (an applicant isn't a user). */
+    uploadedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     completedAt: timestamptz(),
     /** Set by the owning record in its own transaction; from then on the file is kept. */
     attachedAt: timestamptz(),
@@ -75,6 +78,10 @@ export const files = pgTable(
     index('files_incoming_left_idx')
       .on(t.id)
       .where(sql`${t.attachedAt} is not null and ${t.incomingDeletedAt} is null`),
+    // The files sweep's released pass: held-for-review files on their way out (decision 0047).
+    index('files_released_idx')
+      .on(t.id)
+      .where(sql`${t.status} = 'deleting' and ${t.attachedAt} is not null`),
     // The per-person cap on uploads not yet attached.
     index('files_uploader_unattached_idx')
       .on(t.uploadedByUserId, t.status)
@@ -85,16 +92,25 @@ export const files = pgTable(
       'files_ready_complete',
       sql`${t.status} <> 'ready' or (${t.contentType} is not null and ${t.sha256} is not null and ${t.completedAt} is not null and ${t.uploadId} is null)`,
     ),
-    check('files_attached_ready', sql`${t.attachedAt} is null or ${t.status} = 'ready'`),
+    // Attached files stay ready, except a held-for-review file released for removal (0047).
+    check(
+      'files_attached_ready',
+      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text = 'application_document')`,
+    ),
     check(
       'files_image_size',
       sql`(${t.imageWidth} is null) = (${t.imageHeight} is null) and coalesce(${t.imageWidth}, 1) > 0 and coalesce(${t.imageHeight}, 1) > 0`,
     ),
     check('files_sha256_hex', sql`${t.sha256} is null or ${t.sha256} ~ '^[0-9a-f]{64}$'`),
-    // The key is fixed by the row: incoming until attached, kept after. Nothing else.
+    // The key is fixed by the row: incoming until attached, kept after (review for files held
+    // for review). Nothing else.
     check(
       'files_object_key_layout',
-      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
+      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' when ${t.purpose}::text = 'application_document' then 'review/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
+    ),
+    check(
+      'files_uploader_or_application',
+      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text = 'application_document'`,
     ),
     check(
       'files_incoming_deleted_attached',

@@ -13,12 +13,12 @@ export const FILES_HELP = `Usage: pnpm files <command>
 async function runSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
   if (!deps.scheduled) await requireSuperAdmin(deps.db, parsed.by, deps.operator)
   if (!deps.storage) throw new PlatformError('File storage is not configured for this command.')
-  const { deleted, incomingCleared, objectsFailed } = await sweepFiles(
+  const { deleted, incomingCleared, reviewRemoved, objectsFailed } = await sweepFiles(
     deps.db,
     deps.storage,
     deps.now(),
   )
-  const line = `Unused uploads deleted: ${deleted}. Incoming copies of kept files removed: ${incomingCleared}.`
+  const line = `Unused uploads deleted: ${deleted}. Incoming copies of kept files removed: ${incomingCleared}. Released application files removed: ${reviewRemoved}.`
   deps.io.print(
     objectsFailed > 0
       ? `${line} ${objectsFailed} failed and will be retried next run; see the log.`

@@ -198,6 +198,11 @@ describe('discarding unfinished staff accounts', () => {
           'receipt_reversals.requested_by_user_id',
           'receipts.cleared_by_user_id',
           'receipts.recorded_by_user_id',
+          // The buyer application form (Sales slice 4), only through `member` procedures.
+          'application_form_options.updated_by_user_id',
+          'sales_applications.decided_by_user_id',
+          'sales_applications.sent_by_user_id',
+          'sales_applications.withdrawn_by_user_id',
         ].sort(),
       )
     }))

@@ -5,7 +5,7 @@ import { createMemoryStorage } from './memory-driver'
 import { createS3Storage, type S3Config } from './s3-driver'
 
 export type { CompletedPart, Storage } from './driver'
-export { incomingKey, keptKey, StorageError } from './driver'
+export { incomingKey, keptKey, reviewKey, StorageError } from './driver'
 export { LOCAL_S3 } from './local'
 
 type StorageEnv = Pick<

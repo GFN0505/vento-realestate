@@ -2,7 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { logger } from '@/lib/logger'
-import { incomingKey, type Storage } from '@/storage'
+import { incomingKey, reviewKey, type Storage } from '@/storage'
 import { removeUnattached } from './remove'
 
 const DAY_MS = 24 * 3600_000
@@ -16,6 +16,8 @@ export type SweepResult = {
   deleted: number
   /** Attached files whose `incoming/` copy was removed (the bytes stay in `kept/`). */
   incomingCleared: number
+  /** Released files held for review (decision 0047) removed, object and row. */
+  reviewRemoved: number
   /** Rows whose bucket call failed; left for the next run. */
   objectsFailed: number
 }
@@ -27,6 +29,8 @@ export type SweepResult = {
  *    rejected ones included, and any left `deleting` by a failed cancel: tombstone, bucket, row
  *    (removeUnattached), so a record attaching one at that moment wins and keeps it.
  * 2. Attached files whose `incoming/` copy is still there: delete it, note when.
+ * 3. Files held for review that their application released (`deleting`, decision 0047): delete
+ *    the `review/` object, then the row. Nothing under `kept/` is ever touched.
  * Each row on its own: one failure is logged by file id and counted, and the run goes on. Pages
  * by id, so a row that failed isn't picked again in the same run and the run drains everything.
  */
@@ -37,9 +41,10 @@ export async function sweepFiles(
   // Tests pass a small page so "drains more than one batch" needs a dozen rows, not hundreds.
   { batchSize = BATCH }: { batchSize?: number } = {},
 ): Promise<SweepResult> {
-  const result: SweepResult = { deleted: 0, incomingCleared: 0, objectsFailed: 0 }
+  const result: SweepResult = { deleted: 0, incomingCleared: 0, reviewRemoved: 0, objectsFailed: 0 }
   await removeStale(db, storage, now, result, batchSize)
   await clearIncoming(db, storage, result, batchSize)
+  await removeReleased(db, storage, result, batchSize)
   return result
 }
 
@@ -88,7 +93,15 @@ async function clearIncoming(db: DbOrTx, storage: Storage, result: SweepResult, 
     const rows = await db
       .select({ id: files.id, organizationId: files.organizationId })
       .from(files)
-      .where(and(isNotNull(files.attachedAt), isNull(files.incomingDeletedAt), gt(files.id, after)))
+      .where(
+        and(
+          isNotNull(files.attachedAt),
+          isNull(files.incomingDeletedAt),
+          gt(files.id, after),
+          // Held-for-review files never had an `incoming/` copy (put straight to `review/`).
+          sql`${files.purpose}::text <> 'application_document'`,
+        ),
+      )
       .orderBy(asc(files.id))
       .limit(size)
     for (const row of rows) {
@@ -102,6 +115,47 @@ async function clearIncoming(db: DbOrTx, storage: Storage, result: SweepResult, 
       } catch (error) {
         result.objectsFailed += 1
         logger.warn('file_sweep_incoming_failed', {
+          fileId: row.id,
+          error: error instanceof Error ? error.name : 'unknown',
+        })
+      }
+    }
+    return rows.map((r) => r.id)
+  })
+}
+
+async function removeReleased(db: DbOrTx, storage: Storage, result: SweepResult, size: number) {
+  await eachBatch('file_sweep_review', size, async (after) => {
+    const rows = await db
+      .select({ id: files.id, organizationId: files.organizationId })
+      .from(files)
+      .where(
+        and(
+          eq(files.status, 'deleting'),
+          isNotNull(files.attachedAt),
+          eq(files.purpose, 'application_document'),
+          gt(files.id, after),
+        ),
+      )
+      .orderBy(asc(files.id))
+      .limit(size)
+    for (const row of rows) {
+      try {
+        // Bucket first: a row left behind is retried; an object left behind would be unseen.
+        await storage.deleteObject(reviewKey(row.organizationId, row.id))
+        await db
+          .delete(files)
+          .where(
+            and(
+              eq(files.organizationId, row.organizationId),
+              eq(files.id, row.id),
+              eq(files.status, 'deleting'),
+            ),
+          )
+        result.reviewRemoved += 1
+      } catch (error) {
+        result.objectsFailed += 1
+        logger.warn('file_sweep_review_failed', {
           fileId: row.id,
           error: error instanceof Error ? error.name : 'unknown',
         })

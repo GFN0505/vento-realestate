@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto'
-import { DOWNLOAD_URL_SECONDS, FILE_KINDS, type FilePurpose, isUploadable } from '@vento/shared'
+import {
+  DOWNLOAD_URL_SECONDS,
+  FILE_KINDS,
+  type FilePurpose,
+  isHeldForReview,
+  isUploadable,
+} from '@vento/shared'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -167,8 +173,8 @@ export async function storeGenerated(
   ctx: Pick<ServiceContext, 'organizationId' | 'user'> & { storage: Storage },
   file: { purpose: FilePurpose; bytes: Uint8Array; contentType: string; name: string },
 ): Promise<{ id: string }> {
-  if (isUploadable(file.purpose)) {
-    throw new Error(`${file.purpose} files come from uploads, not the server`)
+  if (isUploadable(file.purpose) || isHeldForReview(file.purpose)) {
+    throw new Error(`${file.purpose} files come from outside, not the server`)
   }
   const { rows } = await tx.execute<{ id: string }>(sql`select uuidv7() as id`)
   const id = rows[0]?.id
@@ -252,4 +258,32 @@ export function contentDisposition(kind: 'inline' | 'attachment', filename: stri
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   )
   return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`
+}
+
+/**
+ * Releases files held for review (decision 0047): `ready` → `deleting`, in the caller's
+ * transaction, once the record no longer points at them (the caller clears or deletes that
+ * first). `pnpm files sweep` then deletes each `review/` object and its row. Files of any other
+ * purpose are left alone (and the guard would refuse them anyway). Returns how many moved.
+ */
+export async function releaseReviewFiles(
+  tx: DbOrTx,
+  organizationId: string,
+  fileIds: readonly string[],
+): Promise<number> {
+  if (fileIds.length === 0) return 0
+  const moved = await tx
+    .update(files)
+    .set({ status: 'deleting', updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(files.organizationId, organizationId),
+        inArray(files.id, [...fileIds]),
+        eq(files.purpose, 'application_document'),
+        eq(files.status, 'ready'),
+        isNotNull(files.attachedAt),
+      ),
+    )
+    .returning({ id: files.id })
+  return moved.length
 }

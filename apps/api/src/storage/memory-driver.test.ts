@@ -39,4 +39,11 @@ describe('memory storage', () => {
     await expect(storage.deleteObject('kept/org/o/f')).rejects.toThrow(/incoming/)
     expect(storage.hasObject('kept/org/o/f')).toBe(true)
   })
+
+  it('deletes a file held for review (decision 0047)', async () => {
+    const storage = createMemoryStorage()
+    await storage.putObject('review/org/o/f', new Uint8Array(1), 'image/jpeg')
+    await storage.deleteObject('review/org/o/f')
+    expect(storage.hasObject('review/org/o/f')).toBe(false)
+  })
 })
