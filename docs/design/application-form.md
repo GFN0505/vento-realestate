@@ -147,7 +147,7 @@ Applies to the ID photo (JPEG) and the CAC certificate (photo or PDF).
 - The payload is mostly the re-encoded photo (long edge 2,400 px, quality .85, usually under 1 MB), so a typical send is a few seconds on 3G.
 - After 20 s without progress: "Still sending. Large photos take longer on a slow connection. Keep this page open." under the button.
 - **Network failure or timeout:** an inline alert above the button, `--err`: "We couldn't send your application. Your answers are still here. Check your connection and try again." The button reads **Try again**; nothing the person typed or chose is cleared, photos included.
-- **Offline:** while `navigator.onLine` is false, a slim `tint1` bar under the band: "You're offline. Sending needs a connection." Submit still tries.
+- **Offline:** while `navigator.onLine` is false, a slim `tint1` bar fixed over the top of the page (so nothing shifts): "You're offline. Sending needs a connection." Submit still tries.
 - **Server `invalid`:** the script shows the same errors on the right steps, jumps to the first one, keeps everything including the photos (the script holds them), and never needs the no-JavaScript wording.
 - **`gone` after a failed attempt:** swap to the used-link wording plus "If you just sent your application, it may have gone through. Ask Victoria Gardens Dev. Ltd to confirm." (an ambiguous retry is the one case where the link can be used already by this very person).
 - **429:** "Too many tries. Wait a minute and try again."
