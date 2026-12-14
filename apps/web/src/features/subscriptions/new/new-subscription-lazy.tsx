@@ -19,6 +19,8 @@ export type NewSubscriptionProps = {
   open: boolean
   unitId: string | undefined
   buyerId: string | undefined
+  /** The plan to start on, if the project still offers it. */
+  planId?: string
   /** The shell's project: unit search starts there. */
   projectId?: string
   onPick: (patch: { unit?: string; buyer?: string }) => void

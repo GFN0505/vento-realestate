@@ -63,6 +63,21 @@ export function liveStatus(
   return applicationStatusAt(row.status, row.expiresAt, now)
 }
 
+/**
+ * Send again works from a link nobody answered: live, expired, or withdrawn by staff. Never one
+ * the system locked after 10 refused submits (someone was guessing at it), nor once erased or
+ * already replaced (one successor per link: the newer one is the one to send again).
+ */
+export function canSendAgain(
+  row: Pick<ApplicationRecord, 'withdrawnReason' | 'erasedAt'>,
+  status: ApplicationStatus,
+  replaced: boolean,
+): boolean {
+  if (replaced || row.erasedAt) return false
+  if (status === 'withdrawn') return row.withdrawnReason !== 'locked'
+  return status === 'sent' || status === 'expired'
+}
+
 /** "APP-0031 · Victoria Gardens Phase 2": never the prospect's name (it's erasable). */
 export function applicationTarget(
   row: Pick<ApplicationRecord, 'id' | 'number'>,

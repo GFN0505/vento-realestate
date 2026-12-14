@@ -1,6 +1,7 @@
 import { listApplicationsInput } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { actorOf } from '@/access/context'
 import { auditEvents, files, salesApplicationDetails, salesApplications, units } from '@/db/schema'
 import { archiveProject } from '@/modules/projects/project-changes.service'
 import { withRollback } from '@/test/db'
@@ -10,7 +11,8 @@ import { salesHome } from '../sales-home.service'
 import { sweepSales } from '../settle'
 import { applicationsWorld, submitForTest } from './applications.test-world'
 import { declineApplication } from './decline'
-import { getApplication, listApplications } from './review-read'
+import { eraseApplication } from './erase'
+import { applicationsToReviewCount, getApplication, listApplications } from './review-read'
 import { resendApplication, sendApplication, withdrawApplication } from './send.service'
 
 // Send, Send again, Withdraw, list, get, decline and expiry (plan §12, PR 1). Real Postgres,
@@ -213,6 +215,66 @@ describe('send again and withdraw', () => {
         data: { reason: 'not_sent' },
       })
     }))
+
+  it('Send again on a link a person withdrew makes a new one with the same prefill, once', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const first = await w.send({ unitId: await w.unitId('A-02') })
+      await withdrawApplication(w.graceCtx, first.application.id)
+      expect((await getApplication(w.graceCtx, first.application.id)).can.resend).toBe(true)
+      const again = await resendApplication(w.graceCtx, first.application.id)
+      expect(again.application).toMatchObject({
+        number: 'APP-0002',
+        status: 'sent',
+        applicantName: 'Tolu Adebayo',
+        interest: 'A-02',
+      })
+      expect(await getApplication(w.graceCtx, first.application.id)).toMatchObject({
+        status: 'withdrawn',
+        withdrawn: { reason: 'person' },
+        replacedBy: { id: again.application.id },
+        can: { resend: false },
+      })
+      await expect(resendApplication(w.graceCtx, first.application.id)).rejects.toMatchObject({
+        data: { reason: 'not_sent' },
+      })
+    }))
+
+  it('refuses Send again on a link locked after 10 refused submits, or once erased', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const locked = await w.send()
+      await tx.execute(sql`update sales_applications set status = 'withdrawn',
+          withdrawn_at = now(), withdrawn_reason = 'locked', version = 2
+        where id = ${locked.application.id}`)
+      const erased = await w.send()
+      await withdrawApplication(w.graceCtx, erased.application.id)
+      await tx.execute(sql`update sales_applications set erased_at = now(),
+          erased_reason = 'link_ended', prefill_name = null, prefill_phone = null
+        where id = ${erased.application.id}`)
+      for (const id of [locked.application.id, erased.application.id]) {
+        expect((await getApplication(w.graceCtx, id)).can.resend).toBe(false)
+        await expect(resendApplication(w.graceCtx, id)).rejects.toMatchObject({
+          data: { reason: 'not_sent' },
+        })
+      }
+    }))
+
+  it('counts Send again on a withdrawn link against the sender’s open links', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const first = await w.send()
+      await withdrawApplication(w.graceCtx, first.application.id)
+      await tx.execute(sql`
+        insert into sales_applications
+          (organization_id, entity_id, project_id, number, token_hash, expires_at, sent_by_user_id)
+        select ${w.org.id}, ${w.victoria.id}, ${w.vg.id}, 1000 + g,
+          sha256(convert_to('again-' || g, 'UTF8')), now() + interval '13 days', ${w.grace.user.id}
+        from generate_series(1, 100) g`)
+      await expect(resendApplication(w.graceCtx, first.application.id)).rejects.toMatchObject({
+        data: { reason: 'too_many_open_links' },
+      })
+    }))
 })
 
 describe('list and review', () => {
@@ -275,6 +337,53 @@ describe('list and review', () => {
       expect(facility.kyc).toBeNull()
       expect(facility.kycHidden).toBe(true)
       expect(facility.applicant?.name).toBe('Adaeze Okonkwo')
+    }))
+})
+
+describe('the To review count', () => {
+  it('counts what the To review chip lists, by project and company, within scope', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const a = await w.send()
+      const b = await w.send()
+      const c = await w.send()
+      for (const sent of [a, b, c]) {
+        await submitForTest(tx, {
+          ...sent.application,
+          organizationId: w.org.id,
+          projectId: w.vg.id,
+        })
+      }
+      await declineApplication(w.graceCtx, {
+        id: c.application.id,
+        expectedVersion: 2,
+        reason: 'incomplete',
+      })
+      // One unreviewed past 90 days: erased, it waits for nothing.
+      await tx.execute(sql`update sales_applications set erased_at = now(),
+          erased_reason = 'not_reviewed', prefill_name = null, prefill_phone = null
+        where id = ${b.application.id}`)
+      await w.send()
+      const chip = await listApplications(w.graceCtx, list({ chip: 'to_review' }))
+      const count = await applicationsToReviewCount(w.graceCtx, {})
+      expect(count).toEqual({ count: 1 })
+      expect(count.count).toBe(chip.total)
+      expect(await applicationsToReviewCount(w.graceCtx, { projectId: w.vg.id })).toEqual({
+        count: 1,
+      })
+      expect(await applicationsToReviewCount(w.graceCtx, { projectId: w.pv.id })).toEqual({
+        count: 0,
+      })
+      expect(await applicationsToReviewCount(w.graceCtx, { entityId: w.parkview.id })).toEqual({
+        count: 0,
+      })
+      // Funmi reaches Parkview only; asking for Victoria's company or project changes nothing.
+      const funmi = await w.ctxOf(w.funmi.user)
+      expect(await applicationsToReviewCount(funmi, {})).toEqual({ count: 0 })
+      expect(await applicationsToReviewCount(funmi, { entityId: w.victoria.id })).toEqual({
+        count: 0,
+      })
+      expect(await applicationsToReviewCount(funmi, { projectId: w.vg.id })).toEqual({ count: 0 })
     }))
 })
 
@@ -416,6 +525,34 @@ describe('decline', () => {
       expect((await listApplications(w.graceCtx, list({ q: 'Ngozi' }))).total).toBe(0)
     }))
 
+  it('*Asked us to stop* also reaches a withdrawn link it was sent again from', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const first = await w.send({ name: 'Ngozi Eze' })
+      await withdrawApplication(w.graceCtx, first.application.id)
+      const second = await resendApplication(w.graceCtx, first.application.id)
+      await submitForTest(tx, {
+        ...second.application,
+        organizationId: w.org.id,
+        projectId: w.vg.id,
+      })
+      await declineApplication(w.graceCtx, {
+        id: second.application.id,
+        expectedVersion: 2,
+        reason: 'asked_to_stop',
+      })
+      const [old] = await tx
+        .select({
+          status: salesApplications.status,
+          erasedAt: salesApplications.erasedAt,
+          prefillName: salesApplications.prefillName,
+        })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, first.application.id))
+      expect(old).toMatchObject({ status: 'withdrawn', prefillName: null })
+      expect(old?.erasedAt).not.toBeNull()
+    }))
+
   it('needs Compliance edit to erase at once someone who declared public office (security M2)', () =>
     withRollback(async (tx) => {
       const w = await applicationsWorld(tx)
@@ -510,5 +647,31 @@ describe('expiry and the Home queue', () => {
         projectId: undefined,
       })
       expect(funmi.queue.applications).toEqual([])
+    }))
+
+  it('Home lists them only for someone who can accept or decline, and never an erased one', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const a = await w.send()
+      await submitForTest(tx, { ...a.application, organizationId: w.org.id, projectId: w.vg.id })
+      const all = { entityId: undefined, projectId: undefined }
+      const roleOf = async (permissions: Record<string, string[]>, name: string) => {
+        const role = await createCustomRole(tx, w.org, { name: `${name} role`, permissions })
+        const m = await createMember(tx, w.org, { role: 'sales', roleId: role.id, name })
+        return (await salesHome(await w.ctxOf(m.user), all)).queue.applications
+      }
+      expect(await roleOf({ sales: ['view'] }, 'Kemi Adebayo')).toEqual([])
+      expect(await roleOf({ sales: ['view', 'create'] }, 'Tobi Ade')).toEqual([])
+      expect(
+        await roleOf({ sales: ['view', 'create'], compliance: ['view', 'edit'] }, 'Ngozi Obi'),
+      ).toHaveLength(1)
+      expect(await roleOf({ sales: ['view', 'edit'] }, 'Sade Bello')).toHaveLength(1)
+      const [row] = await tx
+        .select()
+        .from(salesApplications)
+        .where(eq(salesApplications.id, a.application.id))
+      if (!row) throw new Error('no application')
+      await eraseApplication(tx, row, w.vg.name, actorOf(w.graceCtx), new Date(), 'not_reviewed')
+      expect((await salesHome(w.graceCtx, all)).queue).toEqual({ applications: [], more: 0 })
     }))
 })

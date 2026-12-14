@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { availabilityLine, availableValueLine, byProjectLine } from './sales-home-words'
+import {
+  applicationQueueRows,
+  availabilityLine,
+  availableValueLine,
+  byProjectLine,
+} from './sales-home-words'
 
 const units = {
   count: 84,
@@ -37,5 +42,35 @@ describe('Sales home words', () => {
     }
     expect(availabilityLine(row)).toBe('6 reserved · 38 sold')
     expect(availabilityLine({ ...row, reserved: 0, sold: 0 })).toBe('None reserved or sold yet')
+  })
+})
+
+describe('the Sales queue', () => {
+  const now = new Date('2026-12-23T10:00:00.000Z')
+  const item = (submittedAt: string) => ({
+    id: 'a',
+    number: 'APP-0031',
+    applicantName: 'Adaeze Okonkwo',
+    projectName: 'Victoria Gardens Phase 2',
+    submittedAt,
+  })
+
+  it('names the applicant and project, and turns amber at 3 days and rose at 14', () => {
+    const [fresh, waiting, late] = applicationQueueRows(
+      [
+        item('2026-12-23T08:00:00.000Z'),
+        item('2026-12-20T08:00:00.000Z'),
+        item('2026-12-09T20:14:00.000Z'),
+      ],
+      now,
+    )
+    expect(fresh).toMatchObject({
+      title: 'Application from Adaeze Okonkwo to review',
+      meta: 'Victoria Gardens Phase 2 · submitted 23 Dec',
+      action: 'Review',
+      due: { text: 'Today', tone: 'slate', badge: 'New' },
+    })
+    expect(waiting?.due).toEqual({ text: '3 days ago', tone: 'amber', badge: 'Waiting' })
+    expect(late?.due).toEqual({ text: '14 days ago', tone: 'rose', badge: 'Late' })
   })
 })

@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { ContactDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { ActivityCard } from '@/features/sales/activity-card'
+import { forBuyerQuery } from '@/features/sales/applications/applications-queries'
 import { LazyBuyerSheet, preloadBuyerSheet } from '@/features/sales/buyers/buyer-sheet-lazy'
 import { KycSection } from '@/features/sales/kyc/kyc-section'
 import { canView, navItem } from '@/features/shell/nav'
@@ -22,10 +23,16 @@ import { useBuyerActions } from './use-buyer-actions'
 
 type Sheet = ContactsSearch['sheet']
 
+// "From their application": its own small chunk, fetched only for a buyer who applied.
+const ApplicationCard = lazy(() =>
+  import('./application-card').then((m) => ({ default: m.ApplicationCard })),
+)
+
 /**
  * A contact's profile (boards ContactProfile, BuyerProfile; detail archetype), which is also a
- * buyer's page (owner answer 9): the header, then KYC for people who handle it, Details and
- * Relationships, and Activity. Sheets and dialogs live in the address, so Back closes them.
+ * buyer's page (owner answer 9): the header, then KYC for people who handle it, Details,
+ * Relationships and "From their application", and Activity. Sheets and dialogs live in the
+ * address, so Back closes them.
  */
 export function ContactPage({ contactId }: { contactId: string }) {
   const search = contactsRoute.useSearch({ select: validateContactsSearch })
@@ -90,6 +97,10 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
   const canEdit = live && buyer.can.edit
   const seesKyc = buyer !== null && can(access.permissions, 'compliance', 'view')
   const canOpenVendor = canView(access, navItem('vendors'))
+  const applied = useQuery({
+    ...forBuyerQuery(c.id),
+    enabled: buyer !== null && access.features.has('sales.applications'),
+  }).data?.items
   const navigate = useNavigate()
   const startSale = () =>
     void navigate({
@@ -135,6 +146,13 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
           <div className="min-w-0 max-lg:order-3">
             <Relationships contact={c} canOpenVendor={canOpenVendor} />
           </div>
+          {applied && applied.length > 0 && (
+            <div className="min-w-0 max-lg:order-3">
+              <Suspense fallback={null}>
+                <ApplicationCard items={applied} />
+              </Suspense>
+            </div>
+          )}
         </div>
       </div>
       <LazyBuyerSheet

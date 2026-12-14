@@ -16,27 +16,46 @@ import { FORM_COPY } from './application-form-words'
 
 const HEIGHT = 720
 
-type Props = { values: FormValues; entityId: string; company: string }
+type Props = {
+  /** The draft being edited; null for the saved form (people who can only read it). */
+  values: FormValues | null
+  entityId: string
+  company: string
+}
+
+/**
+ * What the server draws from: the draft, null while it has problems, or (no draft: read-only)
+ * the saved form.
+ */
+function source(values: FormValues | null) {
+  if (!values) return { ok: true as const, draft: undefined }
+  const parsed = parseForm(values)
+  return parsed.ok ? { ok: true as const, draft: parsed.draft } : { ok: false as const }
+}
 
 /**
  * The prospect's page as the draft would draw it (application-form.md §7): the server's HTML in a
  * sandboxed iframe with no scripts and no access to this page, 400 ms after the last change.
- * **Preview PDF** is the blank paper form with the same draft. Nothing is saved by either.
+ * The PDF button gives the blank paper form with the same draft. Nothing is saved by either.
+ * With no draft (people who can only read the form), the page and **Download PDF** show the
+ * saved form.
  */
 export function FormPreview({ values, entityId, company }: Props) {
-  const parsed = parseForm(values)
-  const now = parsed.ok ? JSON.stringify(parsed.draft) : null
+  const parsed = source(values)
+  const now = parsed.ok ? JSON.stringify(parsed.draft ?? null) : null
   const draft = useDebouncedValue(now, 400)
   const settled = draft === now
   const preview = useQuery({
     ...orpc.sales.applicationForm.preview.queryOptions({
-      input: { entityId, draft: JSON.parse(draft ?? 'null') },
-      staleTime: Number.POSITIVE_INFINITY,
+      input: values ? { entityId, draft: JSON.parse(draft ?? 'null') } : { entityId },
+      // A draft's page never changes; the saved form does when someone saves it, so it's read
+      // again after 30 seconds (and on return to the tab).
+      staleTime: values ? Number.POSITIVE_INFINITY : 30_000,
       gcTime: 60_000,
       retry: 1,
       placeholderData: keepPreviousData,
     }),
-    enabled: draft !== null,
+    enabled: values === null || draft !== null,
   })
   const note = !settled
     ? null
@@ -83,7 +102,7 @@ export function FormPreview({ values, entityId, company }: Props) {
 function PreviewPdf({ values, entityId, company }: Props) {
   const online = useOnline()
   const [busy, setBusy] = useState(false)
-  const parsed = parseForm(values)
+  const parsed = source(values)
   async function run() {
     if (busy || !parsed.ok) return
     if (!connection.isOnline()) return void toast.error(OFFLINE_SAVE_ERROR, SALES_TOAST)

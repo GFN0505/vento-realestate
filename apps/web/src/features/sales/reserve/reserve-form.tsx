@@ -25,10 +25,13 @@ type QuickAdd = Extract<CreateReservationInput['buyer'], { quickAdd: unknown }>[
  */
 export function ReserveForm({
   unit,
+  buyer,
   onDone,
   onReserved,
 }: {
   unit: UnitDetail
+  /** Picked already (an application just accepted): the buyer it holds the unit for. */
+  buyer?: { id: string; name: string }
   /** Cancel, and done unless `onReserved` says otherwise. */
   onDone: () => void
   onReserved?: () => void
@@ -36,9 +39,9 @@ export function ReserveForm({
   const id = useId()
   const online = useOnline()
   const actions = useHoldActions()
-  const picker = useBuyerPicker()
+  const picker = useBuyerPicker(buyer?.name)
   const settings = useQuery(salesSettingsQuery())
-  const [buyerId, setBuyerId] = useState<string>()
+  const [buyerId, setBuyerId] = useState<string | undefined>(buyer?.id)
   const [adding, setAdding] = useState(false)
   const quick = useQuickAdd()
   const [note, setNote] = useState('')
@@ -81,10 +84,16 @@ export function ReserveForm({
       data-form={id}
       className="flex flex-col gap-4 rounded-[10px] border p-4"
     >
-      <h3 id={`${id}-h`} className="font-semibold text-sm">
+      {/* A fixed buyer comes from a sheet that already says "Reserve A-14". */}
+      <h3 id={`${id}-h`} className={buyer ? 'sr-only' : 'font-semibold text-sm'}>
         Reserve {unit.number}
       </h3>
-      {adding ? (
+      {buyer ? (
+        <p className="flex flex-col gap-0.5 text-sm">
+          <span className="font-medium text-muted-foreground text-xs">Buyer</span>
+          <span className="font-semibold">{buyer.name}</span>
+        </p>
+      ) : adding ? (
         <QuickAddBuyer
           id={id}
           q={quick}
@@ -118,14 +127,16 @@ export function ReserveForm({
           error={problems.buyer}
         />
       )}
-      <Button
-        type="button"
-        variant="link"
-        onClick={() => setAdding((a) => !a)}
-        className="h-auto self-start p-0 max-md:min-h-11"
-      >
-        {adding ? 'Find an existing buyer' : 'New buyer'}
-      </Button>
+      {!buyer && (
+        <Button
+          type="button"
+          variant="link"
+          onClick={() => setAdding((a) => !a)}
+          className="h-auto self-start p-0 max-md:min-h-11"
+        >
+          {adding ? 'Find an existing buyer' : 'New buyer'}
+        </Button>
+      )}
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
         <Textarea

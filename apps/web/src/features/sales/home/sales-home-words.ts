@@ -1,5 +1,7 @@
 import type { SalesHome } from '@vento/shared'
 import { compactNaira } from '@/features/projects/costs/money-words'
+import type { HomeQueueItem } from '@/features/shell/home-queue'
+import { daysAgoInLagos, formatDayMonth } from '@/lib/format'
 
 /* Sales home copy (spec "Role homes", slice 1). */
 
@@ -38,4 +40,43 @@ export const SALES_HOME_COPY = {
   seeAll: 'See all in Units',
   loadError: "Availability couldn't load. Check your connection and try again.",
   empty: 'No units yet. Add a project’s units to see what’s available.',
+} as const
+
+// The Sales queue (spec "Role homes", item 4; slice 4 plan §7) ---------------------------------
+
+type QueuedApplication = SalesHome['queue']['applications'][number]
+export type ApplicationQueueRow = HomeQueueItem & { id: string }
+
+/**
+ * How long it has waited, in the queue's tone: new is slate, from 3 days amber, from 14 days
+ * rose (DOMAIN: nothing is decided automatically, so a long wait stands out).
+ */
+function waited(days: number): HomeQueueItem['due'] {
+  const text = days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`
+  if (days >= 14) return { text, tone: 'rose', badge: 'Late' }
+  if (days >= 3) return { text, tone: 'amber', badge: 'Waiting' }
+  return { text, tone: 'slate', badge: 'New' }
+}
+
+/** "Application from Adaeze Okonkwo to review" · "Victoria Gardens Phase 2 · submitted 9 Dec" → Review. */
+export function applicationQueueRows(
+  items: readonly QueuedApplication[],
+  now: Date = new Date(),
+): ApplicationQueueRow[] {
+  return items.map((a) => ({
+    key: a.id,
+    id: a.id,
+    title: `Application from ${a.applicantName} to review`,
+    meta: `${a.projectName} · submitted ${formatDayMonth(a.submittedAt)}`,
+    due: waited(daysAgoInLagos(a.submittedAt, now)),
+    action: 'Review',
+  }))
+}
+
+export const SALES_QUEUE_COPY = {
+  title: 'Your queue',
+  oldestFirst: 'Oldest first',
+  showAll: (n: number) => `Show all ${n.toLocaleString('en-NG')}`,
+  empty: 'No applications to review.',
+  loadError: "Your queue couldn't load. Check your connection and try again.",
 } as const

@@ -2699,9 +2699,9 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
 })
 
 /**
- * The application form (Sales slice 4, plan §6): Sales create sends and prints, Sales view reads,
- * Sales edit declines; changing the form's options needs Sales view and Documents edit with the
- * whole company.
+ * The application form (Sales slice 4, plan §6): Sales create sends and prints, Sales view reads
+ * (the saved form's preview and PDF too), Sales edit declines; changing the form's options, or
+ * previewing a draft of them, needs Sales view and Documents edit with the whole company.
  */
 describe('permissions matrix: application forms', MATRIX, () => {
   type AppCase = {
@@ -2768,6 +2768,12 @@ describe('permissions matrix: application forms', MATRIX, () => {
           call: () => client.sales.applications.list({}),
         },
         {
+          name: 'applications.toReviewCount',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applications.toReviewCount({ projectId: w.vg.id }),
+        },
+        {
           name: 'applications.get',
           module: 'sales',
           action: 'view',
@@ -2802,15 +2808,28 @@ describe('permissions matrix: application forms', MATRIX, () => {
               ...draft,
             }),
         },
+        // The saved form is a read; a draft needs Documents edit as well.
         {
-          name: 'applicationForm.preview',
+          name: 'applicationForm.preview (saved)',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applicationForm.preview({ entityId: w.victoria.id }),
+        },
+        {
+          name: 'applicationForm.preview (draft)',
           module: 'documents',
           action: 'edit',
           also: ['sales', 'view'],
           call: () => client.sales.applicationForm.preview({ entityId: w.victoria.id, draft }),
         },
         {
-          name: 'applicationForm.pdf',
+          name: 'applicationForm.pdf (saved)',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applicationForm.pdf({ entityId: w.victoria.id }),
+        },
+        {
+          name: 'applicationForm.pdf (draft)',
           module: 'documents',
           action: 'edit',
           also: ['sales', 'view'],
@@ -2851,6 +2870,32 @@ describe('permissions matrix: application forms', MATRIX, () => {
       expect((await halima.sales.applicationForm.get({ entityId: w.victoria.id })).can.edit).toBe(
         false,
       )
+      // She reads the saved form's preview, but can't render a draft of it.
+      expect(
+        (await halima.sales.applicationForm.preview({ entityId: w.victoria.id })).html,
+      ).toContain('<html')
+      await expect(
+        halima.sales.applicationForm.preview({
+          entityId: w.victoria.id,
+          draft: {
+            questions: {
+              nextOfKin: true,
+              employer: false,
+              preferredContact: false,
+              heardFrom: false,
+              jointApplicant: false,
+            },
+            intro: null,
+            declaration: 'I confirm the details in this application are true.',
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(
+        funmi.sales.applicationForm.preview({ entityId: w.victoria.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect(await funmi.sales.applications.toReviewCount({ projectId: w.vg.id })).toEqual({
+        count: 0,
+      })
     }))
 })
 

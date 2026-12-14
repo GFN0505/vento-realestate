@@ -8,9 +8,12 @@ import type { PickOption } from './pick-list'
 
 const FOUND = 6
 
-/** Live buyers by name, phone or email: "Adaeze Okonkwo · 0803 123 4567 · Lagos". */
-export function useBuyerPicker() {
-  const [text, setText] = useState('')
+/**
+ * Live buyers by name, phone or email: "Adaeze Okonkwo · 0803 123 4567 · Lagos". `initial` is the
+ * name of a buyer picked already, so the list opens on them.
+ */
+export function useBuyerPicker(initial = '') {
+  const [text, setText] = useState(initial)
   const q = useDebouncedValue(text.trim(), 250)
   const query = useQuery({
     ...orpc.sales.buyers.list.queryOptions({

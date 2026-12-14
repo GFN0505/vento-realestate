@@ -3,8 +3,10 @@ import {
   type ApplicationDetail,
   type ApplicationList,
   type ApplicationRow,
+  type ApplicationsToReviewCount,
   applicationAnswers,
   applicationRef,
+  type applicationsToReviewCountInput,
   type FormSnapshot,
   formSnapshot,
   hasPermission,
@@ -29,7 +31,7 @@ import {
 } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { pageOffset } from '@/lib/paginate'
-import { applicationScope, liveStatus, loadApplication } from './application-access'
+import { applicationScope, canSendAgain, liveStatus, loadApplication } from './application-access'
 import { interestFacts, interestLabel } from './application-interest'
 import { applicationMatches } from './matches'
 
@@ -145,7 +147,7 @@ function chipCondition(
   switch (chip) {
     case 'to_review':
       // A submission erased after 90 days unreviewed waits for nothing (owner, 14 Dec 2026).
-      return and(eq(a.status, 'submitted'), isNull(a.erasedAt))
+      return toReviewCondition()
     case 'sent':
       return and(eq(a.status, 'sent'), sql`${a.expiresAt} > ${at}`)
     case 'expired':
@@ -170,16 +172,27 @@ function searchCondition(q: string | undefined): SQL | undefined {
   )
 }
 
+/** Submitted and waiting: the To review chip (an erased one waits for nothing). */
+const toReviewCondition = (): SQL => and(eq(a.status, 'submitted'), isNull(a.erasedAt)) as SQL
+
+/** The list's scope and its project and company filters, without the chip or search. */
+function listFilters(
+  ctx: Pick<ReadCtx, 'organizationId' | 'member'>,
+  input: { projectId?: string | undefined; entityId?: string | undefined },
+): SQL | undefined {
+  return and(
+    applicationScope(ctx),
+    input.projectId ? eq(a.projectId, input.projectId) : undefined,
+    input.entityId ? eq(a.entityId, input.entityId) : undefined,
+  )
+}
+
 export async function listApplications(
   ctx: ReadCtx,
   input: z.output<typeof listApplicationsInput>,
   now: Date = new Date(),
 ): Promise<ApplicationList> {
-  const filters = and(
-    applicationScope(ctx),
-    input.projectId ? eq(a.projectId, input.projectId) : undefined,
-    input.entityId ? eq(a.entityId, input.entityId) : undefined,
-  )
+  const filters = listFilters(ctx, input)
   const where = and(filters, chipCondition(input.chip, now), searchCondition(input.q))
   const dir = input.dir === 'asc' ? asc : desc
   const order =
@@ -201,7 +214,7 @@ export async function listApplications(
       ctx.db
         .select({ n: sql<number>`count(*)::int` })
         .from(a)
-        .where(and(filters, eq(a.status, 'submitted'), isNull(a.erasedAt))),
+        .where(and(filters, toReviewCondition())),
   ])
   return {
     items: rows.map((r) => toRow(r, now)),
@@ -210,6 +223,18 @@ export async function listApplications(
     total: count?.n ?? 0,
     toReview: review?.n ?? 0,
   }
+}
+
+/** The tab's badge: the list's To review count alone, reading no applicant (one indexed count). */
+export async function applicationsToReviewCount(
+  ctx: ReadCtx,
+  input: z.output<typeof applicationsToReviewCountInput>,
+): Promise<ApplicationsToReviewCount> {
+  const [row] = await ctx.db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(a)
+    .where(and(listFilters(ctx, input), toReviewCondition()))
+  return { count: row?.n ?? 0 }
 }
 
 /** One row as the list shows it (Send, Send again and Withdraw answer with it). */
@@ -440,9 +465,7 @@ export async function applicationDetailOf(
         hasPermission(perms, 'compliance', 'edit'),
       decline: waiting && hasPermission(perms, 'sales', 'edit'),
       resend:
-        (open || status === 'expired') &&
-        !row.replacedById &&
-        !app.erasedAt &&
+        canSendAgain(app, status, Boolean(row.replacedById)) &&
         hasPermission(perms, 'sales', 'create'),
       withdraw: open && hasPermission(perms, 'sales', 'create'),
       scan: waiting && files.length > 0 && hasPermission(perms, 'compliance', 'edit'),

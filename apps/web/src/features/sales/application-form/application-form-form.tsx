@@ -7,7 +7,7 @@ import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
-import { client } from '@/lib/orpc'
+import { client, orpc } from '@/lib/orpc'
 import { useSaveShortcut, useUnsavedGuard } from '@/lib/use-unsaved-guard'
 import { cn } from '@/lib/utils'
 import { applicationFormQuery } from '../applications/applications-queries'
@@ -69,6 +69,8 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
   }
   const adopt = (next: ApplicationForm) => {
     queryClient.setQueryData(applicationFormQuery(form.entityId).queryKey, next)
+    // The saved form's page (what people who only read it see) is now this one.
+    void queryClient.invalidateQueries({ queryKey: orpc.sales.applicationForm.preview.key() })
     const fresh = valuesFrom(next)
     setSaved(fresh)
     setValues(fresh)
@@ -119,12 +121,7 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
       className={cn('flex flex-col gap-4', !readOnly && 'max-md:pb-24')}
     >
       {readOnly && <ReadOnlyNote>{FORM_COPY.readOnly(form.companyName)}</ReadOnlyNote>}
-      <div
-        className={cn(
-          'grid items-start gap-4',
-          !readOnly && '2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]',
-        )}
-      >
+      <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="flex min-w-0 flex-col gap-4">
           <QuestionsCard
             questions={values.questions}
@@ -152,17 +149,19 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
             {form.updatedByName && ` ${FORM_COPY.updatedBy(form.updatedByName)}`}
           </p>
         </div>
-        {/* The server draws the preview only for people who may change the form. */}
-        {!readOnly && (
-          <aside
-            id={PREVIEW_ID}
-            aria-label={FORM_COPY.preview}
-            tabIndex={-1}
-            className="min-w-0 scroll-mt-[calc(var(--topbar-height)+1rem)] outline-hidden 2xl:sticky 2xl:top-4"
-          >
-            <FormPreview values={values} entityId={form.entityId} company={form.companyName} />
-          </aside>
-        )}
+        {/* Read-only, the preview and PDF are the saved form's. */}
+        <aside
+          id={PREVIEW_ID}
+          aria-label={FORM_COPY.preview}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--topbar-height)+1rem)] outline-hidden 2xl:sticky 2xl:top-4"
+        >
+          <FormPreview
+            values={readOnly ? null : values}
+            entityId={form.entityId}
+            company={form.companyName}
+          />
+        </aside>
       </div>
       {!readOnly && (
         <SaveBar pending={pending} dirty={dirty && !conflict} error={error}>

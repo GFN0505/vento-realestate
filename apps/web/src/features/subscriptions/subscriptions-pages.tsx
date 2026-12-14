@@ -27,6 +27,7 @@ export function SubscriptionsPages() {
         open={search.sheet === 'new'}
         unitId={search.unit}
         buyerId={search.buyer}
+        planId={search.plan}
         projectId={search.project}
         onPick={address.pick}
         onClose={address.closeSheet}

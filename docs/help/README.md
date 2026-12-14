@@ -65,6 +65,8 @@ docs/help/
 | [Record and verify a buyer's KYC](compliance/record-and-verify-kyc.md) | J-CMP-01 | written |
 | [Brand your documents](getting-started/brand-your-documents.md) | J-ONB-14 | written |
 | [Share availability and prices](sales/share-availability-and-prices.md) | J-SAL-10 | written |
+| [Send a buyer the application form](sales/send-an-application-form.md) | J-SAL-11 (steps 1–2) | written |
+| [Review an application](sales/review-an-application.md) | J-SAL-11 (steps 3–4) | written |
 | [Reserve a unit](sales/reserve-a-unit.md) | J-SAL-03 | written |
 | [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
 | [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |

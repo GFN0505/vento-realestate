@@ -2080,6 +2080,10 @@ describe('organization isolation: application forms (Sales slice 4)', () => {
           () => client.sales.applicationForm.preview({ entityId: theirs.victoria.id, draft }),
         ],
         [
+          'applicationForm.preview (their saved form)',
+          () => client.sales.applicationForm.preview({ entityId: theirs.victoria.id }),
+        ],
+        [
           'applicationForm.pdf',
           () => client.sales.applicationForm.pdf({ entityId: theirs.victoria.id }),
         ],
@@ -2089,6 +2093,10 @@ describe('organization isolation: application forms (Sales slice 4)', () => {
       }
       const listed = await client.sales.applications.list({ q: 'Emeka' })
       expect(listed).toMatchObject({ total: 0, toReview: 0, items: [] })
+      // The badge: their project or company counts nothing of theirs.
+      for (const input of [{}, { projectId: theirs.vg.id }, { entityId: theirs.victoria.id }]) {
+        expect(await client.sales.applications.toReviewCount(input)).toEqual({ count: 0 })
+      }
       expect((await client.sales.home({})).queue.applications).toEqual([])
       expect(await rows()).toEqual(before)
     }))

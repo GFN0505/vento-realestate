@@ -159,6 +159,14 @@ export const listApplicationsInput = paginationInput.extend({
 })
 export type ListApplicationsInput = z.input<typeof listApplicationsInput>
 
+/** The Applications tab's badge: the To review count in the same company and project scope. */
+export const applicationsToReviewCountInput = z.strictObject({
+  projectId: id.optional(),
+  /** The location filter (decision 0014), within the member's company limits. */
+  entityId: id.optional(),
+})
+export type ApplicationsToReviewCountInput = z.input<typeof applicationsToReviewCountInput>
+
 /** The Print form PDF of a project's company: blank, no link, no personal data. */
 export const blankApplicationPdfInput = z.strictObject({ projectId: id })
 
@@ -209,6 +217,9 @@ export const applicationList = paginated(applicationRow).extend({
   toReview: z.number().int().min(0),
 })
 export type ApplicationList = z.infer<typeof applicationList>
+
+export const applicationsToReviewCount = z.object({ count: z.number().int().min(0) })
+export type ApplicationsToReviewCount = z.infer<typeof applicationsToReviewCount>
 
 export const sendApplicationOutput = z.object({
   application: applicationRow,

@@ -33,14 +33,14 @@ const REFUSAL_STEP: Record<string, Step> = {
   buyer_archived: 'buyer',
 }
 
-type Ids = { unitId: string | undefined; buyerId: string | undefined }
+type Ids = { unitId: string | undefined; buyerId: string | undefined; planId?: string }
 
 /**
  * The New subscription flow's state (plan §8): the draft for the unit and buyer, the values typed,
  * the step, each step's problems, and create. Every refusal keeps the input and goes to the step
  * that can fix it; `prices_changed` reloads the draft and shows the new price on Price.
  */
-export function useFlow({ unitId, buyerId }: Ids) {
+export function useFlow({ unitId, buyerId, planId }: Ids) {
   const queryClient = useQueryClient()
   const draft = useQuery({ ...draftQuery(unitId ?? '', buyerId), enabled: Boolean(unitId) })
   const d = draft.data
@@ -58,9 +58,11 @@ export function useFlow({ unitId, buyerId }: Ids) {
     if (!d || draftKey === seenKey) return
     setSeenKey(draftKey)
     setValues((v) =>
-      v?.planId && d.plans.some((p) => p.id === v.planId) ? keepBuyer(v, d) : startValues(d),
+      v?.planId && d.plans.some((p) => p.id === v.planId)
+        ? keepBuyer(v, d)
+        : startValues(d, planId),
     )
-  }, [d, draftKey, seenKey])
+  }, [d, draftKey, seenKey, planId])
 
   // A unit or buyer picked settles the step's "Choose the …" (PR 6 review: errors clear once fixed).
   useEffect(() => {

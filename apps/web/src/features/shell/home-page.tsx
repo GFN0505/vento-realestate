@@ -17,6 +17,7 @@ import {
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  showsSalesQueue,
   showsSalesSection,
   waitingModules,
 } from './home-kpis'
@@ -135,7 +136,11 @@ export function HomePage() {
         </section>
       )}
       {sections.map((door) => (
-        <LazyHomeSection key={door} module={door} />
+        <LazyHomeSection
+          key={door}
+          module={door}
+          split={door === 'sales' && access.roleKey === 'sales' && showsSalesQueue(access)}
+        />
       ))}
       {!entity.noCompany && <WorkspaceGrid modules={modules} access={access} />}
     </div>

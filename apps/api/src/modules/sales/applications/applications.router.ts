@@ -7,7 +7,7 @@ import { declineApplication } from './decline'
 import { applicationsForBuyer } from './for-buyer'
 import { getApplicationForm, saveApplicationForm } from './form-options.service'
 import { previewApplicationForm } from './preview'
-import { getApplication, listApplications } from './review-read'
+import { applicationsToReviewCount, getApplication, listApplications } from './review-read'
 import { applicationScanLink } from './scan-link'
 import { resendApplication, sendApplication, withdrawApplication } from './send.service'
 
@@ -22,6 +22,7 @@ const acceptApplications = requirePermission('sales', 'create', 'accept applicat
 const openScans = requirePermission('compliance', 'edit', 'open ID scans')
 const seeForm = requirePermission('sales', 'view', 'see the application form')
 // Reads and writes agree (review): changing the form needs seeing it first, then Documents edit.
+// Preview and the PDF of the saved form are reads; of a draft, the services ask for Documents edit.
 const changeForm = requirePermission('documents', 'edit', 'change the application form')
 // Links are single use and capped per organization; this stops a script from minting them.
 const sendLimit = userRateLimit('sales.applications.send', 30)
@@ -48,6 +49,9 @@ export const applicationsRouter = {
   list: member.sales.applications.list
     .use(seeApplications)
     .handler(({ context, input }) => listApplications(serviceContext(context), input)),
+  toReviewCount: member.sales.applications.toReviewCount
+    .use(seeApplications)
+    .handler(({ context, input }) => applicationsToReviewCount(serviceContext(context), input)),
   get: member.sales.applications.get
     .use(seeApplications)
     .handler(({ context, input }) => getApplication(serviceContext(context), input.id)),
@@ -84,12 +88,10 @@ export const applicationFormRouter = {
     .handler(({ context, input }) => saveApplicationForm(serviceContext(context), input)),
   preview: member.sales.applicationForm.preview
     .use(seeForm)
-    .use(changeForm)
     .use(previewLimit)
     .handler(({ context, input }) => previewApplicationForm(serviceContext(context), input)),
   pdf: member.sales.applicationForm.pdf
     .use(seeForm)
-    .use(changeForm)
     .use(pdfLimit)
     .handler(({ context, input }) => blankCompanyPdf(serviceContext(context), input)),
 }

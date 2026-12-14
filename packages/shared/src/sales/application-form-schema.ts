@@ -59,9 +59,13 @@ export const saveApplicationFormInput = applicationFormDraft.extend({
 })
 export type SaveApplicationFormInput = z.input<typeof saveApplicationFormInput>
 
+/**
+ * Preview: the draft on the settings page (Documents edit), or with no draft the company's saved
+ * form (anyone who can see the form reads it as it stands).
+ */
 export const previewApplicationFormInput = z.strictObject({
   entityId: id,
-  draft: applicationFormDraft,
+  draft: applicationFormDraft.optional(),
 })
 
 /** Preview PDF: the company's saved form, or the draft on the page. */

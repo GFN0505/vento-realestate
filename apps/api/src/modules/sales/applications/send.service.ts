@@ -26,6 +26,7 @@ import {
   type ApplicationRecord,
   applicationMetadata,
   applicationTarget,
+  canSendAgain,
   liveStatus,
   loadApplication,
 } from './application-access'
@@ -268,8 +269,9 @@ async function replacedAlready(tx: DbOrTx, organizationId: string, id: string): 
 
 /**
  * A new link with the same prefill (sales.create). A live link is withdrawn (`replaced`); an
- * expired one stays expired. A prefill unit, type or plan that can't be offered any more is left
- * off rather than refusing. CONFLICT `not_sent` once it's used, ended by a person or replaced.
+ * expired or withdrawn one stays as it is. A prefill unit, type or plan that can't be offered any
+ * more is left off rather than refusing. CONFLICT `not_sent` once it's used, replaced, locked
+ * (10 refused submits) or erased.
  */
 export async function resendApplication(
   ctx: Ctx,
@@ -282,8 +284,9 @@ export async function resendApplication(
     const project = await lockWritableProject(tx, ctx, peek.projectId)
     const app = await loadApplication(tx, ctx, id, { lock: true })
     const status = liveStatus(app, now)
-    if (!['sent', 'expired'].includes(status) || app.erasedAt) throw notSent()
-    if (await replacedAlready(tx, ctx.organizationId, app.id)) throw notSent()
+    // The row lock serialises two Send agains; the unique replaces index backs it up.
+    const replaced = await replacedAlready(tx, ctx.organizationId, app.id)
+    if (!canSendAgain(app, status, replaced)) throw notSent()
     if (status === 'sent') await endLink(tx, ctx, app, project.name, 'replaced', now)
     else if (app.status === 'sent')
       await expireApplications(tx, [{ ...app, projectName: project.name }], now)

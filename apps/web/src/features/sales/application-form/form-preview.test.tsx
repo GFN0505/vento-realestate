@@ -37,3 +37,21 @@ describe('the application form preview', () => {
     expect(document.querySelector('script')).toBeNull()
   })
 })
+
+describe('the saved form preview', () => {
+  it('asks for the saved form, with no draft, for people who can only read it', async () => {
+    renderWithMe(
+      <FormPreview values={null} entityId={ENTITY} company="Victoria Gardens Dev. Ltd" />,
+      testMe('viewer'),
+      [],
+      (qc) =>
+        qc.setQueryData(
+          orpc.sales.applicationForm.preview.queryKey({ input: { entityId: ENTITY } }),
+          { html: HTML },
+        ),
+    )
+    const frame = await screen.findByTitle('Preview: application form')
+    expect(frame.getAttribute('srcdoc')).toBe(HTML)
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  })
+})

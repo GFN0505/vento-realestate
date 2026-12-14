@@ -97,8 +97,15 @@ export function applicantText(row: ApplicationRow): string | null {
   return row.erasedAt ? null : row.applicantName
 }
 
-/** Send again works while the link is open or after it ran out, never once it's used or ended. */
-export const canSendAgain = (row: ApplicationRow) =>
-  !row.erasedAt && (row.status === 'sent' || row.status === 'expired')
+/**
+ * Send again (the API's rule, mirrored so the ⋯ only shows when it works): from an open link, one
+ * that ran out or one a person withdrew; never from a link locked after refused tries, one
+ * already sent again, an erased one or one that was used.
+ */
+export function canSendAgain(row: ApplicationRow): boolean {
+  if (row.erasedAt || row.replacedBy) return false
+  if (row.status === 'withdrawn') return row.withdrawnReason === 'person'
+  return row.status === 'sent' || row.status === 'expired'
+}
 
 export const canWithdraw = (row: ApplicationRow) => !row.erasedAt && row.status === 'sent'

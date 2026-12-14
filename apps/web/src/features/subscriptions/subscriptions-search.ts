@@ -34,6 +34,8 @@ export type SubscriptionsSearch = {
   /** The unit and buyer the flow starts with. */
   unit?: string
   buyer?: string
+  /** The plan the flow starts on (an application named one), when the project still offers it. */
+  plan?: string
 }
 
 export function validateSubscriptionsSearch(search: Record<string, unknown>): SubscriptionsSearch {
@@ -47,5 +49,6 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     sheet,
     unit: sheet === 'new' ? uuidParam(search.unit) : undefined,
     buyer: sheet === 'new' ? uuidParam(search.buyer) : undefined,
+    plan: sheet === 'new' ? uuidParam(search.plan) : undefined,
   }
 }

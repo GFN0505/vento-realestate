@@ -154,6 +154,40 @@ describe('application form options', () => {
       expect(html).toContain('&lt;script&gt;')
       expect(html).not.toContain('<script>')
     }))
+
+  it('lets anyone who sees the form preview and print the saved one, but not a draft', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      await saveApplicationForm(await w.ctxOf(w.grace.user), {
+        entityId: w.victoria.id,
+        expectedVersion: 0,
+        questions: asked,
+        intro: null,
+        declaration: DECLARATION,
+      })
+      // Halima (limited to a project) sees Victoria's form but can't change it.
+      const halima = await w.ctxOf(w.halima.user)
+      const { html } = await previewApplicationForm(halima, { entityId: w.victoria.id })
+      expect(html).toContain('Next of kin: full name')
+      expect(html).toContain('everything in this application to Victoria Gardens')
+      const pdf = await blankCompanyPdf(halima, { entityId: w.victoria.id })
+      expect(pdf.type).toBe('application/pdf')
+      const draft = { questions: asked, intro: null, declaration: DECLARATION }
+      await expect(
+        previewApplicationForm(halima, { entityId: w.victoria.id, draft }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(
+        blankCompanyPdf(halima, { entityId: w.victoria.id, draft }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Funmi reaches Parkview only: Victoria's saved form is not found.
+      const funmi = await w.ctxOf(w.funmi.user)
+      await expect(
+        previewApplicationForm(funmi, { entityId: w.victoria.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(blankCompanyPdf(funmi, { entityId: w.victoria.id })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+    }))
 })
 
 describe('blank application form PDF', () => {
