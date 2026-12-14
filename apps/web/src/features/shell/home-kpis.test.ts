@@ -11,6 +11,7 @@ import {
   showsAttention,
   showsLandSection,
   showsProjectsSection,
+  showsSalesQueue,
   showsSalesSection,
   waitingModules,
 } from './home-kpis'
@@ -136,6 +137,22 @@ describe("Home's module sections", () => {
     expect(showsSalesSection(as('owner'))).toBe(false)
     expect(needsSalesHome(as('owner'))).toBe(true)
     expect(needsSalesHome(as('land_legal'))).toBe(false)
+  })
+
+  it('gives the applications queue to whoever can accept or decline, owners and admins too', () => {
+    const on = (key: (typeof SYSTEM_ROLE_KEYS)[number], p = perms(key)) => ({
+      ...navAccess(p, { features: [...NAV_FLAGS, 'sales.applications'] }),
+      roleKey: key,
+    })
+    expect(showsSalesQueue(on('sales'))).toBe(true)
+    expect(showsSalesSection(on('owner'))).toBe(true)
+    expect(showsSalesSection(on('admin'))).toBe(true)
+    expect(showsSalesQueue(on('viewer'))).toBe(false)
+    expect(showsSalesSection(on('viewer'))).toBe(false)
+    // Sales create without Compliance edit can't accept, and without Sales edit can't decline.
+    const createOnly = { ...perms('sales'), sales: ['view', 'create'], compliance: ['view'] }
+    expect(showsSalesQueue(on('sales', createOnly as ReturnType<typeof perms>))).toBe(false)
+    expect(showsSalesQueue(as('sales'))).toBe(false)
   })
 
   it('leaves the Sales chunk out where the organization has no Sales', () => {

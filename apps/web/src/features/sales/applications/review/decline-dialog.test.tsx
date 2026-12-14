@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
@@ -24,7 +25,23 @@ function open() {
   return { onClose }
 }
 
-const decline = () => userEvent.click(screen.getByRole('button', { name: 'Decline application' }))
+const decline = () =>
+  userEvent.click(
+    screen.getByRole('button', { name: /^(Decline application|Decline and erase details)$/ }),
+  )
+
+/** Opens the dialog again after Cancel, as the page does. */
+function Reopen() {
+  const [on, setOn] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setOn(true)}>
+        Reopen
+      </button>
+      <DeclineDialog open={on} a={waitingApplication()} onClose={() => setOn(false)} />
+    </>
+  )
+}
 
 describe('DeclineDialog', () => {
   it('asks why first, and declines with the reason and an optional note', async () => {
@@ -64,6 +81,9 @@ describe('DeclineDialog', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Asked us to stop' }))
     expect(screen.getByText(/Their details, ID number and files are erased now/)).toBeVisible()
     expect(screen.queryByLabelText(/Note/)).toBeNull()
+    // A new form isn't offered to someone who asked us to stop.
+    expect(screen.getByText("Adaeze Okonkwo isn't told.")).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Decline and erase details' })).toBeVisible()
     await decline()
     expect(api.decline).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'asked_to_stop', note: undefined }),
@@ -84,5 +104,14 @@ describe('DeclineDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('declared public office')
     expect(screen.getByRole('radio', { name: 'Asked us to stop' })).toBeChecked()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('starts afresh after Cancel, never with Asked us to stop still chosen', async () => {
+    renderWithMe(<Reopen />, testMe('sales'))
+    await userEvent.click(screen.getByRole('radio', { name: 'Asked us to stop' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reopen' }))
+    expect(screen.getByRole('radio', { name: 'Asked us to stop' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Decline application' })).toBeVisible()
   })
 })

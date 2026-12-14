@@ -1,5 +1,7 @@
+import AxeBuilder from '@axe-core/playwright'
 import type { Browser, Page } from '@playwright/test'
 import { releaseFlags } from '../support/fixtures'
+import { settle } from '../support/projects'
 import { api, expect, type SalesFixture, test, visible } from '../support/sales'
 
 // J-SAL-11, the review part (Sales slice 4 PR 5): Grace sends Adaeze a form, Adaeze fills it in
@@ -130,7 +132,6 @@ test('J-SAL-11: from Home, Review then Accept makes Adaeze a buyer with her appl
       name: 'Adaeze Okonkwo is a buyer. KYC is waiting for verification.',
     }),
   ).toBeFocused()
-  await expect(grace.getByText('Adaeze Okonkwo is a buyer', { exact: true })).toBeVisible()
   await expect(grace.getByText('Accepted', { exact: true }).first()).toBeVisible()
 
   // Open buyer: her page, KYC pending, and "From their application".
@@ -204,7 +205,7 @@ test('an ID already on a buyer’s KYC offers only Use them or Decline', async (
   await expect(
     grace.getByText('An ID can only belong to one buyer, so use them or decline.'),
   ).toBeVisible()
-  await expect(grace.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0)
+  await expect(grace.getByRole('button', { name: /^Accept/ })).toHaveCount(0)
   await expect(visible(grace, 'Decline')).toBeVisible()
   await expect(grace.getByRole('button', { name: 'Use Chidi Eze' })).toBeVisible()
 })
@@ -239,7 +240,7 @@ test('Decline asks why: Other needs a note, and Asked us to stop erases the deta
   await visible(grace, 'Decline').click()
   await dialog.getByRole('radio', { name: 'Asked us to stop' }).click()
   await expect(dialog.getByText(/erased now/)).toBeVisible()
-  await dialog.getByRole('button', { name: 'Decline application' }).click()
+  await dialog.getByRole('button', { name: 'Decline and erase details' }).click()
   await expect(grace.getByText(/^Details erased .+ · Asked us to stop$/)).toBeVisible()
   await expect(grace.getByText('Tolu Adebayo')).toHaveCount(0)
 })
@@ -255,7 +256,7 @@ test('the ID photo downloads, never opening in the browser', async ({
   await grace.goto(await waiting(fixture, grace, browser, ADAEZE))
   const [download] = await Promise.all([
     grace.waitForEvent('download'),
-    grace.getByRole('button', { name: 'Download id scan' }).click(),
+    grace.getByRole('button', { name: 'Download ID scan' }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^APP-\d+ · ID scan/)
   // Still on the review.
@@ -279,6 +280,16 @@ test('a reviewer with Sales view only reads it: no KYC, no Accept or Decline', a
   ).toBeVisible()
   await expect(kemi.getByRole('button', { name: /^(Accept|Decline|Download)/ })).toHaveCount(0)
   await expect(kemi.locator('body')).not.toContainText('•••••')
+
+  // Home: nothing to act on, so no queue item; an owner, who can, gets it.
+  await kemi.goto('/')
+  await expect(
+    kemi.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }),
+  ).toBeVisible()
+  await expect(kemi.getByText('Application from Adaeze Okonkwo to review')).toHaveCount(0)
+  const owner = await signIn('owner')
+  await owner.goto('/')
+  await expect(owner.getByText('Application from Adaeze Okonkwo to review')).toBeVisible()
 
   // Settings → Application form: read-only, with the saved form's preview.
   await kemi.goto('/settings/application-form')
@@ -321,7 +332,90 @@ test('the done panel reserves the unit they named for the new buyer, as a separa
   const reserve = grace.getByRole('button', { name: `Reserve ${unit.number}` })
   await reserve.click()
   const sheet = grace.getByRole('dialog', { name: `Reserve ${unit.number}` })
-  await expect(sheet.getByRole('button', { name: /Adaeze Okonkwo/, pressed: true })).toBeVisible()
+  // The buyer is fixed: said, not picked again.
+  await expect(sheet.getByText('Adaeze Okonkwo', { exact: true })).toBeVisible()
+  await expect(sheet.getByRole('searchbox', { name: 'Buyer' })).toHaveCount(0)
   await sheet.getByRole('button', { name: /^Reserve for/ }).click()
   await expect(grace).toHaveURL(new RegExp(`/sales/units/${unit.id}`))
+})
+
+async function expectNoSeriousViolations(page: Page) {
+  await settle(page)
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  expect(
+    serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
+  ).toEqual([])
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the review, Decline, the done panel and an erased application pass axe (${theme})`, async ({
+    fixture,
+    signIn,
+    browser,
+  }) => {
+    releaseFlags(fixture.organizationId, ['sales.applications'])
+    const grace = await signIn('sales')
+    if (theme === 'dark')
+      await grace.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+    const first = await waiting(fixture, grace, browser, ADAEZE)
+    const second = await waiting(fixture, grace, browser, {
+      name: 'Tolu Adebayo',
+      phone: '8035550404',
+      nin: '70123450004',
+    })
+
+    await grace.goto(first)
+    await expect(grace.getByText(/^NIN •••••6789$/)).toBeVisible()
+    await expectNoSeriousViolations(grace)
+    await visible(grace, 'Accept').click()
+    await expect(grace.getByRole('heading', { name: /is a buyer/ })).toBeVisible()
+    await expectNoSeriousViolations(grace)
+
+    await grace.goto(second)
+    await visible(grace, 'Decline').click()
+    const dialog = grace.getByRole('alertdialog', { name: 'Why are you declining?' })
+    await dialog.getByRole('radio', { name: 'Other' }).click()
+    await dialog.getByRole('button', { name: 'Decline application' }).click()
+    await expect(dialog.getByText('Say why you’re declining')).toBeVisible()
+    await expectNoSeriousViolations(grace)
+    await dialog.getByRole('radio', { name: 'Asked us to stop' }).click()
+    await dialog.getByRole('button', { name: 'Decline and erase details' }).click()
+    await expect(grace.getByText(/^Details erased .+ · Asked us to stop$/)).toBeVisible()
+    // Focus lands on the heading, not on a button that has gone.
+    await expect(grace.getByRole('heading', { level: 1 })).toBeFocused()
+    await expectNoSeriousViolations(grace)
+  })
+}
+
+test('on a phone, Accept and Decline sit in a bar that covers nothing and never scrolls sideways', async ({
+  fixture,
+  signIn,
+  browser,
+}) => {
+  test.skip(test.info().project.name !== 'mobile', 'the bar is for phones')
+  releaseFlags(fixture.organizationId, ['sales.applications'])
+  const grace = await signIn('sales')
+  await grace.goto(await waiting(fixture, grace, browser, ADAEZE))
+  const bar = grace.getByRole('button', { name: 'Accept' }).locator('visible=true')
+  await expect(bar).toBeVisible()
+  const sideways = () =>
+    grace.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+  expect(await sideways()).toBe(false)
+  // Scrolled to the end, the last card ends above the bar.
+  await grace.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  const last = await grace.getByRole('region', { name: 'Declaration' }).boundingBox()
+  const top = await bar.boundingBox()
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(top?.y ?? 0)
+
+  await visible(grace, 'Decline').click()
+  const dialog = grace.getByRole('alertdialog', { name: 'Why are you declining?' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await bar.click()
+  await expect(grace.getByRole('heading', { name: /is a buyer/ })).toBeFocused()
+  expect(await sideways()).toBe(false)
 })

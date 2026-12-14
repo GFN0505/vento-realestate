@@ -52,7 +52,7 @@ describe('the application review', () => {
   it('shows the ID masked, the scan to download, and the joint applicant as information only', () => {
     show(waitingApplication())
     expect(screen.getByText('Passport •••••3921 · expires 3 Mar 2030')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Download id scan' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Download ID scan' })).toBeVisible()
     expect(screen.getByText('For information only')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Accept' })).toBeVisible()
   })
@@ -78,7 +78,11 @@ describe('the application review', () => {
   it('asks why before accepting someone whose phone matches, then sends the reason', async () => {
     api.accept.mockResolvedValue(DONE)
     show(waitingApplication({ matches: [chidi()] }))
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(
+      screen.getByText('Same person? Use them so their history stays in one place.'),
+    ).toBeVisible()
+    // The button says what it does from the start; its first press asks why.
+    await userEvent.click(screen.getByRole('button', { name: 'Accept anyway' }))
     expect(api.accept).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(screen.getByLabelText('Why?')).toHaveFocus())
     await userEvent.type(screen.getByLabelText('Why?'), 'Same name, different person in Abuja')
@@ -99,8 +103,10 @@ describe('the application review', () => {
   it('offers only Use and Decline when the ID is already on a buyer’s KYC', async () => {
     api.accept.mockResolvedValue(DONE)
     show(waitingApplication({ matches: [chidi({ matchedOn: ['id'], canCreateAnyway: false })] }))
-    expect(screen.getByText("This ID is already on Chidi Eze's KYC.")).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+    expect(
+      screen.getByText("This ID is already on Chidi Eze's KYC. The names differ."),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Use Chidi Eze' }))
     expect(api.accept).toHaveBeenCalledWith(
@@ -132,6 +138,49 @@ describe('the application review', () => {
       screen.getByText('Only your sales team can accept or decline applications.'),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: /Accept|Decline|Download/ })).toBeNull()
+  })
+})
+
+describe('a buyer abroad in a country with several time zones', () => {
+  const american = () =>
+    waitingApplication({
+      applicant: {
+        ...(waitingApplication().applicant as NonNullable<ApplicationDetail['applicant']>),
+        country: 'US',
+      },
+    })
+
+  it('asks for their time zone before Accept, then sends it', async () => {
+    api.accept.mockResolvedValue(DONE)
+    show(american())
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(api.accept).not.toHaveBeenCalled()
+    expect(
+      screen.getByText('Choose their time zone', { selector: '[data-slot=field-error]' }),
+    ).toBeVisible()
+    expect(screen.getByLabelText('Time zone')).toHaveFocus()
+    await userEvent.selectOptions(screen.getByLabelText('Time zone'), 'America/Chicago')
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(api.accept).toHaveBeenCalledWith(
+      expect.objectContaining({
+        as: { mode: 'new', duplicateOverride: undefined, timeZone: 'America/Chicago' },
+      }),
+    )
+  })
+
+  it("shows the field when the server asks for a zone after Use, keeping what's chosen", async () => {
+    api.accept.mockRejectedValueOnce(
+      new ORPCError('BAD_REQUEST', {
+        message: "United States has several time zones. Choose the buyer's.",
+        data: { reason: 'time_zone_needed' },
+      }),
+    )
+    show(waitingApplication({ matches: [chidi()], applicant: american().applicant }))
+    await userEvent.click(screen.getByRole('button', { name: 'Use Chidi Eze' }))
+    expect(
+      await screen.findByText("United States has several time zones. Choose the buyer's."),
+    ).toBeVisible()
+    expect(screen.queryByRole('alert', { name: /time zones/ })).toBeNull()
   })
 })
 

@@ -17,6 +17,14 @@ describe('the New subscription flow values', () => {
     })
   })
 
+  it('starts on a plan the link asked for, and falls back to the default for one not offered', () => {
+    const asked = '01900000-0000-7000-8000-0000000000e2'
+    expect(startValues(draftFixture(), asked).planId).toBe(asked)
+    expect(startValues(draftFixture(), '01900000-0000-7000-8000-00000000ffff').planId).toBe(
+      '01900000-0000-7000-8000-0000000000e1',
+    )
+  })
+
   it('adds the plan change to the list price and builds the schedule the server will check', () => {
     const d = draftFixture()
     const sale = saleOf(d, startValues(d))
