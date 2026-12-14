@@ -14,6 +14,7 @@ import {
   contactKind,
   contactRcNumber,
 } from '../contacts/schema'
+import { applicationPhone, checkApplication } from './application-checks'
 import { formSnapshot } from './application-form-schema'
 import {
   APPLICATION_CHIPS,
@@ -359,6 +360,8 @@ const filled = (v: string | undefined): v is string => v !== undefined && v.trim
 export const applicationSubmissionFields = z.object({
   kind: field,
   name: field,
+  /** The country code chosen beside the phone ("234"); a number typed with + or 00 overrides it. */
+  phoneCode: field,
   phone: field,
   email: field,
   country: field,
@@ -431,6 +434,15 @@ export function applicationSubmissionFor(rules: SubmissionRules) {
     const issue = (path: string, message: string) => {
       ctx.addIssue({ code: 'custom', path: [path], message })
     }
+    // The page's own checks first (application-checks.ts), so the words match the script's.
+    // Files are checked by content apart from this; their presence isn't a text field.
+    const checked = Object.entries(checkApplication(f, rules)).filter(
+      ([key]) => key !== 'idScanFile' && key !== 'cacFile',
+    )
+    if (checked.length) {
+      for (const [key, message] of checked) issue(key, message)
+      return z.NEVER
+    }
     const parse = <T>(path: string, schema: z.ZodType<T>, value: unknown): T | undefined => {
       const r = schema.safeParse(value)
       if (r.success) return r.data
@@ -439,7 +451,11 @@ export function applicationSubmissionFor(rules: SubmissionRules) {
     }
     const kind = parse('kind', contactKind, f.kind)
     const name = parse('name', personName, f.name ?? '')
-    const phone = parse('phone', buyerPhone, f.phone ?? '')
+    const phone = parse(
+      'phone',
+      buyerPhone,
+      applicationPhone(f.phoneCode, f.phone) ?? f.phone ?? '',
+    )
     const email = parse('email', contactEmail, f.email ?? '')
     const country = parse('country', contactCountry, f.country ?? '')
     const address = parse(
@@ -582,22 +598,28 @@ function answersOf(
   q: ApplicationQuestions,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { v: 1 }
-  if (q.nextOfKin) {
+  // Every optional question may be left blank (design §2 step 5); a started group is checked whole.
+  const phone = (raw: string | undefined) => applicationPhone(undefined, raw) ?? raw ?? ''
+  if (q.nextOfKin && [f.nextOfKinName, f.nextOfKinRelationship, f.nextOfKinPhone].some(filled)) {
     out.nextOfKin = {
       name: f.nextOfKinName ?? '',
       relationship: f.nextOfKinRelationship ?? '',
-      phone: f.nextOfKinPhone ?? '',
+      phone: phone(f.nextOfKinPhone),
     }
   }
-  if (q.employer) out.employer = { name: f.employerName ?? '', address: f.employerAddress ?? '' }
-  if (q.preferredContact) out.preferredContact = f.preferredContact ?? ''
-  if (q.heardFrom) out.heardFrom = { source: f.heardFrom ?? '', note: f.heardFromNote ?? '' }
+  if (q.employer && [f.employerName, f.employerAddress].some(filled)) {
+    out.employer = { name: f.employerName ?? '', address: f.employerAddress ?? '' }
+  }
+  if (q.preferredContact && filled(f.preferredContact)) out.preferredContact = f.preferredContact
+  if (q.heardFrom && filled(f.heardFrom)) {
+    out.heardFrom = { source: f.heardFrom, note: f.heardFromNote ?? '' }
+  }
   const joint = [f.jointName, f.jointRelationship, f.jointPhone, f.jointEmail].some(filled)
   if (q.jointApplicant && joint) {
     out.jointApplicant = {
       name: f.jointName ?? '',
       relationship: f.jointRelationship ?? '',
-      phone: f.jointPhone ?? '',
+      phone: phone(f.jointPhone),
       email: f.jointEmail ?? '',
     }
   }

@@ -663,7 +663,7 @@ and the plaintext is opened only by key rotation.
 3. **The limiter is in memory per instance** (as in slice 3). It must move to shared storage before a second API instance.
 4. **Plaintext ID in memory on Accept** (decision 0047): it's confined to `pii/`, covered by the boundary test and the planted-number test.
 5. **No-JS photos keep their orientation only in pixels:** stripping Exif drops the rotation flag, so a photo may show sideways to the reviewer. The script path re-encodes upright. Accepted.
-6. **Orphan objects:** a crash between the bucket put and the commit leaves an unreferenced `review/` object. A lost race deletes its own. A later reconcile against the bucket listing handles the rest (0025's accepted risk).
+6. **Orphan objects:** a crash between the bucket put and the commit leaves an unreferenced `review/` object. A lost race or a failed transaction deletes its own. Nothing removes the rest yet: the storage driver has no listing (follow-up below; RUNBOOK §14). Nothing serves an orphan, so the risk is a few MB, not exposure (0025's accepted risk).
 7. **Link previews:** WhatsApp fetches the link. That costs views and takes the options snapshot early, which is harmless, and personal prefill is never in the HTML. No "Opened" signal is shown, because it would be wrong.
 8. **The KYC core refactor** touches slice 2's most-tested function. All slice 2 KYC tests must stay green unchanged.
 9. **Two renderers** (HTML and PDF) of the form must list the same fields. A test compares the field keys of both against `applicationSubmission`.
@@ -701,7 +701,7 @@ About **16 developer-days** in five stacked PRs behind `sales.applications` (`in
 - **Parallelism:** each API PR lands its shared commit (schemas, contract, pure helpers) first. PR 4 starts on PR 1's fixtures the same day; the ui-designer drafts `application-form.md` during PR 1; PR 2's `apply/` script and PR 3 can run side by side once PR 2's API part is up.
 - **payments / finance:** none.
 - **Release hold:** `sales.applications` stays `internal` until all five have merged, the security audit is done, and questions 3 and 4 are settled.
-- **Follow-ups (not planned):** a malware scan service (question 3); APP search in ⌘K; e-KYC (NIMC) on Accept; a shared rate limiter; reading paper forms (AI add-on).
+- **Follow-ups (not planned):** a malware scan service (question 3); APP search in ⌘K; e-KYC (NIMC) on Accept; a shared rate limiter; reading paper forms (AI add-on); a `list` method on the storage driver and a files-sweep step that deletes `review/` objects a day old with no `files` row (risk 6); a key-rotation test that a submit during `rotateDataKey` is re-sealed, with PR 3's re-seal of application details.
 
 ---
 

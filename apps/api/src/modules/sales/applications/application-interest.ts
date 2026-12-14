@@ -19,7 +19,7 @@ export type InterestChoice = {
 }
 
 /** Sellable, correlated on `units` (the price sheet's rule, decision 0044). */
-function unitSellableSql(today: string, landOn: boolean): SQL<boolean> {
+export function unitSellableSql(today: string, landOn: boolean): SQL<boolean> {
   // Always "units"."…": inside a subquery an unqualified name would read the subquery's row.
   const parcel = landOn
     ? sql`and exists (select 1 from project_parcels pp

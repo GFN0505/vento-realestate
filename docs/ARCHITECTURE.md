@@ -9,11 +9,16 @@ apps/
     src/
       index.ts             starts the HTTP server, graceful shutdown
       app.ts               createApp({ db, mailer?, storage?, auth? }): middleware, /p (public price
-                           sheet), /health, /api/auth/*, /rpc; the request log redacts /p/<token>
+                           sheet), /apply (application form), /health, /api/auth/*, /rpc; the request
+                           log redacts /p/<token> and /apply/<token>
       public/              the only non-oRPC pages (decision 0044): price-sheet.routes.ts (shape check,
                            rate limits, one read by token hash, live checks, render; one neutral 404),
                            price-sheet-html.ts (plain HTML, inline CSS under a nonce, no JavaScript),
-                           semaphore.ts (the PDF render cap)
+                           semaphore.ts (the PDF render cap), page-frame.ts (brand row, neutral page);
+                           application.routes.ts and application-html.ts: the buyer application form
+                           (decision 0046), a no-JS form improved by /apply.js, submit slots, Origin
+                           check, honeypot; the model, checks and submit live in
+                           modules/sales/applications/ (public-model, submit, refusals)
       env.ts               zod-validated environment, fails fast on startup
       context.ts           BaseContext every procedure receives (db, headers, auth, mailer, storage)
       api-contract.ts      apiContract = { ...contract, console: consoleContract } (the server implements both)
@@ -120,7 +125,8 @@ apps/
       pii/                 encrypted personal IDs (decision 0041): kek-format.ts (PII_KEKS, the local
                            placeholder, startup checks), keyring.ts (data keys per organization, wrapped,
                            cached per process), crypto.ts (AES-256-GCM with additional data, HKDF, HMAC),
-                           id-numbers.ts (seal, hash, open for rotation only), rotation.ts (`pnpm pii`)
+                           id-numbers.ts (seal, hash, open for rotation only), rotation.ts (`pnpm pii`),
+                           application-ids.ts (an applicant's ID number sealed for the application)
       documents/pdf/       server-rendered PDFs (decision 0037): render.ts (fonts, renderToBuffer),
                            letterhead.tsx, theme.ts, po-document.tsx; fonts/ holds Inter TTF (OFL)
       modules/imports/     import-jobs.ts: kind-neutral staging, discard and the sweep (decision 0033)
@@ -130,6 +136,9 @@ apps/
   web/                     Vite + React 19 SPA
     src/
       main.tsx             QueryClient + router
+      apply/               /apply.js, the public application form's script (decision 0046): its own
+                           IIFE build (vite.apply.config.ts), no React or zod, ≤ 12 KB gzipped
+                           (bundle-check); steps, the shared checks on blur, photo prep, XHR submit
       router.tsx           router instance, typed context
       routes/              file-based routes (TanStack Router); routeTree.gen.ts is generated;
                            console.tsx + console/* is the Vento Real Estate console, a root-level tree outside _app

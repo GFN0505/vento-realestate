@@ -1,7 +1,7 @@
 # 0046 · The application form is an API page that works without JavaScript, improved by one small script
 
 - **Date:** 2026-12-14
-- **Status:** accepted (owner, 14 Dec 2026, Sales slice 4 plan question 1); amends 0044 for this page only. Built by slice 4 PR 2.
+- **Status:** accepted (owner, 14 Dec 2026, Sales slice 4 plan question 1); amends 0044 for this page only. **Built** (slice 4 PR 2, 14 Dec 2026): `apps/api/src/public/application.routes.ts`, `application-html.ts`, `apps/web/src/apply/` built by `vite.apply.config.ts` (9.6 KB gzipped, checked by `pnpm bundle:check`).
 
 ## Context
 The buyer application form (Sales slice 4) is the second public page. Unlike the price sheet it

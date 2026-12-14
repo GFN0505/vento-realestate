@@ -7,7 +7,7 @@ import type { DbOrTx } from '@/db/client'
 import { entities, priceSheetLinks, projects } from '@/db/schema'
 import { loadLogo, logoSize } from '@/documents/pdf/brand'
 import { logger } from '@/lib/logger'
-import type { RateLimiter } from '@/lib/rate-limit'
+import { addressKey, type RateLimiter } from '@/lib/rate-limit'
 import { requestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
 import { contentDisposition } from '@/modules/files/files.records'
@@ -27,7 +27,7 @@ import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
-import { renderNeutralPage } from './price-sheet-html'
+import { renderNeutralPage } from './page-frame'
 
 // The public price sheet (decision 0044, plan §5): the only page a buyer opens with no account.
 // Not oRPC and mounted before Better Auth, so it reads no session and sets no cookie. Order per
@@ -136,7 +136,7 @@ async function liveLink(deps: PublicDeps, token: string, now: Date): Promise<Liv
  * the limiter's map (each new token is a new key).
  */
 function limited(limiter: RateLimiter, token: string, weight: number): number {
-  const ip = requestScope().ip ?? 'unknown'
+  const ip = addressKey(requestScope().ip)
   let wait = 0
   for (let i = 0; i < weight; i += 1) {
     wait = Math.max(wait, limiter.hit(`p:ip:${ip}`, PER_IP.max, PER_IP.windowMs))
@@ -240,5 +240,9 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
  * log line (`/p/<token>/pdf`, `/apply/<token>/prefill` keep only what follows the token).
  */
 export function loggedPath(path: string): string {
-  return path.replace(/^\/(p|apply)\/[^/]+/, '/$1/<redacted>')
+  // Any segment shaped like a token, wherever it sits (`/apply//x`, `/APPLY/…`), and the first
+  // segment under /p and /apply whatever its shape: a token never reaches a log line.
+  return path
+    .replace(/^\/(p|apply)\/[^/]*/i, (_, root: string) => `/${root}/<redacted>`)
+    .replace(/(?<=\/)[A-Za-z0-9_-]{22}(?=\/|$)/g, '<redacted>')
 }

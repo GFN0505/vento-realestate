@@ -685,6 +685,19 @@ describe('signDownload headers', () => {
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
+  it('refuses inline for application documents (a stranger’s file is only ever downloaded)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const ctx = await contextFor(tx, w.ngozi.user, w.org, w.storage)
+      await expect(
+        signDownload(ctx, '00000000-0000-7000-8000-000000000000', {
+          purpose: 'application_document',
+          disposition: 'inline',
+          filename: 'CAC certificate.pdf',
+        }),
+      ).rejects.toThrow('attachments only')
+    }))
+
   it('sets inline when asked and expires in about 300 seconds', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)

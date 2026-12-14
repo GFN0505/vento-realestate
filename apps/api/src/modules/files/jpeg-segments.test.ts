@@ -133,7 +133,8 @@ describe('jpegMetadataProblem', () => {
       expect(['metadata', 'unreadable', null]).toContain(jpegMetadataProblem(file))
     }
     expect(jpegMetadataProblem(scanOf(stuffed))).toBeNull()
-    expect(jpegMetadataProblem(headerOf(tiny))).toBeNull()
+    // A million header segments is no photo: refused past MAX_HEADER_SEGMENTS, never listed.
+    expect(jpegMetadataProblem(headerOf(tiny))).toBe('unreadable')
     expect(performance.now() - started).toBeLessThan(2000)
   })
 })

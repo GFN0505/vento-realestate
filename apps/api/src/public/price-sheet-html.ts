@@ -2,11 +2,11 @@ import { PRICE_SHEET_WORDS } from '@vento/shared'
 import { html, raw } from 'hono/html'
 import {
   type SheetContactItem,
-  type SheetPalette,
   type SheetRowView,
   type SheetView,
   safeHref,
 } from '@/documents/price-sheet-view'
+import { brandRow, colour, type PageLogo, rootVars } from './page-frame'
 
 // The public price sheet page and the staff preview (design price-sheet.md §8; the mock
 // docs/design/claude-design/price-sheet-mock.html is the reference, its markup and CSS lifted
@@ -15,24 +15,13 @@ import {
 // the contact bar. Every value goes through Hono's escaping `html`; the only raw inserts are the
 // CSS below and colours that contrast.ts produced (checked again as #RRGGBB).
 
-export type SheetLogo = { src: string; width: number; height: number }
+export type SheetLogo = PageLogo
 
 export type SheetPageOptions = {
   nonce: string
   logo: SheetLogo | null
   /** The Download PDF link; null in the staff preview. */
   pdfHref: string | null
-}
-
-const HEX = /^#[0-9A-F]{6}$/
-
-/** A colour for a CSS custom property; anything that isn't #RRGGBB never reaches the page. */
-function colour(value: string, fallback: string): string {
-  return HEX.test(value) ? value : fallback
-}
-
-function rootVars(p: SheetPalette): string {
-  return `:root{--band:${colour(p.band, '#1E2235')};--bt:${colour(p.bandText, '#FFFFFF')};--accent:${colour(p.accent, '#7B84A8')};--t1:${colour(p.tint1, '#F5F5F6')};--t2:${colour(p.tint2, '#EBEBED')};--t3:${colour(p.tint3, '#D8D8DC')};--ink:#15172B;--mu:#4A4F6E;--rule:#E3E5F3;--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}`
 }
 
 // The band's text lines up with the table below: .in is main's width less its side padding.
@@ -67,23 +56,9 @@ main{max-width:760px;margin:0 auto;padding:32px 20px 8px}
 .ty,.pr,.un,.pl{grid-area:auto}.un{text-align:center}.pl{font-size:15px;margin-top:0}.lf{display:none}.in{max-width:816px}main{max-width:880px}.cf{margin:32px auto 24px;max-width:816px;display:flex;flex-wrap:wrap;column-gap:28px;row-gap:0}.cf p{min-height:36px;white-space:nowrap;overflow-wrap:normal}.ft{max-width:880px;padding:0 32px 24px}}
 @media print{.btn{display:none}.band,.cf{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`
 
-/** Fits the logo in the plate's 110 × 30 box without stretching. */
-function logoBox(logo: SheetLogo): { width: number; height: number } {
-  const scale = Math.min(110 / logo.width, 30 / logo.height)
-  return {
-    width: Math.max(1, Math.round(logo.width * scale)),
-    height: Math.max(1, Math.round(logo.height * scale)),
-  }
-}
-
-function brandRow(view: SheetView, logo: SheetLogo | null) {
-  const tag = view.tagline ? html`<p class="tag">${view.tagline}</p>` : ''
-  if (!logo) {
-    return html`<div class="brand"><div><p class="wordmark">${view.organizationName}</p>${tag}</div></div>`
-  }
-  const box = logoBox(logo)
-  return html`<div class="brand"><div class="plate"><img src="${logo.src}" alt="" width="${box.width}" height="${box.height}"></div><div><p class="org">${view.organizationName}</p>${tag}</div></div>`
-}
+/** The price sheet's plate fits the logo in 110 × 30. */
+const brandOf = (view: SheetView, logo: SheetLogo | null) =>
+  brandRow({ name: view.organizationName, tagline: view.tagline }, logo, { width: 110, height: 30 })
 
 function linkOrText(text: string, href: string | null) {
   // Checked again here: the view already dropped anything that isn't ours.
@@ -139,29 +114,8 @@ export function renderSheetPage(view: SheetView, options: SheetPageOptions): str
     ? html`${table(view)}${download}`
     : html`<div class="tbl"><p class="empty">${view.emptyMessage}</p></div>`
   return String(html`${head(view, options.nonce)}<body><div class="page${view.palette.bandNeedsEdge ? ' edge' : ''}"><header class="band${view.palette.bandNeedsEdge ? ' edge' : ''}"><div class="in">
-${brandRow(view, options.logo)}
+${brandOf(view, options.logo)}
 <h1>${view.projectName}</h1>${view.location ? html`<p class="sub">${view.location}</p>` : ''}<p class="asat">${view.asAtLine}</p></div></header>
 <main>${body}<p class="valid">${view.validity}</p></main>
 ${contactBar(view)}<p class="ft">${view.footer}</p></div></body></html>`)
-}
-
-const NEUTRAL_CSS = `*{box-sizing:border-box}html{color-scheme:light}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#15172B;font:18px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding:16px}
-main{max-width:30em;text-align:center}svg{display:block;margin:0 auto 12px}p{margin:0}a{color:inherit;display:inline-flex;align-items:center;min-height:44px;margin-top:8px}a:focus-visible{outline:3px solid #15172B;outline-offset:2px}`
-
-const LINK_OFF_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15172B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" y1="12" x2="12" y2="12"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
-
-/**
- * The neutral page (design §3): unbranded and identical for every dead link, rate limit and PDF
- * failure, so it never says whose link it was.
- */
-export function renderNeutralPage(
-  nonce: string,
-  message: string,
-  retry?: { href: string; label: string },
-): string {
-  return String(html`<!doctype html>
-<html lang="en-NG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Price sheet</title><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="only light">
-<style nonce="${nonce}">${raw(NEUTRAL_CSS)}</style></head>
-<body><main>${raw(LINK_OFF_ICON)}<p>${message}</p>${retry ? html`<a href="${retry.href}">${retry.label}</a>` : ''}</main></body></html>`)
 }

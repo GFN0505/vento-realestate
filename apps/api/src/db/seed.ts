@@ -613,7 +613,8 @@ async function seed() {
     reservations: sold.reserved,
     bankAccounts: money.accounts,
     receipts: money.receipts,
-    applicationLinks: applied.sent + applied.expired,
+    applicationLinks: applied.sent + applied.expired + applied.submitted,
+    applicationsToReview: applied.submitted,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1026,7 +1027,7 @@ async function seedVentoSubscriptions() {
 
 /**
  * The application form (seed-applications.ts): Victoria Gardens Dev. Ltd's options, a link sent
- * to Tolu Adebayo and one that expired. After the receipts.
+ * to Tolu Adebayo, one that expired and Emeka Obi's submitted application. After the receipts.
  */
 async function seedVentoApplications() {
   const [org] = await db
