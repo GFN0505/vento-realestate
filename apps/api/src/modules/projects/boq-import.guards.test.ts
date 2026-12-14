@@ -117,23 +117,32 @@ describe('import guards', () => {
       const at = new Date()
       const e = await tx
         .transaction(async (inner) => {
-          await inner.insert(importJobs).values({
-            organizationId: w.org.id,
-            kind: 'boq',
-            projectId: w.vg.id,
-            status: 'imported',
-            fileName: 'VG2.xlsx',
-            fileBytes: 10,
-            fileSha256: SHA,
-            headerRow: 1,
-            mapping: { description: 'A', amount: 'B' },
-            rowCount: 1,
-            createdByUserId: w.org.owner.id,
-            importedAt: at,
-            importedByUserId: w.org.owner.id,
-            undoUntil: new Date(at.getTime() + 8 * 86_400_000),
-            summary: {},
-          })
+          // Born staged (0072's import_jobs_born_staged), then imported with the wrong deadline.
+          const [job] = await inner
+            .insert(importJobs)
+            .values({
+              organizationId: w.org.id,
+              kind: 'boq',
+              projectId: w.vg.id,
+              fileName: 'VG2.xlsx',
+              fileBytes: 10,
+              fileSha256: SHA,
+              headerRow: 1,
+              mapping: { description: 'A', amount: 'B' },
+              rowCount: 1,
+              createdByUserId: w.org.owner.id,
+            })
+            .returning({ id: importJobs.id })
+          await inner
+            .update(importJobs)
+            .set({
+              status: 'imported',
+              importedAt: at,
+              importedByUserId: w.org.owner.id,
+              undoUntil: new Date(at.getTime() + 8 * 86_400_000),
+              summary: {},
+            })
+            .where(eq(importJobs.id, job?.id ?? ''))
         })
         .catch((error: unknown) => error)
       let cause = e as { cause?: unknown; constraint?: string }
