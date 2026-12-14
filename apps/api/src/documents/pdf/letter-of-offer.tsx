@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from 'react'
 import { fxRateText } from './format'
 import { DOCUMENT_FONT } from './render'
-import { INK, MUTED, RULE } from './theme'
+import { BODY_LINE, INK, MUTED, RULE } from './theme'
 
 // The letter of offer (slice 3 plan §9, decision 0037): drawn from its snapshot only, in the
 // developer's branding (decision 0045: their logo or name, their colour band, no Vento mark).
@@ -107,7 +107,18 @@ function Void() {
         transform: 'rotate(-30deg)',
       }}
     >
-      <Text style={{ fontSize: 110, fontWeight: 600, color: '#BE123C', opacity: 0.22 }}>VOID</Text>
+      {/* The body's line spacing, as when the Page carried it: the mark sits where it always has. */}
+      <Text
+        style={{
+          fontSize: 110,
+          lineHeight: BODY_LINE,
+          fontWeight: 600,
+          color: '#BE123C',
+          opacity: 0.22,
+        }}
+      >
+        VOID
+      </Text>
     </View>
   )
 }
@@ -312,8 +323,10 @@ const page = {
   paddingTop: 40,
   paddingBottom: 56,
   paddingHorizontal: SIDE,
-  lineHeight: 1.4,
 }
+
+/** Wraps the body, never the footer (see BODY_LINE). */
+const body = { lineHeight: BODY_LINE }
 
 export function LetterOfOfferDocument({
   snapshot: s,
@@ -331,14 +344,18 @@ export function LetterOfOfferDocument({
       creator={s.company.name}
     >
       <Page size="A4" style={page}>
-        <Band s={s} logo={logo} />
-        <Letter s={s} />
-        <Terms s={s} />
+        <View style={body}>
+          <Band s={s} logo={logo} />
+          <Letter s={s} />
+          <Terms s={s} />
+        </View>
         {isVoid ? <Void /> : null}
         <Footer s={s} />
       </Page>
       <Page size="A4" style={page}>
-        <Annex s={s} />
+        <View style={body}>
+          <Annex s={s} />
+        </View>
         {isVoid ? <Void /> : null}
         <Footer s={s} />
       </Page>

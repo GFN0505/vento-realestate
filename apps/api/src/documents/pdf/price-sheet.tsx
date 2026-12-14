@@ -11,6 +11,7 @@ import {
   safeHref,
 } from '@/documents/price-sheet-view'
 import { DOCUMENT_FONT } from './render'
+import { BODY_LINE } from './theme'
 
 // The price sheet PDFs (design price-sheet.md §8): A4 portrait, a full-bleed band on page 1, then
 // one plain table per project (home type, price with finish, units left, plan names), the
@@ -39,6 +40,11 @@ const GAP = 10
 const ROW_H = 40
 const HEAD_H = 26
 const HEADING_H = 46
+/**
+ * The body's line spacing (see BODY_LINE), on each top-level block: they can't share a wrapper,
+ * because react-pdf honours a table part's `break` only on the Page's own children.
+ */
+const BODY = { lineHeight: BODY_LINE }
 
 type AnyView = SheetView | CombinedView
 
@@ -62,6 +68,7 @@ function Band({
   return (
     <View
       style={{
+        ...BODY,
         backgroundColor: p.band,
         color: p.bandText,
         marginTop: -PAGE_TOP,
@@ -277,7 +284,7 @@ function Table({
   const fits = HEADING_H + HEAD_H + t.rows.length * ROW_H <= PAGE_CONTENT_H
   if (fits) {
     return (
-      <View wrap={false} style={{ marginBottom: 30 }}>
+      <View wrap={false} style={{ ...BODY, marginBottom: 30 }}>
         <Heading name={t.name} location={location} p={p} />
         <Card rows={t.rows} p={p} />
       </View>
@@ -292,7 +299,7 @@ function Table({
           key={n}
           break
           wrap={false}
-          style={{ marginBottom: n === parts.length - 1 ? 30 : 0 }}
+          style={{ ...BODY, marginBottom: n === parts.length - 1 ? 30 : 0 }}
         >
           <Heading
             name={t.name}
@@ -317,6 +324,7 @@ function ContactBar({ items, p }: { items: SheetContactItem[]; p: SheetPalette }
     <View
       wrap={false}
       style={{
+        ...BODY,
         marginTop: 18,
         flexDirection: 'row',
         flexWrap: 'wrap',
@@ -439,13 +447,12 @@ function SheetDocument({
           paddingTop: PAGE_TOP,
           paddingBottom: PAGE_BOTTOM,
           paddingHorizontal: SIDE,
-          lineHeight: 1.4,
         }}
       >
         <RunningHeader title={title} view={view} />
+        <Footer view={view} />
         {children}
         <ContactBar items={view.contact} p={view.palette} />
-        <Footer view={view} />
       </Page>
     </Document>
   )
@@ -460,7 +467,7 @@ export function PriceSheetDocument({ view, logo }: { view: SheetView; logo: Shee
       {view.state === 'ready' ? (
         <Table t={view.table} p={p} showLocation={false} />
       ) : (
-        <Text style={{ fontSize: 11, marginBottom: 20 }}>{view.emptyMessage}</Text>
+        <Text style={{ ...BODY, fontSize: 11, marginBottom: 20 }}>{view.emptyMessage}</Text>
       )}
       <Text style={{ fontSize: 8, color: p.muted, lineHeight: 1.4 }}>{view.validity}</Text>
     </SheetDocument>

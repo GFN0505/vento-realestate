@@ -87,94 +87,96 @@ export function PoDocument({ snapshot: s }: { snapshot: PoSnapshot }) {
   return (
     <Document title={`Purchase order ${s.reference}`} author={s.company.organizationName}>
       <Page size="A4" style={styles.page}>
-        <Letterhead company={s.company} />
-        <View style={{ ...styles.row, justifyContent: 'space-between', marginBottom: 14 }}>
-          <View style={{ width: '55%' }}>
-            <Text style={styles.strong}>{s.vendor.name}</Text>
-            {s.vendor.address ? <Text style={styles.muted}>{s.vendor.address}</Text> : null}
-            {vendorIds.length ? <Text style={styles.muted}>{vendorIds.join(' · ')}</Text> : null}
+        <View style={styles.body}>
+          <Letterhead company={s.company} />
+          <View style={{ ...styles.row, justifyContent: 'space-between', marginBottom: 14 }}>
+            <View style={{ width: '55%' }}>
+              <Text style={styles.strong}>{s.vendor.name}</Text>
+              {s.vendor.address ? <Text style={styles.muted}>{s.vendor.address}</Text> : null}
+              {vendorIds.length ? <Text style={styles.muted}>{vendorIds.join(' · ')}</Text> : null}
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.muted}>Our ref: {s.reference}</Text>
+              <Text style={styles.muted}>{dateText(s.poDate)}</Text>
+            </View>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.muted}>Our ref: {s.reference}</Text>
-            <Text style={styles.muted}>{dateText(s.poDate)}</Text>
+          <Text style={{ fontSize: 16, lineHeight: 1.25, fontWeight: 600, marginBottom: 10 }}>
+            Purchase order {s.reference}
+          </Text>
+          <View style={{ marginBottom: 14 }}>
+            <Fact label="Deliver to">{deliverTo}</Fact>
+            <Fact label="Deliver by">{dateText(s.deliverBy)}</Fact>
+            {s.paymentTerms ? <Fact label="Payment terms">{s.paymentTerms}</Fact> : null}
           </View>
-        </View>
-        <Text style={{ fontSize: 16, lineHeight: 1.25, fontWeight: 600, marginBottom: 10 }}>
-          Purchase order {s.reference}
-        </Text>
-        <View style={{ marginBottom: 14 }}>
-          <Fact label="Deliver to">{deliverTo}</Fact>
-          <Fact label="Deliver by">{dateText(s.deliverBy)}</Fact>
-          {s.paymentTerms ? <Fact label="Payment terms">{s.paymentTerms}</Fact> : null}
-        </View>
-        <View
-          style={{
-            ...styles.row,
-            ...styles.muted,
-            borderBottomWidth: 1,
-            borderBottomColor: RULE,
-            paddingBottom: 4,
-          }}
-        >
-          <Cell width={COLUMNS.item}>Item</Cell>
-          <Cell width={COLUMNS.qty} right>
-            Qty
-          </Cell>
-          <Cell width={COLUMNS.rate} right>
-            Rate
-          </Cell>
-          <Cell width={COLUMNS.amount} right>
-            Amount
-          </Cell>
-        </View>
-        {s.lines.map((l) => (
           <View
-            key={l.position}
-            wrap={false}
             style={{
               ...styles.row,
-              paddingVertical: 4,
+              ...styles.muted,
               borderBottomWidth: 1,
               borderBottomColor: RULE,
+              paddingBottom: 4,
             }}
           >
-            <Cell width={COLUMNS.item}>{l.description}</Cell>
+            <Cell width={COLUMNS.item}>Item</Cell>
             <Cell width={COLUMNS.qty} right>
-              {`${quantityText(l.quantity)} ${l.unit}`}
+              Qty
             </Cell>
             <Cell width={COLUMNS.rate} right>
-              {nairaText(l.rate)}
+              Rate
             </Cell>
             <Cell width={COLUMNS.amount} right>
-              {nairaText(l.amount)}
+              Amount
             </Cell>
           </View>
-        ))}
-        <View style={{ marginTop: 6, marginBottom: 16 }} wrap={false}>
-          {s.vat ? <TotalRow label="Subtotal" value={nairaText(s.subtotal)} /> : null}
-          {s.vat ? (
-            <TotalRow label={`VAT ${percentText(s.vat.rate)}%`} value={nairaText(s.vat.amount)} />
-          ) : null}
-          <TotalRow label="Total" value={nairaText(s.total)} strong />
-        </View>
-        <View style={{ marginBottom: 20 }} wrap={false}>
-          {TERMS.map(([title, body], i) => (
-            <Text key={title} style={{ marginBottom: 3 }}>
-              <Text style={styles.strong}>{`${i + 1}. ${title} `}</Text>
-              {body}
-            </Text>
+          {s.lines.map((l) => (
+            <View
+              key={l.position}
+              wrap={false}
+              style={{
+                ...styles.row,
+                paddingVertical: 4,
+                borderBottomWidth: 1,
+                borderBottomColor: RULE,
+              }}
+            >
+              <Cell width={COLUMNS.item}>{l.description}</Cell>
+              <Cell width={COLUMNS.qty} right>
+                {`${quantityText(l.quantity)} ${l.unit}`}
+              </Cell>
+              <Cell width={COLUMNS.rate} right>
+                {nairaText(l.rate)}
+              </Cell>
+              <Cell width={COLUMNS.amount} right>
+                {nairaText(l.amount)}
+              </Cell>
+            </View>
           ))}
-        </View>
-        <View style={{ ...styles.row, justifyContent: 'space-between' }} wrap={false}>
-          <Signature
-            name={requested || s.issuedBy}
-            role={requested ? 'Requested by' : 'Raised by'}
-          />
-          <Signature
-            name={approvers}
-            role={s.approvedBy.length ? 'Approved by' : 'Issued by'}
-            note={`Approved ${dateText(lagosTodayIso(new Date(s.approvedAt)))}`}
-          />
+          <View style={{ marginTop: 6, marginBottom: 16 }} wrap={false}>
+            {s.vat ? <TotalRow label="Subtotal" value={nairaText(s.subtotal)} /> : null}
+            {s.vat ? (
+              <TotalRow label={`VAT ${percentText(s.vat.rate)}%`} value={nairaText(s.vat.amount)} />
+            ) : null}
+            <TotalRow label="Total" value={nairaText(s.total)} strong />
+          </View>
+          <View style={{ marginBottom: 20 }} wrap={false}>
+            {TERMS.map(([title, body], i) => (
+              <Text key={title} style={{ marginBottom: 3 }}>
+                <Text style={styles.strong}>{`${i + 1}. ${title} `}</Text>
+                {body}
+              </Text>
+            ))}
+          </View>
+          <View style={{ ...styles.row, justifyContent: 'space-between' }} wrap={false}>
+            <Signature
+              name={requested || s.issuedBy}
+              role={requested ? 'Requested by' : 'Raised by'}
+            />
+            <Signature
+              name={approvers}
+              role={s.approvedBy.length ? 'Approved by' : 'Issued by'}
+              note={`Approved ${dateText(lagosTodayIso(new Date(s.approvedAt)))}`}
+            />
+          </View>
         </View>
         <View style={styles.footer} fixed>
           <Text

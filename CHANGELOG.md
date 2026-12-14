@@ -55,6 +55,9 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - The product is called Vento Real Estate everywhere: on every page, in emails (sender, subject and footer), in your audit trail ("Vento Real Estate moved your organization to Growth"), on **Talk to Vento Real Estate**, and in your authenticator app for new two-step set-ups (existing entries keep their old name until you set two-step up again). The web address is realestate.ventoerp.com.
 - Inviting people: an email that belongs to a Vento Real Estate staff account can't be invited to your organization. That row says so ("… is a Vento Real Estate staff account and can't join an organization. Use a different email."), and the rest of the invitations still go.
 
+### Fixed
+- Letters of offer, price sheets and purchase orders now print their footer on every page, with "Page 1 of 2" and the company. On a price sheet longer than a page, the title and date now head every page after the first.
+
 ### Security
 - Changes Vento Real Estate makes to your plan or features now require a staff member's two-step sign-in and are recorded with who made them. Your audit trail still shows them as "Vento Real Estate", in plain words. Staff who can make these changes can't turn off their own two-step sign-in.
 - Vento Real Estate staff now use separate staff accounts, never your organization's member list: a staff account can't join or create an organization.
