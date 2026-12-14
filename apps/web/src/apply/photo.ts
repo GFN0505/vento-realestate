@@ -48,6 +48,9 @@ function drawState(
   if (old) URL.revokeObjectURL(old.src)
   state.replaceChildren()
   state.classList.toggle('on', file !== null)
+  // Once a file is held, the big button goes and "Change" takes over (design review): the input
+  // itself stays in the page (moved off-screen, never display:none) so "Change" can still open it.
+  input.parentElement?.classList.toggle('has', file !== null)
   if (!file) return
   if (file.type === 'image/jpeg') {
     const img = el('img', {

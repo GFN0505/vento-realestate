@@ -1,4 +1,4 @@
-import { applicationPhone, APPLICATION_PAGE_WORDS as P } from '@vento/shared'
+import { APPLICATION_HONEYPOT, applicationPhone, APPLICATION_PAGE_WORDS as P } from '@vento/shared'
 import { $, $$, announce, el } from './dom'
 import { emailDomainSuggestion, withDomain } from './email-typo'
 import {
@@ -21,6 +21,19 @@ import { stepSequence } from './sequence'
 // addition: without it the long form posts and the server answers in HTML.
 
 document.documentElement.classList.add('js')
+// The YYYY-MM-DD hint is for browsers with no date picker only.
+if (!dateSupported()) document.documentElement.classList.add('nodate')
+
+function dateSupported(): boolean {
+  const probe = document.createElement('input')
+  probe.setAttribute('type', 'date')
+  return probe.type === 'date'
+}
+
+/** A step's title for the progress words: its title, never the no-script number. */
+function titleOf(step: HTMLFieldSetElement | undefined): string {
+  return step?.querySelector('legend .tt')?.textContent ?? ''
+}
 
 const CONDITIONS: Record<string, (v: Readonly<Partial<Record<string, string>>>) => boolean> = {
   company: (v) => v.kind === 'company',
@@ -46,6 +59,7 @@ function start(): void {
   let dirty = false
   let sending = false
   let failedOnce = false
+  let prefilledName = ''
 
   const values = () => readValues(form, held)
   const sequence = () => {
@@ -67,9 +81,12 @@ function start(): void {
       part.classList.toggle('on', when ? when(v) : true)
     }
     const asCompany = v.kind === 'company'
-    for (const label of $$('label[data-label]', form)) {
+    for (const label of $$('[data-label]', form)) {
       label.textContent = (asCompany ? label.dataset.labelCompany : label.dataset.label) ?? ''
     }
+    // The agent's prefill is a person's name: it isn't the company's name.
+    const name = $<HTMLInputElement>('#name', form)
+    if (asCompany && name && prefilledName && name.value === prefilledName) name.value = ''
     const required = rulesFor(form).sourceOfFundsRequired
     const sof = $('.sof', form)
     if (sof) sof.hidden = !required
@@ -77,7 +94,8 @@ function start(): void {
     const seq = sequence()
     const funds = seq.findIndex((s) => s.dataset.step === 'funds')
     if (more) {
-      more.hidden = !(required && funds >= 0 && !v.sourceOfFunds)
+      // Only on a later step: on the funds step itself the question is right there.
+      more.hidden = !(required && funds >= 0 && at > funds && !v.sourceOfFunds)
       const go = more.querySelector<HTMLButtonElement>('button')
       if (go && funds >= 0) {
         go.dataset.goto = String(funds)
@@ -95,7 +113,7 @@ function start(): void {
     const seq = sequence()
     at = Math.max(0, Math.min(index, seq.length - 1))
     for (const step of all) step.classList.toggle('cur', step === seq[at])
-    const label = `${P.progress(at + 1, seq.length)}: ${seq[at]?.querySelector('legend')?.textContent ?? ''}`
+    const label = `${P.progress(at + 1, seq.length)}: ${titleOf(seq[at])}`
     prog.setAttribute('aria-valuenow', String(at + 1))
     prog.setAttribute('aria-valuemax', String(seq.length))
     prog.setAttribute('aria-valuetext', label)
@@ -104,6 +122,7 @@ function start(): void {
     const bar = prog.querySelector<HTMLElement>('.bar i')
     if (bar) bar.style.width = `${Math.round(((at + 1) / seq.length) * 100)}%`
     back.hidden = at === 0
+    sync()
     // Design §2: with the script the intro shows on step 1 only.
     $('.intro')?.classList.toggle('gone', at !== 0)
     next.textContent = at === seq.length - 1 ? P.submit : P.next
@@ -131,9 +150,13 @@ function start(): void {
   nav?.before(alert, sendBar)
   nav?.after(still)
 
+  // In view and focused: below a long step the alert would be off-screen (design review).
   const failure = (message: string) => {
     alert.textContent = message
     alert.hidden = false
+    alert.tabIndex = -1
+    alert.scrollIntoView({ block: 'center' })
+    alert.focus({ preventScroll: true })
   }
 
   const submit = async () => {
@@ -195,11 +218,16 @@ function start(): void {
     }
     if (answer.status === 'gone') {
       dirty = false
-      const main = $('main')
-      main?.replaceChildren(
-        el('p', {}, answer.message),
-        ...(failedOnce ? [el('p', { class: 'hint' }, P.maybeSent(company))] : []),
-      )
+      document.title = answer.title
+      // The server's own used-link body (escaped there): the page a browser without the script
+      // gets, without the band's "Application to buy".
+      for (const part of $$('.band, .ft, .off')) part.hidden = true
+      $('main')?.replaceWith(document.createRange().createContextualFragment(answer.html))
+      const said = $<HTMLElement>('main.gone p')
+      if (failedOnce) said?.after(el('p', { class: 'hint' }, P.maybeSent(company)))
+      history.replaceState(null, '', location.pathname)
+      window.scrollTo(0, 0)
+      said?.focus()
       return
     }
     failedOnce = answer.status === 'network' || answer.status === 'error'
@@ -253,6 +281,8 @@ function start(): void {
     sync()
     const t = e.target
     if (t instanceof HTMLInputElement && t.type === 'radio') showError(form, t.name, null)
+    // A select answers on change: re-checked at once, so no stale error stays after a good pick.
+    if (t instanceof HTMLSelectElement && t.name) checkOne(form, held, t.name)
   })
   form.addEventListener('focusout', (e) => {
     const t = e.target
@@ -264,9 +294,12 @@ function start(): void {
       )
     )
       return
-    if (!t.name || t.type === 'file' || t.type === 'radio' || t.name === 'website') return
-    // Entered values are trimmed (design §2); paste is always allowed.
-    if (!(t instanceof HTMLSelectElement) && t.value !== t.value.trim()) t.value = t.value.trim()
+    if (!t.name || t.type === 'file' || t.type === 'radio' || t.name === APPLICATION_HONEYPOT)
+      return
+    // Entered values are trimmed (design §2); paste is always allowed. An ID number loses the
+    // spaces and dashes people copy from the card.
+    const tidy = t.name === 'idNumber' ? t.value.replace(/[\s-]+/g, '') : t.value.trim()
+    if (!(t instanceof HTMLSelectElement) && t.value !== tidy) t.value = tidy
     if (t.value !== '' || t.getAttribute('aria-invalid') === 'true') checkOne(form, held, t.name)
   })
   window.addEventListener('beforeunload', (e) => {
@@ -305,23 +338,33 @@ function start(): void {
   } else {
     show(0, false, false)
   }
-  void prefill(form)
+  void prefill(form).then((name) => {
+    prefilledName = name
+    sync()
+  })
 }
 
-/** The agent's name and phone for this person (plan §5): only fields still empty are filled. */
-async function prefill(form: HTMLFormElement): Promise<void> {
+/**
+ * The agent's name and phone for this person (plan §5): only fields still empty are filled.
+ * Returns the name it put in ('' when none).
+ */
+async function prefill(form: HTMLFormElement): Promise<string> {
   try {
     const res = await fetch(`${location.pathname}/prefill`, {
       headers: { accept: 'application/json' },
       credentials: 'omit',
       cache: 'no-store',
     })
-    if (!res.ok) return
+    if (!res.ok) return ''
     const body = (await res.json()) as { name?: string | null; phoneCode?: string; phone?: string }
     const name = $<HTMLInputElement>('#name', form)
     const phone = $<HTMLInputElement>('#phone', form)
     const code = form.elements.namedItem('phoneCode')
-    if (name && !name.value && body.name) name.value = body.name
+    let filled = ''
+    if (name && !name.value && body.name) {
+      name.value = body.name
+      filled = body.name
+    }
     if (phone && !phone.value && body.phone && applicationPhone(body.phoneCode, body.phone)) {
       phone.value = body.phone
       if (code instanceof HTMLSelectElement && body.phoneCode) {
@@ -329,8 +372,10 @@ async function prefill(form: HTMLFormElement): Promise<void> {
         if (option) option.selected = true
       }
     }
+    return filled
   } catch {
     // Offline or blocked: the person types them.
+    return ''
   }
 }
 

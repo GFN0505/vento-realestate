@@ -7,7 +7,7 @@ const err = (key: string) => `<p class="err" id="${key}-err" hidden><svg></svg><
 const PAGE = `<main><form method="post" data-steps="2" data-company="Victoria Gardens Dev. Ltd">
 <div class="prog" role="progressbar"><p>Step 1 of 2</p><div class="bar"><i></i></div></div>
 <p id="live"></p>
-<fieldset class="step cur" id="step-1" data-step="about"><legend class="st" tabindex="-1">About you</legend>
+<fieldset class="step cur" id="step-1" data-step="about"><legend class="st" tabindex="-1"><span class="only">1 · </span><span class="tt">About you</span></legend>
 <div class="f" id="f-kind"><fieldset class="grp" id="kind"><legend>I’m applying as</legend>
 <label class="opt"><input type="radio" name="kind" value="individual" checked>An individual</label>
 <label class="opt"><input type="radio" name="kind" value="company">A company</label></fieldset>${err('kind')}</div>
@@ -18,7 +18,7 @@ const PAGE = `<main><form method="post" data-steps="2" data-company="Victoria Ga
 <div class="f" id="f-country"><label for="country">Country</label><select id="country" name="country"><option value="NG" selected>Nigeria</option></select>${err('country')}</div>
 <div class="f" id="f-address"><label for="address">Home address</label><textarea id="address" name="address"></textarea>${err('address')}</div>
 </fieldset>
-<fieldset class="step" id="step-2" data-step="declaration"><legend class="st" tabindex="-1">Declaration</legend>
+<fieldset class="step" id="step-2" data-step="declaration"><legend class="st" tabindex="-1"><span class="only">2 · </span><span class="tt">Declaration</span></legend>
 <div class="f" id="f-declarationName"><input type="text" id="declarationName" name="declarationName">${err('declarationName')}</div>
 </fieldset>
 <div class="nav"><button type="button" class="btn back" hidden>Back</button><button type="button" class="btn pri next">Next</button></div>
