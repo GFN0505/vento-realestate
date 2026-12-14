@@ -537,7 +537,7 @@ export const APPLICATION_PAGE_WORDS = {
   sendFailed:
     "We couldn't send your application. Your answers are still here. Check your connection and try again.",
   tryAgain: 'Try again',
-  offline: "You're offline. You can keep going; sending needs a connection.",
+  offline: "You're offline. Sending needs a connection.",
   tooMany: 'Too many tries. Wait a minute and try again.',
   maybeSent: (company: string) =>
     `If you just sent your application, it may have gone through. Ask ${company} to confirm.`,
