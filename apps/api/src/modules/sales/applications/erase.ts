@@ -1,8 +1,9 @@
 import { APPLICATION_ERASE_AFTER_DAYS, type ApplicationErasedReason } from '@vento/shared'
-import { and, asc, eq, inArray, isNull, lte, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lte, or, type SQL, sql } from 'drizzle-orm'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { projects, salesApplicationDetails, salesApplications } from '@/db/schema'
+import { logger } from '@/lib/logger'
 import { type AuditActor, recordAudit } from '@/modules/audit/audit.service'
 import { releaseReviewFiles } from '@/modules/files/files.records'
 import {
@@ -162,17 +163,40 @@ const PASSES: readonly Pass[] = [
   },
 ]
 
+export type EraseDueOptions = {
+  /** Tests pass a small page, so "more than one batch" needs a handful of rows. */
+  batchSize?: number
+  /** Tests swap the row's erasure to prove one failure doesn't stop the run. */
+  eraseRow?: typeof eraseApplication
+}
+
+/** A Postgres error code or the error's class: never its message (it may quote a value). */
+function errorCode(error: unknown): string {
+  const code =
+    (error as { code?: unknown; cause?: { code?: unknown } }).code ??
+    (error as { cause?: { code?: unknown } }).cause?.code
+  if (typeof code === 'string') return code
+  return error instanceof Error ? error.name : 'unknown'
+}
+
 /**
  * The `sales sweep` part: across organizations, as System, erases what has been kept 90 days
  * (APPLICATION_ERASE_AFTER_DAYS): declined applications, submissions nobody reviewed, and the
  * name and phone on expired and withdrawn links. 100 per transaction, each row locked SKIP
- * LOCKED (one being accepted or declined right now is left to that, and re-checked next run).
- * Idempotent. Returns how many were erased.
+ * LOCKED (one being accepted or declined right now is left to that, and re-checked next run),
+ * each in its own savepoint: a row that fails is logged by id and error code and left for the
+ * next run, and the rest go on. Pages by id, so a row is tried once a run. Idempotent. Returns
+ * how many were erased.
  */
-export async function eraseDueApplications(db: DbOrTx, now: Date): Promise<number> {
+export async function eraseDueApplications(
+  db: DbOrTx,
+  now: Date,
+  { batchSize = BATCH, eraseRow = eraseApplication }: EraseDueOptions = {},
+): Promise<number> {
   const cutoff = new Date(now.getTime() - APPLICATION_ERASE_AFTER_DAYS * DAY_MS)
   let total = 0
   for (const pass of PASSES) {
+    let after = '00000000-0000-0000-0000-000000000000'
     for (;;) {
       const batch = await db.transaction(async (tx) => {
         const due = await tx
@@ -190,20 +214,31 @@ export async function eraseDueApplications(db: DbOrTx, now: Date): Promise<numbe
             projects,
             and(eq(projects.organizationId, a.organizationId), eq(projects.id, a.projectId)),
           )
-          .where(pass.due(cutoff))
+          .where(and(pass.due(cutoff), gt(a.id, after)))
           .orderBy(asc(a.id))
-          .limit(BATCH)
+          .limit(batchSize)
           .for('update', { of: a, skipLocked: true })
         let erased = 0
         for (const app of due) {
-          if (await eraseApplication(tx, app, app.projectName, SYSTEM_ACTOR, now, pass.reason)) {
-            erased++
+          try {
+            const done = await tx.transaction((row) =>
+              eraseRow(row, app, app.projectName, SYSTEM_ACTOR, now, pass.reason),
+            )
+            if (done) erased++
+          } catch (error) {
+            logger.warn('application_erase_failed', {
+              applicationId: app.id,
+              organizationId: app.organizationId,
+              code: errorCode(error),
+            })
           }
         }
-        return { rows: due.length, erased }
+        return { ids: due.map((r) => r.id), erased }
       })
       total += batch.erased
-      if (batch.rows < BATCH) break
+      const last = batch.ids.at(-1)
+      if (batch.ids.length < batchSize || !last) break
+      after = last
     }
   }
   return total

@@ -274,11 +274,16 @@ export async function addRoleToContactCore(
   tx: DbOrTx,
   ctx: ServiceContext,
   input: z.output<typeof useExistingBuyerInput>,
-  options: BuyerVia & { fill?: ExistingFill } = {},
+  options: BuyerVia & {
+    fill?: ExistingFill
+    /** Refuses the locked contact before anything is written (Accept: a company for a person). */
+    check?: (c: { name: string; kind: ContactKind }) => void
+  } = {},
 ): Promise<{ id: string; name: string; kind: ContactKind; kept: Kept[] }> {
   const c = await lockContact(tx, ctx, input.contactId)
   // Only a contact the caller could open (security M2): else it doesn't exist to them.
   if (visibleRoles(ctx, c.roles).length === 0) throw notFound()
+  options.check?.(c)
   if (c.roles.includes('buyer')) {
     throw conflict('already_buyer', `${c.name} is already a buyer. Open ${c.name}.`, {
       contact: { id: c.id, name: c.name },

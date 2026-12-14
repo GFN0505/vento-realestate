@@ -28,6 +28,10 @@ const sendLimit = userRateLimit('sales.applications.send', 30)
 // Drawing a PDF or a preview is heavy: a cap per person, as the price sheet's and branding's.
 const pdfLimit = userRateLimit('sales.applications.pdf', 30)
 const previewLimit = userRateLimit('sales.applications.preview', 60)
+// Accept writes a buyer, KYC and kept files; a scan link opens someone's ID. Per person, per
+// minute (the limiter's window): far above a reviewer's pace, well below a script's.
+const acceptLimit = userRateLimit('sales.applications.accept', 20)
+const scanLimit = userRateLimit('sales.applications.scan', 30)
 
 export const applicationsRouter = {
   send: member.sales.applications.send
@@ -52,10 +56,12 @@ export const applicationsRouter = {
     .handler(({ context, input }) => declineApplication(serviceContext(context), input)),
   accept: member.sales.applications.accept
     .use(acceptApplications)
+    .use(acceptLimit)
     .handler(({ context, input }) => acceptApplication(serviceContext(context), input)),
   scanLink: member.sales.applications.scanLink
     .use(seeApplications)
     .use(openScans)
+    .use(scanLimit)
     .handler(({ context, input }) => applicationScanLink(serviceContext(context), input)),
   forBuyer: member.sales.applications.forBuyer
     .use(seeApplications)

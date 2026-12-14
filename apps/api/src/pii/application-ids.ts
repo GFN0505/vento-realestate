@@ -33,8 +33,10 @@ export async function sealApplicationId(
 /**
  * Accept (decision 0047): opens the application's number and seals it for the buyer's contact
  * under the organization's active key, hashed as KYC. The plaintext exists only inside this
- * function: it is never returned, logged or stored apart from the new seal. The caller holds the
- * KYC lock (lockKycIds), so rotation can't change the key between the open and the seal.
+ * function: it is never returned, logged or stored apart from the new seal. The caller takes the
+ * KYC-ids lock (lockKycIds) and only then reads `sealed` from the details: rotation re-seals under
+ * the same lock, so a value read before it could name a key rotation has since retired, and the
+ * active key can't change between the open and the seal.
  */
 export async function resealForContact(
   tx: DbOrTx,

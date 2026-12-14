@@ -65,14 +65,16 @@ async function runRotate(deps: PiiDeps, parsed: Parsed): Promise<void> {
       targetKey: org.id,
       organizationId: org.id,
       reason,
-      metadata: { reencrypted: done.reencrypted },
+      metadata: { kyc: done.kyc, applications: done.applications },
     }),
   )
   if (!result) {
     deps.io.print(`${org.name} has no data key yet: nothing to rotate.`)
     return
   }
-  deps.io.print(`${org.name}'s data key rotated. ID numbers re-encrypted: ${result.reencrypted}.`)
+  deps.io.print(
+    `${org.name}'s data key rotated. ID numbers re-encrypted: ${result.kyc} on KYC, ${result.applications} on applications.`,
+  )
 }
 
 export async function piiCommand(deps: PiiDeps, parsed: Parsed): Promise<void> {

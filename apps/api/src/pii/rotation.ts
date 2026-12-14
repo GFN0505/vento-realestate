@@ -57,6 +57,9 @@ export async function lockKycIds(tx: DbOrTx, organizationId: string): Promise<vo
   )
 }
 
+/** ID numbers re-encrypted: on buyers' KYC, and on applications still holding one (0047). */
+export type RotationResult = { kyc: number; applications: number }
+
 /**
  * A new data key for the organization; every ID number re-encrypted and re-hashed under it; the
  * old one retired. Null when the organization has no data key yet (nothing to rotate).
@@ -66,8 +69,8 @@ export async function rotateDataKey(
   organizationId: string,
   ring: Keyring,
   /** Runs in the same transaction (the platform audit row), so both commit or neither. */
-  onDone?: (tx: DbOrTx, result: { reencrypted: number }) => Promise<void>,
-): Promise<{ reencrypted: number } | null> {
+  onDone?: (tx: DbOrTx, result: RotationResult) => Promise<void>,
+): Promise<RotationResult | null> {
   return db.transaction(async (tx) => {
     await lockKycIds(tx, organizationId)
     const [old] = await tx
@@ -106,7 +109,7 @@ export async function rotateDataKey(
       })
     if (!created) throw new Error('The new data key could not be created')
     const next: DataKey = { id: created.id, key: unwrapDataKey(ring, organizationId, created) }
-    let reencrypted = 0
+    let kyc = 0
     for (;;) {
       const rows = await tx
         .select({
@@ -140,11 +143,17 @@ export async function rotateDataKey(
           })
           .where(eq(buyerKyc.id, r.id))
       }
-      reencrypted += rows.length
+      kyc += rows.length
     }
-    reencrypted += await resealApplications(tx, organizationId, { id: old.id, key: oldKey }, next)
-    await onDone?.(tx, { reencrypted })
-    return { reencrypted }
+    const applications = await resealApplications(
+      tx,
+      organizationId,
+      { id: old.id, key: oldKey },
+      next,
+    )
+    const result = { kyc, applications }
+    await onDone?.(tx, result)
+    return result
   })
 }
 

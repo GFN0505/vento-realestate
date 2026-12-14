@@ -55,7 +55,7 @@ export async function declineApplication(
   return ctx.db.transaction(async (tx) => {
     const peek = await loadApplication(tx, ctx, input.id)
     // Project first (the lock order). Declining is fine on a read-only project: nothing is sold.
-    const project = await loadProject(tx, ctx, peek.projectId, { lock: true })
+    const project = await loadProject(tx, ctx, peek.projectId, { lock: 'no key update' })
     const app = await loadApplication(tx, ctx, input.id, { lock: true })
     assertWaiting(app, input.expectedVersion)
     const erase = input.reason === 'asked_to_stop'

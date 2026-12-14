@@ -76,17 +76,48 @@ export async function idHolder(
     .limit(MAX_MATCHES)
 }
 
-type Draft = Omit<FoundMatch, 'matchedOn'> & { matchedOn: ApplicationMatch['matchedOn'] }
+type Draft = Omit<FoundMatch, 'matchedOn' | 'id' | 'name'> & {
+  id: string | null
+  name: string | null
+  matchedOn: ApplicationMatch['matchedOn']
+}
 
-/** A match as the viewer may see it: one they can't open has no id or name. */
+/**
+ * A match as the viewer may see it: one they can't open says only that someone matched, and on
+ * what (security review: no id, name, kind, roles or buyer-since to piece a person together).
+ */
 function shown(m: Draft): ApplicationMatch {
-  return m.canOpen ? m : { ...m, id: null, name: null }
+  if (m.canOpen) return m
+  return {
+    ...m,
+    id: null,
+    name: null,
+    kind: null,
+    roles: [],
+    buyerSince: null,
+    buyerArchived: false,
+  }
+}
+
+/** "Someone holds this ID": an ID holder the viewer can't reach. */
+const someoneWithThisId: Draft = {
+  id: null,
+  name: null,
+  kind: 'individual',
+  matchedOn: ['id'],
+  roles: [],
+  buyerSince: null,
+  buyerArchived: false,
+  canOpen: false,
+  canCreateAnyway: false,
 }
 
 /**
  * Who the application may already be (the duplicate panel): phone, email and RC matches for
  * everyone who sees the review; the ID match only with Compliance view. An ID match can't be
- * accepted as a new buyer (canCreateAnyway false): Use them, or decline.
+ * accepted as a new buyer (canCreateAnyway false): Use them, or decline. An ID holder outside the
+ * viewer's buyers is never merged into a match they can see (that would name them): that match
+ * is closed too, and the ID match stands apart as "someone".
  */
 export async function applicationMatches(
   db: DbOrTx,
@@ -106,6 +137,14 @@ export async function applicationMatches(
   if (seesKyc && source.kind === 'individual' && source.idNumberHash) {
     for (const holder of await idHolder(db, ctx, source.idNumberHash)) {
       const known = out.find((m) => m.id === holder.id)
+      if (!holder.inScope) {
+        if (known) {
+          known.canOpen = false
+          known.canCreateAnyway = false
+        }
+        out.push({ ...someoneWithThisId, matchedOn: ['id'] })
+        continue
+      }
       if (known) {
         known.matchedOn.push('id')
         known.canCreateAnyway = false
@@ -120,7 +159,7 @@ export async function applicationMatches(
         roles,
         buyerSince: holder.buyerSince.toISOString(),
         buyerArchived: false,
-        canOpen: roles.length > 0 && holder.inScope,
+        canOpen: roles.length > 0,
         canCreateAnyway: false,
       })
     }

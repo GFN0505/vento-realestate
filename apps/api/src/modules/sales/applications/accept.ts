@@ -13,14 +13,14 @@ import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { buyerProfiles, salesApplicationDetails, salesApplications } from '@/db/schema'
 import { conflict, forbidden } from '@/lib/errors'
+import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { lockContactKeys } from '@/modules/contacts/contact-match'
 import {
   heldReviewFiles,
-  type KeptReviewCopy,
-  keepReviewCopies,
-  recordKeptCopies,
-  releaseReviewFiles,
+  type ReviewCopy,
+  recordReviewCopies,
+  settleReviewCopies,
 } from '@/modules/files/files.records'
 import { loadProject } from '@/modules/projects/project-access'
 import { resealForContact } from '@/pii/application-ids'
@@ -28,7 +28,7 @@ import { lockKycIds } from '@/pii/rotation'
 import { buyerArchivedConflict, loadBuyer } from '../buyer-access'
 import { addRoleToContactCore, createBuyerCore } from '../buyers.service'
 import { type KycChanges, type KycDocumentToAdd, saveKycCore } from '../kyc.service'
-import { loadKyc } from '../kyc-read'
+import { type KycRow, loadKyc } from '../kyc-read'
 import {
   type ApplicationRecord,
   applicationMetadata,
@@ -42,9 +42,11 @@ import { idHolder } from './matches'
 // Accept (plan §4, decision 0047): the applicant becomes a buyer, as a new contact or the one the
 // duplicate panel named, with KYC saved exactly as the KYC sheet saves it (the same core: the
 // same-ID check, a complete save goes pending, a change to verified details sends it back, a flag
-// stays) and the accepter as its maker, so someone else verifies. The scans are copied to kept
-// KYC files as the accepter's; the ID number is re-sealed for the buyer inside pii/. Nothing is
-// reserved and no price is read or written. The joint applicant is never a contact.
+// stays) and the accepter as its maker, so someone else verifies. On an existing buyer the
+// application only fills KYC blanks (plan §12). The scans become kept KYC files as the
+// accepter's, copied in the bucket only once the Accept has committed; the ID number is re-sealed
+// for the buyer inside pii/. Nothing is reserved and no price is read or written. The joint
+// applicant is never a contact.
 
 type Ctx = ServiceContext
 type Input = z.output<typeof acceptApplicationInput>
@@ -139,11 +141,14 @@ async function becomeBuyer(
       city: null,
       timeZone: as.timeZone,
     },
-    { via: 'application', fill: { phone: d.phone, rcNumber: d.rcNumber } },
+    {
+      via: 'application',
+      fill: { phone: d.phone, rcNumber: d.rcNumber },
+      // After the core's visibility check (a contact they can't open is NOT_FOUND), before it
+      // writes or checks the RC number: a person is never given a company's.
+      check: (c) => assertSameKind(c, d),
+    },
   )
-  // After the core's visibility check (a contact they can't open is NOT_FOUND); a refusal here
-  // rolls its writes back with the rest.
-  assertSameKind(added, d)
   return { id: added.id, mode: 'existing' }
 }
 
@@ -174,29 +179,61 @@ export function assertSameKind(
 }
 
 /**
- * The KYC the application gives, as a sheet save: a value it didn't give (source of funds below
- * the threshold) keeps what the buyer has. The address fills a blank only (contacts keep theirs).
+ * An existing buyer's KYC keeps its ID: the application's number must be the same one. A
+ * different number is a change only someone on the buyer's KYC sheet makes, never Accept.
  */
-function kycChanges(d: Details, contactAddress: string | null): KycChanges {
-  return {
-    idType: d.idType,
-    idIssuingCountry: d.idIssuingCountry,
-    idExpiresOn: d.idExpiresOn,
-    ...(d.kind === 'company' ? { directorName: d.directorName } : { occupation: d.occupation }),
-    ...(d.sourceOfFunds && {
+function assertSameId(d: Details, k: KycRow, b: { id: string; name: string }): void {
+  if (!k.idNumberHash || !d.idNumberHash || k.idNumberHash.equals(d.idNumberHash)) return
+  throw conflict(
+    'id_differs',
+    `This ID differs from ${b.name}'s KYC. Open ${b.name} to change it.`,
+    {
+      contact: { id: b.id, name: b.name },
+    },
+  )
+}
+
+/**
+ * What the application gives the buyer's KYC, as a sheet save that fills blanks only (plan §12):
+ * a value the KYC has is kept (`undefined` keeps it). The ID comes only with its number, when the
+ * KYC has none. A public-office declaration is never undone: one on the KYC stays with its note,
+ * and the applicant's own declaration is taken over a "no". A new buyer's KYC is all blanks.
+ */
+export function kycFill(d: Details, k: KycRow, contactAddress: string | null): KycChanges {
+  const id = k.idNumberHash
+    ? {}
+    : { idType: d.idType, idIssuingCountry: d.idIssuingCountry, idExpiresOn: d.idExpiresOn }
+  const person =
+    d.kind === 'company'
+      ? k.directorName === null && { directorName: d.directorName }
+      : k.occupation === null && { occupation: d.occupation }
+  const funds = k.sourceOfFunds === null &&
+    d.sourceOfFunds !== null && {
       sourceOfFunds: d.sourceOfFunds,
       sourceOfFundsNote: d.sourceOfFundsNote,
-    }),
-    pep: d.pep,
-    pepNote: d.pepNote,
+    }
+  const pep =
+    k.pep === true
+      ? {}
+      : d.pep
+        ? { pep: true, pepNote: d.pepNote }
+        : k.pep === null
+          ? { pep: false, pepNote: null }
+          : {}
+  return {
+    ...id,
+    ...person,
+    ...funds,
+    ...pep,
     ...(contactAddress === null && { address: d.address }),
   }
 }
 
 /**
  * Accept an application (sales.create and compliance.edit). See the contract for the refusals.
- * The scans are copied to `kept/` before the transaction; if it then refuses, the copies are
- * orphans nothing points at (attachFile's accepted risk).
+ * Nothing is written to the bucket until the Accept commits (kept/ can't be deleted, so a refused
+ * or lost Accept must leave nothing there); the copies are then made at once, or by the files
+ * sweep if that is interrupted.
  */
 export async function acceptApplication(
   ctx: Ctx,
@@ -206,46 +243,49 @@ export async function acceptApplication(
   if (!hasPermission(ctx.member.permissions, 'compliance', 'edit')) {
     throw forbidden('compliance_needed', KYC_NEEDED)
   }
-  // Checked before any bytes are copied, so a stale or decided review copies nothing.
   const peek = await loadApplication(ctx.db, ctx, input.id)
   assertWaiting(peek, input.expectedVersion)
-  const before = await loadDetails(ctx.db, peek)
-  const held = before ? heldIds(before) : []
-  const files = await heldReviewFiles(
-    ctx.db,
-    ctx.organizationId,
-    held.map((h) => h.fileId),
-  )
-  const copies = await keepReviewCopies(ctx, files)
-  return ctx.db.transaction(async (tx) => {
+  const done = await ctx.db.transaction(async (tx) => {
     // Lock order (plan §4): project → application → contact keys → KYC ids → contact → KYC.
-    const project = await loadProject(tx, ctx, peek.projectId, { lock: true })
+    const project = await loadProject(tx, ctx, peek.projectId, { lock: 'no key update' })
     const app = await loadApplication(tx, ctx, input.id, { lock: true })
     assertWaiting(app, input.expectedVersion)
-    const d = await loadDetails(tx, app)
-    if (!d) throw new Error('A waiting application has no details')
     await lockContactKeys(tx, ctx.organizationId)
     await lockKycIds(tx, ctx.organizationId)
+    // Read after the KYC-ids lock: a key rotation that re-sealed it meanwhile has committed.
+    const d = await loadDetails(tx, app)
+    if (!d) throw new Error('A waiting application has no details')
+    const held = heldIds(d)
+    const files = await heldReviewFiles(
+      tx,
+      ctx.organizationId,
+      held.map((h) => h.fileId),
+    )
+    // Every scan is kept before it's released: one missing here is lost data, not a refusal.
+    if (files.length !== held.length) throw new Error('A file held for review is missing')
     const buyer = await becomeBuyer(tx, ctx, d, input.as)
     const b = await loadBuyer(tx, ctx, buyer.id, { lock: 'update' })
     if (b.archivedAt) throw buyerArchivedConflict(b.name)
     const k = await loadKyc(tx, ctx, b.id, { lock: true })
-    const kept = keptDocuments(held, copies)
-    await recordKeptCopies(tx, ctx, copies, 'kyc_document')
+    assertSameId(d, k, b)
+    const copies = await recordReviewCopies(tx, ctx, files, 'kyc_document')
+    // Checked after every refusal: an invariant of a submit, not something to answer with.
     if (!d.idNumberCiphertext || !d.idNumberKeyId) {
       throw new Error('A waiting application has no sealed ID number')
     }
-    const sealed = await resealForContact(
-      tx,
-      ctx.organizationId,
-      app.id,
-      { ciphertext: d.idNumberCiphertext, keyId: d.idNumberKeyId },
-      b.id,
-      { type: d.idType, country: d.idIssuingCountry },
-    )
-    const kycStatus = await saveKycCore(tx, ctx, b, k, kycChanges(d, b.address), {
+    const sealed = k.idNumberHash
+      ? undefined
+      : await resealForContact(
+          tx,
+          ctx.organizationId,
+          app.id,
+          { ciphertext: d.idNumberCiphertext, keyId: d.idNumberKeyId },
+          b.id,
+          { type: d.idType, country: d.idIssuingCountry },
+        )
+    const kycStatus = await saveKycCore(tx, ctx, b, k, kycFill(d, k, b.address), {
       sealed,
-      documents: kept,
+      documents: keptDocuments(held, copies),
       via: 'application',
     })
     await tx
@@ -264,7 +304,8 @@ export async function acceptApplication(
           eq(salesApplications.id, app.id),
         ),
       )
-    // The number now lives sealed on the buyer's KYC, the scans as kept KYC files (0047).
+    // The number now lives sealed on the buyer's KYC, the scans as kept KYC files (0047). The
+    // review files stay until their copies are made (settleReviewCopies releases them).
     await tx
       .update(salesApplicationDetails)
       .set({
@@ -281,11 +322,6 @@ export async function acceptApplication(
           eq(salesApplicationDetails.id, d.id),
         ),
       )
-    await releaseReviewFiles(
-      tx,
-      ctx.organizationId,
-      held.map((h) => h.fileId),
-    )
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       action: 'sales.application.accepted',
@@ -305,7 +341,7 @@ export async function acceptApplication(
       },
       { today: lagosTodayIso(now), landOn: ctx.features.has('land') },
     )
-    return {
+    const output: AcceptApplicationOutput = {
       contactId: b.id,
       name: b.name,
       kycStatus,
@@ -319,13 +355,31 @@ export async function acceptApplication(
           }
         : null,
     }
+    return { output, copies }
   })
+  await settleAfterCommit(ctx, done.copies)
+  return done.output
+}
+
+/** The Accept stands whatever the bucket says: a copy not made now is the files sweep's. */
+async function settleAfterCommit(ctx: Ctx, copies: readonly ReviewCopy[]): Promise<void> {
+  try {
+    await settleReviewCopies(ctx.db, ctx.storage, {
+      organizationId: ctx.organizationId,
+      ids: copies.map((c) => c.keptId),
+    })
+  } catch (error) {
+    logger.warn('application_copy_deferred', {
+      organizationId: ctx.organizationId,
+      error: error instanceof Error ? error.name : 'unknown',
+    })
+  }
 }
 
 /** Each held scan's kept copy as the KYC document it becomes (already attached). */
 function keptDocuments(
   held: readonly { kind: KycDocumentKind; fileId: string }[],
-  copies: readonly KeptReviewCopy[],
+  copies: readonly ReviewCopy[],
 ): KycDocumentToAdd[] {
   return held.flatMap((h) => {
     const copy = copies.find((c) => c.fromId === h.fileId)
