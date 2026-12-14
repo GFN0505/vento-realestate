@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { auditEvents } from '@/db/schema'
+import { auditEvents, reservations, units } from '@/db/schema'
 import { NIN, type PublicWorld, publicWorld } from '@/public/application.test-world'
 import { withRollback } from '@/test/db'
 import {
@@ -49,6 +49,51 @@ describe('the duplicate panel', () => {
       const reader = await salesViewer(w)
       const theirs = await getApplication(await ctxOf(w, reader.user), app.id)
       expect(theirs).toMatchObject({ matches: [], kyc: null, kycHidden: true })
+    }))
+})
+
+describe('the duplicate panel, outside the viewer’s buyers', () => {
+  it('never names an ID holder in another project, even one that also matches by phone', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      // Emeka holds the same NIN and the applicant's phone, and is reserving in Parkview.
+      const emeka = await createBuyer(tx, w.org, { name: 'Emeka Obi', phone: '+447911123456' })
+      await createKyc(tx, w.org, emeka, { savedBy: w.grace.user, idType: 'nin', number: NIN })
+      const [pvUnit] = await tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.organizationId, w.org.id), eq(units.projectId, w.pv.id)))
+      await tx.insert(reservations).values({
+        organizationId: w.org.id,
+        projectId: w.pv.id,
+        unitId: pvUnit?.id ?? '',
+        contactId: emeka.id,
+        heldUntil: new Date(Date.now() + 3_600_000),
+        createdByUserId: w.grace.user.id,
+      })
+      const app = await submitted(w)
+      // Halima: Sales with Compliance, Victoria Gardens Phase 2 only.
+      const halima = await createMember(tx, w.org, { role: 'sales', projectIds: [w.vg.id] })
+      const seen = await getApplication(await ctxOf(w, halima.user), app.id)
+      expect(seen.matches.length).toBeGreaterThan(0)
+      for (const m of seen.matches) {
+        expect(m).toMatchObject({
+          id: null,
+          name: null,
+          kind: null,
+          roles: [],
+          buyerSince: null,
+          canOpen: false,
+          canCreateAnyway: false,
+        })
+      }
+      expect(seen.matches.flatMap((m) => m.matchedOn).sort()).toEqual(['id', 'phone'])
+      expect(JSON.stringify(seen.matches)).not.toContain('Emeka')
+      // Grace (every project) sees Emeka, once, on both.
+      const grace = await getApplication(await ctxOf(w, w.grace.user), app.id)
+      expect(grace.matches).toEqual([
+        expect.objectContaining({ id: emeka.id, matchedOn: ['phone', 'id'], canOpen: true }),
+      ])
     }))
 })
 

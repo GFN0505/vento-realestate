@@ -1,7 +1,8 @@
 import { listApplicationsInput } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { auditEvents, files, salesApplicationDetails, salesApplications } from '@/db/schema'
+import { logger } from '@/lib/logger'
 import { sweepFiles } from '@/modules/files/sweep'
 import { NIN, type PublicWorld, publicWorld } from '@/public/application.test-world'
 import { withRollback } from '@/test/db'
@@ -11,7 +12,7 @@ import { sweepSales } from '../settle'
 import { acceptApplication } from './accept'
 import { applicationsWorld } from './applications.test-world'
 import { declineApplication } from './decline'
-import { eraseDueApplications } from './erase'
+import { eraseApplication, eraseDueApplications } from './erase'
 import { getApplication, listApplications } from './review-read'
 import { sendApplication, withdrawApplication } from './send.service'
 
@@ -226,6 +227,48 @@ describe('an ended link', () => {
           },
         ]),
       )
+    }))
+})
+
+describe('the erasure sweep', () => {
+  it('pages past its batch size, and one row that fails is logged and skipped', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const sentAt = new Date()
+      const ids: string[] = []
+      for (let n = 0; n < 5; n++) {
+        const sent = await w.send({ at: sentAt })
+        await withdrawApplication(w.graceCtx, sent.application.id, sentAt)
+        ids.push(sent.application.id)
+      }
+      const failing = ids[2]
+      const warn = vi.spyOn(logger, 'warn')
+      await eraseDueApplications(tx, days(91, sentAt.getTime()), {
+        batchSize: 2,
+        eraseRow: async (row, app, ...rest) => {
+          if (app.id === failing) throw Object.assign(new Error('boom'), { code: '40P01' })
+          return eraseApplication(row, app, ...rest)
+        },
+      })
+      const rows = await tx
+        .select({ id: salesApplications.id, erasedReason: salesApplications.erasedReason })
+        .from(salesApplications)
+        .where(eq(salesApplications.organizationId, w.org.id))
+      expect(new Map(rows.map((r) => [r.id, r.erasedReason]))).toEqual(
+        new Map(ids.map((id) => [id, id === failing ? null : 'link_ended'])),
+      )
+      expect(warn).toHaveBeenCalledWith('application_erase_failed', {
+        applicationId: failing,
+        organizationId: w.org.id,
+        code: '40P01',
+      })
+      // The next run gets it.
+      await eraseDueApplications(tx, days(91, sentAt.getTime()), { batchSize: 2 })
+      const [late] = await tx
+        .select({ erasedReason: salesApplications.erasedReason })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, failing ?? ''))
+      expect(late?.erasedReason).toBe('link_ended')
     }))
 })
 

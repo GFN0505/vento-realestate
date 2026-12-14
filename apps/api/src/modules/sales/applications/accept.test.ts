@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import {
   auditEvents,
@@ -11,6 +11,7 @@ import {
   salesApplications,
   units,
 } from '@/db/schema'
+import { sweepFiles } from '@/modules/files/sweep'
 import { applicationIdRef } from '@/pii/application-ids'
 import { idHash, openIdNumber } from '@/pii/id-numbers'
 import { keyring } from '@/pii/keyring'
@@ -28,6 +29,7 @@ import {
   createVendor,
   type TestUser,
 } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
 import { verifyKyc } from '../kyc.service'
 import { acceptApplication } from './accept'
 import { declineApplication } from './decline'
@@ -95,7 +97,9 @@ describe('Accept as a new buyer', () => {
         objectKey: `kept/org/${w.org.id}/${doc?.file.id}`,
         status: 'ready',
       })
-      expect(w.storage.hasObject(doc?.file.objectKey ?? '')).toBe(true)
+      expect(doc?.file.copiedFromFileId).toBe(reviewId)
+      // Exactly one kept copy, the one the row names.
+      expect(w.storage.keysUnder('kept/')).toEqual([doc?.file.objectKey])
       const [review] = await tx.select().from(files).where(eq(files.id, reviewId))
       expect(review).toMatchObject({ status: 'deleting', originalName: 'released' })
       // The application: accepted, its sealed number and file ids cleared, the last four kept.
@@ -177,7 +181,10 @@ describe('Accept as a new buyer', () => {
       )
       // Nothing was written, and Use Chidi Eze works.
       expect(
-        await tx.select().from(contacts).where(eq(contacts.name, 'Adaeze Okonkwo')),
+        await tx
+          .select()
+          .from(contacts)
+          .where(and(eq(contacts.organizationId, w.org.id), eq(contacts.name, 'Adaeze Okonkwo'))),
       ).toHaveLength(0)
       const done = await acceptApplication(grace, {
         ...app,
@@ -211,11 +218,18 @@ describe('Accept as a new buyer', () => {
 })
 
 describe('Accept for an existing contact', () => {
-  it('re-opens a verified KYC whose details change; the contact keeps its own values', () =>
+  it('fills only KYC blanks on a verified buyer with the same ID, and re-opens it for the new scan', () =>
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
       const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze', email: 'chidi@example.com' })
-      await createKyc(tx, w.org, chidi, { savedBy: w.grace.user, status: 'verified' })
+      await createKyc(tx, w.org, chidi, {
+        savedBy: w.grace.user,
+        status: 'verified',
+        idType: 'nin',
+        number: NIN,
+        sourceOfFunds: null,
+      })
+      const [before] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
       const app = await submitted(w)
       const done = await acceptApplication(await ctxOf(w, w.grace.user), {
         ...app,
@@ -225,7 +239,14 @@ describe('Accept for an existing contact', () => {
       const [c] = await tx.select().from(contacts).where(eq(contacts.id, chidi.id))
       expect(c).toMatchObject({ name: 'Chidi Eze', email: 'chidi@example.com', roles: ['buyer'] })
       const [k] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
-      expect(k).toMatchObject({ idType: 'nin', idNumberLast4: '6789', occupation: 'Architect' })
+      // Kept: occupation and the sealed number. Filled: the blank source of funds.
+      expect(k).toMatchObject({
+        idType: 'nin',
+        idNumberLast4: '6789',
+        occupation: 'Engineer',
+        sourceOfFunds: 'employment',
+      })
+      expect(k?.idNumberCiphertext).toEqual(before?.idNumberCiphertext)
       expect(k?.makerUserIds).toEqual([w.grace.user.id])
     }))
 
@@ -233,13 +254,63 @@ describe('Accept for an existing contact', () => {
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
       const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
-      await createKyc(tx, w.org, chidi, { savedBy: w.grace.user, status: 'flagged' })
+      await createKyc(tx, w.org, chidi, {
+        savedBy: w.grace.user,
+        status: 'flagged',
+        idType: 'nin',
+        number: NIN,
+      })
       const app = await submitted(w)
       const done = await acceptApplication(await ctxOf(w, w.grace.user), {
         ...app,
         as: { mode: 'existing', contactId: chidi.id },
       })
       expect(done.kycStatus).toBe('flagged')
+    }))
+
+  it('never undoes a public-office declaration on the KYC', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
+      await createKyc(tx, w.org, chidi, {
+        savedBy: w.grace.user,
+        idType: 'nin',
+        number: NIN,
+        pep: true,
+      })
+      // Adaeze's form says "no" to public office.
+      const app = await submitted(w)
+      await acceptApplication(await ctxOf(w, w.grace.user), {
+        ...app,
+        as: { mode: 'existing', contactId: chidi.id },
+      })
+      const [k] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
+      expect(k).toMatchObject({
+        pep: true,
+        pepNote: 'Former local government chairman; enhanced checks done',
+      })
+    }))
+
+  it('refuses an ID that differs from the one on the buyer’s KYC, writing nothing', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
+      await createKyc(tx, w.org, chidi, { savedBy: w.grace.user, status: 'verified' })
+      const [before] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
+      const app = await submitted(w)
+      await expect(
+        acceptApplication(await ctxOf(w, w.grace.user), {
+          ...app,
+          as: { mode: 'existing', contactId: chidi.id },
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: "This ID differs from Chidi Eze's KYC. Open Chidi Eze to change it.",
+        data: { reason: 'id_differs', contact: { id: chidi.id } },
+      })
+      const [after] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
+      expect(after).toEqual(before)
+      expect(w.storage.keysUnder('kept/')).toEqual([])
     }))
 
   it('adds the buyer role to another contact and fills only its blanks', () =>
@@ -285,6 +356,15 @@ describe('Accept for an existing contact', () => {
       })
       await expect(acceptApplication(grace, as(firm.id))).rejects.toMatchObject({
         code: 'CONFLICT',
+        data: { reason: 'kind_mismatch' },
+      })
+      // Not a buyer yet: refused before the role, the phone or an RC number is written.
+      const supplier = await createVendor(tx, w.org, {
+        name: 'Eze Tiles Ltd',
+        kind: 'company',
+        roles: ['vendor'],
+      })
+      await expect(acceptApplication(grace, as(supplier.id))).rejects.toMatchObject({
         data: { reason: 'kind_mismatch' },
       })
       const elsewhere = await createOrganization(tx)
@@ -339,6 +419,134 @@ describe('Accept refuses', () => {
     }))
 })
 
+/** Every kept/ object has its files row (kept/ can't be deleted: nothing may be orphaned). */
+async function keptWithoutRow(w: PublicWorld): Promise<string[]> {
+  const rows = await w.tx
+    .select({ key: files.objectKey })
+    .from(files)
+    .where(eq(files.organizationId, w.org.id))
+  const known = new Set(rows.map((r) => r.key))
+  return w.storage.keysUnder('kept/').filter((k) => !known.has(k))
+}
+
+describe('kept/ is written only for an Accept that committed', () => {
+  it('leaves nothing under kept/ after any refusal, and one copy per scan after the Accept', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
+      const archived = await createBuyer(tx, w.org, {
+        name: 'Old Buyer',
+        phone: '+2348030000009',
+        archived: true,
+      })
+      const firm = await createBuyer(tx, w.org, {
+        name: 'Eze Holdings Ltd',
+        kind: 'company',
+        phone: '+2348030000002',
+        rcNumber: '1234567',
+      })
+      const holder = await createBuyer(tx, w.org, { name: 'Emeka Obi', phone: '+2348030000003' })
+      await createKyc(tx, w.org, holder, { savedBy: w.grace.user, idType: 'nin', number: NIN })
+      const elsewhere = await createBuyer(tx, await createOrganization(tx), { name: 'Nobody' })
+      const app = await submitted(w)
+      const grace = await ctxOf(w, w.grace.user)
+      const existing = (contactId: string) => ({ mode: 'existing' as const, contactId })
+      const refusals: [string, Parameters<typeof acceptApplication>[1]][] = [
+        ['id_number_taken', { ...app, as: { mode: 'new' } }],
+        ['stale', { ...app, expectedVersion: app.expectedVersion - 1, as: { mode: 'new' } }],
+        ['buyer_archived', { ...app, as: existing(archived.id) }],
+        ['kind_mismatch', { ...app, as: existing(firm.id) }],
+        ['id_differs', { ...app, as: existing(chidi.id) }],
+        ['not_found', { ...app, as: existing(elsewhere.id) }],
+      ]
+      await createKyc(tx, w.org, chidi, { savedBy: w.grace.user })
+      for (const [name, input] of refusals) {
+        await expect(acceptApplication(grace, input), name).rejects.toBeDefined()
+        expect(w.storage.keysUnder('kept/'), name).toEqual([])
+      }
+      // The Accept that stands (Use Emeka Obi, the ID holder), then a double click.
+      await acceptApplication(grace, { ...app, as: existing(holder.id) })
+      await expect(
+        acceptApplication(grace, { ...app, as: existing(holder.id) }),
+      ).rejects.toMatchObject({ data: { reason: 'not_submitted' } })
+      // One copy: the applicant's scan (the factory's KYC files have no bytes in this bucket).
+      expect(w.storage.keysUnder('kept/')).toHaveLength(1)
+      expect(await keptWithoutRow(w)).toEqual([])
+    }))
+
+  it('a refused possible duplicate, then the override, keeps exactly one copy', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const chidi = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
+      const app = await submitted(w)
+      const grace = await ctxOf(w, w.grace.user)
+      await expect(acceptApplication(grace, { ...app, as: { mode: 'new' } })).rejects.toMatchObject(
+        { data: { reason: 'possible_duplicate' } },
+      )
+      expect(w.storage.keysUnder('kept/')).toEqual([])
+      await acceptApplication(grace, {
+        ...app,
+        as: { mode: 'new', duplicateOverride: { reason: 'Her sister', contactIds: [chidi.id] } },
+      })
+      expect(w.storage.keysUnder('kept/')).toHaveLength(1)
+      expect(await keptWithoutRow(w)).toEqual([])
+    }))
+
+  it('a copy the bucket refused after commit is finished by the files sweep', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const app = await submitted(w)
+      const reviewId = (await details(tx, app.id))?.idScanFileId ?? ''
+      vi.spyOn(w.storage, 'copyObject').mockRejectedValueOnce(new Error('bucket down'))
+      const done = await acceptApplication(await ctxOf(w, w.grace.user), {
+        ...app,
+        as: { mode: 'new' },
+      })
+      // The Accept stands; the copy waits, and the scan is still held.
+      expect(done.kycStatus).toBe('pending')
+      const [copy] = await tx.select().from(files).where(eq(files.copiedFromFileId, reviewId))
+      expect(copy?.status).toBe('copying')
+      expect(w.storage.keysUnder('kept/')).toEqual([])
+      const [held] = await tx.select().from(files).where(eq(files.id, reviewId))
+      expect(held?.status).toBe('ready')
+      // At least: the concurrency tests commit application files for real, and the sweep is
+      // across organizations. This one's rows are checked below.
+      const swept = await sweepFiles(tx, w.storage, new Date())
+      expect(swept.copiesSettled).toBeGreaterThanOrEqual(1)
+      const [after] = await tx
+        .select()
+        .from(files)
+        .where(eq(files.id, copy?.id ?? ''))
+      expect(after?.status).toBe('ready')
+      expect(w.storage.keysUnder('kept/')).toEqual([after?.objectKey])
+      expect(await tx.select().from(files).where(eq(files.id, reviewId))).toEqual([])
+      // Again: nothing more for this one.
+      await sweepFiles(tx, w.storage, new Date())
+      expect(w.storage.keysUnder('kept/')).toEqual([after?.objectKey])
+    }))
+
+  it('serves the kept scan as a download only, even on the KYC sheet', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const app = await submitted(w)
+      const done = await acceptApplication(await ctxOf(w, w.grace.user), {
+        ...app,
+        as: { mode: 'new' },
+      })
+      const [doc] = await tx
+        .select({ fileId: buyerKycDocuments.fileId })
+        .from(buyerKycDocuments)
+        .where(eq(buyerKycDocuments.contactId, done.contactId))
+      const { client } = clientAs(tx, w.olumide.user, { storage: w.storage })
+      const link = await client.sales.kyc.fileLink({
+        contactId: done.contactId,
+        fileId: doc?.fileId ?? '',
+      })
+      const disposition = new URL(link.url).searchParams.get('response-content-disposition')
+      expect(disposition).toMatch(/^attachment;/)
+    }))
+})
+
 describe('key rotation (decision 0047)', () => {
   it('re-seals a waiting application, and Accept still finds the same ID afterwards', () =>
     withRollback(async (tx) => {
@@ -349,7 +557,7 @@ describe('key rotation (decision 0047)', () => {
       const before = await details(tx, app.id)
       const rotated = await rotateDataKey(tx, w.org.id, keyring())
       // Chidi's KYC and the application's copy.
-      expect(rotated).toEqual({ reencrypted: 2 })
+      expect(rotated).toEqual({ kyc: 1, applications: 1 })
       const after = await details(tx, app.id)
       if (!after?.idNumberCiphertext || !after.idNumberKeyId) throw new Error('not sealed')
       expect(after.idNumberKeyId).not.toBe(before?.idNumberKeyId)
@@ -371,7 +579,7 @@ describe('key rotation (decision 0047)', () => {
       const app = await submitted(w)
       await declineApplication(await ctxOf(w, w.grace.user), { ...app, reason: 'not_a_fit' })
       const before = await details(tx, app.id)
-      expect(await rotateDataKey(tx, w.org.id, keyring())).toEqual({ reencrypted: 1 })
+      expect(await rotateDataKey(tx, w.org.id, keyring())).toEqual({ kyc: 0, applications: 1 })
       expect((await details(tx, app.id))?.idNumberKeyId).not.toBe(before?.idNumberKeyId)
     }))
 })
