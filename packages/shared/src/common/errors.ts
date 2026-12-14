@@ -235,6 +235,9 @@ export const forbiddenReason = z.enum([
   'clearer_is_recorder',
   /** The sale's agent clearing their own buyer's cash while someone else could. */
   'clearer_is_agent',
+  // Sales slice 4: erasing a declined applicant who declared public office (security M2).
+  /** *Asked us to stop* on an applicant who said yes to public office needs Compliance edit too. */
+  'compliance_needed',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 

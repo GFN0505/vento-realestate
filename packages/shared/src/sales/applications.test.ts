@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FILE_PURPOSES } from '../files/purposes'
 import { saveApplicationFormInput } from './application-form-schema'
 import {
   APPLICATION_QUESTIONS,
@@ -46,10 +47,19 @@ describe('application rules', () => {
     expect(firstName('  Adaeze  Okonkwo ')).toBe('Adaeze')
     expect(isDefaultDeclaration(` ${DEFAULT_APPLICATION_DECLARATION} `)).toBe(true)
     expect(isDefaultDeclaration('Something else entirely written here.')).toBe(false)
-    expect(applicationPrivacyNotice('Victoria Gardens Dev. Ltd', 'sales@vg.ng')).toContain(
-      'deleted after 90 days. Questions: sales@vg.ng.',
-    )
-    expect(applicationPrivacyNotice('VG', null)).toContain('Questions: ask VG.')
+    const notice = applicationPrivacyNotice('Victoria Gardens Dev. Ltd', 'sales@vg.ng')
+    for (const part of [
+      'Victoria Gardens Dev. Ltd holds these details',
+      'anti-money-laundering',
+      'deleted after 90 days',
+      'for as long as the law requires',
+      'in the EU',
+      'write to sales@vg.ng',
+      'Nigeria Data Protection Commission (NDPC)',
+    ]) {
+      expect(notice).toContain(part)
+    }
+    expect(applicationPrivacyNotice('VG', null)).toContain("object to how they're used, ask VG.")
   })
 
   it('puts the company’s questions in the More step, or leaves the step out', () => {
@@ -184,5 +194,16 @@ describe('application submission', () => {
     expect(parsed.answers).toMatchObject({ jointApplicant: { name: 'Chidi Okonkwo' } })
     const ignored = applicationSubmissionFor(rules).parse(withJoint) as { answers: unknown }
     expect(ignored.answers).toEqual({ v: 1 })
+  })
+})
+
+describe('application documents', () => {
+  it('are read with Compliance edit, as KYC documents, never only Sales view (fail closed)', () => {
+    expect(FILE_PURPOSES.application_document).toMatchObject({
+      module: 'compliance',
+      action: 'edit',
+      uploadable: false,
+      heldForReview: true,
+    })
   })
 })

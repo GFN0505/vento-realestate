@@ -242,14 +242,15 @@ export const FILE_PURPOSES = {
    * A prospect's ID photo or CAC certificate from the application form (Sales slice 4, decision
    * 0047). Only the public submit writes it, straight to `review/` with no uploader, JPEGs
    * cleaned of metadata on the server. The ID is a photo only (owner, question 2); the CAC
-   * certificate may be a PDF too, which the submit checks per document. Reading one needs Sales
-   * view (the application's procedures add Compliance edit).
+   * certificate may be a PDF too, which the submit checks per document. Reading one fails closed
+   * to Compliance edit, as KYC documents (security review L1); the review's scan link checks the
+   * same.
    */
   application_document: {
     feature: 'sales.applications',
-    module: 'sales',
-    action: 'view',
-    doing: 'see application documents',
+    module: 'compliance',
+    action: 'edit',
+    doing: 'open application documents',
     maxBytes: 10 * MIB,
     kinds: ['jpeg', 'pdf'],
     kindMessage: 'Add a photo of your ID (JPG). A CAC certificate may also be a PDF.',

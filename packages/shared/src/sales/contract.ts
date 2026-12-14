@@ -361,11 +361,16 @@ const applications = forFeature('sales.applications')
 
 export const salesApplicationsContract = {
   /**
-   * sales.create. A single-use link for 14 days, returned once. CONFLICT `project_closed`,
-   * `too_many_open_links`; BAD_REQUEST `interest_invalid`. NOT_FOUND (project, unit, type, plan).
+   * sales.create. A single-use link for 14 days, returned once. CONFLICT `project_archived`,
+   * `entity_archived`, `too_many_open_links` (500 open in the organization, or 100 sent by this
+   * person); BAD_REQUEST `interest_invalid`. NOT_FOUND (project, unit, type, or a plan not
+   * offered on this project).
    */
   send: applications.input(sendApplicationInput).output(sendApplicationOutput),
-  /** sales.create. A new link with the same details; the old one is withdrawn. CONFLICT `not_sent`. */
+  /**
+   * sales.create. A new link with the same details; the old one is withdrawn. CONFLICT `not_sent`,
+   * `project_archived`, `entity_archived`, `too_many_open_links`.
+   */
   resend: applications.input(applicationById).output(sendApplicationOutput),
   /** sales.create. The link stops working at once. CONFLICT `not_sent`. */
   withdraw: applications.input(applicationById).output(applicationRow),
@@ -374,8 +379,9 @@ export const salesApplicationsContract = {
   /** sales.view; the KYC part needs compliance.view (else `kycHidden`). */
   get: applications.input(applicationById).output(applicationDetail),
   /**
-   * sales.edit. *Asked us to stop* erases the personal data and files at once (owner, question 5).
-   * CONFLICT `not_submitted`, `stale`; BAD_REQUEST `note_required`.
+   * sales.edit. *Asked us to stop* erases the personal data and files at once (owner, question 5),
+   * with every earlier link it replaced; for an applicant who declared public office it needs
+   * Compliance edit too (FORBIDDEN `compliance_needed`). CONFLICT `not_submitted`, `stale`.
    */
   decline: applications.input(declineApplicationInput).output(applicationDetail),
   /** sales.create. The blank form of the project's company, drawn now. CONFLICT `pdf_failed`. */
@@ -385,11 +391,11 @@ export const salesApplicationsContract = {
 export const salesApplicationFormContract = {
   /** sales.view. The company's options, or the defaults. NOT_FOUND (company outside access). */
   get: applications.input(applicationFormInput).output(applicationForm),
-  /** documents.edit with that company and no project limit. CONFLICT `stale`. */
+  /** sales.view and documents.edit with that company and no project limit. CONFLICT `stale`. */
   save: applications.input(saveApplicationFormInput).output(applicationForm),
-  /** documents.edit. The public page's HTML for a draft, for a sandboxed iframe. */
+  /** sales.view and documents.edit. The public page's HTML for a draft, for a sandboxed iframe. */
   preview: applications.input(previewApplicationFormInput).output(applicationFormPreview),
-  /** documents.edit. The blank PDF of the saved form or a draft. CONFLICT `pdf_failed`. */
+  /** sales.view and documents.edit. The blank PDF of the saved form or a draft. CONFLICT `pdf_failed`. */
   pdf: applications.input(applicationFormPdfInput).output(z.file()),
 }
 

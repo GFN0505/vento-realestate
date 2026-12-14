@@ -11,6 +11,8 @@ export const APPLICATION_LINK_DAYS = 14
 export const APPLICATION_ERASE_AFTER_DAYS = 90
 /** Open (sent, not expired) links an organization may have at once. */
 export const MAX_OPEN_APPLICATION_LINKS = 500
+/** Open links one person may have sent at once (security review L5), beside the organization's. */
+export const MAX_OPEN_APPLICATION_LINKS_PER_SENDER = 100
 /** Refused submits after which a link locks (and its sender is told). */
 export const MAX_REFUSED_SUBMITS = 10
 
@@ -168,12 +170,19 @@ export function isDefaultDeclaration(text: string): boolean {
 }
 
 /**
- * The fixed privacy notice above **Submit application** and on the paper form (NDPA 2023; owner,
- * question 4): who holds the data, why, for how long and how to ask. Never editable.
+ * The fixed privacy notice above **Submit application** and on the paper form (NDPA 2023 s.27;
+ * owner, question 4; security review M4): who holds the data, why and on what basis, how long,
+ * where it's stored, the person's rights and whom to ask. Never editable. Counsel signs off the
+ * wording before `sales.applications` is released (decision 0047).
  */
 export function applicationPrivacyNotice(company: string, email: string | null): string {
-  const ask = email ? `Questions: ${email}.` : `Questions: ask ${company}.`
-  return `${company} uses these details to check your identity and process your application. If it's declined, they're deleted after ${APPLICATION_ERASE_AFTER_DAYS} days. ${ask}`
+  const ask = email ? `write to ${email}` : `ask ${company}`
+  return [
+    `${company} holds these details to process your application and to meet its legal duty to check who it sells to (KYC and anti-money-laundering rules).`,
+    `If your application is declined, they're deleted after ${APPLICATION_ERASE_AFTER_DAYS} days. If it's accepted, they're kept as your KYC records for as long as the law requires.`,
+    "They're stored securely in the EU.",
+    `To see, correct or delete them, or to object to how they're used, ${ask}. You can also complain to the Nigeria Data Protection Commission (NDPC).`,
+  ].join(' ')
 }
 
 // Rules ---------------------------------------------------------------------------------------
@@ -226,7 +235,8 @@ export const APPLICATION_WORDS = {
   confirmTick: 'I confirm these details are true',
   typeFullName: 'Type your full name',
   submit: 'Submit application',
-  tooManyOpen: `You have ${MAX_OPEN_APPLICATION_LINKS} open application links. Withdraw some first.`,
+  tooManyOpen: `Your organization has ${MAX_OPEN_APPLICATION_LINKS} open application links. Withdraw ones nobody needs, then send this one.`,
+  tooManyOpenForSender: `You have ${MAX_OPEN_APPLICATION_LINKS_PER_SENDER} open application links. Withdraw ones nobody needs, then send this one.`,
   emptyList: 'No applications yet. Send a form and buyers fill in their own details and KYC.',
   defaultDeclarationWarning:
     'This company’s form uses the default declaration. Ask your lawyers for your own wording.',
