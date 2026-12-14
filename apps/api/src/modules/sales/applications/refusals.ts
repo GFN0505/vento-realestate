@@ -1,0 +1,94 @@
+import { applicationRef, MAX_REFUSED_SUBMITS } from '@vento/shared'
+import { and, eq, lt, sql } from 'drizzle-orm'
+import { SYSTEM_ACTOR } from '@/approvals/engine'
+import { webUrl } from '@/auth/hooks/deps'
+import type { DbOrTx } from '@/db/client'
+import { organizations, salesApplications, users } from '@/db/schema'
+import type { EmailMessage } from '@/email/mailer'
+import { applicationLinkLockedEmail } from '@/email/templates/application-link-locked'
+import { formatDate } from '@/lib/format'
+import { recordAudit } from '@/modules/audit/audit.service'
+import { applicationMetadata, applicationTarget } from './application-access'
+import type { LinkRow } from './public-model'
+
+// Refused submits (spec "Abuse protection", plan §4 `refusals.ts`): each submit the form refuses
+// (a field or a file it can't accept) adds one to the link's count, in its own small transaction,
+// so nothing the person typed is stored. The 10th locks the link (withdrawn, `locked`, nobody's
+// name on it) and its sender is emailed after the commit. Honeypot hits and rate-limited or
+// too-big requests never reach this: they aren't someone trying to fill the form in.
+
+export type Refusal = {
+  /** The link is locked now (this refusal was the 10th): answer as a used link. */
+  locked: boolean
+  emails: EmailMessage[]
+}
+
+type Link = Pick<
+  LinkRow,
+  'id' | 'organizationId' | 'number' | 'projectId' | 'entityId' | 'projectName'
+>
+
+/** Counts one refused submit and locks the link on the 10th. */
+export async function countRefusal(db: DbOrTx, link: Link): Promise<Refusal> {
+  return db.transaction(async (tx) => {
+    const where = and(
+      eq(salesApplications.organizationId, link.organizationId),
+      eq(salesApplications.id, link.id),
+      eq(salesApplications.status, 'sent'),
+    )
+    const [counted] = await tx
+      .update(salesApplications)
+      .set({ refusedSubmits: sql`${salesApplications.refusedSubmits} + 1`, updatedAt: sql`now()` })
+      .where(and(where, lt(salesApplications.refusedSubmits, MAX_REFUSED_SUBMITS)))
+      .returning({
+        refused: salesApplications.refusedSubmits,
+        sentByUserId: salesApplications.sentByUserId,
+        sentAt: salesApplications.createdAt,
+      })
+    // Used, withdrawn or locked a moment ago: nothing to count.
+    if (!counted) return { locked: false, emails: [] }
+    if (counted.refused < MAX_REFUSED_SUBMITS) return { locked: false, emails: [] }
+    await tx
+      .update(salesApplications)
+      .set({
+        status: 'withdrawn',
+        withdrawnAt: sql`now()`,
+        withdrawnReason: 'locked',
+        version: sql`${salesApplications.version} + 1`,
+        updatedAt: sql`now()`,
+      })
+      .where(where)
+    // System locked it (plan §6); a public request, so no applicant IP or device in the trail.
+    await recordAudit(tx, {
+      organizationId: link.organizationId,
+      action: 'sales.application.link_locked',
+      actor: SYSTEM_ACTOR,
+      target: applicationTarget(link, link.projectName),
+      metadata: { ...applicationMetadata(link), refusedSubmits: counted.refused },
+      withoutClient: true,
+    })
+    return { locked: true, emails: await lockedEmail(tx, link, counted) }
+  })
+}
+
+async function lockedEmail(
+  tx: DbOrTx,
+  link: Link,
+  sent: { sentByUserId: string; sentAt: Date },
+): Promise<EmailMessage[]> {
+  const [row] = await tx
+    .select({ email: users.email, name: users.name, organizationName: organizations.name })
+    .from(users)
+    .innerJoin(organizations, eq(organizations.id, link.organizationId))
+    .where(eq(users.id, sent.sentByUserId))
+  if (!row) return []
+  const rendered = applicationLinkLockedEmail({
+    senderName: row.name,
+    organizationName: row.organizationName,
+    reference: applicationRef(link.number),
+    projectName: link.projectName,
+    sentOn: formatDate(sent.sentAt),
+    url: webUrl(`/sales/applications/${link.id}`),
+  })
+  return [{ to: row.email, tag: 'sales_alert', ...rendered }]
+}

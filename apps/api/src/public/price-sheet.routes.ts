@@ -27,7 +27,7 @@ import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
-import { renderNeutralPage } from './price-sheet-html'
+import { renderNeutralPage } from './page-frame'
 
 // The public price sheet (decision 0044, plan §5): the only page a buyer opens with no account.
 // Not oRPC and mounted before Better Auth, so it reads no session and sets no cookie. Order per
