@@ -16,7 +16,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { qualified } from '@/db/qualified'
-import { buyerProfiles, contacts, importJobRows, projectAreas, units } from '@/db/schema'
+import { buyerKyc, buyerProfiles, contacts, importJobRows, projectAreas, units } from '@/db/schema'
 import { visibleRoles } from '@/modules/contacts/contact-edit-rights'
 import { type ImportJob, receivedRows } from '@/modules/imports/import-jobs'
 import { offeredPlansReadOnly } from '@/modules/payments/seam'
@@ -47,7 +47,7 @@ export type StoredRow = {
 export type StoredValues = CheckedRegisterRow['values'] & { sold: boolean }
 
 /** About a matched contact, beyond what the shared checker needs. */
-type MatchInfo = { archived: boolean }
+type MatchInfo = { archived: boolean; kycFlagged: boolean }
 
 /** The units, types, live areas and offered plans of the project, and its land's block. */
 async function projectFacts(db: DbOrTx, ctx: Ctx, projectId: string) {
@@ -123,6 +123,7 @@ async function matchesFor(
       hasPhone: sql<boolean>`${contacts.phone} is not null`,
       timeZone: contacts.timeZone,
       archived: sql<boolean>`${contacts.archivedAt} is not null or ${buyerProfiles.archivedAt} is not null`,
+      kycFlagged: sql<boolean>`coalesce(${buyerKyc.status} = 'flagged', false)`,
     })
     .from(contacts)
     .leftJoin(
@@ -130,6 +131,13 @@ async function matchesFor(
       and(
         eq(buyerProfiles.organizationId, contacts.organizationId),
         eq(buyerProfiles.contactId, contacts.id),
+      ),
+    )
+    .leftJoin(
+      buyerKyc,
+      and(
+        eq(buyerKyc.organizationId, contacts.organizationId),
+        eq(buyerKyc.contactId, contacts.id),
       ),
     )
     .where(
@@ -154,7 +162,7 @@ async function matchesFor(
     if (r.email && !matches.has(`email:${r.email}`)) {
       matches.set(`email:${r.email}`, { ...base, via: 'email' })
     }
-    info.set(r.id, { archived: r.archived })
+    info.set(r.id, { archived: r.archived, kycFlagged: r.kycFlagged })
   }
   return { matches, info }
 }
@@ -184,7 +192,8 @@ function withError(row: CheckedRegisterRow, problem: Omit<ImportProblem, 'severi
 }
 
 /**
- * What only the database and the whole file know: a matched contact archived; a new company's
+ * What only the database and the whole file know: a matched contact archived or with flagged
+ * KYC; a new company's
  * RC number already on a live contact, or on another new buyer in the file; a new buyer's email
  * on another new buyer with a different phone (they'd be two people sharing an email).
  */
@@ -199,7 +208,17 @@ function fileAndDatabaseProblems(
     const b = r.values.buyer
     if (!r.sold || !b || r.status === 'skipped') return r
     if (b.match) {
-      if (!info.get(b.match.contactId)?.archived) return r
+      const about = info.get(b.match.contactId)
+      if (about?.kycFlagged) {
+        // Security M1: an import never puts a sale on a buyer compliance flagged. No name here:
+        // the message names the row only.
+        return withError(r, {
+          field: 'buyerName',
+          code: 'buyer_kyc_flagged',
+          message: `Row ${r.rowNumber}'s buyer has flagged KYC in Vento Real Estate, so this sale can't be imported. Ask compliance to review the buyer first.`,
+        })
+      }
+      if (!about?.archived) return r
       return withError(r, {
         field: 'buyerName',
         code: 'buyer_archived',

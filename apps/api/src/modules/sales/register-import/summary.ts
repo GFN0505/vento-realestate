@@ -64,6 +64,15 @@ function canUndo(
   )
 }
 
+/** Paid to date is a finance figure: blank to anyone without Finance view (security L2). */
+function shownSummary(
+  summary: RegisterSummary | null,
+  ctx: Pick<ServiceContext, 'member'>,
+): RegisterSummary | null {
+  if (!summary || hasPermission(ctx.member.permissions, 'finance', 'view')) return summary
+  return { ...summary, paid: [] }
+}
+
 function toJob(
   r: JobRecord,
   ctx: Pick<ServiceContext, 'member'>,
@@ -79,7 +88,7 @@ function toJob(
     importedAt: r.importedAt?.toISOString() ?? null,
     undoneAt: r.undoneAt?.toISOString() ?? null,
     undoUntil: r.undoUntil?.toISOString() ?? null,
-    summary: (r.summary as RegisterSummary | null) ?? null,
+    summary: shownSummary(r.summary as RegisterSummary | null, ctx),
     canUndo: canUndo(r, ctx, p, now),
   }
 }

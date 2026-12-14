@@ -298,6 +298,7 @@ function buyerOf(
     timeZone: null as string | null,
     rcNumber,
     matchSetAside: setAside,
+    setAsideMatch: setAside && found ? { contactId: found.contactId, via: found.via } : null,
   }
   if (match) {
     p.note(

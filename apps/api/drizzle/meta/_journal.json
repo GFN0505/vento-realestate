@@ -526,6 +526,13 @@
       "when": 1797285997802,
       "tag": "0074_schedule_rows_balance_by_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797287317313,
+      "tag": "0075_units_back_to_not_released_on_undo",
+      "breakpoints": true
     }
   ]
 }

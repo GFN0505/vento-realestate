@@ -12,7 +12,7 @@ import {
   type UnitStatus,
   unitNumberKey,
 } from '@vento/shared'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import {
@@ -73,6 +73,10 @@ export type ImportedRowValues = {
   contactId: string | null
   contactCreated: boolean
   buyerRoleAdded: boolean
+  /** The buyer's contact version as the import left it: Undo refuses once it moved (L6). */
+  contactVersion: number | null
+  /** A contact the file's buyer matched and the person set aside (Not the same person). */
+  setAsideContactId: string | null
   subscriptionId: string | null
   /** As left by the import (after a fully paid sale completed): Undo compares against these. */
   subscriptionVersion: number | null
@@ -182,6 +186,8 @@ async function writeBuyers(
     matched: new Set(),
   }
   const fresh = new Map<string, NonNullable<Ready['values']['buyer']>>()
+  /** Matches set aside with Not the same person, by buyer group (security L3). */
+  const setAside = new Map<string, { ids: Set<string>; on: Set<string> }>()
   for (const r of sold) {
     const b = r.values.buyer
     if (!b) continue
@@ -195,11 +201,19 @@ async function writeBuyers(
           tx,
           ctx,
           { contactId: b.match.contactId },
-          { via: 'import', importJobId: jobId },
+          { via: 'import', importJobId: jobId, jobId },
         )
         buyers.roleAdded.add(b.match.contactId)
       }
-    } else if (!fresh.has(group)) fresh.set(group, b)
+    } else {
+      if (!fresh.has(group)) fresh.set(group, b)
+      if (b.setAsideMatch) {
+        const seen = setAside.get(group) ?? { ids: new Set<string>(), on: new Set<string>() }
+        seen.ids.add(b.setAsideMatch.contactId)
+        seen.on.add(b.setAsideMatch.via)
+        setAside.set(group, seen)
+      }
+    }
   }
   const values = [...fresh.entries()].map(([group, b]) => {
     if (!b.name || !b.phone || !b.country) throw new Error('commit: a new buyer is complete')
@@ -256,6 +270,22 @@ async function writeBuyers(
         jobId,
       },
     })
+    const aside = setAside.get(v.group)
+    if (aside) {
+      audits.push({
+        organizationId: ctx.organizationId,
+        action: 'sales.buyer.duplicate_overridden',
+        actor: actorOf(ctx),
+        target: { type: 'buyer', id, label: v.row.name },
+        // Ids and which key matched, never the phone or email itself (as Add buyer's override).
+        metadata: {
+          matchedContactIds: [...aside.ids].sort(),
+          matchedOn: [...aside.on].sort(),
+          via: 'import',
+          jobId,
+        },
+      })
+    }
   }
   const ids = [...buyers.created]
   await inBatches(ids, (batch) =>
@@ -488,6 +518,60 @@ async function noLandLinked(tx: DbOrTx, ctx: Ctx, projectId: string): Promise<bo
   return !link
 }
 
+/**
+ * The units and contacts the last check matched, FOR SHARE in id order (units, then contacts,
+ * then their buyer profiles, as a sale locks them), so none changes between the re-check and the
+ * writes. Reservations, KYC saves and contact edits lock these rows for update and wait.
+ */
+async function lockMatched(tx: DbOrTx, ctx: Ctx, jobId: string): Promise<void> {
+  const { rows } = await tx.execute<{ unit_id: string | null; contact_id: string | null }>(sql`
+    select distinct values->'unit'->'existing'->>'id' as unit_id,
+      values->'buyer'->'match'->>'contactId' as contact_id
+    from import_job_rows
+    where organization_id = ${ctx.organizationId} and job_id = ${jobId} and status = 'ready'`)
+  const unitIds = [...new Set(rows.flatMap((r) => (r.unit_id ? [r.unit_id] : [])))].sort()
+  const contactIds = [...new Set(rows.flatMap((r) => (r.contact_id ? [r.contact_id] : [])))].sort()
+  const org = ctx.organizationId
+  if (unitIds.length) {
+    await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.organizationId, org), inArray(units.id, unitIds)))
+      .orderBy(asc(units.id))
+      .for('share')
+  }
+  if (contactIds.length) {
+    await tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(and(eq(contacts.organizationId, org), inArray(contacts.id, contactIds)))
+      .orderBy(asc(contacts.id))
+      .for('share')
+    await tx
+      .select({ id: buyerProfiles.id })
+      .from(buyerProfiles)
+      .where(
+        and(eq(buyerProfiles.organizationId, org), inArray(buyerProfiles.contactId, contactIds)),
+      )
+      .orderBy(asc(buyerProfiles.contactId))
+      .for('share')
+  }
+}
+
+/** Each buyer's contact version, read after every write Import makes to them. */
+async function contactVersions(
+  tx: DbOrTx,
+  ctx: Ctx,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map()
+  const rows = await tx
+    .select({ id: contacts.id, version: contacts.version })
+    .from(contacts)
+    .where(and(eq(contacts.organizationId, ctx.organizationId), inArray(contacts.id, [...ids])))
+  return new Map(rows.map((r) => [r.id, r.version]))
+}
+
 /** The rows' figures, written: everything Import adds, in the order the database needs. */
 async function writeImport(
   tx: DbOrTx,
@@ -541,6 +625,7 @@ async function writeImport(
       ),
     )
   const subById = new Map(after.map((a) => [a.id, a]))
+  const versions = await contactVersions(tx, ctx, [...buyers.ids.values()])
   const flags = new Map<number, ImportedRowValues>()
   for (const r of ready) {
     const u = r.values.unit
@@ -556,6 +641,8 @@ async function writeImport(
       contactId,
       contactCreated: contactId !== null && buyers.created.has(contactId),
       buyerRoleAdded: contactId !== null && buyers.roleAdded.has(contactId),
+      contactVersion: contactId ? (versions.get(contactId) ?? null) : null,
+      setAsideContactId: r.values.buyer?.setAsideMatch?.contactId ?? null,
       subscriptionId: sub?.id ?? null,
       subscriptionVersion: s?.version ?? null,
       subscriptionStatus: s?.status ?? null,
@@ -597,6 +684,8 @@ export async function commitRegisterImport(
     assertAllArrived(await receivedRows(tx, job), job)
     // Every write that sets a contact's phone or email waits, so the matches can't move.
     await lockContactKeys(tx, ctx.organizationId)
+    // What the last check matched holds still while it is checked again and written.
+    await lockMatched(tx, ctx, job.id)
     const at = atOf(now, job)
     const { checked, changed } = await checkJobRows(tx, ctx, job, at, { write: false })
     if (changed > 0) throw rowsChanged()
@@ -632,7 +721,8 @@ export async function commitRegisterImport(
       metadata: {
         ...salesMetadata(p),
         jobId: job.id,
-        fileName: job.fileName,
+        // The file's hash, not its name: a name can carry a person's (security L5).
+        fileSha256: job.fileSha256,
         rows: { ready: ready.length, skipped: checked.length - ready.length },
         units: summary.units,
         sales: summary.sales,

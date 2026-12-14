@@ -28,6 +28,7 @@ import {
 import { conflict, forbidden, isForeignKeyViolation, notFound } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { lockContactKeys } from '@/modules/contacts/contact-match'
 import { assertImportAvailable } from '@/modules/imports/import-jobs'
 import { undoOpeningPositions } from '@/modules/payments/seam'
 import {
@@ -55,6 +56,8 @@ type Added = {
   subs: { id: string; version: number | null; status: string | null }[]
   createdUnits: string[]
   matchedUnits: string[]
+  /** Matched units that were not released before the import: they go back to not released. */
+  unreleasedUnits: string[]
   createdContacts: string[]
   roleAdded: string[]
   /** Units the import sold (created sold, or matched). */
@@ -62,6 +65,8 @@ type Added = {
   /** Every unit and contact the import touched. */
   allUnits: string[]
   allContacts: string[]
+  /** Each added or role-added buyer's contact version as the import left it. */
+  contactVersions: Map<string, number>
 }
 
 async function addedBy(tx: DbOrTx, ctx: Ctx, jobId: string): Promise<Added> {
@@ -93,7 +98,17 @@ async function addedBy(tx: DbOrTx, ctx: Ctx, jobId: string): Promise<Added> {
   const matchedUnits = ids((v) => !v.unitCreated && v.subscriptionId && v.unitId)
   const createdContacts = ids((v) => v.contactCreated && v.contactId)
   const roleAdded = ids((v) => v.buyerRoleAdded && v.contactId)
+  const contactVersions = new Map<string, number>()
+  for (const v of flags) {
+    if (v.contactId && typeof v.contactVersion === 'number') {
+      contactVersions.set(v.contactId, v.contactVersion)
+    }
+  }
   return {
+    contactVersions,
+    unreleasedUnits: ids(
+      (v) => !v.unitCreated && v.subscriptionId && v.unitWas === 'not_released' && v.unitId,
+    ),
     subs,
     createdUnits,
     matchedUnits,
@@ -370,6 +385,14 @@ async function assertUnitsUnused(
 async function assertBuyersUnused(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
   if (a.allContacts.length === 0) return
   const org = ctx.organizationId
+  // Security L6: a buyer it added that someone edited since (a new phone, a note) stays.
+  const now = await tx
+    .select({ id: contacts.id, version: contacts.version })
+    .from(contacts)
+    .where(and(eq(contacts.organizationId, org), inArray(contacts.id, a.allContacts)))
+  if (now.some((c) => a.contactVersions.has(c.id) && a.contactVersions.get(c.id) !== c.version)) {
+    throw used('A buyer this import added has changed')
+  }
   const [kyc] = await tx
     .select({ contactId: buyerKyc.contactId })
     .from(buyerKyc)
@@ -437,6 +460,20 @@ async function assertBuyersUnused(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added)
 async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
   const org = ctx.organizationId
   const subIds = a.subs.map((s) => s.id)
+  // Each matched unit goes back to what it was (code review 1). Not released first, while its
+  // imported sale still exists: the status guard allows that move only for an undoing import.
+  if (a.unreleasedUnits.length) {
+    await tx
+      .update(units)
+      .set({ status: 'not_released', updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(units.organizationId, org),
+          inArray(units.id, a.unreleasedUnits),
+          eq(units.status, 'subscribed'),
+        ),
+      )
+  }
   if (subIds.length) {
     // Version 1 only: a reschedule refused the Undo above, and the guard deletes nothing else.
     await tx
@@ -458,14 +495,15 @@ async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
         ),
       )
   }
-  if (a.matchedUnits.length) {
+  const wereAvailable = a.matchedUnits.filter((id) => !a.unreleasedUnits.includes(id))
+  if (wereAvailable.length) {
     await tx
       .update(units)
       .set({ status: 'available', updatedAt: sql`now()` })
       .where(
         and(
           eq(units.organizationId, org),
-          inArray(units.id, a.matchedUnits),
+          inArray(units.id, wereAvailable),
           eq(units.status, 'subscribed'),
         ),
       )
@@ -502,6 +540,7 @@ async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
       .set({
         roles: sql`array_remove(${contacts.roles}, 'buyer'::contact_role)`,
         version: sql`${contacts.version} + 1`,
+        updatedAt: sql`now()`,
       })
       .where(and(eq(contacts.organizationId, org), inArray(contacts.id, a.roleAdded)))
   }
@@ -548,6 +587,8 @@ export async function undoRegisterImport(
   assertOwnerOrAdmin(ctx)
   return ctx.db.transaction(async (tx) => {
     const { project: p, job } = await lockProjectAndJob(tx, ctx, input.jobId)
+    // Project, job, contact keys, then units and contacts: the order Import and Add buyer take.
+    await lockContactKeys(tx, ctx.organizationId)
     assertUndoable(job, p, now)
     const summary = job.summary as RegisterSummary
     if (summary.paid.length > 0 && !hasPermission(ctx.member.permissions, 'finance', 'edit')) {
@@ -587,7 +628,8 @@ export async function undoRegisterImport(
       metadata: {
         ...salesMetadata(p),
         jobId: job.id,
-        fileName: job.fileName,
+        // The file's hash, not its name: a name can carry a person's (security L5).
+        fileSha256: job.fileSha256,
         sales: a.subs.length,
         unitsRemoved: a.createdUnits.length,
         unitsReleased: a.matchedUnits.length,
@@ -596,6 +638,10 @@ export async function undoRegisterImport(
         openings: openings.count,
         paid: openings.totals,
         subscriptionIds: a.subs.map((s) => s.id),
+        // Ids only, never a name, phone or email.
+        removedUnitIds: a.createdUnits,
+        createdContactIds: a.createdContacts,
+        roleRemovedContactIds: a.roleAdded,
       },
     })
     return { job: await registerJobRow(tx, ctx, p, job.id, now), summary }

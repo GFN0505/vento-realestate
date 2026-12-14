@@ -348,6 +348,8 @@ export type RegisterBuyerValues = {
   match: Pick<RegisterBuyerMatch, 'contactId' | 'name' | 'via' | 'isBuyer'> | null
   /** A match was found and set aside with Not the same person. */
   matchSetAside: boolean
+  /** The contact set aside, and on which key: Import audits the override (ids only). */
+  setAsideMatch: Pick<RegisterBuyerMatch, 'contactId' | 'via'> | null
 }
 
 export type RegisterSaleValues = {

@@ -161,7 +161,11 @@ async function createNew(
 }
 
 /** Where a buyer came from, for the trail (`metadata.via`): the sheet, or an application. */
-export type BuyerVia = { via?: 'application' | 'import' }
+export type BuyerVia = {
+  via?: 'application' | 'import'
+  /** The sales register import that added the buyer, for the trail. */
+  jobId?: string
+}
 
 /**
  * A new contact with the buyer role, its profile and empty KYC, audited, in the caller's
@@ -315,9 +319,12 @@ export async function addRoleToContactCore(
   }
   const city = fillBlank(c.city, input.city, 'city', kept)
   const email = fillBlank(c.email, input.email, 'email', kept)
-  const timeZone = c.timeZone
-    ? fillBlank(c.timeZone, input.timeZone, 'timeZone', kept)
-    : timeZoneFor(country, input.timeZone)
+  // An import never fills a matched contact's details (decision 0048): its zone stays as it was.
+  const timeZone = options.importJobId
+    ? c.timeZone
+    : c.timeZone
+      ? fillBlank(c.timeZone, input.timeZone, 'timeZone', kept)
+      : timeZoneFor(country, input.timeZone)
   const rcNumber =
     c.kind === 'company' && !c.rcNumber ? (options.fill?.rcNumber ?? null) : c.rcNumber
   const newPhone = phone !== c.phone ? phone : null
@@ -362,6 +369,7 @@ export async function addRoleToContactCore(
       rolesAfter: roleLabels(roles),
       ...(kept.length > 0 && { kept }),
       ...(options.via && { via: options.via }),
+      ...(options.jobId && { jobId: options.jobId }),
     },
   })
   return { id: c.id, name: c.name, kind: c.kind, kept }

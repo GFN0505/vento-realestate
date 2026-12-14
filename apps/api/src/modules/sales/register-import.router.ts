@@ -44,7 +44,7 @@ export const registerImportRouter = {
   fixRow: member.sales.registerImport.fixRow
     .use(importSales)
     .use(ownersAndAdmins)
-    .use(userRateLimit('registerImport.fixRow', 240))
+    .use(userRateLimit('registerImport.fixRow', 60))
     .handler(({ context, input }) => fixRegisterRow(serviceContext(context), input)),
   fixGroup: member.sales.registerImport.fixGroup
     .use(importSales)
@@ -54,6 +54,8 @@ export const registerImportRouter = {
   commit: member.sales.registerImport.commit
     .use(importSales)
     .use(ownersAndAdmins)
+    // Each Import writes up to 2,000 sales in one transaction (security L4).
+    .use(userRateLimit('registerImport.commit', 6))
     .handler(({ context, input }) => commitRegisterImport(serviceContext(context), input)),
   discard: member.sales.registerImport.discard
     .use(importSales)
@@ -65,5 +67,6 @@ export const registerImportRouter = {
   undo: member.sales.registerImport.undo
     .use(undoImports)
     .use(ownersAndAdmins)
+    .use(userRateLimit('registerImport.undo', 6))
     .handler(({ context, input }) => undoRegisterImport(serviceContext(context), input)),
 }
