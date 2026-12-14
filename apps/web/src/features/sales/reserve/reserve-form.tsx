@@ -84,10 +84,16 @@ export function ReserveForm({
       data-form={id}
       className="flex flex-col gap-4 rounded-[10px] border p-4"
     >
-      <h3 id={`${id}-h`} className="font-semibold text-sm">
+      {/* A fixed buyer comes from a sheet that already says "Reserve A-14". */}
+      <h3 id={`${id}-h`} className={buyer ? 'sr-only' : 'font-semibold text-sm'}>
         Reserve {unit.number}
       </h3>
-      {adding ? (
+      {buyer ? (
+        <p className="flex flex-col gap-0.5 text-sm">
+          <span className="font-medium text-muted-foreground text-xs">Buyer</span>
+          <span className="font-semibold">{buyer.name}</span>
+        </p>
+      ) : adding ? (
         <QuickAddBuyer
           id={id}
           q={quick}
@@ -121,14 +127,16 @@ export function ReserveForm({
           error={problems.buyer}
         />
       )}
-      <Button
-        type="button"
-        variant="link"
-        onClick={() => setAdding((a) => !a)}
-        className="h-auto self-start p-0 max-md:min-h-11"
-      >
-        {adding ? 'Find an existing buyer' : 'New buyer'}
-      </Button>
+      {!buyer && (
+        <Button
+          type="button"
+          variant="link"
+          onClick={() => setAdding((a) => !a)}
+          className="h-auto self-start p-0 max-md:min-h-11"
+        >
+          {adding ? 'Find an existing buyer' : 'New buyer'}
+        </Button>
+      )}
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
         <Textarea

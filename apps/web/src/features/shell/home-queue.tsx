@@ -91,8 +91,9 @@ export function HomeQueue<T extends HomeQueueItem>({
                   </span>
                   <DueText item={item} className="md:hidden" />
                 </span>
-                <span className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-[12px] text-muted-foreground tabular-nums">
+                {/* Phones wrap the line rather than cut its date off. */}
+                <span className="flex items-start justify-between gap-3 md:items-center">
+                  <span className="min-w-0 text-pretty text-[12px] text-muted-foreground tabular-nums md:truncate">
                     {item.meta}
                   </span>
                   <StatusBadge tone={item.due.tone} className="md:hidden">

@@ -24,6 +24,8 @@ type Props = {
   open: boolean
   a: ApplicationDetail
   onClose: () => void
+  /** Declined: before the dialog closes, so focus can go somewhere that stays. */
+  onDeclined?: () => void
   returnFocus?: RefObject<HTMLElement | null>
 }
 
@@ -31,7 +33,7 @@ type Props = {
  * **Decline** (Sales edit): why, as one of five reasons, and a note (needed for Other). *Asked us
  * to stop* erases their details at once, so it takes no note. The applicant isn't told.
  */
-export function DeclineDialog({ open, a, onClose, returnFocus }: Props) {
+export function DeclineDialog({ open, a, onClose, onDeclined, returnFocus }: Props) {
   const id = useId()
   const queryClient = useQueryClient()
   const [reason, setReason] = useState<ApplicationDeclineReason | ''>('')
@@ -43,6 +45,15 @@ export function DeclineDialog({ open, a, onClose, returnFocus }: Props) {
   const noteRef = useRef<HTMLTextAreaElement>(null)
   const erases = reason === 'asked_to_stop'
   const name = a.applicant?.name ?? a.prospect?.name ?? null
+
+  // Closed, it starts afresh: never a reason (above all *Asked us to stop*) left from before.
+  function close() {
+    setReason('')
+    setNote('')
+    setProblems({})
+    setRefusal(null)
+    onClose()
+  }
 
   async function confirm() {
     if (pending) return
@@ -68,8 +79,9 @@ export function DeclineDialog({ open, a, onClose, returnFocus }: Props) {
     try {
       await client.sales.applications.decline(parsed.data)
       toast.success(declinedToast(a.number), SALES_TOAST)
+      onDeclined?.()
       // Closed first, so the page reads the declined application once the dialog has gone.
-      onClose()
+      close()
       invalidateApplications(queryClient)
     } catch (error) {
       if (!isHandledElsewhere(error)) setRefusal(apiErrorMessage(error))
@@ -81,9 +93,9 @@ export function DeclineDialog({ open, a, onClose, returnFocus }: Props) {
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={(next) => !next && onClose()}
+      onOpenChange={(next) => !next && close()}
       title={REVIEW_COPY.declineTitle}
-      confirmLabel={REVIEW_COPY.declineConfirm}
+      confirmLabel={erases ? REVIEW_COPY.declineErase : REVIEW_COPY.declineConfirm}
       destructive
       pending={pending}
       returnFocus={returnFocus}
@@ -161,7 +173,13 @@ export function DeclineDialog({ open, a, onClose, returnFocus }: Props) {
         </div>
       }
     >
-      {name ? `${name} isn't told. You can send them a new form later.` : REVIEW_COPY.notTold}
+      {erases
+        ? name
+          ? `${name} isn't told.`
+          : REVIEW_COPY.notToldErase
+        : name
+          ? `${name} isn't told. You can send them a new form later.`
+          : REVIEW_COPY.notTold}
     </ConfirmDialog>
   )
 }

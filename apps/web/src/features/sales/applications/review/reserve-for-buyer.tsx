@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import type { RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -12,20 +13,25 @@ type Props = {
   unit: { id: string; number: string }
   buyer: { id: string; name: string }
   onClose: () => void
+  returnFocus: RefObject<HTMLButtonElement | null>
 }
 
 /**
  * **Reserve A-14** from the done panel: the unit sheet's Reserve form, with the new buyer already
  * picked. Reserved, the unit's page opens with its hold.
  */
-export function ReserveForBuyer({ open, unit, buyer, onClose }: Props) {
+export function ReserveForBuyer({ open, unit, buyer, onClose, returnFocus }: Props) {
   const router = useRouter()
   const query = useQuery({ ...unitQuery(unit.id), enabled: open })
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetFrame
         title={`Reserve ${unit.number}`}
-        description="Hold it for them while they arrange the deposit."
+        description={`Hold it for ${buyer.name} while they arrange the deposit.`}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          returnFocus.current?.focus()
+        }}
       >
         <div className="flex flex-col gap-3">
           {query.isError ? (

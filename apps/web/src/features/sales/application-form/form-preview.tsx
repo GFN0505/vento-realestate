@@ -36,8 +36,9 @@ function source(values: FormValues | null) {
 /**
  * The prospect's page as the draft would draw it (application-form.md §7): the server's HTML in a
  * sandboxed iframe with no scripts and no access to this page, 400 ms after the last change.
- * **Preview PDF** is the blank paper form with the same draft. Nothing is saved by either. With
- * no draft (read-only), both show the saved form.
+ * The PDF button gives the blank paper form with the same draft. Nothing is saved by either.
+ * With no draft (people who can only read the form), the page and **Download PDF** show the
+ * saved form.
  */
 export function FormPreview({ values, entityId, company }: Props) {
   const parsed = source(values)
@@ -47,7 +48,9 @@ export function FormPreview({ values, entityId, company }: Props) {
   const preview = useQuery({
     ...orpc.sales.applicationForm.preview.queryOptions({
       input: values ? { entityId, draft: JSON.parse(draft ?? 'null') } : { entityId },
-      staleTime: Number.POSITIVE_INFINITY,
+      // A draft's page never changes; the saved form does when someone saves it, so it's read
+      // again after 30 seconds (and on return to the tab).
+      staleTime: values ? Number.POSITIVE_INFINITY : 30_000,
       gcTime: 60_000,
       retry: 1,
       placeholderData: keepPreviousData,

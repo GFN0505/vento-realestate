@@ -38,6 +38,7 @@ export function ScanTiles({ a }: { a: ApplicationDetail }) {
     setBusy(kind)
     try {
       await download(a.id, kind)
+      toast.success(`Downloading ${KYC_DOCUMENT_KIND_LABELS[kind]}`, SALES_TOAST)
     } catch (error) {
       toast.error(apiErrorMessage(error), SALES_TOAST)
     } finally {
@@ -70,7 +71,7 @@ export function ScanTiles({ a }: { a: ApplicationDetail }) {
                   onClick={() => void run(f.kind)}
                   disabled={busy !== null || !online}
                   aria-busy={busy === f.kind || undefined}
-                  aria-label={`Download ${label.toLowerCase()}`}
+                  aria-label={`Download ${label}`}
                   className="max-md:h-11"
                 >
                   {busy === f.kind ? (

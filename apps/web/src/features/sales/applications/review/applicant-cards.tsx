@@ -28,7 +28,7 @@ export function AboutCard({ applicant: p }: { applicant: Applicant }) {
           <span className="tabular-nums">{phoneText(p.phone)}</span>
         </Fact>
         <Fact label="Email">{p.email}</Fact>
-        <Fact label="Lives in">{countryName(p.country)}</Fact>
+        <Fact label={company ? 'Country' : 'Lives in'}>{countryName(p.country)}</Fact>
         <Fact label={company ? 'Registered address' : 'Address'}>{p.address}</Fact>
         {company && <Fact label="RC number">{p.rcNumber}</Fact>}
         {company && <Fact label="Director">{p.directorName}</Fact>}
@@ -53,7 +53,7 @@ type IdProps = { a: ApplicationDetail; kyc: Kyc }
  */
 export function IdCard({ a, kyc }: IdProps) {
   return (
-    <FactCard id="review-id" title="ID">
+    <FactCard id="review-id" title={a.applicant?.kind === 'company' ? "Director's ID" : 'ID'}>
       <Facts>
         <Fact label="ID">
           <span className="tabular-nums">{idText(kyc)}</span>

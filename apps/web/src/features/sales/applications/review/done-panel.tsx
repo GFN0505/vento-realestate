@@ -17,6 +17,8 @@ type Props = {
   canSell: boolean
   /** Focus lands on the panel when it appears after Accept. */
   focus: boolean
+  /** Just accepted with an ID photo: it went to their KYC. */
+  scanMoved?: boolean
   onReserve: () => void
   reserveRef: RefObject<HTMLButtonElement | null>
 }
@@ -47,6 +49,7 @@ export function DonePanel(p: Props) {
         <span aria-live="polite">{doneLine(p.name, p.kycStatus)}</span>
       </h2>
       {p.outcome && <p className="text-[13px] text-muted-foreground">{p.outcome}</p>}
+      {p.scanMoved && <p className="text-[13px] text-muted-foreground">{REVIEW_COPY.scanMoved}</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button asChild className="max-md:h-11">
           <Link
@@ -80,6 +83,7 @@ export function DonePanel(p: Props) {
                   sheet: 'new',
                   unit: unit.id,
                   buyer: p.contactId,
+                  plan: p.interest?.plan?.id,
                 })}
               >
                 <FileSignatureIcon aria-hidden />

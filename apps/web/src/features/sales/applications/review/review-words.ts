@@ -25,6 +25,8 @@ export const REVIEW_COPY = {
   askedToStop:
     'Their details, ID number and files are erased now. The application number, dates and reason stay.',
   notTold: "They aren't told. You can send them a new form later.",
+  notToldErase: "They aren't told.",
+  declineErase: 'Decline and erase details',
   kycHidden: 'Ask someone who handles KYC to see the ID.',
   scanHint: 'Downloads to this device. It isn’t opened in the browser until it’s been checked.',
   openBuyer: 'Open buyer',
@@ -41,6 +43,11 @@ export const REVIEW_COPY = {
   rcUnique: 'RC numbers are unique, so use the company that has it.',
   idTaken: 'An ID can only belong to one buyer, so use them or decline.',
   jointNote: 'For information only. Never a buyer or KYC.',
+  zoneNeeded: 'Choose their time zone',
+  newMatch: 'Someone new matches. Check them, then Accept anyway.',
+  offline: "You're offline. Accept works again once you're back online.",
+  singleMatch: 'Same person? Use them so their history stays in one place.',
+  scanMoved: 'The ID scan is now on their KYC.',
 } as const
 
 /** "Sent by Grace Umeh on 2 Dec 2026 · expires 16 Dec 2026", by status. */
@@ -149,5 +156,4 @@ export function doneLine(name: string, kyc: KycStatus | null): string {
 }
 
 /** The done panel's toast. */
-export const acceptedToast = (name: string) => `${name} is a buyer`
 export const declinedToast = (number: string) => `${number} declined`

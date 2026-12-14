@@ -1,4 +1,5 @@
 import type { ApplicationDetail } from '@vento/shared'
+import type { RefObject } from 'react'
 import { StatusBadge } from '@/components/status-badge'
 import { formatDateTimeYear } from '@/lib/format-more'
 import { statusBadge } from '../applications-words'
@@ -7,13 +8,21 @@ import { statusBadge } from '../applications-words'
  * The review's header (spec UI copy): "APP-0031 · Adaeze Okonkwo · submitted 9 Dec 2026, 21:14"
  * with its status in words, then the project and who sent it.
  */
-export function ReviewHeader({ a }: { a: ApplicationDetail }) {
+export function ReviewHeader({
+  a,
+  headingRef,
+}: {
+  a: ApplicationDetail
+  /** Focus comes here after Decline or a Refresh, once the buttons have gone. */
+  headingRef?: RefObject<HTMLHeadingElement | null>
+}) {
   const badge = statusBadge(a.status)
   const name = a.erasedAt ? null : (a.applicant?.name ?? a.prospect?.name ?? null)
   return (
     <header className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h1
+          ref={headingRef}
           tabIndex={-1}
           className="min-w-0 font-heading font-semibold text-[22px] leading-tight tracking-[-0.02em] outline-hidden sm:text-2xl"
         >

@@ -1,4 +1,5 @@
 import type { PermissionModule, SystemRoleKey } from '@vento/shared'
+import { can } from '@/lib/permissions'
 import type { KpiGlyphName } from './kpi-glyphs'
 import { canViewModule, type NavAccess } from './nav'
 
@@ -175,9 +176,26 @@ export function needsLandHome(access: HomeAccess): boolean {
   return showsLandSection(access) || hasLive(access, 'land')
 }
 
-/** Sales' *Availability* panel: the sales role with Sales shown (slice 1 plan §7). */
+/**
+ * "Application from … to review" (slice 4 plan §7): for whoever can act on one, the review's
+ * Accept (Sales create and Compliance edit) or Decline (Sales edit), as the server decides.
+ */
+export function showsSalesQueue(access: HomeAccess): boolean {
+  const p = access.permissions
+  return (
+    access.features.has('sales.applications') &&
+    canViewModule(access, 'sales') &&
+    (can(p, 'sales', 'edit') || (can(p, 'sales', 'create') && can(p, 'compliance', 'edit')))
+  )
+}
+
+/**
+ * Sales' part of Home: the sales role's queue and *Availability* panel (slice 1 plan §7), and
+ * owners' and admins' queue of applications to review when they can act on them.
+ */
 export function showsSalesSection(access: HomeAccess): boolean {
-  return access.roleKey === 'sales' && canViewModule(access, 'sales')
+  if (access.roleKey === 'sales') return canViewModule(access, 'sales')
+  return executive(access) && showsSalesQueue(access)
 }
 
 /** Whether Home needs the Sales chunk and its reads: the *Units available* tile, or the panel. */

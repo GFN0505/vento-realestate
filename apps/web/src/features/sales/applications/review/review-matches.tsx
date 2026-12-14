@@ -9,6 +9,8 @@ import { matchLine, newBuyerAllowed, noNewBuyerLine, REVIEW_COPY } from './revie
 
 type Props = {
   matches: readonly ApplicationMatch[]
+  /** What they typed, to say when an ID match carries another name. */
+  applicantName: string | null
   /** **Use {name}**: accept for that contact; null without Accept. */
   onUse: ((match: ApplicationMatch) => void) | null
   /** The match being accepted for right now. */
@@ -28,6 +30,12 @@ type Props = {
  * ID or RC number belongs to one contact only, so then there's no Accept anyway: use them, or
  * decline. A match the viewer can't open is never named.
  */
+/** An ID match under another name: worth a second look before Use. */
+function differs(m: ApplicationMatch, name: string | null): boolean {
+  if (!m.matchedOn.includes('id') || !m.canOpen || !m.name || !name) return false
+  return m.name.trim().toLowerCase() !== name.trim().toLowerCase()
+}
+
 export function ReviewMatches(p: Props) {
   if (p.matches.length === 0) return null
   const anyway = newBuyerAllowed(p.matches)
@@ -47,7 +55,10 @@ export function ReviewMatches(p: Props) {
                 aria-hidden
                 className="mt-px size-4 shrink-0 text-status-amber-fg"
               />
-              {matchLine(m)}
+              <span>
+                {matchLine(m)}
+                {differs(m, p.applicantName) && ' The names differ.'}
+              </span>
             </p>
             {m.canOpen && m.id && m.name && (
               <div className="flex flex-wrap items-center gap-2 pl-6">
@@ -55,6 +66,8 @@ export function ReviewMatches(p: Props) {
                   <Button
                     type="button"
                     size="sm"
+                    // Only an ID match leaves Use as the way forward; otherwise both are equal.
+                    variant={m.matchedOn.includes('id') ? 'default' : 'outline'}
                     disabled={p.using !== null}
                     aria-busy={p.using === m.id || undefined}
                     onClick={() => p.onUse?.(m)}
@@ -84,7 +97,8 @@ export function ReviewMatches(p: Props) {
         ))}
       </ul>
       <p className="text-muted-foreground text-xs">
-        {noNewBuyerLine(p.matches) ?? REVIEW_COPY.pickOne}
+        {noNewBuyerLine(p.matches) ??
+          (p.matches.length === 1 ? REVIEW_COPY.singleMatch : REVIEW_COPY.pickOne)}
       </p>
       {anyway && p.overriding && (
         <Field data-invalid={!!p.reasonError}>

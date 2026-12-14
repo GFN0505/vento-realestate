@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { CARD } from '@/features/contacts/contact-cards'
 import { useOnline } from '@/lib/connection'
+import { formatDayMonth } from '@/lib/format'
 import { keepList } from '../applications-search'
 import { APPLICATIONS_COPY } from '../applications-words'
 import type { useLinkActions } from '../use-link-actions'
@@ -34,6 +35,12 @@ export function StatusPanel({ a, links }: Props) {
           {name ? `${name} hasn't filled it in yet.` : REVIEW_COPY.waiting}
         </p>
       )}
+      {a.status === 'expired' && (
+        <p className="font-semibold text-[13px]">
+          The link expired on {formatDayMonth(a.expiresAt)}.
+          {name ? ` ${name} didn't fill it in.` : ''}
+        </p>
+      )}
       {outcome && <p className="font-semibold text-[13px]">{outcome}</p>}
       {note && <p className="text-[13px] text-muted-foreground">“{note}”</p>}
       {erased && <p className="text-[13px] text-muted-foreground">{erased}</p>}
@@ -45,7 +52,7 @@ export function StatusPanel({ a, links }: Props) {
             to="/sales/applications/{-$applicationId}"
             params={{ applicationId: a.replaces.id }}
             search={keepList}
-            className="rounded-sm text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-link underline underline-offset-4 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
           >
             {a.replaces.number}
           </Link>
@@ -66,6 +73,8 @@ export function StatusPanel({ a, links }: Props) {
         <div className="flex flex-col gap-2 sm:flex-row">
           {a.can.resend && (
             <Button
+              // A live link may still be used: sending again is the quieter choice then.
+              variant={a.status === 'sent' ? 'outline' : 'default'}
               onClick={() => void links.sendAgain(a)}
               disabled={links.busy !== null || !online}
               aria-busy={busy || undefined}

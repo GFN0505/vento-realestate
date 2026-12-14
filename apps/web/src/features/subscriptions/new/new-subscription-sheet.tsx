@@ -38,7 +38,7 @@ function Flow({
   ...props
 }: NewSubscriptionProps & { guard: Guard; height: number | null }) {
   const online = useOnline()
-  const flow = useFlow({ unitId: props.unitId, buyerId: props.buyerId })
+  const flow = useFlow({ unitId: props.unitId, buyerId: props.buyerId, planId: props.planId })
   const { values, sale, step, done } = flow
   const touched = flow.values !== null && (step !== 'unit' || Boolean(props.unitId)) && !done
   const discard = useDiscard(touched && step !== STEPS[0], guard, props.onClose)

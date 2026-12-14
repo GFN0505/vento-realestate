@@ -7,7 +7,7 @@ import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
-import { client } from '@/lib/orpc'
+import { client, orpc } from '@/lib/orpc'
 import { useSaveShortcut, useUnsavedGuard } from '@/lib/use-unsaved-guard'
 import { cn } from '@/lib/utils'
 import { applicationFormQuery } from '../applications/applications-queries'
@@ -69,6 +69,8 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
   }
   const adopt = (next: ApplicationForm) => {
     queryClient.setQueryData(applicationFormQuery(form.entityId).queryKey, next)
+    // The saved form's page (what people who only read it see) is now this one.
+    void queryClient.invalidateQueries({ queryKey: orpc.sales.applicationForm.preview.key() })
     const fresh = valuesFrom(next)
     setSaved(fresh)
     setValues(fresh)

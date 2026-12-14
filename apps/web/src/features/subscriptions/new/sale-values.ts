@@ -52,9 +52,12 @@ export type SaleValues = {
 
 const plan = (d: SubscriptionDraft, id: string) => d.plans.find((p) => p.id === id) ?? null
 
-/** Where the flow starts: the project's default plan at its minimum deposit, the buyer's currency. */
-export function startValues(d: SubscriptionDraft): SaleValues {
-  const first = plan(d, d.defaultPlanId ?? '') ?? d.plans[0] ?? null
+/**
+ * Where the flow starts: the plan asked for (an application's) or else the project's default, at
+ * its minimum deposit, in the buyer's currency.
+ */
+export function startValues(d: SubscriptionDraft, planId?: string): SaleValues {
+  const first = plan(d, planId ?? '') ?? plan(d, d.defaultPlanId ?? '') ?? d.plans[0] ?? null
   const currency = d.buyer?.defaultCurrency ?? 'NGN'
   return {
     discount: { on: false, kind: 'percent', value: '', reason: '', note: '' },

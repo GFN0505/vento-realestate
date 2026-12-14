@@ -5,17 +5,16 @@ import {
   type ApplicationDetail,
   type ApplicationMatch,
   duplicateOverride,
+  needsTimeZone,
 } from '@vento/shared'
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client, orpc } from '@/lib/orpc'
 import { invalidateBuyers } from '../../buyers/buyers-queries'
-import { SALES_TOAST } from '../../sales-toast'
 import { invalidateApplications } from '../applications-queries'
-import { acceptedToast, newBuyerAllowed } from './review-words'
+import { newBuyerAllowed, REVIEW_COPY } from './review-words'
 
 /** A refusal said beside the buttons, with the contact it names (Use them, or Open them). */
 export type Refusal = {
@@ -38,6 +37,8 @@ function refusalOf(error: unknown): Refusal {
   }
 }
 
+type As = Parameters<typeof client.sales.applications.accept>[0]['as']
+
 /**
  * **Accept** and **Use {name}** (Sales create and Compliance edit). With matches the applicant
  * may already be someone: Accept asks why first (**Accept anyway**), then sends the reason; a
@@ -53,7 +54,19 @@ export function useAccept(a: ApplicationDetail, onDone: (done: AcceptApplication
   const [reasonError, setReasonError] = useState<string>()
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const reasonRef = useRef<HTMLTextAreaElement>(null)
-  const busy = pending || using !== null
+  // A country with several zones (US, Canada, Australia…): the buyer's zone is asked here.
+  const zoneNeeded = needsTimeZone(a.applicant?.country)
+  const [zone, setZone] = useState('')
+  const [zoneError, setZoneError] = useState<string>()
+  const zoneRef = useRef<HTMLSelectElement>(null)
+  // A match the page didn't show was found: Accept waits until the page has read it.
+  const [checking, setChecking] = useState(false)
+  const busy = pending || using !== null || checking
+
+  const askZone = (message: string) => {
+    setZoneError(message)
+    setTimeout(() => zoneRef.current?.focus(), 0)
+  }
 
   const askWhy = () => {
     setOverriding(true)
@@ -61,7 +74,7 @@ export function useAccept(a: ApplicationDetail, onDone: (done: AcceptApplication
     setTimeout(() => reasonRef.current?.focus(), 0)
   }
 
-  async function send(as: Parameters<typeof client.sales.applications.accept>[0]['as']) {
+  async function send(as: As) {
     setRefusal(null)
     if (!connection.isOnline()) {
       setRefusal({ message: OFFLINE_SAVE_ERROR, contact: null, refresh: false })
@@ -71,17 +84,25 @@ export function useAccept(a: ApplicationDetail, onDone: (done: AcceptApplication
       const done = await client.sales.applications.accept({
         id: a.id,
         expectedVersion: a.version,
-        as,
+        as: zone ? { ...as, timeZone: zone } : as,
       })
-      toast.success(acceptedToast(done.name), SALES_TOAST)
+      // No toast: the done panel takes the decision's place and is announced.
       onDone(done)
       invalidateApplications(queryClient)
       invalidateBuyers(queryClient)
     } catch (error) {
       if (isHandledElsewhere(error)) return
-      if (errorReason(error) === 'possible_duplicate') {
+      const why = errorReason(error)
+      if (why === 'time_zone_needed') return askZone(apiErrorMessage(error))
+      if (why === 'possible_duplicate') {
         // Someone matching was added meanwhile: the panel reads them; then Accept anyway asks why.
-        void queryClient.invalidateQueries({ queryKey: orpc.sales.applications.get.key() })
+        setRefusal({ message: REVIEW_COPY.newMatch, contact: null, refresh: false })
+        setChecking(true)
+        try {
+          await queryClient.invalidateQueries({ queryKey: orpc.sales.applications.get.key() })
+        } finally {
+          setChecking(false)
+        }
         askWhy()
         return
       }
@@ -92,6 +113,7 @@ export function useAccept(a: ApplicationDetail, onDone: (done: AcceptApplication
   async function accept(matches: readonly ApplicationMatch[]) {
     if (busy) return
     let override: { reason: string; contactIds: string[] } | undefined
+    if (zoneNeeded && !zone) return askZone(REVIEW_COPY.zoneNeeded)
     if (matches.length > 0) {
       if (!newBuyerAllowed(matches)) return
       if (!overriding) return askWhy()
@@ -140,6 +162,15 @@ export function useAccept(a: ApplicationDetail, onDone: (done: AcceptApplication
     },
     reasonError,
     reasonRef,
+    zoneNeeded,
+    zone,
+    setZone: (v: string) => {
+      setZone(v)
+      setZoneError(undefined)
+    },
+    zoneError,
+    zoneRef,
+    checking,
     refusal,
     clearRefusal: () => setRefusal(null),
     accept,

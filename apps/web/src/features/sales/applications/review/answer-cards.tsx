@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import type { ApplicationDetail } from '@vento/shared'
 import { ChevronRightIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
+import { unitQuery } from '@/features/sales/units/units-queries'
 import { formatDate } from '@/lib/format'
+import { formatNaira } from '@/lib/format-more'
 import { AnswersFacts, hasAnswers } from '../answers-facts'
 import { Fact, FactCard, Facts } from '../facts'
 
@@ -15,9 +18,11 @@ export function MoreCard({ a }: { a: ApplicationDetail }) {
   )
 }
 
-/** What they're interested in, and whether it can still be sold. */
+/** What they're interested in (the unit's type and list price), and whether it can still be sold. */
 export function InterestCard({ a }: { a: ApplicationDetail }) {
   const interest = a.interest
+  const unitId = interest?.unit?.id
+  const unit = useQuery({ ...unitQuery(unitId ?? ''), enabled: Boolean(unitId) }).data
   return (
     <FactCard
       id="review-interest"
@@ -33,9 +38,20 @@ export function InterestCard({ a }: { a: ApplicationDetail }) {
     >
       <Facts>
         <Fact label="Project">{a.project.name}</Fact>
-        <Fact label={interest?.unit ? 'Unit' : interest?.unitType ? 'Home type' : 'Unit or type'}>
-          {interest?.label ?? 'Not chosen'}
-        </Fact>
+        {interest?.unit ? (
+          <>
+            <Fact label="Unit">{interest.unit.number}</Fact>
+            <Fact label="Home type">{unit?.type.name ?? interest.unitType?.name}</Fact>
+            <Fact label="List price">
+              {unit?.listPrice && (
+                <span className="tabular-nums">{formatNaira(unit.listPrice)}</span>
+              )}
+            </Fact>
+          </>
+        ) : (
+          <Fact label="Home type">{interest?.unitType?.name ?? 'Not chosen'}</Fact>
+        )}
+        <Fact label="Plan">{interest?.plan?.name}</Fact>
       </Facts>
     </FactCard>
   )

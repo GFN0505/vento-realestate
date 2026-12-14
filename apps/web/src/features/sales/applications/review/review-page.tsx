@@ -39,8 +39,8 @@ type Props = {
 export function ApplicationReviewPage({ id, sheet, links }: Props) {
   const query = useQuery(applicationQuery(id))
   const a = query.data
-  const name = a?.applicant?.name ?? a?.prospect?.name
-  usePageTitle(a ? [a.number, name].filter(Boolean).join(' · ') : 'Application', {
+  // Recent pages keep the number and project only: no applicant's name on the device.
+  usePageTitle(a ? `${a.number} · ${a.project.name}` : 'Application', {
     module: 'sales',
     recent: a !== undefined,
   })
@@ -51,6 +51,8 @@ export function ApplicationReviewPage({ id, sheet, links }: Props) {
         params={{ applicationId: undefined }}
         search={keepList}
         preload="intent"
+        // The list is another page: this link is never "current".
+        activeOptions={{ exact: true }}
         className="inline-flex w-fit items-center gap-1 rounded-sm font-semibold text-[13px] text-muted-foreground outline-hidden hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11"
       >
         <ArrowLeftIcon aria-hidden className="size-4" />
@@ -74,13 +76,13 @@ export function ApplicationReviewPage({ id, sheet, links }: Props) {
       ) : !a ? (
         <ReviewSkeleton />
       ) : (
-        <Loaded a={a} sheet={sheet} links={links} onRefresh={() => void query.refetch()} />
+        <Loaded a={a} sheet={sheet} links={links} onRefresh={() => query.refetch()} />
       )}
     </div>
   )
 }
 
-type LoadedProps = Omit<Props, 'id'> & { a: ApplicationDetail; onRefresh: () => void }
+type LoadedProps = Omit<Props, 'id'> & { a: ApplicationDetail; onRefresh: () => Promise<unknown> }
 
 function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
   const address = useApplicationsAddress()
@@ -90,6 +92,11 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
   // The control that opened Decline or Reserve: focus goes back to it.
   const opener = useRef<HTMLElement | null>(null)
   const reserveRef = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const refresh = async () => {
+    await onRefresh()
+    heading.current?.focus()
+  }
   const open = (next: 'decline' | 'reserve') => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     address.openReview(next)
@@ -105,7 +112,10 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
       : null
   const canDecline = waiting && a.can.decline
   const canReserve = accepted && unit !== null && buyer !== null && canSell
-  const bar = waiting && (a.can.accept || a.can.decline)
+  const canAcceptNew = a.can.accept && newBuyerAllowed(a.matches)
+  // Only with a button in it.
+  const bar = waiting && (canAcceptNew || a.can.decline)
+  const hasCards = (!a.erasedAt && a.applicant !== null) || a.interest !== null
 
   // An overlay this person can't use here (decided meanwhile, no right): gone from the address.
   const stray = (sheet === 'decline' && !canDecline) || (sheet === 'reserve' && !canReserve)
@@ -115,15 +125,23 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
 
   return (
     <>
-      <ReviewHeader a={a} />
+      <ReviewHeader a={a} headingRef={heading} />
       <div
         className={cn(
-          'grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]',
-          bar && 'max-md:pb-20',
+          'grid grid-cols-[minmax(0,1fr)] items-start gap-4',
+          hasCards && 'lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]',
+          bar && 'max-md:pb-24',
         )}
       >
         {/* First in reading order: the decision, then what they told us. */}
-        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-4',
+            hasCards
+              ? 'lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)] lg:order-2'
+              : 'max-w-xl',
+          )}
+        >
           {accepted && buyer ? (
             <DonePanel
               contactId={buyer.id}
@@ -133,6 +151,7 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
               outcome={done ? null : outcomeLine(a)}
               canSell={canSell}
               focus={done !== null}
+              scanMoved={done !== null && a.files.some((f) => f.kind === 'id_scan')}
               onReserve={() => open('reserve')}
               reserveRef={reserveRef}
             />
@@ -141,22 +160,24 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
               a={a}
               accept={accept}
               onDecline={() => open('decline')}
-              onRefresh={onRefresh}
+              onRefresh={() => void refresh()}
             />
           ) : (
             <StatusPanel a={a} links={links} />
           )}
         </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:order-1">
-          <ApplicantCards a={a} />
-        </div>
+        {hasCards && (
+          <div className="flex min-w-0 flex-col gap-4 lg:order-1">
+            <ApplicantCards a={a} />
+          </div>
+        )}
       </div>
       {bar && (
         <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden">
           <DecisionButtons
             a={a}
             accept={accept}
-            canAcceptNew={a.can.accept && newBuyerAllowed(a.matches)}
+            canAcceptNew={canAcceptNew}
             onDecline={() => open('decline')}
           />
         </div>
@@ -166,6 +187,9 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
           open={sheet === 'decline'}
           a={a}
           onClose={address.closeSheet}
+          onDeclined={() => {
+            opener.current = heading.current
+          }}
           returnFocus={opener}
         />
       )}
@@ -175,6 +199,7 @@ function Loaded({ a, sheet, links, onRefresh }: LoadedProps) {
           unit={unit}
           buyer={buyer}
           onClose={address.closeSheet}
+          returnFocus={reserveRef}
         />
       )}
     </>
