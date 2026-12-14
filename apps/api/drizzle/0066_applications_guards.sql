@@ -58,6 +58,9 @@ BEGIN
     OR (OLD.withdrawn_by_user_id IS NOT NULL
       AND NEW.withdrawn_by_user_id IS DISTINCT FROM OLD.withdrawn_by_user_id)
     OR (OLD.erased_at IS NOT NULL AND NEW.erased_at IS DISTINCT FROM OLD.erased_at)
+    -- The note is written with the decision and then only erased (review L4).
+    OR (OLD.decided_at IS NOT NULL AND NEW.decline_note IS DISTINCT FROM OLD.decline_note
+      AND NOT (NEW.decline_note IS NULL AND NEW.erased_at IS NOT NULL))
   THEN
     RAISE EXCEPTION 'an application''s link, its decisions and what it was answered under never change'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'sales_applications_fixed';
@@ -95,6 +98,11 @@ BEGIN
         USING ERRCODE = 'check_violation', CONSTRAINT = 'sales_applications_status_moves';
     END IF;
     RETURN NEW;
+  END IF;
+  -- A link past its expiry can't be submitted, whatever the caller's clock says (review L3).
+  IF was = 'sent' AND now_status = 'submitted' AND NEW.expires_at <= now() THEN
+    RAISE EXCEPTION 'this link has expired'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'sales_applications_status_moves';
   END IF;
   IF was <> now_status AND NOT (
     (was = 'sent' AND now_status IN ('submitted', 'expired', 'withdrawn'))
@@ -286,8 +294,9 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- As 0019, plus: an attached held-for-review file may go ready → deleting (released). Its
--- `review/` key never changes (files_object_key_layout fixes it; only incoming → kept moves).
+-- As 0019, plus: an attached held-for-review file may go ready → deleting (released) once no
+-- application's details point at it, and its display name may then be blanked. Its `review/`
+-- key never changes (files_object_key_layout fixes it; only incoming → kept moves).
 CREATE OR REPLACE FUNCTION files_ready_fixed() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
@@ -312,6 +321,12 @@ BEGIN
     OR (OLD.status::text = 'rejected' AND NEW.status::text NOT IN ('rejected', 'deleting'))
     OR (OLD.status::text = 'deleting' AND NEW.status IS DISTINCT FROM OLD.status)
     OR (NEW.status::text = 'deleting' AND NEW.attached_at IS NOT NULL AND NOT held)
+    -- Released only once no application's details point at it (review L2), so the sweep never
+    -- removes an object a waiting application still shows.
+    OR (held AND NEW.status::text = 'deleting' AND OLD.status::text <> 'deleting'
+      AND EXISTS (SELECT 1 FROM sales_application_details d
+        WHERE d.organization_id = NEW.organization_id
+          AND (d.id_scan_file_id = NEW.id OR d.cac_file_id = NEW.id)))
     OR (OLD.attached_at IS NOT NULL AND NEW.attached_at IS DISTINCT FROM OLD.attached_at)
     OR (OLD.incoming_deleted_at IS NOT NULL
       AND NEW.incoming_deleted_at IS DISTINCT FROM OLD.incoming_deleted_at)

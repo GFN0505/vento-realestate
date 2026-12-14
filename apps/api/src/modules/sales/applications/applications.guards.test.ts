@@ -299,6 +299,49 @@ describe('0065–0066 files held for review (decision 0047)', () => {
       expect(left.map((f) => f.id)).not.toContain(released)
     }))
 
+  it('a review file still named by an application’s details can’t be released (review L2)', () =>
+    withRollback(async (tx) => {
+      const { w, app } = await sentApp(tx)
+      const { fileId } = await submitForTest(tx, app, { withFile: true })
+      const at = and(eq(files.organizationId, w.org.id), eq(files.id, fileId ?? ''))
+      const early = await refusedBy(tx, (i) =>
+        i.update(files).set({ status: 'deleting' }).where(at),
+      )
+      expect(isGuardViolation(early, 'files_ready_fixed')).toBe(true)
+    }))
+
+  it('no submit on a link past its expiry, and the decline note is fixed once decided (L3, L4)', () =>
+    withRollback(async (tx) => {
+      const { w, app } = await sentApp(tx)
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update sales_applications
+        set created_at = now() - interval '15 days', expires_at = now() - interval '1 day'
+        where id = ${app.id}`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      const late = await refusedBy(tx, (i) => submitForTest(i, app))
+      expect(isGuardViolation(late, 'sales_applications_status_moves')).toBe(true)
+
+      const fresh = await w.send()
+      const freshApp = { id: fresh.application.id, organizationId: w.org.id, projectId: w.vg.id }
+      await submitForTest(tx, freshApp)
+      await declineApplication(w.graceCtx, {
+        id: fresh.application.id,
+        expectedVersion: 2,
+        reason: 'other',
+        note: 'Wanted a 4-bed we don’t build',
+      })
+      const freshAt = eq(salesApplications.id, fresh.application.id)
+      for (const declineNote of ['Something kinder', null]) {
+        const edited = await refusedBy(tx, (i) =>
+          i
+            .update(salesApplications)
+            .set({ declineNote, version: sql`${salesApplications.version} + 1` })
+            .where(freshAt),
+        )
+        expect(isGuardViolation(edited, 'sales_applications_fixed'), String(declineNote)).toBe(true)
+      }
+    }))
+
   it('the server never writes a file held for review as its own', () =>
     withRollback(async (tx) => {
       const { w } = await sentApp(tx)

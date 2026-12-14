@@ -173,9 +173,12 @@ CREATE INDEX "sales_applications_prefill_unit_idx" ON "sales_applications" USING
 CREATE INDEX "sales_applications_prefill_type_idx" ON "sales_applications" USING btree ("prefill_unit_type_id");--> statement-breakpoint
 CREATE INDEX "sales_applications_prefill_plan_idx" ON "sales_applications" USING btree ("prefill_plan_template_id");--> statement-breakpoint
 CREATE INDEX "files_released_idx" ON "files" USING btree ("id") WHERE "files"."status" = 'deleting' and "files"."attached_at" is not null;--> statement-breakpoint
--- Decision 0047. Each check is added NOT VALID and validated after, so the check of every
--- existing row runs under VALIDATE's lighter lock rather than ADD's. The purpose is compared as
--- text: the enum value above was added in this same transaction and can't be used as one yet.
+-- Decision 0047. Each check is added NOT VALID, then validated. Drizzle runs every pending
+-- migration in one transaction, so the ACCESS EXCLUSIVE lock DROP CONSTRAINT takes on `files` is
+-- held to the end either way: VALIDATE gives no lighter lock here, it only keeps ADD and the full
+-- scan as separate steps (the scan is one pass over `files`, small at this stage). The purpose is
+-- compared as text: the enum value above was added in this same transaction and can't be used
+-- as one yet.
 ALTER TABLE "files" ADD CONSTRAINT "files_uploader_or_application" CHECK ("files"."uploaded_by_user_id" is not null or "files"."purpose"::text = 'application_document') NOT VALID;--> statement-breakpoint
 ALTER TABLE "files" VALIDATE CONSTRAINT "files_uploader_or_application";--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_attached_ready" CHECK ("files"."attached_at" is null or "files"."status" = 'ready' or ("files"."status" = 'deleting' and "files"."purpose"::text = 'application_document')) NOT VALID;--> statement-breakpoint

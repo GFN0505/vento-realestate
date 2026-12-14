@@ -74,7 +74,7 @@ export async function reviewFile(tx: DbOrTx, organizationId: string): Promise<st
 export async function submitForTest(
   tx: DbOrTx,
   app: { id: string; organizationId: string; projectId: string },
-  options: { withFile?: boolean; name?: string } = {},
+  options: { withFile?: boolean; name?: string; pep?: boolean } = {},
 ): Promise<{ fileId: string | null }> {
   const now = new Date()
   await tx
@@ -107,7 +107,8 @@ export async function submitForTest(
     idNumberLast4: '3921',
     occupation: 'Architect',
     sourceOfFunds: 'employment',
-    pep: false,
+    pep: options.pep ?? false,
+    pepNote: options.pep ? 'Aunt is a serving commissioner' : null,
     answers: { v: 1 },
     declarationName: options.name ?? 'Adaeze Okonkwo',
     declaredAt: now,
