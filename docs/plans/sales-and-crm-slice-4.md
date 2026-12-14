@@ -65,7 +65,7 @@ send ─▶ sent ──Submit (public, once)──▶ submitted ──Accept─�
 ```
 - **Rules:**
   - At most **500 `sent` links** per organization (CONFLICT `too_many_open_links`).
-  - **Send again** creates a new application with the same prefill and `replaces_application_id`, and withdraws the old one in the same transaction.
+  - **Send again** creates a new application with the same prefill and `replaces_application_id`, and withdraws the old one in the same transaction. It also works from an expired link and from one a person withdrew (PR 5); never from one locked after 10 refused submits, an erased one, or one already sent again (the newer one is the one to send again).
   - A submitted application can only be accepted or declined.
   - Nothing here reserves a unit or reads or writes a price.
 
@@ -273,7 +273,9 @@ These are product settings, not statutory values.
 | `sales.applications.blankPdf` | `{ projectId } \| { entityId, draft? }` | `File` (application/pdf) | CONFLICT `pdf_failed`; TOO_MANY_REQUESTS |
 | `sales.applicationForm.get` | `{ entityId }` | `{ entityId, companyName, questions, intro, declaration, isDefaultDeclaration, version, updatedBy, can { edit } }` | NOT_FOUND |
 | `sales.applicationForm.save` | `{ entityId, expectedVersion, questions, intro, declaration }` | as get | CONFLICT `stale`; BAD_REQUEST lengths |
-| `sales.applicationForm.preview` | `{ entityId, draft }` | `{ html }` | TOO_MANY_REQUESTS |
+| `sales.applicationForm.preview` | `{ entityId, draft? }` (no draft: the saved form) | `{ html }` | FORBIDDEN `permission` (a draft without Documents edit); TOO_MANY_REQUESTS |
+| `sales.applicationForm.pdf` | `{ entityId, draft? }` | `File` (application/pdf) | as preview; CONFLICT `pdf_failed` |
+| `sales.applications.toReviewCount` (PR 5) | `{ projectId?, entityId? }` | `{ count }`: the To review chip's count in the list's scope, for the tab badge | – |
 
 **The public route** is not oRPC. It lives in `apps/api/src/public/application.routes.ts` and is mounted in `app.ts` beside `priceSheetRoutes`, before Better Auth (decision 0046):
 - **Paths:**
@@ -301,13 +303,13 @@ These are product settings, not statutory values.
 | Procedure | Module × action ("Only … can ___") | Default roles | Scope |
 |---|---|---|---|
 | `send`, `resend`, `withdraw`, `blankPdf` (by project) | sales.create ("send application forms") | Owner, Admin, Sales | project in `projectScope` |
-| `list`, `get` | sales.view ("see applications"); KYC part needs compliance.view | everyone with Sales view | `applicationScope` (entity + project) |
+| `list`, `toReviewCount`, `get` | sales.view ("see applications"); KYC part needs compliance.view | everyone with Sales view | `applicationScope` (entity + project) |
 | `scanLink` | sales.view + compliance.edit ("open ID scans") | Owner, Admin, Land & legal, Sales | as above |
 | `accept` | sales.create + compliance.edit (service check, FORBIDDEN `compliance_needed`) | Owner, Admin, Sales | as above; an existing contact in `buyerScope` |
 | `decline` | sales.edit ("decline applications") | Owner, Admin, Sales | as above |
 | `forBuyer` | sales.view | everyone with Sales view | `buyerScope` |
-| `applicationForm.get` | sales.view | everyone with Sales view | the company in the member's entity access |
-| `applicationForm.save`, `preview`, `blankPdf` (by entity, draft) | documents.edit with access to that company ("change the application form") | Owner, Admin, Land & legal, Sales | that company |
+| `applicationForm.get`, and `preview` and `pdf` of the saved form (PR 5) | sales.view | everyone with Sales view | the company in the member's entity access |
+| `applicationForm.save`, `preview` and `pdf` of a draft | documents.edit with access to that company ("change the application form") | Owner, Admin, Land & legal, Sales | that company |
 | `/apply/*` | none (public, rate-limited, single use) | – | the token's application |
 
 - **Entity scoping:** applications belong to the project's company. The Applications tab follows `?entity=` (0014) within the member's limits. Contacts stay organization-wide.
@@ -329,7 +331,7 @@ These are product settings, not statutory values.
   - Built with `features/shell/home-queue.tsx` in `features/sales/home/sales-queue.tsx` (lazy, inside the Sales home chunk). The data comes in the existing `salesHome` query (`queue.applications`, up to 5, plus "Show all" to the *To review* chip).
   - Follows `?entity=` and project limits. Absent when `sales.applications` is unavailable.
   - Other queue items from the spec stay with their slices.
-- **Buyers tab badge:** "Applications 2" (the `toReview` count).
+- **Buyers tab badge:** "Applications 2" (`applications.toReviewCount`, PR 5: the list's `toReview` without reading a row).
 - **Setup checklist:** none. The form works with the defaults, and the settings page warns while the default declaration is in use.
 - **⌘K** (`features/sales/sales-commands.tsx`, kept lazy): "Send application form" (opens the send sheet) and "Go to Applications". No APP search this slice.
 
