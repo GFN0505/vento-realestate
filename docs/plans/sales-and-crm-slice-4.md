@@ -718,5 +718,6 @@ About **16 developer-days** in five stacked PRs behind `sales.applications` (`in
    - expired and withdrawn links lose the name and phone the agent typed 90 days after they end, as declined applications do;
    - an application declined as *Asked us to stop* is erased at once, not after 90 days;
    - a submitted application nobody reviews is never decided automatically, but Home's item turns rose after 14 days.
+   - **Owner, 14 Dec 2026 (after the PR 1 security review):** a submission left unreviewed for **90 days** after it was submitted is erased by PR 3's erasure job exactly as a declined one is (personal data, ID number and files gone; status, dates and reference kept, with the reason *Not reviewed in time*). It is not accepted or declined by the timer. Home's item still turns rose after 14 days. *Why:* otherwise ID data waiting for a review is kept without limit (NDPA).
 
    *Why:* it's question 18's NDPA reasoning applied to the remaining personal data, it honours an explicit request to stop, and no business decision is made by a timer.
