@@ -1,7 +1,15 @@
 import type { CountLimitKey, FeatureKey } from '@vento/shared'
 import { and, count, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { boqItems, entities, parcels, projects, purchaseOrders, units } from '@/db/schema'
+import {
+  boqItems,
+  entities,
+  parcels,
+  projects,
+  purchaseOrders,
+  salesApplications,
+  units,
+} from '@/db/schema'
 
 type Counter = (db: DbOrTx, organizationId: string) => Promise<number>
 
@@ -87,6 +95,15 @@ async function purchaseOrderCount(db: DbOrTx, organizationId: string): Promise<n
   return row?.n ?? 0
 }
 
+/** Sales slice 4: applications, whatever their status (all drop out of view). */
+async function applicationCount(db: DbOrTx, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(salesApplications)
+    .where(eq(salesApplications.organizationId, organizationId))
+  return row?.n ?? 0
+}
+
 /**
  * Records that drop out of view when a feature becomes unavailable, for the command warning
  * ("Lekki Partners Ltd has 214 records in Sales"). Modules register theirs when they ship.
@@ -106,4 +123,5 @@ export const FEATURE_RECORD_COUNTERS: Partial<Record<FeatureKey, Counter>> = {
   'projects.costs': boqItemCount,
   'projects.procurement': purchaseOrderCount,
   sales: liveUnits,
+  'sales.applications': applicationCount,
 }

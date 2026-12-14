@@ -1,0 +1,318 @@
+import { createHash } from 'node:crypto'
+import { and, eq, sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import type { DbOrTx } from '@/db/client'
+import {
+  applicationFormOptions,
+  files,
+  salesApplicationDetails,
+  salesApplications,
+} from '@/db/schema'
+import { type GuardName, isCheckViolation, isGuardViolation } from '@/lib/errors'
+import { releaseReviewFiles, storeGenerated } from '@/modules/files/files.records'
+import { sweepFiles } from '@/modules/files/sweep'
+import { keptKey, reviewKey } from '@/storage'
+import { createMemoryStorage } from '@/storage/memory-driver'
+import { truncateGuardedTables, withRollback } from '@/test/db'
+import { createReadyFile } from '@/test/factories'
+import { applicationsWorld, reviewFile, submitForTest } from './applications.test-world'
+import { declineApplication } from './decline'
+import { saveApplicationForm } from './form-options.service'
+
+// Every trigger and check of 0065–0066 (plan §3 *Guards*, decision 0047): the services check
+// first, so these prove a raw write or a forgotten path still can't break the rules. The details'
+// birth check is deferred to commit; these tests never commit, so they fire it with SET
+// CONSTRAINTS.
+
+async function refusedBy(tx: DbOrTx, write: (inner: DbOrTx) => Promise<unknown>) {
+  return tx.transaction(async (inner) => write(inner)).catch((e: unknown) => e)
+}
+
+async function sentApp(tx: DbOrTx) {
+  const w = await applicationsWorld(tx)
+  const sent = await w.send()
+  const at = eq(salesApplications.id, sent.application.id)
+  const app = { id: sent.application.id, organizationId: w.org.id, projectId: w.vg.id }
+  return { w, at, app }
+}
+
+describe('0066 application guards', () => {
+  it('keeps an application: no delete, fixed link facts, moves in order, prefill only erased', () =>
+    withRollback(async (tx) => {
+      const { w, at } = await sentApp(tx)
+      const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
+        ['sales_applications_never_deleted', (i) => i.delete(salesApplications).where(at)],
+        [
+          'sales_applications_fixed',
+          (i) => i.update(salesApplications).set({ number: 99 }).where(at),
+        ],
+        [
+          'sales_applications_fixed',
+          (i) =>
+            i
+              .update(salesApplications)
+              .set({ tokenHash: createHash('sha256').update('x').digest() })
+              .where(at),
+        ],
+        [
+          'sales_applications_fixed',
+          (i) =>
+            i
+              .update(salesApplications)
+              .set({ expiresAt: sql`${salesApplications.expiresAt} + interval '1 minute'` })
+              .where(at),
+        ],
+        [
+          'sales_applications_fixed',
+          (i) => i.update(salesApplications).set({ prefillName: 'Someone Else' }).where(at),
+        ],
+        [
+          'sales_applications_status_moves',
+          (i) =>
+            i
+              .update(salesApplications)
+              .set({ status: 'accepted', decidedAt: sql`now()`, decidedByUserId: w.grace.user.id })
+              .where(at),
+        ],
+        [
+          'sales_applications_status_moves',
+          (i) =>
+            i.insert(salesApplications).values({
+              organizationId: w.org.id,
+              entityId: w.victoria.id,
+              projectId: w.vg.id,
+              number: 77,
+              tokenHash: createHash('sha256').update('other').digest(),
+              expiresAt: new Date(Date.now() + 86_400_000),
+              sentByUserId: w.grace.user.id,
+              status: 'expired',
+            }),
+        ],
+      ]
+      for (const [guard, write] of tries) {
+        const error = await refusedBy(tx, write)
+        expect(isGuardViolation(error, guard), guard).toBe(true)
+      }
+      expect(await truncateGuardedTables(tx)).toEqual(
+        expect.arrayContaining([
+          'application_form_options',
+          'sales_application_details',
+          'sales_applications',
+        ]),
+      )
+    }))
+
+  it('takes the snapshot once and never lets refusals count down', () =>
+    withRollback(async (tx) => {
+      const { at } = await sentApp(tx)
+      await tx
+        .update(salesApplications)
+        .set({ openedAt: sql`now()`, formSnapshot: { version: 0 }, refusedSubmits: 2 })
+        .where(at)
+      for (const set of [{ formSnapshot: { version: 1 } }, { refusedSubmits: 1 }] as const) {
+        const error = await refusedBy(tx, (i) => i.update(salesApplications).set(set).where(at))
+        expect(isGuardViolation(error, 'sales_applications_fixed')).toBe(true)
+      }
+    }))
+
+  it('checks: 14-day expiry, Other needs a note, erased clears the prefill', () =>
+    withRollback(async (tx) => {
+      const { w, at, app } = await sentApp(tx)
+      const tooLong = await refusedBy(tx, (i) =>
+        i.insert(salesApplications).values({
+          organizationId: w.org.id,
+          entityId: w.victoria.id,
+          projectId: w.vg.id,
+          number: 78,
+          tokenHash: createHash('sha256').update('long').digest(),
+          expiresAt: new Date(Date.now() + 15 * 86_400_000),
+          sentByUserId: w.grace.user.id,
+        }),
+      )
+      expect(isCheckViolation(tooLong, 'sales_applications_expiry')).toBe(true)
+      await submitForTest(tx, app)
+      const noNote = await refusedBy(tx, (i) =>
+        i
+          .update(salesApplications)
+          .set({
+            status: 'declined',
+            decidedAt: sql`now()`,
+            decidedByUserId: w.grace.user.id,
+            declineReason: 'other',
+          })
+          .where(at),
+      )
+      expect(isCheckViolation(noNote, 'sales_applications_decline_note')).toBe(true)
+    }))
+
+  it('details: written only by the submit, never edited, deleted only when erased', () =>
+    withRollback(async (tx) => {
+      const { w, app } = await sentApp(tx)
+      // A details row for a link still `sent`: refused at commit.
+      const early = await refusedBy(tx, async (i) => {
+        await i.insert(salesApplicationDetails).values({
+          organizationId: w.org.id,
+          applicationId: app.id,
+          projectId: w.vg.id,
+          kind: 'individual',
+          name: 'Adaeze Okonkwo',
+          phone: '+2348039876543',
+          country: 'NG',
+          address: 'Lekki',
+          idType: 'nin',
+          idNumberLast4: '3921',
+          occupation: 'Architect',
+          pep: false,
+          answers: { v: 1 },
+          declarationName: 'Adaeze Okonkwo',
+          declaredAt: new Date(),
+        })
+        await i.execute(sql`set constraints all immediate`)
+      })
+      expect(isGuardViolation(early, 'sales_application_details_born')).toBe(true)
+      await submitForTest(tx, app, { withFile: true })
+      await tx.execute(sql`set constraints all immediate`)
+      const at = eq(salesApplicationDetails.applicationId, app.id)
+      const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
+        [
+          'sales_application_details_fixed',
+          (i) => i.update(salesApplicationDetails).set({ name: 'Somebody Else' }).where(at),
+        ],
+        [
+          'sales_application_details_fixed',
+          (i) =>
+            i
+              .update(salesApplicationDetails)
+              .set({ answers: { v: 1, x: 1 } })
+              .where(at),
+        ],
+        [
+          'sales_application_details_erased_only',
+          (i) => i.delete(salesApplicationDetails).where(at),
+        ],
+      ]
+      for (const [guard, write] of tries) {
+        const error = await refusedBy(tx, write)
+        expect(isGuardViolation(error, guard), guard).toBe(true)
+      }
+      // Erasure through the service passes every guard.
+      await declineApplication(w.graceCtx, {
+        id: app.id,
+        expectedVersion: 2,
+        reason: 'asked_to_stop',
+      })
+      expect(await tx.select().from(salesApplicationDetails).where(at)).toEqual([])
+    }))
+
+  it('form options: kept, and every change moves the version by one', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      await saveApplicationForm(await w.ctxOf(w.olumide.user), {
+        entityId: w.victoria.id,
+        expectedVersion: 0,
+        questions: {
+          nextOfKin: true,
+          employer: false,
+          preferredContact: false,
+          heardFrom: false,
+          jointApplicant: false,
+        },
+        intro: null,
+        declaration: 'I confirm the details in this application are true.',
+      })
+      const at = eq(applicationFormOptions.entityId, w.victoria.id)
+      const kept = await refusedBy(tx, (i) => i.delete(applicationFormOptions).where(at))
+      expect(isGuardViolation(kept, 'application_form_options_kept')).toBe(true)
+      const same = await refusedBy(tx, (i) =>
+        i.update(applicationFormOptions).set({ askEmployer: true }).where(at),
+      )
+      expect(isGuardViolation(same, 'application_form_options_fixed')).toBe(true)
+    }))
+})
+
+describe('0065–0066 files held for review (decision 0047)', () => {
+  it('a review file lives under review/, may go deleting once attached, and then be deleted', () =>
+    withRollback(async (tx) => {
+      const { w } = await sentApp(tx)
+      const id = await reviewFile(tx, w.org.id)
+      const at = and(eq(files.organizationId, w.org.id), eq(files.id, id))
+      const readyDelete = await refusedBy(tx, (i) => i.delete(files).where(at))
+      expect(isGuardViolation(readyDelete, 'files_attached_kept')).toBe(true)
+      const moved = await refusedBy(tx, (i) =>
+        i
+          .update(files)
+          .set({ objectKey: keptKey(w.org.id, id) })
+          .where(at),
+      )
+      expect(moved).toBeInstanceOf(Error)
+      await tx.update(files).set({ status: 'deleting' }).where(at)
+      await tx.delete(files).where(at)
+      expect(await tx.select().from(files).where(at)).toEqual([])
+    }))
+
+  it('a kept file still can’t be released or deleted; no uploader only for application files', () =>
+    withRollback(async (tx) => {
+      const { w } = await sentApp(tx)
+      const kept = await createReadyFile(tx, w.org, { uploadedBy: w.grace.user, attached: true })
+      const release = await refusedBy(tx, (i) =>
+        i.update(files).set({ status: 'deleting' }).where(eq(files.id, kept.id)),
+      )
+      expect(release).toBeInstanceOf(Error)
+      const del = await refusedBy(tx, (i) => i.delete(files).where(eq(files.id, kept.id)))
+      expect(isGuardViolation(del, 'files_attached_kept')).toBe(true)
+      // Only an application's file may have no uploader.
+      const anonymous = await refusedBy(tx, (i) =>
+        i.update(files).set({ uploadedByUserId: null }).where(eq(files.id, kept.id)),
+      )
+      expect(anonymous).toBeInstanceOf(Error)
+      // An application file under kept/ breaks the layout.
+      const wrong = await refusedBy(tx, async (i) => {
+        const id = await reviewFile(i, w.org.id)
+        await i
+          .update(files)
+          .set({ objectKey: keptKey(w.org.id, id) })
+          .where(eq(files.id, id))
+      })
+      expect(wrong).toBeInstanceOf(Error)
+      expect(reviewKey('o', 'f')).toBe('review/org/o/f')
+    }))
+
+  it('the files sweep removes a released review file, object then row, and leaves the rest', () =>
+    withRollback(async (tx) => {
+      const { w } = await sentApp(tx)
+      const storage = createMemoryStorage()
+      const released = await reviewFile(tx, w.org.id)
+      const waiting = await reviewFile(tx, w.org.id)
+      for (const id of [released, waiting]) {
+        await storage.putObject(reviewKey(w.org.id, id), new Uint8Array(4), 'image/jpeg')
+      }
+      expect(await releaseReviewFiles(tx, w.org.id, [released])).toBe(1)
+      const result = await sweepFiles(tx, storage, new Date())
+      expect(result.reviewRemoved).toBe(1)
+      expect(storage.hasObject(reviewKey(w.org.id, released))).toBe(false)
+      expect(storage.hasObject(reviewKey(w.org.id, waiting))).toBe(true)
+      const left = await tx
+        .select({ id: files.id })
+        .from(files)
+        .where(eq(files.organizationId, w.org.id))
+      expect(left.map((f) => f.id)).toContain(waiting)
+      expect(left.map((f) => f.id)).not.toContain(released)
+    }))
+
+  it('the server never writes a file held for review as its own', () =>
+    withRollback(async (tx) => {
+      const { w } = await sentApp(tx)
+      await expect(
+        storeGenerated(
+          tx,
+          { ...w.graceCtx, storage: createMemoryStorage() },
+          {
+            purpose: 'application_document',
+            bytes: new Uint8Array(4),
+            contentType: 'image/jpeg',
+            name: 'id.jpg',
+          },
+        ),
+      ).rejects.toThrow(/from outside/)
+    }))
+})

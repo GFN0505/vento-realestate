@@ -1,0 +1,67 @@
+import { requirePermission, userRateLimit } from '@/access/middleware'
+import { serviceContext } from '@/access/service-context'
+import { member } from '@/orpc'
+import { blankCompanyPdf, blankProjectPdf } from './blank-pdf'
+import { declineApplication } from './decline'
+import { getApplicationForm, saveApplicationForm } from './form-options.service'
+import { previewApplicationForm } from './preview'
+import { getApplication, listApplications } from './review-read'
+import { resendApplication, sendApplication, withdrawApplication } from './send.service'
+
+// Sales slice 4 (plan §5–§6). `member.sales.applications*` carries the `sales.applications`
+// feature gate (NOT_FOUND when it's off), then each procedure checks its permission. Scope
+// (company and project limits) is the services'.
+const sendForms = requirePermission('sales', 'create', 'send application forms')
+const seeApplications = requirePermission('sales', 'view', 'see applications')
+const declineApplications = requirePermission('sales', 'edit', 'decline applications')
+const seeForm = requirePermission('sales', 'view', 'see the application form')
+const changeForm = requirePermission('documents', 'edit', 'change the application form')
+// Links are single use and capped per organization; this stops a script from minting them.
+const sendLimit = userRateLimit('sales.applications.send', 30)
+// Drawing a PDF or a preview is heavy: a cap per person, as the price sheet's and branding's.
+const pdfLimit = userRateLimit('sales.applications.pdf', 30)
+const previewLimit = userRateLimit('sales.applications.preview', 60)
+
+export const applicationsRouter = {
+  send: member.sales.applications.send
+    .use(sendForms)
+    .use(sendLimit)
+    .handler(({ context, input }) => sendApplication(serviceContext(context), input)),
+  resend: member.sales.applications.resend
+    .use(sendForms)
+    .use(sendLimit)
+    .handler(({ context, input }) => resendApplication(serviceContext(context), input.id)),
+  withdraw: member.sales.applications.withdraw
+    .use(sendForms)
+    .handler(({ context, input }) => withdrawApplication(serviceContext(context), input.id)),
+  list: member.sales.applications.list
+    .use(seeApplications)
+    .handler(({ context, input }) => listApplications(serviceContext(context), input)),
+  get: member.sales.applications.get
+    .use(seeApplications)
+    .handler(({ context, input }) => getApplication(serviceContext(context), input.id)),
+  decline: member.sales.applications.decline
+    .use(declineApplications)
+    .handler(({ context, input }) => declineApplication(serviceContext(context), input)),
+  blankPdf: member.sales.applications.blankPdf
+    .use(sendForms)
+    .use(pdfLimit)
+    .handler(({ context, input }) => blankProjectPdf(serviceContext(context), input.projectId)),
+}
+
+export const applicationFormRouter = {
+  get: member.sales.applicationForm.get
+    .use(seeForm)
+    .handler(({ context, input }) => getApplicationForm(serviceContext(context), input.entityId)),
+  save: member.sales.applicationForm.save
+    .use(changeForm)
+    .handler(({ context, input }) => saveApplicationForm(serviceContext(context), input)),
+  preview: member.sales.applicationForm.preview
+    .use(changeForm)
+    .use(previewLimit)
+    .handler(({ context, input }) => previewApplicationForm(serviceContext(context), input)),
+  pdf: member.sales.applicationForm.pdf
+    .use(changeForm)
+    .use(pdfLimit)
+    .handler(({ context, input }) => blankCompanyPdf(serviceContext(context), input)),
+}

@@ -34,4 +34,9 @@ describe('module boundaries', () => {
   it('Payments imports only the Sales seam', () => {
     expect(crossImports('payments', 'sales', ['seam'])).toEqual([])
   })
+
+  // Sales slice 4 (plan §12): files held for review are reached only through the records API.
+  it('Sales reaches files only through files.records', () => {
+    expect(crossImports('sales', 'files', ['files.records'])).toEqual([])
+  })
 })
