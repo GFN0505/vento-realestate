@@ -57,18 +57,20 @@ const ROLES: Record<
       'Compliance',
       'Documents',
       'Reports',
+      // Sales slice 4: Settings → Application form, for anyone with Sales view.
+      'Settings',
       'Help',
     ],
     tabs: ['Finance', 'Sales', 'Reports'],
     approves: true,
   },
   sales: {
-    visible: ['Land & title', 'Projects', 'Sales', 'Compliance', 'Documents', 'Help'],
+    visible: ['Land & title', 'Projects', 'Sales', 'Compliance', 'Documents', 'Settings', 'Help'],
     tabs: ['Sales', 'Documents', 'Compliance'],
     approves: false,
   },
   facility: {
-    visible: ['Projects', 'Estates', 'Sales', 'Documents', 'Help'],
+    visible: ['Projects', 'Estates', 'Sales', 'Documents', 'Settings', 'Help'],
     tabs: ['Estates', 'Projects', 'Documents'],
     approves: true,
   },

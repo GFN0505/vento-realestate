@@ -78,6 +78,8 @@ test.describe('on a laptop', () => {
         'Audit log',
         // Sales slice 1: Settings → Sales, for those who see Settings and Sales.
         'Sales',
+        // Sales slice 4: each company's application form.
+        'Application form',
         'Payment plans',
         'My security',
       ])
