@@ -1960,11 +1960,25 @@ describe('organization isolation: application forms (Sales slice 4)', () => {
       const myCompany = await createEntity(tx, mine, { name: 'My Homes Ltd' })
       const myProject = await createProject(tx, mine, { entityId: myCompany.id, name: 'My Estate' })
       const { client } = clientAs(tx, mine.owner)
+      const theirBuyer = await createBuyer(tx, theirs.org, { name: 'Chidi Eze' })
+      // A second developer with an application of its own waiting, for Accept's contact.
+      const myWorld = await applicationsWorld(tx)
+      const myWaiting = await myWorld.send({ name: 'Ada Mine' })
+      await submitForTest(tx, {
+        id: myWaiting.application.id,
+        organizationId: myWorld.org.id,
+        projectId: myWorld.vg.id,
+      })
+      const mineClient = clientAs(tx, myWorld.olumide.user).client
       const rows = async () => ({
         applications: await tx
           .select()
           .from(salesApplications)
           .where(eq(salesApplications.organizationId, theirs.org.id)),
+        buyers: await tx
+          .select()
+          .from(buyerProfiles)
+          .where(eq(buyerProfiles.organizationId, theirs.org.id)),
         options: await tx
           .select()
           .from(applicationFormOptions)
@@ -2017,6 +2031,32 @@ describe('organization isolation: application forms (Sales slice 4)', () => {
               expectedVersion: 2,
               reason: 'incomplete',
             }),
+        ],
+        [
+          'applications.accept',
+          () =>
+            client.sales.applications.accept({
+              id: waiting.application.id,
+              expectedVersion: 2,
+              as: { mode: 'new' },
+            }),
+        ],
+        [
+          'applications.accept (their contact for my application)',
+          () =>
+            mineClient.sales.applications.accept({
+              id: myWaiting.application.id,
+              expectedVersion: 2,
+              as: { mode: 'existing', contactId: theirBuyer.id },
+            }),
+        ],
+        [
+          'applications.scanLink',
+          () => client.sales.applications.scanLink({ id: waiting.application.id, kind: 'id_scan' }),
+        ],
+        [
+          'applications.forBuyer',
+          () => client.sales.applications.forBuyer({ contactId: theirBuyer.id }),
         ],
         [
           'applications.blankPdf',

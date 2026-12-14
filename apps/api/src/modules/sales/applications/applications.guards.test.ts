@@ -11,6 +11,7 @@ import {
 import { type GuardName, isCheckViolation, isGuardViolation } from '@/lib/errors'
 import { releaseReviewFiles, storeGenerated } from '@/modules/files/files.records'
 import { sweepFiles } from '@/modules/files/sweep'
+import { publicWorld } from '@/public/application.test-world'
 import { keptKey, reviewKey } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { truncateGuardedTables, withRollback } from '@/test/db'
@@ -357,5 +358,96 @@ describe('0065–0066 files held for review (decision 0047)', () => {
           },
         ),
       ).rejects.toThrow(/from outside/)
+    }))
+})
+
+describe('0067–0068: review, Accept and erasure', () => {
+  it('an erased submission stays submitted, never moves, and only then loses its details', () =>
+    withRollback(async (tx) => {
+      const { w, at, app } = await sentApp(tx)
+      await submitForTest(tx, app)
+      await tx.execute(sql`set constraints all immediate`)
+      const details = eq(salesApplicationDetails.applicationId, app.id)
+      // `not_reviewed` belongs to a submission; a submission is erased for nothing else.
+      const wrongReason = await refusedBy(tx, (i) =>
+        i
+          .update(salesApplications)
+          .set({
+            erasedAt: sql`now()`,
+            erasedReason: 'declined',
+            prefillName: null,
+            prefillPhone: null,
+          })
+          .where(at),
+      )
+      expect(isCheckViolation(wrongReason, 'sales_applications_erased_reason')).toBe(true)
+      const noReason = await refusedBy(tx, (i) =>
+        i
+          .update(salesApplications)
+          .set({ erasedAt: sql`now()`, prefillName: null, prefillPhone: null })
+          .where(at),
+      )
+      expect(isCheckViolation(noReason, 'sales_applications_erased_reason')).toBe(true)
+      await tx
+        .update(salesApplications)
+        .set({
+          erasedAt: sql`now()`,
+          erasedReason: 'not_reviewed',
+          prefillName: null,
+          prefillPhone: null,
+        })
+        .where(at)
+      const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
+        [
+          'sales_applications_status_moves',
+          (i) =>
+            i
+              .update(salesApplications)
+              .set({
+                status: 'declined',
+                decidedAt: sql`now()`,
+                decidedByUserId: w.grace.user.id,
+                declineReason: 'incomplete',
+              })
+              .where(at),
+        ],
+        [
+          'sales_applications_fixed',
+          (i) => i.update(salesApplications).set({ erasedReason: 'asked_to_stop' }).where(at),
+        ],
+      ]
+      for (const [guard, write] of tries) {
+        const error = await refusedBy(tx, write)
+        expect(isGuardViolation(error, guard), guard).toBe(true)
+      }
+      await tx.delete(salesApplicationDetails).where(details)
+      expect(await tx.select().from(salesApplicationDetails).where(details)).toEqual([])
+    }))
+
+  it('the sealed number is cleared only on Accept, not while waiting or once declined', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      expect((await w.post()).status).toBe(303)
+      const at = eq(salesApplicationDetails.applicationId, w.sent.application.id)
+      const clear = (i: DbOrTx) =>
+        i
+          .update(salesApplicationDetails)
+          .set({ idNumberCiphertext: null, idNumberKeyId: null, idNumberHash: null })
+          .where(at)
+      expect(isGuardViolation(await refusedBy(tx, clear), 'sales_application_details_fixed')).toBe(
+        true,
+      )
+      const [row] = await tx
+        .select({ version: salesApplications.version })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, w.sent.application.id))
+      await declineApplication(w.graceCtx, {
+        id: w.sent.application.id,
+        expectedVersion: row?.version ?? 0,
+        reason: 'not_a_fit',
+      })
+      expect(isGuardViolation(await refusedBy(tx, clear), 'sales_application_details_fixed')).toBe(
+        true,
+      )
     }))
 })

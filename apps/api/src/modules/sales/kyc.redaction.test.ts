@@ -7,9 +7,10 @@ import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
 import { exportAudit } from '@/modules/audit/audit-read.service'
+import { ADAEZE, publicWorld } from '@/public/application.test-world'
 import type { MemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
-import { createBuyer, createKycFile, type TestUser } from '@/test/factories'
+import { contextFor, createBuyer, createKycFile, type TestUser } from '@/test/factories'
 import { testContext } from '@/test/router-client'
 import { buyersWorld } from './buyers.test-world'
 
@@ -36,9 +37,9 @@ function scrub(text: string): string {
     .replace(/VE-[A-Z0-9-]+/g, '<reference>')
 }
 
-function leaks(texts: readonly string[]): string[] {
+function leaks(texts: readonly string[], needles: readonly string[] = NEEDLES): string[] {
   return texts.flatMap((t, i) =>
-    NEEDLES.filter((n) => scrub(t).toUpperCase().includes(n)).map((n) => `#${i}: ${n}`),
+    needles.filter((n) => scrub(t).toUpperCase().includes(n)).map((n) => `#${i}: ${n}`),
   )
 }
 
@@ -192,6 +193,70 @@ describe('planted ID numbers never leave the encrypted columns', () => {
       // The answers did carry the mask, so the search would have seen a leak.
       expect(texts.some((t) => t.includes('•••••4921'))).toBe(true)
       expect(logs.some((l) => l.includes('Unhandled procedure error'))).toBe(true)
+    }),
+  )
+})
+
+/** Digits that share no 6-character run with the world's phones (+44 7911 123456, +234 803 1234567). */
+const APP_NIN = '58209317460'
+const APP_NEEDLES = runs(APP_NIN)
+
+describe('a planted ID number on an application (decision 0047)', () => {
+  it('stays sealed through submit, review, Accept and the buyer page', { timeout: 30_000 }, () =>
+    withRollback(async (tx) => {
+      const logs: string[] = []
+      for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+        vi.spyOn(logger, level).mockImplementation((message, fields) => {
+          logs.push(JSON.stringify({ message, fields }))
+        })
+      }
+      const w = await publicWorld(tx)
+      const texts: string[] = []
+      const fields = { ...ADAEZE, idNumber: APP_NIN }
+      // Refused (a 9-digit NIN) without and with the script, then the real submit and thank-you.
+      for (const json of [false, true]) {
+        const refused = await w.post({ fields: { ...fields, idNumber: APP_NIN.slice(0, 9) }, json })
+        texts.push(await refused.text())
+      }
+      const posted = await w.post({ fields })
+      expect(posted.status).toBe(303)
+      texts.push(await (await w.follow(posted)).text())
+      const grace = http(tx, w.grace.user, w.storage)
+      const call = async (path: string, input: unknown, as = grace) => {
+        const r = await as(path, input)
+        texts.push(r.text)
+        expect({ path, status: r.status }).toEqual({ path, status: 200 })
+        return r.json
+      }
+      const id = w.sent.application.id
+      await call('sales.applications.list', {})
+      const review = await call('sales.applications.get', { id })
+      const done = await call('sales.applications.accept', {
+        id,
+        expectedVersion: review.version,
+        as: { mode: 'new' },
+      })
+      await call('sales.applications.get', { id })
+      await call('sales.applications.forBuyer', { contactId: done.contactId })
+      await call('sales.kyc.get', { contactId: done.contactId })
+      const from = lagosTodayIso()
+      await call('audit.list', { from, to: from }, http(tx, w.org.owner, w.storage))
+      const ctx = await contextFor(tx, w.org.owner, w.org, w.storage)
+      const csv = await exportAudit(ctx, { from, to: from })
+      const rows = await tx.execute<{ row: string }>(
+        sql`select row_to_json(a)::text as row from audit_events a where organization_id = ${w.org.id}`,
+      )
+      expect({
+        audit: leaks(
+          rows.rows.map((r) => r.row),
+          APP_NEEDLES,
+        ),
+        csv: leaks([await csv.text()], APP_NEEDLES),
+        logs: leaks(logs, APP_NEEDLES),
+        responses: leaks(texts, APP_NEEDLES),
+      }).toEqual({ audit: [], csv: [], logs: [], responses: [] })
+      // The review did carry the mask, so the search would have seen a leak.
+      expect(texts.some((t) => t.includes('•••••7460'))).toBe(true)
     }),
   )
 })
