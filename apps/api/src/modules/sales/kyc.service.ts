@@ -386,7 +386,7 @@ export async function saveKycCore(
     hasCacCertificate: docs.some((d) => d.kind === 'cac_certificate'),
   })
   const status = nextStatus(k.status, kycMissing(facts).length === 0, true)
-  await tx
+  const saved = await tx
     .update(buyerKyc)
     .set({
       ...next,
@@ -404,6 +404,10 @@ export async function saveKycCore(
       version: sql`${buyerKyc.version} + 1`,
     })
     .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, b.id)))
+    .returning({ id: buyerKyc.id })
+  // The record went while this save waited (an import's Undo removes a buyer it added, under the
+  // same buyer → KYC lock order): nothing was saved, and the buyer no longer exists.
+  if (saved.length === 0) throw notFound()
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.kyc.saved',

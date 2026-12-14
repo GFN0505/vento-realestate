@@ -31,6 +31,7 @@ import {
   priceSheetPreview,
 } from './price-sheet.service'
 import { createLink, restoreLink, turnOffLink } from './price-sheet-links'
+import { registerImportRouter } from './register-import.router'
 import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
 import { salesHome } from './sales-home.service'
 import { getSalesSettings, updateSalesSettings } from './sales-settings.service'
@@ -332,4 +333,6 @@ export const salesRouter = {
   // Slice 4: the buyer application form (decisions 0046, 0047).
   applications: applicationsRouter,
   applicationForm: applicationFormRouter,
+  // Slice 5: import existing sales from a sales register (decision 0048).
+  registerImport: registerImportRouter,
 }

@@ -31,6 +31,29 @@ export async function nextNumber(tx: DbOrTx, organizationId: string, kind: Count
   return value
 }
 
+/**
+ * `count` numbers of this kind at once, in order (an import numbering its sales): one upsert, so
+ * the run is consecutive and never shared with another create.
+ */
+export async function nextNumbers(
+  tx: DbOrTx,
+  organizationId: string,
+  kind: CounterKind,
+  count: number,
+): Promise<number[]> {
+  if (count <= 0) return []
+  const result = await tx.execute<{ last_value: number }>(sql`
+    insert into record_counters (organization_id, kind, last_value)
+    values (${organizationId}, ${kind}, ${count})
+    on conflict (organization_id, kind)
+      do update set last_value = record_counters.last_value + ${count}, updated_at = now()
+    returning last_value
+  `)
+  const last = result.rows[0]?.last_value
+  if (last === undefined) throw new Error('record_counters upsert returned nothing')
+  return Array.from({ length: count }, (_, i) => Number(last) - count + 1 + i)
+}
+
 /** Moves the counter up to at least `value` (seeds that insert numbered records directly). */
 export async function raiseCounter(
   tx: DbOrTx,

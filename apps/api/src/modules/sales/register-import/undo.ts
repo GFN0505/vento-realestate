@@ -1,0 +1,603 @@
+import {
+  hasPermission,
+  type RegisterImportJob,
+  type RegisterSummary,
+  receiptRef,
+  subscriptionRef,
+} from '@vento/shared'
+import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { actorOf, type ServiceContext } from '@/access/context'
+import type { DbOrTx } from '@/db/client'
+import {
+  approvalRequests,
+  buyerKyc,
+  buyerKycDocuments,
+  buyerProfiles,
+  contacts,
+  importJobRows,
+  importJobs,
+  priceListPrices,
+  receipts,
+  reservations,
+  salesDocuments,
+  scheduleRows,
+  subscriptionCharges,
+  subscriptions,
+  units,
+} from '@/db/schema'
+import { conflict, forbidden, isForeignKeyViolation, notFound } from '@/lib/errors'
+import { formatDate } from '@/lib/format'
+import { recordAudit } from '@/modules/audit/audit.service'
+import { assertImportAvailable } from '@/modules/imports/import-jobs'
+import { undoOpeningPositions } from '@/modules/payments/seam'
+import {
+  assertWritable,
+  type ProjectRecord,
+  projectTarget,
+} from '@/modules/projects/project-access'
+import { salesMetadata } from '../sales-access'
+import { assertOwnerOrAdmin, lockProjectAndJob } from './access'
+import type { ImportedRowValues } from './commit'
+import { registerJobRow } from './summary'
+
+// Undo (plan §2, §5; decision 0048), one transaction, within 7 days: removes exactly what the
+// import added, as long as nothing depends on it yet. Locks in the order every sale and KYC save
+// takes them: the project, the job, then the units, the buyers (contact and profile), their KYC
+// and the subscriptions, each in id order, so a KYC save or a receipt racing it waits and then
+// finds its record gone (or Undo refused). The job is set `undone` with undone_at = now() first:
+// the database allows the deletes only inside this transaction. Refusals name the record (SUB
+// and unit numbers), never a person.
+
+type Ctx = ServiceContext
+
+/** What the import added, from its rows' ids and flags. */
+type Added = {
+  subs: { id: string; version: number | null; status: string | null }[]
+  createdUnits: string[]
+  matchedUnits: string[]
+  createdContacts: string[]
+  roleAdded: string[]
+  /** Units the import sold (created sold, or matched). */
+  soldUnits: string[]
+  /** Every unit and contact the import touched. */
+  allUnits: string[]
+  allContacts: string[]
+}
+
+async function addedBy(tx: DbOrTx, ctx: Ctx, jobId: string): Promise<Added> {
+  const rows = await tx
+    .select({ values: importJobRows.values })
+    .from(importJobRows)
+    .where(
+      and(eq(importJobRows.organizationId, ctx.organizationId), eq(importJobRows.jobId, jobId)),
+    )
+  const flags = rows
+    .map((r) => r.values as Partial<ImportedRowValues>)
+    .filter((v) => v.unitId !== undefined)
+  const ids = (pick: (v: Partial<ImportedRowValues>) => string | null | false | undefined) =>
+    [...new Set(flags.flatMap((v) => (pick(v) ? [pick(v) as string] : [])))].sort()
+  const subs = flags
+    .flatMap((v) =>
+      v.subscriptionId
+        ? [
+            {
+              id: v.subscriptionId,
+              version: v.subscriptionVersion ?? null,
+              status: v.subscriptionStatus ?? null,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+  const createdUnits = ids((v) => v.unitCreated && v.unitId)
+  const matchedUnits = ids((v) => !v.unitCreated && v.subscriptionId && v.unitId)
+  const createdContacts = ids((v) => v.contactCreated && v.contactId)
+  const roleAdded = ids((v) => v.buyerRoleAdded && v.contactId)
+  return {
+    subs,
+    createdUnits,
+    matchedUnits,
+    createdContacts,
+    roleAdded,
+    soldUnits: ids((v) => v.subscriptionId && v.unitId),
+    allUnits: [...new Set([...createdUnits, ...matchedUnits])].sort(),
+    allContacts: [...new Set([...createdContacts, ...roleAdded])].sort(),
+  }
+}
+
+const some = (ids: readonly string[]) =>
+  ids.length ? [...ids] : ['00000000-0000-0000-0000-000000000000']
+
+/** Units, buyers (contact and profile), their KYC and the subscriptions, FOR UPDATE, in order. */
+async function lockAdded(tx: DbOrTx, ctx: Ctx, a: Added) {
+  const org = ctx.organizationId
+  if (a.allUnits.length) {
+    await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.organizationId, org), inArray(units.id, a.allUnits)))
+      .orderBy(asc(units.id))
+      .for('update')
+  }
+  if (a.allContacts.length) {
+    // As kyc.service's lockForChange: the contact and its profile, then the KYC.
+    await tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .innerJoin(
+        buyerProfiles,
+        and(
+          eq(buyerProfiles.organizationId, contacts.organizationId),
+          eq(buyerProfiles.contactId, contacts.id),
+        ),
+      )
+      .where(and(eq(contacts.organizationId, org), inArray(contacts.id, a.allContacts)))
+      .orderBy(asc(contacts.id))
+      .for('update', { of: [contacts, buyerProfiles] })
+    await tx
+      .select({ id: buyerKyc.id })
+      .from(buyerKyc)
+      .where(and(eq(buyerKyc.organizationId, org), inArray(buyerKyc.contactId, a.allContacts)))
+      .orderBy(asc(buyerKyc.contactId))
+      .for('update')
+  }
+  if (a.subs.length) {
+    await tx
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.organizationId, org),
+          inArray(
+            subscriptions.id,
+            a.subs.map((s) => s.id),
+          ),
+        ),
+      )
+      .orderBy(asc(subscriptions.id))
+      .for('update')
+  }
+}
+
+const USED = 'so this import can no longer be undone.'
+
+function used(what: string) {
+  return conflict('import_used', `${what} since the import, ${USED}`)
+}
+
+/** The sale on a unit or of a buyer the import added, to name a refusal by its SUB number. */
+async function subOf(tx: DbOrTx, ctx: Ctx, jobId: string, by: { contactId?: string }) {
+  const [s] = await tx
+    .select({ number: subscriptions.number })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.organizationId, ctx.organizationId),
+        eq(subscriptions.importJobId, jobId),
+        by.contactId ? eq(subscriptions.contactId, by.contactId) : undefined,
+      ),
+    )
+    .orderBy(asc(subscriptions.number))
+    .limit(1)
+  return s ? subscriptionRef(s.number) : null
+}
+
+/**
+ * CONFLICT `import_used`, naming the first record something depends on (plan §2): a receipt, a
+ * letter, a reservation, saved KYC or documents, a sale that changed (ended, a reschedule, a
+ * charge), a request waiting for approval, a per-unit price, a buyer's other sale or role.
+ */
+async function assertUnused(
+  tx: DbOrTx,
+  ctx: Ctx,
+  job: { id: string; importedAt: Date | null },
+  a: Added,
+) {
+  const org = ctx.organizationId
+  const subIds = some(a.subs.map((s) => s.id))
+  const [receipt] = await tx
+    .select({ sub: subscriptions.number, number: receipts.number })
+    .from(receipts)
+    .innerJoin(
+      subscriptions,
+      and(
+        eq(subscriptions.organizationId, receipts.organizationId),
+        eq(subscriptions.id, receipts.subscriptionId),
+      ),
+    )
+    .where(
+      and(
+        eq(receipts.organizationId, org),
+        inArray(receipts.subscriptionId, subIds),
+        ne(receipts.kind, 'opening'),
+      ),
+    )
+    .orderBy(asc(subscriptions.number), asc(receipts.number))
+    .limit(1)
+  if (receipt) {
+    const r = receipt.number ? `receipt ${receiptRef(receipt.number)}` : 'a receipt'
+    throw used(`${subscriptionRef(receipt.sub)} has ${r}`)
+  }
+  const current = await tx
+    .select({
+      id: subscriptions.id,
+      number: subscriptions.number,
+      version: subscriptions.version,
+      status: subscriptions.status,
+      letters: sql<number>`(select count(*)::int from ${salesDocuments} d
+        where d.organization_id = ${subscriptions.organizationId}
+          and d.subscription_id = ${subscriptions.id})`,
+      charges: sql<number>`(select count(*)::int from ${subscriptionCharges} c
+        where c.organization_id = ${subscriptions.organizationId}
+          and c.subscription_id = ${subscriptions.id})`,
+      rescheduled: sql<boolean>`exists (select 1 from ${scheduleRows} r
+        where r.organization_id = ${subscriptions.organizationId}
+          and r.subscription_id = ${subscriptions.id} and r.version > 1)`,
+    })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.organizationId, org), inArray(subscriptions.id, subIds)))
+    .orderBy(asc(subscriptions.number))
+  const recorded = new Map(a.subs.map((s) => [s.id, s]))
+  for (const s of current) {
+    const ref = subscriptionRef(s.number)
+    if (s.letters > 0) throw used(`${ref} has a letter`)
+    const was = recorded.get(s.id)
+    if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {
+      throw used(`${ref} has changed`)
+    }
+  }
+  if (current.length !== a.subs.length) throw used('A sale this import added has changed')
+  await assertNoWaitingRequest(tx, ctx, a, subIds)
+  await assertUnitsUnused(tx, ctx, job, a)
+  await assertBuyersUnused(tx, ctx, job.id, a)
+}
+
+async function assertNoWaitingRequest(tx: DbOrTx, ctx: Ctx, a: Added, subIds: string[]) {
+  const [request] = await tx
+    .select({ type: approvalRequests.subjectType, id: approvalRequests.subjectId })
+    .from(approvalRequests)
+    .where(
+      and(
+        eq(approvalRequests.organizationId, ctx.organizationId),
+        eq(approvalRequests.status, 'pending'),
+        or(
+          inArray(approvalRequests.subjectId, subIds),
+          inArray(approvalRequests.subjectId, some(a.allUnits)),
+          inArray(approvalRequests.subjectId, some(a.allContacts)),
+        ),
+      ),
+    )
+    .limit(1)
+  if (!request) return
+  const [s] = await tx
+    .select({ number: subscriptions.number })
+    .from(subscriptions)
+    .where(
+      and(eq(subscriptions.organizationId, ctx.organizationId), eq(subscriptions.id, request.id)),
+    )
+  const [u] = await tx
+    .select({ number: units.number })
+    .from(units)
+    .where(and(eq(units.organizationId, ctx.organizationId), eq(units.id, request.id)))
+  const what = s ? subscriptionRef(s.number) : u ? `Unit ${u.number}` : 'A record this import added'
+  throw used(`${what} has a request waiting for approval`)
+}
+
+async function assertUnitsUnused(
+  tx: DbOrTx,
+  ctx: Ctx,
+  job: { id: string; importedAt: Date | null },
+  a: Added,
+) {
+  if (a.allUnits.length === 0) return
+  const org = ctx.organizationId
+  const [held] = await tx
+    .select({ number: units.number })
+    .from(reservations)
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, reservations.organizationId), eq(units.id, reservations.unitId)),
+    )
+    .where(
+      and(
+        eq(reservations.organizationId, org),
+        inArray(reservations.unitId, a.allUnits),
+        // A matched unit may have had holds before it was imported; only later ones count.
+        gte(reservations.createdAt, job.importedAt ?? new Date(0)),
+      ),
+    )
+    .orderBy(asc(units.number))
+    .limit(1)
+  if (held) throw used(`Unit ${held.number} was reserved`)
+  const [priced] = await tx
+    .select({ number: units.number })
+    .from(priceListPrices)
+    .innerJoin(
+      units,
+      and(
+        eq(units.organizationId, priceListPrices.organizationId),
+        eq(units.id, priceListPrices.unitId),
+      ),
+    )
+    .where(
+      and(
+        eq(priceListPrices.organizationId, org),
+        inArray(priceListPrices.unitId, a.allUnits),
+        // A matched unit may have had its own price before; only one gained since counts.
+        gte(priceListPrices.createdAt, job.importedAt ?? new Date(0)),
+      ),
+    )
+    .orderBy(asc(units.number))
+    .limit(1)
+  if (priced) throw used(`Unit ${priced.number} has its own price`)
+  // A unit it sold that moved on (allocated, archived), or a unit it added sold since.
+  const [moved] = await tx
+    .select({ number: units.number })
+    .from(units)
+    .where(
+      and(
+        eq(units.organizationId, org),
+        inArray(units.id, some(a.soldUnits)),
+        or(ne(units.status, 'subscribed'), isNotNull(units.archivedAt)),
+      ),
+    )
+    .orderBy(asc(units.number))
+    .limit(1)
+  if (moved) throw used(`Unit ${moved.number} has changed`)
+  const [sold] = await tx
+    .select({ number: units.number })
+    .from(subscriptions)
+    .innerJoin(
+      units,
+      and(
+        eq(units.organizationId, subscriptions.organizationId),
+        eq(units.id, subscriptions.unitId),
+      ),
+    )
+    .where(
+      and(
+        eq(subscriptions.organizationId, org),
+        inArray(subscriptions.unitId, a.allUnits),
+        sql`${subscriptions.importJobId} is distinct from ${job.id}`,
+        gte(subscriptions.createdAt, job.importedAt ?? new Date(0)),
+      ),
+    )
+    .orderBy(asc(units.number))
+    .limit(1)
+  if (sold) throw used(`Unit ${sold.number} was sold`)
+}
+
+async function assertBuyersUnused(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
+  if (a.allContacts.length === 0) return
+  const org = ctx.organizationId
+  const [kyc] = await tx
+    .select({ contactId: buyerKyc.contactId })
+    .from(buyerKyc)
+    .where(
+      and(
+        eq(buyerKyc.organizationId, org),
+        inArray(buyerKyc.contactId, a.allContacts),
+        or(
+          ne(buyerKyc.status, 'not_collected'),
+          isNotNull(buyerKyc.savedAt),
+          ne(buyerKyc.version, 1),
+          sql`exists (select 1 from ${buyerKycDocuments} d
+            where d.organization_id = ${buyerKyc.organizationId}
+              and d.contact_id = ${buyerKyc.contactId})`,
+        ),
+      ),
+    )
+    .orderBy(asc(buyerKyc.contactId))
+    .limit(1)
+  if (kyc) {
+    const ref = await subOf(tx, ctx, jobId, { contactId: kyc.contactId })
+    throw used(ref ? `KYC was saved for the buyer on ${ref}` : 'KYC was saved for a buyer it added')
+  }
+  const [other] = await tx
+    .select({ number: subscriptions.number })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.organizationId, org),
+        inArray(subscriptions.contactId, a.allContacts),
+        sql`${subscriptions.importJobId} is distinct from ${jobId}`,
+      ),
+    )
+    .orderBy(asc(subscriptions.number))
+    .limit(1)
+  if (other) throw used(`${subscriptionRef(other.number)} was sold to a buyer this import added`)
+  const [hold] = await tx
+    .select({ number: units.number })
+    .from(reservations)
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, reservations.organizationId), eq(units.id, reservations.unitId)),
+    )
+    .where(
+      and(eq(reservations.organizationId, org), inArray(reservations.contactId, a.allContacts)),
+    )
+    .orderBy(asc(units.number))
+    .limit(1)
+  if (hold) throw used(`Unit ${hold.number} was reserved for a buyer this import added`)
+  const [roles] = await tx
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(
+      and(
+        eq(contacts.organizationId, org),
+        inArray(contacts.id, some(a.createdContacts)),
+        sql`${contacts.roles} <> array['buyer']::contact_role[]`,
+      ),
+    )
+    .limit(1)
+  if (roles) throw used('A contact this import added has another role')
+}
+
+/** Deletes and restores, in the order each record's references need. */
+async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
+  const org = ctx.organizationId
+  const subIds = a.subs.map((s) => s.id)
+  if (subIds.length) {
+    // Version 1 only: a reschedule refused the Undo above, and the guard deletes nothing else.
+    await tx
+      .delete(scheduleRows)
+      .where(
+        and(
+          eq(scheduleRows.organizationId, org),
+          inArray(scheduleRows.subscriptionId, subIds),
+          eq(scheduleRows.version, 1),
+        ),
+      )
+    await tx
+      .delete(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.organizationId, org),
+          eq(subscriptions.importJobId, jobId),
+          inArray(subscriptions.id, subIds),
+        ),
+      )
+  }
+  if (a.matchedUnits.length) {
+    await tx
+      .update(units)
+      .set({ status: 'available', updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(units.organizationId, org),
+          inArray(units.id, a.matchedUnits),
+          eq(units.status, 'subscribed'),
+        ),
+      )
+  }
+  if (a.createdUnits.length) {
+    await tx
+      .delete(units)
+      .where(
+        and(
+          eq(units.organizationId, org),
+          eq(units.importJobId, jobId),
+          inArray(units.id, a.createdUnits),
+        ),
+      )
+  }
+  if (a.allContacts.length) {
+    // KYC first (it refers to the profile), then the profile, then the contact or its role.
+    await tx
+      .delete(buyerKyc)
+      .where(and(eq(buyerKyc.organizationId, org), inArray(buyerKyc.contactId, a.allContacts)))
+    await tx
+      .delete(buyerProfiles)
+      .where(
+        and(
+          eq(buyerProfiles.organizationId, org),
+          eq(buyerProfiles.importJobId, jobId),
+          inArray(buyerProfiles.contactId, a.allContacts),
+        ),
+      )
+  }
+  if (a.roleAdded.length) {
+    await tx
+      .update(contacts)
+      .set({
+        roles: sql`array_remove(${contacts.roles}, 'buyer'::contact_role)`,
+        version: sql`${contacts.version} + 1`,
+      })
+      .where(and(eq(contacts.organizationId, org), inArray(contacts.id, a.roleAdded)))
+  }
+  if (a.createdContacts.length) {
+    await tx
+      .delete(contacts)
+      .where(
+        and(
+          eq(contacts.organizationId, org),
+          eq(contacts.importJobId, jobId),
+          inArray(contacts.id, a.createdContacts),
+        ),
+      )
+  }
+}
+
+/** The job's own checks: undone already, not imported, past its 7 days, project read-only. */
+function assertUndoable(
+  job: { status: string; undoneAt: Date | null; undoUntil: Date | null },
+  p: ProjectRecord,
+  now: Date,
+) {
+  if (job.status === 'undone') {
+    const on = job.undoneAt ? ` on ${formatDate(job.undoneAt)}` : ''
+    throw conflict('already_undone', `This import was undone${on}.`)
+  }
+  if (job.status !== 'imported' || !job.undoUntil) throw notFound()
+  if (now > job.undoUntil) {
+    throw conflict('undo_expired', `Undo was available until ${formatDate(job.undoUntil)}.`)
+  }
+  assertWritable(p)
+}
+
+/**
+ * Undo (sales.edit, Owner or Admin; with paid to date, Finance edit too). CONFLICT
+ * `already_undone`, `undo_expired`, `import_used` (naming the record), `project_archived`.
+ */
+export async function undoRegisterImport(
+  ctx: Ctx,
+  input: { jobId: string },
+  now: Date = new Date(),
+): Promise<{ job: RegisterImportJob; summary: RegisterSummary }> {
+  assertImportAvailable(ctx)
+  assertOwnerOrAdmin(ctx)
+  return ctx.db.transaction(async (tx) => {
+    const { project: p, job } = await lockProjectAndJob(tx, ctx, input.jobId)
+    assertUndoable(job, p, now)
+    const summary = job.summary as RegisterSummary
+    if (summary.paid.length > 0 && !hasPermission(ctx.member.permissions, 'finance', 'edit')) {
+      throw forbidden(
+        'permission',
+        'Only people who can change receipts can undo an import with paid to date.',
+      )
+    }
+    const a = await addedBy(tx, ctx, job.id)
+    await lockAdded(tx, ctx, a)
+    await assertUnused(tx, ctx, job, a)
+    // In SQL, never the app's clock: the guards allow the deletes only while undone_at = now().
+    await tx
+      .update(importJobs)
+      .set({ status: 'undone', undoneAt: sql`now()`, undoneByUserId: ctx.user.id })
+      .where(
+        and(
+          eq(importJobs.organizationId, ctx.organizationId),
+          eq(importJobs.id, job.id),
+          eq(importJobs.status, 'imported'),
+        ),
+      )
+    const openings = await undoOpeningPositions(tx, ctx, job.id)
+    try {
+      await removeAdded(tx, ctx, job.id, a)
+    } catch (e) {
+      // Anything else that came to depend on these records (a key we don't check by name).
+      if (isForeignKeyViolation(e)) throw used('Something now depends on a record it added')
+      throw e
+    }
+    await recordAudit(tx, {
+      organizationId: ctx.organizationId,
+      action: 'sales.import.undone',
+      actor: actorOf(ctx),
+      target: projectTarget(p),
+      // Counts and ids only: never a name, phone or email.
+      metadata: {
+        ...salesMetadata(p),
+        jobId: job.id,
+        fileName: job.fileName,
+        sales: a.subs.length,
+        unitsRemoved: a.createdUnits.length,
+        unitsReleased: a.matchedUnits.length,
+        buyersRemoved: a.createdContacts.length,
+        buyerRolesRemoved: a.roleAdded.length,
+        openings: openings.count,
+        paid: openings.totals,
+        subscriptionIds: a.subs.map((s) => s.id),
+      },
+    })
+    return { job: await registerJobRow(tx, ctx, p, job.id, now), summary }
+  })
+}

@@ -55,7 +55,7 @@ import { contactDetail } from './contacts-read'
 type Kept = (typeof KEPT_FIELDS)[number]
 
 /** The buyer as the audit log reads it: labels for kind and segment, never codes. */
-function auditFields(b: {
+export function buyerAuditFields(b: {
   name: string
   kind: ContactKind
   phone: string | null
@@ -80,14 +80,24 @@ function auditFields(b: {
   }
 }
 
-const roleLabels = (roles: readonly ContactRole[]) => roles.map((r) => CONTACT_ROLE_LABELS[r])
+export const roleLabels = (roles: readonly ContactRole[]) =>
+  roles.map((r) => CONTACT_ROLE_LABELS[r])
 
-/** The profile and its empty KYC record: every buyer has both from the start. */
-async function addBuyerRole(tx: DbOrTx, ctx: ServiceContext, contactId: string): Promise<void> {
+/**
+ * The profile and its empty KYC record: every buyer has both from the start. A sales register
+ * import stamps the profile, so its Undo can remove it (decision 0048).
+ */
+async function addBuyerRole(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  contactId: string,
+  importJobId: string | null = null,
+): Promise<void> {
   await tx.insert(buyerProfiles).values({
     organizationId: ctx.organizationId,
     contactId,
     createdByUserId: ctx.user.id,
+    importJobId,
   })
   await tx.insert(buyerKyc).values({ organizationId: ctx.organizationId, contactId })
 }
@@ -151,7 +161,7 @@ async function createNew(
 }
 
 /** Where a buyer came from, for the trail (`metadata.via`): the sheet, or an application. */
-export type BuyerVia = { via?: 'application' }
+export type BuyerVia = { via?: 'application' | 'import' }
 
 /**
  * A new contact with the buyer role, its profile and empty KYC, audited, in the caller's
@@ -198,7 +208,7 @@ export async function createBuyerCore(
     action: 'sales.buyer.created',
     actor: actorOf(ctx),
     target: buyerTarget(buyer),
-    after: createdFields(auditFields(fields)),
+    after: createdFields(buyerAuditFields(fields)),
     metadata: {
       existingContact: false,
       rolesBefore: [],
@@ -278,6 +288,8 @@ export async function addRoleToContactCore(
     fill?: ExistingFill
     /** Refuses the locked contact before anything is written (Accept: a company for a person). */
     check?: (c: { name: string; kind: ContactKind }) => void
+    /** The sales register import adding the role: its profile carries the import (0048). */
+    importJobId?: string
   } = {},
 ): Promise<{ id: string; name: string; kind: ContactKind; kept: Kept[] }> {
   const c = await lockContact(tx, ctx, input.contactId)
@@ -321,7 +333,7 @@ export async function addRoleToContactCore(
   if (rcNumber !== c.rcNumber) await assertRcFree(tx, ctx, rcNumber, c.id)
   const roles: ContactRole[] = [...c.roles, 'buyer']
   const next = { ...c, phone, country, city, email, timeZone, rcNumber }
-  const filled = changedFields(auditFields(c), auditFields(next))
+  const filled = changedFields(buyerAuditFields(c), buyerAuditFields(next))
   await tx
     .update(contacts)
     .set({
@@ -337,7 +349,7 @@ export async function addRoleToContactCore(
     .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, c.id)))
     .catch(rcRace(rcNumber))
   if (Object.keys(filled.after).length > 0) await bumpVendorVersion(tx, ctx, c.id)
-  await addBuyerRole(tx, ctx, c.id)
+  await addBuyerRole(tx, ctx, c.id, options.importJobId ?? null)
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.buyer.created',
@@ -407,7 +419,7 @@ export async function updateBuyer(
     if (countryChanged || input.timeZone !== undefined) {
       next.timeZone = timeZoneFor(next.country, input.timeZone, countryChanged ? null : b.timeZone)
     }
-    const diff = changedFields(auditFields(b), auditFields(next))
+    const diff = changedFields(buyerAuditFields(b), buyerAuditFields(next))
     const changed = new Set(Object.keys(diff.after))
     if (changed.size === 0) return contactDetail(tx, ctx, b.id)
     const locked = sharedFieldsLocked(ctx, b)
