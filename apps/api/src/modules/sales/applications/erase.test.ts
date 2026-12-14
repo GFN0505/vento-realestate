@@ -18,6 +18,8 @@ import { sendApplication, withdrawApplication } from './send.service'
 // The 90-day erasure (owner, question 5 and 14 Dec 2026; plan §12 "Erase"): declined
 // applications, submissions nobody reviewed (they stay `submitted`, "Not reviewed in time") and
 // ended links' prefill lose their personal data; what happened stays. As System, idempotent.
+// The erasure runs across every organization, and other files commit rows (the concurrency
+// tests), so these check this world's rows, never the returned total.
 
 const DAY = 24 * 60 * 60 * 1000
 const days = (n: number, from = Date.now()) => new Date(from + n * DAY)
@@ -69,11 +71,9 @@ describe('a declined application', () => {
         { ...app, reason: 'other', note: 'Wants a plot, not a house' },
         decidedAt,
       )
-      expect(await eraseDueApplications(tx, days(89, decidedAt.getTime()))).toBe(0)
+      await eraseDueApplications(tx, days(89, decidedAt.getTime()))
       expect((await stored(w)).details).toBe(1)
-      expect(await eraseDueApplications(tx, days(90, decidedAt.getTime()))).toBeGreaterThanOrEqual(
-        1,
-      )
+      await eraseDueApplications(tx, days(90, decidedAt.getTime()))
       const after = await stored(w)
       expect(after.details).toBe(0)
       expect(after.row).toMatchObject({
@@ -94,7 +94,7 @@ describe('a declined application', () => {
       expect(w.storage.hasObject(key)).toBe(false)
       expect((await stored(w)).held).toEqual([])
       // Again: nothing more to do, one audit event with counts only, as System.
-      expect(await eraseDueApplications(tx, days(91, decidedAt.getTime()))).toBe(0)
+      await eraseDueApplications(tx, days(91, decidedAt.getTime()))
       const events = await erasedEvents(w)
       expect(events).toEqual([
         {
@@ -117,7 +117,8 @@ describe('a submission nobody reviewed', () => {
       const w = await publicWorld(tx)
       const app = await submitted(w)
       const grace = await graceOf(w)
-      expect(await eraseDueApplications(tx, days(89))).toBe(0)
+      await eraseDueApplications(tx, days(89))
+      expect((await stored(w)).details).toBe(1)
       // The sales sweep runs the erasure after expiry.
       const swept = await sweepSales(tx, days(90, Date.now() + 60_000))
       expect(swept.applicationsErased).toBeGreaterThanOrEqual(1)
@@ -182,7 +183,12 @@ describe('an ended link', () => {
       const blank = await sendBlank(w, sentAt)
       // 14 days to expire, then 90.
       await sweepSales(tx, days(15, sentAt.getTime()))
-      expect(await eraseDueApplications(tx, days(89, sentAt.getTime()))).toBe(0)
+      await eraseDueApplications(tx, days(89, sentAt.getTime()))
+      const [kept] = await tx
+        .select({ prefillName: salesApplications.prefillName })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, withdrawn.application.id))
+      expect(kept?.prefillName).not.toBeNull()
       await eraseDueApplications(tx, days(104, sentAt.getTime()))
       const rows = await tx
         .select({
