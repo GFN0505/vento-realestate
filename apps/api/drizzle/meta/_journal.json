@@ -512,6 +512,20 @@
       "when": 1797280191753,
       "tag": "0072_sales_import_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797285481527,
+      "tag": "0073_schedule_rows_version_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797285997802,
+      "tag": "0074_schedule_rows_balance_by_subscription",
+      "breakpoints": true
     }
   ]
 }
