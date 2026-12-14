@@ -23,7 +23,7 @@ A link works once and for 14 days. A used, expired or withdrawn link tells them 
 - **Withdraw link** stops a link at once, for example if you sent it to the wrong person.
 
 **Choose what your form asks**
-Each company sets its own form in **Settings → Application form**: extra questions (next of kin, employer, preferred contact method, how they heard about you, a joint applicant), an intro and your own declaration. The ID, address, occupation, source of funds and public office questions are always asked when the rules need them. The preview beside the fields shows the form as buyers will see it, and **Preview PDF** gives the paper version. People who can't change the form still see the saved form and its PDF.
+Each company sets its own form in **Settings → Application form**: extra questions (next of kin, employer, preferred contact method, how they heard about you, a joint applicant), an intro and your own declaration. The ID, address, occupation, source of funds and public office questions are always asked when the rules need them. The preview shows the form as buyers will see it, beside the fields on a wide screen and below them otherwise (**Preview** takes you there), and **Download PDF** gives the paper version. People who can't change the form still see the saved form's preview and its PDF.
 
 **Related**
 - [Review an application](review-an-application.md)
