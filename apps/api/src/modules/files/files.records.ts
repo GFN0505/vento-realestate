@@ -404,6 +404,107 @@ export async function recordReviewFiles(
   )
 }
 
+/** A file held for review, as Accept copies it. */
+export type HeldFile = {
+  id: string
+  objectKey: string
+  originalName: string
+  contentType: string
+  sizeBytes: number
+  sha256: string
+}
+
+/** These files still held for review (ready, attached, `application_document`), this organization's. */
+export async function heldReviewFiles(
+  db: DbOrTx,
+  organizationId: string,
+  fileIds: readonly string[],
+): Promise<HeldFile[]> {
+  if (fileIds.length === 0) return []
+  const rows = await db
+    .select({
+      id: files.id,
+      objectKey: files.objectKey,
+      originalName: files.originalName,
+      contentType: files.contentType,
+      sizeBytes: files.sizeBytes,
+      sha256: files.sha256,
+    })
+    .from(files)
+    .where(
+      and(
+        eq(files.organizationId, organizationId),
+        inArray(files.id, [...fileIds]),
+        eq(files.purpose, 'application_document'),
+        eq(files.status, 'ready'),
+        isNotNull(files.attachedAt),
+      ),
+    )
+  return rows.flatMap((r) =>
+    r.contentType && r.sha256 ? [{ ...r, contentType: r.contentType, sha256: r.sha256 }] : [],
+  )
+}
+
+/** A held file's copy under `kept/`, made before the Accept transaction, not yet recorded. */
+export type KeptReviewCopy = HeldFile & { keptId: string; keptKey: string; fromId: string }
+
+/**
+ * Accept (decision 0047): copies each held file to `kept/` under a fresh id, checked by size,
+ * before the transaction opens (as keepUpload does), so no row lock waits on the bucket. If the
+ * transaction then fails, a copy is an orphan nothing points at (attachFile's accepted risk).
+ */
+export async function keepReviewCopies(
+  ctx: Pick<ServiceContext, 'db' | 'organizationId'> & { storage: Storage },
+  held: readonly HeldFile[],
+): Promise<KeptReviewCopy[]> {
+  const copies: KeptReviewCopy[] = []
+  for (const file of held) {
+    const { rows } = await ctx.db.execute<{ id: string }>(sql`select uuidv7() as id`)
+    const keptId = rows[0]?.id
+    if (!keptId) throw new Error('uuidv7() returned nothing')
+    const key = keptKey(ctx.organizationId, keptId)
+    // A held file missing from the bucket is lost data, not something to "upload again".
+    if (!(await ctx.storage.head(file.objectKey))) {
+      throw new Error('A file held for review is missing from the bucket')
+    }
+    await keepCopy(ctx.storage, file.objectKey, key, file.sizeBytes)
+    copies.push({ ...file, keptId, keptKey: key, fromId: file.id })
+  }
+  return copies
+}
+
+/**
+ * Records kept copies as files of `purpose` (a KYC document), ready and held, uploaded by the
+ * caller (the accepter counts as having saved the KYC), in the caller's transaction. The review
+ * files themselves are released by the caller (releaseReviewFiles).
+ */
+export async function recordKeptCopies(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
+  copies: readonly KeptReviewCopy[],
+  purpose: FilePurpose,
+): Promise<void> {
+  if (copies.length === 0) return
+  if (!isUploadable(purpose)) throw new Error(`${purpose} files are not uploads`)
+  await tx.insert(files).values(
+    copies.map((c) => ({
+      id: c.keptId,
+      organizationId: ctx.organizationId,
+      purpose,
+      status: 'ready' as const,
+      objectKey: c.keptKey,
+      originalName: c.originalName,
+      declaredType: c.contentType,
+      contentType: c.contentType,
+      sizeBytes: c.sizeBytes,
+      sha256: c.sha256,
+      uploadedByUserId: ctx.user.id,
+      completedAt: sql`now()`,
+      attachedAt: sql`now()`,
+    })),
+  )
+}
+
 /**
  * Deletes objects put for a submit that didn't commit (a lost race, a failure). `review/` keys
  * are deletable (the driver checks); a failure here leaves an orphan nothing

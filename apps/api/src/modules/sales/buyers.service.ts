@@ -143,47 +143,71 @@ async function createNew(
   ctx: ServiceContext,
   input: z.output<typeof newBuyerInput>,
 ): Promise<ContactDetail & { kept: Kept[] }> {
-  const timeZone = timeZoneFor(input.country, input.timeZone)
-  const rcNumber = input.kind === 'company' ? (input.rcNumber ?? null) : null
   return ctx.db.transaction(async (tx) => {
     await lockContactKeys(tx, ctx.organizationId)
-    const matches = await findMatches(tx, ctx, { phone: input.phone, email: input.email, rcNumber })
-    assertNoDuplicate(matches, input.duplicateOverride)
-    const fields = {
-      kind: input.kind,
-      name: input.name,
-      phone: input.phone,
-      email: input.email ?? null,
-      address: input.address ?? null,
-      rcNumber,
-      country: input.country,
-      city: input.city ?? null,
-      timeZone,
-    }
-    const [row] = await tx
-      .insert(contacts)
-      .values({
-        organizationId: ctx.organizationId,
-        ...fields,
-        roles: ['buyer'],
-        createdByUserId: ctx.user.id,
-      })
-      .returning({ id: contacts.id })
-      .catch(rcRace(rcNumber))
-    if (!row) throw new Error('contact insert failed')
-    await addBuyerRole(tx, ctx, row.id)
-    const buyer = { id: row.id, name: input.name }
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'sales.buyer.created',
-      actor: actorOf(ctx),
-      target: buyerTarget(buyer),
-      after: createdFields(auditFields(fields)),
-      metadata: { existingContact: false, rolesBefore: [], rolesAfter: roleLabels(['buyer']) },
-    })
-    await auditOverride(tx, ctx, buyer, matches, input.duplicateOverride)
-    return { ...(await contactDetail(tx, ctx, row.id)), kept: [] }
+    const buyer = await createBuyerCore(tx, ctx, input)
+    return { ...(await contactDetail(tx, ctx, buyer.id)), kept: [] }
   })
+}
+
+/** Where a buyer came from, for the trail (`metadata.via`): the sheet, or an application. */
+export type BuyerVia = { via?: 'application' }
+
+/**
+ * A new contact with the buyer role, its profile and empty KYC, audited, in the caller's
+ * transaction (the sheet's Add buyer and an application's Accept). The caller holds the
+ * contact-keys lock: the duplicate check runs here again under it. CONFLICT
+ * `possible_duplicate`, `rc_number_taken`; BAD_REQUEST `time_zone_needed`.
+ */
+export async function createBuyerCore(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  input: z.output<typeof newBuyerInput>,
+  options: BuyerVia = {},
+): Promise<{ id: string; name: string }> {
+  const timeZone = timeZoneFor(input.country, input.timeZone)
+  const rcNumber = input.kind === 'company' ? (input.rcNumber ?? null) : null
+  const matches = await findMatches(tx, ctx, { phone: input.phone, email: input.email, rcNumber })
+  assertNoDuplicate(matches, input.duplicateOverride)
+  const fields = {
+    kind: input.kind,
+    name: input.name,
+    phone: input.phone,
+    email: input.email ?? null,
+    address: input.address ?? null,
+    rcNumber,
+    country: input.country,
+    city: input.city ?? null,
+    timeZone,
+  }
+  const [row] = await tx
+    .insert(contacts)
+    .values({
+      organizationId: ctx.organizationId,
+      ...fields,
+      roles: ['buyer'],
+      createdByUserId: ctx.user.id,
+    })
+    .returning({ id: contacts.id })
+    .catch(rcRace(rcNumber))
+  if (!row) throw new Error('contact insert failed')
+  await addBuyerRole(tx, ctx, row.id)
+  const buyer = { id: row.id, name: input.name }
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'sales.buyer.created',
+    actor: actorOf(ctx),
+    target: buyerTarget(buyer),
+    after: createdFields(auditFields(fields)),
+    metadata: {
+      existingContact: false,
+      rolesBefore: [],
+      rolesAfter: roleLabels(['buyer']),
+      ...(options.via && { via: options.via }),
+    },
+  })
+  await auditOverride(tx, ctx, buyer, matches, input.duplicateOverride)
+  return buyer
 }
 
 /** The contact **Use {name}** picks, locked, with whether it is a buyer already. */
@@ -229,58 +253,101 @@ async function addRoleToContact(
 ): Promise<ContactDetail & { kept: Kept[] }> {
   return ctx.db.transaction(async (tx) => {
     await lockContactKeys(tx, ctx.organizationId)
-    const c = await lockContact(tx, ctx, input.contactId)
-    // Only a contact the caller could open (security M2): else it doesn't exist to them.
-    if (visibleRoles(ctx, c.roles).length === 0) throw notFound()
-    if (c.roles.includes('buyer')) {
-      throw conflict('already_buyer', `${c.name} is already a buyer. Open ${c.name}.`, {
-        contact: { id: c.id, name: c.name },
-      })
-    }
-    if (!c.phone) {
-      throw badRequest(
-        'phone_invalid',
-        `${c.name} has no phone number, and a buyer needs one. Add them as a new buyer instead.`,
-      )
-    }
-    const kept: Kept[] = []
-    const country = fillBlank(c.country, input.country, 'country', kept)
-    if (!country) {
-      throw badRequest('country_needed', `Choose ${c.name}'s country of residence.`)
-    }
-    const city = fillBlank(c.city, input.city, 'city', kept)
-    const email = fillBlank(c.email, input.email, 'email', kept)
-    const timeZone = c.timeZone
-      ? fillBlank(c.timeZone, input.timeZone, 'timeZone', kept)
-      : timeZoneFor(country, input.timeZone)
-    if (email && !c.email) {
-      const matches = await findMatches(tx, ctx, { email, excludeId: c.id })
-      assertNoDuplicate(matches, undefined)
-    }
-    const roles: ContactRole[] = [...c.roles, 'buyer']
-    const next = { ...c, country, city, email, timeZone }
-    const filled = changedFields(auditFields(c), auditFields(next))
-    await tx
-      .update(contacts)
-      .set({ roles, country, city, email, timeZone, version: sql`${contacts.version} + 1` })
-      .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, c.id)))
-    if (Object.keys(filled.after).length > 0) await bumpVendorVersion(tx, ctx, c.id)
-    await addBuyerRole(tx, ctx, c.id)
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'sales.buyer.created',
-      actor: actorOf(ctx),
-      target: buyerTarget(c),
-      after: filled.after,
-      metadata: {
-        existingContact: true,
-        rolesBefore: roleLabels(c.roles),
-        rolesAfter: roleLabels(roles),
-        ...(kept.length > 0 && { kept }),
-      },
-    })
-    return { ...(await contactDetail(tx, ctx, c.id)), kept }
+    const added = await addRoleToContactCore(tx, ctx, input)
+    return { ...(await contactDetail(tx, ctx, added.id)), kept: added.kept }
   })
+}
+
+/**
+ * Blanks an application may fill on a contact it becomes the buyer of (Accept, **Use {name}**),
+ * beside the sheet's: its phone (a buyer needs one) and a company's RC number.
+ */
+export type ExistingFill = { phone?: string; rcNumber?: string | null }
+
+/**
+ * The buyer role on an existing contact, in the caller's transaction (the sheet's **Use {name}**
+ * and an application's Accept): blanks take the given values, values it has are kept (question
+ * 13). The caller holds the contact-keys lock. CONFLICT `already_buyer`, `possible_duplicate`,
+ * `rc_number_taken`; BAD_REQUEST `phone_invalid`, `country_needed`, `time_zone_needed`.
+ */
+export async function addRoleToContactCore(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  input: z.output<typeof useExistingBuyerInput>,
+  options: BuyerVia & { fill?: ExistingFill } = {},
+): Promise<{ id: string; name: string; kind: ContactKind; kept: Kept[] }> {
+  const c = await lockContact(tx, ctx, input.contactId)
+  // Only a contact the caller could open (security M2): else it doesn't exist to them.
+  if (visibleRoles(ctx, c.roles).length === 0) throw notFound()
+  if (c.roles.includes('buyer')) {
+    throw conflict('already_buyer', `${c.name} is already a buyer. Open ${c.name}.`, {
+      contact: { id: c.id, name: c.name },
+    })
+  }
+  const phone = c.phone ?? options.fill?.phone ?? null
+  if (!phone) {
+    throw badRequest(
+      'phone_invalid',
+      `${c.name} has no phone number, and a buyer needs one. Add them as a new buyer instead.`,
+    )
+  }
+  const kept: Kept[] = []
+  const country = fillBlank(c.country, input.country, 'country', kept)
+  if (!country) {
+    throw badRequest('country_needed', `Choose ${c.name}'s country of residence.`)
+  }
+  const city = fillBlank(c.city, input.city, 'city', kept)
+  const email = fillBlank(c.email, input.email, 'email', kept)
+  const timeZone = c.timeZone
+    ? fillBlank(c.timeZone, input.timeZone, 'timeZone', kept)
+    : timeZoneFor(country, input.timeZone)
+  const rcNumber =
+    c.kind === 'company' && !c.rcNumber ? (options.fill?.rcNumber ?? null) : c.rcNumber
+  const newPhone = phone !== c.phone ? phone : null
+  const newEmail = email && !c.email ? email : null
+  if (newPhone || newEmail) {
+    const matches = await findMatches(tx, ctx, {
+      phone: newPhone,
+      email: newEmail,
+      excludeId: c.id,
+    })
+    assertNoDuplicate(matches, undefined)
+  }
+  if (rcNumber !== c.rcNumber) await assertRcFree(tx, ctx, rcNumber, c.id)
+  const roles: ContactRole[] = [...c.roles, 'buyer']
+  const next = { ...c, phone, country, city, email, timeZone, rcNumber }
+  const filled = changedFields(auditFields(c), auditFields(next))
+  await tx
+    .update(contacts)
+    .set({
+      roles,
+      phone,
+      country,
+      city,
+      email,
+      timeZone,
+      rcNumber,
+      version: sql`${contacts.version} + 1`,
+    })
+    .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, c.id)))
+    .catch(rcRace(rcNumber))
+  if (Object.keys(filled.after).length > 0) await bumpVendorVersion(tx, ctx, c.id)
+  await addBuyerRole(tx, ctx, c.id)
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'sales.buyer.created',
+    actor: actorOf(ctx),
+    target: buyerTarget(c),
+    after: filled.after,
+    metadata: {
+      existingContact: true,
+      rolesBefore: roleLabels(c.roles),
+      rolesAfter: roleLabels(roles),
+      ...(kept.length > 0 && { kept }),
+      ...(options.via && { via: options.via }),
+    },
+  })
+  return { id: c.id, name: c.name, kind: c.kind, kept }
 }
 
 type Changes = Omit<

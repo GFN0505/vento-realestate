@@ -36,7 +36,7 @@ import {
   keepUpload,
   signDownload,
 } from '@/modules/files/files.records'
-import { sealIdNumber } from '@/pii/id-numbers'
+import { type SealedIdNumber, sealIdNumber } from '@/pii/id-numbers'
 import { lockKycIds } from '@/pii/rotation'
 import { activateReady } from './activation'
 import {
@@ -164,15 +164,19 @@ async function replaceCurrent(tx: DbOrTx, ctx: Ctx, contactId: string, kind: Kyc
   return rows.length > 0
 }
 
+/** A document a save adds: the caller's kept upload, or a file Accept already recorded as held. */
+export type KycDocumentToAdd = { kind: KycDocumentKind; fileId: string; attached?: boolean }
+
 /** Attaches the caller's kept upload as the current document of its kind; returns the marker. */
 async function addDocument(
   tx: DbOrTx,
   ctx: Ctx,
   contactId: string,
-  kind: KycDocumentKind,
-  fileId: string,
+  doc: KycDocumentToAdd,
 ): Promise<string> {
-  await attachFile(tx, ctx, fileId, 'kyc_document', { kept: true })
+  const { kind, fileId } = doc
+  // Accept copied the applicant's scan to kept/ as the accepter's file, attached (decision 0047).
+  if (!doc.attached) await attachFile(tx, ctx, fileId, 'kyc_document', { kept: true })
   const replaced = await replaceCurrent(tx, ctx, contactId, kind)
   await tx.insert(buyerKycDocuments).values({
     organizationId: ctx.organizationId,
@@ -244,126 +248,175 @@ export async function saveKyc(ctx: Ctx, input: SaveInput): Promise<KycDetail> {
     // The same-ID check compares hashes: one save at a time per organization (and rotation).
     if (input.idNumber !== undefined) await lockKycIds(tx, ctx.organizationId)
     const { b, k } = await lockForChange(tx, ctx, input.contactId, input.expectedVersion)
-    const company = b.kind === 'company'
-    const idType = keep(input.idType, k.idType)
-    const idIssuingCountry =
-      idType === 'passport' ? keep(input.idIssuingCountry, k.idIssuingCountry) : null
-    const idExpiresOn = idTypeExpires(idType) ? keep(input.idExpiresOn, k.idExpiresOn) : null
-    // A number means nothing without its type and (passport) country: changing either needs it
-    // typed again, as the hash can't be redone without decrypting (decision 0041).
-    const identityChanged = idType !== k.idType || idIssuingCountry !== k.idIssuingCountry
-    if (identityChanged && k.idNumberHash && input.idNumber === undefined) {
-      throw badRequest('id_number_needed', 'Type the ID number again for the new ID.')
-    }
-    let sealed: Awaited<ReturnType<typeof sealIdNumber>> | null = null
-    if (input.idNumber !== undefined) {
-      if (!idType) throw badRequest('id_number_invalid', 'Choose the ID type first.')
-      const problem = validateIdNumber(idType, input.idNumber)
-      if (problem) throw badRequest('id_number_invalid', problem)
-      sealed = await sealIdNumber(
-        tx,
-        { organizationId: ctx.organizationId, contactId: b.id },
-        { type: idType, country: idIssuingCountry, number: input.idNumber },
-      )
-      if (sealed.hash.equals(k.idNumberHash ?? Buffer.alloc(0)) && !identityChanged) sealed = null
-      else await assertIdFree(tx, ctx, b, sealed.hash, KYC_ID_TYPE_LABELS[idType])
-    }
-    const sourceOfFunds = keep(input.sourceOfFunds, k.sourceOfFunds)
-    const sourceOfFundsNote =
-      sourceOfFunds === 'other' ? keep(input.sourceOfFundsNote, k.sourceOfFundsNote) : null
-    const pep = keep(input.pep, k.pep)
-    const pepNote = pep === true ? keep(input.pepNote, k.pepNote) : null
-    if (sourceOfFunds === 'other' && !sourceOfFundsNote) {
-      throw badRequest('note_required', 'Tell us more about where the money comes from.')
-    }
-    if (pep === true && !pepNote) {
-      throw badRequest('note_required', 'Say which public role, and the checks you did.')
-    }
-    const next = {
-      directorName: company ? keep(input.directorName, k.directorName) : null,
-      idType,
-      idIssuingCountry,
-      idExpiresOn,
-      occupation: company ? null : keep(input.occupation, k.occupation),
-      sourceOfFunds,
-      sourceOfFundsNote,
-      pep,
-      pepNote,
-    }
-    // Markers only, never values, not even the ID type (decision 0041).
-    const markers: Record<string, string> = {}
-    for (const key of Object.keys(next) as (keyof typeof next)[]) {
-      if (next[key] !== k[key]) markers[key] = personalMarker(k[key], next[key])
-    }
-    if (sealed) markers.identityNumber = k.idNumberHash ? 'Changed' : 'Added'
-    const address = keep(input.address, b.address)
-    if (address !== b.address) {
-      const locked = sharedFieldsLocked(ctx, b)
-      if (locked) throw conflict('shared_fields_locked', locked)
-      markers.address = personalMarker(b.address, address)
-      await tx
-        .update(contacts)
-        .set({ address, version: sql`${contacts.version} + 1` })
-        .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, b.id)))
-      await tx
-        .update(vendorProfiles)
-        .set({ version: sql`${vendorProfiles.version} + 1` })
-        .where(
-          and(
-            eq(vendorProfiles.organizationId, ctx.organizationId),
-            eq(vendorProfiles.contactId, b.id),
-          ),
-        )
-    }
-    if (input.idScanFileId) {
-      markers.idScan = await addDocument(tx, ctx, b.id, 'id_scan', input.idScanFileId)
-    } else if (sealed && k.idNumberHash && (await replaceCurrent(tx, ctx, b.id, 'id_scan'))) {
-      // A new number makes the old scan history: the form asks for a new one.
-      markers.idScan = 'Removed'
-    }
-    if (input.cacFileId) {
-      markers.cacCertificate = await addDocument(tx, ctx, b.id, 'cac_certificate', input.cacFileId)
-    }
-    if (Object.keys(markers).length === 0) return kycDetail(tx, ctx, b.id)
-    const docs = await currentDocuments(tx, ctx, b.id)
-    const after = {
-      ...k,
-      ...next,
-      idNumberHash: sealed?.hash ?? k.idNumberHash,
-    }
-    const facts = kycFacts({ ...b, address }, after, {
-      hasIdScan: docs.some((d) => d.kind === 'id_scan'),
-      hasCacCertificate: docs.some((d) => d.kind === 'cac_certificate'),
-    })
-    const status = nextStatus(k.status, kycMissing(facts).length === 0, true)
-    await tx
-      .update(buyerKyc)
-      .set({
-        ...next,
-        ...(sealed && {
-          idNumberCiphertext: sealed.ciphertext,
-          idNumberKeyId: sealed.keyId,
-          idNumberHash: sealed.hash,
-          idNumberLast4: sealed.last4,
-        }),
-        status,
-        savedAt: new Date(),
-        savedByUserId: ctx.user.id,
-        // Every saver since the last review is a maker, not only the latest (security M1).
-        makerUserIds: sql`(select array(select distinct unnest(${buyerKyc.makerUserIds} || ${ctx.user.id}::uuid)))`,
-        version: sql`${buyerKyc.version} + 1`,
-      })
-      .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, b.id)))
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'sales.kyc.saved',
-      actor: actorOf(ctx),
-      target: buyerTarget(b),
-      after: markers,
-      metadata: { statusBefore: k.status, statusAfter: status },
-    })
+    const { contactId: _c, expectedVersion: _v, idScanFileId, cacFileId, ...changes } = input
+    const documents: KycDocumentToAdd[] = [
+      ...(idScanFileId ? [{ kind: 'id_scan' as const, fileId: idScanFileId }] : []),
+      ...(cacFileId ? [{ kind: 'cac_certificate' as const, fileId: cacFileId }] : []),
+    ]
+    await saveKycCore(tx, ctx, b, k, changes, { documents })
     return kycDetail(tx, ctx, b.id)
   })
+}
+
+/** What a save changes: a field left out keeps the stored value; null clears it. */
+export type KycChanges = Omit<
+  SaveInput,
+  'contactId' | 'expectedVersion' | 'idScanFileId' | 'cacFileId'
+>
+
+export type KycSaveOptions = {
+  documents: readonly KycDocumentToAdd[]
+  /**
+   * A number already sealed for this buyer (Accept re-seals the applicant's, decision 0047), for
+   * the ID type and country in `changes`. Otherwise `changes.idNumber` is checked and sealed here.
+   */
+  sealed?: SealedIdNumber
+  /** Where the save came from, for the trail (`sales.kyc.saved` metadata). */
+  via?: 'application'
+}
+
+/**
+ * Every rule of a KYC save, in the caller's transaction (the sheet's and Accept's): the buyer and
+ * its KYC locked by the caller (and the KYC ids too when a number is saved); the same-ID check;
+ * the documents; the status (a complete save makes it pending, a change to verified details sends
+ * it back, a flag stays); every saver a maker, so someone else verifies; the audit markers, never
+ * values. Returns the status it leaves.
+ */
+export async function saveKycCore(
+  tx: DbOrTx,
+  ctx: Ctx,
+  b: BuyerRecord,
+  k: KycRow,
+  input: KycChanges,
+  options: KycSaveOptions,
+): Promise<KycStatus> {
+  const company = b.kind === 'company'
+  const idType = keep(input.idType, k.idType)
+  const idIssuingCountry =
+    idType === 'passport' ? keep(input.idIssuingCountry, k.idIssuingCountry) : null
+  const idExpiresOn = idTypeExpires(idType) ? keep(input.idExpiresOn, k.idExpiresOn) : null
+  // A number means nothing without its type and (passport) country: changing either needs it
+  // typed again, as the hash can't be redone without decrypting (decision 0041).
+  const identityChanged = idType !== k.idType || idIssuingCountry !== k.idIssuingCountry
+  const newNumber = options.sealed !== undefined || input.idNumber !== undefined
+  if (identityChanged && k.idNumberHash && !newNumber) {
+    throw badRequest('id_number_needed', 'Type the ID number again for the new ID.')
+  }
+  let sealed: SealedIdNumber | null = options.sealed ?? null
+  if (!sealed && input.idNumber !== undefined) {
+    if (!idType) throw badRequest('id_number_invalid', 'Choose the ID type first.')
+    const problem = validateIdNumber(idType, input.idNumber)
+    if (problem) throw badRequest('id_number_invalid', problem)
+    sealed = await sealIdNumber(
+      tx,
+      { organizationId: ctx.organizationId, contactId: b.id },
+      { type: idType, country: idIssuingCountry, number: input.idNumber },
+    )
+  }
+  if (sealed) {
+    if (!idType) throw badRequest('id_number_invalid', 'Choose the ID type first.')
+    if (sealed.hash.equals(k.idNumberHash ?? Buffer.alloc(0)) && !identityChanged) sealed = null
+    else await assertIdFree(tx, ctx, b, sealed.hash, KYC_ID_TYPE_LABELS[idType])
+  }
+  const sourceOfFunds = keep(input.sourceOfFunds, k.sourceOfFunds)
+  const sourceOfFundsNote =
+    sourceOfFunds === 'other' ? keep(input.sourceOfFundsNote, k.sourceOfFundsNote) : null
+  const pep = keep(input.pep, k.pep)
+  const pepNote = pep === true ? keep(input.pepNote, k.pepNote) : null
+  if (sourceOfFunds === 'other' && !sourceOfFundsNote) {
+    throw badRequest('note_required', 'Tell us more about where the money comes from.')
+  }
+  if (pep === true && !pepNote) {
+    throw badRequest('note_required', 'Say which public role, and the checks you did.')
+  }
+  const next = {
+    directorName: company ? keep(input.directorName, k.directorName) : null,
+    idType,
+    idIssuingCountry,
+    idExpiresOn,
+    occupation: company ? null : keep(input.occupation, k.occupation),
+    sourceOfFunds,
+    sourceOfFundsNote,
+    pep,
+    pepNote,
+  }
+  // Markers only, never values, not even the ID type (decision 0041).
+  const markers: Record<string, string> = {}
+  for (const key of Object.keys(next) as (keyof typeof next)[]) {
+    if (next[key] !== k[key]) markers[key] = personalMarker(k[key], next[key])
+  }
+  if (sealed) markers.identityNumber = k.idNumberHash ? 'Changed' : 'Added'
+  const address = keep(input.address, b.address)
+  if (address !== b.address) {
+    const locked = sharedFieldsLocked(ctx, b)
+    if (locked) throw conflict('shared_fields_locked', locked)
+    markers.address = personalMarker(b.address, address)
+    await tx
+      .update(contacts)
+      .set({ address, version: sql`${contacts.version} + 1` })
+      .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, b.id)))
+    await tx
+      .update(vendorProfiles)
+      .set({ version: sql`${vendorProfiles.version} + 1` })
+      .where(
+        and(
+          eq(vendorProfiles.organizationId, ctx.organizationId),
+          eq(vendorProfiles.contactId, b.id),
+        ),
+      )
+  }
+  const idScan = options.documents.find((d) => d.kind === 'id_scan')
+  const cac = options.documents.find((d) => d.kind === 'cac_certificate')
+  if (idScan) {
+    markers.idScan = await addDocument(tx, ctx, b.id, idScan)
+  } else if (sealed && k.idNumberHash && (await replaceCurrent(tx, ctx, b.id, 'id_scan'))) {
+    // A new number makes the old scan history: the form asks for a new one.
+    markers.idScan = 'Removed'
+  }
+  if (cac) markers.cacCertificate = await addDocument(tx, ctx, b.id, cac)
+  if (Object.keys(markers).length === 0) return k.status
+  const docs = await currentDocuments(tx, ctx, b.id)
+  const after = {
+    ...k,
+    ...next,
+    idNumberHash: sealed?.hash ?? k.idNumberHash,
+  }
+  const facts = kycFacts({ ...b, address }, after, {
+    hasIdScan: docs.some((d) => d.kind === 'id_scan'),
+    hasCacCertificate: docs.some((d) => d.kind === 'cac_certificate'),
+  })
+  const status = nextStatus(k.status, kycMissing(facts).length === 0, true)
+  await tx
+    .update(buyerKyc)
+    .set({
+      ...next,
+      ...(sealed && {
+        idNumberCiphertext: sealed.ciphertext,
+        idNumberKeyId: sealed.keyId,
+        idNumberHash: sealed.hash,
+        idNumberLast4: sealed.last4,
+      }),
+      status,
+      savedAt: new Date(),
+      savedByUserId: ctx.user.id,
+      // Every saver since the last review is a maker, not only the latest (security M1).
+      makerUserIds: sql`(select array(select distinct unnest(${buyerKyc.makerUserIds} || ${ctx.user.id}::uuid)))`,
+      version: sql`${buyerKyc.version} + 1`,
+    })
+    .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, b.id)))
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'sales.kyc.saved',
+    actor: actorOf(ctx),
+    target: buyerTarget(b),
+    after: markers,
+    metadata: {
+      statusBefore: k.status,
+      statusAfter: status,
+      ...(options.via && { via: options.via }),
+    },
+  })
+  return status
 }
 
 /**
