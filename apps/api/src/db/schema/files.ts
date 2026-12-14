@@ -33,7 +33,16 @@ export const filePurpose = pgEnum('file_purpose', FILE_PURPOSE_KEYS)
  * is the tombstone of an unattached upload on its way out (cancel, sweep): set before the bucket
  * delete, so nothing can attach it meanwhile, and retried by the sweep if the bucket fails.
  */
-export const fileStatus = pgEnum('file_status', ['uploading', 'ready', 'rejected', 'deleting'])
+export const fileStatus = pgEnum('file_status', [
+  'uploading',
+  'ready',
+  'rejected',
+  'deleting',
+  // Accept's kept copy of a file held for review, recorded with the decision and settled to
+  // `ready` once the bucket copy is made (after commit, or by the files sweep): kept/ is only
+  // ever written for an Accept that committed (decision 0047).
+  'copying',
+])
 
 export const files = pgTable(
   'files',
@@ -63,6 +72,12 @@ export const files = pgTable(
     completedAt: timestamptz(),
     /** Set by the owning record in its own transaction; from then on the file is kept. */
     attachedAt: timestamptz(),
+    /**
+     * The file held for review this is Accept's kept copy of (decision 0047): marks a file a
+     * stranger sent, so it is only ever downloaded, never shown inline. No foreign key: the
+     * review row is deleted by the files sweep once the copy is made.
+     */
+    copiedFromFileId: uuid(),
     /** When the sweep removed the `incoming/` copy of an attached file (its bytes are in `kept/`). */
     incomingDeletedAt: timestamptz(),
     ...timestamps,
@@ -82,6 +97,12 @@ export const files = pgTable(
     index('files_released_idx')
       .on(t.id)
       .where(sql`${t.status} = 'deleting' and ${t.attachedAt} is not null`),
+    // The files sweep's copy pass: Accept's kept copies not yet in the bucket (decision 0047).
+    // A copy only ever settles to ready, so "a copy not ready" is "copying"; said that way because
+    // an index predicate must be immutable and the enum's ::text cast isn't.
+    index('files_copying_idx')
+      .on(t.id)
+      .where(sql`${t.copiedFromFileId} is not null and ${t.status} <> 'ready'`),
     // The per-person cap on uploads not yet attached.
     index('files_uploader_unattached_idx')
       .on(t.uploadedByUserId, t.status)
@@ -95,7 +116,17 @@ export const files = pgTable(
     // Attached files stay ready, except a held-for-review file released for removal (0047).
     check(
       'files_attached_ready',
-      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text = 'application_document')`,
+      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text = 'application_document') or ${t.status}::text = 'copying'`,
+    ),
+    // A copy of an applicant's file is a KYC document; one still copying is attached, checked
+    // (type, hash and size come from the file it copies) and knows what it copies.
+    check(
+      'files_copied_from_review',
+      sql`${t.copiedFromFileId} is null or ${t.purpose}::text = 'kyc_document'`,
+    ),
+    check(
+      'files_copying',
+      sql`${t.status}::text <> 'copying' or (${t.copiedFromFileId} is not null and ${t.attachedAt} is not null and ${t.contentType} is not null and ${t.sha256} is not null and ${t.completedAt} is not null and ${t.uploadId} is null)`,
     ),
     check(
       'files_image_size',
