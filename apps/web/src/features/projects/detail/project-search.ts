@@ -66,8 +66,8 @@ export type ProjectSearch = {
   request?: string
   /** Units: a unit's sheet over the grid. */
   unit?: string
-  /** Units: Add units, Edit unit (with `unit`), or the price sheet. */
-  units?: 'add' | 'edit' | 'price-sheet'
+  /** Units: Add units, Edit unit (with `unit`), the price sheet, or the import history. */
+  units?: 'add' | 'edit' | 'price-sheet' | 'imports'
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -82,7 +82,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
   const units = tab === 'units'
   const unit = units ? uuidParam(search.unit) : undefined
   const unitsSheet = units
-    ? oneOf(search.units, ['add', 'edit', 'price-sheet'] as const)
+    ? oneOf(search.units, ['add', 'edit', 'price-sheet', 'imports'] as const)
     : undefined
   const yes = (value: unknown) => [true, 1, '1'].includes(value as never)
   return {

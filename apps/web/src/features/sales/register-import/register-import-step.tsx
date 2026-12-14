@@ -1,0 +1,183 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { LoaderCircleIcon } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
+import { toast } from 'sonner'
+import { SaveErrorAlert } from '@/components/access-changed-alert'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { StepBar } from '@/features/import/step-footer'
+import { StepTitle } from '@/features/import/step-title'
+import { apiErrorMessage, errorReason } from '@/lib/api-errors'
+import { useOnline } from '@/lib/connection'
+import { client } from '@/lib/orpc'
+import { refreshAfterRegister, registerCountsQuery, registerRowsKey } from './register-queries'
+import { paidLine, plural, REGISTER_COPY, rowsText, undoFromToday } from './register-words'
+
+type Props = {
+  projectName: string
+  jobId: string
+  /** While the import runs, and once it has: the page stops asking before leaving. */
+  onCommitting: (on: boolean) => void
+  onImported: () => void
+  onBack: () => void
+  /** The rows changed since they were checked: check again, back on the preview. */
+  onRecheck: () => void
+}
+
+/** Refusals that send the person back to the preview to look again. */
+const LOOK_AGAIN = new Set(['rows_changed', 'rows_need_fixing'])
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-heading font-semibold text-lg tabular-nums">{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * Import (board ImportWizard, step 4; plan §6): units, sales and buyers to be added, paid to date
+ * per currency, that nobody is messaged, and the one button that writes it all in one
+ * transaction, "Import 238 rows". Off while offline or while a row still needs fixing.
+ */
+export function RegisterImportStep({
+  projectName,
+  jobId,
+  onCommitting,
+  onImported,
+  onBack,
+  onRecheck,
+}: Props) {
+  const id = useId()
+  const online = useOnline()
+  const queryClient = useQueryClient()
+  const counts = useQuery(registerCountsQuery(jobId))
+  const [pending, setPending] = useState(false)
+  const [rechecking, setRechecking] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const c = counts.data
+
+  if (!c) {
+    return counts.isError ? (
+      <p role="alert" className="text-destructive text-sm">
+        {apiErrorMessage(counts.error)}
+      </p>
+    ) : (
+      <Skeleton className="h-48 w-full" />
+    )
+  }
+
+  async function commit() {
+    setError(null)
+    setPending(true)
+    onCommitting(true)
+    try {
+      await client.sales.registerImport.commit({ jobId })
+      // The staged rows are gone: no Back into a live preview.
+      queryClient.removeQueries({ queryKey: registerCountsQuery(jobId).queryKey })
+      queryClient.removeQueries({ queryKey: registerRowsKey(jobId) })
+      refreshAfterRegister(queryClient)
+      toast.success(`Sales register imported · ${rowsText(c?.ready ?? 0)}`)
+      onImported()
+    } catch (caught) {
+      onCommitting(false)
+      setError(caught)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function recheck() {
+    setRechecking(true)
+    try {
+      const fresh = await client.sales.registerImport.check({ jobId })
+      queryClient.setQueryData(registerCountsQuery(jobId).queryKey, fresh)
+      void queryClient.invalidateQueries({ queryKey: registerRowsKey(jobId) })
+      onRecheck()
+    } catch (caught) {
+      setError(caught)
+    } finally {
+      setRechecking(false)
+    }
+  }
+
+  const lookAgain = LOOK_AGAIN.has(errorReason(error) ?? '')
+  const off = pending || !online || c.needsFix > 0 || c.ready === 0
+  const paid = paidLine(c.paid)
+  return (
+    // Phones: room under the last line for the sticky step bar.
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4 max-md:pb-24">
+      <StepTitle id={`${id}-title`}>
+        Ready to import {rowsText(c.ready)} into {projectName}
+      </StepTitle>
+      <dl className="grid gap-4 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <Fact label="Units">
+          {c.units.new.toLocaleString('en-NG')} new
+          {c.units.existing > 0 && (
+            <span className="block font-normal font-sans text-muted-foreground text-xs">
+              {plural(c.units.existing, 'unit', 'units')} already in Vento Real Estate
+            </span>
+          )}
+        </Fact>
+        <Fact label="Sales">{c.sales.toLocaleString('en-NG')}</Fact>
+        <Fact label="Buyers">
+          {c.buyers.new.toLocaleString('en-NG')} new
+          {c.buyers.matched > 0 && (
+            <span className="block font-normal font-sans text-muted-foreground text-xs">
+              {c.buyers.matched.toLocaleString('en-NG')} already in Vento Real Estate
+            </span>
+          )}
+        </Fact>
+        <Fact label="Paid to date">{paid ?? 'None'}</Fact>
+      </dl>
+      {c.skipped > 0 && (
+        <p className="text-muted-foreground text-sm">
+          {rowsText(c.skipped)} skipped (you chose to skip them).
+        </p>
+      )}
+      {c.blockedRows > 0 && (
+        <p className="text-sm">
+          {plural(c.blockedRows, 'sale is', 'sales are')} on land under a caveat. They're recorded
+          as existing sales; new sales there stay blocked.
+        </p>
+      )}
+      <p className="text-muted-foreground text-sm">
+        {REGISTER_COPY.noMessages} You can undo this whole import until {undoFromToday()}.
+      </p>
+      {error !== null && (
+        <div className="flex flex-col items-start gap-2">
+          <SaveErrorAlert error={error} />
+          {lookAgain && (
+            <Button
+              variant="outline"
+              onClick={() => void recheck()}
+              disabled={rechecking}
+              className="max-md:h-11"
+            >
+              {rechecking && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+              Check rows again
+            </Button>
+          )}
+        </div>
+      )}
+      <StepBar>
+        <Button variant="outline" onClick={onBack} disabled={pending} className="max-md:h-11">
+          Back
+        </Button>
+        <span id={`${id}-why`} role="status" className="flex-1 text-muted-foreground text-sm">
+          {online ? '' : REGISTER_COPY.offline}
+        </span>
+        <Button
+          onClick={() => void commit()}
+          disabled={off}
+          aria-describedby={off && !online ? `${id}-why` : undefined}
+          className="max-md:h-11"
+        >
+          {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+          Import {rowsText(c.ready)}
+        </Button>
+      </StepBar>
+    </section>
+  )
+}

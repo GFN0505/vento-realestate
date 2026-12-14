@@ -46,6 +46,10 @@ export function SubscriptionHeader({ s, onExtend, onShare, sharing }: Props) {
           </h1>
           <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           {s.overdue && <StatusBadge tone="rose">Overdue</StatusBadge>}
+          {/* Brought in by a sales register import (slice 5): the day it came in. */}
+          {s.importedOn && (
+            <StatusBadge tone="slate">Imported {dueDateText(s.importedOn)}</StatusBadge>
+          )}
         </div>
         <p className="text-pretty text-[13px] text-muted-foreground">
           <Link

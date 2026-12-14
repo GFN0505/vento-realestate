@@ -132,9 +132,6 @@ const ALLOWED = [
   'features/projects/detail/project-search.ts',
   'features/site-diary/feed/diary-search.ts',
   'features/material-rates/rates-search.ts',
-  'features/projects/costs/import/import-search.ts',
-  // The import steps' list, a leaf the import pages' address parsers read (Sales slice 5 PR 3).
-  'features/import/import-step-list.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
   'features/sales/prices/price-lists-search.ts',
@@ -353,6 +350,21 @@ const CHUNK_BUDGETS = [
     name: 'From their application card',
     roots: ['src/features/contacts/application-card.tsx'],
     kb: 4,
+  },
+  // Sales slice 5 plan §6 (PR 4): Import sales register (the route's door and the page) ≤ 80 KB,
+  // the spreadsheet reader loading only after a file is chosen; its import history sheet ≤ 15 KB.
+  {
+    name: 'Import sales register',
+    roots: [
+      'src/routes/_app/_shell/sales_.import.tsx?tsr-split=component',
+      'src/features/sales/register-import/register-import-page.tsx',
+    ],
+    kb: 80,
+  },
+  {
+    name: 'Sales register import history',
+    roots: ['src/features/sales/register-import/register-history-sheet.tsx'],
+    kb: 15,
   },
 ]
 

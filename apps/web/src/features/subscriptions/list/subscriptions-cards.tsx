@@ -28,6 +28,7 @@ export function SubscriptionsCards({ rows }: { rows: readonly SubscriptionRow[] 
                 </span>
                 <span className="text-muted-foreground text-xs tabular-nums">
                   {s.number} · {s.unit.number} · {s.project.name}
+                  {s.imported && ' · Imported'}
                 </span>
                 <span className="text-xs tabular-nums">
                   <span className="font-medium">{moneyText(s.contractPrice, s.currency)}</span>
