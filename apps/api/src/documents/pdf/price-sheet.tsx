@@ -420,7 +420,12 @@ function Footer({ view }: { view: AnyView }) {
   )
 }
 
-/** Metadata names the company, never the renderer or the platform (design §7.7). */
+/**
+ * Metadata names the company, never the renderer or the platform (design §7.7). Every body block
+ * among the Page's direct children spreads BODY itself: no single wrapper, because react-pdf
+ * honours a table part's `break` only on the Page's own children, and the Page can't carry the
+ * lineHeight without pushing the footer's page number off the page (see BODY_LINE).
+ */
 function SheetDocument({
   view,
   title,

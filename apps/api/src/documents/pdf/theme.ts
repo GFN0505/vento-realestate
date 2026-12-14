@@ -17,7 +17,7 @@ export const NAVY = '#121A3F'
  * points, not a bare 1.4, because a bare number is multiplied by the font size of the element it
  * sits on (18 by default on a View), where the Page's 1.4 gave every text 13.3 pt.
  */
-export const BODY_LINE = `${9.5 * 1.4}pt`
+export const BODY_LINE = '13.3pt'
 
 export const styles = StyleSheet.create({
   page: {

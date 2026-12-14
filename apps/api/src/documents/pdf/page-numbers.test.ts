@@ -154,7 +154,7 @@ const sheet: SheetView = {
   ogDescription: '',
 }
 
-const documents: Record<string, ReactElement> = {
+const documents = {
   'letter of offer': createElement(LetterOfOfferDocument, {
     snapshot: letter,
     logo: null,
@@ -179,7 +179,7 @@ const documents: Record<string, ReactElement> = {
     projectName: null,
     form: snapshotOf(DEFAULT_FORM_OPTIONS),
   }),
-}
+} satisfies Record<string, ReactElement>
 
 describe('page numbers on every PDF', () => {
   it.each(Object.entries(documents))('the %s has no lineHeight above its page number', (_, doc) => {
@@ -194,7 +194,7 @@ describe('page numbers on every PDF', () => {
   })
 
   it('reads the running header, a `render` View, as well as the page numbers', () => {
-    const texts = renderAncestors(documents['price sheet'] as ReactElement).map((n) => n.text)
+    const texts = renderAncestors(documents['price sheet']).map((n) => n.text)
     expect(texts).toEqual([sheet.title, 'as at 8 Dec 2026', 'Page 2 of 2'])
   })
 })
@@ -204,17 +204,22 @@ describe('page numbers printed', { timeout: 60_000 }, () => {
     ['letter of offer', 'LO-0001 v1 · '],
     ['price sheet', ''],
     ['purchase order', 'PO-0001 · '],
-  ])('the %s prints its page number on every page', async (name, prefix) => {
-    const pages = await renderedPageTexts(documents[name] as ReactElement)
-    expect(pages.length).toBeGreaterThanOrEqual(2)
-    pages.forEach((text, i) => {
-      expect(text).toContain(`${prefix}Page ${i + 1} of ${pages.length}`)
-    })
-  })
+    ['combined price sheet', ''],
+    ['application form', ''],
+  ] satisfies [keyof typeof documents, string][])(
+    'the %s prints its page number on every page',
+    async (name, prefix) => {
+      const pages = await renderedPageTexts(documents[name])
+      expect(pages.length).toBeGreaterThanOrEqual(2)
+      pages.forEach((text, i) => {
+        expect(text).toContain(`${prefix}Page ${i + 1} of ${pages.length}`)
+      })
+    },
+  )
 
   // The running header is a `render` View: it inherited the Page's lineHeight too.
   it('the price sheet repeats its title and date at the top of every later page', async () => {
-    const pages = await renderedPageTexts(documents['price sheet'] as ReactElement)
+    const pages = await renderedPageTexts(documents['price sheet'])
     for (const text of pages.slice(1)) {
       expect(text).toContain(`${sheet.title}\nas at 8 Dec 2026`)
     }
