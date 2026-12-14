@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { build, defineConfig, type Plugin } from 'vite'
 
 const apiUrl = process.env.VITE_API_PROXY ?? 'http://localhost:3000'
 
@@ -31,6 +31,32 @@ function skipLoadedPreloads(): Plugin {
   }
 }
 
+/**
+ * In development the API's /apply page asks for /apply.js at this origin: built on request from
+ * vite.apply.config.ts (a second or so), the same IIFE production serves. Never in a build.
+ */
+function devApplyScript(): Plugin {
+  return {
+    name: 'vento:dev-apply-script',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/apply.js', async (_req, res) => {
+        const out = await build({
+          configFile: 'vite.apply.config.ts',
+          logLevel: 'warn',
+          build: { write: false, minify: false },
+        })
+        const chunk = (Array.isArray(out) ? out : [out])
+          .flatMap((o) => ('output' in o ? o.output : []))
+          .find((f) => f.type === 'chunk')
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(chunk && chunk.type === 'chunk' ? chunk.code : '')
+      })
+    },
+  }
+}
+
 export default defineConfig({
   // The router plugin must run before React so route files are code-split.
   plugins: [
@@ -38,6 +64,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     skipLoadedPreloads(),
+    devApplyScript(),
   ],
   resolve: { tsconfigPaths: true },
   // The e2e dev server gets its own dependency cache, so it never re-optimises (and reloads)
@@ -77,7 +104,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Same origin in development: no CORS, and auth cookies just work.
-    // /p is the public price sheet, rendered by the API (decision 0044).
-    proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl, '/p/': apiUrl },
+    // /p is the public price sheet and /apply the application form, both drawn by the API
+    // (decisions 0044 and 0046); /apply.js is this app's (devApplyScript).
+    proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl, '/p/': apiUrl, '/apply/': apiUrl },
   },
 })

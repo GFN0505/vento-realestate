@@ -356,3 +356,29 @@ if (over.length > 0) {
   process.stderr.write(`\nbundle-check: lazy chunks over budget:\n  ${over.join('\n  ')}\n`)
   process.exit(1)
 }
+
+// The public application form's script (Sales slice 4 plan §8, decision 0046): one classic file
+// the API's page loads before the form, on a prospect's phone over whatever signal they have.
+// ≤ 12 KB gzipped, and none of React, zod or decimal.js (it checks with the shared pure rules).
+const APPLY_BUDGET_KB = 12
+const applyPath = join(dist, 'apply.js')
+let applyBytes
+try {
+  applyBytes = gzipSync(readFileSync(applyPath)).length
+} catch {
+  process.stderr.write('bundle-check: no apply.js in the build. Run vite.apply.config.ts too.\n')
+  process.exit(2)
+}
+out(
+  `\nPublic application form script, gzipped:\n  ${kb(applyBytes).padStart(7)} KB  apply.js (budget ${APPLY_BUDGET_KB} KB)`,
+)
+const applySources = JSON.parse(readFileSync(`${applyPath}.map`, 'utf8')).sources ?? []
+const applyHeavy = applySources.filter((source) =>
+  [...HEAVY, 'node_modules/react', 'node_modules/@orpc/'].some((part) => source.includes(part)),
+)
+if (applyBytes > APPLY_BUDGET_KB * 1000 || applyHeavy.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: apply.js is ${kb(applyBytes)} KB (budget ${APPLY_BUDGET_KB} KB)${applyHeavy.length ? ` and loads ${applyHeavy.join(', ')}` : ''}.\n`,
+  )
+  process.exit(1)
+}

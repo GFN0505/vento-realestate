@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build -c vite.sw.config.ts --logLevel warn && node scripts/sw-precache.mjs",
-    "bundle:check": "vite build --sourcemap hidden --outDir node_modules/.bundle-check --emptyOutDir --logLevel warn && node scripts/bundle-check.mjs node_modules/.bundle-check",
+    "build": "vite build && vite build -c vite.sw.config.ts --logLevel warn && vite build -c vite.apply.config.ts --logLevel warn && node scripts/sw-precache.mjs",
+    "bundle:check": "vite build --sourcemap hidden --outDir node_modules/.bundle-check --emptyOutDir --logLevel warn && APPLY_OUT_DIR=node_modules/.bundle-check vite build -c vite.apply.config.ts --sourcemap hidden --logLevel warn && node scripts/bundle-check.mjs node_modules/.bundle-check",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/sw/tsconfig.json",
     "test": "vitest run",
