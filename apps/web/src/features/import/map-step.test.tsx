@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { draftFor } from './import-draft'
-import { testFields as fields, testFile } from './import-fields.fixture'
+import { testFields as fields, groupedFields, testFile } from './import-fields.fixture'
 import { MapStep } from './map-step'
 
 const draft = draftFor(
@@ -40,5 +40,14 @@ describe('the shared Map columns step', () => {
       />,
     )
     expect(screen.getByRole('alert')).toHaveTextContent('Map a column to Name.')
+  })
+
+  it("groups the fields, a locked group's shown but not pickable, saying why", () => {
+    render(<MapStep fields={groupedFields} words={words} draft={draft} onDraft={() => {}} />)
+    const select = screen.getByRole('combobox', { name: 'Field for Notes' })
+    expect(within(select).getByRole('group', { name: 'Paid to date' })).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'Paid' })).toBeDisabled()
+    expect(within(select).getByRole('option', { name: 'Name' })).toBeEnabled()
+    expect(screen.getByText('Only finance imports paid to date.')).toBeVisible()
   })
 })

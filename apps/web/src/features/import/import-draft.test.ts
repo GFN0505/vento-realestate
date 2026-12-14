@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bodyRowCount, draftFor, stagedRows, withHeadingRow } from './import-draft'
-import { testFields as fields, testFile } from './import-fields.fixture'
+import { templateRows } from './import-fields'
+import { testFields as fields, groupedFields, testFile } from './import-fields.fixture'
 
 const rows = [
   ['Our company', ''],
@@ -27,5 +28,23 @@ describe('the shared import draft', () => {
     const d = draftFor(fields, testFile(rows))
     expect(bodyRowCount(d)).toBe(2)
     expect(stagedRows(fields, d).map((r) => r.rowNumber)).toEqual([3, 5])
+  })
+
+  it("uses the kind's own matcher instead of the prefix match when it has one", () => {
+    const d = draftFor(groupedFields, testFile([['Name', 'Quantity (bags)', 'Paid']]))
+    expect(d.mapping).toEqual({ name: 'A' })
+    expect(draftFor(fields, testFile([['Name', 'Qty (bags)']])).mapping).toEqual({
+      name: 'A',
+      quantity: 'B',
+    })
+  })
+
+  it('never suggests a locked field, and leaves it out of the template', () => {
+    const d = draftFor(groupedFields, testFile([['Name', 'Quantity', 'Paid']]))
+    expect(d.mapping).toEqual({ name: 'A', quantity: 'B' })
+    expect(templateRows(groupedFields)).toEqual([
+      ['Name', 'Quantity'],
+      ['Cement', '2'],
+    ])
   })
 })

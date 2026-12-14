@@ -1,8 +1,11 @@
 import { bodyRowCount, type ImportDraft, stagedRows } from './import-draft'
 import type { ImportFields } from './import-fields'
+import { IMPORT_STEPS } from './import-step-list'
 
-/** The five steps every import walks (board ImportWizard). Each kind's address lists them too. */
-export type ImportStep = 'upload' | 'map' | 'preview' | 'import' | 'summary'
+export { IMPORT_STEPS }
+
+/** The five steps every import walks (board ImportWizard). */
+export type ImportStep = (typeof IMPORT_STEPS)[number]
 
 /** The step part of an import page's address: Upload is the bare address. */
 export type StepPatch = { step?: Exclude<ImportStep, 'upload'> }

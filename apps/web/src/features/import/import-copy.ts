@@ -4,6 +4,7 @@
  */
 export const FLOW_COPY = {
   dontImport: "Don't import",
+  chooseAnother: 'Choose another file',
   cancelled: 'This import was cancelled. Choose the file again.',
   elsewhere: "This import isn't on this project. Choose the file to start one here.",
   couldNotLoad: "This import couldn't load. Check your connection and try again.",

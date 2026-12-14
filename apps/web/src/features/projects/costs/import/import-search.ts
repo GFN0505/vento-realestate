@@ -1,4 +1,5 @@
-import type { ImportStep as SharedStep } from '@/features/import/step-rules'
+import { IMPORT_STEPS } from '@/features/import/import-step-list'
+import type { ImportStep } from '@/features/import/step-rules'
 import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
 
 /*
@@ -7,14 +8,8 @@ import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
  * this one file). The staged job is in the address, so a reload or Back keeps it.
  */
 
-export const IMPORT_STEPS = [
-  'upload',
-  'map',
-  'preview',
-  'import',
-  'summary',
-] as const satisfies readonly SharedStep[]
-export type ImportStep = (typeof IMPORT_STEPS)[number]
+export type { ImportStep }
+export { IMPORT_STEPS }
 
 export type ImportSearch = {
   /** Upload is the bare address. */

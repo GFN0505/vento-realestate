@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { StatusBadge } from '@/components/status-badge'
+import { FieldOptions } from './field-options'
 import { columnsOf, type ImportDraft } from './import-draft'
 import type { ImportFields, ImportMapping } from './import-fields'
 import { StepTitle } from './step-title'
@@ -43,6 +44,13 @@ export function MapStep<F extends string>({ fields, words, draft, onDraft }: Pro
           {matched} of {columns.length} columns matched. Check each one, or choose{' '}
           {words.dontImport}.
         </p>
+        {fields.groups
+          ?.filter((g) => g.locked)
+          .map((g) => (
+            <p key={g.label} className="text-muted-foreground text-sm">
+              <span className="font-medium text-foreground">{g.label}:</span> {g.locked}
+            </p>
+          ))}
       </div>
       <div className="overflow-hidden rounded-lg border bg-card">
         <table className="w-full text-sm">
@@ -85,11 +93,7 @@ export function MapStep<F extends string>({ fields, words, draft, onDraft }: Pro
                       onChange={(e) => choose(c.letter, e.target.value as F | '')}
                     >
                       <option value="">{words.dontImport}</option>
-                      {fields.order.map((f) => (
-                        <option key={f} value={f}>
-                          {fields.labels[f]}
-                        </option>
-                      ))}
+                      <FieldOptions fields={fields} />
                     </NativeSelect>
                   </td>
                   <td className="max-w-56 truncate px-4 py-2.5 text-muted-foreground max-md:hidden">

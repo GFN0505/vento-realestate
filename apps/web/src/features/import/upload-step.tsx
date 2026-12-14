@@ -16,7 +16,7 @@ import {
   sheetName,
   withHeadingRow,
 } from './import-draft'
-import type { ImportFields } from './import-fields'
+import { type ImportFields, templateRows } from './import-fields'
 import { ReadCancelled, ReadProblem, readFile } from './read-file'
 import { StepTitle } from './step-title'
 import { downloadText, templateCsv } from './template-csv'
@@ -33,6 +33,8 @@ export type UploadWords = {
   replace: string
   dropHint: string
   chooseFile: string
+  /** With a file chosen. */
+  chooseAnother: string
   template: string
   reading: string
 }
@@ -118,7 +120,7 @@ export function UploadStep<F extends string>({
         }
         done={draft !== null}
         hint={reading ? words.reading : draft && !touch ? words.replace : words.dropHint}
-        choose={draft ? 'Choose another file' : words.chooseFile}
+        choose={draft ? words.chooseAnother : words.chooseFile}
         reading={reading}
         onFile={(file) => void pick(file)}
       />
@@ -168,12 +170,7 @@ export function UploadStep<F extends string>({
       <Button
         variant="ghost"
         className="w-fit max-md:min-h-11"
-        onClick={() =>
-          downloadText(
-            fields.template.fileName,
-            templateCsv([fields.order.map((f) => fields.labels[f]), ...fields.template.rows]),
-          )
-        }
+        onClick={() => downloadText(fields.template.fileName, templateCsv(templateRows(fields)))}
       >
         <DownloadIcon aria-hidden />
         {words.template}

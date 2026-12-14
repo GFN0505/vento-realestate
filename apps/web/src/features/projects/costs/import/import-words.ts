@@ -51,9 +51,9 @@ export const REVIEW_COPY = {
 export const steps = IMPORT_STEP_LABELS
 
 const items = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'item' : 'items'}`
-const rows = rowsText
 
-export { items as itemsText, rows as rowsText }
+export { rowsText } from '@/features/import/import-copy'
+export { items as itemsText }
 
 const itemsTextOf = items
 
@@ -73,7 +73,7 @@ export function countsLine(c: {
     c.needsFix > 0 && `${c.needsFix.toLocaleString('en-NG')} need fixing`,
     c.headings > 0 && `${c.headings} ${c.headings === 1 ? 'heading' : 'headings'}`,
     c.subtotals > 0 && `${c.subtotals} ${c.subtotals === 1 ? 'subtotal' : 'subtotals'} skipped`,
-    c.skipped > 0 && `${rows(c.skipped)} skipped`,
+    c.skipped > 0 && `${rowsText(c.skipped)} skipped`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -93,9 +93,9 @@ export function totalsLine(c: {
   if (c.fileTotal === c.total) return line
   const why =
     c.needsFix > 0
-      ? `${rows(c.needsFix)} still ${c.needsFix === 1 ? 'needs' : 'need'} fixing`
+      ? `${rowsText(c.needsFix)} still ${c.needsFix === 1 ? 'needs' : 'need'} fixing`
       : c.skipped > 0
-        ? `${rows(c.skipped)} skipped`
+        ? `${rowsText(c.skipped)} skipped`
         : 'rates rounded to the kobo'
   return `${line} · ${why}`
 }

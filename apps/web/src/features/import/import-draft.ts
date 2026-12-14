@@ -1,5 +1,5 @@
-import { findHeadingRow } from './heading-row'
-import type { ImportFields, ImportMapping } from './import-fields'
+import { fieldOf, findHeadingRow, type Match } from './heading-row'
+import { type ImportFields, type ImportMapping, lockedFields } from './import-fields'
 import { type FileColumn, fileColumns, mappedRows, suggestMapping } from './mapping'
 import type { ReadFile } from './read-file'
 
@@ -18,6 +18,22 @@ export type ImportDraft<F extends string = string> = {
   mapping: ImportMapping<F>
 }
 
+/** How the kind names a heading's field: its own matcher or its synonyms, never a locked field. */
+function matchFor<F extends string>(fields: ImportFields<F>): Match {
+  const locked = lockedFields(fields)
+  if (fields.suggest) {
+    const suggest = fields.suggest
+    return (heading) => {
+      const field = suggest(heading)
+      return field && !locked.has(field) ? field : null
+    }
+  }
+  const synonyms = Object.fromEntries(
+    Object.entries<readonly string[]>(fields.synonyms).filter(([f]) => !locked.has(f as F)),
+  )
+  return (heading) => fieldOf(heading, synonyms)
+}
+
 export const rowsOf = (d: ImportDraft) => d.file.sheets[d.sheet]?.rows ?? []
 export const sheetName = (d: ImportDraft) => d.file.sheets[d.sheet]?.name ?? ''
 export const columnsOf = (d: ImportDraft): FileColumn[] => fileColumns(rowsOf(d), d.headingRow)
@@ -32,7 +48,7 @@ export function withHeadingRow<F extends string>(
   const headingRow = Math.min(Math.max(1, Math.trunc(wanted) || 1), last)
   const columns = fileColumns(rowsOf(d), headingRow)
   // The suggestion's keys come from the kind's own synonyms, so they're its fields.
-  const mapping = suggestMapping(columns, fields.synonyms) as ImportMapping<F>
+  const mapping = suggestMapping(columns, matchFor(fields)) as ImportMapping<F>
   return { ...d, headingRow, mapping }
 }
 
@@ -42,7 +58,7 @@ export function draftFor<F extends string>(
   sheet = fields.likelySheet?.(file) ?? 0,
 ): ImportDraft<F> {
   const rows = file.sheets[sheet]?.rows ?? []
-  const headingRow = findHeadingRow(rows, fields.synonyms)
+  const headingRow = findHeadingRow(rows, matchFor(fields))
   return withHeadingRow(fields, { file, sheet, headingRow, mapping: {} }, headingRow)
 }
 

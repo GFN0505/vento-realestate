@@ -13,6 +13,7 @@ const words: UploadWords = {
   replace: 'Drop another.',
   dropHint: 'Up to 3 rows.',
   chooseFile: 'Choose file',
+  chooseAnother: 'Pick a different file',
   template: 'Download template',
   reading: 'Reading…',
 }
@@ -38,6 +39,7 @@ describe('the shared Upload step', () => {
     renderUpload()
     expect(screen.getByRole('heading', { name: 'Sales register for Parkview' })).toBeVisible()
     expect(screen.getByText('One row per unit.')).toBeVisible()
+    expect(screen.getByText('Pick a different file')).toBeInTheDocument()
   })
 
   it("refuses a file over the kind's row limit", () => {

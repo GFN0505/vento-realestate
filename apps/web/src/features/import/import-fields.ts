@@ -18,6 +18,29 @@ export type ImportFields<F extends string> = {
   mappingProblem: (mapping: ImportMapping<F>) => string | null
   /** The sheet to start on when the file has several; the first by default. */
   likelySheet?: (file: ReadFile) => number
-  /** The template's example rows (under the field labels) and its file name. */
+  /**
+   * The kind's own heading matcher, used instead of the synonyms' prefix match (the sales
+   * register matches exact synonyms only). Locked fields are never suggested.
+   */
+  suggest?: (heading: string) => F | null
+  /**
+   * Map columns' field groups, in order (Unit · Buyer · Sale · Paid to date). A `locked` group
+   * says why it can't be mapped; its fields are never suggested or put in the template.
+   */
+  groups?: readonly { label: string; fields: readonly F[]; locked?: string }[]
+  /** The template's example rows (one cell per field in `order`) and its file name. */
   template: { fileName: string; rows: readonly (readonly string[])[] }
+}
+
+/** The fields this person can't map here (a locked group's). */
+export function lockedFields<F extends string>(fields: ImportFields<F>): ReadonlySet<F> {
+  return new Set((fields.groups ?? []).flatMap((g) => (g.locked ? g.fields : [])))
+}
+
+/** The template: the field labels, then the example rows, locked fields left out. */
+export function templateRows<F extends string>(fields: ImportFields<F>): string[][] {
+  const locked = lockedFields(fields)
+  const keep = fields.order.map((f) => !locked.has(f))
+  const open = (row: readonly string[]) => row.filter((_, i) => keep[i])
+  return [open(fields.order.map((f) => fields.labels[f])), ...fields.template.rows.map(open)]
 }
