@@ -490,6 +490,47 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Changed the letter terms',
     salesWhat.letterTermsUpdated,
   ),
+  'sales.application.sent': s('sales', 'Sent an application form', salesWhat.applicationSent),
+  'sales.application.submitted': s(
+    'sales',
+    'An application was submitted',
+    salesWhat.applicationSubmitted,
+  ),
+  'sales.application.accepted': s(
+    'sales',
+    'Accepted an application',
+    salesWhat.applicationAccepted,
+  ),
+  'sales.application.declined': s(
+    'sales',
+    'Declined an application',
+    salesWhat.applicationDeclined,
+  ),
+  'sales.application.withdrawn': s(
+    'sales',
+    'Withdrew an application link',
+    salesWhat.applicationWithdrawn,
+  ),
+  'sales.application.expired': s(
+    'sales',
+    'An application link expired',
+    salesWhat.applicationExpired,
+  ),
+  'sales.application.erased': s(
+    'sales',
+    'Erased an application’s personal data',
+    salesWhat.applicationErased,
+  ),
+  'sales.application.link_locked': s(
+    'sales',
+    'An application link locked',
+    salesWhat.applicationLinkLocked,
+  ),
+  'sales.application_form.updated': s(
+    'sales',
+    'Changed the application form',
+    salesWhat.applicationFormUpdated,
+  ),
   'sales.schedule.created': s('sales', 'Made the payment schedule', paymentsWhat.scheduleCreated),
   'sales.schedule.voided': s('sales', 'Voided the payment schedule', paymentsWhat.scheduleVoided),
   'sales.schedule.deposit_moved': s('sales', 'Moved the deposit date', paymentsWhat.depositMoved),

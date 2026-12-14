@@ -119,4 +119,44 @@ export const salesWhat = {
   documentVoided: (e: Event) => on('Voided a letter of offer', e),
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
+  applicationSent: (e: Event) =>
+    on(text(e, 'replacesId') ? 'Sent an application form again' : 'Sent an application form', e),
+  applicationSubmitted: (e: Event) => on('An application was submitted', e),
+  applicationAccepted: (e: Event) =>
+    on(
+      text(e, 'mode') === 'existing'
+        ? 'Accepted an application for an existing contact'
+        : 'Accepted an application as a new buyer',
+      e,
+    ),
+  applicationDeclined: (e: Event) => {
+    const reason = text(e, 'reason')
+    const label = reason ? DECLINE_WORDS[reason] : undefined
+    return on(label ? `Declined an application (${label})` : 'Declined an application', e)
+  },
+  applicationWithdrawn: (e: Event) => {
+    const reason = text(e, 'reason')
+    return on(
+      reason === 'replaced'
+        ? 'Withdrew an application link (sent again)'
+        : 'Withdrew an application link',
+      e,
+    )
+  },
+  applicationExpired: (e: Event) => on('An application link expired', e),
+  applicationErased: (e: Event) => on('Erased an application’s personal data and files', e),
+  applicationLinkLocked: (e: Event) => on('An application link locked after 10 refused tries', e),
+  applicationFormUpdated: (e: Event) => {
+    const company = text(e, 'companyName')
+    return on(company ? `Changed ${company}’s application form` : 'Changed the application form', e)
+  },
+}
+
+/** The decline reasons in the trail's words (lower case, inside brackets). */
+const DECLINE_WORDS: Readonly<Record<string, string>> = {
+  incomplete: 'incomplete',
+  duplicate: 'duplicate',
+  not_a_fit: 'not a fit',
+  asked_to_stop: 'asked us to stop',
+  other: 'other',
 }

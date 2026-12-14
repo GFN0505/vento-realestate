@@ -180,6 +180,9 @@ export const badRequestReason = z.enum([
   /** Card receipts come from Paystack only. */
   'method_not_allowed',
   'amount_too_large',
+  // Sales slice 4: the buyer application form.
+  /** The unit, type or plan a link names isn't sellable or offered on that project now. */
+  'interest_invalid',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -585,6 +588,13 @@ export const conflictReason = z.enum([
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
   'request_key_reused',
+  // Sales slice 4: the buyer application form.
+  /** The organization already has 500 open links ("… Withdraw some first."). */
+  'too_many_open_links',
+  /** Send again or Withdraw on a link that isn't open (submitted, ended, already sent again). */
+  'not_sent',
+  /** Accept or decline an application that isn't waiting for review. */
+  'not_submitted',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -89,6 +89,11 @@ export type FilePurposeDef = {
   minWidth?: number
   /** The BAD_REQUEST reason for a wrong kind, size or width; `file_type` / `file_too_large` when absent. */
   invalidReason?: 'logo_invalid'
+  /**
+   * Held for review (decision 0047): written only by the server under `review/`, with no
+   * uploader, attached but erasable. Released files go `deleting` and the files sweep removes them.
+   */
+  heldForReview?: true
 }
 
 // Append only: each is a value of the `file_purpose` enum.
@@ -103,6 +108,7 @@ export const FILE_PURPOSE_KEYS = [
   'brand_logo',
   'letter_of_offer_pdf',
   'receipt_pdf',
+  'application_document',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -232,11 +238,34 @@ export const FILE_PURPOSES = {
     kindMessage: 'Receipts are made by Vento Real Estate.',
     uploadable: false,
   },
+  /**
+   * A prospect's ID photo or CAC certificate from the application form (Sales slice 4, decision
+   * 0047). Only the public submit writes it, straight to `review/` with no uploader, JPEGs
+   * cleaned of metadata on the server. The ID is a photo only (owner, question 2); the CAC
+   * certificate may be a PDF too, which the submit checks per document. Reading one needs Sales
+   * view (the application's procedures add Compliance edit).
+   */
+  application_document: {
+    feature: 'sales.applications',
+    module: 'sales',
+    action: 'view',
+    doing: 'see application documents',
+    maxBytes: 10 * MIB,
+    kinds: ['jpeg', 'pdf'],
+    kindMessage: 'Add a photo of your ID (JPG). A CAC certificate may also be a PDF.',
+    uploadable: false,
+    heldForReview: true,
+  },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 
 /** Whether people may upload files for this purpose (generated documents aren't). */
 export function isUploadable(purpose: FilePurpose): boolean {
   return (FILE_PURPOSES[purpose] as FilePurposeDef).uploadable !== false
+}
+
+/** Whether files of this purpose live under `review/` and may be erased (decision 0047). */
+export function isHeldForReview(purpose: FilePurpose): boolean {
+  return (FILE_PURPOSES[purpose] as FilePurposeDef).heldForReview === true
 }
 
 /** The largest file any purpose accepts (the contract's outer bound). */
