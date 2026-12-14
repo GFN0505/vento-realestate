@@ -1,4 +1,4 @@
-import { DownloadIcon } from 'lucide-react'
+import { DownloadIcon, ShieldCheckIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,8 @@ export type UploadWords = {
   chooseAnother: string
   template: string
   reading: string
+  /** A line under the drop zone: what is sent, what to leave out. */
+  note?: string
 }
 
 type Props<F extends string> = {
@@ -124,6 +126,12 @@ export function UploadStep<F extends string>({
         reading={reading}
         onFile={(file) => void pick(file)}
       />
+      {words.note && (
+        <p className="flex items-start gap-2 text-muted-foreground text-sm">
+          <ShieldCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {words.note}
+        </p>
+      )}
       <p role="alert" className="text-destructive text-sm empty:hidden">
         {problem ?? ''}
       </p>

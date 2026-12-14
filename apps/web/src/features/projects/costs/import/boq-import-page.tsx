@@ -21,7 +21,7 @@ import { discardImport } from './import-actions'
 import type { Draft } from './import-draft'
 import { importCountsQuery, importsQuery, jobQueries } from './import-queries'
 import { ImportReview } from './import-review'
-import type { ImportSearch, ImportStep as Step } from './import-search'
+import { type ImportSearch, type ImportStep as Step, validateImportSearch } from './import-search'
 import { ImportStep } from './import-step'
 import { IMPORT_COPY, steps } from './import-words'
 import { BackToProject, CantImport } from './page-notices'
@@ -41,7 +41,7 @@ const route = getRouteApi('/_app/_shell/projects/$projectId_/import-boq')
  */
 export function BoqImportPage() {
   const { projectId } = route.useParams()
-  const search = route.useSearch()
+  const search = validateImportSearch(route.useSearch() as Record<string, unknown>)
   const navigate = route.useNavigate()
   const queryClient = useQueryClient()
   const access = useEffectiveAccess()
