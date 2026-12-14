@@ -26,6 +26,29 @@ and the plaintext is opened only by key rotation.
   never returned, logged or stored elsewhere, and the application's copy is cleared in the same
   transaction. Key rotation covers waiting applications.
 
+- **Erasure** (*Asked us to stop* at once, or 90 days after a decline) clears the application's
+  prefill and note, deletes its details row, blanks the file's display name and releases its
+  files, for the application and every earlier link it replaced through Send again, in one
+  transaction. A file is released only once no application's details name it (a guard), so the
+  sweep never removes what a waiting application still shows.
+- **Public office (security review M2):** erasing at once an applicant who declared public office
+  needs Compliance edit as well as Sales edit. Before `sales.applications` is released, counsel
+  must confirm what the MLPPA 2022 and the SCUML rules require a developer to keep about a
+  declined applicant (a declared PEP above all), and how long; until then a compliance officer
+  makes that call. The 90-day erasure of declined applications is subject to the same answer.
+- **The real erasure window:** the database row and file record go in the erasing transaction.
+  The bucket object goes at the next daily `files sweep` (at most a day), and on S3 its
+  non-current version a day after that (the `review/` lifecycle rule in the RUNBOOK); R2 keeps no
+  versions. Database backups still hold the erased row until the last backup taken before the
+  erasure ages out, so the backup retention the RUNBOOK sets is part of the window and the
+  privacy notice's "deleted after 90 days" is read as "removed from use after 90 days, from
+  backups when they expire". `review/` is never copied to the out-of-account backup (5a copies
+  `kept/` only).
+- **Privacy notice (NDPA s.27, security review M4):** the fixed notice says who holds the data,
+  why (processing the application and the AML/KYC duty), how long, that it's stored in the EU,
+  the rights to access, correct, delete and object, and the NDPC complaint route, with the
+  company's contact. Counsel signs off its wording before release.
+
 ## Consequences
 - Declined applications can be erased as the owner decided; kept files stay undeletable.
 - One more place holds sealed ID numbers until review; rotation and the planted-number test cover it.
