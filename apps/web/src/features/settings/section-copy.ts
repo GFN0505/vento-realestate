@@ -66,6 +66,19 @@ export const SECTION_COPY: Record<
       'sales defaults',
     ],
   },
+  'application-form': {
+    summary: 'Questions, intro and declaration on buyer application forms',
+    command: 'Settings → Application form',
+    keywords: [
+      'application form',
+      'buyer application',
+      'declaration',
+      'next of kin',
+      'joint applicant',
+      'how did you hear',
+      'intro',
+    ],
+  },
   'payment-plans': {
     summary: 'Deposits, months and price changes buyers can pick',
     keywords: ['payment plans', 'plans', 'instalments', 'deposit', 'outright', 'templates'],

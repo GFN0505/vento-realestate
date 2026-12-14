@@ -105,10 +105,12 @@ test.describe('reaching My security', () => {
     await expect(page).not.toHaveURL(/do=/)
   })
 
-  test('a sales member typing /settings lands on My security while /settings/team still says 403', async ({
+  // Sales view now opens Settings → Application form (Sales slice 4), so an HR member is the one
+  // whose only section is My security.
+  test('an HR member typing /settings lands on My security while /settings/team still says 403', async ({
     as,
   }) => {
-    const page = await as('sales')
+    const page = await as('hr')
 
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/settings\/security$/)

@@ -13,6 +13,8 @@ type Props = {
   onBlur: () => void
   error: string | undefined
   disabled?: boolean
+  /** The Send application form sheet asks "Their phone (optional)". */
+  label?: string
 }
 
 const dialOf = (code: string) => countryOptions().all.get(code)?.dial ?? ''
@@ -31,6 +33,7 @@ export function PhoneField({
   onBlur,
   error,
   disabled,
+  label = 'Phone (WhatsApp)',
 }: Props) {
   const { common, rest } = countryOptions()
   const option = (c: { code: string; dial: string; name: string }) => (
@@ -54,7 +57,7 @@ export function PhoneField({
   }
   return (
     <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={`${id}-phone`}>Phone (WhatsApp)</FieldLabel>
+      <FieldLabel htmlFor={`${id}-phone`}>{label}</FieldLabel>
       <div className="flex gap-2">
         {/* Closed, the picker shows only "+234" so it fits a 375 px phone; open, the list names
             each country. The select stays on top and takes every tap and key. */}

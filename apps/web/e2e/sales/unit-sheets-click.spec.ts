@@ -1,3 +1,4 @@
+import { releaseFlags } from '../support/fixtures'
 import {
   api,
   decideInInbox,
@@ -27,6 +28,7 @@ test('Unit sheet: facts, Hold back and Release for sale with Undo, Open unit, ke
   fixture,
   signIn,
 }, testInfo) => {
+  releaseFlags(fixture.organizationId, ['sales.applications'])
   const grace = await signIn('sales')
   await grace.goto(`/sales/units?project=${fixture.projects[VICTORIA]}`)
   await grace.getByRole('button', { name: /^A-01,/ }).click()
@@ -35,9 +37,11 @@ test('Unit sheet: facts, Hold back and Release for sale with Undo, Open unit, ke
   await expect(sheet).toContainText('3-bed terrace · 180 m² · Block A')
   await expect(sheet).toContainText('₦90,000,000.00')
   await expect(sheet).toContainText('Its own price on Phase 2 prices · from')
-  // Grace can edit and hold back, not archive: no ⋯.
+  // Grace can edit and hold back, not archive: her ⋯ only sends an application form.
   await expect(sheet.getByRole('button', { name: 'Edit' })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'More actions' })).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'More actions' }).click()
+  await expect(grace.getByRole('menuitem')).toHaveText(['Send application form'])
+  await grace.keyboard.press('Escape')
   await expect(sheet.getByRole('link', { name: 'Open unit' })).toBeVisible()
 
   await sheet.getByRole('button', { name: 'Hold back' }).click()

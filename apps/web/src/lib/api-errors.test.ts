@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/client'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isAccessChanged, isHandledElsewhere, toastApiError } from './api-errors'
+import { apiErrorMessage, isAccessChanged, isHandledElsewhere, toastApiError } from './api-errors'
+import { GENERIC_ERROR, NETWORK_ERROR } from './error-copy'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
@@ -52,5 +53,14 @@ describe('api errors', () => {
       }),
     )
     expect(toast.error).toHaveBeenCalledWith('A role called Site engineer already exists.')
+  })
+
+  it('says the connection failed when a gateway could not reach the server, not that it broke', () => {
+    expect(apiErrorMessage(new ORPCError('BAD_GATEWAY', { status: 502 }))).toBe(NETWORK_ERROR)
+    expect(apiErrorMessage(new ORPCError('GATEWAY_TIMEOUT', { status: 504 }))).toBe(NETWORK_ERROR)
+    expect(apiErrorMessage(new TypeError('Failed to fetch'))).toBe(NETWORK_ERROR)
+    expect(apiErrorMessage(new ORPCError('INTERNAL_SERVER_ERROR', { status: 500 }))).toBe(
+      GENERIC_ERROR,
+    )
   })
 })

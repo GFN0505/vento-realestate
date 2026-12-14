@@ -9,6 +9,8 @@ import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
+import { SendFormButton } from '../applications/applications-states'
+import { useOpenSend } from '../applications/use-open-send'
 import { LazyBuyerSheet } from './buyer-sheet-lazy'
 import { BuyersCards } from './buyers-cards'
 import { BUYERS_PAGE_SIZE, buyersListInput, buyersListQuery } from './buyers-queries'
@@ -16,6 +18,7 @@ import { buyersRoute } from './buyers-route'
 import { type BuyersSearch, validateBuyersSearch } from './buyers-search'
 import { AddBuyerButton, BuyersEmpty } from './buyers-states'
 import { BuyersTable } from './buyers-table'
+import { BuyersTabs } from './buyers-tabs'
 import { BuyersToolbar } from './buyers-toolbar'
 import { BUYERS_COPY, buyersLine } from './buyers-words'
 
@@ -28,6 +31,9 @@ export function BuyersPage() {
   usePageTitle(BUYERS_COPY.title, { module: 'sales' })
   const access = useEffectiveAccess()
   const canCreate = can(access.permissions, 'sales', 'create')
+  // Slice 4: Buyers → **Send application form**, the first of its three taps.
+  const canSendForms = canCreate && access.features.has('sales.applications')
+  const openSend = useOpenSend()
   const showKyc = can(access.permissions, 'compliance', 'view')
   const phone = useMediaQuery(PHONE_QUERY)
   const { sheet, ...search } = buyersRoute.useSearch({ select: validateBuyersSearch })
@@ -56,9 +62,17 @@ export function BuyersPage() {
       <PageHeader
         title={BUYERS_COPY.title}
         description={line ?? <span className="invisible">Loading</span>}
-        actions={canCreate && <AddBuyerButton onClick={add} />}
+        actions={
+          canCreate && (
+            <>
+              {canSendForms && <SendFormButton variant="outline" onClick={() => openSend()} />}
+              <AddBuyerButton onClick={add} />
+            </>
+          )
+        }
         className={canCreate ? '[&>div:last-child]:max-md:hidden' : undefined}
       />
+      <BuyersTabs current="buyers" />
       <BuyersToolbar search={search} showKyc={showKyc} update={update} />
       <div
         aria-busy={list.isFetching || undefined}
@@ -118,7 +132,16 @@ export function BuyersPage() {
       </div>
       {canCreate && phone && (
         <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden">
-          <AddBuyerButton onClick={add} className="w-full shadow-lg" />
+          <div className="flex gap-2">
+            {canSendForms && (
+              <SendFormButton
+                variant="outline"
+                onClick={() => openSend()}
+                className="min-w-0 flex-1 bg-card shadow-lg"
+              />
+            )}
+            <AddBuyerButton onClick={add} className="min-w-0 flex-1 shadow-lg" />
+          </div>
         </div>
       )}
       <LazyBuyerSheet

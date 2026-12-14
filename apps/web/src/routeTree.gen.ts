@@ -66,6 +66,7 @@ import { Route as AppShellSalesBuyersRouteImport } from './routes/_app/_shell/sa
 import { Route as AppShellSalesPriceListsRouteImport } from './routes/_app/_shell/sales/price-lists'
 import { Route as AppShellSalesUnitsRouteImport } from './routes/_app/_shell/sales/units'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
+import { Route as AppShellSettingsApplicationFormRouteImport } from './routes/_app/_shell/settings/application-form'
 import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
 import { Route as AppShellSettingsAuditLogRouteImport } from './routes/_app/_shell/settings/audit-log'
 import { Route as AppShellSettingsBrandingRouteImport } from './routes/_app/_shell/settings/branding'
@@ -79,6 +80,7 @@ import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/s
 import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
 import { Route as AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport } from './routes/_app/_shell/finance/receipts.{-$receiptId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
+import { Route as AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport } from './routes/_app/_shell/sales/applications.{-$applicationId}'
 import { Route as AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport } from './routes/_app/_shell/sales/subscriptions.{-$subscriptionId}'
 import { Route as AppShellSalesUnitsUnitIdRouteImport } from './routes/_app/_shell/sales/units_.$unitId'
 import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_shell/settings/roles/index'
@@ -375,6 +377,12 @@ const AppShellSettingsIndexRoute = AppShellSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellSettingsApplicationFormRoute =
+  AppShellSettingsApplicationFormRouteImport.update({
+    id: '/application-form',
+    path: '/application-form',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
 const AppShellSettingsApprovalRulesRoute =
   AppShellSettingsApprovalRulesRouteImport.update({
     id: '/approval-rules',
@@ -449,6 +457,12 @@ const AppShellProjectsProjectIdImportBoqRoute =
     id: '/$projectId_/import-boq',
     path: '/$projectId/import-boq',
     getParentRoute: () => AppShellProjectsRoute,
+  } as any)
+const AppShellSalesApplicationsChar123ApplicationIdChar125Route =
+  AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport.update({
+    id: '/applications/{-$applicationId}',
+    path: '/applications/{-$applicationId}',
+    getParentRoute: () => AppShellSalesRoute,
   } as any)
 const AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route =
   AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport.update({
@@ -525,6 +539,7 @@ export interface FileRoutesByFullPath {
   '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
+  '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/branding': typeof AppShellSettingsBrandingRoute
@@ -543,6 +558,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppShellSettingsIndexRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -593,6 +609,7 @@ export interface FileRoutesByTo {
   '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
+  '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/branding': typeof AppShellSettingsBrandingRoute
@@ -610,6 +627,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppShellSettingsIndexRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -669,6 +687,7 @@ export interface FileRoutesById {
   '/_app/_shell/sales/buyers': typeof AppShellSalesBuyersRoute
   '/_app/_shell/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/_app/_shell/sales/units': typeof AppShellSalesUnitsRoute
+  '/_app/_shell/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/_app/_shell/settings/branding': typeof AppShellSettingsBrandingRoute
@@ -687,6 +706,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
   '/_app/_shell/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/_app/_shell/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/_app/_shell/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/_app/_shell/sales/units_/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
@@ -744,6 +764,7 @@ export interface FileRouteTypes {
     | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
+    | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
     | '/settings/branding'
@@ -762,6 +783,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
+    | '/sales/applications/{-$applicationId}'
     | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
@@ -812,6 +834,7 @@ export interface FileRouteTypes {
     | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
+    | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
     | '/settings/branding'
@@ -829,6 +852,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
+    | '/sales/applications/{-$applicationId}'
     | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
@@ -887,6 +911,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/sales/buyers'
     | '/_app/_shell/sales/price-lists'
     | '/_app/_shell/sales/units'
+    | '/_app/_shell/settings/application-form'
     | '/_app/_shell/settings/approval-rules'
     | '/_app/_shell/settings/audit-log'
     | '/_app/_shell/settings/branding'
@@ -905,6 +930,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/'
     | '/_app/_shell/finance/receipts/{-$receiptId}'
     | '/_app/_shell/projects/$projectId_/import-boq'
+    | '/_app/_shell/sales/applications/{-$applicationId}'
     | '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
     | '/_app/_shell/sales/units_/$unitId'
     | '/_app/_shell/settings/roles/$roleId'
@@ -1319,6 +1345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsIndexRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/settings/application-form': {
+      id: '/_app/_shell/settings/application-form'
+      path: '/application-form'
+      fullPath: '/settings/application-form'
+      preLoaderRoute: typeof AppShellSettingsApplicationFormRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
     '/_app/_shell/settings/approval-rules': {
       id: '/_app/_shell/settings/approval-rules'
       path: '/approval-rules'
@@ -1409,6 +1442,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId/import-boq'
       preLoaderRoute: typeof AppShellProjectsProjectIdImportBoqRouteImport
       parentRoute: typeof AppShellProjectsRoute
+    }
+    '/_app/_shell/sales/applications/{-$applicationId}': {
+      id: '/_app/_shell/sales/applications/{-$applicationId}'
+      path: '/applications/{-$applicationId}'
+      fullPath: '/sales/applications/{-$applicationId}'
+      preLoaderRoute: typeof AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport
+      parentRoute: typeof AppShellSalesRoute
     }
     '/_app/_shell/sales/subscriptions/{-$subscriptionId}': {
       id: '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
@@ -1504,6 +1544,7 @@ interface AppShellSalesRouteChildren {
   AppShellSalesBuyersRoute: typeof AppShellSalesBuyersRoute
   AppShellSalesPriceListsRoute: typeof AppShellSalesPriceListsRoute
   AppShellSalesUnitsRoute: typeof AppShellSalesUnitsRoute
+  AppShellSalesApplicationsChar123ApplicationIdChar125Route: typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route: typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   AppShellSalesUnitsUnitIdRoute: typeof AppShellSalesUnitsUnitIdRoute
 }
@@ -1512,6 +1553,8 @@ const AppShellSalesRouteChildren: AppShellSalesRouteChildren = {
   AppShellSalesBuyersRoute: AppShellSalesBuyersRoute,
   AppShellSalesPriceListsRoute: AppShellSalesPriceListsRoute,
   AppShellSalesUnitsRoute: AppShellSalesUnitsRoute,
+  AppShellSalesApplicationsChar123ApplicationIdChar125Route:
+    AppShellSalesApplicationsChar123ApplicationIdChar125Route,
   AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route:
     AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route,
   AppShellSalesUnitsUnitIdRoute: AppShellSalesUnitsUnitIdRoute,
@@ -1537,6 +1580,7 @@ const AppShellSettingsRolesRouteWithChildren =
   )
 
 interface AppShellSettingsRouteChildren {
+  AppShellSettingsApplicationFormRoute: typeof AppShellSettingsApplicationFormRoute
   AppShellSettingsApprovalRulesRoute: typeof AppShellSettingsApprovalRulesRoute
   AppShellSettingsAuditLogRoute: typeof AppShellSettingsAuditLogRoute
   AppShellSettingsBrandingRoute: typeof AppShellSettingsBrandingRoute
@@ -1551,6 +1595,7 @@ interface AppShellSettingsRouteChildren {
 }
 
 const AppShellSettingsRouteChildren: AppShellSettingsRouteChildren = {
+  AppShellSettingsApplicationFormRoute: AppShellSettingsApplicationFormRoute,
   AppShellSettingsApprovalRulesRoute: AppShellSettingsApprovalRulesRoute,
   AppShellSettingsAuditLogRoute: AppShellSettingsAuditLogRoute,
   AppShellSettingsBrandingRoute: AppShellSettingsBrandingRoute,

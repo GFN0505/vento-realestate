@@ -18,6 +18,7 @@ export type SettingsPath =
   | '/settings/approval-rules'
   | '/settings/audit-log'
   | '/settings/sales'
+  | '/settings/application-form'
   | '/settings/payment-plans'
   | '/settings/security'
 
@@ -30,6 +31,7 @@ export type SettingsKey =
   | 'approval-rules'
   | 'audit-log'
   | 'sales'
+  | 'application-form'
   | 'payment-plans'
   | 'security'
 
@@ -118,6 +120,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     can: (access) =>
       access.features?.has('sales') === true &&
       canViewSettings(access) &&
+      can(access.permissions, 'sales', 'view'),
+  },
+  {
+    // Sales slice 4: each company's buyer application form. Its own flag, and Sales view only:
+    // the Sales role has no Settings access but keeps the form with Documents edit (plan §8).
+    // The route's guard checks the same two.
+    key: 'application-form',
+    label: 'Application form',
+    group: 'organization',
+    to: '/settings/application-form',
+    can: (access) =>
+      access.features?.has('sales.applications') === true &&
       can(access.permissions, 'sales', 'view'),
   },
   {

@@ -5,11 +5,13 @@ import { ConfirmDialog } from './confirm-dialog'
 export function UnsavedChangesDialog({
   guard,
   title,
+  confirmLabel = 'Discard',
   children = "Your changes aren't saved yet.",
 }: {
   guard: UnsavedGuard
   /** "Discard changes to Organization?" */
   title: string
+  confirmLabel?: string
   children?: string
 }) {
   return (
@@ -17,7 +19,7 @@ export function UnsavedChangesDialog({
       open={guard.asking}
       onOpenChange={(open) => !open && guard.keepEditing()}
       title={title}
-      confirmLabel="Discard"
+      confirmLabel={confirmLabel}
       cancelLabel="Keep editing"
       destructive
       onConfirm={guard.discard}
