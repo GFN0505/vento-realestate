@@ -54,6 +54,7 @@ import {
   staffInvitations,
   users,
 } from './schema'
+import { seedApplications } from './seed-applications'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
@@ -579,6 +580,7 @@ async function seed() {
   const branding = await seedVentoBranding()
   const sold = await seedVentoSubscriptions()
   const money = await seedVentoReceipts()
+  const applied = await seedVentoApplications()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -611,6 +613,7 @@ async function seed() {
     reservations: sold.reserved,
     bankAccounts: money.accounts,
     receipts: money.receipts,
+    applicationLinks: applied.sent + applied.expired,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -622,6 +625,10 @@ async function seed() {
   if (branding.linkUrl) {
     // A share token is a credential: shown once on the console, like the invitation links.
     process.stdout.write(`Victoria Gardens Phase 2 price sheet, shared:\n  ${branding.linkUrl}\n\n`)
+  }
+  if (applied.url) {
+    // Also a credential, shown once: Tolu's application link (single use, 14 days).
+    process.stdout.write(`Application form sent to Tolu Adebayo:\n  ${applied.url}\n\n`)
   }
   for (const [email, secret] of adminSecrets) {
     process.stdout.write(
@@ -1015,6 +1022,24 @@ async function seedVentoSubscriptions() {
     .where(eq(users.email, 'grace@ventohomes.ng'))
   if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
   return seedSubscriptions(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * The application form (seed-applications.ts): Victoria Gardens Dev. Ltd's options, a link sent
+ * to Tolu Adebayo and one that expired. After the receipts.
+ */
+async function seedVentoApplications() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedApplications(db, { organizationId: org.id, grace, storage: seedStorage })
 }
 
 /**
