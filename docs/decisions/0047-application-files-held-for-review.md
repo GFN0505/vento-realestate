@@ -17,8 +17,13 @@ and the plaintext is opened only by key rotation.
   by 5-minute links like any other) but deletable: released files go `deleting` and `files sweep`
   removes object and row. The API's and the sweep's credentials may delete under `review/`; the
   bucket lock stays on `kept/` only.
-- **On Accept** the file is copied to `kept/` as a new `kyc_document`, uploaded by the person who
-  accepted, and the review copy is released. On erasure it is released.
+- **On Accept** the file becomes a new `kyc_document`, uploaded by the person who accepted, marked
+  as copied from the application (`copied_from_file_id`) and so always signed as a download, even
+  from the KYC sheet. `kept/` is written only for an Accept that committed: the row is recorded
+  `copying` in the Accept's transaction, the bucket copy is made after commit (or by the files
+  sweep, if that is interrupted), and only then does the row settle `ready` and the review copy go
+  (a guard holds it until its copy is made). A refused or lost Accept writes nothing under
+  `kept/`, where nothing can be deleted. On erasure the file is released.
 - **ID numbers on applications** are sealed with `sealed-values` (additional data names the
   application and the field) and hashed with the same keyed hash as KYC, so the duplicate check
   compares them directly. On Accept, `pii/application-ids.ts#resealForContact` opens the number
@@ -58,9 +63,10 @@ and the plaintext is opened only by key rotation.
 - One more place holds sealed ID numbers until review; rotation and the planted-number test cover it.
 - `files` allows a null uploader for this purpose only, and its key-layout check gains one branch.
 - Files from outside the organization are not malware-scanned yet (0025). That is a release
-  condition for `sales.applications` (slice 4 plan, question 3; RUNBOOK §14): until a scan service
-  checks `review/` files before they can be opened, they are signed as downloads only, never shown
-  inline, and the feature stays `internal`.
+  condition for `sales.applications` (slice 4 plan, question 3; RUNBOOK §14): the scan must check a
+  `review/` file before it can be opened **and before Accept copies it to `kept/`** (a file that
+  can't be deleted must never be one that failed a scan). Until then they are signed as downloads
+  only, never shown inline, and the feature stays `internal`.
 - Rotation re-seals every application still holding a number (waiting for review, or declined and
   not yet erased), under the same lock as KYC saves, submits and Accept.
 
