@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import {
   DOWNLOAD_URL_SECONDS,
   FILE_KINDS,
+  FILE_PURPOSES,
   type FilePurpose,
   isHeldForReview,
   isUploadable,
@@ -11,8 +12,10 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { badRequest, notFound } from '@/lib/errors'
-import { keptKey, type Storage, StorageError } from '@/storage'
+import { keptKey, reviewKey, type Storage, StorageError } from '@/storage'
+import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
 import { inSeconds } from './files.service'
+import { stripJpegMetadata } from './jpeg-clean'
 
 // The API for modules that hold files (land documents first; receipts, photos, KYC later),
 // decision 0025: attach a finished upload to a record, and sign a link to read it back.
@@ -291,4 +294,118 @@ export async function releaseReviewFiles(
     )
     .returning({ id: files.id })
   return moved.length
+}
+
+// Files from outside, held for review (decision 0047) --------------------------------------------
+// The public application form's ID photo and CAC certificate arrive in its POST, with no signed-in
+// uploader. They are checked by content here (never by name or the browser's type), JPEGs lose
+// their metadata, and the bytes go straight to `review/` under a fresh id before the submit's
+// transaction; that transaction records the rows. Nothing about the person is in a key or a name.
+
+export type ReviewKind = 'jpeg' | 'pdf'
+
+export type ReviewUpload =
+  | { ok: true; kind: ReviewKind; bytes: Uint8Array }
+  /** `kind`: not one of the allowed kinds; `size`: over the purpose's limit; `unreadable`. */
+  | { ok: false; problem: 'kind' | 'size' | 'unreadable'; sizeBytes: number }
+
+/**
+ * Checks one file for `application_document` by its bytes: the size limit, the sniffed kind
+ * against `allowed`, and for a JPEG every metadata segment dropped (then walked clean again).
+ */
+export function prepareReviewUpload(
+  bytes: Uint8Array,
+  allowed: readonly ReviewKind[],
+): ReviewUpload {
+  if (bytes.byteLength > FILE_PURPOSES.application_document.maxBytes) {
+    return { ok: false, problem: 'size', sizeBytes: bytes.byteLength }
+  }
+  const kind = sniffKind(bytes.subarray(0, SNIFF_BYTES))
+  if (kind !== 'jpeg' && kind !== 'pdf') {
+    return { ok: false, problem: 'kind', sizeBytes: bytes.byteLength }
+  }
+  if (!allowed.includes(kind)) return { ok: false, problem: 'kind', sizeBytes: bytes.byteLength }
+  if (kind === 'pdf') return { ok: true, kind, bytes }
+  const clean = stripJpegMetadata(bytes)
+  return clean
+    ? { ok: true, kind, bytes: clean }
+    : { ok: false, problem: 'unreadable', sizeBytes: bytes.byteLength }
+}
+
+/** An object put under `review/`, not yet recorded. */
+export type ReviewObject = {
+  id: string
+  key: string
+  kind: ReviewKind
+  sizeBytes: number
+  sha256: string
+  /** A fixed name by what it is ("ID photo.jpg"): never the applicant's own file name. */
+  name: string
+}
+
+/**
+ * Puts a prepared file under `review/org/{organizationId}/{id}` with a fresh id, before the
+ * caller's transaction. If that transaction doesn't record it, the caller discards it.
+ */
+export async function putForReview(
+  db: DbOrTx,
+  storage: Storage,
+  organizationId: string,
+  file: { kind: ReviewKind; bytes: Uint8Array; name: string },
+): Promise<ReviewObject> {
+  const { rows } = await db.execute<{ id: string }>(sql`select uuidv7() as id`)
+  const id = rows[0]?.id
+  if (!id) throw new Error('uuidv7() returned nothing')
+  const key = reviewKey(organizationId, id)
+  const contentType = FILE_KINDS[file.kind].contentType
+  await storage.putObject(key, file.bytes, contentType)
+  return {
+    id,
+    key,
+    kind: file.kind,
+    sizeBytes: file.bytes.byteLength,
+    sha256: createHash('sha256').update(file.bytes).digest('hex'),
+    name: withExtension(file.name, contentType),
+  }
+}
+
+/** Records objects putForReview made as ready, attached and with no uploader, in the caller's tx. */
+export async function recordReviewFiles(
+  tx: DbOrTx,
+  organizationId: string,
+  objects: readonly ReviewObject[],
+): Promise<void> {
+  if (objects.length === 0) return
+  await tx.insert(files).values(
+    objects.map((o) => {
+      const contentType = FILE_KINDS[o.kind].contentType
+      return {
+        id: o.id,
+        organizationId,
+        purpose: 'application_document' as const,
+        status: 'ready' as const,
+        objectKey: o.key,
+        originalName: o.name,
+        // The sniffed type: the browser's own claim is never stored.
+        declaredType: contentType,
+        contentType,
+        sizeBytes: o.sizeBytes,
+        sha256: o.sha256,
+        uploadedByUserId: null,
+        completedAt: sql`now()`,
+        attachedAt: sql`now()`,
+      }
+    }),
+  )
+}
+
+/**
+ * Deletes objects put for a submit that didn't commit (a lost race, a failure). `review/` keys
+ * are deletable (the driver checks); a failure here leaves an orphan for the bucket reconcile.
+ */
+export async function discardReviewObjects(
+  storage: Storage,
+  objects: readonly ReviewObject[],
+): Promise<void> {
+  await Promise.allSettled(objects.map((o) => storage.deleteObject(o.key)))
 }

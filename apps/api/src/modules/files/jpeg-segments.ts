@@ -19,8 +19,10 @@ export type JpegSegment = { marker: number; offset: number; length: number }
 export type JpegWalk =
   /** Every segment in file order, SOI excluded, ending with EOI at the last two bytes. */
   | { ok: true; segments: JpegSegment[] }
-  /** Not a JPEG, a broken or truncated segment, no scan, no end, or bytes after the end. */
-  | { ok: false; trailing?: true }
+  /** A readable image with bytes after its end: its segments and where the image stops. */
+  | { ok: false; trailing: true; segments: JpegSegment[]; end: number }
+  /** Not a JPEG, a broken or truncated segment, no scan, or no end. */
+  | { ok: false; trailing?: undefined }
 
 /** Markers with no length field: TEM and RST0–RST7. */
 const standalone = (marker: number) => marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)
@@ -62,7 +64,9 @@ export function walkJpeg(bytes: Uint8Array): JpegWalk {
     if (marker === EOI) {
       if (!sawScan) return { ok: false }
       segments.push({ marker, offset: at, length: 0 })
-      return at + 2 === bytes.length ? { ok: true, segments } : { ok: false, trailing: true }
+      return at + 2 === bytes.length
+        ? { ok: true, segments }
+        : { ok: false, trailing: true, segments, end: at + 2 }
     }
     // A second SOI outside a scan is an image inside the image.
     if (marker === SOI || marker === 0x00) return { ok: false }
