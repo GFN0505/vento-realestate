@@ -343,22 +343,29 @@ describe('slow and endless bodies', () => {
         // Per-address rules are on (the limiter is), with room for every count here.
         const w = await publicWorld(tx, { bodyDeadlineMs: 300, limiter: createRateLimiter(true) })
         const second = (await w.send({ name: 'Ngozi Eze' })).url.split('/apply/')[1] ?? ''
-        const slow = stalled(
-          new TextEncoder().encode(
-            '--x\r\nContent-Disposition: form-data; name="kind"\r\n\r\nindiv',
-          ),
-        )
-        const hanging = w.app.request(`/apply/${w.token}`, {
-          method: 'POST',
-          body: slow.stream,
-          duplex: 'half',
-          headers: {
-            'content-type': 'multipart/form-data; boundary=x',
-            accept: 'application/json',
-            'x-forwarded-for': '102.89.4.17',
-          },
-        } as RequestInit)
-        // Same address again while the first is in flight: refused at once, with Retry-After.
+        const third = (await w.send({ name: 'Bola Ade' })).url.split('/apply/')[1] ?? ''
+        const hang = (token: string) => {
+          const slow = stalled(
+            new TextEncoder().encode(
+              '--x\r\nContent-Disposition: form-data; name="kind"\r\n\r\nindiv',
+            ),
+          )
+          const res = w.app.request(`/apply/${token}`, {
+            method: 'POST',
+            body: slow.stream,
+            duplex: 'half',
+            headers: {
+              'content-type': 'multipart/form-data; boundary=x',
+              accept: 'application/json',
+              'x-forwarded-for': '102.89.4.17',
+            },
+          } as RequestInit)
+          return { res, slow }
+        }
+        // Two phones behind one carrier address may each be sending (two links in flight)...
+        const first = hang(w.token)
+        const twin = hang(third)
+        // ...but a third submit from that address while both are in flight is refused at once.
         const again = await w.post(
           { json: true, headers: { 'x-forwarded-for': '102.89.4.17' } },
           second,
@@ -371,10 +378,12 @@ describe('slow and endless bodies', () => {
           second,
         )
         expect(other.status).toBe(200)
-        const res = await hanging
-        slow.end()
-        expect(res.status).toBe(408)
-        expect(await res.json()).toMatchObject({ status: 'error' })
+        for (const h of [first, twin]) {
+          const res = await h.res
+          h.slow.end()
+          expect(res.status).toBe(408)
+          expect(await res.json()).toMatchObject({ status: 'error' })
+        }
         expect(await w.stored()).toMatchObject({
           details: 0,
           link: { status: 'sent', refusedSubmits: 0 },

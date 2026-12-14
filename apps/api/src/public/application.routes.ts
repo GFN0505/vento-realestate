@@ -54,7 +54,7 @@ import type { PublicDeps, PublicEnv } from './price-sheet.routes'
 // The public application form (decision 0046, plan §5): `/apply/<token>` and its `/prefill`,
 // `/logo` and `/thanks`, served by the API before Better Auth, so no session is read and no
 // cookie set. Order per request: the path's shape, the rate limits (a guessed token costs a
-// counter, never a read), for a POST the Origin, one submit in flight per address and per link,
+// counter, never a read), for a POST the Origin, one submit in flight per link and two per address,
 // the submit slots, the body limit and its deadline, then one indexed read by the token's hash
 // and the live checks. Every dead link reads the same ("used or has expired"); an unknown token
 // names nobody. Views aren't audited. Bodies are never logged, and the token never reaches a log
@@ -208,18 +208,31 @@ function limited(limiter: RateLimiter, token: string, kind: 'view' | 'submit' | 
   return limiter.hit(`a:${kind}:token:${key}`, perToken.max, perToken.windowMs)
 }
 
+/** Submits in flight at once from one address: two, so phones sharing a carrier's address can both send. */
+const IN_FLIGHT_PER_ADDRESS = 2
+
 /**
- * One submit in flight per address and per link: a slow upload from one phone can't take every
- * slot. Returns the release, or null when either is busy.
+ * One submit in flight per link and at most two per address: a slow upload from one phone can't
+ * take every slot. Returns the release, or null when the link or the address is busy.
  */
-function inFlight(busy: Set<string>, token: string, perAddress: boolean): (() => void) | null {
-  const keys = [`t:${hashToken(token).toString('base64url')}`]
+function inFlight(
+  busy: Map<string, number>,
+  token: string,
+  perAddress: boolean,
+): (() => void) | null {
+  const link = `t:${hashToken(token).toString('base64url')}`
   // Per address only when per-address limits are on (off in e2e, where everything is one address).
-  if (perAddress) keys.push(`ip:${addressKey(requestScope().ip)}`)
-  if (keys.some((k) => busy.has(k))) return null
-  for (const k of keys) busy.add(k)
+  const address = perAddress ? `ip:${addressKey(requestScope().ip)}` : null
+  if (busy.has(link)) return null
+  if (address && (busy.get(address) ?? 0) >= IN_FLIGHT_PER_ADDRESS) return null
+  const keys = address ? [link, address] : [link]
+  for (const k of keys) busy.set(k, (busy.get(k) ?? 0) + 1)
   return () => {
-    for (const k of keys) busy.delete(k)
+    for (const k of keys) {
+      const left = (busy.get(k) ?? 1) - 1
+      if (left > 0) busy.set(k, left)
+      else busy.delete(k)
+    }
   }
 }
 
@@ -347,7 +360,7 @@ function kept(fields: Record<string, string>): ApplicationValues {
 
 export function applicationRoutes(deps: ApplicationRouteDeps): Hono<PublicEnv> {
   const slots = deps.submitSlots ?? createSemaphore(SUBMIT_SLOTS)
-  const busy = new Set<string>()
+  const busy = new Map<string, number>()
   const app = new Hono<PublicEnv>()
 
   // Shape, then limits, before any read; for a POST, the Origin, the in-flight rule and a slot.
