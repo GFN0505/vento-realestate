@@ -60,6 +60,7 @@ import {
   createRate,
   createReadyFile,
   createRegistration,
+  createSalesRegisterJob,
   createTitleDocument,
   createUnits,
   createUnitType,
@@ -2949,6 +2950,92 @@ describe('permissions matrix: reviewing applications', MATRIX, () => {
         expect({ procedure: c.name, result: reason }).toEqual({
           procedure: c.name,
           result: c.allows ? 'allowed' : expect.stringMatching(/^(permission|compliance_needed)$/),
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Importing existing sales (Sales slice 5; owner decision 14 Dec 2026): every step of an import
+ * and its Undo need an Owner or Admin role on top of Sales create (Undo: Sales edit), checked in
+ * middleware; the history is open to Sales view. Only the gate is checked here: past it, a call
+ * may still be refused for its own reasons (a job that isn't the caller's, rows not arrived).
+ */
+async function gateOf(call: () => Promise<unknown>): Promise<string> {
+  try {
+    await call()
+    return 'allowed'
+  } catch (error) {
+    const e = error as { code?: string; data?: { reason?: string } }
+    if (e.code === 'FORBIDDEN') return e.data?.reason ?? 'forbidden'
+    return 'allowed'
+  }
+}
+
+describe('permissions matrix: importing existing sales', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const project = await createProject(tx, org, { entityId: parkview.id })
+      const job = await createSalesRegisterJob(tx, org, project, { by: actor })
+      const r = clientAs(tx, actor).client.sales.registerImport
+      const jobId = job.id
+      const cases: {
+        name: string
+        action: 'view' | 'create' | 'edit'
+        call: () => Promise<unknown>
+      }[] = [
+        {
+          name: 'list',
+          action: 'view',
+          call: () => r.list({ projectId: project.id, page: 1, pageSize: 10 }),
+        },
+        {
+          name: 'start',
+          action: 'create',
+          call: () =>
+            r.start({
+              projectId: project.id,
+              fileName: 'register.xlsx',
+              fileBytes: 1,
+              fileSha256: 'a'.repeat(64),
+              headerRow: 1,
+              mapping: { unitNumber: 'A', unitType: 'B' },
+              rowCount: 1,
+            }),
+        },
+        {
+          name: 'addRows',
+          action: 'create',
+          call: () => r.addRows({ jobId, rows: [{ rowNumber: 2, cells: {} }] }),
+        },
+        { name: 'check', action: 'create', call: () => r.check({ jobId }) },
+        { name: 'rows', action: 'create', call: () => r.rows({ jobId, page: 1, pageSize: 10 }) },
+        {
+          name: 'fixRow',
+          action: 'create',
+          call: () => r.fixRow({ jobId, rowNumber: 2, version: 1, fix: { kind: 'skip' } }),
+        },
+        {
+          name: 'fixGroup',
+          action: 'create',
+          call: () => r.fixGroup({ jobId, kind: 'block', key: 'Block Z', fix: { areaId: null } }),
+        },
+        { name: 'commit', action: 'create', call: () => r.commit({ jobId }) },
+        { name: 'undo', action: 'edit', call: () => r.undo({ jobId }) },
+        { name: 'discard', action: 'create', call: () => r.discard({ jobId }) },
+      ]
+      const ownerOrAdmin = role === 'owner' || role === 'admin'
+      for (const c of cases) {
+        const expected = !defaultRoleAllows(role, 'sales', c.action)
+          ? 'permission'
+          : c.action === 'view' || ownerOrAdmin
+            ? 'allowed'
+            : 'owner_or_admin_only'
+        expect({ procedure: c.name, result: await gateOf(c.call) }).toEqual({
+          procedure: c.name,
+          result: expected,
         })
       }
     }),
