@@ -7,9 +7,13 @@ import {
   getApplicationForm,
   saveApplicationForm,
 } from '@/modules/sales/applications/form-options.service'
+import { formFacts, lookupApplicationLink } from '@/modules/sales/applications/public-model'
 import { sendApplication } from '@/modules/sales/applications/send.service'
+import { checkSubmission, submitApplication } from '@/modules/sales/applications/submit'
+import { liveFeatureStore } from '@/platform/feature-store'
 import type { Storage } from '@/storage'
 import type { DbOrTx } from './client'
+import { sampleJpeg } from './sample-files'
 import { entities, projects, salesApplications } from './schema'
 import {
   APPLICATION_COMPANY,
@@ -17,13 +21,16 @@ import {
   APPLICATION_PROJECT,
   EXPIRED_SEED,
   SENT_SEED,
+  SUBMITTED_SEED,
 } from './seed-applications-data'
 import { type Person, seedContextOf } from './seed-subscriptions'
 
 // The golden thread's application form (Sales slice 4 plan §10), through the real services:
 // Victoria Gardens Dev. Ltd's options, a link Grace sent Tolu Adebayo today and one sent Seyi
-// Martins 20 days ago that the sweep has expired. Emeka's submission arrives with the public form
-// (PR 2). Idempotent: options already saved and links already sent to these names are left alone.
+// Martins 20 days ago that the sweep has expired, and Emeka Obi's application, submitted through
+// the public form's own checks and transaction (his NIN sealed, a specimen ID photo under
+// `review/`). Idempotent: options already saved and links already sent to these names are left
+// alone.
 
 export type ApplicationsSeedInput = {
   organizationId: string
@@ -36,6 +43,7 @@ export type ApplicationsSeedResult = {
   options: number
   sent: number
   expired: number
+  submitted: number
   /** The new link to Tolu, shown once on the console (a credential, never stored in plain). */
   url: string | null
 }
@@ -73,12 +81,16 @@ export async function seedApplications(
   assertLocalOnly({ ...env, CI: process.env.CI })
   const ctx = await seedContextOf(db, input)
   const now = input.now ?? new Date()
-  const out: ApplicationsSeedResult = { options: 0, sent: 0, expired: 0, url: null }
+  const out: ApplicationsSeedResult = { options: 0, sent: 0, expired: 0, submitted: 0, url: null }
   const entityId = await idOf(ctx, 'entity', APPLICATION_COMPANY)
   const projectId = await idOf(ctx, 'project', APPLICATION_PROJECT)
   if ((await getApplicationForm(ctx, entityId)).version === 0) {
     await saveApplicationForm(ctx, { entityId, expectedVersion: 0, ...APPLICATION_OPTIONS_SEED })
     out.options++
+  }
+  if (!(await sentTo(ctx, SUBMITTED_SEED.link.name))) {
+    await submitEmeka(db, ctx, input.storage, projectId, now)
+    out.submitted++
   }
   if (!(await sentTo(ctx, SENT_SEED.name))) {
     const sent = await sendApplication(ctx, { projectId, prospect: SENT_SEED }, now)
@@ -106,4 +118,34 @@ export async function seedApplications(
     })
   }
   return out
+}
+
+/** Emeka opens his link and submits, as the public route does (the token never leaves here). */
+async function submitEmeka(
+  db: DbOrTx,
+  ctx: ServiceContext,
+  storage: Storage,
+  projectId: string,
+  now: Date,
+): Promise<void> {
+  const sent = await sendApplication(ctx, { projectId, prospect: SUBMITTED_SEED.link }, now)
+  const token = sent.url.split('/apply/')[1] ?? ''
+  const lookup = await lookupApplicationLink(db, liveFeatureStore(db), token, now)
+  if (lookup.state !== 'live')
+    throw new Error('Emeka’s link is not live: is sales.applications on?')
+  const facts = await formFacts(db, lookup.link, lookup.landOn, now, { take: true })
+  const unit = facts.interest.units.find((u) => u.label.startsWith(`${SUBMITTED_SEED.unit} `))
+  const plan = facts.interest.plans.find((p) => p.label === SUBMITTED_SEED.plan)
+  const fields = {
+    ...SUBMITTED_SEED.fields,
+    interest: unit?.value ?? '',
+    planTemplateId: plan?.value ?? '',
+  }
+  // A plain specimen block: the server strips any marking a JPEG could carry (comments included).
+  const photo = sampleJpeg([196, 160, 120], 640, 400)
+  const checked = checkSubmission(facts, fields, { idScanFile: photo, cacFile: null })
+  if (!checked.ok)
+    throw new Error(`Emeka’s seed answers are refused: ${Object.keys(checked.errors).join(', ')}`)
+  const outcome = await submitApplication(db, storage, lookup.link, facts.snapshot, checked)
+  if (outcome.status !== 'submitted') throw new Error('Emeka’s link was used before the seed')
 }

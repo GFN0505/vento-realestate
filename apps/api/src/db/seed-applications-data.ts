@@ -23,3 +23,33 @@ export const SENT_SEED = { name: 'Tolu Adebayo', phone: '+2348031234567' }
 
 /** Sent 20 days ago; the sweep has moved it to expired. */
 export const EXPIRED_SEED = { name: 'Seyi Martins', phone: '+2348057654321', daysAgo: 20 }
+
+/**
+ * Submitted for review through the public form (PR 2): C-07 on the 12-month plan. The NIN is a
+ * specimen (it fails no check but belongs to nobody) and is sealed like any other.
+ */
+export const SUBMITTED_SEED = {
+  link: { name: 'Emeka Obi', phone: '+2348023456789' },
+  unit: 'C-07',
+  plan: '12 months',
+  fields: {
+    kind: 'individual',
+    name: 'Emeka Obi',
+    phoneCode: '234',
+    phone: '802 345 6789',
+    email: 'emeka.obi@example.com',
+    country: 'NG',
+    address: '7 Bode Thomas Street, Surulere, Lagos',
+    idType: 'nin',
+    idNumber: '12345678901',
+    occupation: 'Pharmacist',
+    sourceOfFunds: 'business',
+    pep: 'no',
+    nextOfKinName: 'Ngozi Obi',
+    nextOfKinRelationship: 'Wife',
+    nextOfKinPhone: '+2348034567890',
+    heardFrom: 'referral',
+    declarationConfirmed: 'on',
+    declarationName: 'Emeka Obi',
+  },
+} as const
