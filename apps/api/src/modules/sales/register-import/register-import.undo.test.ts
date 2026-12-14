@@ -1,0 +1,204 @@
+import { and, asc, eq, sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import {
+  approvalRequests,
+  auditEvents,
+  contacts,
+  importJobs,
+  subscriptions,
+  units,
+} from '@/db/schema'
+import { withRollback } from '@/test/db'
+import {
+  type RegisterWorld,
+  registerWorld,
+  soldRow,
+  stage,
+  tableCounts,
+  unitStatuses,
+  unsoldRow,
+} from './register-import.test-world'
+import { undoRegisterImport } from './undo'
+
+const DAY = 86_400_000
+
+/** Two sales (one on the existing A-01, one to Chidi), a new buyer, an unsold unit; imported. */
+async function imported(w: RegisterWorld) {
+  const c = w.client()
+  const jobId = await stage(c, w.vg.id, [
+    soldRow(1),
+    { ...soldRow(2, { phone: '+44 7911 123456' }), unitNumber: 'A-01', block: 'Block A' },
+    unsoldRow(1),
+  ])
+  await c.sales.registerImport.check({ jobId })
+  await c.sales.registerImport.commit({ jobId })
+  const subs = await w.tx
+    .select({
+      id: subscriptions.id,
+      number: subscriptions.number,
+      contactId: subscriptions.contactId,
+    })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.organizationId, w.org.id), eq(subscriptions.importJobId, jobId)))
+    .orderBy(asc(subscriptions.number))
+  return { jobId, subs }
+}
+
+describe('undoing a sales register import', () => {
+  it('removes exactly what it added and puts the matched unit back', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const before = await tableCounts(tx, w.org.id)
+      const { jobId } = await imported(w)
+      const out = await w.client().sales.registerImport.undo({ jobId })
+      expect(out.job).toMatchObject({ status: 'undone', canUndo: false })
+      expect(await tableCounts(tx, w.org.id)).toEqual(before)
+      expect(await unitStatuses(tx, w.vg.id)).toEqual({ 'A-01': 'available', 'A-02': 'available' })
+      // Chidi stays, as he was before the import.
+      const [chidi] = await tx
+        .select({ roles: contacts.roles })
+        .from(contacts)
+        .where(eq(contacts.id, w.chidi.id))
+      expect(chidi?.roles).toEqual(['buyer'])
+      const [event] = await tx
+        .select({ metadata: auditEvents.metadata })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.import.undone'),
+          ),
+        )
+      expect(event?.metadata).toMatchObject({ jobId, sales: 2, unitsRemoved: 2, unitsReleased: 1 })
+      expect(JSON.stringify(event)).not.toMatch(/Register Buyer|Chidi|0805|\+44/)
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'already_undone' },
+      })
+    }))
+
+  it('undoes a sale its paid to date completed, with its opening', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const before = await tableCounts(tx, w.org.id)
+      const c = w.client()
+      const jobId = await stage(c, w.vg.id, [soldRow(1, { paidToDate: '85,000,000' })])
+      await c.sales.registerImport.check({ jobId })
+      await c.sales.registerImport.commit({ jobId })
+      const [sale] = await tx
+        .select({ status: subscriptions.status })
+        .from(subscriptions)
+        .where(eq(subscriptions.importJobId, jobId))
+      expect(sale?.status).toBe('completed')
+      await c.sales.registerImport.undo({ jobId })
+      expect(await tableCounts(tx, w.org.id)).toEqual(before)
+    }))
+
+  it('removes the buyer role it added to a contact, keeping the contact', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const [lead] = await tx
+        .insert(contacts)
+        .values({
+          organizationId: w.org.id,
+          kind: 'individual',
+          name: 'Kemi Ade',
+          phone: '+2348055551001',
+          country: 'NG',
+          roles: ['vendor'],
+          createdByUserId: w.olumide.user.id,
+        })
+        .returning({ id: contacts.id })
+      const c = w.client()
+      const jobId = await stage(c, w.vg.id, [soldRow(1)])
+      expect((await c.sales.registerImport.check({ jobId })).buyers).toEqual({ new: 0, matched: 1 })
+      await c.sales.registerImport.commit({ jobId })
+      await c.sales.registerImport.undo({ jobId })
+      const [after] = await tx
+        .select({ roles: contacts.roles })
+        .from(contacts)
+        .where(eq(contacts.id, lead?.id ?? ''))
+      expect(after?.roles).toEqual(['vendor'])
+    }))
+
+  it('is refused once KYC was saved for a buyer it added, naming the sale', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const created = subs.find((s) => s.contactId !== w.chidi.id)
+      await w.client().sales.kyc.save({
+        contactId: created?.contactId ?? '',
+        expectedVersion: 1,
+        occupation: 'Banker',
+      })
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: expect.stringMatching(/^KYC was saved for the buyer on SUB-\d+/),
+      })
+    }))
+
+  it('is refused while a request waits for approval on one of its sales', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      await tx.insert(approvalRequests).values({
+        organizationId: w.org.id,
+        actionKey: 'sales.subscription.cancel',
+        module: 'sales',
+        subjectType: 'subscription',
+        subjectId: sub?.id ?? '',
+        payload: {},
+        summary: {},
+        reason: 'Buyer withdrew',
+        makerMemberId: w.org.ownerMemberId,
+        makerUserId: w.olumide.user.id,
+        makerName: 'Olumide',
+        stepCount: 1,
+        policy: 'test',
+        expiresAt: new Date(Date.now() + DAY),
+      })
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        data: { reason: 'import_used' },
+        message: expect.stringContaining('has a request waiting for approval'),
+      })
+    }))
+
+  it('is refused when a sale changed or a unit moved on since the import', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      await tx
+        .update(subscriptions)
+        .set({ version: sql`${subscriptions.version} + 1` })
+        .where(eq(subscriptions.id, subs[0]?.id ?? ''))
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        data: { reason: 'import_used' },
+        message: expect.stringMatching(/^SUB-\d+ has changed/),
+      })
+      const [still] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(units)
+        .where(eq(units.importJobId, jobId))
+      expect(still?.n).toBe(2)
+    }))
+
+  it('is refused after 7 days, and to Sales; the project must be writable', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId } = await imported(w)
+      const ctx = await w.ctxOf(w.olumide.user)
+      await expect(
+        undoRegisterImport(ctx, { jobId }, new Date(Date.now() + 8 * DAY)),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'undo_expired' } })
+      await expect(
+        w.client(w.grace.user).sales.registerImport.undo({ jobId }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', data: { reason: 'owner_or_admin_only' } })
+      const [job] = await tx
+        .select({ status: importJobs.status })
+        .from(importJobs)
+        .where(eq(importJobs.id, jobId))
+      expect(job?.status).toBe('imported')
+    }))
+})

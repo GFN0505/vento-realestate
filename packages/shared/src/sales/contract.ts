@@ -66,6 +66,7 @@ import {
   priceSheetView,
   restorePriceSheetLinkInput,
 } from './price-sheet-schema'
+import { salesRegisterImportContract } from './register-import-contract'
 import {
   createReservationInput,
   extendReservationInput,
@@ -458,6 +459,8 @@ export const salesContract = {
   /** Slice 4: the buyer application form and each company's form options. */
   applications: salesApplicationsContract,
   applicationForm: salesApplicationFormContract,
+  /** Slice 5: import existing sales from a sales register (decision 0048). */
+  registerImport: salesRegisterImportContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

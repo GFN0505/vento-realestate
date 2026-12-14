@@ -95,6 +95,7 @@ staged ──Import──▶ imported ──Undo (≤7 days, nothing depends)─
 - Imported records are deleted only in the transaction that sets their job `undone` (`undone_at = now()`).
 - Schedules add up to the contract price (existing deferred `schedule_rows_balance`).
 - Paid to date ≤ contract total (service; question 12); as-at date ≥ subscription date and ≤ today (Lagos).
+- Every sale is dated before the import day, the Lagos date the job was started (`sale_not_before_import`: "Only sales made before today can be imported. Record new sales with Reserve or Subscribe."). Owner decision 14 Dec 2026: an imported sale is active without the KYC gate, so a sale made today goes through Reserve or Subscribe.
 
 **Undo is refused (CONFLICT `import_used`, naming the first case) when, on any record the job created:**
 - a numbered receipt was recorded;
@@ -137,6 +138,9 @@ staged ──Import──▶ imported ──Undo (≤7 days, nothing depends)─
 - **`units_status_moves`** also allows `available | not_released → subscribed` when an open subscription with `import_job_id` exists for the unit (`subscribed → available` is already allowed for Undo).
 - `contacts_roles_kept` is unchanged. Undo deletes the profile before removing the role.
 - `import_jobs_flow` is unchanged (its moves cover the kind).
+
+### `0073_schedule_rows_version_idx.sql` and `0074_schedule_rows_balance_by_subscription.sql` (PR 2)
+The 2,000-row perf test found Import taking over a minute: the money read's "newest version" lookup and the deferred `schedule_rows_balance` check (once per row written) walked the organization's schedule rows through an organization-led index. 0073 adds `(organization_id, subscription_id, version)`; 0074 replaces the check's function with the same rules, reading a subscription's rows by subscription alone. Import now commits in about 11 s and Undo in about 3 s at 2,000 rows.
 
 ## 4. Contract
 
@@ -220,9 +224,11 @@ staged ──Import──▶ imported ──Undo (≤7 days, nothing depends)─
 
 | Procedure | Needs | Default roles |
 |---|---|---|
-| start, addRows, check, rows, fixRow, fixGroup, commit, discard | `sales.create` with access to the project; with paid-to-date fields mapped, also `finance.create` in its company and `finance` available | Owner, Admin, Sales (Sales without the paid columns) |
+| start, addRows, check, rows, fixRow, fixGroup, commit, discard | an **Owner or Admin** role (FORBIDDEN `owner_or_admin_only`), and `sales.create` with access to the project; with paid-to-date fields mapped, also `finance.create` in its company and `finance` available | Owner, Admin |
 | list | `sales.view` with access to the project | all with Sales view |
-| undo | `sales.edit`; with opening positions, also `finance.edit` in the company | Owner, Admin (Sales only for jobs without money) |
+| undo | an **Owner or Admin** role, and `sales.edit`; with opening positions, also `finance.edit` in the company | Owner, Admin |
+
+**Owner decision, 14 Dec 2026 (amends question 1).** A security review found that an import makes active sales without the KYC activation gate, so a Sales member could have used it to skip KYC on a new sale. Only Owners and Admins may import and Undo, checked in middleware (`requireOwnerOrAdmin`) and again in each service; and every sale must be dated before the import day (§2). The history stays readable with Sales view.
 
 There's no approval rule (question 2). Company and project limits apply to everything. A staged job is its creator's alone (NOT_FOUND to anyone else).
 
@@ -364,7 +370,8 @@ There's no approval rule (question 2). Company and project limits apply to every
   - cells are emptied;
   - one audit event of each kind, with no names, phones or emails;
   - a unit sold between check and commit gives `rows_changed` and writes nothing.
-- **Concurrency:** two commits on one project at once: one wins and the other gets `rows_changed`.
+- **Concurrency:** two commits of one job at once: one wins, the other gets `job_not_staged`; an Import and a reservation of the same unit: exactly one wins; an Undo and a KYC save on a buyer it added: exactly one wins.
+- **Owner or Admin only:** a Sales member is refused every write step and Undo (`owner_or_admin_only`) and still sees the history; a row dated on the import day is refused with `sale_not_before_import`.
 - **Undo:**
   - removes exactly what the import added (counts before and after on every touched table are equal);
   - matched units go back to `available` and existing buyers stay;
@@ -373,7 +380,7 @@ There's no approval rule (question 2). Company and project limits apply to every
   - Sales without `finance.edit` is refused on a job with money.
 - **Isolation:** another organization's job, area or type id answers NOT_FOUND on rows, fixRow, fixGroup, commit, discard and undo. A staged job opened by a colleague is NOT_FOUND.
 - **Redaction:** a logger spy sees no cell text during `addRows`, a failed `check` or a refused `commit`.
-- **Perf:** 2,000 rows (half sold, 24 months) commit in ≤ 15 s and Undo in ≤ 3 s locally; report the numbers.
+- **Perf:** 2,000 rows (half sold, 24 months) commit in ≤ 15 s and Undo in ≤ 4 s locally (raised from 3 s on 14 Dec: Undo measured 2.6–3.0 s after it took the contact-keys lock for safety); report the numbers.
 - **PDF:** the page-number guard for every document.
 
 **Web:**
@@ -384,7 +391,7 @@ There's no approval rule (question 2). Company and project limits apply to every
 - **Import 11 rows** → summary links.
 - The subscription shows the "Paid before Vento Real Estate" line and the Imported chip; the Buyers filter "Not collected" lists the new buyers.
 - **Undo import** → confirm → the counts are back.
-- A Sales member sees the Paid group locked; a Viewer has no entry point and the route is a 404; the flag off gives a 404.
+- A Sales member and a Viewer have no entry point and the route is a 404; the flag off gives a 404.
 - Leaving mid-way asks first.
 - Click every button on every step (owner's rule).
 
@@ -459,7 +466,7 @@ There's no approval rule (question 2). Company and project limits apply to every
 
 **Answered 14 Dec 2026: all as recommended.**
 
-1. **Who may import, and who brings paid to date?** *Recommended:* importing needs Sales create on the project; the paid-to-date columns also need Finance create in its company (Owner and Admin have both). *Why:* the opening balance is a finance figure, and the spec splits sales records from money.
+1. **Who may import, and who brings paid to date?** *Recommended:* importing needs Sales create on the project; the paid-to-date columns also need Finance create in its company (Owner and Admin have both). *Why:* the opening balance is a finance figure, and the spec splits sales records from money. **Amended 14 Dec 2026:** only Owners and Admins may import and Undo, and only sales made before the import day can be imported (§2, §6), because an imported sale skips the KYC activation gate.
 2. **Approval on import.** *Recommended:* none. Undo lasts 7 days, both events are audited, nobody is messaged, nothing is posted, and reminders stay off until finance turns them on. *Why:* nothing reaches buyers or the ledger, and an approval would slow go-live without adding a check finance doesn't already make.
 3. **Sales agent on imported sales.** *Recommended:* the person importing; an optional "Agent email" column can come later. *Why:* the agent matters only for who may verify KYC, and for commissions (R2).
 4. **"Allocated on" column.** *Recommended:* leave it out of slice 5 and add it with slice 6's allocation record. *Why:* there's no allocation record to write yet.

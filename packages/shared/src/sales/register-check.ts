@@ -298,6 +298,7 @@ function buyerOf(
     timeZone: null as string | null,
     rcNumber,
     matchSetAside: setAside,
+    setAsideMatch: setAside && found ? { contactId: found.contactId, via: found.via } : null,
   }
   if (match) {
     p.note(
@@ -600,6 +601,13 @@ function saleOf(
   if (!subText) p.error('subscribedOn', 'date_missing', 'Enter the subscription date.')
   else if (subscribedOn && subscribedOn > ctx.today) {
     p.error('subscribedOn', 'date_future', 'The subscription date is after today.')
+  } else if (subscribedOn && subscribedOn >= ctx.importDay) {
+    // An import records sales that already happened: one made today skips the KYC gate otherwise.
+    p.error(
+      'subscribedOn',
+      'sale_not_before_import',
+      'Only sales made before today can be imported. Record new sales with Reserve or Subscribe.',
+    )
   }
   const fx = fxOf(p, cells, currency, subscribedOn)
   const firstText = clean(cells.firstDueOn)

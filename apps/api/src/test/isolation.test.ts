@@ -59,6 +59,7 @@ import {
   roles,
   salesApplications,
   sessions,
+  subscriptions,
   titleDocuments,
   titleDocumentVersions,
   titleStages,
@@ -2370,3 +2371,105 @@ async function receiptRowsOf(tx: Parameters<typeof createParcel>[0], organizatio
       .where(eq(collectionAccounts.organizationId, organizationId)),
   }
 }
+
+describe('organization isolation: sales register imports (Sales slice 5)', () => {
+  it("answers not found for another organization's register jobs, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      const staged = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId: staged })
+      const done = await stage(w.client(), w.vg.id, [soldRow(2)], { sha: 'd'.repeat(64) })
+      await w.client().sales.registerImport.check({ jobId: done })
+      await w.client().sales.registerImport.commit({ jobId: done })
+      const before = {
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const r = client.sales.registerImport
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'start',
+          () =>
+            r.start({
+              projectId: w.vg.id,
+              fileName: 'x.xlsx',
+              fileBytes: 1,
+              fileSha256: 'a'.repeat(64),
+              headerRow: 1,
+              mapping: { unitNumber: 'A', unitType: 'B' },
+              rowCount: 1,
+            }),
+        ],
+        ['addRows', () => r.addRows({ jobId: staged, rows: [{ rowNumber: 2, cells: {} }] })],
+        ['check', () => r.check({ jobId: staged })],
+        ['rows', () => r.rows({ jobId: staged, page: 1, pageSize: 10 })],
+        [
+          'fixRow',
+          () => r.fixRow({ jobId: staged, rowNumber: 2, version: 1, fix: { kind: 'skip' } }),
+        ],
+        [
+          'fixGroup',
+          () =>
+            r.fixGroup({
+              jobId: staged,
+              kind: 'asAt',
+              key: 'missing',
+              fix: { date: lagosTodayIso() },
+            }),
+        ],
+        ['commit', () => r.commit({ jobId: staged })],
+        ['discard', () => r.discard({ jobId: staged })],
+        ['list', () => r.list({ projectId: w.vg.id, page: 1, pageSize: 10 })],
+        ['undo', () => r.undo({ jobId: done })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect({
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }).toEqual(before)
+    }))
+
+  it('hides a project outside an admin’s companies', () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      // Funmi is an admin of Parkview only: Victoria Gardens is not hers to import into.
+      await expect(stage(w.client(w.funmi.user), w.vg.id, [soldRow(1)])).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      const jobId = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId })
+      await w.client().sales.registerImport.commit({ jobId })
+      await expect(
+        w.client(w.funmi.user).sales.registerImport.undo({ jobId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        w
+          .client(w.funmi.user)
+          .sales.registerImport.list({ projectId: w.vg.id, page: 1, pageSize: 10 }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+})

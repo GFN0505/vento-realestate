@@ -303,6 +303,12 @@ export type RegisterExistingUnit = {
 export type RegisterCheckContext = {
   /** Lagos today. */
   today: string
+  /**
+   * The Lagos day the import was started. Only sales made before it are imported (owner, 14 Dec
+   * 2026): a sale on or after it is a new sale, which goes through Reserve or Subscribe and the
+   * KYC activation gate.
+   */
+  importDay: string
   /** Land under the project is blocked for sales (caveat, dispute…). */
   landBlocked: boolean
   /** By `unitNumberKey`. */
@@ -342,6 +348,8 @@ export type RegisterBuyerValues = {
   match: Pick<RegisterBuyerMatch, 'contactId' | 'name' | 'via' | 'isBuyer'> | null
   /** A match was found and set aside with Not the same person. */
   matchSetAside: boolean
+  /** The contact set aside, and on which key: Import audits the override (ids only). */
+  setAsideMatch: Pick<RegisterBuyerMatch, 'contactId' | 'via'> | null
 }
 
 export type RegisterSaleValues = {

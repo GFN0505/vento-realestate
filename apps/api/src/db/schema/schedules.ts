@@ -87,6 +87,9 @@ export const scheduleRows = pgTable(
     index('schedule_rows_live_idx')
       .on(t.organizationId, t.subscriptionId)
       .where(sql`${t.voidedAt} is null`),
+    // The newest version of a subscription's schedule, which every money read finds per row:
+    // without it the lookup walks the org's rows (20 s for a 2,000-row sales register import).
+    index('schedule_rows_version_idx').on(t.organizationId, t.subscriptionId, t.version),
     // Overdue and Home.
     index('schedule_rows_due_idx')
       .on(t.organizationId, t.entityId, t.dueOn)

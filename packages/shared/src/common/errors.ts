@@ -188,6 +188,9 @@ export const badRequestReason = z.enum([
   'paid_over_total',
   /** An opening twice for one sale, at or below 0, or dated outside its sale and today. */
   'opening_invalid',
+  // Sales slice 5: the sales register import.
+  /** Paid-to-date columns mapped without Finance create, or with Finance not available. */
+  'paid_to_date_not_allowed',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -243,6 +246,8 @@ export const forbiddenReason = z.enum([
   // Sales slice 4: erasing a declined applicant who declared public office (security M2).
   /** *Asked us to stop* on an applicant who said yes to public office needs Compliance edit too. */
   'compliance_needed',
+  // Sales slice 5: a sales register import, and its Undo, are Owners' and Admins' (owner, 14 Dec).
+  'owner_or_admin_only',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -609,6 +614,11 @@ export const conflictReason = z.enum([
   'id_differs',
   // Payments slice 3: an opening position for a sale another import (or no import) added.
   'not_imported',
+  // Sales slice 5: the sales register import.
+  /** Import found the project or the rows different from the last check; nothing was written. */
+  'rows_changed',
+  /** Undo of an import something now depends on (a receipt, letter, reservation, KYC…). */
+  'import_used',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -18,6 +18,7 @@ const TODAY = '2026-12-14'
 
 const ctx = (over: Partial<RegisterCheckContext> = {}): RegisterCheckContext => ({
   today: TODAY,
+  importDay: TODAY,
   landBlocked: false,
   units: new Map([
     ['a-01', { id: 'u1', number: 'A-01', status: 'available', archived: false, held: false }],
@@ -134,6 +135,18 @@ describe('checkRegisterRow: a sold row', () => {
   it('refuses unreadable and future dates', () => {
     expect(codes({ ...sold, subscribedOn: '06/15/2026' })).toContain('date_unreadable')
     expect(codes({ ...sold, subscribedOn: '15/12/2026' })).toContain('date_future')
+  })
+
+  it('refuses a sale made on the import day or after it', () => {
+    expect(codes({ ...sold, subscribedOn: '14/12/2026' })).toContain('sale_not_before_import')
+    // Started yesterday, checked today: yesterday's sale is new too.
+    const started = ctx({ importDay: '2026-12-13' })
+    expect(codes({ ...sold, subscribedOn: '13/12/2026' }, {}, started)).toContain(
+      'sale_not_before_import',
+    )
+    expect(codes({ ...sold, subscribedOn: '12/12/2026' }, {}, started)).not.toContain(
+      'sale_not_before_import',
+    )
   })
 
   it('refuses a first instalment on or before the sale date', () => {
