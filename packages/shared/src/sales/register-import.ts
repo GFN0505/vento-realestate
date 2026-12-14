@@ -303,6 +303,12 @@ export type RegisterExistingUnit = {
 export type RegisterCheckContext = {
   /** Lagos today. */
   today: string
+  /**
+   * The Lagos day the import was started. Only sales made before it are imported (owner, 14 Dec
+   * 2026): a sale on or after it is a new sale, which goes through Reserve or Subscribe and the
+   * KYC activation gate.
+   */
+  importDay: string
   /** Land under the project is blocked for sales (caveat, dispute…). */
   landBlocked: boolean
   /** By `unitNumberKey`. */
