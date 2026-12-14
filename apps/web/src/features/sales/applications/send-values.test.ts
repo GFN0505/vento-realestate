@@ -1,6 +1,14 @@
 import type { UnitRow } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { blankSend, known, parseSend, sendDirty, sendInput, startProject } from './send-values'
+import {
+  blankSend,
+  known,
+  parseSend,
+  rememberSend,
+  sendDirty,
+  sendInput,
+  startProject,
+} from './send-values'
 import { interestOptions } from './use-send-options'
 
 const P1 = '0193a0b2-7c4d-7e8f-9a0b-1c2d3e4f5a61'
@@ -43,7 +51,7 @@ describe('the Send sheet values', () => {
     expect(bad.ok).toBe(false)
     if (!bad.ok) {
       expect(bad.problems.name).toBe('Enter at least 2 letters')
-      expect(bad.problems.phone).toMatch(/country code/)
+      expect(bad.problems.phone).toBe('Check the phone number. Type it like 803 123 4567.')
     }
   })
 
@@ -86,5 +94,20 @@ describe('the Interested in choices', () => {
       'A-14 · 3-bed terrace',
       'A-17 · 3-bed terrace',
     ])
+  })
+})
+
+describe('what the device remembers', () => {
+  it('keeps only the project and the phone country, never their name or number', () => {
+    rememberSend('org', {
+      ...blankSend({}, P1),
+      name: 'Adaeze Okonkwo',
+      phoneNational: '803 123 4567',
+      phoneCountry: 'GB',
+    })
+    expect(JSON.parse(localStorage.getItem('vento:applications:send:org') ?? '{}')).toEqual({
+      projectId: P1,
+      phoneCountry: 'GB',
+    })
   })
 })

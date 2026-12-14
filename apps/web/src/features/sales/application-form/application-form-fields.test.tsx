@@ -55,4 +55,26 @@ describe('application form settings', () => {
       problems: { intro: 'Use 600 characters or fewer', declaration: undefined },
     })
   })
+
+  it('shows a reader the words, not boxes and counters, and None for a blank intro', () => {
+    render(<IntroCard id="i" value="  " readOnly onChange={vi.fn()} onBlur={vi.fn()} />)
+    expect(screen.getByText('None')).toBeVisible()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/\/ 600/)).toBeNull()
+  })
+
+  it('offers the default wording back once it has been replaced', async () => {
+    const onChange = vi.fn()
+    render(
+      <DeclarationCard
+        id="d"
+        value="Our lawyers' own wording for this declaration."
+        readOnly={false}
+        onChange={onChange}
+        onBlur={vi.fn()}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Use default wording' }))
+    expect(onChange).toHaveBeenCalledWith(DEFAULT_APPLICATION_DECLARATION)
+  })
 })

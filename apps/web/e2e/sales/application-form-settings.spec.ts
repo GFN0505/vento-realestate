@@ -22,7 +22,7 @@ test('Grace turns on Next of kin, replaces the declaration, previews and saves i
   await grace.goto(`/settings/application-form?company=${fixture.entities.victoria.id}`)
   await expect(grace.getByRole('heading', { name: 'Application form', level: 1 })).toBeVisible()
   await expect(grace.getByLabel('Company')).toHaveValue(fixture.entities.victoria.id)
-  await expect(grace.getByText('Default wording')).toBeVisible()
+  await expect(grace.getByText('Default wording', { exact: true })).toBeVisible()
   const save = grace.getByRole('button', { name: 'Save form' })
   await expect(save).toBeDisabled()
 
@@ -36,7 +36,11 @@ test('Grace turns on Next of kin, replaces the declaration, previews and saves i
   await declaration.blur()
   await expect(grace.getByText(/Write the declaration, at least 20 characters/)).toBeVisible()
   await declaration.fill(WORDING)
-  await expect(grace.getByText('Default wording')).toHaveCount(0)
+  await expect(grace.getByText('Default wording', { exact: true })).toHaveCount(0)
+  // The neutral wording can come back in one press, and goes again.
+  await grace.getByRole('button', { name: 'Use default wording' }).click()
+  await expect(grace.getByText('Default wording', { exact: true })).toBeVisible()
+  await declaration.fill(WORDING)
 
   // The preview is the prospect's page, drawn by the server in a sandbox.
   const preview = grace.frameLocator('iframe[title="Preview: application form"]')
@@ -45,7 +49,7 @@ test('Grace turns on Next of kin, replaces the declaration, previews and saves i
 
   const [pdf] = await Promise.all([
     grace.waitForEvent('download'),
-    grace.getByRole('button', { name: 'Preview PDF' }).click(),
+    grace.getByRole('button', { name: 'Download PDF' }).click(),
   ])
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/)
 
@@ -81,4 +85,7 @@ test('Kemi, without Documents edit, reads the form and changes nothing', async (
   await expect(kemi.getByRole('textbox', { name: 'Declaration' })).toHaveAttribute('readonly', '')
   await expect(kemi.getByRole('button', { name: 'Save form' })).toHaveCount(0)
   await expect(kemi.locator('iframe')).toHaveCount(0)
+  // Nothing to count or fix: the words alone, and None for a blank intro.
+  await expect(kemi.getByText(/\/ 3,000/)).toHaveCount(0)
+  await expect(kemi.getByText('None', { exact: true })).toBeVisible()
 })

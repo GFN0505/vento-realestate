@@ -5,6 +5,7 @@ import {
   applicationsLine,
   canSendAgain,
   canWithdraw,
+  shareText,
   statusBadge,
   statusDetail,
 } from './applications-words'
@@ -59,5 +60,26 @@ describe('application words', () => {
       canWithdraw(row({ status: 'expired' })),
     ]).toEqual([true, false])
     expect(canSendAgain(row({ status: 'submitted' }))).toBe(false)
+  })
+
+  it('shares the link from the company, by first name, with when it ends', () => {
+    expect(
+      shareText({
+        name: 'Zainab Bello',
+        project: 'Parkview Residences',
+        company: 'Parkview Homes Ltd',
+        expiresAt: '2026-12-28T09:00:00.000Z',
+      }),
+    ).toBe(
+      'Parkview Homes Ltd: Hello Zainab, here is your application form for Parkview Residences. It works once and expires on 28 Dec.',
+    )
+    expect(
+      shareText({
+        name: null,
+        project: 'Parkview Residences',
+        company: null,
+        expiresAt: '2026-12-28T09:00:00.000Z',
+      }),
+    ).toMatch(/^Hello, here is your application form/)
   })
 })

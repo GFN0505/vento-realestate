@@ -66,6 +66,16 @@ test('Grace sends a form from Buyers, copies it, prints the blank form, sends ag
   ).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'Link ready for Adaeze' })).toBeVisible()
   const first = await linkIn(sheet)
+  // The device remembers the project and the country code, never who the form went to.
+  const remembered = await grace.evaluate(() =>
+    Object.entries(localStorage)
+      .filter(([key]) => key.startsWith('vento:applications:send:'))
+      .map(([, value]) => value),
+  )
+  expect(remembered.map((v) => JSON.parse(v))).toEqual([
+    { projectId: vgOf(fixture), phoneCountry: 'NG' },
+  ])
+  expect(remembered.join()).not.toMatch(/Adaeze|803/)
 
   // Tap 3 on a desktop is Copy link (phones share).
   if (desktop) {
@@ -107,6 +117,7 @@ test('Grace sends a form from Buyers, copies it, prints the blank form, sends ag
   await expect(sheet.getByRole('heading', { name: 'Link ready for Adaeze' })).toBeVisible()
   const second = await linkIn(sheet)
   expect(second).not.toBe(first)
+  await expect(sheet.getByText(`The earlier link (${number}) no longer works.`)).toBeVisible()
   await sheet.getByRole('button', { name: 'Done' }).click()
   await expect(sheet).toBeHidden()
   await expect(grace.getByText(`Replaced by APP-`).first()).toBeVisible()
@@ -182,4 +193,17 @@ test('⌘K sends an application form and goes to Applications', async ({ fixture
   await palette.getByRole('combobox').fill('applications')
   await grace.getByRole('option', { name: 'Go to Applications' }).click()
   await expect(grace.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible()
+})
+
+test('someone who can only view Sales gets no sheet from ?sheet=send', async ({
+  fixture,
+  signIn,
+}) => {
+  releaseFlags(fixture.organizationId, ['sales.applications'])
+  const kemi = await signIn('auditor')
+  await kemi.goto('/sales/applications?sheet=send')
+  await expect(kemi.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible()
+  await expect(kemi).not.toHaveURL(/sheet=send/)
+  await expect(sheetOf(kemi)).toHaveCount(0)
+  await expect(kemi.getByRole('button', { name: 'Send application form' })).toHaveCount(0)
 })

@@ -102,4 +102,36 @@ test('without sales.applications there is no tab, no Send button and the pages a
   await expect(grace.getByRole('heading', { name: NOT_FOUND })).toBeVisible()
   await grace.goto(`/settings/application-form?company=${fixture.entities.victoria.id}`)
   await expect(grace.getByRole('heading', { name: NOT_FOUND })).toBeVisible()
+
+  // No Settings section, no ⌘K entries and nothing on a unit's ⋯.
+  await grace.goto('/settings/my-security')
+  await expect(grace.getByRole('link', { name: 'Application form' })).toHaveCount(0)
+  await grace.goto(`/sales/units/${await firstForSale(grace, fixture)}`)
+  await expect(grace.getByRole('button', { name: 'Edit' }).first()).toBeVisible()
+  // Grace can't archive, so without Send there's nothing for a ⋯ to hold.
+  await expect(grace.getByRole('button', { name: 'More actions' })).toHaveCount(0)
+  const palette = grace.getByRole('dialog', { name: 'Search or run a command' })
+  await grace.getByRole('button', { name: /Search or run a command/ }).click()
+  await palette.getByRole('combobox').fill('application')
+  await expect(palette.getByRole('option', { name: 'Send application form' })).toHaveCount(0)
+  await expect(palette.getByRole('option', { name: 'Go to Applications' })).toHaveCount(0)
+  await expect(palette.getByRole('option', { name: /Application form/ })).toHaveCount(0)
 })
+
+async function firstForSale(page: Page, fixture: SalesFixture): Promise<string> {
+  const units = await api<{ items: { id: string; listPrice: string | null; blocked: boolean }[] }>(
+    page,
+    'sales/units/list',
+    {
+      projectId: fixture.projects[VG],
+      status: 'available',
+      page: 1,
+      pageSize: 20,
+      sort: 'number',
+      dir: 'asc',
+    },
+  )
+  const unit = units.items.find((u) => u.listPrice !== null && !u.blocked)
+  if (!unit) throw new Error('No unit for sale on Victoria Gardens')
+  return unit.id
+}
