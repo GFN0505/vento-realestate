@@ -520,3 +520,59 @@ export function idExpiredMessage(type: 'nin' | 'passport' | 'drivers_licence'): 
   const what = type === 'drivers_licence' ? 'licence' : type === 'passport' ? 'passport' : 'ID'
   return `This ${what} has expired. Use one that's still valid.`
 }
+
+/**
+ * The public page's fixed words (design application-form.md §2–§5): the server's HTML and the
+ * page's script both read them, so the two never say different things.
+ */
+export const APPLICATION_PAGE_WORDS = {
+  h1: 'Application to buy',
+  progress: (step: number, of: number) => `Step ${step} of ${of}`,
+  next: 'Next',
+  back: 'Back',
+  submit: 'Submit application',
+  sending: (percent: number) => `Sending… ${percent}%`,
+  stillSending:
+    'Still sending. Large photos take longer on a slow connection. Keep this page open.',
+  sendFailed:
+    "We couldn't send your application. Your answers are still here. Check your connection and try again.",
+  tryAgain: 'Try again',
+  offline: "You're offline. You can keep going; sending needs a connection.",
+  tooMany: 'Too many tries. Wait a minute and try again.',
+  maybeSent: (company: string) =>
+    `If you just sent your application, it may have gone through. Ask ${company} to confirm.`,
+  checkAnswers: (n: number) => (n === 1 ? 'Check 1 answer' : `Check ${n} answers`),
+  tooBig: 'Your files are too big to send together. Use smaller photos and try again.',
+  serverFault: "We couldn't send your application. Check your answers and try again.",
+  oneMore: 'One more answer needed: where the money for this purchase comes from.',
+  goToFunds: (step: number) => `Go to step ${step}`,
+  chosenForYou: (company: string) => `Chosen for you by ${company}. You can change it.`,
+  notSure: "I'm not sure yet",
+  photo: {
+    choose: 'Take or choose a photo',
+    chooseCac: 'Choose a photo or PDF',
+    hint: 'JPEG photo, up to 10 MB.',
+    hintCac: 'A photo (JPEG) or a PDF, up to 10 MB.',
+    preparing: 'Preparing photo…',
+    added: 'Photo added.',
+    change: 'Change photo',
+    remove: 'Remove',
+    alt: 'Your ID photo',
+    notJpeg: "That file isn't a JPEG photo. Take a new photo or choose a JPEG.",
+    notJpegOrPdf: "That file isn't a JPEG photo or a PDF. Choose a photo or a PDF.",
+    tooBig: (mb: number) => `That file is ${mb} MB. The limit is 10 MB. Use a smaller photo.`,
+    unreadable: "We couldn't read that photo. Take it again or choose another.",
+  },
+  emailTypo: (suggestion: string) => `Did you mean ${suggestion}?`,
+  domainButton: (domain: string) => `Use ${domain}`,
+  thanksTitle: (company: string) => `Thank you · ${company}`,
+  thanksHeading: (applicantName: string) => `Thank you, ${firstName(applicantName)}.`,
+  thanksBody: (company: string) => `${company} has your application and will be in touch.`,
+  reference: (ref: string) => `Your reference is ${ref}. Quote it if you contact us.`,
+  questions: 'Questions?',
+  rateLimited: 'Too many requests. Try again in a minute.',
+  failed: 'Something went wrong on our side. Try again in a minute.',
+} as const
+
+/** Application files: at most two parts, 10 MB each (spec, abuse protection). */
+export const APPLICATION_FILE_MAX_BYTES = 10 * 1024 * 1024

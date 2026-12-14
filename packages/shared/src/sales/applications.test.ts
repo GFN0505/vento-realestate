@@ -188,7 +188,12 @@ describe('application submission', () => {
   })
 
   it('takes the joint applicant only when the company asks', () => {
-    const withJoint = { ...person, jointName: 'Chidi Okonkwo', jointRelationship: 'Husband' }
+    const withJoint = {
+      ...person,
+      jointName: 'Chidi Okonkwo',
+      jointRelationship: 'Husband',
+      jointPhone: '+2348031112222',
+    }
     const asked = { ...rules, questions: { ...NO_APPLICATION_QUESTIONS, jointApplicant: true } }
     const parsed = applicationSubmissionFor(asked).parse(withJoint) as { answers: unknown }
     expect(parsed.answers).toMatchObject({ jointApplicant: { name: 'Chidi Okonkwo' } })
