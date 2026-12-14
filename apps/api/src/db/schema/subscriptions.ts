@@ -33,6 +33,7 @@ import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { buyerProfiles } from './buyers'
 import { files } from './files'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { paymentPlanTemplates } from './payments'
 import { projects } from './projects'
@@ -182,7 +183,8 @@ export const subscriptions = pgTable(
     offerExtendedAt: timestamptz(),
     offerExtendedByUserId: byUser(),
     offerExtensionReason: text(),
-    priceListId: uuid().notNull(),
+    /** Null only for an imported sale (decision 0048): its list price is its contract price. */
+    priceListId: uuid(),
     listPrice: numeric({ precision: 14, scale: 2 }).notNull(),
     discountAmount: numeric({ precision: 14, scale: 2 }).notNull().default('0.00'),
     /** Null when the discount was typed in naira. */
@@ -191,7 +193,8 @@ export const subscriptions = pgTable(
     discountNote: text(),
     discountBasis: discountBasis().notNull().default('none'),
     discountApprovalRequestId: uuid(),
-    planTemplateId: uuid().notNull(),
+    /** Null only for an imported sale that fits no template (decision 0048). */
+    planTemplateId: uuid(),
     planName: text().notNull(),
     planPriceChangePercent: numeric({ precision: 5, scale: 2 }).notNull(),
     /** Signed, whole naira. */
@@ -216,10 +219,30 @@ export const subscriptions = pgTable(
     completedAt: timestamptz(),
     lapsedAt: timestamptz(),
     version: integer().notNull().default(1),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('subscriptions_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    foreignKey({
+      name: 'subscriptions_import_job_fk',
+      columns: [t.organizationId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.id],
+    }),
+    index('subscriptions_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
+    // Only an import may leave out the price list or the plan template (decision 0048).
+    check(
+      'subscriptions_price_list_or_import',
+      sql`${t.priceListId} is not null or ${t.importJobId} is not null`,
+    ),
+    check(
+      'subscriptions_template_or_import',
+      sql`${t.planTemplateId} is not null or ${t.importJobId} is not null`,
+    ),
     // Schedule rows (and receipts) name the company through the subscription: it can't differ.
     unique('subscriptions_org_id_entity_unique').on(t.organizationId, t.id, t.entityId),
     // Charges copy the currency through this key, so a naira charge equals its naira amount.

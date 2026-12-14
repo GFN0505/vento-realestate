@@ -19,6 +19,7 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
 import { files } from './files'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 
 // Contacts (decision 0036, Projects & site slice 4 PR 2): one organization-wide table for every
@@ -71,10 +72,21 @@ export const contacts = pgTable(
       .references(() => users.id, { onDelete: 'restrict' }),
     archivedAt: timestamptz(),
     archivedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('contacts_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    foreignKey({
+      name: 'contacts_import_job_fk',
+      columns: [t.organizationId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.id],
+    }),
+    index('contacts_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
     uniqueIndex('contacts_org_rc_unique')
       .on(t.organizationId, sql`upper(${t.rcNumber})`)
       .where(sql`${t.archivedAt} is null and ${t.rcNumber} is not null`),

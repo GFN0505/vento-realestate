@@ -28,6 +28,7 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { projectAreas, projects } from './projects'
 
@@ -107,10 +108,21 @@ export const units = pgTable(
     createdByUserId: byUser().notNull(),
     archivedAt: timestamptz(),
     archivedByUserId: byUser(),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('units_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    foreignKey({
+      name: 'units_import_job_fk',
+      columns: [t.organizationId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.id],
+    }),
+    index('units_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
     // Prices now, reservations and subscriptions later: (organization_id, project_id, unit_id).
     unique('units_org_project_id_unique').on(t.organizationId, t.projectId, t.id),
     foreignKey({
