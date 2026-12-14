@@ -13,7 +13,7 @@ async function runSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
   if (!deps.scheduled) await requireSuperAdmin(deps.db, parsed.by, deps.operator)
   const counts = await sweepSales(deps.db, deps.now())
   deps.io.print(
-    `Units settled: ${counts.units}. Reservations ended: ${counts.expired}. Offers lapsed: ${counts.lapsed}.`,
+    `Units settled: ${counts.units}. Reservations ended: ${counts.expired}. Offers lapsed: ${counts.lapsed}. Application links expired: ${counts.applications}.`,
   )
 }
 

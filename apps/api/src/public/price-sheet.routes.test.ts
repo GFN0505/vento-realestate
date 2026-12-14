@@ -21,6 +21,7 @@ import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createReadyFile, forceUnitStatus, setOverride } from '@/test/factories'
 import { throwingDb } from '@/test/throwing-db'
+import { loggedPath } from './price-sheet.routes'
 
 // The public price sheet over HTTP (decision 0044, plan §11 "Links"): the page and its PDF for a
 // live link; one identical neutral 404 for every dead cause; limits before any read; the headers
@@ -263,4 +264,12 @@ describe('the request log', () => {
       expect(lines).toContain('/p/<redacted>')
       expect(lines).not.toContain(token)
     }))
+
+  it('redacts application form tokens too, keeping what follows (Sales slice 4)', () => {
+    expect(loggedPath('/apply/abcDEF0123456789abcdef')).toBe('/apply/<redacted>')
+    expect(loggedPath('/apply/abcDEF0123456789abcdef/prefill')).toBe('/apply/<redacted>/prefill')
+    expect(loggedPath('/p/abcDEF0123456789abcdef/pdf')).toBe('/p/<redacted>/pdf')
+    expect(loggedPath('/rpc/sales/applications/list')).toBe('/rpc/sales/applications/list')
+    expect(loggedPath('/applications')).toBe('/applications')
+  })
 })

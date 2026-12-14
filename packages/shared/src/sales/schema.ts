@@ -729,5 +729,22 @@ export const salesHome = z.object({
   offersWaiting: z.object({ count, forDeposit: count, forKyc: count }),
   /** Slice 3 MD tile *Sales booked*: activated this year (Lagos) in naira, and units sold of all. */
   booked: z.object({ valueThisYear: totalText, unitsSold: count, unitsTotal: count }),
+  /**
+   * Slice 4: the Home queue. Applications waiting for review, oldest first (up to 5), and how many
+   * more; empty while `sales.applications` is unavailable.
+   */
+  queue: z.object({
+    applications: z.array(
+      z.object({
+        id,
+        /** "APP-0031". */
+        number: z.string(),
+        applicantName: z.string(),
+        projectName: z.string(),
+        submittedAt: z.iso.datetime(),
+      }),
+    ),
+    more: count,
+  }),
 })
 export type SalesHome = z.infer<typeof salesHome>

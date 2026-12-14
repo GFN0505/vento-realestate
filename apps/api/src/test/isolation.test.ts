@@ -7,6 +7,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
+  applicationFormOptions,
   approvalDecisions,
   approvalRequests,
   approvalRules,
@@ -56,6 +57,7 @@ import {
   purchaseOrders,
   receipts,
   roles,
+  salesApplications,
   sessions,
   titleDocuments,
   titleDocumentVersions,
@@ -78,6 +80,10 @@ import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
 import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
 import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
 import { vendorCalls } from '@/modules/projects/vendors.test-world'
+import {
+  applicationsWorld,
+  submitForTest,
+} from '@/modules/sales/applications/applications.test-world'
 import { priceSheetWorld } from '@/modules/sales/price-sheet.test-world'
 import { createLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
@@ -1933,6 +1939,117 @@ describe('organization isolation: price sheet and branding (Sales slice 3)', () 
       for (const [name, call] of calls) {
         await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
+      expect(await rows()).toEqual(before)
+    }))
+})
+
+describe('organization isolation: application forms (Sales slice 4)', () => {
+  it('answers not found for their applications, projects, units and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const theirs = await applicationsWorld(tx)
+      const sent = await theirs.send()
+      const waiting = await theirs.send({ name: 'Emeka Obi' })
+      await submitForTest(tx, {
+        id: waiting.application.id,
+        organizationId: theirs.org.id,
+        projectId: theirs.vg.id,
+      })
+      const theirUnit = await theirs.unitId('A-01')
+      const theirPlan = await createPlanTemplate(tx, theirs.org, { name: '24 months' })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = await createEntity(tx, mine, { name: 'My Homes Ltd' })
+      const myProject = await createProject(tx, mine, { entityId: myCompany.id, name: 'My Estate' })
+      const { client } = clientAs(tx, mine.owner)
+      const rows = async () => ({
+        applications: await tx
+          .select()
+          .from(salesApplications)
+          .where(eq(salesApplications.organizationId, theirs.org.id)),
+        options: await tx
+          .select()
+          .from(applicationFormOptions)
+          .where(eq(applicationFormOptions.organizationId, theirs.org.id)),
+      })
+      const before = await rows()
+      const draft = {
+        questions: {
+          nextOfKin: true,
+          employer: false,
+          preferredContact: false,
+          heardFrom: false,
+          jointApplicant: false,
+        },
+        intro: null,
+        declaration: 'I confirm the details in this application are true.',
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['applications.send', () => client.sales.applications.send({ projectId: theirs.vg.id })],
+        [
+          'applications.send (their unit on my project)',
+          () =>
+            client.sales.applications.send({
+              projectId: myProject.id,
+              interest: { unitId: theirUnit },
+            }),
+        ],
+        [
+          'applications.send (their plan on my project)',
+          () =>
+            client.sales.applications.send({
+              projectId: myProject.id,
+              planTemplateId: theirPlan.id,
+            }),
+        ],
+        [
+          'applications.resend',
+          () => client.sales.applications.resend({ id: sent.application.id }),
+        ],
+        [
+          'applications.withdraw',
+          () => client.sales.applications.withdraw({ id: sent.application.id }),
+        ],
+        ['applications.get', () => client.sales.applications.get({ id: waiting.application.id })],
+        [
+          'applications.decline',
+          () =>
+            client.sales.applications.decline({
+              id: waiting.application.id,
+              expectedVersion: 2,
+              reason: 'incomplete',
+            }),
+        ],
+        [
+          'applications.blankPdf',
+          () => client.sales.applications.blankPdf({ projectId: theirs.vg.id }),
+        ],
+        [
+          'applicationForm.get',
+          () => client.sales.applicationForm.get({ entityId: theirs.victoria.id }),
+        ],
+        [
+          'applicationForm.save',
+          () =>
+            client.sales.applicationForm.save({
+              entityId: theirs.victoria.id,
+              expectedVersion: 0,
+              ...draft,
+            }),
+        ],
+        [
+          'applicationForm.preview',
+          () => client.sales.applicationForm.preview({ entityId: theirs.victoria.id, draft }),
+        ],
+        [
+          'applicationForm.pdf',
+          () => client.sales.applicationForm.pdf({ entityId: theirs.victoria.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const listed = await client.sales.applications.list({ q: 'Emeka' })
+      expect(listed).toMatchObject({ total: 0, toReview: 0, items: [] })
+      expect((await client.sales.home({})).queue.applications).toEqual([])
       expect(await rows()).toEqual(before)
     }))
 })

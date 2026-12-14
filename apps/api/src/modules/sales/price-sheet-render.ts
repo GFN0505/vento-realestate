@@ -54,9 +54,10 @@ export const PDF_RENDER_SLOTS: Semaphore = createSemaphore(2)
 
 /**
  * A failed render is a CONFLICT the person can retry: never a 500, never the model logged. No
- * free slot is TOO_MANY_REQUESTS (the public route answers its own 429 page).
+ * free slot is TOO_MANY_REQUESTS (the public route answers its own 429 page). The blank
+ * application form draws under the same slots (Sales slice 4 plan §9).
  */
-async function render(
+export async function renderUnderSlots(
   organizationId: string,
   draw: () => Promise<Uint8Array>,
   slots: Semaphore,
@@ -66,7 +67,7 @@ async function render(
   try {
     return await draw()
   } catch (error) {
-    logger.error('price sheet PDF render failed', {
+    logger.error('sales PDF render failed', {
       organizationId,
       error: error instanceof Error ? error.name : 'unknown',
     })
@@ -93,7 +94,7 @@ export function sheetPdf(
   slots: Semaphore = PDF_RENDER_SLOTS,
 ): Promise<Uint8Array> {
   const view = sheetView(model, brand)
-  return render(
+  return renderUnderSlots(
     organizationId,
     () => renderPdf(createElement(PriceSheetDocument, { view, logo: pdfLogo(logo) })),
     slots,
@@ -107,7 +108,7 @@ export function combinedPdf(
   logo: LogoImage | null,
 ): Promise<Uint8Array> {
   const view = combinedView(model, brand)
-  return render(
+  return renderUnderSlots(
     organizationId,
     () => renderPdf(createElement(CombinedSheetDocument, { view, logo: pdfLogo(logo) })),
     PDF_RENDER_SLOTS,

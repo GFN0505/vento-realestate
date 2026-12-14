@@ -76,9 +76,24 @@ export function keptKey(organizationId: string, fileId: string): string {
   return `kept/org/${organizationId}/${fileId}`
 }
 
-/** A bug that tried to delete a kept file fails loudly instead of losing a title document. */
+/**
+ * Where a file held for review lives (decision 0047): `review/org/{organizationId}/{fileId}`. An
+ * applicant's upload, kept apart from `kept/` so it can be erased when the application is.
+ */
+export function reviewKey(organizationId: string, fileId: string): string {
+  return `review/org/${organizationId}/${fileId}`
+}
+
+/**
+ * A bug that tried to delete a kept file fails loudly instead of losing a title document. Only
+ * uploads (`incoming/`) and files held for review (`review/`, decision 0047) are ever deleted.
+ */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+/** The whole key, so no `review/../kept/…` or prefix trick passes (review L7). */
+const DELETABLE_KEY = new RegExp(`^(incoming|review)/org/${UUID}/${UUID}$`)
+
 export function assertDeletable(key: string): void {
-  if (!key.startsWith('incoming/')) {
-    throw new Error('Only incoming uploads may be deleted')
+  if (!DELETABLE_KEY.test(key)) {
+    throw new Error('Only incoming uploads and files held for review may be deleted')
   }
 }

@@ -11,6 +11,10 @@ describe('service worker routing', () => {
     '/health',
     '/console',
     '/console/customers',
+    '/p/abcDEF0123456789abcdef',
+    '/p/abcDEF0123456789abcdef/pdf',
+    '/apply/abcDEF0123456789abcdef',
+    '/apply/abcDEF0123456789abcdef/prefill',
   ])('never serves or caches %s', (path) => {
     expect(routeFor(get(path, 'navigate'), origin)).toBe('bypass')
     expect(routeFor(get(path), origin)).toBe('bypass')

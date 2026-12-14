@@ -304,6 +304,28 @@ export const AUDIT_ACTIONS = [
   'sales.kyc.reopened',
   /** A project's letter terms: body length before → after, never the text. */
   'sales.letter_terms.updated',
+  // Sales slice 4: the buyer application form. Applications target
+  // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
+  // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any
+  // answer: the prefill and the applicant's details are erasable, the trail isn't (NDPA).
+  /** `metadata.interest` (`unit`, `type` or null), `plan` (whether one was named), `replacesId`. */
+  'sales.application.sent',
+  /** Actor "Application form": `metadata.kind`, `hasInterest`, `filesCount`. */
+  'sales.application.submitted',
+  /** `metadata.mode` (`new`, `existing`), `contactId`. */
+  'sales.application.accepted',
+  /** `metadata.reason` (the code only). */
+  'sales.application.declined',
+  /** `metadata.reason` (`person`, `replaced`, `locked`). */
+  'sales.application.withdrawn',
+  /** System: 14 days passed with nothing submitted. */
+  'sales.application.expired',
+  /** Personal data and files erased: System after 90 days, or the decliner for *Asked us to stop*. */
+  'sales.application.erased',
+  /** System: the 10th refused submit locked the link. */
+  'sales.application.link_locked',
+  /** A company's form options: markers only ("Next of kin on", "Declaration changed"), never text. */
+  'sales.application_form.updated',
   // Payments (Sales slice 3 PR 3): schedules. They target the subscription.
   /** `metadata.version`, `rows`, `total`, `currency`. */
   'sales.schedule.created',

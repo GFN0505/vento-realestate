@@ -20,6 +20,11 @@ export type AuditInput = {
   metadata?: Record<string, unknown> | null
   /** When it happened, if not now: only the demo seed backdates events. */
   at?: Date
+  /**
+   * Leave out the request's masked IP and browser (the public application form, Sales slice 4):
+   * a stranger's device details are personal data the trail doesn't need. The request id stays.
+   */
+  withoutClient?: true
 }
 
 const SECRET_KEY = /password|secret|token|code|backup/i
@@ -97,8 +102,8 @@ function row(input: AuditInput) {
     after: input.after ? redact(input.after) : null,
     metadata: input.metadata ? redact(input.metadata) : null,
     requestId: scope.requestId,
-    ipMasked: scope.ipMasked,
-    userAgentSummary: scope.userAgentSummary,
+    ipMasked: input.withoutClient ? null : scope.ipMasked,
+    userAgentSummary: input.withoutClient ? null : scope.userAgentSummary,
     ...(input.at && { createdAt: input.at, updatedAt: input.at }),
   }
 }

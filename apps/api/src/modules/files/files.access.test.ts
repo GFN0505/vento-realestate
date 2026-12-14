@@ -227,7 +227,13 @@ describe('files procedures: feature, then permission', () => {
       const w = await setup(tx)
       // The owner holds every permission, and both features are available: still missing.
       const asOwner = clientAs(tx, w.org.owner, { storage: w.storage }).client
-      for (const purpose of ['purchase_order_pdf', 'letter_of_offer_pdf', 'receipt_pdf'] as const) {
+      for (const purpose of [
+        'purchase_order_pdf',
+        'letter_of_offer_pdf',
+        'receipt_pdf',
+        // Held for review (decision 0047): only the public form's submit puts these.
+        'application_document',
+      ] as const) {
         await expect(asOwner.files.startUpload({ ...START, purpose })).rejects.toMatchObject({
           code: 'NOT_FOUND',
         })
@@ -263,6 +269,7 @@ describe('files procedures: feature, then permission', () => {
       'brand_logo',
       'letter_of_offer_pdf',
       'receipt_pdf',
+      'application_document',
     ])
   })
 })
@@ -441,7 +448,7 @@ describe('sweepFiles edges', () => {
         createdAt: ago(48 * HOUR),
       })
       const result = await sweepFiles(tx, w.storage, NOW)
-      expect(result).toEqual({ deleted: 2, incomingCleared: 0, objectsFailed: 0 })
+      expect(result).toEqual({ deleted: 2, incomingCleared: 0, reviewRemoved: 0, objectsFailed: 0 })
       expect(await rowOf(tx, rejected.id)).toBeUndefined()
       expect(await rowOf(tx, finished.id)).toBeUndefined()
     }))
@@ -454,7 +461,7 @@ describe('sweepFiles edges', () => {
       const b = await createReadyFile(tx, w.org, { ...by, storage: w.storage })
       vi.spyOn(w.storage, 'deleteObject').mockRejectedValueOnce(new Error('bucket down'))
       const result = await sweepFiles(tx, w.storage, NOW)
-      expect(result).toEqual({ deleted: 1, incomingCleared: 0, objectsFailed: 1 })
+      expect(result).toEqual({ deleted: 1, incomingCleared: 0, reviewRemoved: 0, objectsFailed: 1 })
       expect((await rowOf(tx, a.id))?.status).toBe('deleting')
       expect(w.storage.hasObject(a.objectKey)).toBe(true)
       expect(await rowOf(tx, b.id)).toBeUndefined()
@@ -518,6 +525,7 @@ describe('sweepFiles edges', () => {
       expect(await sweepFiles(tx, w.storage, NOW)).toEqual({
         deleted: 0,
         incomingCleared: 0,
+        reviewRemoved: 0,
         objectsFailed: 0,
       })
     }))

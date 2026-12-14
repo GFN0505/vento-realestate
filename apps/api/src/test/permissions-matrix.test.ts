@@ -19,6 +19,10 @@ import {
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import {
+  applicationsWorld,
+  submitForTest,
+} from '@/modules/sales/applications/applications.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
@@ -2690,4 +2694,160 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
       }
     }),
   )
+})
+
+/**
+ * The application form (Sales slice 4, plan §6): Sales create sends and prints, Sales view reads,
+ * Sales edit declines; changing the form's options needs Sales view and Documents edit with the
+ * whole company.
+ */
+describe('permissions matrix: application forms', MATRIX, () => {
+  type AppCase = {
+    name: string
+    module: 'sales' | 'documents'
+    action: PermissionAction
+    /** A second permission the procedure needs as well. */
+    also?: ['sales', PermissionAction]
+  }
+  const draft = {
+    questions: {
+      nextOfKin: true,
+      employer: false,
+      preferredContact: false,
+      heardFrom: false,
+      jointApplicant: false,
+    },
+    intro: null,
+    declaration: 'I confirm the details in this application are true.',
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = clientAs(tx, actor)
+      const sent = await w.send()
+      const toResend = await w.send()
+      const waiting = await w.send({ name: 'Emeka Obi' })
+      await submitForTest(tx, {
+        id: waiting.application.id,
+        organizationId: w.org.id,
+        projectId: w.vg.id,
+      })
+      const cases: (AppCase & { call: () => Promise<unknown> })[] = [
+        {
+          name: 'applications.send',
+          module: 'sales',
+          action: 'create',
+          call: () => client.sales.applications.send({ projectId: w.vg.id }),
+        },
+        {
+          name: 'applications.resend',
+          module: 'sales',
+          action: 'create',
+          call: () => client.sales.applications.resend({ id: toResend.application.id }),
+        },
+        {
+          name: 'applications.withdraw',
+          module: 'sales',
+          action: 'create',
+          call: () => client.sales.applications.withdraw({ id: sent.application.id }),
+        },
+        {
+          name: 'applications.blankPdf',
+          module: 'sales',
+          action: 'create',
+          call: () => client.sales.applications.blankPdf({ projectId: w.vg.id }),
+        },
+        {
+          name: 'applications.list',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applications.list({}),
+        },
+        {
+          name: 'applications.get',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applications.get({ id: waiting.application.id }),
+        },
+        {
+          name: 'applications.decline',
+          module: 'sales',
+          action: 'edit',
+          call: () =>
+            client.sales.applications.decline({
+              id: waiting.application.id,
+              expectedVersion: 2,
+              reason: 'incomplete',
+            }),
+        },
+        {
+          name: 'applicationForm.get',
+          module: 'sales',
+          action: 'view',
+          call: () => client.sales.applicationForm.get({ entityId: w.victoria.id }),
+        },
+        {
+          name: 'applicationForm.save',
+          module: 'documents',
+          action: 'edit',
+          also: ['sales', 'view'],
+          call: () =>
+            client.sales.applicationForm.save({
+              entityId: w.victoria.id,
+              expectedVersion: 0,
+              ...draft,
+            }),
+        },
+        {
+          name: 'applicationForm.preview',
+          module: 'documents',
+          action: 'edit',
+          also: ['sales', 'view'],
+          call: () => client.sales.applicationForm.preview({ entityId: w.victoria.id, draft }),
+        },
+        {
+          name: 'applicationForm.pdf',
+          module: 'documents',
+          action: 'edit',
+          also: ['sales', 'view'],
+          call: () => client.sales.applicationForm.pdf({ entityId: w.victoria.id, draft }),
+        },
+      ]
+      for (const c of cases) {
+        const allows =
+          defaultRoleAllows(role, c.module, c.action) &&
+          (!c.also || defaultRoleAllows(role, c.also[0], c.also[1]))
+        expect({ procedure: c.name, result: await outcome(c.call) }).toEqual({
+          procedure: c.name,
+          result: allows ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('keeps Funmi (Parkview only) and Halima (her project only) to their scope', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const sent = await w.send()
+      const funmi = clientAs(tx, w.funmi.user).client
+      await expect(funmi.sales.applications.get({ id: sent.application.id })).rejects.toMatchObject(
+        { code: 'NOT_FOUND' },
+      )
+      expect((await funmi.sales.applications.list({})).total).toBe(0)
+      await expect(
+        funmi.sales.applicationForm.get({ entityId: w.victoria.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect((await funmi.sales.applicationForm.get({ entityId: w.parkview.id })).can.edit).toBe(
+        true,
+      )
+      const halima = clientAs(tx, w.halima.user).client
+      expect((await halima.sales.applications.get({ id: sent.application.id })).id).toBe(
+        sent.application.id,
+      )
+      expect((await halima.sales.applicationForm.get({ entityId: w.victoria.id })).can.edit).toBe(
+        false,
+      )
+    }))
 })

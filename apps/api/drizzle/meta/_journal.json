@@ -456,6 +456,20 @@
       "when": 1797174344076,
       "tag": "0064_sales_default_finish_state",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797207699407,
+      "tag": "0065_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797207709354,
+      "tag": "0066_applications_guards",
+      "breakpoints": true
     }
   ]
 }

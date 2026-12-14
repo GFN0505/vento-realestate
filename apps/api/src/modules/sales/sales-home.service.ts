@@ -1,11 +1,24 @@
-import { Decimal, lagosTodayIso, type SalesHome, type salesHomeInput } from '@vento/shared'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import {
+  applicationRef,
+  Decimal,
+  lagosTodayIso,
+  type SalesHome,
+  type salesHomeInput,
+} from '@vento/shared'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { runQueries } from '@/db/run-queries'
-import { projects, subscriptions, units } from '@/db/schema'
+import {
+  projects,
+  salesApplicationDetails,
+  salesApplications,
+  subscriptions,
+  units,
+} from '@/db/schema'
 import { depositPaidSql } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
+import { applicationScope } from './applications/application-access'
 import { unitBlockedSql, unitCurrentListSql, unitPriceOnSql } from './price-sql'
 import { unitCountColumns } from './project-units'
 import { unitProjectJoin } from './sales-access'
@@ -16,10 +29,11 @@ import { subscriptionScope } from './subscription-access'
 // never an error. Units available = available, not archived and not blocked (question 7), valued
 // at current list prices, with unpriced ones counted.
 
-type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
+type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 
 const BY_PROJECT = 3
 const PANEL = 8
+const QUEUE = 5
 
 export async function salesHome(
   ctx: Ctx,
@@ -29,7 +43,7 @@ export async function salesHome(
   const price = unitPriceOnSql(unitCurrentListSql(today))
   const sellable = sql`${units.status} = 'available' and not ${unitBlockedSql}`
   // One round trip for the units and the sale tiles (code review).
-  const [rows, [totals]] = await runQueries(ctx.db, [
+  const [rows, [totals], queue] = await runQueries(ctx.db, [
     () =>
       ctx.db
         .select({
@@ -53,6 +67,7 @@ export async function salesHome(
         )
         .groupBy(projects.id, projects.name),
     () => saleTotals(ctx, input, today),
+    () => applicationQueue(ctx, input),
   ])
   const sales = saleTiles(totals)
   const byAvailable = [...rows].sort(
@@ -87,7 +102,61 @@ export async function salesHome(
       unitsSold: rows.reduce((n, r) => n + r.sold, 0),
       unitsTotal: rows.reduce((n, r) => n + r.total, 0),
     },
+    queue: {
+      applications: queue.slice(0, QUEUE).map((a) => ({
+        id: a.id,
+        number: applicationRef(a.number),
+        applicantName: a.applicantName,
+        projectName: a.projectName,
+        submittedAt: a.submittedAt.toISOString(),
+      })),
+      more: Math.max(0, (queue[0]?.total ?? 0) - QUEUE),
+    },
   }
+}
+
+/**
+ * Slice 4 (plan §7): applications waiting for review in scope, oldest first, with the total for
+ * "Show all". Nothing while `sales.applications` is unavailable. Uses the list index.
+ */
+async function applicationQueue(ctx: Ctx, input: z.output<typeof salesHomeInput>) {
+  if (!ctx.features.has('sales.applications')) return []
+  return ctx.db
+    .select({
+      id: salesApplications.id,
+      number: salesApplications.number,
+      applicantName: salesApplicationDetails.name,
+      projectName: projects.name,
+      submittedAt: sql<Date>`${salesApplications.submittedAt}`.mapWith((v: string | Date) =>
+        v instanceof Date ? v : new Date(v),
+      ),
+      total: sql<number>`(count(*) over ())::int`,
+    })
+    .from(salesApplications)
+    .innerJoin(
+      salesApplicationDetails,
+      and(
+        eq(salesApplicationDetails.organizationId, salesApplications.organizationId),
+        eq(salesApplicationDetails.applicationId, salesApplications.id),
+      ),
+    )
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, salesApplications.organizationId),
+        eq(projects.id, salesApplications.projectId),
+      ),
+    )
+    .where(
+      and(
+        applicationScope(ctx),
+        eq(salesApplications.status, 'submitted'),
+        input.entityId ? eq(salesApplications.entityId, input.entityId) : undefined,
+        input.projectId ? eq(salesApplications.projectId, input.projectId) : undefined,
+      ),
+    )
+    .orderBy(asc(salesApplications.submittedAt))
+    .limit(QUEUE)
 }
 
 /** The day `activated_at` fell on in Lagos, for "this month" and "this year". */

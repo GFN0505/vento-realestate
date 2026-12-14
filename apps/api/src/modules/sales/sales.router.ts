@@ -8,6 +8,7 @@ import {
   subscriptionReceiptsRouter,
 } from '@/modules/payments/payments.router'
 import { member } from '@/orpc'
+import { applicationFormRouter, applicationsRouter } from './applications/applications.router'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
@@ -328,4 +329,7 @@ export const salesRouter = {
       .use(editLetterTerms)
       .handler(({ context, input }) => saveLetterTerms(serviceContext(context), input)),
   },
+  // Slice 4: the buyer application form (decisions 0046, 0047).
+  applications: applicationsRouter,
+  applicationForm: applicationFormRouter,
 }

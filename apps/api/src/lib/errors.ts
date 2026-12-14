@@ -227,6 +227,14 @@ export type GuardName =
   | 'receipt_allocations_fit'
   | 'collection_accounts_fixed'
   | 'collection_accounts_writable'
+  | 'sales_applications_never_deleted'
+  | 'sales_applications_fixed'
+  | 'sales_applications_status_moves'
+  | 'sales_application_details_born'
+  | 'sales_application_details_fixed'
+  | 'sales_application_details_erased_only'
+  | 'application_form_options_kept'
+  | 'application_form_options_fixed'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

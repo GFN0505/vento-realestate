@@ -7,6 +7,25 @@ import {
   subscriptionReceiptsContract,
 } from '../payments/contract'
 import {
+  applicationForm,
+  applicationFormInput,
+  applicationFormPdfInput,
+  applicationFormPreview,
+  previewApplicationFormInput,
+  saveApplicationFormInput,
+} from './application-form-schema'
+import {
+  applicationById,
+  applicationDetail,
+  applicationList,
+  applicationRow,
+  blankApplicationPdfInput,
+  declineApplicationInput,
+  listApplicationsInput,
+  sendApplicationInput,
+  sendApplicationOutput,
+} from './applications-schema'
+import {
   buyerList,
   buyerRow,
   contactActivityInput,
@@ -334,6 +353,52 @@ export const salesLetterTermsContract = {
   save: sales.input(saveLetterTermsInput).output(letterTerms),
 }
 
+// Slice 4 (plan §5): the buyer application form, on its own flag (spec question 17): every
+// procedure answers NOT_FOUND while `sales.applications` isn't available. Applications belong to
+// the project's company and reach scope through it and the project (entity and project limits);
+// one outside it is NOT_FOUND. The public form (`/apply/<token>`) is the API's own route, not here.
+const applications = forFeature('sales.applications')
+
+export const salesApplicationsContract = {
+  /**
+   * sales.create. A single-use link for 14 days, returned once. CONFLICT `project_archived`,
+   * `entity_archived`, `too_many_open_links` (500 open in the organization, or 100 sent by this
+   * person); BAD_REQUEST `interest_invalid`. NOT_FOUND (project, unit, type, or a plan not
+   * offered on this project).
+   */
+  send: applications.input(sendApplicationInput).output(sendApplicationOutput),
+  /**
+   * sales.create. A new link with the same details; the old one is withdrawn. CONFLICT `not_sent`,
+   * `project_archived`, `entity_archived`, `too_many_open_links`.
+   */
+  resend: applications.input(applicationById).output(sendApplicationOutput),
+  /** sales.create. The link stops working at once. CONFLICT `not_sent`. */
+  withdraw: applications.input(applicationById).output(applicationRow),
+  /** sales.view. Company and project limits apply; `entityId` narrows within them. */
+  list: applications.input(listApplicationsInput).output(applicationList),
+  /** sales.view; the KYC part needs compliance.view (else `kycHidden`). */
+  get: applications.input(applicationById).output(applicationDetail),
+  /**
+   * sales.edit. *Asked us to stop* erases the personal data and files at once (owner, question 5),
+   * with every earlier link it replaced; for an applicant who declared public office it needs
+   * Compliance edit too (FORBIDDEN `compliance_needed`). CONFLICT `not_submitted`, `stale`.
+   */
+  decline: applications.input(declineApplicationInput).output(applicationDetail),
+  /** sales.create. The blank form of the project's company, drawn now. CONFLICT `pdf_failed`. */
+  blankPdf: applications.input(blankApplicationPdfInput).output(z.file()),
+}
+
+export const salesApplicationFormContract = {
+  /** sales.view. The company's options, or the defaults. NOT_FOUND (company outside access). */
+  get: applications.input(applicationFormInput).output(applicationForm),
+  /** sales.view and documents.edit with that company and no project limit. CONFLICT `stale`. */
+  save: applications.input(saveApplicationFormInput).output(applicationForm),
+  /** sales.view and documents.edit. The public page's HTML for a draft, for a sandboxed iframe. */
+  preview: applications.input(previewApplicationFormInput).output(applicationFormPreview),
+  /** sales.view and documents.edit. The blank PDF of the saved form or a draft. CONFLICT `pdf_failed`. */
+  pdf: applications.input(applicationFormPdfInput).output(z.file()),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -352,6 +417,9 @@ export const salesContract = {
   reservations: salesReservationsContract,
   subscriptions: salesSubscriptionsContract,
   letterTerms: salesLetterTermsContract,
+  /** Slice 4: the buyer application form and each company's form options. */
+  applications: salesApplicationsContract,
+  applicationForm: salesApplicationFormContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

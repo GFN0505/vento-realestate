@@ -51,5 +51,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0043](0043-receipts-carry-what-the-ledger-needs.md) | Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships | accepted (8 Dec 2026) |
 | [0044](0044-public-share-pages-rendered-by-the-api.md) | Public share pages: hashed and sealed tokens, rendered by the API without JavaScript | accepted (8 Dec 2026) |
 | [0045](0045-buyer-facing-outputs-carry-only-the-developers-brand.md) | Buyer-facing outputs carry only the developer's brand; amends 0022 | accepted (8 Dec 2026) |
+| [0046](0046-the-application-form-is-an-api-page-improved-by-one-script.md) | The application form is an API page that works without JavaScript, improved by one small script; amends 0044 | accepted (14 Dec 2026) |
+| [0047](0047-application-files-held-for-review.md) | Application files are held for review where they can be erased; the ID number is re-sealed on Accept; amends 0025 and 0041 | accepted (14 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
