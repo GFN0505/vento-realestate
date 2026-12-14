@@ -6,6 +6,7 @@ import {
   parseMoneyCell,
   parseMoneyText,
   parsePercentCell,
+  parseQuantityText,
 } from './cells'
 
 // The cell readers shared by every import (Sales slice 5 plan §8): money with suffixes and
@@ -39,6 +40,16 @@ describe('parseMoneyCell', () => {
 
   it('never guesses a decimal comma', () => {
     expect(money('1.234,56')).toEqual({ ok: false, reason: 'ambiguous' })
+  })
+
+  it('never guesses a dotted thousands separator, but reads a point before a suffix', () => {
+    expect(money('1.500')).toEqual({ ok: false, reason: 'ambiguous' })
+    expect(money('₦85.000')).toEqual({ ok: false, reason: 'ambiguous' })
+    // The BoQ's rates still read three decimals and round to the kobo.
+    expect(parseMoneyText('0.005')).toMatchObject({ ok: true, value: '0.01' })
+    expect(money('1.500m')).toMatchObject({ ok: true, value: '1500000.00' })
+    expect(money('1.50')).toMatchObject({ ok: true, value: '1.50' })
+    expect(parseQuantityText('1.500')).toEqual({ ok: true, value: '1.500', rounded: false })
   })
 
   it('refuses a bracketed or minus figure as negative', () => {

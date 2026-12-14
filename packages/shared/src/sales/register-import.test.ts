@@ -152,6 +152,36 @@ describe('checkRegisterRow: a sold row', () => {
     })
   })
 
+  it('refuses a deposit amount in another currency than the price', () => {
+    const problem = check({ ...sold, deposit: '£25,000' }).problems.find(
+      (x) => x.field === 'deposit',
+    )
+    expect(problem).toMatchObject({
+      code: 'currency_conflict',
+      message: 'The deposit must be in NGN, like the price.',
+    })
+  })
+
+  it('notes a rate rounded to 6 decimal places', () => {
+    const gbp = {
+      ...sold,
+      contractPrice: '£250k',
+      paidToDate: '',
+      paidAsAt: '',
+      fxRateSource: 'CBN',
+    }
+    expect(codes({ ...gbp, fxRate: '1960.1234567' })).toContain('fx_rounded')
+    expect(codes({ ...gbp, fxRate: '1960.123456' })).not.toContain('fx_rounded')
+  })
+
+  it('keeps an RC number in the profile’s form, and refuses anything else or an ID number', () => {
+    expect(check({ ...sold, rcNumber: 'rc-1789234' }).values.buyer?.rcNumber).toBe('RC 1789234')
+    expect(codes({ ...sold, rcNumber: 'BN 12345' })).toContain('rc_number_invalid')
+    const nin = check({ ...sold, rcNumber: '12345678901' })
+    expect(nin.problems.find((x) => x.field === 'rcNumber')?.message).toMatch(/NIN or BVN/)
+    expect(nin.values.buyer?.rcNumber ?? null).toBeNull()
+  })
+
   it('refuses a deposit or months out of range', () => {
     expect(codes({ ...sold, deposit: '0.5%' })).toContain('deposit_range')
     expect(codes({ ...sold, deposit: '₦90m' })).toContain('deposit_range')

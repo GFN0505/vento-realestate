@@ -176,6 +176,12 @@ export function parseMoneyCell(text: string | null | undefined): ParsedMoneyCell
       break
     }
   }
+  // A sales register's "1.500" or "85.000" is a dotted thousands separator as often as a tenth
+  // of a kobo, so never guess. With a suffix ("1.500m") the point is a point. (The BoQ's rates
+  // keep reading three decimals and rounding to the kobo, as they always have.)
+  if (!suffix && !t.includes(',') && /^\d{1,3}\.\d{3}$/.test(t)) {
+    return { ok: false, reason: 'ambiguous' }
+  }
   const scale = new Decimal(suffix ? SUFFIX_SCALE[suffix] : 1)
   const read = readDigits(t, 2, 12, scale)
   if (!read) return { ok: false, reason: 'unreadable' }

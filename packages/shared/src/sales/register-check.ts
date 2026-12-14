@@ -13,7 +13,7 @@ import {
   parsePercentCell,
 } from '../import/cells'
 import type { ImportProblem } from '../import/schema'
-import { normaliseRcNumber } from '../organization/schema'
+import { normaliseRcNumber, rcNumberWarning } from '../organization/schema'
 import { amountNgn } from '../payments/money'
 import { buildSchedule } from '../payments/schedule'
 import { type DepositInput, scheduleInput } from '../payments/schedule-schema'
@@ -287,6 +287,7 @@ function buyerOf(
   const setAside = Boolean(found) && fixes.buyer === 'new'
   const match = found && !setAside ? found : null
   const rcText = clean(cells.rcNumber)
+  const rcNumber = rcText ? rcNumberOf(p, rcText) : null
   const base = {
     key,
     name: name || null,
@@ -295,7 +296,7 @@ function buyerOf(
     email,
     country,
     timeZone: null as string | null,
-    rcNumber: rcText ? normaliseRcNumber(rcText) : null,
+    rcNumber,
     matchSetAside: setAside,
   }
   if (match) {
@@ -350,6 +351,33 @@ function timeZoneOf(p: Problems, country: string | null, fixes: RegisterRowFixes
 type MoneyRead = { value: string; currency: Currency | null } | null
 
 /** A money cell as a problem or a value; a k/m/bn figure is always noted. */
+/**
+ * An RC number as the company profile keeps it ("RC 1789234"). Eleven digits is a NIN or BVN in
+ * the wrong column: refused outright, since the register carries no ID numbers (plan §2).
+ */
+function rcNumberOf(p: Problems, text: string): string | null {
+  if (
+    /^\d{11}$/.test(
+      text
+        .toUpperCase()
+        .replace(/^RC/, '')
+        .replace(/[\s-]+/g, ''),
+    )
+  ) {
+    p.error(
+      'rcNumber',
+      'rc_number_invalid',
+      'This looks like a NIN or BVN. Leave ID numbers out of the file: KYC is collected later.',
+    )
+    return null
+  }
+  if (rcNumberWarning(text)) {
+    p.error('rcNumber', 'rc_number_invalid', 'RC numbers are digits, like RC 1789234.')
+    return null
+  }
+  return normaliseRcNumber(text)
+}
+
 function moneyOf(p: Problems, field: string, text: string, fallback: Currency): MoneyRead {
   const read = parseMoneyCell(text)
   if (!read) return null
@@ -428,6 +456,7 @@ function fxOf(
     )
     return null
   }
+  if (rate.rounded) p.note('fxRate', 'fx_rounded', 'Rate rounded to 6 decimal places.')
   const sourceText = clean(cells.fxRateSource)
   const source = sourceText
     ? (FX_SOURCE_WORDS.find(([r]) => r.test(sourceText))?.[1] ?? null)
@@ -461,6 +490,10 @@ function depositOf(p: Problems, text: string, price: string, currency: Currency)
   }
   const read = moneyOf(p, 'deposit', text, currency)
   if (!read) return null
+  if (read.currency && read.currency !== currency) {
+    p.error('deposit', 'currency_conflict', `The deposit must be in ${currency}, like the price.`)
+    return null
+  }
   const amount = new Decimal(read.value)
   if (amount.lte(0) || amount.gt(price)) {
     p.error(
