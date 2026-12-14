@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { NativeSelect } from '@/components/native-select'
 import { PageHeader } from '@/components/page-header'
@@ -26,6 +26,7 @@ export function ApplicationFormPage() {
   usePageTitle(FORM_COPY.title, { module: 'sales' })
   const me = useMe()
   const pickerId = useId()
+  const picker = useRef<HTMLSelectElement>(null)
   const named = uuidParam(route.useSearch().company)
   const navigate = route.useNavigate()
   const companies = useQuery(entitiesQuery())
@@ -51,6 +52,7 @@ export function ApplicationFormPage() {
             {FORM_COPY.company}
           </label>
           <NativeSelect
+            ref={picker}
             id={pickerId}
             name="company"
             value={entityId}
@@ -88,15 +90,17 @@ export function ApplicationFormPage() {
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}
-        title="Discard your changes?"
-        confirmLabel="Discard changes"
+        title={FORM_COPY.discardTitle}
+        confirmLabel={FORM_COPY.discardConfirm}
         cancelLabel="Keep editing"
+        destructive
+        returnFocus={picker}
         onConfirm={() => {
           if (asking) pick(asking)
           setAsking(null)
         }}
       >
-        What you've changed on this company's form isn't saved yet.
+        {FORM_COPY.discardBody}
       </ConfirmDialog>
     </div>
   )

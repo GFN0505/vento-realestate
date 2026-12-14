@@ -44,8 +44,11 @@ export function UnitActionsBar({
   const holdable = unit.can.holdBack && unit.status === 'available'
   const access = useEffectiveAccess()
   const openSend = useOpenSend()
+  // Only a unit the form can offer (the price sheet's rule): priced and not on blocked land.
   const sendable =
     unit.status === 'available' &&
+    unit.listPrice !== null &&
+    !unit.blocked &&
     unit.readOnly === null &&
     access.features.has('sales.applications') &&
     can(access.permissions, 'sales', 'create')

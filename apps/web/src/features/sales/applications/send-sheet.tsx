@@ -25,6 +25,10 @@ import { blankSend, rememberedSend, startProject } from './send-values'
 export function SendSheet({ open, start, result, onResult, onClose }: SendSheetProps) {
   const height = useVisualViewportHeight(open)
   const guard: Guard = useRef(null)
+  // While it slides out, the sheet keeps showing what it showed (the page has let the link go).
+  const shown = useRef(result)
+  if (open) shown.current = result
+  const showing = open ? result : shown.current
   return (
     <Sheet
       open={open}
@@ -35,22 +39,21 @@ export function SendSheet({ open, start, result, onResult, onClose }: SendSheetP
     >
       <SheetFrame
         height={height}
-        onOpenAutoFocus={focusOnOpen(result ? 'input[readonly]' : 'input[name="prospectName"]')}
+        onOpenAutoFocus={focusOnOpen(showing ? 'input[readonly]' : 'input[name="prospectName"]')}
         lead={<SendIcon aria-hidden className="mb-1 size-5 text-muted-foreground" />}
         title="Send application form"
         description={
-          result ? undefined : 'They fill in their own details and KYC, and you review them.'
+          showing ? undefined : 'They fill in their own details and KYC, and you review them.'
         }
       >
-        {open && (
-          <SendBody
-            start={start}
-            result={result}
-            onResult={onResult}
-            guard={guard}
-            onClose={onClose}
-          />
-        )}
+        {/* The content unmounts once closed; until then it stays as it was. */}
+        <SendBody
+          start={start}
+          result={showing}
+          onResult={onResult}
+          guard={guard}
+          onClose={onClose}
+        />
       </SheetFrame>
     </Sheet>
   )
@@ -69,6 +72,7 @@ function SendBody({ start, result, onResult, guard, onClose }: BodyProps) {
     return (
       <SendResult
         result={result}
+        guard={guard}
         onAnother={() => {
           setRound((r) => r + 1)
           onResult(null)

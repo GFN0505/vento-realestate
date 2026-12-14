@@ -1,4 +1,5 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
+import type { APPLICATION_LIST_SORTS } from '@vento/shared'
 import { orpc } from '@/lib/orpc'
 import { uuidParam } from '@/lib/search-params'
 import { type ApplicationsSearch, validateApplicationsSearch } from './applications-search'
@@ -16,7 +17,9 @@ type Shell = { entity?: string; project?: string }
 export function applicationsListInput(search: ApplicationsSearch & Shell) {
   // To review is a queue: the longest waiting first, unless the address says otherwise.
   const queue = search.chip === 'to_review' && !search.sort
-  const sort: 'sent' | 'applicant' | 'submitted' = queue ? 'submitted' : (search.sort ?? 'sent')
+  const sort: (typeof APPLICATION_LIST_SORTS)[number] = queue
+    ? 'submitted'
+    : (search.sort ?? 'sent')
   return {
     page: search.page ?? 1,
     pageSize: APPLICATIONS_PAGE_SIZE,
@@ -38,10 +41,20 @@ export function applicationsListQuery(input: ReturnType<typeof applicationsListI
   })
 }
 
-/** The "Applications 2" count on the Buyers tab: one row's worth, for `toReview`. */
-export function toReviewQuery(entity: string | undefined) {
+/**
+ * The "Applications 2" count on the Buyers tab, for the shell's company and project as the page
+ * line counts them. The list has no count-only read yet, so this asks for one row (follow-up).
+ */
+export function toReviewQuery(shell: Shell) {
   return orpc.sales.applications.list.queryOptions({
-    input: { page: 1, pageSize: 1, entityId: uuidParam(entity), sort: 'sent', dir: 'desc' },
+    input: {
+      page: 1,
+      pageSize: 1,
+      entityId: uuidParam(shell.entity),
+      projectId: uuidParam(shell.project),
+      sort: 'sent',
+      dir: 'desc',
+    },
     staleTime: STALE_MS,
     retry: 1,
   })

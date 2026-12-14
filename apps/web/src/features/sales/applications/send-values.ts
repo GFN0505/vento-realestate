@@ -1,4 +1,9 @@
-import { type SendApplicationInput, sendApplicationInput, toE164 } from '@vento/shared'
+import {
+  APPLICATION_FIELD_MESSAGES,
+  type SendApplicationInput,
+  sendApplicationInput,
+  toE164,
+} from '@vento/shared'
 import { type Issues, problemsOf } from '@/features/sales/form-parts'
 import { isRecord, readJson, writeJson } from '@/lib/storage'
 
@@ -117,21 +122,30 @@ const FIELD_OF: Record<string, SendField> = {
 
 /** Checks the whole sheet with the send's own schema. */
 export function parseSend(v: SendValues): ParsedSend {
-  if (!v.projectId) return { ok: false, problems: { projectId: 'Choose a project' } }
-  const input = sendInput(v)
-  const result = sendApplicationInput.safeParse(input)
-  if (result.success) return { ok: true, input }
   const problems: Partial<Record<SendField, string>> = {}
-  for (const [path, message] of Object.entries(problemsOf(result.error as Issues))) {
-    const field = FIELD_OF[path]
-    if (field && !problems[field]) problems[field] = message
+  if (!v.projectId) problems.projectId = 'Choose a project'
+  // The public form's own phone check: a number that makes no full number with its country code.
+  const national = v.phoneNational.trim()
+  if (national !== '' && toE164(v.phoneCountry, national) === null) {
+    problems.phone = APPLICATION_FIELD_MESSAGES.phoneInvalid
   }
-  return { ok: false, problems }
+  const input = sendInput({ ...v, projectId: v.projectId || PLACEHOLDER_ID })
+  const result = sendApplicationInput.safeParse(input)
+  if (!result.success) {
+    for (const [path, message] of Object.entries(problemsOf(result.error as Issues))) {
+      const field = FIELD_OF[path]
+      if (field && !problems[field]) problems[field] = message
+    }
+  }
+  return Object.keys(problems).length > 0 ? { ok: false, problems } : { ok: true, input }
 }
+
+/** Lets the typed fields be checked before a project is chosen; never sent. */
+const PLACEHOLDER_ID = '00000000-0000-7000-8000-000000000000'
 
 /** One field's problem, for checking on blur: only the two that are typed. */
 export function sendFieldProblem(field: 'name' | 'phone', v: SendValues): string | null {
-  const parsed = parseSend({ ...v, projectId: v.projectId || 'x' })
+  const parsed = parseSend({ ...v, projectId: v.projectId || PLACEHOLDER_ID })
   return parsed.ok ? null : (parsed.problems[field] ?? null)
 }
 

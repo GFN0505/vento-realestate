@@ -50,7 +50,8 @@ export function SalesLayout() {
               activeProps={{ 'aria-current': 'page', className: 'border-brand text-foreground' }}
               inactiveProps={
                 onApplications && to === '/sales/buyers'
-                  ? { 'aria-current': 'page', className: 'border-brand text-foreground' }
+                  ? // The section you're in, not the page: Applications is the page.
+                    { 'aria-current': 'true', className: 'border-brand text-foreground' }
                   : {
                       className: 'border-transparent text-muted-foreground hover:text-foreground',
                     }

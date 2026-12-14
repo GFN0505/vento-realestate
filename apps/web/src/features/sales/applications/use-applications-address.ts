@@ -24,6 +24,18 @@ export function useApplicationsAddress() {
           plan: undefined,
         })),
       ),
+    /** A sheet the person can't use: gone from the address without a step in history. */
+    dropSheet: () =>
+      void go(
+        (prev) => ({
+          ...prev,
+          sheet: undefined,
+          unit: undefined,
+          type: undefined,
+          plan: undefined,
+        }),
+        true,
+      ),
     closeSheet: () =>
       overlay.close(
         () =>

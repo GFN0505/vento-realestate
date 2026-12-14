@@ -1,9 +1,10 @@
-import type { SendApplicationOutput } from '@vento/shared'
 import { useEffect, useState } from 'react'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { can } from '@/lib/permissions'
 import { ApplicationsPage } from './applications-page'
 import { applicationsRoute } from './applications-route'
 import { validateApplicationsSearch } from './applications-search'
-import { LazySendSheet } from './send-sheet-lazy'
+import { LazySendSheet, type SendOutcome } from './send-sheet-lazy'
 import { useApplicationsAddress } from './use-applications-address'
 import { useLinkActions } from './use-link-actions'
 import { useOpenSend } from './use-open-send'
@@ -20,8 +21,14 @@ export function ApplicationsPages() {
   const search = { ...validateApplicationsSearch(raw), entity: raw.entity, project: raw.project }
   const address = useApplicationsAddress()
   const openSend = useOpenSend()
-  const [result, setResult] = useState<SendApplicationOutput | null>(null)
-  const open = search.sheet === 'send'
+  const [result, setResult] = useState<SendOutcome | null>(null)
+  // Only people who may send forms get the sheet; for anyone else `?sheet=send` is dropped.
+  const canSend = can(useEffectiveAccess().permissions, 'sales', 'create')
+  const asked = search.sheet === 'send'
+  const open = asked && canSend
+  useEffect(() => {
+    if (asked && !canSend) address.dropSheet()
+  }, [asked, canSend, address])
   const links = useLinkActions((resent) => {
     setResult(resent)
     if (!open) address.openSheet()

@@ -13,8 +13,9 @@ export const Route = createFileRoute('/_app/_shell/settings/application-form')({
   staticData: { module: 'sales', orgWide: true },
   codeSplitGroupings: [['loader', 'component']],
   beforeLoad: (context) => {
-    salesGuard(context)
+    // The flag first: without it the page doesn't exist, whatever the person's role.
     applicationsGuard(context)
+    salesGuard(context)
   },
   // Read as typed here and checked in the page's own chunk (uuidParam).
   validateSearch: (search: Record<string, unknown>) => search as { company?: string },

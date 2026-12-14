@@ -53,7 +53,11 @@ export function ApplicationsEmpty({
     )
   }
   return (
-    <EmptyState icon={FileUserIcon} action={onSend && <SendFormButton onClick={onSend} />}>
+    // The header (or the phone's bar) has the primary Send: one primary button on the screen.
+    <EmptyState
+      icon={FileUserIcon}
+      action={onSend && <SendFormButton variant="outline" onClick={onSend} />}
+    >
       {APPLICATIONS_COPY.empty}
     </EmptyState>
   )

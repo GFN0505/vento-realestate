@@ -40,20 +40,19 @@ export function ProjectField({
   )
 }
 
-const firstOption = (loaded: boolean, noProject: boolean) =>
-  noProject ? 'Choose a project first' : loaded ? 'Not sure yet' : 'Loading…'
+const firstOption = (loaded: boolean, failed: boolean) =>
+  failed ? "Couldn't load" : loaded ? 'Not sure yet' : 'Loading…'
 
-/** The choices haven't come: say so in the select, with Try again when they failed. */
-function Waiting({ failed, onRetry }: { failed: boolean; onRetry?: () => void }) {
-  if (!failed) return null
+/** The choices failed: say which, with Try again for that one. */
+function Failed({ id, what, onRetry }: { id: string; what: string; onRetry: () => void }) {
   return (
     <div className="flex items-center gap-2 text-muted-foreground text-xs">
-      <span role="alert">These couldn't load.</span>
-      {onRetry && (
-        <Button type="button" variant="link" size="sm" onClick={onRetry} className="h-auto p-0">
-          Try again
-        </Button>
-      )}
+      <span id={`${id}-failed`} role="alert">
+        {what} couldn't load.
+      </span>
+      <Button type="button" variant="link" size="sm" onClick={onRetry} className="h-auto p-0">
+        Try again
+      </Button>
     </div>
   )
 }
@@ -67,7 +66,7 @@ export function InterestField({
   value,
   options,
   failed,
-  noProject,
+  dropped,
   error,
   onRetry,
   onChange,
@@ -76,30 +75,31 @@ export function InterestField({
   value: string
   options: { types: InterestOption[]; units: InterestOption[] } | null
   failed: boolean
-  noProject: boolean
+  /** The unit the page named, left out because it can't be offered now. */
+  dropped: string | null
   error?: string
   onRetry: () => void
   onChange: (value: string) => void
 }) {
   const none = options && options.types.length === 0
+  const hint = none
+    ? 'Nothing is for sale on this project now.'
+    : dropped !== null
+      ? `${dropped || 'That unit'} can't be offered now, so it's left out.`
+      : undefined
   return (
-    <LabeledField
-      id={id}
-      label="Interested in (optional)"
-      error={error}
-      hint={none ? 'Nothing is for sale on this project now.' : undefined}
-    >
+    <LabeledField id={id} label="Interested in (optional)" error={error} hint={hint}>
       <NativeSelect
         id={id}
         name="interest"
         value={value}
         disabled={!options || none === true}
         onChange={(e) => onChange(e.target.value)}
-        {...describedBy(id, error, Boolean(none))}
+        {...describedBy(id, error, Boolean(hint))}
       >
-        <option value="">{firstOption(Boolean(options), noProject)}</option>
+        <option value="">{firstOption(Boolean(options), failed)}</option>
         {/* What the page named, until the choices arrive. */}
-        {value !== '' && !options && <option value={value}>Loading…</option>}
+        {value !== '' && !options && !failed && <option value={value}>Loading…</option>}
         {options && options.types.length > 0 && (
           <optgroup label="Home types">
             {options.types.map((o) => (
@@ -119,7 +119,7 @@ export function InterestField({
           </optgroup>
         )}
       </NativeSelect>
-      <Waiting failed={failed} onRetry={onRetry} />
+      {failed && <Failed id={id} what="Units" onRetry={onRetry} />}
     </LabeledField>
   )
 }
@@ -130,14 +130,16 @@ export function PlanField({
   value,
   plans,
   failed,
-  noProject,
+  error,
+  onRetry,
   onChange,
 }: {
   id: string
   value: string
   plans: readonly OfferedPlanTemplate[] | null
   failed: boolean
-  noProject: boolean
+  error?: string
+  onRetry: () => void
   onChange: (planId: string) => void
 }) {
   const none = plans?.length === 0
@@ -145,6 +147,7 @@ export function PlanField({
     <LabeledField
       id={id}
       label="Plan (optional)"
+      error={error}
       hint={none ? 'This project offers no payment plans yet.' : undefined}
     >
       <NativeSelect
@@ -153,17 +156,17 @@ export function PlanField({
         value={value}
         disabled={!plans || none === true}
         onChange={(e) => onChange(e.target.value)}
-        {...describedBy(id, null, Boolean(none))}
+        {...describedBy(id, error, Boolean(none))}
       >
-        <option value="">{firstOption(Boolean(plans), noProject)}</option>
-        {value !== '' && !plans && <option value={value}>Loading…</option>}
+        <option value="">{firstOption(Boolean(plans), failed)}</option>
+        {value !== '' && !plans && !failed && <option value={value}>Loading…</option>}
         {plans?.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
           </option>
         ))}
       </NativeSelect>
-      <Waiting failed={failed} />
+      {failed && <Failed id={id} what="Plans" onRetry={onRetry} />}
     </LabeledField>
   )
 }

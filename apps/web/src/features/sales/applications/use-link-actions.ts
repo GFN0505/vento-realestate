@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { APPLICATION_WORDS, type ApplicationRow, type SendApplicationOutput } from '@vento/shared'
+import { APPLICATION_WORDS, type ApplicationRow } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { OFFLINE_SAVE_ERROR, toastApiErrorAt } from '@/lib/api-errors'
@@ -7,13 +7,14 @@ import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { SALES_TOAST } from '../sales-toast'
 import { invalidateApplications } from './applications-queries'
+import type { SendOutcome } from './send-sheet-lazy'
 
 /**
  * A sent link's two actions (Sales create): **Send again** makes a new link with the same details
  * and withdraws the old one, then shows it in the Send sheet; **Withdraw link** stops it at once.
  * One at a time per page; a refusal says why and changes nothing.
  */
-export function useLinkActions(onResent: (result: SendApplicationOutput) => void) {
+export function useLinkActions(onResent: (result: SendOutcome) => void) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -43,7 +44,8 @@ export function useLinkActions(onResent: (result: SendApplicationOutput) => void
           ),
           SALES_TOAST,
         )
-        onResent(result)
+        // An open link stops working now; one that had run out already had.
+        onResent({ ...result, replaced: row.status === 'sent' ? row.number : null })
       }),
     withdraw: (row: ApplicationRow) =>
       run(row, async () => {

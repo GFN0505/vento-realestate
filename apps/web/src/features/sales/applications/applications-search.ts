@@ -1,3 +1,4 @@
+import { APPLICATION_CHIPS, APPLICATION_LIST_SORTS, type ApplicationChip } from '@vento/shared'
 import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 
 /*
@@ -9,20 +10,16 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
  * first load. The API checks them again.
  */
 
-export const APPLICATION_CHIP_VALUES = [
-  'to_review',
-  'sent',
-  'accepted',
-  'declined',
-  'expired',
-] as const
-export type ApplicationsChip = (typeof APPLICATION_CHIP_VALUES)[number]
+export type ApplicationsChip = ApplicationChip
+type Sort = (typeof APPLICATION_LIST_SORTS)[number]
+/** Newest sent is the bare address, so `sent` never appears in it. */
+const ADDRESS_SORTS = APPLICATION_LIST_SORTS.filter((s): s is Exclude<Sort, 'sent'> => s !== 'sent')
 
 export type ApplicationsSearch = {
   chip?: ApplicationsChip
   q?: string
   /** Newest sent first is the bare address. */
-  sort?: 'applicant' | 'submitted'
+  sort?: Exclude<Sort, 'sent'>
   dir?: 'asc' | 'desc'
   page?: number
   /** **Send application form**. */
@@ -37,9 +34,9 @@ export function validateApplicationsSearch(search: Record<string, unknown>): App
   const sheet = oneOf(search.sheet, ['send'] as const)
   const unit = sheet ? uuidParam(search.unit) : undefined
   return {
-    chip: oneOf(search.chip, APPLICATION_CHIP_VALUES),
+    chip: oneOf(search.chip, APPLICATION_CHIPS),
     q: textParam(search.q, 60),
-    sort: oneOf(search.sort, ['applicant', 'submitted'] as const),
+    sort: oneOf(search.sort, ADDRESS_SORTS),
     dir: oneOf(search.dir, ['asc', 'desc'] as const),
     page: pageParam(search.page),
     sheet,

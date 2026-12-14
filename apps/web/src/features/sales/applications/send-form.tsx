@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { APPLICATION_WORDS, type SendApplicationOutput } from '@vento/shared'
 import { LinkIcon, LoaderCircleIcon, PrinterIcon } from 'lucide-react'
@@ -40,10 +41,22 @@ type Props = {
   onClose: () => void
 }
 
-/** Where a refusal belongs: these two name a field; everything else shows above the buttons. */
-const FIELD_REASONS: Record<string, SendField> = {
-  phone_invalid: 'phone',
-  interest_invalid: 'interest',
+const PLAN_GONE = "That plan isn't offered on this project now. Choose another, or leave it blank."
+const UNIT_GONE = "That home isn't on this project now. Choose another, or leave it blank."
+
+/**
+ * Where a refusal belongs: a home that can't be sold now is the interest's; NOT_FOUND is a plan
+ * (or unit) withdrawn while the sheet was open. Everything else shows above the buttons.
+ */
+function refusalField(caught: unknown, v: SendValues): [SendField, string] | null {
+  if (errorReason(caught) === 'interest_invalid' && caught instanceof Error) {
+    return ['interest', caught.message]
+  }
+  if (caught instanceof ORPCError && caught.code === 'NOT_FOUND') {
+    if (v.planId) return ['planId', PLAN_GONE]
+    if (v.interest) return ['interest', UNIT_GONE]
+  }
+  return null
 }
 
 /**
@@ -60,7 +73,12 @@ export function SendForm({ projects, initial, guard, onSent, onClose }: Props) {
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
   const project = projects.find((p) => p.id === values.projectId)
-  const options = useSendOptions(values.projectId, project?.entityId)
+  // The unit the page named, read on its own when it isn't among the first listed.
+  const named =
+    values.projectId === initial.projectId && initial.interest.startsWith('unit:')
+      ? initial.interest.slice('unit:'.length)
+      : undefined
+  const options = useSendOptions(values.projectId, project?.entityId, named)
   // A unit or plan the page named that's no longer offered is simply not sent.
   const current = known(values, options.interest, options.plans)
   const discard = useDiscard(sendDirty(values), guard, onClose)
@@ -99,10 +117,13 @@ export function SendForm({ projects, initial, guard, onSent, onClose }: Props) {
       )
       onSent(result)
     } catch (caught) {
-      const field = FIELD_REASONS[errorReason(caught) ?? '']
-      if (field && caught instanceof Error) {
-        setProblems((p) => ({ ...p, [field]: caught.message }))
-        focusFirst(id, SEND_FIELD_ORDER, { [field]: caught.message })
+      const refusal = refusalField(caught, current)
+      if (refusal) {
+        const [field, message] = refusal
+        setProblems((p) => ({ ...p, [field]: message }))
+        focusFirst(id, SEND_FIELD_ORDER, { [field]: message })
+        if (field === 'planId') options.retryPlans()
+        else options.retryUnits()
       } else setError(caught)
     } finally {
       setPending(false)
@@ -150,24 +171,30 @@ export function SendForm({ projects, initial, guard, onSent, onClose }: Props) {
           </p>
         )}
       </div>
-      <InterestField
-        id={`${id}-interest`}
-        value={current.interest}
-        options={values.projectId ? options.interest : null}
-        failed={options.interestFailed}
-        noProject={!values.projectId}
-        error={problems.interest}
-        onRetry={options.retry}
-        onChange={(interest) => set({ interest })}
-      />
-      <PlanField
-        id={`${id}-planId`}
-        value={current.planId}
-        plans={values.projectId ? options.plans : null}
-        failed={options.plansFailed}
-        noProject={!values.projectId}
-        onChange={(planId) => set({ planId })}
-      />
+      {/* What they're considering belongs to a project: shown once there is one. */}
+      {values.projectId && (
+        <>
+          <InterestField
+            id={`${id}-interest`}
+            value={current.interest}
+            options={options.interest}
+            failed={options.interestFailed}
+            dropped={values.interest === initial.interest ? options.dropped : null}
+            error={problems.interest}
+            onRetry={options.retryUnits}
+            onChange={(interest) => set({ interest })}
+          />
+          <PlanField
+            id={`${id}-planId`}
+            value={current.planId}
+            plans={options.plans}
+            failed={options.plansFailed}
+            error={problems.planId}
+            onRetry={options.retryPlans}
+            onChange={(planId) => set({ planId })}
+          />
+        </>
+      )}
       <p className="text-[13px] text-muted-foreground">{APPLICATION_WORDS.linkLine}</p>
       <SheetFooter>
         <SaveErrorAlert error={error} />

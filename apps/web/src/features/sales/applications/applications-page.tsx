@@ -30,6 +30,19 @@ import type { useLinkActions } from './use-link-actions'
 
 type Shell = { entity?: string; project?: string }
 
+/**
+ * Where focus goes when the Withdraw confirm closes: the row's ⋯ it came from, or (once the row
+ * has nothing left to act on) the search box.
+ */
+const rowTrigger = (row: ApplicationRow | null) => ({
+  get current(): HTMLElement | null {
+    const trigger = row
+      ? document.querySelector<HTMLElement>(`[aria-label="Actions for ${row.number}"]`)
+      : null
+    return trigger ?? document.getElementById('applications-search')
+  },
+})
+
 type Props = {
   search: ApplicationsSearch & Shell
   links: ReturnType<typeof useLinkActions>
@@ -148,6 +161,7 @@ export function ApplicationsPage({ search, links, onSend }: Props) {
         title={`Withdraw the ${withdrawing?.number ?? ''} link?`}
         confirmLabel={APPLICATIONS_COPY.withdraw}
         destructive
+        returnFocus={rowTrigger(withdrawing)}
         onConfirm={() => {
           if (withdrawing) void links.withdraw(withdrawing)
           setAsking(false)

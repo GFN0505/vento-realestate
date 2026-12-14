@@ -56,6 +56,8 @@ export function isHandledElsewhere(error: unknown): boolean {
   )
 }
 
+const UNREACHABLE = new Set([502, 503, 504])
+
 /**
  * Copy for a failed oRPC call. Known errors carry end-user copy from the spec in `message`;
  * anything else (a dropped connection, a 500) gets a calm generic line.
@@ -63,7 +65,9 @@ export function isHandledElsewhere(error: unknown): boolean {
 export function apiErrorMessage(error: unknown): string {
   if (!connection.isOnline()) return OFFLINE_SAVE_ERROR
   if (error instanceof ORPCError) {
-    return error.defined || error.status < 500 ? error.message : GENERIC_ERROR
+    if (error.defined || error.status < 500) return error.message
+    // A gateway that couldn't reach the API (a proxy's 502/503/504): the line, not our server.
+    return UNREACHABLE.has(error.status) ? NETWORK_ERROR : GENERIC_ERROR
   }
   return error instanceof TypeError ? NETWORK_ERROR : GENERIC_ERROR
 }

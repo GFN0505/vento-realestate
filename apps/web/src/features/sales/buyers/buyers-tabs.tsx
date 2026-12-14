@@ -20,7 +20,7 @@ export function BuyersTabs({ current }: { current: 'buyers' | 'applications' }) 
     from: '/_app/_shell',
     select: (s) => ({ entity: s.entity, project: s.project }),
   })
-  const count = useQuery({ ...toReviewQuery(shell.entity), enabled: available }).data?.toReview
+  const count = useQuery({ ...toReviewQuery(shell), enabled: available }).data?.toReview
   if (!available) return null
   return (
     <nav aria-label="Buyers and applications">

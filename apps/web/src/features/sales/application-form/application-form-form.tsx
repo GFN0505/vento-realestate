@@ -1,14 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { ApplicationForm } from '@vento/shared'
-import { LoaderCircleIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
 import { UnsavedChangesDialog } from '@/components/unsaved-changes-dialog'
 import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection, useOnline } from '@/lib/connection'
+import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { useSaveShortcut, useUnsavedGuard } from '@/lib/use-unsaved-guard'
@@ -17,6 +14,7 @@ import { applicationFormQuery } from '../applications/applications-queries'
 import { focusFirst } from '../form-parts'
 import { SALES_TOAST } from '../sales-toast'
 import { DeclarationCard, IntroCard, QuestionsCard } from './application-form-fields'
+import { FORM_ID, PREVIEW_ID, SaveBar } from './application-form-save-bar'
 import {
   FORM_FIELD_ORDER,
   type FormField,
@@ -28,20 +26,17 @@ import {
 } from './application-form-values'
 import { FORM_COPY } from './application-form-words'
 import { FormPreview } from './form-preview'
-
-export const FORM_ID = 'application-form'
-const PREVIEW_ID = 'application-form-preview'
+import { StalePanel } from './stale-panel'
 
 type Props = { form: ApplicationForm; onDirty: (dirty: boolean) => void }
 
 /**
  * One company's form (pattern: settings page; application-form.md §7): the questions, intro and
- * declaration on the left, the live preview on the right (below on phones), **Save form** pinned
- * above the tabs on phones. Read-only without Documents edit for that company.
+ * declaration, the live preview beside them on wide screens (below otherwise), and **Save form**
+ * on a bar that stays at the bottom. Read-only without Documents edit for that company.
  */
 export function ApplicationFormForm({ form, onDirty }: Props) {
   const queryClient = useQueryClient()
-  const online = useOnline()
   const readOnly = !form.can.edit
   const [saved, setSaved] = useState(() => valuesFrom(form))
   const [values, setValues] = useState(saved)
@@ -49,9 +44,11 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
   const [version, setVersion] = useState(form.version)
+  // Someone saved first: their version, until this person picks theirs or keeps their own.
+  const [conflict, setConflict] = useState<ApplicationForm | null>(null)
   const dirty = !readOnly && !sameValues(values, saved)
   const guard = useUnsavedGuard(dirty)
-  useSaveShortcut(dirty && !pending, () => void save())
+  useSaveShortcut(dirty && !pending && !conflict, () => void save())
   useEffect(() => {
     onDirty(dirty)
     return () => onDirty(false)
@@ -70,8 +67,15 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
     const problem = fieldProblem(field, values)
     setProblems(({ [field]: _, ...rest }) => (problem ? { ...rest, [field]: problem } : rest))
   }
+  const adopt = (next: ApplicationForm) => {
+    queryClient.setQueryData(applicationFormQuery(form.entityId).queryKey, next)
+    const fresh = valuesFrom(next)
+    setSaved(fresh)
+    setValues(fresh)
+    setVersion(next.version)
+  }
 
-  async function save() {
+  async function save(expectedVersion = version) {
     if (pending || readOnly) return
     setError(null)
     const parsed = parseForm(values)
@@ -82,26 +86,23 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
     if (!connection.isOnline()) return setError(new Error(OFFLINE_SAVE_ERROR))
     setPending(true)
     try {
-      const next = await client.sales.applicationForm.save({
-        entityId: form.entityId,
-        expectedVersion: version,
-        ...parsed.draft,
-      })
-      queryClient.setQueryData(applicationFormQuery(form.entityId).queryKey, next)
-      const fresh = valuesFrom(next)
-      setSaved(fresh)
-      setValues(fresh)
-      setVersion(next.version)
-      toast.success(FORM_COPY.saved, SALES_TOAST)
+      adopt(
+        await client.sales.applicationForm.save({
+          entityId: form.entityId,
+          expectedVersion,
+          ...parsed.draft,
+        }),
+      )
+      toast.success(FORM_COPY.saved(form.companyName), SALES_TOAST)
     } catch (caught) {
-      setError(caught)
-      // Someone saved first: the next save goes on top of theirs, with what this person typed.
-      if (errorReason(caught) === 'stale') {
-        const latest = await queryClient
-          .fetchQuery({ ...applicationFormQuery(form.entityId), staleTime: 0 })
-          .catch(() => null)
-        if (latest) setVersion(latest.version)
-      }
+      const latest =
+        errorReason(caught) === 'stale'
+          ? await queryClient
+              .fetchQuery({ ...applicationFormQuery(form.entityId), staleTime: 0 })
+              .catch(() => null)
+          : null
+      if (latest) setConflict(latest)
+      else setError(caught)
     } finally {
       setPending(false)
     }
@@ -113,9 +114,9 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        void save()
+        if (!conflict) void save()
       }}
-      className={cn('flex flex-col gap-4', !readOnly && 'pb-24 md:pb-0')}
+      className={cn('flex flex-col gap-4', !readOnly && 'max-md:pb-24')}
     >
       {readOnly && <ReadOnlyNote>{FORM_COPY.readOnly(form.companyName)}</ReadOnlyNote>}
       <div
@@ -151,51 +152,47 @@ export function ApplicationFormForm({ form, onDirty }: Props) {
             {form.updatedByName && ` ${FORM_COPY.updatedBy(form.updatedByName)}`}
           </p>
         </div>
+        {/* The server draws the preview only for people who may change the form. */}
         {!readOnly && (
           <aside
             id={PREVIEW_ID}
             aria-label={FORM_COPY.preview}
             tabIndex={-1}
-            className="min-w-0 scroll-mt-4 outline-hidden 2xl:sticky 2xl:top-4"
+            className="min-w-0 scroll-mt-[calc(var(--topbar-height)+1rem)] outline-hidden 2xl:sticky 2xl:top-4"
           >
             <FormPreview values={values} entityId={form.entityId} company={form.companyName} />
           </aside>
         )}
       </div>
       {!readOnly && (
-        <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-(--tabbar-height) max-md:z-30 max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-2">
-          <div className="flex flex-col gap-3 md:flex-row-reverse md:items-center md:justify-start">
-            <div className="flex gap-2 md:contents">
-              {/* Until the preview sits beside the fields, one tap jumps down to it. */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  const preview = document.getElementById(PREVIEW_ID)
-                  preview?.scrollIntoView({ block: 'start' })
-                  preview?.focus({ preventScroll: true })
-                }}
-                className="max-md:h-11 md:order-1 2xl:hidden"
-              >
-                {FORM_COPY.preview}
-              </Button>
-              <Button
-                type="submit"
-                disabled={pending || !online || !dirty}
-                aria-busy={pending || undefined}
-                className="max-md:h-11 max-md:flex-1"
-              >
-                {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-                {FORM_COPY.save}
-              </Button>
-            </div>
-            <div className="min-w-0 flex-1 md:order-2">
-              <SaveErrorAlert error={error} />
-            </div>
-          </div>
-        </div>
+        <SaveBar pending={pending} dirty={dirty && !conflict} error={error}>
+          {conflict && (
+            <StalePanel
+              latest={conflict}
+              mine={values}
+              pending={pending}
+              onTheirs={() => {
+                adopt(conflict)
+                setProblems({})
+                setConflict(null)
+              }}
+              onMine={() => {
+                // Only now does this draft go on top of theirs.
+                setVersion(conflict.version)
+                setConflict(null)
+                void save(conflict.version)
+              }}
+            />
+          )}
+        </SaveBar>
       )}
-      <UnsavedChangesDialog guard={guard} title={FORM_COPY.discardTitle} />
+      <UnsavedChangesDialog
+        guard={guard}
+        title={FORM_COPY.discardTitle}
+        confirmLabel={FORM_COPY.discardConfirm}
+      >
+        {FORM_COPY.discardBody}
+      </UnsavedChangesDialog>
     </form>
   )
 }

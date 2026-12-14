@@ -34,10 +34,12 @@ export function interestOptions(units: readonly UnitRow[]): {
 }
 
 /**
- * The Send sheet's choices for one project: its sellable units and types, the plans it offers,
- * and its company's form (for the default-wording warning). Nothing is read without a project.
+ * The Send sheet's choices for one project: its sellable units and types, the plans it offers
+ * (shortest first), and its company's form (for the default-wording warning). A unit the page
+ * named that isn't in the first 100 is read on its own; one that can't be offered now is left
+ * out and named in `dropped`. Nothing is read without a project.
  */
-export function useSendOptions(projectId: string, entityId: string | undefined) {
+export function useSendOptions(projectId: string, entityId: string | undefined, named?: string) {
   const enabled = projectId !== ''
   const units = useQuery({
     ...orpc.sales.units.list.queryOptions({
@@ -54,6 +56,15 @@ export function useSendOptions(projectId: string, entityId: string | undefined) 
     }),
     enabled,
   })
+  const listed = !named || Boolean(units.data?.items.some((u) => u.id === named))
+  const extra = useQuery({
+    ...orpc.sales.units.get.queryOptions({
+      input: { id: named ?? '' },
+      staleTime: 30_000,
+      retry: 1,
+    }),
+    enabled: enabled && units.isSuccess && !listed,
+  })
   const plans = useQuery({
     ...orpc.sales.planTemplates.forProject.queryOptions({
       input: { projectId },
@@ -63,15 +74,19 @@ export function useSendOptions(projectId: string, entityId: string | undefined) 
     enabled,
   })
   const form = useQuery({ ...applicationFormQuery(entityId ?? ''), enabled: Boolean(entityId) })
+  const found = extra.data?.project.id === projectId ? extra.data : null
+  // Until the named unit is settled, the choices wait so it isn't dropped and then put back.
+  const settled = listed || extra.isSuccess || extra.isError
+  const rows = units.data && settled ? [...units.data.items, ...(found ? [found] : [])] : null
   return {
-    interest: units.data ? interestOptions(units.data.items) : null,
+    interest: rows ? interestOptions(rows) : null,
     interestFailed: units.isError,
-    plans: plans.data?.templates ?? null,
+    /** The unit named by the page, when it can't be offered now ("A-14"). */
+    dropped: !listed && settled && !(found && sellable(found)) ? (extra.data?.number ?? '') : null,
+    plans: plans.data ? [...plans.data.templates].sort((a, b) => a.maxMonths - b.maxMonths) : null,
     plansFailed: plans.isError,
     form: form.data ?? null,
-    retry: () => {
-      if (units.isError) void units.refetch()
-      if (plans.isError) void plans.refetch()
-    },
+    retryUnits: () => void units.refetch(),
+    retryPlans: () => void plans.refetch(),
   }
 }

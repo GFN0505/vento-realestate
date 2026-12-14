@@ -1,12 +1,15 @@
 import {
   APPLICATION_CHIP_LABELS,
+  APPLICATION_CHIPS,
   APPLICATION_STATUS_LABELS,
   APPLICATION_WORDS,
+  type ApplicationChip,
   type ApplicationRow,
   type ApplicationStatus,
+  applicationExpiryText,
+  firstName,
 } from '@vento/shared'
 import { formatDate } from '@/lib/format'
-import { APPLICATION_CHIP_VALUES, type ApplicationsChip } from './applications-search'
 
 // Applications' words (Sales spec UI copy, slice 4 plan §8). Fixed sentences the API, the public
 // page and the PDF share come from APPLICATION_WORDS.
@@ -24,9 +27,9 @@ export const APPLICATIONS_COPY = {
   withdraw: 'Withdraw link',
 } as const
 
-export const CHIPS: readonly { value: 'all' | ApplicationsChip; label: string }[] = [
+export const CHIPS: readonly { value: 'all' | ApplicationChip; label: string }[] = [
   { value: 'all', label: 'All' },
-  ...APPLICATION_CHIP_VALUES.map((value) => ({ value, label: APPLICATION_CHIP_LABELS[value] })),
+  ...APPLICATION_CHIPS.map((value) => ({ value, label: APPLICATION_CHIP_LABELS[value] })),
 ]
 
 type Tone = 'slate' | 'amber' | 'emerald' | 'rose'
@@ -51,9 +54,20 @@ export function applicationsLine(total: number, toReview: number): string {
   return toReview > 0 ? `${all} · ${toReview.toLocaleString('en-NG')} to review` : all
 }
 
-/** "Applications · 2" for screen readers too; nothing after the word at zero. */
-export function applicationsTabLabel(toReview: number | null): string {
-  return toReview ? `Applications · ${toReview}` : 'Applications'
+/**
+ * What **Share** sends with the link, from the company first (ux-writing: messages to buyers):
+ * "Victoria Gardens Dev. Ltd: Hello Zainab, here is your application form for Parkview
+ * Residences. It works once and expires on 28 Dec."
+ */
+export function shareText(o: {
+  name: string | null
+  project: string
+  company: string | null
+  expiresAt: string
+}): string {
+  const hello = o.name ? `Hello ${firstName(o.name)}` : 'Hello'
+  const body = `${hello}, here is your application form for ${o.project}. It works once and expires on ${applicationExpiryText(o.expiresAt)}.`
+  return o.company ? `${o.company}: ${body}` : body
 }
 
 /**

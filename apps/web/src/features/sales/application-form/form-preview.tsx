@@ -92,6 +92,7 @@ function PreviewPdf({ values, entityId, company }: Props) {
       const blob = await client.sales.applicationForm.pdf({ entityId, draft: parsed.draft })
       const file = asPdfFile(blob, `${company} application form.pdf`)
       downloadFile(file, file.name)
+      toast.success(FORM_COPY.pdfSaved, SALES_TOAST)
     } catch (error) {
       toast.error(apiErrorMessage(error), SALES_TOAST)
     } finally {

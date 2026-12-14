@@ -23,6 +23,7 @@ export function usePrintForm() {
         `${projectName} application form.pdf`,
       )
       downloadFile(file, file.name)
+      toast.success('Blank form downloaded', SALES_TOAST)
     } catch (error) {
       toast.error(apiErrorMessage(error), SALES_TOAST)
     } finally {

@@ -4,10 +4,12 @@ import {
   APPLICATION_QUESTION_LABELS,
   APPLICATION_QUESTIONS,
   type ApplicationQuestions,
+  DEFAULT_APPLICATION_DECLARATION,
   isDefaultDeclaration,
 } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -78,13 +80,17 @@ function Counted({
   count,
   max,
   error,
+  readOnly,
 }: {
   id: string
   hint: ReactNode
   count: number
   max: number
   error?: string
+  readOnly: boolean
 }) {
+  // Reading only: no room to count and nothing to fix.
+  if (readOnly) return null
   return (
     <>
       <FieldDescription id={`${id}-hint`} className="flex justify-between gap-3">
@@ -100,12 +106,28 @@ function Counted({
   )
 }
 
-const aria = (id: string, error?: string) => ({
+const aria = (id: string, readOnly: boolean, error?: string) => ({
   'aria-invalid': error ? true : undefined,
-  'aria-describedby': error ? `${id}-error ${id}-hint` : `${id}-hint`,
+  'aria-describedby': readOnly ? undefined : error ? `${id}-error ${id}-hint` : `${id}-hint`,
 })
 
+/** What a reader sees instead of a box to type in. */
+function ReadText({ id, text }: { id: string; text: string }) {
+  return (
+    <p id={id} className={cn('whitespace-pre-line text-sm', !text && 'text-muted-foreground')}>
+      {text || FORM_COPY.none}
+    </p>
+  )
+}
+
 export function IntroCard({ id, value, error, readOnly, onChange, onBlur }: TextProps) {
+  if (readOnly) {
+    return (
+      <BrandingSection title={FORM_COPY.intro}>
+        <ReadText id={id} text={value.trim()} />
+      </BrandingSection>
+    )
+  }
   return (
     <BrandingSection title={FORM_COPY.intro}>
       <Field data-invalid={error ? true : undefined}>
@@ -121,7 +143,7 @@ export function IntroCard({ id, value, error, readOnly, onChange, onBlur }: Text
           placeholder="A few words to welcome them and say what happens next"
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
-          {...aria(id, error)}
+          {...aria(id, false, error)}
         />
         <Counted
           id={id}
@@ -129,6 +151,7 @@ export function IntroCard({ id, value, error, readOnly, onChange, onBlur }: Text
           count={value.length}
           max={APPLICATION_INTRO_MAX}
           error={error}
+          readOnly={false}
         />
       </Field>
     </BrandingSection>
@@ -143,6 +166,17 @@ export function DeclarationCard({ id, value, error, readOnly, onChange, onBlur }
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3.5 sm:px-5">
         <h2 className="font-heading font-semibold text-[15px]">{FORM_COPY.declaration}</h2>
         {isDefault && <StatusBadge tone="amber">{FORM_COPY.defaultWording}</StatusBadge>}
+        {!isDefault && !readOnly && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange(DEFAULT_APPLICATION_DECLARATION)}
+            className="ml-auto text-muted-foreground max-md:h-11"
+          >
+            {FORM_COPY.useDefault}
+          </Button>
+        )}
       </header>
       <div className="px-4 py-4 sm:px-5">
         <Field data-invalid={error ? true : undefined}>
@@ -158,7 +192,7 @@ export function DeclarationCard({ id, value, error, readOnly, onChange, onBlur }
             placeholder={FORM_COPY.declarationPlaceholder}
             onChange={(e) => onChange(e.target.value)}
             onBlur={onBlur}
-            {...aria(id, error)}
+            {...aria(id, readOnly, error)}
           />
           <Counted
             id={id}
@@ -166,6 +200,7 @@ export function DeclarationCard({ id, value, error, readOnly, onChange, onBlur }
             count={value.length}
             max={APPLICATION_DECLARATION_MAX}
             error={error}
+            readOnly={readOnly}
           />
         </Field>
       </div>

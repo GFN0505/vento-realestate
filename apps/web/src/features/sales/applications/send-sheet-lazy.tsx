@@ -22,13 +22,16 @@ export const preloadSendSheet = () => void load().catch(() => {})
 
 const SendSheet = lazy(() => load().then((m) => ({ default: m.SendSheet })))
 
+/** A link just made, and on **Send again** of an open link, the number it replaced. */
+export type SendOutcome = SendApplicationOutput & { replaced?: string | null }
+
 export type SendSheetProps = {
   open: boolean
   /** The shell's project and what the opening page named. */
   start: SendStart
   /** A link just made (here, or by **Send again** on a row): the sheet shows it. */
-  result: SendApplicationOutput | null
-  onResult: (result: SendApplicationOutput | null) => void
+  result: SendOutcome | null
+  onResult: (result: SendOutcome | null) => void
   onClose: () => void
 }
 

@@ -1,4 +1,5 @@
 import {
+  APPLICATION_QUESTION_LABELS,
   APPLICATION_QUESTIONS,
   type ApplicationForm,
   type ApplicationFormDraft,
@@ -59,4 +60,24 @@ export function parseForm(v: FormValues): ParsedForm {
 export function fieldProblem(field: FormField, v: FormValues): string | null {
   const parsed = parseForm(v)
   return parsed.ok ? null : (parsed.problems[field] ?? null)
+}
+
+/** What someone else saved that differs from this draft: their switches and their words. */
+export type FormDifferences = {
+  /** "Next of kin is on in theirs" — one line per switch that differs. */
+  questions: string[]
+  /** Their text, when it differs from the draft's ('' when theirs is blank). */
+  intro: string | null
+  declaration: string | null
+}
+
+export function formDifferences(mine: FormValues, theirs: FormValues): FormDifferences {
+  return {
+    questions: APPLICATION_QUESTIONS.filter((q) => mine.questions[q] !== theirs.questions[q]).map(
+      (q) => `${APPLICATION_QUESTION_LABELS[q]} is ${theirs.questions[q] ? 'on' : 'off'} in theirs`,
+    ),
+    intro: mine.intro.trim() === theirs.intro.trim() ? null : theirs.intro.trim(),
+    declaration:
+      mine.declaration.trim() === theirs.declaration.trim() ? null : theirs.declaration.trim(),
+  }
 }
