@@ -1,54 +1,51 @@
-import { BOQ_FIELD_LABELS, BOQ_IMPORT_FIELDS, MAX_IMPORT_ROWS } from '@vento/shared'
 import { DownloadIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { FilePick } from '@/features/import/file-pick'
-import { ReadCancelled, ReadProblem, readFile } from '@/features/import/read-file'
-import { downloadText, templateCsv } from '@/features/import/template-csv'
 import { useMediaQuery } from '@/lib/use-media-query'
+import { FilePick } from './file-pick'
 import { HeadingPicker } from './heading-picker'
-import { bodyRowCount, columnsOf, type Draft, draftFor, sheetName } from './import-draft'
-import { fileLine, IMPORT_COPY, tooManyRows } from './import-words'
+import { fileLine, tooManyRows } from './import-copy'
+import {
+  bodyRowCount,
+  columnsOf,
+  draftFor,
+  type ImportDraft,
+  rowsOf,
+  sheetName,
+  withHeadingRow,
+} from './import-draft'
+import type { ImportFields } from './import-fields'
+import { ReadCancelled, ReadProblem, readFile } from './read-file'
 import { StepTitle } from './step-title'
+import { downloadText, templateCsv } from './template-csv'
 
-type Props = {
+/** The Upload step's words, in the kind's own terms. */
+export type UploadWords = {
+  /** "Import the BoQ for Lekki Pearl". */
+  uploadTitle: (projectName: string) => string
+  /** The line under the title. */
+  promise: string
+  drop: string
+  /** Phones and tablets: nothing to drop, so the pick is the whole job. */
+  choose: string
+  replace: string
+  dropHint: string
+  chooseFile: string
+  template: string
+  reading: string
+}
+
+type Props<F extends string> = {
   projectName: string
-  draft: Draft | null
-  onDraft: (draft: Draft | null) => void
+  fields: ImportFields<F>
+  words: UploadWords
+  draft: ImportDraft<F> | null
+  onDraft: (draft: ImportDraft<F> | null) => void
   /** Why the upload is back, when it is: a reload lost the file, the import was cancelled… */
   notice: string | null
 }
-
-/** Example rows that import cleanly into any project: no area (T7), phases every project has. */
-const TEMPLATE = [
-  BOQ_IMPORT_FIELDS.map((f) => BOQ_FIELD_LABELS[f]),
-  [
-    'Cement for foundations',
-    'Dangote 42.5R, 50 kg',
-    'bag',
-    '1575',
-    '8600',
-    '',
-    'Substructure',
-    '2.1',
-    'Cement 42.5R',
-    '',
-  ],
-  [
-    'Provisional sum, external works',
-    '',
-    'sum',
-    '1',
-    '',
-    '15000000',
-    'External works',
-    '7.9',
-    '',
-    '',
-  ],
-]
 
 const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
@@ -59,7 +56,14 @@ const link =
  * with **Change**. Too many rows is refused here, before anything is sent. Reading can be
  * cancelled: a new pick or leaving the page stops it (security S5).
  */
-export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
+export function UploadStep<F extends string>({
+  projectName,
+  fields,
+  words,
+  draft,
+  onDraft,
+  notice,
+}: Props<F>) {
   const id = useId()
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -76,7 +80,7 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
     setProblem(null)
     setReading(true)
     try {
-      onDraft(draftFor(await readFile(file, controller.signal)))
+      onDraft(draftFor(fields, await readFile(file, controller.signal)))
     } catch (error) {
       if (error instanceof ReadCancelled) return
       onDraft(null)
@@ -92,8 +96,8 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <StepTitle id={`${id}-title`}>Import the BoQ for {projectName}</StepTitle>
-        <p className="text-muted-foreground text-sm">{IMPORT_COPY.promise}</p>
+        <StepTitle id={`${id}-title`}>{words.uploadTitle(projectName)}</StepTitle>
+        <p className="text-muted-foreground text-sm">{words.promise}</p>
       </div>
       {notice && !draft && (
         <p role="status" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
@@ -107,20 +111,14 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
               {fileLine(draft.file.fileName, sheetName(draft), count, columnsOf(draft).length)}
             </span>
           ) : touch ? (
-            IMPORT_COPY.choose
+            words.choose
           ) : (
-            IMPORT_COPY.drop
+            words.drop
           )
         }
         done={draft !== null}
-        hint={
-          reading
-            ? IMPORT_COPY.reading
-            : draft && !touch
-              ? IMPORT_COPY.replace
-              : IMPORT_COPY.dropHint
-        }
-        choose={draft ? 'Choose another file' : IMPORT_COPY.chooseFile}
+        hint={reading ? words.reading : draft && !touch ? words.replace : words.dropHint}
+        choose={draft ? 'Choose another file' : words.chooseFile}
         reading={reading}
         onFile={(file) => void pick(file)}
       />
@@ -135,7 +133,7 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
               <NativeSelect
                 id={`${id}-sheet`}
                 value={draft.sheet}
-                onChange={(e) => onDraft(draftFor(draft.file, Number(e.target.value)))}
+                onChange={(e) => onDraft(draftFor(fields, draft.file, Number(e.target.value)))}
               >
                 {draft.file.sheets.map((s, i) => (
                   <option key={s.name} value={i}>
@@ -146,7 +144,12 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
             </Field>
           )}
           {changing ? (
-            <HeadingPicker draft={draft} onDraft={onDraft} onDone={() => setChanging(false)} />
+            <HeadingPicker
+              rows={rowsOf(draft)}
+              headingRow={draft.headingRow}
+              onHeadingRow={(n) => onDraft(withHeadingRow(fields, draft, n))}
+              onDone={() => setChanging(false)}
+            />
           ) : (
             <p className="text-sm">
               Headings are on row {draft.headingRow} ·{' '}
@@ -155,9 +158,9 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
               </button>
             </p>
           )}
-          {count > MAX_IMPORT_ROWS && (
+          {count > fields.maxRows && (
             <p role="alert" className="text-destructive text-sm">
-              {tooManyRows(count, MAX_IMPORT_ROWS)}
+              {tooManyRows(count, fields.maxRows)}
             </p>
           )}
         </div>
@@ -165,10 +168,15 @@ export function UploadStep({ projectName, draft, onDraft, notice }: Props) {
       <Button
         variant="ghost"
         className="w-fit max-md:min-h-11"
-        onClick={() => downloadText('boq-template.csv', templateCsv(TEMPLATE))}
+        onClick={() =>
+          downloadText(
+            fields.template.fileName,
+            templateCsv([fields.order.map((f) => fields.labels[f]), ...fields.template.rows]),
+          )
+        }
       >
         <DownloadIcon aria-hidden />
-        {IMPORT_COPY.template}
+        {words.template}
       </Button>
     </section>
   )

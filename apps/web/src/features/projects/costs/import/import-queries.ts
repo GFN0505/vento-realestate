@@ -46,3 +46,10 @@ export function waitingImportsQuery() {
 
 /** The phases an import added to, kept from its counts at commit for the summary. */
 export const importedPhasesKey = (jobId: string) => ['boq-import', jobId, 'phases'] as const
+
+/** The reads that say what the job in the address is (features/import/use-job-state.ts). */
+export const jobQueries = (projectId: string, job: string | undefined) => ({
+  counts: importCountsQuery(job ?? ''),
+  waiting: waitingImportsQuery(),
+  history: importsQuery(projectId),
+})

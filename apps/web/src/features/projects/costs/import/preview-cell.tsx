@@ -1,10 +1,10 @@
 import type { BoqImportRow } from '@vento/shared'
 import { useEffect, useRef } from 'react'
 import { Input } from '@/components/ui/input'
+import { focusAfterFix } from '@/features/import/fix-focus'
 import { cn } from '@/lib/utils'
 import { quantityText } from '../boq-words'
 import { naira } from '../money-words'
-import { focusAfterFix } from './fix-focus'
 import type { ImportFixes, RowSet } from './use-fixes'
 
 export type Editable = 'description' | 'unit' | 'quantity' | 'rate'

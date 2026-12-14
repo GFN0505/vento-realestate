@@ -1,9 +1,12 @@
+import { FLOW_COPY, IMPORT_STEP_LABELS, rowsText } from '@/features/import/import-copy'
 import { formatDate } from '@/lib/format'
 import { naira } from '../money-words'
 
 /** Import BoQ's words (plan §9 import page; spec UI copy). */
 export const IMPORT_COPY = {
+  ...FLOW_COPY,
   title: 'Import BoQ',
+  uploadTitle: (projectName: string) => `Import the BoQ for ${projectName}`,
   promise: 'Nothing is saved until you press Import. You can undo an import for 7 days.',
   drop: 'Drop an .xlsx or .csv file',
   /** Phones and tablets: nothing to drop, so the pick is the whole job. */
@@ -13,12 +16,9 @@ export const IMPORT_COPY = {
   chooseFile: 'Choose file',
   template: 'Download template',
   reading: 'Reading the file…',
-  dontImport: "Don't import",
   onlyErrors: 'Show only rows that need fixing',
   offline: "You're offline. Import when you're back online.",
   pickAgain: "Your file isn't kept after a reload. Choose it again to carry on.",
-  cancelled: 'This import was cancelled. Choose the file again.',
-  elsewhere: "This import isn't on this project. Choose the file to start one here.",
   notFound: "This import isn't on this project, or it was cancelled. Nothing was imported.",
   notFinished: "This import isn't finished. Nothing has been added to the BoQ yet.",
   /** Step 4 on a kept budget: "Send 3 items for approval". */
@@ -30,22 +30,10 @@ export const IMPORT_COPY = {
   notAllowed: 'You need permission to add BoQ items. Ask an owner or admin.',
   hiddenName:
     'The file name has hidden characters. Rename the file without them, then choose it again.',
-  recheckTitle: 'Check the rows again?',
-  recheckBody:
-    'The fixes you made in the preview are lost, and the rows are checked again from the file.',
-  recheck: 'Check rows again',
-  leaveTitle: 'Leave this import?',
-  /** Rows were sent: leaving discards them, and the fixes made to them. */
-  leaveBody: 'Nothing has been imported. The rows you checked, and any fixes, are discarded.',
-  /** Only a file chosen: nothing was sent, and the file isn't kept. */
-  leaveFileBody: "Nothing has been imported or sent. You'll need to choose the file again.",
   cancelTitle: 'Cancel this import?',
   cancelBody: 'The rows you fixed are discarded. Nothing was added to the BoQ.',
   cancelImport: 'Cancel import',
   keepWaiting: 'Keep it',
-
-  leave: 'Leave and discard',
-  stay: 'Stay',
   undoTitle: 'Undo this import?',
   keepImport: 'Keep import',
   undone: 'Import undone',
@@ -60,36 +48,14 @@ export const REVIEW_COPY = {
     "This import isn't waiting for approval any more, so its rows aren't shown here. The request says what happened.",
 } as const
 
-export const steps = [
-  { key: 'upload', label: 'Upload' },
-  { key: 'map', label: 'Map columns' },
-  { key: 'preview', label: 'Preview & fix' },
-  { key: 'import', label: 'Import' },
-  { key: 'summary', label: 'Summary' },
-] as const
+export const steps = IMPORT_STEP_LABELS
 
 const items = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'item' : 'items'}`
-const rows = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'row' : 'rows'}`
+const rows = rowsText
 
 export { items as itemsText, rows as rowsText }
 
 const itemsTextOf = items
-
-/** "VG2-BoQ-rev3.xlsx · sheet “Bill of quantities” · 612 rows · 7 columns". */
-export function fileLine(name: string, sheet: string, rowCount: number, columns: number): string {
-  return [
-    name,
-    sheet && `sheet “${sheet}”`,
-    rows(rowCount),
-    `${columns} ${columns === 1 ? 'column' : 'columns'}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** "This file has 6,200 rows. Import up to 5,000 at a time." */
-export const tooManyRows = (n: number, max: number) =>
-  `This file has ${n.toLocaleString('en-NG')} rows. Import up to ${max.toLocaleString('en-NG')} at a time.`
 
 /**
  * "609 ready · 3 need fixing · 2 headings · 4 subtotals skipped · 2 rows skipped". The server's

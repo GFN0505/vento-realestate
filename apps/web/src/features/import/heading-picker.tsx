@@ -3,9 +3,15 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { type Draft, rowsOf, withHeadingRow } from './import-draft'
 
-type Props = { draft: Draft; onDraft: (draft: Draft) => void; onDone: () => void }
+type Props = {
+  /** The sheet's rows. */
+  rows: readonly (readonly string[])[]
+  /** 1-based. */
+  headingRow: number
+  onHeadingRow: (row: number) => void
+  onDone: () => void
+}
 
 /** "Description · Unit · Qty · Rate": a row's first filled cells, short. */
 function preview(row: readonly string[]): string {
@@ -17,17 +23,16 @@ function preview(row: readonly string[]): string {
  * **Change** the heading row (UI review 5): the sheet's first rows to pick from, each with its
  * first cells, and a row number for headings further down.
  */
-export function HeadingPicker({ draft, onDraft, onDone }: Props) {
+export function HeadingPicker({ rows, headingRow, onHeadingRow, onDone }: Props) {
   const id = useId()
-  const rows = rowsOf(draft)
-  const shown = rows.slice(0, Math.min(rows.length, Math.max(5, draft.headingRow)))
+  const shown = rows.slice(0, Math.min(rows.length, Math.max(5, headingRow)))
   return (
     <div className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 font-medium text-sm">Which row has the headings?</legend>
         {shown.map((row, i) => {
           const n = i + 1
-          const on = draft.headingRow === n
+          const on = headingRow === n
           return (
             <label
               key={n}
@@ -40,7 +45,7 @@ export function HeadingPicker({ draft, onDraft, onDone }: Props) {
                 type="radio"
                 name={`${id}-row`}
                 checked={on}
-                onChange={() => onDraft(withHeadingRow(draft, n))}
+                onChange={() => onHeadingRow(n)}
                 className="size-4 accent-primary"
               />
               <span className="w-12 shrink-0 text-muted-foreground tabular-nums">Row {n}</span>
@@ -58,16 +63,16 @@ export function HeadingPicker({ draft, onDraft, onDone }: Props) {
             inputMode="numeric"
             min={1}
             max={Math.max(1, rows.length)}
-            defaultValue={draft.headingRow}
-            key={draft.headingRow}
+            defaultValue={headingRow}
+            key={headingRow}
             onBlur={(e) => {
               const n = Math.trunc(Number(e.target.value))
-              if (n >= 1 && n !== draft.headingRow) onDraft(withHeadingRow(draft, n))
+              if (n >= 1 && n !== headingRow) onHeadingRow(n)
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               const n = Math.trunc(Number(e.currentTarget.value))
-              if (n >= 1) onDraft(withHeadingRow(draft, n))
+              if (n >= 1) onHeadingRow(n)
               onDone()
             }}
           />

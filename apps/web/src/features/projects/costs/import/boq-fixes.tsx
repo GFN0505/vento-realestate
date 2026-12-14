@@ -3,8 +3,8 @@ import { PHASE_LABELS, type ProjectDetail, type ProjectPhase } from '@vento/shar
 import { useId, useState } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
+import { focusAfterFix } from '@/features/import/fix-focus'
 import { cn } from '@/lib/utils'
-import { focusAfterFix } from './fix-focus'
 import { leftUnlinked, linkedTo, needsArea, needsPhase, rowActions } from './row-actions'
 import type { ImportFixes, RowSet } from './use-fixes'
 

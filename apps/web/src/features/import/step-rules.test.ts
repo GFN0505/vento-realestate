@@ -1,22 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { draftFor } from './import-draft'
+import { testFields as fields, testFile } from './import-fields.fixture'
 import { backFrom, nextOff } from './step-rules'
 
-const draft = draftFor({
-  fileName: 'qs.csv',
-  fileBytes: 10,
-  fileSha256: 'a'.repeat(64),
-  sheets: [
-    {
-      name: '',
-      rows: [
-        ['Description', 'Unit', 'Qty', 'Rate'],
-        ['Cement', 'bag', '2', '9'],
-      ],
-    },
-  ],
-})
-const base = { draft, sending: false, staged: true, needsFix: 0 }
+const draft = draftFor(
+  fields,
+  testFile([
+    ['Description', 'Qty'],
+    ['Cement', '2'],
+  ]),
+)
+const base = { fields, draft, sending: false, staged: true, needsFix: 0 }
 
 describe('the import steps', () => {
   it('go back to Map only while the file is here', () => {
@@ -32,5 +26,14 @@ describe('the import steps', () => {
     expect(nextOff({ ...base, step: 'preview', needsFix: 2 })).toBe(true)
     expect(nextOff({ ...base, step: 'preview', staged: false })).toBe(true)
     expect(nextOff({ ...base, step: 'preview' })).toBe(false)
+  })
+
+  it("keep Next off on Map until the kind's mapping rule is met", () => {
+    expect(nextOff({ ...base, step: 'map', draft: { ...draft, mapping: {} } })).toBe(true)
+  })
+
+  it("keep Next off on Upload past the kind's row limit", () => {
+    const rows = [['Description'], ['a'], ['b'], ['c'], ['d']]
+    expect(nextOff({ ...base, step: 'upload', draft: draftFor(fields, testFile(rows)) })).toBe(true)
   })
 })
