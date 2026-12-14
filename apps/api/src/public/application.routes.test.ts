@@ -20,12 +20,12 @@ import { loggedPath } from './price-sheet.routes'
 // the body limit, the headers on every answer, and no cookie.
 
 const CSP =
-  /^default-src 'none'; script-src 'self'; style-src 'nonce-[A-Za-z0-9+/=]+'; img-src 'self' blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'$/
+  /^default-src 'none'; script-src 'self'; style-src 'nonce-[A-Za-z0-9+/=]+'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'$/
 
 function expectGuardHeaders(res: Response) {
   expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow')
   expect(res.headers.get('cache-control')).toBe('no-store')
-  expect(res.headers.get('referrer-policy')).toBe('no-referrer')
+  expect(res.headers.get('referrer-policy')).toBe('same-origin')
   expect(res.headers.get('x-content-type-options')).toBe('nosniff')
   expect(res.headers.get('content-security-policy')).toMatch(CSP)
   expect(res.headers.get('set-cookie')).toBeNull()
@@ -51,7 +51,7 @@ describe('GET /apply/:token', () => {
       expect(html).toContain('<meta name="robots" content="noindex,nofollow">')
       expect(html).toContain('<script src="/apply.js"></script>')
       expect(html).toContain('Victoria Gardens Phase 2')
-      expect(html).toContain('name="website"')
+      expect(html).toContain('name="hp_ref"')
       // The agent typed Tolu Adebayo and a phone: only /prefill hands them to the script.
       expect(html).not.toContain('Tolu')
       expect(html).not.toContain('8031234567')
@@ -112,6 +112,12 @@ describe('GET /apply/:token', () => {
       const res = await w.app.request(`/apply/${w.token}/logo`)
       expect(res.status).toBe(200)
       expectGuardHeaders(res)
+      // Once used the logo route stops answering, so the thank-you carries the logo inline.
+      const thanks = await w.follow(await w.post())
+      expect(await thanks.text()).toMatch(/<img[^>]+src="data:image\/[a-z]+;base64,/)
+      expect((await w.app.request(`/apply/${w.token}/logo`)).status).toBe(404)
+      const fragment = await (await w.post({ json: true })).json()
+      expect(fragment).toMatchObject({ status: 'gone' })
     }))
 })
 
@@ -127,7 +133,7 @@ describe('GET /apply/:token/prefill', () => {
         phoneCode: '234',
         phone: '8031234567',
       })
-      expect((await w.post()).status).toBe(200)
+      expect((await w.post()).status).toBe(303)
       const after = await w.app.request(`/apply/${w.token}/prefill`)
       expect(after.status).toBe(404)
       expect(await after.json()).toEqual({ status: 'gone' })
@@ -180,19 +186,21 @@ describe('dead links', () => {
 })
 
 describe('limits and guards before any read', () => {
-  it('answers the 21st view a minute from one address with 429 and the headers', () =>
+  it('answers the 121st view a minute from one address with 429 and the headers', () =>
     withRollback(async (tx) => {
-      const w = await publicWorld(tx, { limiter: createRateLimiter(true) })
-      for (let i = 0; i < 20; i++) await w.app.request(`/apply/${w.token}`)
+      const limiter = createRateLimiter(true)
+      const w = await publicWorld(tx, { limiter })
+      // Sized for carrier NAT; the per-link cap (120 an hour) is the main guard.
+      for (let i = 0; i < 120; i++) limiter.hit('a:view:ip:unknown', 120)
       const res = await w.app.request(`/apply/${w.token}`)
       expect(res.status).toBe(429)
       expect(res.headers.get('retry-after')).toBe('60')
       expectGuardHeaders(res)
     }))
 
-  it('refuses the 6th submit a minute from one address before reading anything', async () => {
+  it('refuses the 31st submit a minute from one address before reading anything', async () => {
     const limiter = createRateLimiter(true)
-    for (let i = 0; i < 5; i++) limiter.hit('a:submit:ip:unknown', 5)
+    for (let i = 0; i < 30; i++) limiter.hit('a:submit:ip:unknown', 30)
     const app = createApp({
       db: throwingDb() as Parameters<typeof createApp>[0]['db'],
       auth: {} as Auth,
@@ -206,6 +214,7 @@ describe('limits and guards before any read', () => {
       headers: { accept: 'application/json' },
     })
     expect(res.status).toBe(429)
+    expect(res.headers.get('retry-after')).toBe('60')
     expect(await res.json()).toMatchObject({ status: 'limited' })
   })
 
@@ -244,6 +253,10 @@ describe('limits and guards before any read', () => {
       expect(lines).toContain('/apply/<redacted>/prefill')
       expect(lines).not.toContain(w.token)
       expect(loggedPath(`/apply/${w.token}`)).toBe('/apply/<redacted>')
+      // An empty first segment, other casing, the token deeper in: never in a log line.
+      expect(loggedPath(`/apply//${w.token}`)).not.toContain(w.token)
+      expect(loggedPath(`/APPLY/${w.token}/thanks`)).toBe('/APPLY/<redacted>/thanks')
+      expect(loggedPath(`/x/${w.token}`)).toBe('/x/<redacted>')
     }))
 })
 
@@ -251,7 +264,7 @@ describe('the audit of a submit', () => {
   it('names the form, not a person or a device, and holds no values', () =>
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
-      expect((await w.post({ headers: { 'user-agent': 'Opera Mini' } })).status).toBe(200)
+      expect((await w.post({ headers: { 'user-agent': 'Opera Mini' } })).status).toBe(303)
       const [event] = await tx
         .select()
         .from(auditEvents)
@@ -268,5 +281,192 @@ describe('the audit of a submit', () => {
       for (const value of [ADAEZE.name, ADAEZE.email, ADAEZE.idNumber, ADAEZE.address]) {
         expect(text).not.toContain(value)
       }
+    }))
+})
+
+describe('where a POST may come from', () => {
+  const from = (w: Awaited<ReturnType<typeof publicWorld>>, headers: Record<string, string>) =>
+    w.post({ json: true, headers })
+
+  it('takes the web app’s origin, Origin: null from the same site, and a browser that sends neither', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      // Chrome with a strict referrer policy: Origin null, Sec-Fetch-Site same-origin.
+      const nullSame = await from(w, { origin: 'null', 'sec-fetch-site': 'same-origin' })
+      expect(nullSame.status).toBe(200)
+      const other = await publicWorld(tx)
+      // Old browsers and Opera Mini send neither header.
+      expect((await other.post({ json: true })).status).toBe(200)
+    }))
+
+  it('refuses Origin: null from another site, a foreign origin and Sec-Fetch-Site cross-site', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      for (const headers of <Record<string, string>[]>[
+        { origin: 'null', 'sec-fetch-site': 'cross-site' },
+        { origin: 'null' },
+        { origin: 'https://evil.example', 'sec-fetch-site': 'same-origin' },
+        { 'sec-fetch-site': 'cross-site' },
+        { 'sec-fetch-site': 'same-site' },
+      ]) {
+        expect((await from(w, headers)).status).toBe(403)
+      }
+      expect(await w.stored()).toMatchObject({ details: 0, link: { refusedSubmits: 0 } })
+    }))
+})
+
+/** A body that sends `first` and then nothing until `end()`. */
+function stalled(first: Uint8Array) {
+  let close: () => void = () => {}
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(first)
+      close = () => {
+        try {
+          controller.close()
+        } catch {
+          // Already cancelled.
+        }
+      }
+    },
+  })
+  return { stream, end: () => close() }
+}
+
+describe('slow and endless bodies', () => {
+  it('answers 408 when the body stops arriving, and one stalled phone doesn’t block another address', () =>
+    withRollback(async (tx) => {
+      const { env } = await import('@/env')
+      const header = env.TRUSTED_IP_HEADER
+      env.TRUSTED_IP_HEADER = 'x-forwarded-for'
+      try {
+        // Per-address rules are on (the limiter is), with room for every count here.
+        const w = await publicWorld(tx, { bodyDeadlineMs: 300, limiter: createRateLimiter(true) })
+        const second = (await w.send({ name: 'Ngozi Eze' })).url.split('/apply/')[1] ?? ''
+        const slow = stalled(
+          new TextEncoder().encode(
+            '--x\r\nContent-Disposition: form-data; name="kind"\r\n\r\nindiv',
+          ),
+        )
+        const hanging = w.app.request(`/apply/${w.token}`, {
+          method: 'POST',
+          body: slow.stream,
+          duplex: 'half',
+          headers: {
+            'content-type': 'multipart/form-data; boundary=x',
+            accept: 'application/json',
+            'x-forwarded-for': '102.89.4.17',
+          },
+        } as RequestInit)
+        // Same address again while the first is in flight: refused at once, with Retry-After.
+        const again = await w.post(
+          { json: true, headers: { 'x-forwarded-for': '102.89.4.17' } },
+          second,
+        )
+        expect(again.status).toBe(429)
+        expect(again.headers.get('retry-after')).toBe('60')
+        // Another address, another link: goes straight through.
+        const other = await w.post(
+          { json: true, headers: { 'x-forwarded-for': '197.210.8.9' } },
+          second,
+        )
+        expect(other.status).toBe(200)
+        const res = await hanging
+        slow.end()
+        expect(res.status).toBe(408)
+        expect(await res.json()).toMatchObject({ status: 'error' })
+        expect(await w.stored()).toMatchObject({
+          details: 0,
+          link: { status: 'sent', refusedSubmits: 0 },
+        })
+      } finally {
+        env.TRUSTED_IP_HEADER = header
+      }
+    }))
+
+  it('stops a chunked body (no Content-Length) past 21 MB with 413', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const chunk = new Uint8Array(1024 * 1024)
+      let sent = 0
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent >= 23) return controller.close()
+          sent += 1
+          controller.enqueue(chunk)
+        },
+      })
+      const res = await w.app.request(`/apply/${w.token}`, {
+        method: 'POST',
+        body,
+        duplex: 'half',
+        headers: { 'content-type': 'multipart/form-data; boundary=x', accept: 'application/json' },
+      } as RequestInit)
+      expect(res.headers.get('content-length')).toBeNull()
+      expect(res.status).toBe(413)
+      expect(await res.json()).toMatchObject({ status: 'too_big' })
+    }))
+})
+
+describe('what a refused no-JS submit keeps and counts', () => {
+  it('cuts each kept value to its field’s longest, and never keeps the ID number', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const huge = 'A'.repeat(50_000)
+      const res = await w.post({ fields: { ...ADAEZE, pep: '', name: huge, address: huge } })
+      expect(res.status).toBe(422)
+      const html = await res.text()
+      expect(html).not.toContain('A'.repeat(301))
+      expect(html).not.toContain(ADAEZE.idNumber)
+    }))
+
+  it('a repeated field is a form-level problem, not an ID-photo error, and counts', () =>
+    withRollback(async (tx) => {
+      const other = await publicWorld(tx)
+      const form = new FormData()
+      for (const [k, v] of Object.entries(ADAEZE)) form.append(k, v)
+      form.append('name', 'Someone Else')
+      const twice = await other.app.request(`/apply/${other.token}`, {
+        method: 'POST',
+        body: form,
+        headers: { accept: 'application/json' },
+      })
+      expect(twice.status).toBe(422)
+      const body = (await twice.json()) as { status: string; message?: string; errors?: unknown }
+      expect(body.status).toBe('error')
+      expect(body.message).toContain("didn't come through")
+      expect(body.errors).toBeUndefined()
+      expect((await other.stored()).link?.refusedSubmits).toBe(1)
+    }))
+
+  it('doesn’t count a refusal that only asks for source of funds', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const res = await w.post({ fields: { ...ADAEZE, sourceOfFunds: '' }, json: true })
+      expect(res.status).toBe(422)
+      expect(await res.json()).toMatchObject({ errors: { sourceOfFunds: expect.any(String) } })
+      expect((await w.stored()).link?.refusedSubmits).toBe(0)
+    }))
+})
+
+describe('the no-JS thank-you after its 303', () => {
+  it('reads again on refresh without posting, for this link only, and nobody else’s', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const before = await w.app.request(`/apply/${w.token}/thanks`)
+      expect(before.status).toBe(404)
+      const posted = await w.post()
+      expect(posted.status).toBe(303)
+      for (let i = 0; i < 2; i++) {
+        const res = await w.app.request(`/apply/${w.token}/thanks`)
+        expect(res.status).toBe(200)
+        expectGuardHeaders(res)
+        const html = await res.text()
+        expect(html).toContain('Thank you, Adaeze.')
+        expect(html).not.toContain(ADAEZE.email)
+      }
+      expect((await w.stored()).details).toBe(1)
+      const unknown = await w.app.request('/apply/AAAAAAAAAAAAAAAAAAAAAA/thanks')
+      expect(unknown.status).toBe(404)
     }))
 })

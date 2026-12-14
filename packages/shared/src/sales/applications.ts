@@ -571,8 +571,14 @@ export const APPLICATION_PAGE_WORDS = {
   reference: (ref: string) => `Your reference is ${ref}. Quote it if you contact us.`,
   questions: 'Questions?',
   rateLimited: 'Too many requests. Try again in a minute.',
+  malformed: "Something in this form didn't come through. Check your answers and try again.",
+  /** The page title once a link can't be used (the band's "Application to buy" no longer fits). */
+  goneTitle: 'Application link',
   failed: 'Something went wrong on our side. Try again in a minute.',
 } as const
+
+/** The honeypot's field: a name no browser's autofill knows, so only bots fill it. */
+export const APPLICATION_HONEYPOT = 'hp_ref'
 
 /** Application files: at most two parts, 10 MB each (spec, abuse protection). */
 export const APPLICATION_FILE_MAX_BYTES = 10 * 1024 * 1024

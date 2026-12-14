@@ -19,6 +19,7 @@ import {
   recordReviewFiles,
 } from '@/modules/files/files.records'
 import { sealApplicationId } from '@/pii/application-ids'
+import { lockKycIds } from '@/pii/rotation'
 import type { Storage } from '@/storage'
 import {
   APPLICATION_FORM_ACTOR,
@@ -111,6 +112,24 @@ export function checkSubmission(
   return { ok: true, submission: parsed.data, files: accepted }
 }
 
+const NOT_COUNTED = new Set(['sourceOfFunds', 'sourceOfFundsNote'])
+
+/**
+ * Whether a refused submit counts towards the lock (10 lock the link). Not when the only problems
+ * are ones the page couldn't have known: source of funds that a choice on step 6 made needed
+ * (no JavaScript), or a home or plan that stopped being on offer while the form was open.
+ */
+export function countsAsRefusal(errors: Partial<Record<string, string>>): boolean {
+  return Object.entries(errors).some(
+    ([key, message]) =>
+      !NOT_COUNTED.has(key) &&
+      !(
+        (key === 'interest' || key === 'planTemplateId') &&
+        message === APPLICATION_FIELD_MESSAGES.choose
+      ),
+  )
+}
+
 export type SubmitOutcome =
   | { status: 'submitted'; name: string; reference: string }
   /** Answered, expired or withdrawn while this one was on its way. */
@@ -153,6 +172,9 @@ export async function submitApplication(
         .where(where)
         .for('update')
       if (!current?.live) return 'gone' as const
+      // KYC's lock (plan §4): a key rotation running now would otherwise re-hash every number
+      // but this one, and the duplicate check at review would miss it.
+      await lockKycIds(tx, link.organizationId)
       const sealed = await sealApplicationId(tx, link.organizationId, link.id, {
         type: s.idType,
         country: s.idType === 'passport' ? s.idIssuingCountry : null,

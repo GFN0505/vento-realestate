@@ -33,12 +33,19 @@ export type AppDeps = {
   storage?: Storage
   auth?: Auth
   rateLimiter?: RateLimiter
+  /**
+   * The public pages' limiter (/p and /apply): its own map, so traffic there can't evict sign-in
+   * and RPC counters. Defaults to `rateLimiter` when a test passes one, else a new instance.
+   */
+  publicRateLimiter?: RateLimiter
   /** The server passes its refreshing store; tests default to one that reads on every call. */
   features?: FeatureStore
   /** The public price sheet's PDF render cap; tests pass their own. */
   pdfSlots?: Semaphore
   /** The public application form's submits in flight per instance; tests pass their own. */
   submitSlots?: Semaphore
+  /** How long the form's POST body may take to arrive; tests pass a short one. */
+  applyBodyDeadlineMs?: number
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -65,6 +72,7 @@ export function createApp(deps: AppDeps): Hono {
   const storage = deps.storage ?? createStorage(env)
   const auth = deps.auth ?? createAuth({ db, mailer })
   const rateLimiter = deps.rateLimiter ?? createRateLimiter()
+  const publicRateLimiter = deps.publicRateLimiter ?? deps.rateLimiter ?? createRateLimiter()
   const features = deps.features ?? liveFeatureStore(db)
 
   const rpc = new RPCHandler(router, {
@@ -108,7 +116,11 @@ export function createApp(deps: AppDeps): Hono {
   // Always our own id: a client-chosen one could collide with, or impersonate, another request's
   // error reference.
   app.use(requestId({ headerName: '' }))
-  app.use(secureHeaders())
+  // The application form needs `same-origin`: with no-referrer Chrome posts its no-JS form with
+  // `Origin: null` (decision 0046). Everything else keeps no-referrer.
+  const secure = secureHeaders()
+  const secureForm = secureHeaders({ referrerPolicy: 'same-origin' })
+  app.use((c, next) => (c.req.path.startsWith('/apply/') ? secureForm(c, next) : secure(c, next)))
   app.use(compress())
 
   // Request id, masked client IP and device for logs, audit rows and Better Auth hooks.
@@ -143,18 +155,28 @@ export function createApp(deps: AppDeps): Hono {
   })
 
   // The public price sheet (decision 0044): before Better Auth, so it never reads a session.
-  app.route('/', priceSheetRoutes({ db, storage, rateLimiter, features, pdfSlots: deps.pdfSlots }))
+  app.route(
+    '/',
+    priceSheetRoutes({
+      db,
+      storage,
+      rateLimiter: publicRateLimiter,
+      features,
+      pdfSlots: deps.pdfSlots,
+    }),
+  )
   // The public application form (decision 0046): the same rules, and the same place.
   app.route(
     '/',
     applicationRoutes({
       db,
       storage,
-      rateLimiter,
+      rateLimiter: publicRateLimiter,
       features,
       mailer,
       webOrigin: env.WEB_ORIGIN,
       submitSlots: deps.submitSlots,
+      bodyDeadlineMs: deps.applyBodyDeadlineMs,
     }),
   )
 

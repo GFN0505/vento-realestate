@@ -42,7 +42,11 @@ describe('a submit that goes through', () => {
   it('seals the ID for the application, holds the photo under review/ and says thank you', () =>
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
-      const res = await w.post()
+      const posted = await w.post()
+      // Without the script: a 303 to a GET, so a refresh never sends the form again.
+      expect(posted.status).toBe(303)
+      expect(posted.headers.get('location')).toBe(`/apply/${w.token}/thanks`)
+      const res = await w.follow(posted)
       expect(res.status).toBe(200)
       const html = await res.text()
       expect(html).toContain('Thank you, Adaeze.')
@@ -113,7 +117,7 @@ describe('a submit that goes through', () => {
           cacFile: { bytes: samplePdf('CAC'), type: 'application/pdf', name: 'cac.pdf' },
         },
       })
-      expect(res.status).toBe(200)
+      expect(res.status).toBe(303)
       const stored = put.mock.calls.map((c) => ({ key: c[0], bytes: c[1], type: c[2] }))
       expect(stored.map((s) => s.type).sort()).toEqual(['application/pdf', 'image/jpeg'])
       const photo = stored.find((s) => s.type === 'image/jpeg')?.bytes ?? new Uint8Array()
@@ -125,7 +129,7 @@ describe('a submit that goes through', () => {
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
       const unitId = await w.unitId('A-01')
-      expect((await w.post({ fields: { ...ADAEZE, interest: `unit:${unitId}` } })).status).toBe(200)
+      expect((await w.post({ fields: { ...ADAEZE, interest: `unit:${unitId}` } })).status).toBe(303)
       const [d] = await tx
         .select({ unit: salesApplicationDetails.interestUnitId })
         .from(salesApplicationDetails)
@@ -185,17 +189,20 @@ describe('refused submits store nothing but the count', () => {
       expect((await answer({ files: { idScanFile: { bytes: big } } })).idScanFile).toBe(
         'That file is 11 MB. The limit is 10 MB. Use a smaller photo.',
       )
-      const third = await answer({
+      // A file in no file field: the body is malformed, said for the form, not the ID photo.
+      const third = await w.post({
         files: { idScanFile: { bytes: PHOTO }, cacFile: { bytes: PHOTO }, extra: { bytes: PHOTO } },
+        json: true,
       })
-      expect(third.idScanFile).toBeDefined()
+      expect(third.status).toBe(422)
+      expect(await third.json()).toMatchObject({ status: 'error' })
       expect(await w.stored()).toMatchObject({ details: 0, files: 0, link: { refusedSubmits: 4 } })
     }))
 
   it('the honeypot gets a thank-you, stores nothing and leaves the link open', () =>
     withRollback(async (tx) => {
       const w = await publicWorld(tx)
-      const res = await w.post({ fields: { ...ADAEZE, website: 'https://spam.example' } })
+      const res = await w.post({ fields: { ...ADAEZE, hp_ref: 'https://spam.example' } })
       expect(res.status).toBe(200)
       const html = await res.text()
       expect(html).toContain('Thank you, Adaeze.')
@@ -237,6 +244,7 @@ describe('refused submits store nothing but the count', () => {
         refusedSubmits: 10,
       })
       const [mail] = w.mailer.messages
+      expect(w.mailer.messages).toHaveLength(1)
       expect(mail?.to).toBe(w.grace.user.email)
       expect(mail?.subject).toContain('was locked')
       const [event] = await tx
@@ -272,7 +280,7 @@ describe('a planted ID number (decision 0041) never leaves the sealed column', (
       // Accepted, no-JS and script, on two links.
       const ok = { fields: { ...ADAEZE, idNumber: planted } }
       const other = await publicWorld(tx)
-      bodies.push(await (await other.post(ok)).text())
+      bodies.push(await (await other.follow(await other.post(ok))).text())
       const second = (await other.send({ name: 'Ngozi Eze' })).url.split('/apply/')[1] ?? ''
       bodies.push(await (await other.post({ ...ok, json: true }, second)).text())
       const audit = await tx
@@ -289,5 +297,59 @@ describe('a planted ID number (decision 0041) never leaves the sealed column', (
       expect(bodies.filter((b) => b.includes('Thank you, Adaeze.'))).toHaveLength(2)
       expect(everything).not.toContain(planted)
       expect(everything).not.toContain(planted.slice(0, 9))
+    }))
+})
+
+describe('a submit that can’t finish', () => {
+  /** The route's steps up to the submit, so a test can step in between. */
+  async function prepared(
+    w: Awaited<ReturnType<typeof publicWorld>>,
+    tx: Parameters<Parameters<typeof withRollback>[0]>[0],
+  ) {
+    const { liveFeatureStore } = await import('@/platform/feature-store')
+    const { formFacts, lookupApplicationLink } = await import('./public-model')
+    const { checkSubmission } = await import('./submit')
+    const lookup = await lookupApplicationLink(tx, liveFeatureStore(tx), w.token, new Date())
+    if (lookup.state !== 'live') throw new Error('link not live')
+    const facts = await formFacts(tx, lookup.link, lookup.landOn, new Date(), { take: false })
+    const checked = checkSubmission(facts, ADAEZE, { idScanFile: PHOTO, cacFile: null })
+    if (!checked.ok) throw new Error('refused')
+    return { link: lookup.link, facts, checked }
+  }
+
+  it('takes its photo back out of the bucket and stores nothing when the transaction fails', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const { submitApplication } = await import('./submit')
+      const { link, facts, checked } = await prepared(w, tx)
+      const put = vi.spyOn(w.storage, 'putObject')
+      vi.spyOn(tx, 'transaction').mockRejectedValueOnce(new Error('connection reset'))
+      await expect(submitApplication(tx, w.storage, link, facts.snapshot, checked)).rejects.toThrow(
+        'connection reset',
+      )
+      expect(put).toHaveBeenCalledTimes(1)
+      const key = String(put.mock.calls[0]?.[0])
+      expect(key.startsWith('review/')).toBe(true)
+      expect(w.storage.hasObject(key)).toBe(false)
+      expect(await w.stored()).toMatchObject({ details: 0, files: 0, link: { status: 'sent' } })
+    }))
+
+  it('answers gone when the link is withdrawn between the lookup and the lock', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const { submitApplication } = await import('./submit')
+      const { link, facts, checked } = await prepared(w, tx)
+      const put = vi.spyOn(w.storage, 'putObject')
+      // The lookup saw a live link; Grace withdraws it before the submit takes its lock.
+      await withdrawApplication(w.graceCtx, w.sent.application.id)
+      const outcome = await submitApplication(tx, w.storage, link, facts.snapshot, checked)
+      expect(outcome).toEqual({ status: 'gone' })
+      const key = String(put.mock.calls[0]?.[0])
+      expect(w.storage.hasObject(key)).toBe(false)
+      expect(await w.stored()).toMatchObject({
+        details: 0,
+        files: 0,
+        link: { status: 'withdrawn' },
+      })
     }))
 })

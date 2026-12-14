@@ -1,5 +1,6 @@
 import {
   APPLICATION_FIELD_ORDER,
+  APPLICATION_HONEYPOT,
   APPLICATION_WORDS,
   type ApplicationValues,
   applicationPrivacyNotice,
@@ -15,7 +16,14 @@ import {
 import { html, raw } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import type { SheetPalette } from '@/documents/price-sheet-view'
-import { brandRow, colour, type PageLogo, rootVars } from './page-frame'
+import {
+  brandRow,
+  colour,
+  LINK_OFF_ICON,
+  type NeutralLink,
+  type PageLogo,
+  rootVars,
+} from './page-frame'
 
 // The public application form (design application-form.md §2–§3, decision 0046): one real HTML form
 // that works with no JavaScript, made into one step at a time by `/apply.js`. Everything here is
@@ -53,7 +61,7 @@ export type FormPageView = {
   /** What the person sent, kept on a re-render (never the ID number or the files). */
   values: ApplicationValues
   errors: Partial<Record<string, string>>
-  notice: 'too_big' | 'fault' | null
+  notice: 'too_big' | 'fault' | 'malformed' | null
   /** The page's script; the staff preview draws the long form without it. */
   script: boolean
 }
@@ -77,7 +85,7 @@ const ERR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 // Design §2: one 560 px column, 48 px controls, 16 px text, errors in --err with an icon and
 // words, focus 3 px ink. `.js` is set by /apply.js before the form is parsed: steps after the
 // first, the conditional parts and the no-JS-only lines hide at once, so nothing jumps.
-const CSS = `*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#fff;font:16px/1.5 var(--font);color:var(--ink)}h1,h2,p{margin:0}
+const CSS = `*{box-sizing:border-box}html{color-scheme:light;scroll-padding-bottom:96px}body{margin:0;background:#fff;font:16px/1.5 var(--font);color:var(--ink)}h1,h2,p{margin:0}
 :root{--edge:#6B7194;--err:#BE123C}a{color:inherit}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}.band :focus-visible,.btn.pri:focus-visible,.cf :focus-visible{outline-color:var(--bt)}
 .band{background:var(--band);color:var(--bt);border-bottom:4px solid var(--accent);padding:24px 20px 28px}.band.edge{box-shadow:inset 0 -1px 0 var(--rule)}.in{max-width:560px;margin:0 auto}
@@ -86,7 +94,7 @@ const CSS = `*{box-sizing:border-box}html{color-scheme:light}body{margin:0;backg
 .band h1{font-size:30px;line-height:1.15;font-weight:600;margin-top:24px;overflow-wrap:anywhere}.band .sub{margin-top:4px;overflow-wrap:anywhere}
 main{max-width:600px;margin:0 auto;padding:24px 20px 96px}
 .intro{background:var(--t1);border:1px solid var(--t3);border-radius:14px;padding:16px;display:grid;gap:8px}.pre{white-space:pre-wrap;overflow-wrap:anywhere}.intro .ready{font-weight:600}
-.sum,.note{border-left:4px solid var(--err);background:#fff;padding:16px;margin-top:24px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--rule)}.sum h2{font-size:18px;font-weight:600}.sum ul{margin:8px 0 0;padding-left:20px}.sum a{display:inline-block;min-height:32px}
+.sum,.note{border-left:4px solid var(--err);background:#fff;padding:16px;margin-top:24px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--rule)}.sum h2{font-size:18px;font-weight:600}.sum ul{margin:8px 0 0;padding-left:20px}.sum li{margin-top:4px}.sum a{display:inline;line-height:1.6;overflow-wrap:anywhere}
 .info{background:var(--t1);border:1px solid var(--t3);border-radius:10px;padding:12px 16px;margin-bottom:24px}
 form{margin-top:24px}fieldset{border:0;margin:0 0 40px;padding:0;min-width:0}
 legend.st{font-size:22px;line-height:1.25;font-weight:600;padding:0;margin-bottom:24px}
@@ -114,14 +122,15 @@ input[type=file]{display:block;margin-top:8px;max-width:100%;font:16px var(--fon
 .js .prog{display:block;margin-bottom:8px}.js .prog p{font-size:14px;font-weight:600;color:var(--mu)}.bar{height:4px;border-radius:999px;background:var(--rule);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
 .js .nav{display:flex;gap:12px;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--rule);padding:12px 20px calc(12px + env(safe-area-inset-bottom));margin:0 -20px}.nav .back{width:30%}.nav .pri{flex:1;width:auto}
 .js .off.on{display:block;background:var(--t1);border-bottom:1px solid var(--t3);padding:8px 20px;font-size:14px;text-align:center}
-.js .fbtn{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;margin-top:8px}.js .fw input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.js .fw:focus-within .fbtn{outline:3px solid var(--ink);outline-offset:2px}
+.js .fw{position:relative;margin-top:8px}.js .fbtn{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}.js .fw input[type=file]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.js .fw:focus-within .fbtn{outline:3px solid var(--ink);outline-offset:2px}.js .fw.has{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}.js .fw.has .fbtn{display:none}.js .datehint{display:none}.js.nodate .datehint{display:block}
 .js .fstate.on{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:8px}.fstate img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--rule)}.fstate .nm{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.fstate .acts{display:flex;gap:16px;width:100%}
-@media(min-width:640px){.band{padding:32px}.band h1{font-size:36px}main{padding:32px 32px 48px}.ft{padding:0 32px 24px}.btn.pri{width:auto;min-width:200px}.js .nav{position:static;border:0;padding:0;margin:0;justify-content:space-between}.nav .back,.nav .pri{min-width:160px;width:auto;flex:none}}
+main.gone{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:18px;padding:24px 20px}main.gone a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}main.gone .hint{font-size:16px}
+@media(min-width:640px){.band{padding:32px}.band h1{font-size:36px}main{padding:32px 32px 48px}.ft{padding:0 32px 24px}.btn.pri{width:auto;min-width:200px}.js .nav{position:static;border:0;padding:0;margin:0;justify-content:space-between}.nav .back,.nav .pri{min-width:160px;width:auto;flex:none}.nav .next{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}`
 
 // Thank-you (design §3): the band with the brand only, a check, the first name, the reference.
 const THANKS_CSS = `.done{max-width:560px;margin:48px auto 0;padding:0 20px 48px;text-align:center}.tick{width:48px;height:48px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
-.done h1{font-size:30px;line-height:1.2;font-weight:600}.done .body{font-size:18px;margin-top:8px}.done .ref{font-size:14px;color:var(--mu);margin-top:12px;font-variant-numeric:tabular-nums}
+.done h1{font-size:30px;line-height:1.2;font-weight:600}.done .body{font-size:18px;margin-top:8px}.done .ref{font-size:14px;color:var(--mu);margin-top:12px;font-variant-numeric:tabular-nums;text-wrap:balance}
 .q{margin-top:32px;font-weight:600;text-align:left}.cf{background:var(--band);color:var(--bt);border-radius:14px;padding:12px 20px;margin-top:8px;display:grid;text-align:left}.cf.edge{outline:1px solid var(--rule)}.cf a{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .band.short{padding:24px 20px}@media(min-width:640px){.done h1{font-size:36px}.cf{display:flex;flex-wrap:wrap;column-gap:28px}}`
 
@@ -153,6 +162,8 @@ function errorLine(c: Ctx, key: string) {
 
 type FieldOptions = {
   hint?: string
+  /** A class on the hint (`datehint`: shown only where the browser has no date picker). */
+  hintClass?: string
   /** A condition the script follows ("company", "passport"…); without JS the "Only if" line shows. */
   when?: string
   only?: string
@@ -165,7 +176,7 @@ function wrap(c: Ctx, key: string, label: string, control: Html, o: FieldOptions
   const swap = o.companyLabel
     ? html` data-label="${label}" data-label-company="${o.companyLabel}"`
     : ''
-  return html`<div class="f${o.when ? ' cond' : ''}" id="f-${key}"${o.when ? html` data-when="${o.when}"` : ''}><label for="${key}"${swap}>${shown}</label>${o.hint ? html`<p class="hint" id="${key}-hint">${o.hint}</p>` : ''}${o.only ? html`<p class="only">${o.only}</p>` : ''}${control}${errorLine(c, key)}</div>`
+  return html`<div class="f${o.when ? ' cond' : ''}" id="f-${key}"${o.when ? html` data-when="${o.when}"` : ''}><label for="${key}"${swap}>${shown}</label>${o.hint ? html`<p class="hint${o.hintClass ? ` ${o.hintClass}` : ''}" id="${key}-hint">${o.hint}</p>` : ''}${o.only ? html`<p class="only">${o.only}</p>` : ''}${control}${errorLine(c, key)}</div>`
 }
 
 function text(c: Ctx, key: string, label: string, attrs: string, o: FieldOptions = {}) {
@@ -246,6 +257,15 @@ function phone(c: Ctx, countries: FormPageView['countries']) {
 
 type StepKey = 'about' | 'id' | 'funds' | 'public_office' | 'more' | 'interest' | 'declaration'
 
+/** A step's title as the person reads it; a company's step 2 is its director's ID. */
+function stepTitle(key: StepKey, company: boolean): Html {
+  const title = STEP_TITLES[key]
+  if (key !== 'id') return html`<span class="tt">${title}</span>`
+  return html`<span class="tt" data-label="${title}" data-label-company="${COMPANY_ID_TITLE}">${company ? COMPANY_ID_TITLE : title}</span>`
+}
+
+const COMPANY_ID_TITLE = 'The director’s ID'
+
 const STEP_TITLES: Record<StepKey, string> = {
   about: 'About you',
   id: 'Your ID',
@@ -307,8 +327,8 @@ function idStep(c: Ctx, view: FormPageView, reask: boolean) {
 ${radios(c, 'idType', 'ID type', ID_TYPES)}
 ${select(c, 'idIssuingCountry', 'Issuing country', countries, { first: 'Choose a country', when: 'passport', only: 'Only if you chose International passport' })}
 ${wrap(c, 'idNumber', numberLabel, html`<input type="text" id="idNumber" name="idNumber" value="" autocomplete="off" spellcheck="false" ${raw(inputmode)}${aria(c, 'idNumber', false)}>`)}
-${wrap(c, 'idExpiresOn', 'Expiry date', html`<input type="date" id="idExpiresOn" name="idExpiresOn" min="${view.today}" value="${value(c, 'idExpiresOn')}"${aria(c, 'idExpiresOn', true)}>`, { hint: 'If there’s no date picker, write it as YYYY-MM-DD.', when: 'expires', only: 'Only for a passport or driver’s licence' })}
-${fileField(c, 'idScanFile', 'Photo of your ID', 'image/jpeg', false, { hint: 'A clear photo of the page with your photo and number. A passport’s photo page, or the front of your licence or NIN slip.' })}`
+${wrap(c, 'idExpiresOn', 'Expiry date', html`<input type="date" id="idExpiresOn" name="idExpiresOn" min="${view.today}" value="${value(c, 'idExpiresOn')}"${aria(c, 'idExpiresOn', true)}>`, { hint: 'If there’s no date picker, write it as YYYY-MM-DD.', hintClass: 'datehint', when: 'expires', only: 'Only for a passport or driver’s licence' })}
+${fileField(c, 'idScanFile', 'Photo of your ID', 'image/jpeg', false, { hint: 'A clear photo of the page with your photo and number. A passport’s photo page, or the front of your licence or NIN slip.', companyLabel: 'Photo of the director’s ID' })}`
 }
 
 function fundsStep(c: Ctx, view: FormPageView) {
@@ -480,14 +500,16 @@ export function renderFormPage(view: FormPageView): string {
   }
   const fieldsets = steps.map(
     (key, i) =>
-      html`<fieldset class="step${i === 0 ? ' cur' : ''}" id="step-${i + 1}" data-step="${key}"><legend class="st" tabindex="-1"><span class="only">${i + 1} · </span>${STEP_TITLES[key]}</legend>${body[key]()}</fieldset>`,
+      html`<fieldset class="step${i === 0 ? ' cur' : ''}" id="step-${i + 1}" data-step="${key}"><legend class="st" tabindex="-1"><span class="only">${i + 1} · </span>${stepTitle(key, c.company)}</legend>${body[key]()}</fieldset>`,
   )
   const notice =
     view.notice === 'too_big'
       ? html`<p class="note" role="alert">${P.tooBig}</p>`
       : view.notice === 'fault'
         ? html`<p class="note" role="alert">${P.serverFault}</p>`
-        : ''
+        : view.notice === 'malformed'
+          ? html`<p class="note" role="alert">${P.malformed}</p>`
+          : ''
   const intro = html`<section class="intro" aria-label="Before you start">${view.form.intro ? html`<p class="pre">${view.form.intro}</p>` : ''}<p class="ready">${APPLICATION_WORDS.haveIdReady}</p></section>`
   const script = view.script ? html`<script src="/apply.js"></script>` : ''
   const edge = view.palette.bandNeedsEdge ? ' class="edge"' : ''
@@ -498,13 +520,13 @@ ${band(view, html`<h1>${P.h1}</h1><p class="sub">${view.projectName}</p>`)}
 <p class="off" role="status">${P.offline}</p>
 <main>${intro}${script}${notice}${summary(c, SUMMARY_LABELS)}
 <form method="post" enctype="multipart/form-data" novalidate data-steps="${steps.length}" data-company="${view.company}">
-<div class="prog" role="progressbar" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="1" aria-valuetext="${P.progress(1, steps.length)}: ${STEP_TITLES.about}"><p>${P.progress(1, steps.length)}</p><div class="bar"><i></i></div></div>
+<div class="prog" role="progressbar" aria-label="Application progress" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="1" aria-valuetext="${P.progress(1, steps.length)}: ${STEP_TITLES.about}"><p>${P.progress(1, steps.length)}</p><div class="bar"><i></i></div></div>
 <p class="vh" aria-live="polite" id="live"></p>
 ${fieldsets}
-<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<div class="hp" aria-hidden="true"><label for="${APPLICATION_HONEYPOT}">Leave this empty</label><input type="text" id="${APPLICATION_HONEYPOT}" name="${APPLICATION_HONEYPOT}" tabindex="-1" autocomplete="off"></div>
 <div class="nav"><button type="button" class="btn back" hidden>${P.back}</button><button type="button" class="btn pri next">${P.next}</button></div>
 </form></main>
-<p class="ft">${view.footer}</p></body></html>`)
+<footer class="ft">${view.footer}</footer></body></html>`)
 }
 
 function contactBar(view: ThanksView) {
@@ -528,4 +550,15 @@ export function renderThanksPage(view: ThanksView): string {
   const edge = view.palette.bandNeedsEdge ? ' class="edge"' : ''
   return String(html`${head(P.thanksTitle(view.company), view.nonce, view.palette, `${CSS}\n${THANKS_CSS}`)}<body${raw(edge)}>
 ${raw(renderThanksBody(view))}</body></html>`)
+}
+
+/**
+ * The used-link page's body as the script swaps it in (design §4), styled by the form's CSS: the
+ * icon, the sentence and the way on. Focus goes to the sentence.
+ */
+export function renderGoneBody(message: string, link?: NeutralLink): string {
+  const rel = link?.external ? raw(' rel="noopener noreferrer"') : ''
+  return String(
+    html`<main class="gone">${raw(LINK_OFF_ICON)}<p tabindex="-1">${message}</p>${link ? html`<a href="${link.href}"${rel}>${link.label}</a>` : ''}</main>`,
+  )
 }

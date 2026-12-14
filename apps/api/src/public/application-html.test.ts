@@ -48,7 +48,7 @@ function page(overrides: Partial<FormPageView> = {}): string {
 }
 
 const namesIn = (html: string) =>
-  new Set([...html.matchAll(/\sname="([A-Za-z]+)"/g)].map((m) => m[1] ?? ''))
+  new Set([...html.matchAll(/\sname="([A-Za-z_]+)"/g)].map((m) => m[1] ?? ''))
 
 describe('the form page and the shared checks', () => {
   it('draws every field the checks read, under the same name, and nothing else', () => {
@@ -58,7 +58,7 @@ describe('the form page and the shared checks', () => {
       (n) => !(APPLICATION_FIELD_ORDER as readonly string[]).includes(n),
     )
     // The phone's country code and the honeypot; the meta tags are not fields.
-    expect(extra.sort()).toEqual(['phoneCode', 'robots', 'viewport', 'website'])
+    expect(extra.sort()).toEqual(['hp_ref', 'phoneCode', 'robots', 'viewport'])
   })
 
   it('every key the checks or the schema can name has an error line on the page', () => {

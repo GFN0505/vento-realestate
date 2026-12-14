@@ -1,5 +1,6 @@
 import {
   type ApplicationSofRule,
+  applicationRef,
   applicationSofRequired,
   COUNTRIES,
   countryName,
@@ -10,7 +11,14 @@ import {
 } from '@vento/shared'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { entities, projects, salesApplications, units, unitTypes } from '@/db/schema'
+import {
+  entities,
+  projects,
+  salesApplicationDetails,
+  salesApplications,
+  units,
+  unitTypes,
+} from '@/db/schema'
 import { logoSize } from '@/documents/pdf/brand'
 import { brandFor, type ResolvedBrand } from '@/modules/branding/brand-for'
 import { offeredPlansReadOnly } from '@/modules/payments/seam'
@@ -165,8 +173,19 @@ export type InterestOptions = {
   plans: { value: string; label: string }[]
 }
 
-/** Units listed on the page at most (types always cover the rest): keeps the page small. */
+/**
+ * Units drawn on the page at most (types always cover the rest): keeps the page small. Only the
+ * drawing is capped: checks and the prefilled choice use every sellable unit (listedUnits).
+ */
 export const MAX_LISTED_UNITS = 300
+
+/** The units to draw: the first MAX_LISTED_UNITS, plus the chosen one wherever it sorts. */
+export function listedUnits(units: readonly InterestOption[], chosen: string): InterestOption[] {
+  const shown = units.slice(0, MAX_LISTED_UNITS)
+  if (!chosen.startsWith('unit:') || shown.some((u) => u.value === chosen)) return shown
+  const pick = units.find((u) => u.value === chosen)
+  return pick ? [...shown, pick] : shown
+}
 
 /**
  * What can be chosen now: the project's sellable units and types (the price sheet's rule) and the
@@ -211,7 +230,7 @@ export async function interestOptions(
   }
   return {
     types: [...types.values()],
-    units: rows.slice(0, MAX_LISTED_UNITS).map((r) => ({
+    units: rows.map((r) => ({
       value: `unit:${r.id}`,
       label: `${r.number} · ${r.typeName}`,
       priceNgn: r.price,
@@ -289,4 +308,34 @@ export function countryOptions(): CountryOption[] {
   const ng = all.find((c) => c.code === 'NG')
   countries = ng ? [ng, ...rest] : rest
   return countries
+}
+
+/**
+ * The thank-you a browser without the script is sent to after its POST (303, so a refresh never
+ * posts again): only for this link, only in the hour after it was submitted, first name and
+ * reference only. Null otherwise (then the used-link page).
+ */
+export async function recentThanks(
+  db: DbOrTx,
+  link: Pick<LinkRow, 'id' | 'organizationId' | 'number'>,
+): Promise<{ name: string; reference: string } | null> {
+  const [row] = await db
+    .select({ name: salesApplicationDetails.name })
+    .from(salesApplications)
+    .innerJoin(
+      salesApplicationDetails,
+      and(
+        eq(salesApplicationDetails.organizationId, salesApplications.organizationId),
+        eq(salesApplicationDetails.applicationId, salesApplications.id),
+      ),
+    )
+    .where(
+      and(
+        eq(salesApplications.organizationId, link.organizationId),
+        eq(salesApplications.id, link.id),
+        eq(salesApplications.status, 'submitted'),
+        sql`${salesApplications.submittedAt} > now() - interval '1 hour'`,
+      ),
+    )
+  return row ? { name: row.name, reference: applicationRef(link.number) } : null
 }

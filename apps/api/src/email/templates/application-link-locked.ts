@@ -6,7 +6,10 @@ import { type RenderedEmail, renderEmail } from './layout'
  * the project and what to do next only.
  */
 export function applicationLinkLockedEmail(p: {
-  senderName: string
+  /** Who it's to: the link's sender, or an owner when the sender has left. */
+  recipientName: string
+  /** The sender is no longer a member, so an owner hears instead. */
+  toOwner: boolean
   organizationName: string
   /** "APP-0031". */
   reference: string
@@ -18,7 +21,7 @@ export function applicationLinkLockedEmail(p: {
   return renderEmail(subject, 'An application link was locked', [
     {
       kind: 'p',
-      text: `Hi ${p.senderName}, the application link ${p.reference} you sent on ${p.sentOn} for ${p.projectName} was locked after 10 tries the form couldn't accept. Nothing anyone typed was saved.`,
+      text: `Hi ${p.recipientName}, the application link ${p.reference} ${p.toOwner ? 'sent' : 'you sent'} on ${p.sentOn} for ${p.projectName} was locked after 10 tries the form couldn't accept. Nothing anyone typed was saved.`,
     },
     {
       kind: 'p',
@@ -27,7 +30,9 @@ export function applicationLinkLockedEmail(p: {
     { kind: 'button', label: 'Open the application', url: p.url },
     {
       kind: 'small',
-      text: `You're getting this because you sent this link in ${p.organizationName}.`,
+      text: p.toOwner
+        ? `You're getting this as an owner of ${p.organizationName}: whoever sent this link is no longer a member.`
+        : `You're getting this because you sent this link in ${p.organizationName}.`,
     },
   ])
 }

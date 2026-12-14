@@ -59,7 +59,7 @@ export function brandRow(
 const NEUTRAL_CSS = `*{box-sizing:border-box}html{color-scheme:light}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#15172B;font:18px/1.5 ${PAGE_FONT};padding:16px}
 main{max-width:30em;text-align:center}svg{display:block;margin:0 auto 12px}p{margin:0}a{color:inherit;display:inline-flex;align-items:center;min-height:44px;margin-top:8px;text-decoration:underline;text-underline-offset:3px}a:focus-visible{outline:3px solid #15172B;outline-offset:2px}`
 
-const LINK_OFF_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15172B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" y1="12" x2="12" y2="12"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
+export const LINK_OFF_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15172B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" y1="12" x2="12" y2="12"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
 
 export type NeutralLink = { href: string; label: string; external?: boolean }
 

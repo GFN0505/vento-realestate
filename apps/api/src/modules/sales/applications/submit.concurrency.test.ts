@@ -24,21 +24,25 @@ describe('two submits of one link at once', RACES, () => {
       return { w: world, sent: await world.send() }
     })
     const storage = createMemoryStorage()
-    const app = createApp({
-      db,
-      auth: {} as Auth,
-      mailer: createMemoryTransport(),
-      storage,
-      rateLimiter: createRateLimiter(false),
-    })
-    const post = () =>
-      app.request(`/apply/${sent.url.split('/apply/')[1]}`, {
+    // Two API instances on one bucket: within one instance the second submit of a link would be
+    // turned away before it read anything (one in flight per link), so the race is between two.
+    const instance = () =>
+      createApp({
+        db,
+        auth: {} as Auth,
+        mailer: createMemoryTransport(),
+        storage,
+        rateLimiter: createRateLimiter(false),
+      })
+    const apps = [instance(), instance()]
+    const post = (i: number) =>
+      apps[i]?.request(`/apply/${sent.url.split('/apply/')[1]}`, {
         method: 'POST',
         body: formOf({}),
         headers: { accept: 'application/json' },
       })
-    const results = await Promise.all([post(), post()])
-    expect(results.map((r) => r.status).sort()).toEqual([200, 404])
+    const results = await Promise.all([post(0), post(1)])
+    expect(results.map((r) => r?.status).sort()).toEqual([200, 404])
     const details = await db
       .select({ id: salesApplicationDetails.applicationId })
       .from(salesApplicationDetails)

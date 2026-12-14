@@ -60,7 +60,7 @@ export function formOf(post: Post): FormData {
 
 export async function publicWorld(
   tx: DbOrTx,
-  options: { limiter?: RateLimiter; submitSlots?: Semaphore } = {},
+  options: { limiter?: RateLimiter; submitSlots?: Semaphore; bodyDeadlineMs?: number } = {},
 ) {
   const w = await applicationsWorld(tx)
   const storage: MemoryStorage = createMemoryStorage()
@@ -72,6 +72,7 @@ export async function publicWorld(
     storage,
     rateLimiter: options.limiter ?? createRateLimiter(false),
     submitSlots: options.submitSlots,
+    applyBodyDeadlineMs: options.bodyDeadlineMs,
   })
   const sent = await w.send()
   const token = sent.url.split('/apply/')[1] ?? ''
@@ -81,6 +82,12 @@ export async function publicWorld(
       body: formOf(p),
       headers: { ...(p.json ? { accept: 'application/json' } : {}), ...p.headers },
     })
+  /** A no-JS submit's 303, followed as the browser would: the thank-you page. */
+  const follow = async (res: Response) => {
+    const to = res.headers.get('location')
+    if (res.status !== 303 || !to) return res
+    return app.request(to)
+  }
   /** What a submit stored: the link's row, details and files. */
   const stored = async () => {
     const [link] = await tx
@@ -97,7 +104,7 @@ export async function publicWorld(
       .where(and(eq(files.organizationId, w.org.id), eq(files.purpose, 'application_document')))
     return { link, details: details?.n ?? 0, files: held?.n ?? 0 }
   }
-  return { ...w, app, storage, mailer, sent, token, post, stored }
+  return { ...w, app, storage, mailer, sent, token, post, follow, stored }
 }
 
 export type PublicWorld = Awaited<ReturnType<typeof publicWorld>>
