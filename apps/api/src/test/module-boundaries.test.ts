@@ -39,4 +39,25 @@ describe('module boundaries', () => {
   it('Sales reaches files only through files.records', () => {
     expect(crossImports('sales', 'files', ['files.records'])).toEqual([])
   })
+
+  // Decisions 0041 and 0047 (plan §12): an ID number is opened only inside pii/ (Accept's
+  // re-seal and key rotation). Outside it, only share-link tokens are opened (decision 0044).
+  it('opens sealed ID numbers only inside pii/', () => {
+    const src = join(import.meta.dirname, '..')
+    const openers =
+      /\b(openIdNumber|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
+    const allowed: Readonly<Record<string, readonly string[]>> = {
+      'modules/sales/price-sheet-links.ts': ['openValue'],
+    }
+    const found = sources(src)
+      .filter((path) => !path.startsWith(join(src, 'pii')))
+      .flatMap((path) => {
+        const rel = path.slice(src.length + 1)
+        return [...readFileSync(path, 'utf8').matchAll(openers)]
+          .map((m) => m[0])
+          .filter((name) => !(allowed[rel] ?? []).includes(name))
+          .map((name) => `${rel} → ${name}`)
+      })
+    expect(found).toEqual([])
+  })
 })

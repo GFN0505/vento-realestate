@@ -29,6 +29,11 @@ export async function sealValue(
   return sealValueWith(await activeDataKey(db, ref.organizationId, ring), ref, plaintext)
 }
 
+/** Opens under a data key the caller already holds (key rotation). */
+export function openValueWith(key: DataKey, ref: SealedRef, ciphertext: Buffer): string {
+  return open(key.key, ciphertext, aad(ref)).toString('utf8')
+}
+
 /** Opens a value sealed for exactly this ref; throws DecryptError for anything else. */
 export async function openValue(
   db: DbOrTx,

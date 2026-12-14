@@ -7,7 +7,11 @@ import type { KycSourceOfFunds } from './kyc'
 
 /** A link works for 14 days from when it's sent. */
 export const APPLICATION_LINK_DAYS = 14
-/** A declined application's personal data and files are erased this long after the decision. */
+/**
+ * Personal data and files are erased this long after an application is declined, after a
+ * submission nobody reviewed was submitted (owner, 14 Dec 2026), and (the prefill only) after a
+ * link expired or was withdrawn (owner, question 5).
+ */
 export const APPLICATION_ERASE_AFTER_DAYS = 90
 /** Open (sent, not expired) links an organization may have at once. */
 export const MAX_OPEN_APPLICATION_LINKS = 500
@@ -91,6 +95,28 @@ export function applicationStatusAt(
 ): ApplicationStatus {
   if (status !== 'sent') return status
   return new Date(expiresAt).getTime() <= now.getTime() ? 'expired' : 'sent'
+}
+
+/**
+ * Why an application's personal data is gone, stored with the erasure. `asked_to_stop`: declined
+ * as *Asked us to stop* (and the earlier links it replaced), erased at once. `declined`: 90 days
+ * after the decline. `not_reviewed`: submitted and left unreviewed for 90 days; it is neither
+ * accepted nor declined by the timer (owner, 14 Dec 2026). `link_ended`: an expired or withdrawn
+ * link's prefill, 90 days after it ended.
+ */
+export const APPLICATION_ERASED_REASONS = [
+  'asked_to_stop',
+  'declined',
+  'not_reviewed',
+  'link_ended',
+] as const
+export type ApplicationErasedReason = (typeof APPLICATION_ERASED_REASONS)[number]
+
+export const APPLICATION_ERASED_REASON_LABELS: Readonly<Record<ApplicationErasedReason, string>> = {
+  asked_to_stop: 'Asked us to stop',
+  declined: `${APPLICATION_ERASE_AFTER_DAYS} days after it was declined`,
+  not_reviewed: 'Not reviewed in time',
+  link_ended: `${APPLICATION_ERASE_AFTER_DAYS} days after the link ended`,
 }
 
 // Form options (per company) ------------------------------------------------------------------
@@ -179,7 +205,7 @@ export function applicationPrivacyNotice(company: string, email: string | null):
   const ask = email ? `write to ${email}` : `ask ${company}`
   return [
     `${company} holds these details to process your application and to meet its legal duty to check who it sells to (KYC and anti-money-laundering rules).`,
-    `If your application is declined, they're deleted after ${APPLICATION_ERASE_AFTER_DAYS} days. If it's accepted, they're kept as your KYC records for as long as the law requires.`,
+    `If your application is declined, or nobody reviews it, they're deleted after ${APPLICATION_ERASE_AFTER_DAYS} days. If it's accepted, they're kept as your KYC records for as long as the law requires.`,
     "They're stored securely in the EU.",
     `To see, correct or delete them, or to object to how they're used, ${ask}. You can also complain to the Nigeria Data Protection Commission (NDPC).`,
   ].join(' ')

@@ -124,7 +124,7 @@ describe('keys', () => {
       const chidi = await createBuyer(tx, org)
       const { sealed } = await createKyc(tx, org, chidi, { savedBy: org.owner })
       const ring = keyring()
-      expect(await rotateDataKey(tx, org.id, ring)).toEqual({ reencrypted: 1 })
+      expect(await rotateDataKey(tx, org.id, ring)).toEqual({ kyc: 1, applications: 0 })
       const [row] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
       expect(row?.idNumberKeyId).not.toBe(sealed.keyId)
       expect(row?.idNumberHash?.equals(sealed.hash)).toBe(false)
@@ -208,7 +208,7 @@ describe('pnpm pii', () => {
         'Laptop with a dump stolen',
       ])
       expect(ok.code).toBe(0)
-      expect(ok.io.output.at(-1)).toMatch(/ID numbers re-encrypted: 1\.$/)
+      expect(ok.io.output.at(-1)).toMatch(/ID numbers re-encrypted: 1 on KYC, 0 on applications\.$/)
       const [event] = await tx
         .select()
         .from(platformAuditEvents)

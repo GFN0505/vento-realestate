@@ -701,7 +701,7 @@ About **16 developer-days** in five stacked PRs behind `sales.applications` (`in
 - **Parallelism:** each API PR lands its shared commit (schemas, contract, pure helpers) first. PR 4 starts on PR 1's fixtures the same day; the ui-designer drafts `application-form.md` during PR 1; PR 2's `apply/` script and PR 3 can run side by side once PR 2's API part is up.
 - **payments / finance:** none.
 - **Release hold:** `sales.applications` stays `internal` until all five have merged, the security audit is done, and questions 3 and 4 are settled.
-- **Follow-ups (not planned):** a malware scan service (question 3); APP search in ⌘K; e-KYC (NIMC) on Accept; a shared rate limiter; reading paper forms (AI add-on); a `list` method on the storage driver and a files-sweep step that deletes `review/` objects a day old with no `files` row (risk 6); a key-rotation test that a submit during `rotateDataKey` is re-sealed, with PR 3's re-seal of application details.
+- **Follow-ups (not planned):** a malware scan service (question 3); APP search in ⌘K; e-KYC (NIMC) on Accept; a shared rate limiter; reading paper forms (AI add-on); a `list` method on the storage driver and a files-sweep step that deletes `review/` objects a day old with no `files` row (risk 6); a key-rotation test that a submit during `rotateDataKey` is re-sealed, with PR 3's re-seal of application details. From PR 3's reviews: a buyer's data export and erasure that covers accepted applications' third-party details (next of kin, joint applicant), once counsel answers on retention under the MLPPA; and whether the 90-day sweep should hold a PEP or ID-matched applicant for Compliance instead of erasing them (an owner and counsel question; the owner's rule stands as built).
 
 ---
 

@@ -12,7 +12,9 @@ import {
   contactCountry,
   contactEmail,
   contactKind,
+  contactMatch,
   contactRcNumber,
+  contactTimeZone,
 } from '../contacts/schema'
 import { applicationPhone, checkApplication } from './application-checks'
 import { formSnapshot } from './application-form-schema'
@@ -21,6 +23,7 @@ import {
   APPLICATION_DECLINE_NOTE_MAX,
   APPLICATION_DECLINE_NOTE_MIN,
   APPLICATION_DECLINE_REASONS,
+  APPLICATION_ERASED_REASONS,
   APPLICATION_PREFILL_NAME_MAX,
   APPLICATION_STATUSES,
   APPLICATION_WITHDRAWN_REASONS,
@@ -29,6 +32,7 @@ import {
   idExpiredMessage,
   PREFERRED_CONTACT_METHODS,
 } from './applications'
+import { duplicateOverride, kycStatus } from './buyers-schema'
 import {
   idExpired,
   KYC_DIRECTOR_NAME_MAX,
@@ -54,6 +58,7 @@ export const applicationDeclineReason = z.enum(APPLICATION_DECLINE_REASONS, {
   message: 'Choose why you’re declining',
 })
 export const applicationWithdrawnReason = z.enum(APPLICATION_WITHDRAWN_REASONS)
+export const applicationErasedReason = z.enum(APPLICATION_ERASED_REASONS)
 
 const noHidden = (v: string) => !hasHiddenCharacters(v)
 const noHiddenText = (v: string) => !hasHiddenCharactersInText(v)
@@ -195,6 +200,8 @@ export const applicationRow = z.object({
   /** The newer link Send again made. */
   replacedBy: z.object({ id, number: z.string() }).nullable(),
   erasedAt: z.iso.datetime().nullable(),
+  /** Why the personal data is gone ("Not reviewed in time"); null while it isn't. */
+  erasedReason: applicationErasedReason.nullable(),
 })
 export type ApplicationRow = z.infer<typeof applicationRow>
 
@@ -283,18 +290,12 @@ export const applicationDetail = z.object({
   /** The questions and declaration it was answered under, with the typed name. */
   form: formSnapshot.nullable(),
   declaration: z.object({ name: z.string(), declaredAt: z.iso.datetime() }).nullable(),
-  /** The duplicate check (PR 3): phone, email, RC number and, with Compliance view, the ID. */
-  matches: z.array(
-    z.object({
-      contactId: id,
-      name: z.string(),
-      on: z.enum(['phone', 'email', 'rc_number', 'id']),
-      inScope: z.boolean(),
-    }),
-  ),
+  /** The duplicate check while it waits: phone, email, RC number and, with Compliance view, the ID. */
+  matches: z.array(z.lazy(() => applicationMatch)),
   /** Refused submits so far (10 locks the link). */
   refusals: z.number().int().min(0),
   erasedAt: z.iso.datetime().nullable(),
+  erasedReason: applicationErasedReason.nullable(),
   can: z.object({
     accept: z.boolean(),
     decline: z.boolean(),
@@ -304,6 +305,83 @@ export const applicationDetail = z.object({
   }),
 })
 export type ApplicationDetail = z.infer<typeof applicationDetail>
+
+/** What a contact matched an application on: the duplicate check's keys, and the ID number. */
+export const APPLICATION_MATCH_KEYS = ['phone', 'email', 'rc_number', 'id'] as const
+
+/**
+ * A contact the application matches, as the duplicate panel shows it (the buyer sheet's
+ * `contactMatch`). One the viewer can't open has no id or name (security M2). An ID match (shown
+ * only with Compliance view) can't be accepted as a new buyer: Use them, or decline.
+ */
+export const applicationMatch = contactMatch.extend({
+  matchedOn: z.array(z.enum(APPLICATION_MATCH_KEYS)),
+  /** null, with no roles or buyer-since, when the viewer can't open the match (security review). */
+  kind: contactKind.nullable(),
+})
+export type ApplicationMatch = z.infer<typeof applicationMatch>
+
+// Accept, the scans, the buyer page ---------------------------------------------------------
+
+/**
+ * Accept (sales.create and compliance.edit): as a new buyer, or for an existing contact the
+ * duplicate panel offered (**Use {name}**). `timeZone` only for a country with several zones.
+ */
+export const acceptApplicationInput = z.strictObject({
+  id,
+  expectedVersion: z.number().int().min(1),
+  as: z.discriminatedUnion('mode', [
+    z.strictObject({
+      mode: z.literal('new'),
+      duplicateOverride: duplicateOverride.optional(),
+      timeZone: contactTimeZone,
+    }),
+    z.strictObject({ mode: z.literal('existing'), contactId: id, timeZone: contactTimeZone }),
+  ]),
+})
+export type AcceptApplicationInput = z.input<typeof acceptApplicationInput>
+
+/** The done panel: who the buyer is now, their KYC, and what they were interested in. */
+export const acceptApplicationOutput = z.object({
+  contactId: id,
+  name: z.string(),
+  kycStatus,
+  /** The interest as it stands now: **Reserve A-14** only while `sellable`. */
+  interest: applicationInterest.nullable(),
+})
+export type AcceptApplicationOutput = z.infer<typeof acceptApplicationOutput>
+
+export const applicationScanLinkInput = z.strictObject({
+  id,
+  kind: z.enum(KYC_DOCUMENT_KINDS),
+})
+export type ApplicationScanLinkInput = z.input<typeof applicationScanLinkInput>
+
+/** A 5-minute download link (never shown inline: not malware-scanned yet, decision 0047). */
+export const applicationScanLink = z.object({ url: z.string(), expiresAt: z.iso.datetime() })
+
+export const applicationsForBuyerInput = z.strictObject({ contactId: id })
+
+/** "From their application" on the buyer page: what an accepted application told us. */
+export const applicationForBuyer = z.object({
+  id,
+  number: z.string(),
+  submittedAt: z.iso.datetime(),
+  project: named,
+  answers: z.lazy(() => applicationAnswers).nullable(),
+  /** "A-14 · 24 months", or null. */
+  interest: z.string().nullable(),
+  declaration: z.object({
+    /** The text it was answered under (null if the snapshot can't be read). */
+    text: z.string().nullable(),
+    name: z.string(),
+    declaredAt: z.iso.datetime(),
+  }),
+})
+export type ApplicationForBuyer = z.infer<typeof applicationForBuyer>
+
+export const applicationsForBuyer = z.object({ items: z.array(applicationForBuyer) })
+export type ApplicationsForBuyer = z.infer<typeof applicationsForBuyer>
 
 // What the applicant answers ------------------------------------------------------------------
 

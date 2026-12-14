@@ -99,7 +99,8 @@ export async function loadProject(
   db: DbOrTx,
   ctx: ScopeCtx,
   id: string,
-  options: { lock?: boolean } = {},
+  /** `no key update`: a decision that only serialises on the project (Accept, Decline). */
+  options: { lock?: boolean | 'no key update' } = {},
 ): Promise<ProjectRecord> {
   const query = db
     .select(projectColumns)
@@ -111,7 +112,8 @@ export async function loadProject(
     if (!row) throw notFound()
     return row
   }
-  const [row] = await query.for('update', { of: projects })
+  const strength = options.lock === 'no key update' ? 'no key update' : 'update'
+  const [row] = await query.for(strength, { of: projects })
   if (!row) throw notFound()
   // A second statement because Drizzle takes one locking clause per select. Its fresh snapshot
   // reads the company as committed once the lock is ours, so an archive that won is seen.

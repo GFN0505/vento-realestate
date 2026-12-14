@@ -598,6 +598,10 @@ export const conflictReason = z.enum([
   'not_sent',
   /** Accept or decline an application that isn't waiting for review. */
   'not_submitted',
+  /** Accept for an existing contact of the other kind (a company's application for a person). */
+  'kind_mismatch',
+  /** Use {name} with an application whose ID number isn't the one on that buyer's KYC. */
+  'id_differs',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

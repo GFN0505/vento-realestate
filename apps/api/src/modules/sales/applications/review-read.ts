@@ -12,7 +12,7 @@ import {
   type listApplicationsInput,
   maskIdNumber,
 } from '@vento/shared'
-import { and, asc, desc, eq, ilike, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
@@ -31,6 +31,7 @@ import { logger } from '@/lib/logger'
 import { pageOffset } from '@/lib/paginate'
 import { applicationScope, liveStatus, loadApplication } from './application-access'
 import { interestFacts, interestLabel } from './application-interest'
+import { applicationMatches } from './matches'
 
 // The Applications list and the review (plan §4–§5). Scoped by company and project
 // (applicationScope); a row's applicant is what they typed, else the name the link was sent to.
@@ -69,6 +70,7 @@ const rowColumns = {
   decidedAt: a.decidedAt,
   withdrawnReason: a.withdrawnReason,
   erasedAt: a.erasedAt,
+  erasedReason: a.erasedReason,
   replacedById: replacement.id,
   replacedByNumber: replacement.number,
 }
@@ -130,6 +132,7 @@ function toRow(r: RawRow, now: Date): ApplicationRow {
         ? { id: r.replacedById, number: applicationRef(r.replacedByNumber) }
         : null,
     erasedAt: r.erasedAt?.toISOString() ?? null,
+    erasedReason: r.erasedReason,
   }
 }
 
@@ -141,7 +144,8 @@ function chipCondition(
   const at = sql`${now.toISOString()}::timestamptz`
   switch (chip) {
     case 'to_review':
-      return eq(a.status, 'submitted')
+      // A submission erased after 90 days unreviewed waits for nothing (owner, 14 Dec 2026).
+      return and(eq(a.status, 'submitted'), isNull(a.erasedAt))
     case 'sent':
       return and(eq(a.status, 'sent'), sql`${a.expiresAt} > ${at}`)
     case 'expired':
@@ -197,7 +201,7 @@ export async function listApplications(
       ctx.db
         .select({ n: sql<number>`count(*)::int` })
         .from(a)
-        .where(and(filters, eq(a.status, 'submitted'))),
+        .where(and(filters, eq(a.status, 'submitted'), isNull(a.erasedAt))),
   ])
   return {
     items: rows.map((r) => toRow(r, now)),
@@ -308,6 +312,7 @@ export async function applicationDetailOf(
       declaredAt: d.declaredAt,
       idScanFileId: d.idScanFileId,
       cacFileId: d.cacFileId,
+      idNumberHash: d.idNumberHash,
     })
     .from(d)
     .where(and(eq(d.organizationId, ctx.organizationId), eq(d.applicationId, app.id)))
@@ -338,7 +343,8 @@ export async function applicationDetailOf(
       ]
     : []
   const open = status === 'sent'
-  const waiting = status === 'submitted'
+  const waiting = status === 'submitted' && !app.erasedAt && details !== undefined
+  const matches = waiting && details ? await applicationMatches(db, ctx, details, seesKyc) : []
   return {
     id: app.id,
     number: applicationRef(app.number),
@@ -423,10 +429,10 @@ export async function applicationDetailOf(
     declaration: details
       ? { name: details.declarationName, declaredAt: details.declaredAt.toISOString() }
       : null,
-    // The duplicate check arrives with Accept (plan §11, PR 3).
-    matches: [],
+    matches,
     refusals: app.refusedSubmits,
     erasedAt: app.erasedAt?.toISOString() ?? null,
+    erasedReason: app.erasedReason,
     can: {
       accept:
         waiting &&

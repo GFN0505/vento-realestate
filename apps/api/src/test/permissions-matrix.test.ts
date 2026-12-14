@@ -15,6 +15,7 @@ import {
   milestoneEvidence,
   projectParcels,
   projects,
+  salesApplications,
   units,
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
@@ -24,6 +25,7 @@ import {
   submitForTest,
 } from '@/modules/sales/applications/applications.test-world'
 import { createLink, turnOffLink } from '@/modules/sales/price-sheet-links'
+import { publicWorld } from '@/public/application.test-world'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueEmail, withRollback } from './db'
 import {
@@ -2850,4 +2852,60 @@ describe('permissions matrix: application forms', MATRIX, () => {
         false,
       )
     }))
+})
+
+/**
+ * Review and Accept (Sales slice 4 PR 3, plan §6): scans need Sales view and Compliance edit;
+ * Accept needs Sales create and Compliance edit (the second is the service's, FORBIDDEN
+ * `compliance_needed`); the buyer page's card needs Sales view.
+ */
+describe('permissions matrix: reviewing applications', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      expect((await w.post()).status).toBe(303)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = clientAs(tx, actor, { storage: w.storage })
+      const buyer = await createBuyer(tx, w.org, { name: 'Chidi Eze', phone: '+2348030000001' })
+      const [row] = await tx
+        .select({ version: salesApplications.version })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, w.sent.application.id))
+      const id = w.sent.application.id
+      const both = (
+        a: [PermissionModule, PermissionAction],
+        b: [PermissionModule, PermissionAction],
+      ) => defaultRoleAllows(role, a[0], a[1]) && defaultRoleAllows(role, b[0], b[1])
+      const cases: { name: string; allows: boolean; call: () => Promise<unknown> }[] = [
+        {
+          name: 'applications.scanLink',
+          allows: both(['sales', 'view'], ['compliance', 'edit']),
+          call: () => client.sales.applications.scanLink({ id, kind: 'id_scan' }),
+        },
+        {
+          name: 'applications.forBuyer',
+          allows: defaultRoleAllows(role, 'sales', 'view'),
+          call: () => client.sales.applications.forBuyer({ contactId: buyer.id }),
+        },
+        // Last: it decides the application.
+        {
+          name: 'applications.accept',
+          allows: both(['sales', 'create'], ['compliance', 'edit']),
+          call: () =>
+            client.sales.applications.accept({
+              id,
+              expectedVersion: row?.version ?? 0,
+              as: { mode: 'new' },
+            }),
+        },
+      ]
+      for (const c of cases) {
+        const reason = await reasonOf(c.call)
+        expect({ procedure: c.name, result: reason }).toEqual({
+          procedure: c.name,
+          result: c.allows ? 'allowed' : expect.stringMatching(/^(permission|compliance_needed)$/),
+        })
+      }
+    }),
+  )
 })

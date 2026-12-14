@@ -4,10 +4,15 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { salesApplicationDetails, salesApplications } from '@/db/schema'
-import { conflict, forbidden } from '@/lib/errors'
+import { forbidden } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject } from '@/modules/projects/project-access'
-import { applicationMetadata, applicationTarget, loadApplication } from './application-access'
+import {
+  applicationMetadata,
+  applicationTarget,
+  assertWaiting,
+  loadApplication,
+} from './application-access'
 import { eraseApplication, lockPredecessors } from './erase'
 import { applicationDetailOf } from './review-read'
 
@@ -50,20 +55,9 @@ export async function declineApplication(
   return ctx.db.transaction(async (tx) => {
     const peek = await loadApplication(tx, ctx, input.id)
     // Project first (the lock order). Declining is fine on a read-only project: nothing is sold.
-    const project = await loadProject(tx, ctx, peek.projectId, { lock: true })
+    const project = await loadProject(tx, ctx, peek.projectId, { lock: 'no key update' })
     const app = await loadApplication(tx, ctx, input.id, { lock: true })
-    if (app.status !== 'submitted') {
-      throw conflict(
-        'not_submitted',
-        'This application has already been decided. Refresh to see it.',
-      )
-    }
-    if (app.version !== input.expectedVersion) {
-      throw conflict(
-        'stale',
-        'Someone changed this application a moment ago. Check it, then try again.',
-      )
-    }
+    assertWaiting(app, input.expectedVersion)
     const erase = input.reason === 'asked_to_stop'
     if (erase) await assertMayErase(tx, ctx, app.id)
     await tx
@@ -96,9 +90,9 @@ export async function declineApplication(
       const declined = await loadApplication(tx, ctx, app.id, { lock: true })
       // The earlier links it replaced hold the same person's prefill: erased with it.
       for (const earlier of await lockPredecessors(tx, declined)) {
-        await eraseApplication(tx, earlier, project.name, actorOf(ctx), now)
+        await eraseApplication(tx, earlier, project.name, actorOf(ctx), now, 'asked_to_stop')
       }
-      await eraseApplication(tx, declined, project.name, actorOf(ctx), now)
+      await eraseApplication(tx, declined, project.name, actorOf(ctx), now, 'asked_to_stop')
     }
     return applicationDetailOf(tx, ctx, app.id, now)
   })

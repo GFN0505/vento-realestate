@@ -105,7 +105,7 @@ describe('key work keeps records readable and unique', () => {
       await createKyc(tx, a, ca, { savedBy: a.owner })
       await createKyc(tx, b, cb, { savedBy: b.owner })
       const before = await row(tx, cb.id)
-      expect(await rotateDataKey(tx, a.id, keyring())).toEqual({ reencrypted: 1 })
+      expect(await rotateDataKey(tx, a.id, keyring())).toEqual({ kyc: 1, applications: 0 })
       expect(await row(tx, cb.id)).toEqual(before)
       expect(
         await openIdNumber(
@@ -124,7 +124,7 @@ describe('key work keeps records readable and unique', () => {
       await createKyc(tx, org, chidi, { savedBy: org.owner, number: NUMBER })
       await createKyc(tx, org, ada, { savedBy: org.owner, number: 'A09912345' })
       await rotateDataKey(tx, org.id, keyring())
-      expect(await rotateDataKey(tx, org.id, keyring())).toEqual({ reencrypted: 2 })
+      expect(await rotateDataKey(tx, org.id, keyring())).toEqual({ kyc: 2, applications: 0 })
       const id = { type: 'passport', country: 'NG' } as const
       for (const [buyer, number] of [
         [chidi, NUMBER],

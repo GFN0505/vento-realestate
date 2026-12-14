@@ -9,12 +9,18 @@ import {
   salesApplications,
 } from '@/db/schema'
 import { type GuardName, isCheckViolation, isGuardViolation } from '@/lib/errors'
-import { releaseReviewFiles, storeGenerated } from '@/modules/files/files.records'
+import {
+  heldReviewFiles,
+  recordReviewCopies,
+  releaseReviewFiles,
+  storeGenerated,
+} from '@/modules/files/files.records'
 import { sweepFiles } from '@/modules/files/sweep'
+import { publicWorld } from '@/public/application.test-world'
 import { keptKey, reviewKey } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { truncateGuardedTables, withRollback } from '@/test/db'
-import { createReadyFile } from '@/test/factories'
+import { createBuyer, createReadyFile } from '@/test/factories'
 import { applicationsWorld, reviewFile, submitForTest } from './applications.test-world'
 import { declineApplication } from './decline'
 import { saveApplicationForm } from './form-options.service'
@@ -171,7 +177,9 @@ describe('0066 application guards', () => {
       })
       expect(isGuardViolation(early, 'sales_application_details_born')).toBe(true)
       await submitForTest(tx, app, { withFile: true })
+      // Fire the deferred checks now, then defer them again: erasure relies on the deferral.
       await tx.execute(sql`set constraints all immediate`)
+      await tx.execute(sql`set constraints all deferred`)
       const at = eq(salesApplicationDetails.applicationId, app.id)
       const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
         [
@@ -357,5 +365,201 @@ describe('0065–0066 files held for review (decision 0047)', () => {
           },
         ),
       ).rejects.toThrow(/from outside/)
+    }))
+})
+
+describe('0067–0068: review, Accept and erasure', () => {
+  it('an erased submission stays submitted, never moves, and only then loses its details', () =>
+    withRollback(async (tx) => {
+      const { w, at, app } = await sentApp(tx)
+      await submitForTest(tx, app)
+      // Fire the deferred checks now, then defer them again: erasure relies on the deferral.
+      await tx.execute(sql`set constraints all immediate`)
+      await tx.execute(sql`set constraints all deferred`)
+      const details = eq(salesApplicationDetails.applicationId, app.id)
+      // `not_reviewed` belongs to a submission; a submission is erased for nothing else.
+      const wrongReason = await refusedBy(tx, (i) =>
+        i
+          .update(salesApplications)
+          .set({
+            erasedAt: sql`now()`,
+            erasedReason: 'declined',
+            prefillName: null,
+            prefillPhone: null,
+          })
+          .where(at),
+      )
+      expect(isCheckViolation(wrongReason, 'sales_applications_erased_reason')).toBe(true)
+      const noReason = await refusedBy(tx, (i) =>
+        i
+          .update(salesApplications)
+          .set({ erasedAt: sql`now()`, prefillName: null, prefillPhone: null })
+          .where(at),
+      )
+      expect(isCheckViolation(noReason, 'sales_applications_erased_reason')).toBe(true)
+      await tx
+        .update(salesApplications)
+        .set({
+          erasedAt: sql`now()`,
+          erasedReason: 'not_reviewed',
+          prefillName: null,
+          prefillPhone: null,
+        })
+        .where(at)
+      const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
+        [
+          'sales_applications_status_moves',
+          (i) =>
+            i
+              .update(salesApplications)
+              .set({
+                status: 'declined',
+                decidedAt: sql`now()`,
+                decidedByUserId: w.grace.user.id,
+                declineReason: 'incomplete',
+              })
+              .where(at),
+        ],
+        [
+          'sales_applications_fixed',
+          (i) => i.update(salesApplications).set({ erasedReason: 'asked_to_stop' }).where(at),
+        ],
+      ]
+      for (const [guard, write] of tries) {
+        const error = await refusedBy(tx, write)
+        expect(isGuardViolation(error, guard), guard).toBe(true)
+      }
+      await tx.delete(salesApplicationDetails).where(details)
+      expect(await tx.select().from(salesApplicationDetails).where(details)).toEqual([])
+    }))
+
+  it('the sealed number is cleared only on Accept, not while waiting or once declined', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      expect((await w.post()).status).toBe(303)
+      const at = eq(salesApplicationDetails.applicationId, w.sent.application.id)
+      const clear = (i: DbOrTx) =>
+        i
+          .update(salesApplicationDetails)
+          .set({ idNumberCiphertext: null, idNumberKeyId: null, idNumberHash: null })
+          .where(at)
+      expect(isGuardViolation(await refusedBy(tx, clear), 'sales_application_details_fixed')).toBe(
+        true,
+      )
+      const [row] = await tx
+        .select({ version: salesApplications.version })
+        .from(salesApplications)
+        .where(eq(salesApplications.id, w.sent.application.id))
+      await declineApplication(w.graceCtx, {
+        id: w.sent.application.id,
+        expectedVersion: row?.version ?? 0,
+        reason: 'not_a_fit',
+      })
+      expect(isGuardViolation(await refusedBy(tx, clear), 'sales_application_details_fixed')).toBe(
+        true,
+      )
+    }))
+})
+
+describe('0069–0070: kept copies and what Accept clears', () => {
+  async function waiting(tx: DbOrTx) {
+    const w = await publicWorld(tx)
+    expect((await w.post()).status).toBe(303)
+    const at = eq(salesApplicationDetails.applicationId, w.sent.application.id)
+    const [d] = await tx.select().from(salesApplicationDetails).where(at)
+    return { w, at, scanId: d?.idScanFileId ?? '' }
+  }
+
+  it('a waiting application keeps its scans and its number whole', () =>
+    withRollback(async (tx) => {
+      const { at } = await waiting(tx)
+      const scanGone = await refusedBy(tx, (i) =>
+        i.update(salesApplicationDetails).set({ idScanFileId: null }).where(at),
+      )
+      expect(isGuardViolation(scanGone, 'sales_application_details_fixed')).toBe(true)
+      const half = await refusedBy(tx, (i) =>
+        i.update(salesApplicationDetails).set({ idNumberCiphertext: null }).where(at),
+      )
+      expect(
+        isGuardViolation(half, 'sales_application_details_fixed') ||
+          isCheckViolation(half, 'sales_application_details_id_number_together'),
+      ).toBe(true)
+    }))
+
+  it('an erased application keeps none of its details, checked at commit', () =>
+    withRollback(async (tx) => {
+      const { w } = await waiting(tx)
+      const kept = await refusedBy(tx, async (i) => {
+        await i
+          .update(salesApplications)
+          .set({
+            erasedAt: sql`now()`,
+            erasedReason: 'not_reviewed',
+            prefillName: null,
+            prefillPhone: null,
+          })
+          .where(eq(salesApplications.id, w.sent.application.id))
+        await i.execute(sql`set constraints sales_applications_erased_clean immediate`)
+      })
+      expect(isGuardViolation(kept, 'sales_applications_erased_clean')).toBe(true)
+    }))
+
+  it('a kept copy names a held file, settles only to ready, and holds its file until then', () =>
+    withRollback(async (tx) => {
+      const { w, scanId } = await waiting(tx)
+      const [held] = await heldReviewFiles(tx, w.org.id, [scanId])
+      if (!held) throw new Error('no held scan')
+      const grace = { organizationId: w.org.id, user: w.grace.user }
+      const buyer = await createBuyer(tx, w.org, { name: 'Chidi Eze' })
+      // A copy of something that isn't held for review.
+      const plain = await createReadyFile(tx, w.org, { uploadedBy: w.grace.user })
+      const wrong = await refusedBy(tx, (i) =>
+        recordReviewCopies(i, grace, [{ ...held, id: plain.id }], 'kyc_document'),
+      )
+      expect(isGuardViolation(wrong, 'files_copy_source')).toBe(true)
+      const [copy] = await recordReviewCopies(tx, grace, [held], 'kyc_document')
+      const copyAt = eq(files.id, copy?.keptId ?? '')
+      const tries: [GuardName, (inner: DbOrTx) => Promise<unknown>][] = [
+        ['files_copy_settles', (i) => i.update(files).set({ status: 'deleting' }).where(copyAt)],
+        ['files_copy_settles', (i) => i.update(files).set({ sizeBytes: 1 }).where(copyAt)],
+        [
+          'files_copy_settles',
+          (i) => i.update(files).set({ copiedFromFileId: plain.id }).where(copyAt),
+        ],
+        // The scan stays held while its copy is unsettled (cleared from the details first).
+        [
+          'files_copy_settles',
+          async (i) => {
+            await i
+              .update(salesApplications)
+              .set({
+                status: 'accepted',
+                decidedAt: sql`now()`,
+                decidedByUserId: w.grace.user.id,
+                contactId: buyer.id,
+              })
+              .where(eq(salesApplications.id, w.sent.application.id))
+            await i
+              .update(salesApplicationDetails)
+              .set({
+                idScanFileId: null,
+                idNumberCiphertext: null,
+                idNumberKeyId: null,
+                idNumberHash: null,
+              })
+              .where(eq(salesApplicationDetails.applicationId, w.sent.application.id))
+            await releaseReviewFiles(i, w.org.id, [scanId])
+          },
+        ],
+      ]
+      for (const [guard, write] of tries) {
+        const error = await refusedBy(tx, write)
+        expect(isGuardViolation(error, guard), `${guard}: ${String(error)}`).toBe(true)
+      }
+      await tx.update(files).set({ status: 'ready' }).where(copyAt)
+      const settledAgain = await refusedBy(tx, (i) =>
+        i.update(files).set({ status: 'copying' }).where(copyAt),
+      )
+      expect(isGuardViolation(settledAgain, 'files_copy_settles')).toBe(true)
     }))
 })

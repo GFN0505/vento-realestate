@@ -233,6 +233,9 @@ export type GuardName =
   | 'sales_application_details_born'
   | 'sales_application_details_fixed'
   | 'sales_application_details_erased_only'
+  | 'sales_applications_erased_clean'
+  | 'files_copy_settles'
+  | 'files_copy_source'
   | 'application_form_options_kept'
   | 'application_form_options_fixed'
 

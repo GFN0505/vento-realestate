@@ -1,5 +1,6 @@
 import {
   APPLICATION_DECLINE_REASONS,
+  APPLICATION_ERASED_REASONS,
   APPLICATION_STATUSES,
   APPLICATION_WITHDRAWN_REASONS,
 } from '@vento/shared'
@@ -53,6 +54,10 @@ export const applicationDeclineReason = pgEnum(
   'application_decline_reason',
   APPLICATION_DECLINE_REASONS,
 )
+export const applicationErasedReason = pgEnum(
+  'application_erased_reason',
+  APPLICATION_ERASED_REASONS,
+)
 
 const org = () =>
   uuid()
@@ -102,6 +107,8 @@ export const salesApplications = pgTable(
     /** Send again: the link this one replaced. */
     replacesApplicationId: uuid(),
     erasedAt: timestamptz(),
+    /** Why it was erased ("Not reviewed in time"): set with `erased_at`. */
+    erasedReason: applicationErasedReason(),
     version: integer().notNull().default(1),
     ...timestamps,
   },
@@ -161,6 +168,21 @@ export const salesApplications = pgTable(
     index('sales_applications_declined_idx')
       .on(t.status, t.decidedAt)
       .where(sql`${t.status} = 'declined' and ${t.erasedAt} is null`),
+    // The erasure sweep's other passes (owner, question 5 and 14 Dec 2026): submissions nobody
+    // reviewed, and ended links still holding the name or phone the agent typed.
+    index('sales_applications_unreviewed_idx')
+      .on(t.submittedAt)
+      .where(sql`${t.status} = 'submitted' and ${t.erasedAt} is null`),
+    index('sales_applications_expired_prefill_idx')
+      .on(t.expiresAt)
+      .where(
+        sql`${t.status} = 'expired' and ${t.erasedAt} is null and (${t.prefillName} is not null or ${t.prefillPhone} is not null)`,
+      ),
+    index('sales_applications_withdrawn_prefill_idx')
+      .on(t.withdrawnAt)
+      .where(
+        sql`${t.status} = 'withdrawn' and ${t.erasedAt} is null and (${t.prefillName} is not null or ${t.prefillPhone} is not null)`,
+      ),
     // The buyer page's "From their application".
     index('sales_applications_contact_idx')
       .on(t.organizationId, t.contactId)
@@ -223,9 +245,14 @@ export const salesApplications = pgTable(
       'sales_applications_withdrawn',
       sql`(${t.withdrawnAt} is not null) = (${t.status} = 'withdrawn') and (${t.withdrawnReason} is not null) = (${t.status} = 'withdrawn') and (${t.withdrawnByUserId} is null or ${t.status} = 'withdrawn') and (${t.status} <> 'withdrawn' or (${t.withdrawnByUserId} is null) = (${t.withdrawnReason} = 'locked'))`,
     ),
+    // A submission left unreviewed for 90 days is erased but stays `submitted` (owner, 14 Dec 2026).
     check(
       'sales_applications_erased',
-      sql`${t.erasedAt} is null or (${t.status} in ('declined', 'expired', 'withdrawn') and ${t.prefillName} is null and ${t.prefillPhone} is null and ${t.declineNote} is null)`,
+      sql`${t.erasedAt} is null or (${t.status} in ('submitted', 'declined', 'expired', 'withdrawn') and ${t.prefillName} is null and ${t.prefillPhone} is null and ${t.declineNote} is null)`,
+    ),
+    check(
+      'sales_applications_erased_reason',
+      sql`(${t.erasedReason} is null) = (${t.erasedAt} is null) and (${t.erasedReason} is distinct from 'not_reviewed' or ${t.status} = 'submitted') and (${t.status} <> 'submitted' or ${t.erasedReason} is null or ${t.erasedReason} = 'not_reviewed')`,
     ),
     check('sales_applications_version_positive', sql`${t.version} >= 1`),
   ],

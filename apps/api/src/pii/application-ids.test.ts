@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import { createOrganization } from '@/test/factories'
-import { applicationIdRef, sealApplicationId } from './application-ids'
+import { applicationIdRef, resealForContact, sealApplicationId } from './application-ids'
 import { DecryptError } from './crypto'
-import { idHash } from './id-numbers'
+import { idHash, openIdNumber } from './id-numbers'
 import { openValue } from './sealed-values'
 
 const NIN = { type: 'nin' as const, country: null, number: '70123456789' }
@@ -34,5 +34,25 @@ describe('application ID numbers (decision 0047)', () => {
       expect(sealed.hash.equals(await idHash(tx, org.id, NIN))).toBe(true)
       const passport = { type: 'passport' as const, country: 'GB', number: NIN.number }
       expect(sealed.hash.equals(await idHash(tx, org.id, passport))).toBe(false)
+    }))
+
+  it('re-seal for the buyer on Accept: opens only as that contact’s, with the same hash', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const applicationId = randomUUID()
+      const contactId = randomUUID()
+      const sealed = await sealApplicationId(tx, org.id, applicationId, NIN)
+      const kyc = await resealForContact(tx, org.id, applicationId, sealed, contactId, NIN)
+      expect(kyc.hash.equals(sealed.hash)).toBe(true)
+      expect(kyc.last4).toBe('6789')
+      expect(kyc.ciphertext.equals(sealed.ciphertext)).toBe(false)
+      const ref = { organizationId: org.id, contactId }
+      expect(await openIdNumber(tx, ref, kyc)).toBe(NIN.number)
+      await expect(
+        openIdNumber(tx, { ...ref, contactId: randomUUID() }, kyc),
+      ).rejects.toBeInstanceOf(DecryptError)
+      await expect(
+        resealForContact(tx, org.id, randomUUID(), sealed, contactId, NIN),
+      ).rejects.toBeInstanceOf(DecryptError)
     }))
 })

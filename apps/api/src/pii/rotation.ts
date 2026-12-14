@@ -1,18 +1,21 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { buyerKyc, organizationDataKeys } from '@/db/schema'
+import { buyerKyc, organizationDataKeys, salesApplicationDetails } from '@/db/schema'
+import { applicationIdRef } from './application-ids'
 import { open } from './crypto'
-import { sealWith } from './id-numbers'
+import { idHashWith, sealWith } from './id-numbers'
 import type { Keyring } from './kek-format'
 import { type DataKey, unwrapDataKey, wrapDataKey } from './keyring'
+import { openValueWith, sealValueWith } from './sealed-values'
 
 // Key rotation (decision 0041), run by the `pnpm pii` commands, never by a request.
 // - KEK: add the new key first in PII_KEKS, rewrap every data key, then remove the old KEK. No
 //   row of personal data changes.
 // - Data key (suspected exposure): a new active key for the organization, every ID number
-//   re-encrypted and re-hashed under it, the old key retired. One transaction under the same
-//   lock as KYC saves, so the duplicate check never compares hashes from two keys.
+//   re-encrypted and re-hashed under it (buyers' KYC and applications still holding one, decision
+//   0047), the old key retired. One transaction under the same lock as KYC saves, application
+//   submits and Accept, so the duplicate check never compares hashes from two keys.
 
 const BATCH = 500
 
@@ -54,6 +57,9 @@ export async function lockKycIds(tx: DbOrTx, organizationId: string): Promise<vo
   )
 }
 
+/** ID numbers re-encrypted: on buyers' KYC, and on applications still holding one (0047). */
+export type RotationResult = { kyc: number; applications: number }
+
 /**
  * A new data key for the organization; every ID number re-encrypted and re-hashed under it; the
  * old one retired. Null when the organization has no data key yet (nothing to rotate).
@@ -63,8 +69,8 @@ export async function rotateDataKey(
   organizationId: string,
   ring: Keyring,
   /** Runs in the same transaction (the platform audit row), so both commit or neither. */
-  onDone?: (tx: DbOrTx, result: { reencrypted: number }) => Promise<void>,
-): Promise<{ reencrypted: number } | null> {
+  onDone?: (tx: DbOrTx, result: RotationResult) => Promise<void>,
+): Promise<RotationResult | null> {
   return db.transaction(async (tx) => {
     await lockKycIds(tx, organizationId)
     const [old] = await tx
@@ -103,7 +109,7 @@ export async function rotateDataKey(
       })
     if (!created) throw new Error('The new data key could not be created')
     const next: DataKey = { id: created.id, key: unwrapDataKey(ring, organizationId, created) }
-    let reencrypted = 0
+    let kyc = 0
     for (;;) {
       const rows = await tx
         .select({
@@ -137,9 +143,74 @@ export async function rotateDataKey(
           })
           .where(eq(buyerKyc.id, r.id))
       }
-      reencrypted += rows.length
+      kyc += rows.length
     }
-    await onDone?.(tx, { reencrypted })
-    return { reencrypted }
+    const applications = await resealApplications(
+      tx,
+      organizationId,
+      { id: old.id, key: oldKey },
+      next,
+    )
+    const result = { kyc, applications }
+    await onDone?.(tx, result)
+    return result
   })
+}
+
+/**
+ * Applications holding a sealed ID number under the retiring key (waiting for review, or declined
+ * and not yet erased): re-sealed for the same application and re-hashed under the new key, the
+ * last four unchanged (the details guard allows exactly this). Returns how many.
+ */
+async function resealApplications(
+  tx: DbOrTx,
+  organizationId: string,
+  oldKey: DataKey,
+  next: DataKey,
+): Promise<number> {
+  let count = 0
+  for (;;) {
+    const rows = await tx
+      .select({
+        id: salesApplicationDetails.id,
+        applicationId: salesApplicationDetails.applicationId,
+        idType: salesApplicationDetails.idType,
+        idIssuingCountry: salesApplicationDetails.idIssuingCountry,
+        ciphertext: salesApplicationDetails.idNumberCiphertext,
+      })
+      .from(salesApplicationDetails)
+      .where(
+        and(
+          eq(salesApplicationDetails.organizationId, organizationId),
+          eq(salesApplicationDetails.idNumberKeyId, oldKey.id),
+        ),
+      )
+      .orderBy(asc(salesApplicationDetails.id))
+      .limit(BATCH)
+    if (rows.length === 0) return count
+    for (const r of rows) {
+      if (!r.ciphertext) throw new Error('An application row has a key but no number')
+      const ref = applicationIdRef(organizationId, r.applicationId)
+      const number = openValueWith(oldKey, ref, r.ciphertext)
+      const sealed = sealValueWith(next, ref, number)
+      await tx
+        .update(salesApplicationDetails)
+        .set({
+          idNumberCiphertext: sealed.ciphertext,
+          idNumberKeyId: sealed.keyId,
+          idNumberHash: idHashWith(next.key, {
+            type: r.idType,
+            country: r.idIssuingCountry,
+            number,
+          }),
+        })
+        .where(
+          and(
+            eq(salesApplicationDetails.organizationId, organizationId),
+            eq(salesApplicationDetails.id, r.id),
+          ),
+        )
+    }
+    count += rows.length
+  }
 }

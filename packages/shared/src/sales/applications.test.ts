@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { auditWhat } from '../audit/labels'
 import { FILE_PURPOSES } from '../files/purposes'
 import { saveApplicationFormInput } from './application-form-schema'
 import {
+  APPLICATION_ERASED_REASON_LABELS,
+  APPLICATION_ERASED_REASONS,
   APPLICATION_QUESTIONS,
   applicationPrivacyNotice,
   applicationRef,
@@ -14,6 +17,7 @@ import {
   NO_APPLICATION_QUESTIONS,
 } from './applications'
 import {
+  acceptApplicationInput,
   applicationAnswers,
   applicationSubmissionFor,
   declineApplicationInput,
@@ -210,5 +214,43 @@ describe('application documents', () => {
       uploadable: false,
       heldForReview: true,
     })
+  })
+})
+
+describe('review and Accept (PR 3)', () => {
+  const id = '01930000-0000-7000-8000-000000000001'
+  it('accepts as a new buyer or as a chosen contact, never both', () => {
+    expect(
+      acceptApplicationInput.safeParse({ id, expectedVersion: 2, as: { mode: 'new' } }).success,
+    ).toBe(true)
+    expect(
+      acceptApplicationInput.safeParse({
+        id,
+        expectedVersion: 2,
+        as: { mode: 'existing', contactId: id },
+      }).success,
+    ).toBe(true)
+    expect(
+      acceptApplicationInput.safeParse({ id, expectedVersion: 2, as: { mode: 'existing' } })
+        .success,
+    ).toBe(false)
+    expect(acceptApplicationInput.safeParse({ id, expectedVersion: 2 }).success).toBe(false)
+  })
+
+  it('names every erasure reason in plain words, in the audit trail too', () => {
+    for (const reason of APPLICATION_ERASED_REASONS) {
+      expect(APPLICATION_ERASED_REASON_LABELS[reason]).toMatch(/^[A-Z0-9]/)
+    }
+    expect(APPLICATION_ERASED_REASON_LABELS.not_reviewed).toBe('Not reviewed in time')
+    expect(
+      auditWhat('sales.application.erased', {
+        targetLabel: 'APP-0031',
+        metadata: { reason: 'not_reviewed' },
+      }),
+    ).toContain('not reviewed in time')
+  })
+
+  it('tells the applicant an unreviewed application is deleted too', () => {
+    expect(applicationPrivacyNotice('Victoria Homes Ltd', null)).toMatch(/nobody reviews it/)
   })
 })

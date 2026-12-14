@@ -1,0 +1,14 @@
+-- Sales slice 4 PR 3 (owner, 14 Dec 2026): a submission left unreviewed for 90 days is erased and
+-- stays `submitted`; why each application was erased is stored with it; partial indexes for the
+-- erasure sweep's passes. 0068 updates the guards.
+CREATE TYPE "public"."application_erased_reason" AS ENUM('asked_to_stop', 'declined', 'not_reviewed', 'link_ended');--> statement-breakpoint
+ALTER TABLE "sales_applications" DROP CONSTRAINT "sales_applications_erased";--> statement-breakpoint
+ALTER TABLE "sales_applications" ADD COLUMN "erased_reason" "application_erased_reason";--> statement-breakpoint
+CREATE INDEX "sales_applications_unreviewed_idx" ON "sales_applications" USING btree ("submitted_at") WHERE "sales_applications"."status" = 'submitted' and "sales_applications"."erased_at" is null;--> statement-breakpoint
+CREATE INDEX "sales_applications_expired_prefill_idx" ON "sales_applications" USING btree ("expires_at") WHERE "sales_applications"."status" = 'expired' and "sales_applications"."erased_at" is null and ("sales_applications"."prefill_name" is not null or "sales_applications"."prefill_phone" is not null);--> statement-breakpoint
+CREATE INDEX "sales_applications_withdrawn_prefill_idx" ON "sales_applications" USING btree ("withdrawn_at") WHERE "sales_applications"."status" = 'withdrawn' and "sales_applications"."erased_at" is null and ("sales_applications"."prefill_name" is not null or "sales_applications"."prefill_phone" is not null);--> statement-breakpoint
+-- Applications erased before this migration were declined as *Asked us to stop* (PR 1's only
+-- erasure) or are the earlier links such a decline erased with it.
+UPDATE "sales_applications" SET "erased_reason" = 'asked_to_stop' WHERE "erased_at" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "sales_applications" ADD CONSTRAINT "sales_applications_erased_reason" CHECK (("sales_applications"."erased_reason" is null) = ("sales_applications"."erased_at" is null) and ("sales_applications"."erased_reason" is distinct from 'not_reviewed' or "sales_applications"."status" = 'submitted') and ("sales_applications"."status" <> 'submitted' or "sales_applications"."erased_reason" is null or "sales_applications"."erased_reason" = 'not_reviewed'));--> statement-breakpoint
+ALTER TABLE "sales_applications" ADD CONSTRAINT "sales_applications_erased" CHECK ("sales_applications"."erased_at" is null or ("sales_applications"."status" in ('submitted', 'declined', 'expired', 'withdrawn') and "sales_applications"."prefill_name" is null and "sales_applications"."prefill_phone" is null and "sales_applications"."decline_note" is null));
