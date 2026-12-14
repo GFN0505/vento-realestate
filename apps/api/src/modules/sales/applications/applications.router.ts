@@ -1,11 +1,14 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { member } from '@/orpc'
+import { acceptApplication } from './accept'
 import { blankCompanyPdf, blankProjectPdf } from './blank-pdf'
 import { declineApplication } from './decline'
+import { applicationsForBuyer } from './for-buyer'
 import { getApplicationForm, saveApplicationForm } from './form-options.service'
 import { previewApplicationForm } from './preview'
 import { getApplication, listApplications } from './review-read'
+import { applicationScanLink } from './scan-link'
 import { resendApplication, sendApplication, withdrawApplication } from './send.service'
 
 // Sales slice 4 (plan §5–§6). `member.sales.applications*` carries the `sales.applications`
@@ -14,6 +17,9 @@ import { resendApplication, sendApplication, withdrawApplication } from './send.
 const sendForms = requirePermission('sales', 'create', 'send application forms')
 const seeApplications = requirePermission('sales', 'view', 'see applications')
 const declineApplications = requirePermission('sales', 'edit', 'decline applications')
+// Accept also needs Compliance edit, checked by the service (FORBIDDEN `compliance_needed`).
+const acceptApplications = requirePermission('sales', 'create', 'accept applications')
+const openScans = requirePermission('compliance', 'edit', 'open ID scans')
 const seeForm = requirePermission('sales', 'view', 'see the application form')
 // Reads and writes agree (review): changing the form needs seeing it first, then Documents edit.
 const changeForm = requirePermission('documents', 'edit', 'change the application form')
@@ -44,6 +50,18 @@ export const applicationsRouter = {
   decline: member.sales.applications.decline
     .use(declineApplications)
     .handler(({ context, input }) => declineApplication(serviceContext(context), input)),
+  accept: member.sales.applications.accept
+    .use(acceptApplications)
+    .handler(({ context, input }) => acceptApplication(serviceContext(context), input)),
+  scanLink: member.sales.applications.scanLink
+    .use(seeApplications)
+    .use(openScans)
+    .handler(({ context, input }) => applicationScanLink(serviceContext(context), input)),
+  forBuyer: member.sales.applications.forBuyer
+    .use(seeApplications)
+    .handler(({ context, input }) =>
+      applicationsForBuyer(serviceContext(context), input.contactId),
+    ),
   blankPdf: member.sales.applications.blankPdf
     .use(sendForms)
     .use(pdfLimit)

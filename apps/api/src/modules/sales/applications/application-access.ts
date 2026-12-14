@@ -1,10 +1,15 @@
-import { type ApplicationStatus, applicationRef, applicationStatusAt } from '@vento/shared'
+import {
+  APPLICATION_ERASE_AFTER_DAYS,
+  type ApplicationStatus,
+  applicationRef,
+  applicationStatusAt,
+} from '@vento/shared'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { salesApplications } from '@/db/schema'
-import { notFound } from '@/lib/errors'
+import { conflict, notFound } from '@/lib/errors'
 import type { AuditActor } from '@/modules/audit/audit.service'
 
 // Who reaches which application (plan §4, §6): it belongs to its project's company (entityScope)
@@ -73,4 +78,29 @@ export function applicationTarget(
 /** What every application event carries (plan §6). */
 export function applicationMetadata(row: Pick<ApplicationRecord, 'projectId' | 'entityId'>) {
   return { projectId: row.projectId, entityId: row.entityId }
+}
+
+/**
+ * Accept and Decline start here, with the row locked: it is waiting for review (submitted and not
+ * erased) and still the version the review loaded. CONFLICT `not_submitted`, `stale`.
+ */
+export function assertWaiting(
+  app: Pick<ApplicationRecord, 'status' | 'erasedAt' | 'version'>,
+  expectedVersion: number,
+): void {
+  if (app.status !== 'submitted') {
+    throw conflict('not_submitted', 'This application has already been decided. Refresh to see it.')
+  }
+  if (app.erasedAt) {
+    throw conflict(
+      'not_submitted',
+      `Nobody reviewed this application within ${APPLICATION_ERASE_AFTER_DAYS} days, so its details were erased. Send them a new form.`,
+    )
+  }
+  if (app.version !== expectedVersion) {
+    throw conflict(
+      'stale',
+      'Someone changed this application a moment ago. Check it, then try again.',
+    )
+  }
 }

@@ -10,6 +10,7 @@ import {
   subscriptionMoney,
   voidSchedule,
 } from '@/modules/payments/seam'
+import { eraseDueApplications } from './applications/erase'
 import { expireDueApplications } from './applications/expire'
 import {
   RESERVATION_TARGET,
@@ -213,9 +214,15 @@ async function dueUnits(db: DbOrTx, now: Date, today: string, after: Due | null)
 export async function sweepSales(
   db: DbOrTx,
   now: Date,
-): Promise<{ units: number; expired: number; lapsed: number; applications: number }> {
+): Promise<{
+  units: number
+  expired: number
+  lapsed: number
+  applications: number
+  applicationsErased: number
+}> {
   const today = lagosTodayIso(now)
-  const counts = { units: 0, expired: 0, lapsed: 0, applications: 0 }
+  const counts = { units: 0, expired: 0, lapsed: 0, applications: 0, applicationsErased: 0 }
   let after: Due | null = null
   for (;;) {
     const due = await dueUnits(db, now, today, after)
@@ -250,6 +257,8 @@ export async function sweepSales(
   }
   // Slice 4: application links past their 14 days (they already read as expired).
   counts.applications = await expireDueApplications(db, now)
+  // Then what has been kept 90 days: declined, never reviewed, ended links' prefill (owner).
+  counts.applicationsErased = await eraseDueApplications(db, now)
   logger.info('Sales sweep', counts)
   return counts
 }
