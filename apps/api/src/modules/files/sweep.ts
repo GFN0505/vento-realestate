@@ -3,6 +3,7 @@ import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { incomingKey, reviewKey, type Storage } from '@/storage'
+import { settleReviewCopies } from './files.records'
 import { removeUnattached } from './remove'
 
 const DAY_MS = 24 * 3600_000
@@ -18,6 +19,8 @@ export type SweepResult = {
   incomingCleared: number
   /** Released files held for review (decision 0047) removed, object and row. */
   reviewRemoved: number
+  /** Accept's kept copies whose bucket copy an interrupted Accept left to the sweep (0047). */
+  copiesSettled: number
   /** Rows whose bucket call failed; left for the next run. */
   objectsFailed: number
 }
@@ -29,6 +32,8 @@ export type SweepResult = {
  *    rejected ones included, and any left `deleting` by a failed cancel: tombstone, bucket, row
  *    (removeUnattached), so a record attaching one at that moment wins and keeps it.
  * 2. Attached files whose `incoming/` copy is still there: delete it, note when.
+ * 0. Accept's kept copies still `copying` (the Accept committed but its bucket copy didn't
+ *    finish): copy `review/` → `kept/`, settle the row, release the review file (0047).
  * 3. Files held for review that their application released (`deleting`, decision 0047): delete
  *    the `review/` object, then the row. Nothing under `kept/` is ever touched.
  * Each row on its own: one failure is logged by file id and counted, and the run goes on. Pages
@@ -41,7 +46,18 @@ export async function sweepFiles(
   // Tests pass a small page so "drains more than one batch" needs a dozen rows, not hundreds.
   { batchSize = BATCH }: { batchSize?: number } = {},
 ): Promise<SweepResult> {
-  const result: SweepResult = { deleted: 0, incomingCleared: 0, reviewRemoved: 0, objectsFailed: 0 }
+  const result: SweepResult = {
+    deleted: 0,
+    incomingCleared: 0,
+    reviewRemoved: 0,
+    copiesSettled: 0,
+    objectsFailed: 0,
+  }
+  // Copies first: settling one releases its review file for the pass below, in the same run.
+  // Bounded: a row that keeps failing stays `copying` and is logged on every run.
+  const copies = await settleReviewCopies(db, storage, undefined, batchSize * MAX_BATCHES)
+  result.copiesSettled = copies.settled
+  result.objectsFailed += copies.failed
   await removeStale(db, storage, now, result, batchSize)
   await clearIncoming(db, storage, result, batchSize)
   await removeReleased(db, storage, result, batchSize)

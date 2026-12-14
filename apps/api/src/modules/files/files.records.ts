@@ -8,10 +8,12 @@ import {
   isUploadable,
 } from '@vento/shared'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { badRequest, notFound } from '@/lib/errors'
+import { logger } from '@/lib/logger'
 import { keptKey, reviewKey, type Storage, StorageError } from '@/storage'
 import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
 import { inSeconds } from './files.service'
@@ -223,7 +225,12 @@ export async function signDownload(
     throw new Error('application documents are downloaded as attachments only')
   }
   const [file] = await ctx.db
-    .select({ objectKey: files.objectKey, contentType: files.contentType, purpose: files.purpose })
+    .select({
+      objectKey: files.objectKey,
+      contentType: files.contentType,
+      purpose: files.purpose,
+      copiedFromFileId: files.copiedFromFileId,
+    })
     .from(files)
     .where(
       and(
@@ -236,11 +243,14 @@ export async function signDownload(
   // Compared here rather than in SQL, so a purpose the enum doesn't know yet reads as missing.
   if (!file?.contentType || file.purpose !== options.purpose) throw notFound()
   const expiresAt = inSeconds(DOWNLOAD_URL_SECONDS)
+  // Accept's kept copy of an applicant's file is still a file a stranger sent: downloaded only,
+  // whatever the caller asked for (decision 0047).
+  const disposition = file.copiedFromFileId ? 'attachment' : options.disposition
   const url = await ctx.storage.signDownload(file.objectKey, {
     expiresInSeconds: DOWNLOAD_URL_SECONDS,
     contentType: file.contentType,
     contentDisposition: contentDisposition(
-      options.disposition,
+      disposition,
       withExtension(options.filename, file.contentType),
     ),
   })
@@ -445,64 +455,124 @@ export async function heldReviewFiles(
   )
 }
 
-/** A held file's copy under `kept/`, made before the Accept transaction, not yet recorded. */
-export type KeptReviewCopy = HeldFile & { keptId: string; keptKey: string; fromId: string }
+/** Accept's kept copy of a held file, recorded `copying` in its transaction. */
+export type ReviewCopy = { keptId: string; fromId: string }
 
 /**
- * Accept (decision 0047): copies each held file to `kept/` under a fresh id, checked by size,
- * before the transaction opens (as keepUpload does), so no row lock waits on the bucket. If the
- * transaction then fails, a copy is an orphan nothing points at (attachFile's accepted risk).
+ * Accept (decision 0047): records a kept copy of each held file as a file of `purpose` (a KYC
+ * document), attached, uploaded by the accepter, `copying`, in the Accept's transaction. Nothing
+ * touches the bucket here: settleReviewCopies makes the copies once the Accept commits (or the
+ * files sweep does, if that was interrupted), so a refused or lost Accept leaves nothing under
+ * kept/, where nothing can be deleted. The held files stay until their copy is made (a guard).
  */
-export async function keepReviewCopies(
-  ctx: Pick<ServiceContext, 'db' | 'organizationId'> & { storage: Storage },
+export async function recordReviewCopies(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
   held: readonly HeldFile[],
-): Promise<KeptReviewCopy[]> {
-  const copies: KeptReviewCopy[] = []
+  purpose: FilePurpose,
+): Promise<ReviewCopy[]> {
+  if (held.length === 0) return []
+  if (!isUploadable(purpose)) throw new Error(`${purpose} files are not uploads`)
+  const copies: ReviewCopy[] = []
   for (const file of held) {
-    const { rows } = await ctx.db.execute<{ id: string }>(sql`select uuidv7() as id`)
+    const { rows } = await tx.execute<{ id: string }>(sql`select uuidv7() as id`)
     const keptId = rows[0]?.id
     if (!keptId) throw new Error('uuidv7() returned nothing')
-    const key = keptKey(ctx.organizationId, keptId)
-    // A held file missing from the bucket is lost data, not something to "upload again".
-    if (!(await ctx.storage.head(file.objectKey))) {
-      throw new Error('A file held for review is missing from the bucket')
-    }
-    await keepCopy(ctx.storage, file.objectKey, key, file.sizeBytes)
-    copies.push({ ...file, keptId, keptKey: key, fromId: file.id })
+    await tx.insert(files).values({
+      id: keptId,
+      organizationId: ctx.organizationId,
+      purpose,
+      status: 'copying',
+      objectKey: keptKey(ctx.organizationId, keptId),
+      originalName: file.originalName,
+      declaredType: file.contentType,
+      contentType: file.contentType,
+      sizeBytes: file.sizeBytes,
+      sha256: file.sha256,
+      uploadedByUserId: ctx.user.id,
+      copiedFromFileId: file.id,
+      completedAt: sql`now()`,
+      attachedAt: sql`now()`,
+      // Never had an `incoming/` copy: nothing for the sweep's incoming pass to remove.
+      incomingDeletedAt: sql`now()`,
+    })
+    copies.push({ keptId, fromId: file.id })
   }
   return copies
 }
 
+export type SettleResult = { settled: number; failed: number }
+
 /**
- * Records kept copies as files of `purpose` (a KYC document), ready and held, uploaded by the
- * caller (the accepter counts as having saved the KYC), in the caller's transaction. The review
- * files themselves are released by the caller (releaseReviewFiles).
+ * Makes the bucket copies of kept copies still `copying` (all of them, or these ids): copy
+ * `review/` → `kept/` (reused if an earlier attempt made it, checked by size), then settle the row
+ * `ready` and release the file it copied, in one transaction. Run after an Accept commits and by
+ * the files sweep. Each row on its own: a failure is logged by file id and left for the sweep.
  */
-export async function recordKeptCopies(
-  tx: DbOrTx,
-  ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
-  copies: readonly KeptReviewCopy[],
-  purpose: FilePurpose,
-): Promise<void> {
-  if (copies.length === 0) return
-  if (!isUploadable(purpose)) throw new Error(`${purpose} files are not uploads`)
-  await tx.insert(files).values(
-    copies.map((c) => ({
-      id: c.keptId,
-      organizationId: ctx.organizationId,
-      purpose,
-      status: 'ready' as const,
-      objectKey: c.keptKey,
-      originalName: c.originalName,
-      declaredType: c.contentType,
-      contentType: c.contentType,
-      sizeBytes: c.sizeBytes,
-      sha256: c.sha256,
-      uploadedByUserId: ctx.user.id,
-      completedAt: sql`now()`,
-      attachedAt: sql`now()`,
-    })),
-  )
+export async function settleReviewCopies(
+  db: DbOrTx,
+  storage: Storage,
+  only?: { organizationId: string; ids: readonly string[] },
+  limit = 200,
+): Promise<SettleResult> {
+  const result: SettleResult = { settled: 0, failed: 0 }
+  if (only && only.ids.length === 0) return result
+  const source = alias(files, 'source')
+  const rows = await db
+    .select({
+      id: files.id,
+      organizationId: files.organizationId,
+      keptKey: files.objectKey,
+      sizeBytes: files.sizeBytes,
+      fromId: source.id,
+      fromKey: source.objectKey,
+    })
+    .from(files)
+    .innerJoin(
+      source,
+      and(eq(source.organizationId, files.organizationId), eq(source.id, files.copiedFromFileId)),
+    )
+    .where(
+      and(
+        sql`${files.status}::text = 'copying'`,
+        only ? eq(files.organizationId, only.organizationId) : undefined,
+        only ? inArray(files.id, [...only.ids]) : undefined,
+      ),
+    )
+    .orderBy(files.id)
+    .limit(limit)
+  for (const row of rows) {
+    try {
+      if (!(await storage.head(row.fromKey))) {
+        // A held file missing from the bucket is lost data: never settle a copy of nothing.
+        throw new Error('A file held for review is missing from the bucket')
+      }
+      await keepCopy(storage, row.fromKey, row.keptKey, row.sizeBytes)
+      await db.transaction(async (tx) => {
+        const [done] = await tx
+          .update(files)
+          .set({ status: 'ready', updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(files.organizationId, row.organizationId),
+              eq(files.id, row.id),
+              sql`${files.status}::text = 'copying'`,
+            ),
+          )
+          .returning({ id: files.id })
+        // Another run settled it a moment ago: its release went with it.
+        if (done) await releaseReviewFiles(tx, row.organizationId, [row.fromId])
+      })
+      result.settled += 1
+    } catch (error) {
+      result.failed += 1
+      logger.warn('file_copy_settle_failed', {
+        fileId: row.id,
+        error: error instanceof Error ? error.name : 'unknown',
+      })
+    }
+  }
+  return result
 }
 
 /**
