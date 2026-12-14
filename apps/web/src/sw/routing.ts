@@ -1,9 +1,11 @@
 // The service worker's routing table (decision 0031), kept pure so it can be unit-tested.
-// The API, auth, health and the staff console are never served or cached by the worker.
+// The API, auth, health and the staff console are never served or cached by the worker, nor are
+// the public pages the API draws (the price sheet `/p/…` and the application form `/apply/…`):
+// a token-bearing page must never sit in a cache.
 
 export type SwRoute = 'bypass' | 'navigation' | 'asset'
 
-const NEVER = ['/rpc', '/api', '/health', '/console']
+const NEVER = ['/rpc', '/api', '/health', '/console', '/p', '/apply']
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
 
