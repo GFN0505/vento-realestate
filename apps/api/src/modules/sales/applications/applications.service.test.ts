@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { auditEvents, files, salesApplicationDetails, salesApplications, units } from '@/db/schema'
 import { archiveProject } from '@/modules/projects/project-changes.service'
 import { withRollback } from '@/test/db'
-import { createMember } from '@/test/factories'
+import { createCustomRole, createMember, createPlanTemplate } from '@/test/factories'
 import { hashToken } from '../price-sheet-links'
 import { salesHome } from '../sales-home.service'
 import { sweepSales } from '../settle'
@@ -90,12 +90,13 @@ describe('send', () => {
   it('refuses the 501st open link in the organization', () =>
     withRollback(async (tx) => {
       const w = await applicationsWorld(tx)
-      // 500 open links, written directly (only the count matters).
+      // 500 open links, written directly (only the count matters), by someone else, so
+      // Grace's own cap of 100 isn't what refuses her.
       await tx.execute(sql`
         insert into sales_applications
           (organization_id, entity_id, project_id, number, token_hash, expires_at, sent_by_user_id)
         select ${w.org.id}, ${w.victoria.id}, ${w.vg.id}, 1000 + g,
-          sha256(convert_to('cap-' || g, 'UTF8')), now() + interval '13 days', ${w.grace.user.id}
+          sha256(convert_to('cap-' || g, 'UTF8')), now() + interval '13 days', ${w.olumide.user.id}
         from generate_series(1, 500) g`)
       await expect(w.send()).rejects.toMatchObject({ data: { reason: 'too_many_open_links' } })
       // An expired one doesn't count.
@@ -104,6 +105,37 @@ describe('send', () => {
           withdrawn_by_user_id = ${w.grace.user.id}, withdrawn_reason = 'person', version = 2
         where organization_id = ${w.org.id} and number = 1001`)
       expect((await w.send()).application.status).toBe('sent')
+    }))
+
+  it('refuses a sender’s 101st open link, while others can still send (review L5)', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      await tx.execute(sql`
+        insert into sales_applications
+          (organization_id, entity_id, project_id, number, token_hash, expires_at, sent_by_user_id)
+        select ${w.org.id}, ${w.victoria.id}, ${w.vg.id}, 1000 + g,
+          sha256(convert_to('mine-' || g, 'UTF8')), now() + interval '13 days', ${w.grace.user.id}
+        from generate_series(1, 100) g`)
+      await expect(w.send()).rejects.toMatchObject({
+        data: { reason: 'too_many_open_links' },
+        message: expect.stringMatching(/^You have 100 open/),
+      })
+      const owner = await w.ctxOf(w.olumide.user)
+      expect((await sendApplication(owner, { projectId: w.vg.id })).application.status).toBe('sent')
+    }))
+
+  it('treats a plan that isn’t offered on this project as not found (no probing across companies)', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      // Offered only on Parkview (another company's project).
+      const parkviewOnly = await createPlanTemplate(tx, w.org, {
+        name: 'Parkview 12 months',
+        projectIds: [w.pv.id],
+      })
+      const planId = parkviewOnly.id
+      await expect(
+        sendApplication(w.graceCtx, { projectId: w.vg.id, planTemplateId: planId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
   it('refuses an archived project, and a project outside the member’s limits', () =>
@@ -115,7 +147,8 @@ describe('send', () => {
       })
       await archiveProject(await w.ctxOf(w.olumide.user), w.pv.id)
       await expect(sendApplication(funmi, { projectId: w.pv.id })).rejects.toMatchObject({
-        code: expect.stringMatching(/CONFLICT|FORBIDDEN/),
+        code: 'CONFLICT',
+        data: { reason: 'project_archived' },
       })
     }))
 })
@@ -332,9 +365,84 @@ describe('decline', () => {
       expect(actions).toEqual(
         expect.arrayContaining(['sales.application.declined', 'sales.application.erased']),
       )
-      // The applicant's name is gone from the list too.
+      // The applicant's name is gone from the list too, and the file's name with the file.
       const [row] = (await listApplications(w.graceCtx, list())).items
       expect(row?.applicantName).toBeNull()
+      const [named] = await tx
+        .select({ originalName: files.originalName })
+        .from(files)
+        .where(eq(files.id, fileId ?? ''))
+      expect(named?.originalName).toBe('released')
+    }))
+
+  it('*Asked us to stop* erases every earlier link it replaced, in the same decline', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const first = await w.send({ name: 'Ngozi Eze' })
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update sales_applications
+        set created_at = now() - interval '20 days', expires_at = now() - interval '6 days'
+        where id = ${first.application.id}`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      const second = await resendApplication(w.graceCtx, first.application.id)
+      const third = await resendApplication(w.graceCtx, second.application.id)
+      await submitForTest(
+        tx,
+        { ...third.application, organizationId: w.org.id, projectId: w.vg.id },
+        {
+          name: 'Ngozi Eze',
+        },
+      )
+      await declineApplication(w.graceCtx, {
+        id: third.application.id,
+        expectedVersion: 2,
+        reason: 'asked_to_stop',
+      })
+      const rows = await tx
+        .select({
+          status: salesApplications.status,
+          erasedAt: salesApplications.erasedAt,
+          prefillName: salesApplications.prefillName,
+          prefillPhone: salesApplications.prefillPhone,
+        })
+        .from(salesApplications)
+        .where(eq(salesApplications.organizationId, w.org.id))
+      expect(rows.map((r) => r.status).sort()).toEqual(['declined', 'expired', 'withdrawn'])
+      for (const r of rows) {
+        expect(r.erasedAt).not.toBeNull()
+        expect(r.prefillName).toBeNull()
+        expect(r.prefillPhone).toBeNull()
+      }
+      expect((await listApplications(w.graceCtx, list({ q: 'Ngozi' }))).total).toBe(0)
+    }))
+
+  it('needs Compliance edit to erase at once someone who declared public office (security M2)', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const role = await createCustomRole(tx, w.org, {
+        permissions: { sales: ['view', 'create', 'edit'], compliance: ['view'] },
+      })
+      const ada = await createMember(tx, w.org, { role: 'sales', roleId: role.id, name: 'Ada Obi' })
+      const sent = await w.send()
+      await submitForTest(
+        tx,
+        { ...sent.application, organizationId: w.org.id, projectId: w.vg.id },
+        {
+          pep: true,
+        },
+      )
+      const decline = {
+        id: sent.application.id,
+        expectedVersion: 2,
+        reason: 'asked_to_stop' as const,
+      }
+      await expect(declineApplication(await w.ctxOf(ada.user), decline)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'compliance_needed' },
+      })
+      // Another reason is still hers to give; erasing at once is Grace's (Compliance edit).
+      const done = await declineApplication(w.graceCtx, decline)
+      expect(done.erasedAt).not.toBeNull()
     }))
 })
 

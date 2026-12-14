@@ -260,10 +260,13 @@ export function contentDisposition(kind: 'inline' | 'attachment', filename: stri
   return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`
 }
 
+/** What a released file is called until the sweep removes it. */
+export const RELEASED_NAME = 'released'
+
 /**
  * Releases files held for review (decision 0047): `ready` → `deleting`, in the caller's
  * transaction, once the record no longer points at them (the caller clears or deletes that
- * first). `pnpm files sweep` then deletes each `review/` object and its row. Files of any other
+ * first; the guard refuses otherwise). `pnpm files sweep` then deletes each `review/` object and its row. Files of any other
  * purpose are left alone (and the guard would refuse them anyway). Returns how many moved.
  */
 export async function releaseReviewFiles(
@@ -274,7 +277,9 @@ export async function releaseReviewFiles(
   if (fileIds.length === 0) return 0
   const moved = await tx
     .update(files)
-    .set({ status: 'deleting', updatedAt: sql`now()` })
+    // The applicant's file name may name them ("adaeze-okonkwo-nin.jpg"): gone at once, not only
+    // when the sweep removes the row (review M3).
+    .set({ status: 'deleting', originalName: RELEASED_NAME, updatedAt: sql`now()` })
     .where(
       and(
         eq(files.organizationId, organizationId),

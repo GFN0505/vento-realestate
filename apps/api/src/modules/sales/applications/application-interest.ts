@@ -48,6 +48,8 @@ async function projectLive(db: DbOrTx, organizationId: string, projectId: string
 /**
  * The interest's facts on `projectId` as of `today`, or null when nothing is named. A unit or type
  * of another project (or organization) reads as missing: `unit` / `unitType` null with `missing`.
+ * A plan that exists but isn't offered on this project keeps its name (an old link still names
+ * it) with `planOffered` false.
  */
 export async function interestFacts(
   db: DbOrTx,
@@ -55,7 +57,7 @@ export async function interestFacts(
   projectId: string,
   choice: InterestChoice,
   at: { today: string; landOn: boolean },
-): Promise<(ApplicationInterest & { missing: boolean }) | null> {
+): Promise<(ApplicationInterest & { missing: boolean; planOffered: boolean }) | null> {
   if (!choice.unitId && !choice.unitTypeId && !choice.planTemplateId) return null
   const live = await projectLive(db, organizationId, projectId)
   const sellable = unitSellableSql(at.today, at.landOn)
@@ -129,6 +131,7 @@ export async function interestFacts(
     label: interestLabel(unit?.number ?? unitType?.name ?? null, plan?.name ?? null),
     sellable: live && planOffered && (named ? unitSellable : true),
     missing,
+    planOffered,
   }
 }
 

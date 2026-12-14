@@ -5,7 +5,9 @@ import { createMemoryStorage } from './memory-driver'
 // The memory driver stands in for the bucket in service tests, so it must fail where S3 and R2
 // do (decision 0025).
 
-const KEY = 'incoming/org/o/f'
+const ORG = '01900000-0000-7000-8000-000000000001'
+const FILE = '01900000-0000-7000-8000-000000000002'
+const KEY = `incoming/org/${ORG}/${FILE}`
 
 describe('memory storage', () => {
   it('signs a part link for an upload that is gone, as S3 signs offline; the PUT then fails', async () => {
@@ -42,8 +44,22 @@ describe('memory storage', () => {
 
   it('deletes a file held for review (decision 0047)', async () => {
     const storage = createMemoryStorage()
-    await storage.putObject('review/org/o/f', new Uint8Array(1), 'image/jpeg')
-    await storage.deleteObject('review/org/o/f')
-    expect(storage.hasObject('review/org/o/f')).toBe(false)
+    const key = `review/org/${ORG}/${FILE}`
+    await storage.putObject(key, new Uint8Array(1), 'image/jpeg')
+    await storage.deleteObject(key)
+    expect(storage.hasObject(key)).toBe(false)
+  })
+
+  it('deletes only a whole incoming or review key: no other shape passes (review L7)', async () => {
+    const storage = createMemoryStorage()
+    for (const key of [
+      `review/org/${ORG}/../../kept/org/${ORG}/${FILE}`,
+      `review/org/${ORG}/${FILE}/x`,
+      `incoming/test/${FILE}`,
+      `kept/org/${ORG}/${FILE}`,
+      ` review/org/${ORG}/${FILE}`,
+    ]) {
+      await expect(storage.deleteObject(key), key).rejects.toThrow(/may be deleted/)
+    }
   })
 })

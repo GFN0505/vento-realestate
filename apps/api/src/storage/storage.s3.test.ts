@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { FILE_PART_SIZE } from '@vento/shared'
 import { afterAll, describe, expect, it } from 'vitest'
 import { LOCAL_S3 } from './index'
@@ -32,9 +32,11 @@ async function reachable(): Promise<boolean> {
 
 const run = await reachable()
 const keys: string[] = []
-const key = (name: string) => {
-  // Under incoming/, the only prefix the app may delete, so afterAll can clean up.
-  const k = `incoming/test/${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${name}`
+// The test org's id, so every key here is one the app may delete (assertDeletable's shape).
+const TEST_ORG = randomUUID()
+const key = (_name: string) => {
+  // Under incoming/, so afterAll can clean up.
+  const k = `incoming/org/${TEST_ORG}/${randomUUID()}`
   keys.push(k)
   return k
 }

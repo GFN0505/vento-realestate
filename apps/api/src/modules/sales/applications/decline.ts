@@ -1,13 +1,14 @@
-import type { ApplicationDetail, declineApplicationInput } from '@vento/shared'
+import { type ApplicationDetail, type declineApplicationInput, hasPermission } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
-import { salesApplications } from '@/db/schema'
-import { conflict } from '@/lib/errors'
+import type { DbOrTx } from '@/db/client'
+import { salesApplicationDetails, salesApplications } from '@/db/schema'
+import { conflict, forbidden } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { loadProject } from '@/modules/projects/project-access'
 import { applicationMetadata, applicationTarget, loadApplication } from './application-access'
-import { eraseApplication } from './erase'
+import { eraseApplication, lockPredecessors } from './erase'
 import { applicationDetailOf } from './review-read'
 
 // Decline (plan §4, sales.edit): a reason code and an optional note (required for Other). The
@@ -16,6 +17,30 @@ import { applicationDetailOf } from './review-read'
 // (status, dates, reason, who decided) stays.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features' | 'user'>
+
+/**
+ * Erasing at once someone who declared public office (a PEP) needs Compliance edit as well as
+ * Sales edit (security review M2): until counsel confirms what the MLPPA asks us to keep for a
+ * declined applicant, a compliance officer decides it (decision 0047).
+ */
+async function assertMayErase(tx: DbOrTx, ctx: Ctx, applicationId: string): Promise<void> {
+  if (hasPermission(ctx.member.permissions, 'compliance', 'edit')) return
+  const [details] = await tx
+    .select({ pep: salesApplicationDetails.pep })
+    .from(salesApplicationDetails)
+    .where(
+      and(
+        eq(salesApplicationDetails.organizationId, ctx.organizationId),
+        eq(salesApplicationDetails.applicationId, applicationId),
+      ),
+    )
+  if (details?.pep) {
+    throw forbidden(
+      'compliance_needed',
+      'This applicant declared public office, so only someone who can edit Compliance can erase their details now. Decline with another reason, or ask them.',
+    )
+  }
+}
 
 export async function declineApplication(
   ctx: Ctx,
@@ -40,6 +65,7 @@ export async function declineApplication(
       )
     }
     const erase = input.reason === 'asked_to_stop'
+    if (erase) await assertMayErase(tx, ctx, app.id)
     await tx
       .update(salesApplications)
       .set({
@@ -68,6 +94,10 @@ export async function declineApplication(
     })
     if (erase) {
       const declined = await loadApplication(tx, ctx, app.id, { lock: true })
+      // The earlier links it replaced hold the same person's prefill: erased with it.
+      for (const earlier of await lockPredecessors(tx, declined)) {
+        await eraseApplication(tx, earlier, project.name, actorOf(ctx), now)
+      }
       await eraseApplication(tx, declined, project.name, actorOf(ctx), now)
     }
     return applicationDetailOf(tx, ctx, app.id, now)

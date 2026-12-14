@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { salesApplicationDetails, salesApplications } from '@/db/schema'
 import { type AuditActor, recordAudit } from '@/modules/audit/audit.service'
@@ -73,4 +73,38 @@ export async function eraseApplication(
     at: now,
   })
   return true
+}
+
+/**
+ * The links this application replaced, one after another through Send again (each withdrawn or
+ * expired), locked in id order, so *Asked us to stop* leaves no earlier prefill behind (review:
+ * chain erasure). Same organization and project by construction.
+ */
+export async function lockPredecessors(
+  tx: DbOrTx,
+  app: Pick<ApplicationRecord, 'organizationId' | 'replacesApplicationId'>,
+): Promise<ApplicationRecord[]> {
+  if (!app.replacesApplicationId) return []
+  const chain = await tx.execute<{ id: string }>(sql`
+    with recursive chain(id, replaces) as (
+      select a.id, a.replaces_application_id from sales_applications a
+        where a.organization_id = ${app.organizationId} and a.id = ${app.replacesApplicationId}
+      union
+      select a.id, a.replaces_application_id from sales_applications a
+        join chain c on a.organization_id = ${app.organizationId} and a.id = c.replaces
+    )
+    select id from chain`)
+  const ids = chain.rows.map((r) => r.id)
+  if (ids.length === 0) return []
+  return tx
+    .select()
+    .from(salesApplications)
+    .where(
+      and(
+        eq(salesApplications.organizationId, app.organizationId),
+        inArray(salesApplications.id, ids),
+      ),
+    )
+    .orderBy(salesApplications.id)
+    .for('update')
 }

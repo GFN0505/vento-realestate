@@ -235,7 +235,10 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
   return app
 }
 
-/** The request log's path: a share token is a credential, so it never reaches a log line. */
+/**
+ * The request log's path: a share or application token is a credential, so it never reaches a
+ * log line (`/p/<token>/pdf`, `/apply/<token>/prefill` keep only what follows the token).
+ */
 export function loggedPath(path: string): string {
-  return path.replace(/^\/p\/[^/]+/, '/p/<redacted>')
+  return path.replace(/^\/(p|apply)\/[^/]+/, '/$1/<redacted>')
 }

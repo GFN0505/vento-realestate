@@ -2698,10 +2698,17 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
 
 /**
  * The application form (Sales slice 4, plan §6): Sales create sends and prints, Sales view reads,
- * Sales edit declines; the form's options need Documents edit with the whole company.
+ * Sales edit declines; changing the form's options needs Sales view and Documents edit with the
+ * whole company.
  */
 describe('permissions matrix: application forms', MATRIX, () => {
-  type AppCase = { name: string; module: 'sales' | 'documents'; action: PermissionAction }
+  type AppCase = {
+    name: string
+    module: 'sales' | 'documents'
+    action: PermissionAction
+    /** A second permission the procedure needs as well. */
+    also?: ['sales', PermissionAction]
+  }
   const draft = {
     questions: {
       nextOfKin: true,
@@ -2785,6 +2792,7 @@ describe('permissions matrix: application forms', MATRIX, () => {
           name: 'applicationForm.save',
           module: 'documents',
           action: 'edit',
+          also: ['sales', 'view'],
           call: () =>
             client.sales.applicationForm.save({
               entityId: w.victoria.id,
@@ -2796,17 +2804,21 @@ describe('permissions matrix: application forms', MATRIX, () => {
           name: 'applicationForm.preview',
           module: 'documents',
           action: 'edit',
+          also: ['sales', 'view'],
           call: () => client.sales.applicationForm.preview({ entityId: w.victoria.id, draft }),
         },
         {
           name: 'applicationForm.pdf',
           module: 'documents',
           action: 'edit',
+          also: ['sales', 'view'],
           call: () => client.sales.applicationForm.pdf({ entityId: w.victoria.id, draft }),
         },
       ]
       for (const c of cases) {
-        const allows = defaultRoleAllows(role, c.module, c.action)
+        const allows =
+          defaultRoleAllows(role, c.module, c.action) &&
+          (!c.also || defaultRoleAllows(role, c.also[0], c.also[1]))
         expect({ procedure: c.name, result: await outcome(c.call) }).toEqual({
           procedure: c.name,
           result: allows ? 'allowed' : 'denied',

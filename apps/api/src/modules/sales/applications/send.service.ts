@@ -5,6 +5,7 @@ import {
   type ApplicationRow,
   lagosTodayIso,
   MAX_OPEN_APPLICATION_LINKS,
+  MAX_OPEN_APPLICATION_LINKS_PER_SENDER,
   type SendApplicationInput,
   type SendApplicationOutput,
   type sendApplicationInput,
@@ -48,21 +49,10 @@ export function applicationUrl(token: string): string {
   return `${env.WEB_ORIGIN.replace(/\/$/, '')}/apply/${token}`
 }
 
-/** A closed project or company takes no new links (as a sale wouldn't). */
-function assertProjectOpen(p: ProjectRecord): void {
-  if (p.archivedAt || p.entityArchived) {
-    throw conflict(
-      'project_closed',
-      p.entityArchived
-        ? `${p.entityName} is archived, so nothing new is sold on its projects.`
-        : `${p.name} is archived, so nothing new is sold on it.`,
-    )
-  }
-}
-
 /**
  * The interest named on a new link: on this project and sellable now. A unit or type of another
- * project or organization is NOT_FOUND; one that can't be sold now is BAD_REQUEST.
+ * project or organization, or a plan not offered on this project, is NOT_FOUND (so ids can't be
+ * probed across companies); a home that can't be sold now is BAD_REQUEST.
  */
 async function checkedInterest(
   tx: DbOrTx,
@@ -76,7 +66,7 @@ async function checkedInterest(
     landOn: ctx.features.has('land'),
   })
   if (!facts) return
-  if (facts.missing) throw notFound()
+  if (facts.missing || !facts.planOffered) throw notFound()
   if (!facts.sellable) {
     throw badRequest(
       'interest_invalid',
@@ -85,13 +75,24 @@ async function checkedInterest(
   }
 }
 
-/** Takes the organization's open-link count under a lock, so two sends can't both pass 500. */
-async function assertUnderCap(tx: DbOrTx, organizationId: string, now: Date): Promise<void> {
+/**
+ * The organization's open links (500) and this sender's (100), counted under the organization's
+ * lock, so two sends can't both pass either cap.
+ */
+async function assertUnderCap(
+  tx: DbOrTx,
+  organizationId: string,
+  senderId: string,
+  now: Date,
+): Promise<void> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`applications:${organizationId}`}::text, 0))`,
   )
   const [open] = await tx
-    .select({ n: sql<number>`count(*)::int` })
+    .select({
+      all: sql<number>`count(*)::int`,
+      mine: sql<number>`(count(*) filter (where ${salesApplications.sentByUserId} = ${senderId}))::int`,
+    })
     .from(salesApplications)
     .where(
       and(
@@ -100,8 +101,11 @@ async function assertUnderCap(tx: DbOrTx, organizationId: string, now: Date): Pr
         gt(salesApplications.expiresAt, now),
       ),
     )
-  if ((open?.n ?? 0) >= MAX_OPEN_APPLICATION_LINKS) {
+  if ((open?.all ?? 0) >= MAX_OPEN_APPLICATION_LINKS) {
     throw conflict('too_many_open_links', APPLICATION_WORDS.tooManyOpen)
+  }
+  if ((open?.mine ?? 0) >= MAX_OPEN_APPLICATION_LINKS_PER_SENDER) {
+    throw conflict('too_many_open_links', APPLICATION_WORDS.tooManyOpenForSender)
   }
 }
 
@@ -120,7 +124,7 @@ async function insertLink(
   link: NewLink,
   now: Date,
 ): Promise<{ row: ApplicationRecord; token: string }> {
-  await assertUnderCap(tx, ctx.organizationId, now)
+  await assertUnderCap(tx, ctx.organizationId, ctx.user.id, now)
   const token = randomBytes(TOKEN_BYTES).toString('base64url')
   const number = await nextNumber(tx, ctx.organizationId, 'application')
   const [row] = await tx
@@ -191,7 +195,6 @@ export async function sendApplication(
   }
   return ctx.db.transaction(async (tx) => {
     const project = await lockWritableProject(tx, ctx, input.projectId)
-    assertProjectOpen(project)
     await checkedInterest(tx, ctx, project.id, choice, now)
     const { row, token } = await insertLink(
       tx,
@@ -277,7 +280,6 @@ export async function resendApplication(
     // Project first (the lock order), then the application.
     const peek = await loadApplication(tx, ctx, id)
     const project = await lockWritableProject(tx, ctx, peek.projectId)
-    assertProjectOpen(project)
     const app = await loadApplication(tx, ctx, id, { lock: true })
     const status = liveStatus(app, now)
     if (!['sent', 'expired'].includes(status) || app.erasedAt) throw notSent()

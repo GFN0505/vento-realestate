@@ -88,8 +88,12 @@ export function reviewKey(organizationId: string, fileId: string): string {
  * A bug that tried to delete a kept file fails loudly instead of losing a title document. Only
  * uploads (`incoming/`) and files held for review (`review/`, decision 0047) are ever deleted.
  */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+/** The whole key, so no `review/../kept/…` or prefix trick passes (review L7). */
+const DELETABLE_KEY = new RegExp(`^(incoming|review)/org/${UUID}/${UUID}$`)
+
 export function assertDeletable(key: string): void {
-  if (!key.startsWith('incoming/') && !key.startsWith('review/')) {
+  if (!DELETABLE_KEY.test(key)) {
     throw new Error('Only incoming uploads and files held for review may be deleted')
   }
 }

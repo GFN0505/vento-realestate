@@ -120,6 +120,33 @@ describe('audit trail', () => {
       expect(rows[0]).toMatchObject({ ipMasked: '102.89.34.x', requestId: 'r1' })
     }))
 
+  it('leaves out the device details for the public form, keeping the request id', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const scope = {
+        requestId: 'r2',
+        ip: '102.89.34.17',
+        ipMasked: '102.89.34.x',
+        userAgent: 'Mozilla/5.0',
+        userAgentSummary: 'Chrome on Android',
+        auth: {},
+      }
+      await runWithRequestScope(scope, () =>
+        recordAudit(tx, {
+          organizationId: org.id,
+          action: 'organization.updated',
+          actor: { userId: null, name: 'Application form' },
+          target: { type: 'organization' },
+          withoutClient: true,
+        }),
+      )
+      const [row] = await tx
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.organizationId, org.id))
+      expect(row).toMatchObject({ requestId: 'r2', ipMasked: null, userAgentSummary: null })
+    }))
+
   it('records account events once for each organization the person belongs to', () =>
     withRollback(async (tx) => {
       const a = await createOrganization(tx)

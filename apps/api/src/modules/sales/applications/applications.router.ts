@@ -15,6 +15,7 @@ const sendForms = requirePermission('sales', 'create', 'send application forms')
 const seeApplications = requirePermission('sales', 'view', 'see applications')
 const declineApplications = requirePermission('sales', 'edit', 'decline applications')
 const seeForm = requirePermission('sales', 'view', 'see the application form')
+// Reads and writes agree (review): changing the form needs seeing it first, then Documents edit.
 const changeForm = requirePermission('documents', 'edit', 'change the application form')
 // Links are single use and capped per organization; this stops a script from minting them.
 const sendLimit = userRateLimit('sales.applications.send', 30)
@@ -54,13 +55,16 @@ export const applicationFormRouter = {
     .use(seeForm)
     .handler(({ context, input }) => getApplicationForm(serviceContext(context), input.entityId)),
   save: member.sales.applicationForm.save
+    .use(seeForm)
     .use(changeForm)
     .handler(({ context, input }) => saveApplicationForm(serviceContext(context), input)),
   preview: member.sales.applicationForm.preview
+    .use(seeForm)
     .use(changeForm)
     .use(previewLimit)
     .handler(({ context, input }) => previewApplicationForm(serviceContext(context), input)),
   pdf: member.sales.applicationForm.pdf
+    .use(seeForm)
     .use(changeForm)
     .use(pdfLimit)
     .handler(({ context, input }) => blankCompanyPdf(serviceContext(context), input)),

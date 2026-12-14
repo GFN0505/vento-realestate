@@ -44,9 +44,10 @@ function seesCompany(ctx: Access, entityId: string): boolean {
   return ctx.member.entityIds === null || ctx.member.entityIds.includes(entityId)
 }
 
-/** Documents edit, the company in reach, and no project limit (a project isn't a company). */
+/** Sales view and Documents edit, the company in reach, and no project limit (not a company). */
 export function canEditForm(ctx: Access, entityId: string): boolean {
   return (
+    hasPermission(ctx.member.permissions, 'sales', 'view') &&
     hasPermission(ctx.member.permissions, 'documents', 'edit') &&
     seesCompany(ctx, entityId) &&
     ctx.member.projectIds === null
@@ -209,7 +210,8 @@ export async function saveApplicationForm(
     if (before.version !== input.expectedVersion) throw staleConflict(row?.updatedByName ?? null)
     const after = { questions: input.questions, intro: input.intro, declaration: input.declaration }
     const changes = formChanges(before, after)
-    if (row && changes.length === 0) return view(ctx, company, row)
+    // Nothing changed (a first save equal to the defaults included): nothing written or audited.
+    if (changes.length === 0) return view(ctx, company, row)
     const values = {
       askNextOfKin: after.questions.nextOfKin,
       askEmployer: after.questions.employer,
