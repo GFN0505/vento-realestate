@@ -1,6 +1,7 @@
 import {
   applicationRef,
   Decimal,
+  hasPermission,
   lagosTodayIso,
   type SalesHome,
   type salesHomeInput,
@@ -117,10 +118,20 @@ export async function salesHome(
 
 /**
  * Slice 4 (plan §7): applications waiting for review in scope, oldest first, with the total for
- * "Show all". Nothing while `sales.applications` is unavailable. Uses the list index.
+ * "Show all". Only for someone who can act on one (the review's Accept: Sales create and
+ * Compliance edit; or its Decline: Sales edit), and nothing while `sales.applications` is
+ * unavailable. Uses the list index.
  */
+export function actsOnApplications(perms: Ctx['member']['permissions']): boolean {
+  return (
+    hasPermission(perms, 'sales', 'edit') ||
+    (hasPermission(perms, 'sales', 'create') && hasPermission(perms, 'compliance', 'edit'))
+  )
+}
+
 async function applicationQueue(ctx: Ctx, input: z.output<typeof salesHomeInput>) {
   if (!ctx.features.has('sales.applications')) return []
+  if (!actsOnApplications(ctx.member.permissions)) return []
   return ctx.db
     .select({
       id: salesApplications.id,
@@ -151,6 +162,8 @@ async function applicationQueue(ctx: Ctx, input: z.output<typeof salesHomeInput>
       and(
         applicationScope(ctx),
         eq(salesApplications.status, 'submitted'),
+        // Erased after 90 days unreviewed: nothing left to act on (the To review chip's rule).
+        isNull(salesApplications.erasedAt),
         input.entityId ? eq(salesApplications.entityId, input.entityId) : undefined,
         input.projectId ? eq(salesApplications.projectId, input.projectId) : undefined,
       ),

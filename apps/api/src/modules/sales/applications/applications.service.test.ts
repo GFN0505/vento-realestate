@@ -1,6 +1,7 @@
 import { listApplicationsInput } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { actorOf } from '@/access/context'
 import { auditEvents, files, salesApplicationDetails, salesApplications, units } from '@/db/schema'
 import { archiveProject } from '@/modules/projects/project-changes.service'
 import { withRollback } from '@/test/db'
@@ -10,6 +11,7 @@ import { salesHome } from '../sales-home.service'
 import { sweepSales } from '../settle'
 import { applicationsWorld, submitForTest } from './applications.test-world'
 import { declineApplication } from './decline'
+import { eraseApplication } from './erase'
 import { applicationsToReviewCount, getApplication, listApplications } from './review-read'
 import { resendApplication, sendApplication, withdrawApplication } from './send.service'
 
@@ -645,5 +647,31 @@ describe('expiry and the Home queue', () => {
         projectId: undefined,
       })
       expect(funmi.queue.applications).toEqual([])
+    }))
+
+  it('Home lists them only for someone who can accept or decline, and never an erased one', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const a = await w.send()
+      await submitForTest(tx, { ...a.application, organizationId: w.org.id, projectId: w.vg.id })
+      const all = { entityId: undefined, projectId: undefined }
+      const roleOf = async (permissions: Record<string, string[]>, name: string) => {
+        const role = await createCustomRole(tx, w.org, { name: `${name} role`, permissions })
+        const m = await createMember(tx, w.org, { role: 'sales', roleId: role.id, name })
+        return (await salesHome(await w.ctxOf(m.user), all)).queue.applications
+      }
+      expect(await roleOf({ sales: ['view'] }, 'Kemi Adebayo')).toEqual([])
+      expect(await roleOf({ sales: ['view', 'create'] }, 'Tobi Ade')).toEqual([])
+      expect(
+        await roleOf({ sales: ['view', 'create'], compliance: ['view', 'edit'] }, 'Ngozi Obi'),
+      ).toHaveLength(1)
+      expect(await roleOf({ sales: ['view', 'edit'] }, 'Sade Bello')).toHaveLength(1)
+      const [row] = await tx
+        .select()
+        .from(salesApplications)
+        .where(eq(salesApplications.id, a.application.id))
+      if (!row) throw new Error('no application')
+      await eraseApplication(tx, row, w.vg.name, actorOf(w.graceCtx), new Date(), 'not_reviewed')
+      expect((await salesHome(w.graceCtx, all)).queue).toEqual({ applications: [], more: 0 })
     }))
 })

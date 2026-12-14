@@ -17,7 +17,7 @@ import { idHash, openIdNumber } from '@/pii/id-numbers'
 import { keyring } from '@/pii/keyring'
 import { rotateDataKey } from '@/pii/rotation'
 import { openValue } from '@/pii/sealed-values'
-import { NIN, type PublicWorld, publicWorld } from '@/public/application.test-world'
+import { ADAEZE, NIN, type PublicWorld, publicWorld } from '@/public/application.test-world'
 import { withRollback } from '@/test/db'
 import {
   contextFor,
@@ -214,6 +214,33 @@ describe('Accept as a new buyer', () => {
         },
       })
       expect(done.contactId).not.toBe(chidi.id)
+    }))
+})
+
+describe('Accept for a country with several time zones', () => {
+  it('asks for the zone, then makes a buyer in the one chosen', () =>
+    withRollback(async (tx) => {
+      const w = await publicWorld(tx)
+      const fields = {
+        ...ADAEZE,
+        phoneCode: '1',
+        phone: '212 555 0147',
+        country: 'US',
+        address: '350 5th Avenue, New York',
+      }
+      expect((await w.post({ fields })).status).toBe(303)
+      const grace = await ctxOf(w, w.grace.user)
+      const detail = await getApplication(grace, w.sent.application.id)
+      const app = { id: detail.id, expectedVersion: detail.version }
+      await expect(acceptApplication(grace, { ...app, as: { mode: 'new' } })).rejects.toMatchObject(
+        { code: 'BAD_REQUEST', data: { reason: 'time_zone_needed' } },
+      )
+      const done = await acceptApplication(grace, {
+        ...app,
+        as: { mode: 'new', timeZone: 'America/New_York' },
+      })
+      const [c] = await tx.select().from(contacts).where(eq(contacts.id, done.contactId))
+      expect(c).toMatchObject({ country: 'US', timeZone: 'America/New_York' })
     }))
 })
 
