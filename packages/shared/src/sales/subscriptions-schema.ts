@@ -254,6 +254,8 @@ export const subscriptionRow = z.object({
   overdue: z.boolean(),
   subscribedOn: isoDate,
   offerValidUntil: isoDate,
+  /** Brought in by a sales register import (Sales slice 5): the "Imported" chip. */
+  imported: z.boolean(),
 })
 export type SubscriptionRow = z.infer<typeof subscriptionRow>
 export const subscriptionList = paginated(subscriptionRow).extend({
@@ -302,8 +304,11 @@ export const subscriptionDetail = subscriptionRow.extend({
   entityName: z.string(),
   unitTypeName: z.string(),
   salesAgentName: z.string(),
+  /** The day a sales register import brought it in (Lagos); null for a sale made in Vento. */
+  importedOn: isoDate.nullable(),
   lines: z.object({
-    priceListName: z.string(),
+    /** Null for an imported sale: it has no price list ("Imported · no price list"). */
+    priceListName: z.string().nullable(),
     listPrice: amount,
     discountAmount: amount,
     discountPercentEntered: z.string().nullable(),

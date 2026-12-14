@@ -4,7 +4,7 @@ import { z } from 'zod'
 // receives only the mapped cells as text, stages them, checks every value itself and writes
 // nothing to the target until Import. Each brick adds its kind, fields and row checker.
 
-export const IMPORT_KINDS = ['boq'] as const
+export const IMPORT_KINDS = ['boq', 'sales_register'] as const
 export type ImportKind = (typeof IMPORT_KINDS)[number]
 
 /**

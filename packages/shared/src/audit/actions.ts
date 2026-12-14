@@ -326,6 +326,11 @@ export const AUDIT_ACTIONS = [
   'sales.application.link_locked',
   /** A company's form options: markers only ("Next of kin on", "Declaration changed"), never text. */
   'sales.application_form.updated',
+  // Sales slice 5: the sales register import. Targets the project ("Parkview Residences") with
+  // `metadata.jobId`, `projectId`, `entityId`, `fileName` and counts only (units, sales, buyers,
+  // typesCreated): never a buyer's name, phone or email.
+  'sales.import.imported',
+  'sales.import.undone',
   // Payments (Sales slice 3 PR 3): schedules. They target the subscription.
   /** `metadata.version`, `rows`, `total`, `currency`. */
   'sales.schedule.created',
@@ -352,6 +357,10 @@ export const AUDIT_ACTIONS = [
   /** The last approval: `metadata.reason`, approvers. */
   'finance.receipt.reversed',
   'finance.receipt.emailed',
+  // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
+  // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
+  'finance.opening_position.imported',
+  'finance.opening_position.undone',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

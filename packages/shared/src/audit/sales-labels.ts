@@ -31,7 +31,25 @@ function unitsCreated(e: Event): string {
   return on(`Added ${what}${range}`, e)
 }
 
+/** "Imported 186 sales from parkview-register.xlsx" (counts only, never names). */
+function importWords(verb: 'Imported' | 'Undid the import of', e: Event): string {
+  const n = e.metadata?.sales
+  const file = text(e, 'fileName')
+  const sales =
+    typeof n === 'number' ? (n === 1 ? '1 sale' : `${n.toLocaleString('en-NG')} sales`) : null
+  if (verb === 'Imported') {
+    const what = sales ?? 'a sales register'
+    return on(file ? `Imported ${what} from ${file}` : `Imported ${what}`, e)
+  }
+  return on(
+    file ? `Undid the sales register import of ${file}` : 'Undid a sales register import',
+    e,
+  )
+}
+
 export const salesWhat = {
+  registerImported: (e: Event) => importWords('Imported', e),
+  registerImportUndone: (e: Event) => importWords('Undid the import of', e),
   typeCreated: named('Added unit type', 'Added a unit type', 'typeName'),
   typeUpdated: named('Changed unit type', 'Changed a unit type', 'typeName'),
   typeRemoved: named('Removed unit type', 'Removed a unit type', 'typeName'),
