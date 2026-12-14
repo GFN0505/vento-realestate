@@ -1,12 +1,12 @@
 import type { BoqImportJob, BoqPendingChange } from '@vento/shared'
 import { Clock3Icon } from 'lucide-react'
 import type { RefObject } from 'react'
+import { StepTitle } from '@/features/import/step-title'
 import { formatDateTimeYear } from '@/lib/format-more'
 import { CHANGE_COPY, withLine } from '../budget-change-words'
 import { naira } from '../money-words'
 import { CancelRequest, PendingNote, SeeRequest } from '../pending-parts'
 import { itemsText } from './import-words'
-import { StepTitle } from './step-title'
 
 /** Under the "Waiting for approval" heading: "With Olumide Bankole" (it isn't said twice). */
 const byLine = (change: BoqPendingChange | undefined) =>

@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { COSTS_COPY } from './costs-words'
-import { preloadImportHistory } from './import/import-history-lazy'
+import { preloadImportHistory } from './import/boq-history'
 
 /** The BoQ's ⋯: **Import history** (the project's imports, with Undo for 7 days). */
 export function BoqMenu({ onHistory }: { onHistory: () => void }) {

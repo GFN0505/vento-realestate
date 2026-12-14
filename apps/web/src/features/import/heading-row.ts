@@ -5,6 +5,13 @@
 
 export type Synonyms = Record<string, readonly string[]>
 
+/** A kind's own way to name a heading's field, instead of its synonyms. */
+export type Match = (heading: string) => string | null
+
+/** Synonyms, or the kind's own matcher, as one matcher. */
+export const matcher = (m: Synonyms | Match): Match =>
+  typeof m === 'function' ? m : (heading) => fieldOf(heading, m)
+
 const ROWS_TO_SCAN = 30
 
 /** "Rate (₦) " → "rate (₦)": how headings are compared. */
@@ -24,11 +31,15 @@ export function fieldOf(heading: string, synonyms: Synonyms): string | null {
 }
 
 /** The 1-based heading row: the first rows' best match on two fields or more, else the first row with text. */
-export function findHeadingRow(rows: readonly (readonly string[])[], synonyms: Synonyms): number {
+export function findHeadingRow(
+  rows: readonly (readonly string[])[],
+  synonyms: Synonyms | Match,
+): number {
+  const match = matcher(synonyms)
   let best = 0
   let bestScore = 1
   rows.slice(0, ROWS_TO_SCAN).forEach((row, i) => {
-    const fields = new Set(row.map((c) => fieldOf(c, synonyms)).filter(Boolean))
+    const fields = new Set(row.map((c) => match(c)).filter(Boolean))
     if (fields.size > bestScore) {
       best = i + 1
       bestScore = fields.size

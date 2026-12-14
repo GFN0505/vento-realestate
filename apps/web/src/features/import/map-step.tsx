@@ -1,34 +1,37 @@
-import {
-  BOQ_FIELD_LABELS,
-  BOQ_IMPORT_FIELDS,
-  type BoqImportField,
-  mappingProblem,
-} from '@vento/shared'
 import { useId } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { StatusBadge } from '@/components/status-badge'
-import { columnsOf, type Draft } from './import-draft'
-import { IMPORT_COPY } from './import-words'
+import { FieldOptions } from './field-options'
+import { columnsOf, type ImportDraft } from './import-draft'
+import type { ImportFields, ImportMapping } from './import-fields'
 import { StepTitle } from './step-title'
 
-type Props = { draft: Draft; onDraft: (draft: Draft) => void }
+/** The Map step's words, in the kind's own terms. */
+export type MapWords = { dontImport: string }
+
+type Props<F extends string> = {
+  fields: ImportFields<F>
+  words: MapWords
+  draft: ImportDraft<F>
+  onDraft: (draft: ImportDraft<F>) => void
+}
 
 /**
  * Map columns (board ImportWizard, step 2): each column in the file → a field, or **Don't
  * import**, with a sample (the first value under it); each column says Matched or Not imported.
  */
-export function MapStep({ draft, onDraft }: Props) {
+export function MapStep<F extends string>({ fields, words, draft, onDraft }: Props<F>) {
   const id = useId()
   const columns = columnsOf(draft)
   const fieldOf = (letter: string) =>
-    (Object.entries(draft.mapping).find(([, l]) => l === letter)?.[0] ?? '') as BoqImportField | ''
+    (Object.entries(draft.mapping).find(([, l]) => l === letter)?.[0] ?? '') as F | ''
   const matched = columns.filter((c) => fieldOf(c.letter)).length
-  const problem = mappingProblem(draft.mapping)
+  const problem = fields.mappingProblem(draft.mapping)
 
-  function choose(letter: string, field: BoqImportField | '') {
-    const mapping = Object.fromEntries(
+  function choose(letter: string, field: F | '') {
+    const mapping: ImportMapping<F> = Object.fromEntries(
       Object.entries(draft.mapping).filter(([f, l]) => l !== letter && f !== field),
-    )
+    ) as ImportMapping<F>
     if (field) mapping[field] = letter
     onDraft({ ...draft, mapping })
   }
@@ -39,8 +42,15 @@ export function MapStep({ draft, onDraft }: Props) {
         <StepTitle id={`${id}-title`}>Map columns</StepTitle>
         <p className="text-muted-foreground text-sm">
           {matched} of {columns.length} columns matched. Check each one, or choose{' '}
-          {IMPORT_COPY.dontImport}.
+          {words.dontImport}.
         </p>
+        {fields.groups
+          ?.filter((g) => g.locked)
+          .map((g) => (
+            <p key={g.label} className="text-muted-foreground text-sm">
+              <span className="font-medium text-foreground">{g.label}:</span> {g.locked}
+            </p>
+          ))}
       </div>
       <div className="overflow-hidden rounded-lg border bg-card">
         <table className="w-full text-sm">
@@ -80,14 +90,10 @@ export function MapStep({ draft, onDraft }: Props) {
                       id={`${id}-${c.letter}`}
                       aria-label={`Field for ${label}`}
                       value={field}
-                      onChange={(e) => choose(c.letter, e.target.value as BoqImportField | '')}
+                      onChange={(e) => choose(c.letter, e.target.value as F | '')}
                     >
-                      <option value="">{IMPORT_COPY.dontImport}</option>
-                      {BOQ_IMPORT_FIELDS.map((f) => (
-                        <option key={f} value={f}>
-                          {BOQ_FIELD_LABELS[f]}
-                        </option>
-                      ))}
+                      <option value="">{words.dontImport}</option>
+                      <FieldOptions fields={fields} />
                     </NativeSelect>
                   </td>
                   <td className="max-w-56 truncate px-4 py-2.5 text-muted-foreground max-md:hidden">

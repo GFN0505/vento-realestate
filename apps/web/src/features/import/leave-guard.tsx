@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { IMPORT_COPY } from './import-words'
+import { FLOW_COPY } from './import-copy'
 
 /**
  * Leaving the page mid-import asks first (plan §9): the steps' own Back and Next move within the
@@ -24,15 +24,15 @@ export function LeaveGuard({
     <ConfirmDialog
       open={blocker.status === 'blocked'}
       onOpenChange={(open) => !open && blocker.reset?.()}
-      title={IMPORT_COPY.leaveTitle}
-      cancelLabel={IMPORT_COPY.stay}
-      confirmLabel={IMPORT_COPY.leave}
+      title={FLOW_COPY.leaveTitle}
+      cancelLabel={FLOW_COPY.stay}
+      confirmLabel={FLOW_COPY.leave}
       onConfirm={async () => {
         await onLeave()
         blocker.proceed?.()
       }}
     >
-      {rowsSent ? IMPORT_COPY.leaveBody : IMPORT_COPY.leaveFileBody}
+      {rowsSent ? FLOW_COPY.leaveBody : FLOW_COPY.leaveFileBody}
     </ConfirmDialog>
   )
 }

@@ -133,6 +133,8 @@ const ALLOWED = [
   'features/site-diary/feed/diary-search.ts',
   'features/material-rates/rates-search.ts',
   'features/projects/costs/import/import-search.ts',
+  // The import steps' list, a leaf the import pages' address parsers read (Sales slice 5 PR 3).
+  'features/import/import-step-list.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
   'features/sales/prices/price-lists-search.ts',

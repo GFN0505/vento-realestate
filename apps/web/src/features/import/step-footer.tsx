@@ -1,8 +1,10 @@
 import { LoaderCircleIcon } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { Button } from '@/components/ui/button'
-import type { ImportStep } from './import-search'
-import type { Sending } from './use-start-import'
+import type { ImportStep } from './step-rules'
+
+/** Rows going to the server: how many so far, then the check. */
+export type Sending = { sent: number; total: number; checking: boolean } | null
 
 /**
  * The steps' action strip: sticky above the tabs on phones, opaque with a blur like the other

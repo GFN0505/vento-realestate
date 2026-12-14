@@ -2,12 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { hasHiddenCharacters } from '@vento/shared'
 import { useRef, useState } from 'react'
 import { SendCancelled, sendRows } from '@/features/import/send-rows'
+import type { Sending } from '@/features/import/step-footer'
 import { client } from '@/lib/orpc'
 import { type Draft, sheetName, stagedRows } from './import-draft'
 import { importCountsQuery } from './import-queries'
 import { IMPORT_COPY } from './import-words'
-
-export type Sending = { sent: number; total: number; checking: boolean } | null
 
 /** A refusal the page says in its own words before anything is sent. */
 export class StartProblem extends Error {}
