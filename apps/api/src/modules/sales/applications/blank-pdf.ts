@@ -4,14 +4,15 @@ import { createElement } from 'react'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { entities, organizations } from '@/db/schema'
+import { entities } from '@/db/schema'
 import { ApplicationFormDocument } from '@/documents/pdf/application-form'
 import { loadLogo } from '@/documents/pdf/brand'
 import { renderPdf } from '@/documents/pdf/render'
 import { forbidden } from '@/lib/errors'
+import { createSemaphore, type Semaphore } from '@/lib/semaphore'
 import { brandFor } from '@/modules/branding/brand-for'
 import { loadProject } from '@/modules/projects/project-access'
-import { PDF_RENDER_SLOTS, pdfLogo, renderUnderSlots } from '../price-sheet-render'
+import { pdfLogo, renderUnderSlots } from '../price-sheet-render'
 import { canEditForm, companyOf, optionsFor, snapshotOf } from './form-options.service'
 
 // The blank application form PDF (plan §9): the company's saved options (or a draft from Settings),
@@ -24,15 +25,19 @@ type Draft = z.output<typeof applicationFormDraft>
 
 const PDF = 'application/pdf'
 
+/**
+ * The application form PDFs' own cap, 2 at once (review L6): staff printing forms never take the
+ * public price sheet's slots, and the other way round.
+ */
+export const APPLICATION_PDF_SLOTS: Semaphore = createSemaphore(2)
+
 async function companyFacts(db: DbOrTx, organizationId: string, entityId: string) {
   const [row] = await db
     .select({
       name: entities.name,
       rcNumber: entities.rcNumber,
-      organizationName: organizations.name,
     })
     .from(entities)
-    .innerJoin(organizations, eq(organizations.id, entities.organizationId))
     .where(and(eq(entities.organizationId, organizationId), eq(entities.id, entityId)))
   if (!row) throw new Error('companyFacts: the company in scope vanished')
   return row
@@ -59,13 +64,17 @@ async function draw(
         createElement(ApplicationFormDocument, {
           company,
           colours: brand.colours,
-          email: brand.contact?.email ?? null,
+          contact: {
+            address: brand.contact?.address ?? null,
+            phone: brand.contact?.phone ?? null,
+            email: brand.contact?.email ?? null,
+          },
           logo: pdfLogo(logo),
           projectName,
           form: snapshotOf(options),
         }),
       ),
-    PDF_RENDER_SLOTS,
+    APPLICATION_PDF_SLOTS,
   )
 }
 

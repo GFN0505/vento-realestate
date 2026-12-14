@@ -2,7 +2,7 @@ import { DEFAULT_APPLICATION_DECLARATION, NO_APPLICATION_QUESTIONS } from '@vent
 import { and, eq } from 'drizzle-orm'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
-import { auditEvents } from '@/db/schema'
+import { applicationFormOptions, auditEvents } from '@/db/schema'
 import { ApplicationFormDocument } from '@/documents/pdf/application-form'
 import { withRollback } from '@/test/db'
 import { pdfText } from '@/test/pdf-text'
@@ -80,6 +80,31 @@ describe('application form options', () => {
       expect((await getApplicationForm(ctx, w.parkview.id)).version).toBe(0)
     }))
 
+  it('a first save equal to the defaults writes and audits nothing', () =>
+    withRollback(async (tx) => {
+      const w = await applicationsWorld(tx)
+      const ctx = await w.ctxOf(w.grace.user)
+      const same = await saveApplicationForm(ctx, {
+        entityId: w.victoria.id,
+        expectedVersion: 0,
+        questions: NO_APPLICATION_QUESTIONS,
+        intro: null,
+        declaration: DEFAULT_APPLICATION_DECLARATION,
+      })
+      expect(same.version).toBe(0)
+      expect(
+        await tx
+          .select({ id: applicationFormOptions.id })
+          .from(applicationFormOptions)
+          .where(eq(applicationFormOptions.organizationId, w.org.id)),
+      ).toEqual([])
+      const events = await tx
+        .select({ action: auditEvents.action })
+        .from(auditEvents)
+        .where(eq(auditEvents.organizationId, w.org.id))
+      expect(events.map((e) => e.action)).not.toContain('sales.application_form.updated')
+    }))
+
   it('needs Documents edit with the whole company; outside it is not found', () =>
     withRollback(async (tx) => {
       const w = await applicationsWorld(tx)
@@ -154,11 +179,7 @@ describe('blank application form PDF', () => {
   it('lays out every field the form asks, the declaration and the privacy notice, and nothing personal', () => {
     const text = pdfText(
       createElement(ApplicationFormDocument, {
-        company: {
-          name: 'Victoria Gardens Dev. Ltd',
-          rcNumber: 'RC 1234567',
-          organizationName: 'Vento Homes',
-        },
+        company: { name: 'Victoria Gardens Dev. Ltd', rcNumber: 'RC 1234567' },
         colours: {
           primary: '#121A3F',
           onPrimary: '#FFFFFF',
@@ -168,7 +189,7 @@ describe('blank application form PDF', () => {
           tint2: '#E1E3EB',
           tint3: '#C9CCD9',
         } as never,
-        email: 'sales@victoriagardens.ng',
+        contact: { address: null, phone: '+234 803 000 0000', email: 'sales@victoriagardens.ng' },
         logo: null,
         projectName: 'Victoria Gardens Phase 2',
         form: snapshotOf({
@@ -180,9 +201,13 @@ describe('blank application form PDF', () => {
       }),
     )
     for (const words of [
-      'Application to buy · Victoria Gardens Phase 2',
+      'Application to buy',
+      'Victoria Gardens Phase 2',
       'Welcome.',
-      'NIN (11 digits)',
+      'Passport or driver',
+      'DD / MM / YYYY',
+      'Attached',
+      'Victoria Gardens Dev. Ltd · RC 1234567',
       'Next of kin: full name',
       'How did you hear about us?',
       DECLARATION,
@@ -192,5 +217,7 @@ describe('blank application form PDF', () => {
       expect(text, words).toContain(words)
     }
     expect(text).not.toContain('Employer')
+    // Paper never names file types, the organization or Vento (design note §6).
+    for (const never of ['JPEG', 'JPG', 'PDF', 'Vento']) expect(text, never).not.toContain(never)
   })
 })
