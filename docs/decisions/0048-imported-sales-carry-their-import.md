@@ -18,6 +18,7 @@ Decision 0033 promises that Undo removes exactly what an import added for 7 days
 - SUB numbers taken by an undone import leave gaps.
 - Unit types an import created stay after Undo, as BoQ materials do.
 - Refunds, credit computations and the ledger brick's backfill must exclude `kind = 'opening'`: an opening is money received before Vento Real Estate and its books, so it is never refunded from here, never makes credit, and is never posted. An opening never changes status (no reversal or hold).
+- An imported sale is active without the KYC activation gate, so the import is a trusted step (owner decision, 14 Dec 2026): only Owners and Admins may run it and Undo it (middleware and service), and only sales dated before the import day (the Lagos date the job was started) are accepted. Sales made today or later go through Reserve or Subscribe, where the gate applies.
 
 ## Alternatives considered
 - Undo by ending or voiding (subscriptions cancelled, units archived): leaves records behind and breaks "removes exactly".
