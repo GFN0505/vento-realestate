@@ -1,6 +1,6 @@
 {
-  "id": "0047b1c5-7ae6-4576-bc4a-b9e7b34acdf4",
-  "prevId": "ecac35b6-e0e5-48b2-8a45-1d919053c264",
+  "id": "42b92fb3-00ae-4f29-a140-914e625f93d9",
+  "prevId": "a6340faa-1b61-4641-b452-609c63eaa094",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21175,11 +21175,13 @@
           "tableFrom": "units",
           "columnsFrom": [
             "organization_id",
+            "project_id",
             "import_job_id"
           ],
           "tableTo": "import_jobs",
           "columnsTo": [
             "organization_id",
+            "project_id",
             "id"
           ],
           "onUpdate": "no action",
@@ -25992,11 +25994,13 @@
           "tableFrom": "subscriptions",
           "columnsFrom": [
             "organization_id",
+            "project_id",
             "import_job_id"
           ],
           "tableTo": "import_jobs",
           "columnsTo": [
             "organization_id",
+            "project_id",
             "id"
           ],
           "onUpdate": "no action",

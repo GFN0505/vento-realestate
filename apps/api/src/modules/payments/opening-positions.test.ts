@@ -255,4 +255,49 @@ describe('undoOpeningPositions', () => {
         expect(isCheckViolation(error, 'receipts_kind_fields')).toBe(true)
       }
     }))
+
+  it('never moves an opening’s status: no reversal', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const s = await w.sale()
+      await importOpeningPositions(tx, w.ctx, w.job.id, [
+        { subscriptionId: s.subscriptionId, amount: '1000000.00', currency: 'NGN', asAt: AS_AT },
+      ])
+      const error = await tx
+        .transaction((inner) =>
+          inner
+            .update(receipts)
+            .set({ status: 'reversed', reversedAt: new Date() })
+            .where(eq(receipts.subscriptionId, s.subscriptionId)),
+        )
+        .catch((e: unknown) => e)
+      expect(isGuardViolation(error, 'receipts_flow')).toBe(true)
+    }))
+
+  it('audits an undo sale by sale, with ids and figures only', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const s = await w.sale()
+      await importOpeningPositions(tx, w.ctx, w.job.id, [
+        { subscriptionId: s.subscriptionId, amount: '40000000.00', currency: 'NGN', asAt: AS_AT },
+      ])
+      await w.markImported()
+      await w.markUndone()
+      await undoOpeningPositions(tx, w.ctx, w.job.id)
+      const [event] = await tx
+        .select({ metadata: auditEvents.metadata })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'finance.opening_position.undone'),
+          ),
+        )
+      expect(event?.metadata).toMatchObject({
+        count: 1,
+        openings: [
+          { subscriptionId: s.subscriptionId, amount: '40000000.00', currency: 'NGN', asAt: AS_AT },
+        ],
+      })
+    }))
 })

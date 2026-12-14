@@ -39,6 +39,30 @@ CREATE TRIGGER import_jobs_born_staged
   BEFORE INSERT ON import_jobs
   FOR EACH ROW EXECUTE FUNCTION import_jobs_born_staged();
 --> statement-breakpoint
+-- A sales register import is undone at now(), the undoing transaction's own start (so its delete
+-- exceptions hold in that transaction only), and only while its 7 days last. BoQ jobs keep 0037's
+-- rule: their Undo is stamped by the service's clock.
+CREATE FUNCTION import_jobs_undone_now() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF NEW.kind::text = 'sales_register' AND OLD.status::text = 'imported'
+    AND NEW.status::text = 'undone'
+    AND (NEW.undone_at IS DISTINCT FROM now() OR OLD.undo_until IS NULL
+      OR now() > OLD.undo_until)
+  THEN
+    RAISE EXCEPTION 'a sales register import is undone now, within its 7 days'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'import_jobs_undone_now';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER import_jobs_undone_now
+  BEFORE UPDATE ON import_jobs
+  FOR EACH ROW EXECUTE FUNCTION import_jobs_undone_now();
+--> statement-breakpoint
 -- A record carries the import that created it, written while that sales register import is
 -- being imported (still staged, in its commit transaction), and never changes afterwards.
 CREATE FUNCTION import_stamp_born() RETURNS trigger
@@ -123,7 +147,8 @@ BEGIN
       RETURN OLD;
     END IF;
   ELSIF TG_TABLE_NAME = 'schedule_rows' THEN
-    IF EXISTS (SELECT 1 FROM subscriptions s
+    -- Only the import's own schedule (version 1): a reschedule means Undo was refused.
+    IF OLD.version = 1 AND EXISTS (SELECT 1 FROM subscriptions s
       WHERE s.organization_id = OLD.organization_id AND s.id = OLD.subscription_id
         AND import_undoing(s.organization_id, s.import_job_id))
     THEN
@@ -191,6 +216,7 @@ BEGIN
   IF TG_OP = 'DELETE'
     AND OLD.status::text = 'not_collected'
     AND OLD.saved_at IS NULL
+    AND OLD.version = 1
     AND NOT EXISTS (SELECT 1 FROM buyer_kyc_documents d
       WHERE d.organization_id = OLD.organization_id AND d.contact_id = OLD.contact_id)
     AND EXISTS (SELECT 1 FROM buyer_profiles b
@@ -204,8 +230,10 @@ BEGIN
     OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
     OR NEW.contact_id IS DISTINCT FROM OLD.contact_id
     OR NEW.created_at IS DISTINCT FROM OLD.created_at
+    -- Once saved, KYC stays saved: nothing can make it look never collected for Undo's exception.
+    OR (OLD.saved_at IS NOT NULL AND NEW.saved_at IS NULL)
   THEN
-    RAISE EXCEPTION 'a KYC record cannot be deleted or moved'
+    RAISE EXCEPTION 'a KYC record cannot be deleted or moved, and saved KYC stays saved'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'buyer_kyc_never_deleted';
   END IF;
   RETURN NEW;
@@ -357,6 +385,12 @@ BEGIN
     RAISE EXCEPTION 'a receipt never changes: reverse it and record it again'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'receipts_flow';
   END IF;
+  -- An opening position is no money received here: it is never reversed or held, only removed
+  -- by its import's Undo.
+  IF OLD.kind::text = 'opening' AND was <> now_status THEN
+    RAISE EXCEPTION 'an opening position never changes status'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'receipts_flow';
+  END IF;
   IF was <> now_status AND NOT (
     (was = 'recorded' AND now_status = 'reversed')
     OR (was = 'held' AND now_status IN ('recorded', 'reversed')))
@@ -388,7 +422,8 @@ END;
 $$;
 --> statement-breakpoint
 -- 0057's moves, plus an import's: an available or unreleased unit becomes subscribed when an open
--- imported subscription names it (the sale already happened before Vento Real Estate). Undo's
+-- imported subscription names it, during that import's commit (the sale already happened before
+-- Vento Real Estate). Undo's
 -- subscribed → available is already allowed.
 CREATE OR REPLACE FUNCTION units_status_moves() RETURNS trigger
 LANGUAGE plpgsql
@@ -410,8 +445,11 @@ BEGIN
   IF was IN ('available', 'not_released') AND now_status = 'subscribed'
     AND EXISTS (SELECT 1 FROM subscriptions s
       WHERE s.organization_id = NEW.organization_id AND s.unit_id = NEW.id
-        AND s.import_job_id IS NOT NULL
-        AND s.status::text IN ('offered', 'active', 'completed'))
+        AND s.status::text IN ('offered', 'active', 'completed')
+        -- Only during the import's commit, while its job is still staged.
+        AND EXISTS (SELECT 1 FROM import_jobs j
+          WHERE j.organization_id = s.organization_id AND j.id = s.import_job_id
+            AND j.status::text = 'staged'))
   THEN
     RETURN NEW;
   END IF;

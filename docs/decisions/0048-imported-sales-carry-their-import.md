@@ -8,7 +8,7 @@ Decision 0033 promises that Undo removes exactly what an import added for 7 days
 
 ## Decision
 - Every record an import creates carries `import_job_id` (units, contacts, buyer profiles, subscriptions, opening receipts). Children (schedule rows, KYC, allocations) are reached through their parent. The stamp is written only while its sales register job is still `staged` (the commit transaction, before the job is set `imported`), every job starts `staged` or `discarded`, and the stamp never changes.
-- The never-deleted guards allow a delete only when the record's job is `undone` with `undone_at = now()`, which is true only inside the transaction that undoes it. KYC is deleted only while `not_collected` with no documents. Saved KYC, numbered receipts, letters and reservations are never deleted, so Undo is refused once any of them depends on the import.
+- The never-deleted guards allow a delete only when the record's job is `undone` with `undone_at = now()`, which is true only inside the transaction that undoes it; the database refuses any other `undone_at`, and an undo after `undo_until`. Units and subscriptions point at their job on the same project. KYC is deleted only while `not_collected` with no documents. Saved KYC, numbered receipts, letters and reservations are never deleted, so Undo is refused once any of them depends on the import.
 - An imported subscription has no price list (its list price is its contract price) and has a plan template only when one fits. The database allows a null in either only with an import stamp.
 - Paid to date is one `opening` receipt per subscription: no number, method, account, PDF, email or ledger posting.
 
@@ -17,6 +17,7 @@ Decision 0033 promises that Undo removes exactly what an import added for 7 days
 - Reads must handle a missing price list or template ("Imported").
 - SUB numbers taken by an undone import leave gaps.
 - Unit types an import created stay after Undo, as BoQ materials do.
+- Refunds, credit computations and the ledger brick's backfill must exclude `kind = 'opening'`: an opening is money received before Vento Real Estate and its books, so it is never refunded from here, never makes credit, and is never posted. An opening never changes status (no reversal or hold).
 
 ## Alternatives considered
 - Undo by ending or voiding (subscriptions cancelled, units archived): leaves records behind and breaks "removes exactly".

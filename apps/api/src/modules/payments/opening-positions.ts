@@ -90,6 +90,8 @@ type Sale = typeof subscriptions.$inferSelect
 function checkRow(row: OpeningRow, s: Sale | undefined, jobId: string, today: string): Sale {
   if (!s) throw notFound()
   const ref = subscriptionRef(s.number)
+  // The database ties an opening to a job (receipts_kind_fields) but not to its sale's job: this
+  // check is the only thing keeping one import's paid to date off another import's sale.
   if (s.importJobId !== jobId) {
     throw conflict('not_imported', `${ref} wasn't added by this import.`)
   }
@@ -180,16 +182,18 @@ export async function importOpeningPositions(
     )
     .returning({ id: receipts.id, subscriptionId: receipts.subscriptionId })
   const receiptOf = new Map(made.map((m) => [m.subscriptionId, m.id]))
-  const allocations = planned.flatMap(({ s, allocation }) =>
-    allocation.lines.map((l) => ({
+  const allocations = planned.flatMap(({ s, allocation }) => {
+    const receiptId = receiptOf.get(s.id)
+    if (!receiptId) throw new Error(`opening for ${s.id} was not written`)
+    return allocation.lines.map((l) => ({
       organizationId: ctx.organizationId,
-      receiptId: receiptOf.get(s.id) ?? '',
+      receiptId,
       subscriptionId: s.id,
       scheduleRowId: l.scheduleRowId,
       amount: l.amount,
       currency: s.currency,
-    })),
-  )
+    }))
+  })
   if (allocations.length) await tx.insert(receiptAllocations).values(allocations)
   const totals = totalsOf(rows)
   const p = await jobProject(tx, ctx, jobId)
@@ -221,6 +225,7 @@ export async function undoOpeningPositions(
       subscriptionId: receipts.subscriptionId,
       amount: receipts.amount,
       currency: receipts.currency,
+      asAt: receipts.receivedOn,
     })
     .from(receipts)
     .where(
@@ -252,7 +257,19 @@ export async function undoOpeningPositions(
     action: 'finance.opening_position.undone',
     actor: actorOf(ctx),
     target: projectTarget(p),
-    metadata: { jobId, projectId: p.id, entityId: p.entityId, ...totals },
+    // What was removed, sale by sale (ids and figures only, no buyer details).
+    metadata: {
+      jobId,
+      projectId: p.id,
+      entityId: p.entityId,
+      ...totals,
+      openings: openings.map((o) => ({
+        subscriptionId: o.subscriptionId,
+        amount: o.amount,
+        currency: o.currency,
+        asAt: o.asAt,
+      })),
+    },
   })
   return totals
 }

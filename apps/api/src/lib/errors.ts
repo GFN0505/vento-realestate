@@ -239,6 +239,7 @@ export type GuardName =
   | 'application_form_options_kept'
   | 'application_form_options_fixed'
   | 'import_jobs_born_staged'
+  | 'import_jobs_undone_now'
   | 'import_stamp_born'
   | 'import_stamp_fixed'
 

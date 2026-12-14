@@ -43,6 +43,8 @@ type SaleOptions = {
   depositPercent?: string
   /** The plan template, or null for the sale's own plan. */
   templateId?: string | null
+  /** Leave an existing unit's status alone (a test moves it later). */
+  keepUnitStatus?: boolean
 }
 
 export async function importedWorld(db: DbOrTx) {
@@ -144,7 +146,7 @@ export async function importedWorld(db: DbOrTx) {
       { id: s.id, entityId: s.entityId, projectId: s.projectId, number: `SUB-${number}` },
       { ...input, firstInstalmentOn: s.firstInstalmentOn },
     )
-    if (o.existingUnitId) {
+    if (o.existingUnitId && !o.keepUnitStatus) {
       await db
         .update(units)
         .set({ status: 'subscribed' })
@@ -168,10 +170,12 @@ export async function importedWorld(db: DbOrTx) {
 
   /**
    * Undo's first step: `undone` with undone_at = now() (this transaction), or, `earlier`, as a
-   * transaction that committed a moment ago left it.
+   * transaction that committed a moment ago left it. One test transaction has one now(), so the
+   * earlier stamp is written with triggers off (import_jobs_undone_now refuses it, rightly).
    */
-  const markUndone = (o: { earlier?: boolean } = {}) =>
-    db
+  const markUndone = async (o: { earlier?: boolean } = {}) => {
+    if (o.earlier) await db.execute(sql`set local session_replication_role = replica`)
+    await db
       .update(importJobs)
       .set({
         status: 'undone',
@@ -179,6 +183,8 @@ export async function importedWorld(db: DbOrTx) {
         undoneByUserId: w.aisha.user.id,
       })
       .where(eq(importJobs.id, job.id))
+    if (o.earlier) await db.execute(sql`set local session_replication_role = origin`)
+  }
 
   return {
     ...w,

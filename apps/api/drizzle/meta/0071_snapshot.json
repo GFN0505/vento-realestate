@@ -1,5 +1,5 @@
 {
-  "id": "ecac35b6-e0e5-48b2-8a45-1d919053c264",
+  "id": "a6340faa-1b61-4641-b452-609c63eaa094",
   "prevId": "320cd2fc-ac23-4383-bdde-704f09b523ba",
   "version": "7",
   "dialect": "postgresql",
@@ -21176,10 +21176,12 @@
           "tableTo": "import_jobs",
           "columnsFrom": [
             "organization_id",
+            "project_id",
             "import_job_id"
           ],
           "columnsTo": [
             "organization_id",
+            "project_id",
             "id"
           ],
           "onDelete": "no action",
@@ -25993,10 +25995,12 @@
           "tableTo": "import_jobs",
           "columnsFrom": [
             "organization_id",
+            "project_id",
             "import_job_id"
           ],
           "columnsTo": [
             "organization_id",
+            "project_id",
             "id"
           ],
           "onDelete": "no action",

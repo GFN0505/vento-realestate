@@ -15,7 +15,7 @@ import {
   subscriptions,
   units,
 } from '@/db/schema'
-import { isCheckViolation, isGuardViolation } from '@/lib/errors'
+import { isCheckViolation, isForeignKeyViolation, isGuardViolation } from '@/lib/errors'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { importedWorld } from '@/modules/payments/opening-positions.test-world'
 import { withRollback } from '@/test/db'
@@ -156,7 +156,7 @@ describe('migrations 0071 and 0072: imported sales', () => {
       }
     }))
 
-  it('deletes exactly them inside the transaction that undoes the import', () =>
+  it('deletes exactly them inside the undoing transaction: KYC, then profile, then contact', () =>
     withRollback(async (tx) => {
       const w = await importedWorld(tx)
       const s = await w.sale()
@@ -268,6 +268,100 @@ describe('migrations 0071 and 0072: imported sales', () => {
         .from(units)
         .where(eq(units.id, s.unitId))
       expect(unit?.status).toBe('subscribed')
+    }))
+
+  it('moves a unit to subscribed for an imported sale only during its commit', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const unitId = w.existing[0]?.id ?? ''
+      await w.sale({ existingUnitId: unitId, keepUnitStatus: true })
+      await w.markImported()
+      const late = await refused(tx, (i) =>
+        i.update(units).set({ status: 'subscribed' }).where(eq(units.id, unitId)),
+      )
+      expect(isGuardViolation(late, 'units_status_moves')).toBe(true)
+    }))
+
+  it('undoes a sales register import only at now() and within its 7 days', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      await w.markImported()
+      const stale = await refused(tx, (i) =>
+        i
+          .update(importJobs)
+          .set({
+            status: 'undone',
+            undoneAt: new Date(Date.now() - 60_000),
+            undoneByUserId: w.aisha.user.id,
+          })
+          .where(eq(importJobs.id, w.job.id)),
+      )
+      expect(isGuardViolation(stale, 'import_jobs_undone_now')).toBe(true)
+      // Imported eight days ago: the window has closed (written with triggers off, as time passing).
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx
+        .update(importJobs)
+        .set({
+          importedAt: sql`now() - interval '8 days'`,
+          undoUntil: sql`now() - interval '1 day'`,
+        })
+        .where(eq(importJobs.id, w.job.id))
+      await tx.execute(sql`set local session_replication_role = origin`)
+      const late = await refused(tx, () => w.markUndone())
+      expect(isGuardViolation(late, 'import_jobs_undone_now')).toBe(true)
+    }))
+
+  it('keeps a rescheduled sale’s new schedule and touched KYC, even while undoing', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const s = await w.sale()
+      const [row] = await tx
+        .select()
+        .from(scheduleRows)
+        .where(eq(scheduleRows.subscriptionId, s.subscriptionId))
+        .limit(1)
+      if (!row) throw new Error('no schedule row')
+      const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = row
+      await tx.insert(scheduleRows).values({ ...copy, version: 2 })
+      await tx.update(buyerKyc).set({ version: 2 }).where(eq(buyerKyc.contactId, s.contactId))
+      await w.markImported()
+      await w.markUndone()
+      const v2 = await refused(tx, (i) =>
+        i
+          .delete(scheduleRows)
+          .where(
+            and(eq(scheduleRows.subscriptionId, s.subscriptionId), eq(scheduleRows.version, 2)),
+          ),
+      )
+      expect(isGuardViolation(v2, 'sales_history_kept')).toBe(true)
+      const kyc = await refused(tx, (i) =>
+        i.delete(buyerKyc).where(eq(buyerKyc.contactId, s.contactId)),
+      )
+      expect(isGuardViolation(kyc, 'buyer_kyc_never_deleted')).toBe(true)
+    }))
+
+  it('never lets saved KYC look never collected', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const s = await w.sale()
+      const contact = { id: s.contactId, kind: 'individual' as const }
+      await createKyc(tx, w.org, contact, { savedBy: w.grace.user, status: 'pending' })
+      const error = await refused(tx, (i) =>
+        i
+          .update(buyerKyc)
+          .set({ savedAt: null, savedByUserId: null })
+          .where(eq(buyerKyc.contactId, s.contactId)),
+      )
+      expect(isGuardViolation(error, 'buyer_kyc_never_deleted')).toBe(true)
+    }))
+
+  it('ties an imported unit or sale to its job on the same project', () =>
+    withRollback(async (tx) => {
+      const w = await importedWorld(tx)
+      const error = await refused(tx, (i) =>
+        createUnits(i, w.org, w.pv, { numbers: ['P-01'], importJobId: w.job.id }),
+      )
+      expect(isForeignKeyViolation(error, 'units_import_job_fk')).toBe(true)
     }))
 
   it('lets only an import leave out the price list or the plan template', () =>

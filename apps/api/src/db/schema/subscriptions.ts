@@ -226,10 +226,11 @@ export const subscriptions = pgTable(
   (t) => [
     unique('subscriptions_org_id_unique').on(t.organizationId, t.id),
     // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    // The import that created it, on the same project (decision 0048).
     foreignKey({
       name: 'subscriptions_import_job_fk',
-      columns: [t.organizationId, t.importJobId],
-      foreignColumns: [importJobs.organizationId, importJobs.id],
+      columns: [t.organizationId, t.projectId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.projectId, importJobs.id],
     }),
     index('subscriptions_import_job_idx')
       .on(t.organizationId, t.importJobId)
