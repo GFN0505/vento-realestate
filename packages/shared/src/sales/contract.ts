@@ -15,10 +15,16 @@ import {
   saveApplicationFormInput,
 } from './application-form-schema'
 import {
+  acceptApplicationInput,
+  acceptApplicationOutput,
   applicationById,
   applicationDetail,
   applicationList,
   applicationRow,
+  applicationScanLink,
+  applicationScanLinkInput,
+  applicationsForBuyer,
+  applicationsForBuyerInput,
   blankApplicationPdfInput,
   declineApplicationInput,
   listApplicationsInput,
@@ -384,6 +390,21 @@ export const salesApplicationsContract = {
    * Compliance edit too (FORBIDDEN `compliance_needed`). CONFLICT `not_submitted`, `stale`.
    */
   decline: applications.input(declineApplicationInput).output(applicationDetail),
+  /**
+   * sales.create, and compliance.edit (FORBIDDEN `compliance_needed`): the applicant becomes a
+   * buyer (new, or the contact named) with KYC pending and the accepter as its maker; no unit is
+   * reserved. CONFLICT `not_submitted`, `stale`, `id_number_taken`, `possible_duplicate`,
+   * `rc_number_taken`, `buyer_archived`, `kind_mismatch`; BAD_REQUEST `time_zone_needed`.
+   * NOT_FOUND (a contact outside the caller's buyers).
+   */
+  accept: applications.input(acceptApplicationInput).output(acceptApplicationOutput),
+  /**
+   * sales.view and compliance.edit. A 5-minute download (attachment only) of a scan still held
+   * for review. NOT_FOUND once released (accepted) or erased.
+   */
+  scanLink: applications.input(applicationScanLinkInput).output(applicationScanLink),
+  /** sales.view. "From their application" on the buyer page: accepted applications in scope. */
+  forBuyer: applications.input(applicationsForBuyerInput).output(applicationsForBuyer),
   /** sales.create. The blank form of the project's company, drawn now. CONFLICT `pdf_failed`. */
   blankPdf: applications.input(blankApplicationPdfInput).output(z.file()),
 }

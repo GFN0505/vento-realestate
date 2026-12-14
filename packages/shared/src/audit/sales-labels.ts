@@ -144,12 +144,29 @@ export const salesWhat = {
     )
   },
   applicationExpired: (e: Event) => on('An application link expired', e),
-  applicationErased: (e: Event) => on('Erased an application’s personal data and files', e),
+  applicationErased: (e: Event) => {
+    const reason = text(e, 'reason')
+    const why = reason ? ERASED_WORDS[reason] : undefined
+    return on(
+      why
+        ? `Erased an application’s personal data and files (${why})`
+        : 'Erased an application’s personal data and files',
+      e,
+    )
+  },
   applicationLinkLocked: (e: Event) => on('An application link locked after 10 refused tries', e),
   applicationFormUpdated: (e: Event) => {
     const company = text(e, 'companyName')
     return on(company ? `Changed ${company}’s application form` : 'Changed the application form', e)
   },
+}
+
+/** Why an application was erased, in the trail's words (lower case, inside brackets). */
+const ERASED_WORDS: Readonly<Record<string, string>> = {
+  asked_to_stop: 'asked us to stop',
+  declined: '90 days after it was declined',
+  not_reviewed: 'not reviewed in time',
+  link_ended: '90 days after the link ended',
 }
 
 /** The decline reasons in the trail's words (lower case, inside brackets). */
