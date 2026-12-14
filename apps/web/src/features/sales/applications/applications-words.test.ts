@@ -62,6 +62,20 @@ describe('application words', () => {
     expect(canSendAgain(row({ status: 'submitted' }))).toBe(false)
   })
 
+  it('offer Send again on a link a person withdrew, never a locked, replaced or erased one', () => {
+    const withdrawn = (over: Partial<ApplicationRow>) =>
+      canSendAgain(row({ status: 'withdrawn', withdrawnReason: 'person', ...over }))
+    expect(withdrawn({})).toBe(true)
+    expect(withdrawn({ withdrawnReason: 'locked' })).toBe(false)
+    expect(
+      withdrawn({ withdrawnReason: 'replaced', replacedBy: { id: 'b', number: 'APP-0032' } }),
+    ).toBe(false)
+    expect(withdrawn({ erasedAt: '2027-03-09T00:00:00.000Z' })).toBe(false)
+    expect(
+      canSendAgain(row({ status: 'expired', replacedBy: { id: 'b', number: 'APP-0032' } })),
+    ).toBe(false)
+  })
+
   it('shares the link from the company, by first name, with when it ends', () => {
     expect(
       shareText({

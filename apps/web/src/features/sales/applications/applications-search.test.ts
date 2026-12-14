@@ -25,6 +25,13 @@ describe('the applications address', () => {
     ).toEqual({})
   })
 
+  it("keeps the review's Decline and Reserve, without the Send sheet's unit or plan", () => {
+    expect(validateApplicationsSearch({ sheet: 'decline', unit: UNIT, plan: PLAN })).toEqual({
+      sheet: 'decline',
+    })
+    expect(validateApplicationsSearch({ sheet: 'reserve' })).toEqual({ sheet: 'reserve' })
+  })
+
   it('reads the unit, type and plan only with the Send sheet, and a unit wins over a type', () => {
     expect(validateApplicationsSearch({ unit: UNIT, plan: PLAN })).toEqual({})
     expect(

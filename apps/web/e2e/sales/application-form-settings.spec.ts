@@ -71,7 +71,7 @@ test('Grace turns on Next of kin, replaces the declaration, previews and saves i
   await stranger.dispose()
 })
 
-test('Kemi, without Documents edit, reads the form and changes nothing', async ({
+test('Kemi, without Documents edit, reads the form and its preview, and changes nothing', async ({
   fixture,
   signIn,
 }) => {
@@ -84,7 +84,13 @@ test('Kemi, without Documents edit, reads the form and changes nothing', async (
   await expect(kemi.getByRole('switch', { name: /^Next of kin/ })).toBeDisabled()
   await expect(kemi.getByRole('textbox', { name: 'Declaration' })).toHaveAttribute('readonly', '')
   await expect(kemi.getByRole('button', { name: 'Save form' })).toHaveCount(0)
-  await expect(kemi.locator('iframe')).toHaveCount(0)
+  // The saved form's preview and its PDF (PR 5): what buyers get, never a draft.
+  await expect(kemi.getByTitle('Preview: application form')).toBeVisible()
+  const [pdf] = await Promise.all([
+    kemi.waitForEvent('download'),
+    kemi.getByRole('button', { name: 'Download PDF' }).click(),
+  ])
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/)
   // Nothing to count or fix: the words alone, and None for a blank intro.
   await expect(kemi.getByText(/\/ 3,000/)).toHaveCount(0)
   await expect(kemi.getByText('None', { exact: true })).toBeVisible()
