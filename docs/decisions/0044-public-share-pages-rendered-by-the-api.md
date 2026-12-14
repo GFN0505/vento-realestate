@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-08
 - **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 plan, question 3); built in Sales slice 3 PR 2 (`apps/api/src/public/`)
+- **Amended by:** [0046](0046-the-application-form-is-an-api-page-improved-by-one-script.md) for the application form only (it takes input, so one small script improves it).
 
 ## Context
 The availability and price sheet (Sales slice 3) is the first page anyone can open without

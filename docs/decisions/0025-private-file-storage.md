@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-27
 - **Status:** accepted (owner, 27 Nov 2026). Provider: Cloudflare R2 with EU jurisdiction, unless production hosting goes on AWS, then S3 af-south-1; the account is set up before production. The NDPA basis and DPIA are confirmed before `land` leaves `internal`.
+- **Amended by:** [0047](0047-application-files-held-for-review.md): files held for review live under `review/`, which may be deleted; `kept/` stays undeletable.
 
 ## Context
 Land & title is the first feature that stores files: title documents that name sellers and families
