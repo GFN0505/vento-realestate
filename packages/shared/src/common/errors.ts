@@ -183,6 +183,11 @@ export const badRequestReason = z.enum([
   // Sales slice 4: the buyer application form.
   /** The unit, type or plan a link names isn't sellable or offered on that project now. */
   'interest_invalid',
+  // Payments slice 3: opening positions (paid before Vento Real Estate).
+  /** Paid to date above what the sale's schedule owes ("… more than its price. Check the figure."). */
+  'paid_over_total',
+  /** An opening twice for one sale, at or below 0, or dated outside its sale and today. */
+  'opening_invalid',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -602,6 +607,8 @@ export const conflictReason = z.enum([
   'kind_mismatch',
   /** Use {name} with an application whose ID number isn't the one on that buyer's KYC. */
   'id_differs',
+  // Payments slice 3: an opening position for a sale another import (or no import) added.
+  'not_imported',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

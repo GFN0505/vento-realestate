@@ -531,6 +531,12 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Changed the application form',
     salesWhat.applicationFormUpdated,
   ),
+  'sales.import.imported': s('sales', 'Imported a sales register', salesWhat.registerImported),
+  'sales.import.undone': s(
+    'sales',
+    'Undid a sales register import',
+    salesWhat.registerImportUndone,
+  ),
   'sales.schedule.created': s('sales', 'Made the payment schedule', paymentsWhat.scheduleCreated),
   'sales.schedule.voided': s('sales', 'Voided the payment schedule', paymentsWhat.scheduleVoided),
   'sales.schedule.deposit_moved': s('sales', 'Moved the deposit date', paymentsWhat.depositMoved),
@@ -568,6 +574,16 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   ),
   'finance.receipt.reversed': s('finance', 'Reversed a receipt', paymentsWhat.receiptReversed),
   'finance.receipt.emailed': s('finance', 'Emailed a receipt', paymentsWhat.receiptEmailed),
+  'finance.opening_position.imported': s(
+    'finance',
+    'Imported paid to date',
+    paymentsWhat.openingImported,
+  ),
+  'finance.opening_position.undone': s(
+    'finance',
+    'Removed imported paid to date',
+    paymentsWhat.openingUndone,
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

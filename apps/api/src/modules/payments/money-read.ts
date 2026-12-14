@@ -244,6 +244,19 @@ export async function subscriptionMoney(
   )
 }
 
+const lineOf = (r: PaidRow): ScheduleLine => ({
+  id: r.id,
+  position: r.position,
+  kind: r.kind,
+  instalmentNumber: r.instalment_number,
+  label: r.label,
+  dueOn: r.due_on,
+  amount: r.amount,
+  currency: r.currency,
+  paid: r.paid,
+  status: r.status,
+})
+
 /** The Payment plan card: every row of the newest version, with what was paid and its status. */
 export async function scheduleOf(
   db: DbOrTx,
@@ -251,19 +264,26 @@ export async function scheduleOf(
   subscriptionId: string,
   today: string,
 ): Promise<ScheduleLine[]> {
-  const rows = await paidRows(db, organizationId, [subscriptionId], today)
-  return rows.map((r) => ({
-    id: r.id,
-    position: r.position,
-    kind: r.kind,
-    instalmentNumber: r.instalment_number,
-    label: r.label,
-    dueOn: r.due_on,
-    amount: r.amount,
-    currency: r.currency,
-    paid: r.paid,
-    status: r.status,
-  }))
+  return (await paidRows(db, organizationId, [subscriptionId], today)).map(lineOf)
+}
+
+/**
+ * `scheduleOf` for many subscriptions in one query (an import's opening positions), by id. Ids of
+ * another organization, or without rows, are simply absent.
+ */
+export async function schedulesOf(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptionIds: readonly string[],
+  today: string,
+): Promise<Map<string, ScheduleLine[]>> {
+  const out = new Map<string, ScheduleLine[]>()
+  for (const r of await paidRows(db, organizationId, subscriptionIds, today)) {
+    const lines = out.get(r.subscription_id) ?? []
+    lines.push(lineOf(r))
+    out.set(r.subscription_id, lines)
+  }
+  return out
 }
 
 /**

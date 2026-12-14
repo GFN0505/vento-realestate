@@ -1,5 +1,6 @@
 import { Decimal } from '../common/decimal'
 import { hasHiddenCharacters } from '../common/text'
+import { type ParsedNumber, parseMoneyText, parseQuantityText } from '../import/cells'
 import type { ImportProblem, ImportRowKind, ImportRowStatus } from '../import/schema'
 import { PHASE_LABELS, PROJECT_PHASES, type ProjectPhase } from './catalog'
 import { displayMoney, isAmountTooLarge, LUMP_SUM_UNIT, lineAmount } from './costs-catalog'
@@ -7,6 +8,9 @@ import { displayMoney, isAmountTooLarge, LUMP_SUM_UNIT, lineAmount } from './cos
 // The BoQ import's rules (plan §2, decision 0033), pure and shared: the browser's preview uses
 // them to suggest, and the server runs them again on every row it stages, so nothing the
 // browser worked out is trusted. Cells arrive as text, exactly as the spreadsheet showed them.
+
+// The number readers moved to the kind-neutral cells (sales slice 5); kept here for BoQ callers.
+export { type ParsedNumber, parseMoneyText, parseQuantityText } from '../import/cells'
 
 export const BOQ_IMPORT_FIELDS = [
   'description',
@@ -102,45 +106,6 @@ export function phaseFromSection(text: string | null | undefined): ProjectPhase 
     if (words.some((w) => hasWord(t, w))) return phase
   }
   return null
-}
-
-export type ParsedNumber =
-  | { ok: true; value: string; rounded: boolean }
-  | { ok: false; reason: 'unreadable' | 'negative' | 'too_large' | 'ambiguous' }
-
-/** Thousands commas in their places, then an optional point: "1,234,567.89". */
-const GROUPED = /^\d{1,3}(,\d{3})+(\.\d+)?$/
-
-function parseNumber(text: string, decimals: number, maxWhole: number): ParsedNumber | null {
-  let t = text.trim()
-  if (t === '') return null
-  // "₦9,800.00", "N9,800", "NGN 9 800": the currency and spaces go.
-  t = t.replace(/^(₦|ngn|n)\s*/i, '').replace(/[\s\u00a0]/g, '')
-  // Accounting nil: a lone dash ("₦ -", "–") is zero.
-  if (/^[-–—]$/.test(t))
-    return { ok: true, value: new Decimal(0).toFixed(decimals), rounded: false }
-  if (/^\(.*\)$/.test(t) || /^[-–—]/.test(t)) return { ok: false, reason: 'negative' }
-  if (t.includes(',')) {
-    // "1.234,56" (a decimal comma) or "9,8": which is the point can't be told, so never guess.
-    if (!GROUPED.test(t))
-      return { ok: false, reason: /^[\d.,]+$/.test(t) ? 'ambiguous' : 'unreadable' }
-    t = t.replace(/,/g, '')
-  }
-  if (!/^\d+(\.\d+)?$/.test(t)) return { ok: false, reason: 'unreadable' }
-  const d = new Decimal(t)
-  const value = d.toDecimalPlaces(decimals)
-  if (value.trunc().toFixed(0).length > maxWhole) return { ok: false, reason: 'too_large' }
-  return { ok: true, value: value.toFixed(decimals), rounded: !value.eq(d) }
-}
-
-/** Money as the file shows it, to the kobo (rounded half up, `rounded` says so). Blank → null. */
-export function parseMoneyText(text: string | null | undefined): ParsedNumber | null {
-  return parseNumber(text ?? '', 2, 12)
-}
-
-/** A quantity, kept to 3 decimals. Blank → null. */
-export function parseQuantityText(text: string | null | undefined): ParsedNumber | null {
-  return parseNumber(text ?? '', 3, 11)
 }
 
 /**

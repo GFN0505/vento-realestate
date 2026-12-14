@@ -202,13 +202,13 @@ staged ──Import──▶ imported ──Undo (≤7 days, nothing depends)─
   Never a name, phone or email in audit, logs or errors.
 - `undo.ts`, under the job lock, then the subscriptions `FOR UPDATE` in id order:
   1. window and dependency checks (§2);
-  2. `status = 'undone', undone_at = now()`;
+  2. `status = 'undone', undone_at = now()` (written in SQL as `now()`, never the app's clock: the `import_jobs_undone_now` guard refuses anything else, and refuses after `undo_until`);
   3. `undoOpeningPositions`;
-  4. delete schedule rows and subscriptions;
+  4. delete schedule rows (version 1 only), then subscriptions;
   5. matched units back to `available`;
-  6. delete created units, then KYC and profiles the job created;
-  7. remove the buyer role where `buyerRoleAdded`;
-  8. delete created contacts;
+  6. delete created units, then, per created buyer, the KYC row first (it refers to the profile), then the buyer profile;
+  7. then remove the buyer role where `buyerRoleAdded` (a matched contact keeps its record);
+  8. last, delete created contacts (KYC, then profile, then the contact or its role: each is referred to by the one before);
   9. audit `.undone` twice.
 
   Unit types it created stay (the BoQ materials rule in 0033). SUB numbers leave a gap.

@@ -1606,6 +1606,36 @@ export async function createImportJob(
 }
 
 /**
+ * A staged sales register import on `project` (Sales slice 5), its rows left out: what an
+ * import's records are stamped with while it is being imported.
+ */
+export async function createSalesRegisterJob(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: { by?: Pick<TestUser, 'id'> } = {},
+) {
+  const [job] = await db
+    .insert(importJobs)
+    .values({
+      organizationId: org.id,
+      kind: 'sales_register',
+      projectId: project.id,
+      fileName: 'parkview-register.xlsx',
+      fileBytes: 21_400,
+      fileSha256: 'e'.repeat(64),
+      sheetName: 'Register',
+      headerRow: 1,
+      mapping: { unitNumber: 'A', unitType: 'B' },
+      rowCount: 2,
+      createdByUserId: (options.by ?? org.owner).id,
+    })
+    .returning()
+  if (!job) throw new Error('sales register job insert failed')
+  return job
+}
+
+/**
  * A vendor (decision 0036): a contact with the vendor role and its profile, written straight to
  * the tables (no audit). BUA Distributors Ltd, VAT registered, cement and blocks, unless given.
  */
@@ -2014,6 +2044,8 @@ export async function createUnits(
     status?: UnitStatus
     areaId?: string | null
     archived?: boolean
+    /** Units a sales register import created. */
+    importJobId?: string
   } = {},
 ) {
   const type = options.type ?? (await createUnitType(db, org, project))
@@ -2032,6 +2064,7 @@ export async function createUnits(
         sizeSqm: type.sizeSqm,
         status: options.status ?? ('available' as const),
         createdByUserId: org.owner.id,
+        importJobId: options.importJobId ?? null,
         ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
       })),
     )
@@ -2133,6 +2166,8 @@ export async function createBuyer(
     address?: string | null
     rcNumber?: string | null
     archived?: boolean
+    /** A buyer a sales register import created (stamps the contact and profile). */
+    importJobId?: string
   } = {},
 ) {
   const [contact] = await db
@@ -2150,6 +2185,7 @@ export async function createBuyer(
       rcNumber: options.rcNumber ?? null,
       roles: ['buyer'],
       createdByUserId: org.owner.id,
+      importJobId: options.importJobId ?? null,
     })
     .returning()
   if (!contact) throw new Error('contact insert failed')
@@ -2157,6 +2193,7 @@ export async function createBuyer(
     organizationId: org.id,
     contactId: contact.id,
     createdByUserId: org.owner.id,
+    importJobId: options.importJobId ?? null,
     ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
   })
   await db.insert(buyerKyc).values({ organizationId: org.id, contactId: contact.id })

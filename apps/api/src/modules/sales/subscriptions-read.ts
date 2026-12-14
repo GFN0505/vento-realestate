@@ -56,6 +56,7 @@ const rowColumns = {
   contractPriceNgn: subscriptions.contractPriceNgn,
   subscribedOn: subscriptions.subscribedOn,
   offerValidUntil: subscriptions.offerValidUntil,
+  imported: sql<boolean>`${subscriptions.importJobId} is not null`,
 }
 
 function from(db: DbOrTx) {
@@ -106,6 +107,7 @@ async function toRows(db: DbOrTx, organizationId: string, rows: RawRow[], today:
       overdue: Boolean(m?.overdue),
       subscribedOn: r.subscribedOn,
       offerValidUntil: r.offerValidUntil,
+      imported: r.imported,
     }
   })
 }
@@ -293,7 +295,8 @@ export async function getSubscription(
             eq(unitTypes.id, units.unitTypeId),
           ),
         )
-        .innerJoin(
+        // An imported sale has no price list (decision 0048).
+        .leftJoin(
           priceLists,
           and(
             eq(priceLists.organizationId, subscriptions.organizationId),
@@ -379,6 +382,8 @@ export async function getSubscription(
     entityName: s.entityName,
     unitTypeName: s.unitTypeName,
     salesAgentName: s.agentName,
+    // The import transaction made it, so its creation day is the import's (Lagos).
+    importedOn: sub.importJobId ? lagosTodayIso(sub.createdAt) : null,
     lines: {
       priceListName: s.priceListName,
       listPrice: sub.listPrice,
