@@ -25,6 +25,8 @@ import {
   applicationScanLinkInput,
   applicationsForBuyer,
   applicationsForBuyerInput,
+  applicationsToReviewCount,
+  applicationsToReviewCountInput,
   blankApplicationPdfInput,
   declineApplicationInput,
   listApplicationsInput,
@@ -374,14 +376,23 @@ export const salesApplicationsContract = {
    */
   send: applications.input(sendApplicationInput).output(sendApplicationOutput),
   /**
-   * sales.create. A new link with the same details; the old one is withdrawn. CONFLICT `not_sent`,
-   * `project_archived`, `entity_archived`, `too_many_open_links`.
+   * sales.create. A new link with the same details, from a live, expired or withdrawn link (a
+   * live one is withdrawn as `replaced`). CONFLICT `not_sent` once it's been used, replaced,
+   * locked after 10 refused submits or erased; `project_archived`, `entity_archived`,
+   * `too_many_open_links`.
    */
   resend: applications.input(applicationById).output(sendApplicationOutput),
   /** sales.create. The link stops working at once. CONFLICT `not_sent`. */
   withdraw: applications.input(applicationById).output(applicationRow),
   /** sales.view. Company and project limits apply; `entityId` narrows within them. */
   list: applications.input(listApplicationsInput).output(applicationList),
+  /**
+   * sales.view. The Applications tab's badge: what the To review chip would count, in the same
+   * company and project scope, without reading any applicant.
+   */
+  toReviewCount: applications
+    .input(applicationsToReviewCountInput)
+    .output(applicationsToReviewCount),
   /** sales.view; the KYC part needs compliance.view (else `kycHidden`). */
   get: applications.input(applicationById).output(applicationDetail),
   /**
@@ -414,9 +425,15 @@ export const salesApplicationFormContract = {
   get: applications.input(applicationFormInput).output(applicationForm),
   /** sales.view and documents.edit with that company and no project limit. CONFLICT `stale`. */
   save: applications.input(saveApplicationFormInput).output(applicationForm),
-  /** sales.view and documents.edit. The public page's HTML for a draft, for a sandboxed iframe. */
+  /**
+   * The public page's HTML, for a sandboxed iframe: the saved form with sales.view (company in
+   * reach), a draft with documents.edit as well (FORBIDDEN `permission`).
+   */
   preview: applications.input(previewApplicationFormInput).output(applicationFormPreview),
-  /** sales.view and documents.edit. The blank PDF of the saved form or a draft. CONFLICT `pdf_failed`. */
+  /**
+   * The blank PDF: the saved form with sales.view (company in reach), a draft with documents.edit
+   * as well (FORBIDDEN `permission`). CONFLICT `pdf_failed`.
+   */
   pdf: applications.input(applicationFormPdfInput).output(z.file()),
 }
 
