@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleJpeg } from '@/db/sample-files'
 import { stripJpegMetadata } from './jpeg-clean'
-import { jpegMetadataProblem } from './jpeg-segments'
+import { jpegMetadataProblem, MAX_HEADER_SEGMENTS, walkJpeg } from './jpeg-segments'
 
 const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0))
 
@@ -54,5 +54,43 @@ describe('stripJpegMetadata', () => {
     const started = performance.now()
     expect(stripJpegMetadata(file)).toEqual(canvas)
     expect(performance.now() - started).toBeLessThan(1000)
+  })
+})
+
+describe('hostile JPEGs (security review: 10 MB of markers)', () => {
+  const TEN_MB = 10 * 1024 * 1024
+  const header = (unit: number[]) => {
+    const out = new Uint8Array(TEN_MB)
+    out.set([0xff, 0xd8])
+    for (let at = 2; at + unit.length <= out.length; at += unit.length) out.set(unit, at)
+    return out
+  }
+
+  it('refuses 10 MB of restart markers outside a scan without listing them', () => {
+    const file = header([0xff, 0xd0])
+    const before = process.memoryUsage().heapUsed
+    expect(walkJpeg(file)).toEqual({ ok: false })
+    expect(stripJpegMetadata(file)).toBeNull()
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(50 * 1024 * 1024)
+  })
+
+  it('refuses 10 MB of empty APP1 segments after 512, keeping the walk bounded', () => {
+    const file = header([0xff, 0xe1, 0x00, 0x02])
+    const before = process.memoryUsage().heapUsed
+    expect(walkJpeg(file)).toEqual({ ok: false })
+    expect(stripJpegMetadata(file)).toBeNull()
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(50 * 1024 * 1024)
+  })
+
+  it('still reads a photo with a few hundred header segments', () => {
+    const many = Array.from({ length: 300 }, () => segment(0xe4, [1, 2]))
+    const file = withSegments(canvas, ...many)
+    expect(jpegMetadataProblem(file)).toBeNull()
+    expect(stripJpegMetadata(file)).toEqual(file)
+    const tooMany = withSegments(
+      canvas,
+      ...Array.from({ length: MAX_HEADER_SEGMENTS + 1 }, () => segment(0xe4, [1])),
+    )
+    expect(walkJpeg(tooMany)).toEqual({ ok: false })
   })
 })

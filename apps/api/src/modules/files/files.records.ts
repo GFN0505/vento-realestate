@@ -217,6 +217,11 @@ export async function signDownload(
   fileId: string,
   options: { purpose: FilePurpose; disposition: 'inline' | 'attachment'; filename: string },
 ): Promise<DownloadLink> {
+  // A file a stranger sent (an applicant's ID photo or CAC PDF, not yet scanned for malware) is
+  // never opened in the browser: always a download (security review, decision 0047).
+  if (options.purpose === 'application_document' && options.disposition !== 'attachment') {
+    throw new Error('application documents are downloaded as attachments only')
+  }
   const [file] = await ctx.db
     .select({ objectKey: files.objectKey, contentType: files.contentType, purpose: files.purpose })
     .from(files)
@@ -401,7 +406,8 @@ export async function recordReviewFiles(
 
 /**
  * Deletes objects put for a submit that didn't commit (a lost race, a failure). `review/` keys
- * are deletable (the driver checks); a failure here leaves an orphan for the bucket reconcile.
+ * are deletable (the driver checks); a failure here leaves an orphan nothing
+ * serves (no listing reconcile exists yet: RUNBOOK §14, plan §14 risk 6).
  */
 export async function discardReviewObjects(
   storage: Storage,

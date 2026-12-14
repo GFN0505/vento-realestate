@@ -24,8 +24,16 @@ export type JpegWalk =
   /** Not a JPEG, a broken or truncated segment, no scan, or no end. */
   | { ok: false; trailing?: undefined }
 
-/** Markers with no length field: TEM and RST0–RST7. */
+/** Markers with no length field: TEM and RST0–RST7. Only meaningful inside a scan. */
 const standalone = (marker: number) => marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)
+
+/**
+ * Segments a real photo has: a dozen before its first scan, a few dozen more for a progressive
+ * one. Past these a file is refused, so a hostile one (10 MB of empty segments) costs a bounded
+ * list, never millions of objects (security review: one file made 500+ MB of segment records).
+ */
+export const MAX_HEADER_SEGMENTS = 512
+export const MAX_SEGMENTS = 2048
 
 /** Inside a scan: a stuffed 0xFF00, a restart marker, or fill bytes don't end it. */
 const continuesScan = (next: number) =>
@@ -68,13 +76,10 @@ export function walkJpeg(bytes: Uint8Array): JpegWalk {
         ? { ok: true, segments }
         : { ok: false, trailing: true, segments, end: at + 2 }
     }
-    // A second SOI outside a scan is an image inside the image.
-    if (marker === SOI || marker === 0x00) return { ok: false }
-    if (standalone(marker)) {
-      segments.push({ marker, offset: at, length: 0 })
-      at += 2
-      continue
-    }
+    // A second SOI outside a scan is an image inside the image; a restart or TEM marker outside
+    // a scan means nothing (scanEnd steps over the ones inside), so it's refused, not listed.
+    if (marker === SOI || marker === 0x00 || standalone(marker)) return { ok: false }
+    if (segments.length >= (sawScan ? MAX_SEGMENTS : MAX_HEADER_SEGMENTS)) return { ok: false }
     if (at + 3 >= bytes.length) return { ok: false }
     const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0)
     if (length < 2 || at + 2 + length > bytes.length) return { ok: false }

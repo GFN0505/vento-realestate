@@ -34,18 +34,16 @@ export function stripJpegMetadata(bytes: Uint8Array): Uint8Array | null {
   const end = walk.ok ? bytes.length : walk.end
   const drop = walk.segments.filter((s) => s.marker !== EOI && isMetadata(bytes, s))
   if (drop.length === 0 && end === bytes.length) return bytes
-  const parts: Uint8Array[] = []
+  // Copied span by span into one buffer sized up front: no list of slices to hold.
+  const removed = drop.reduce((n, s) => n + 2 + s.length, 0)
+  const out = new Uint8Array(end - removed)
   let from = 0
+  let at = 0
   for (const s of drop) {
-    parts.push(bytes.subarray(from, s.offset))
+    out.set(bytes.subarray(from, s.offset), at)
+    at += s.offset - from
     from = s.offset + 2 + s.length
   }
-  parts.push(bytes.subarray(from, end))
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
-  let at = 0
-  for (const p of parts) {
-    out.set(p, at)
-    at += p.length
-  }
+  out.set(bytes.subarray(from, end), at)
   return jpegMetadataProblem(out) === null ? out : null
 }
