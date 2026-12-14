@@ -85,16 +85,19 @@ export async function blankProjectPdf(ctx: Ctx, projectId: string): Promise<File
   return new File([bytes], pdfFilename(`${project.name} application form.pdf`), { type: PDF })
 }
 
-/** documents.edit with the whole company: the saved form, or the draft on the settings page. */
+/**
+ * The saved form for anyone who sees it (sales.view, the company in reach), or the draft on the
+ * settings page for someone who could save it (documents.edit with the whole company).
+ */
 export async function blankCompanyPdf(
   ctx: Ctx,
   input: { entityId: string; draft?: Draft | undefined },
 ): Promise<File> {
   const company = await companyOf(ctx.db, ctx, input.entityId)
-  if (!canEditForm(ctx, company.id)) {
+  if (input.draft && !canEditForm(ctx, company.id)) {
     throw forbidden(
       'permission',
-      'Only people who can change documents for this company can print its form.',
+      'Only people who can change documents for this company can print a draft of its form.',
     )
   }
   const bytes = await draw(ctx, company.id, null, input.draft ?? null)
