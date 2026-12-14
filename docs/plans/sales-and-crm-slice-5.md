@@ -380,7 +380,7 @@ There's no approval rule (question 2). Company and project limits apply to every
   - Sales without `finance.edit` is refused on a job with money.
 - **Isolation:** another organization's job, area or type id answers NOT_FOUND on rows, fixRow, fixGroup, commit, discard and undo. A staged job opened by a colleague is NOT_FOUND.
 - **Redaction:** a logger spy sees no cell text during `addRows`, a failed `check` or a refused `commit`.
-- **Perf:** 2,000 rows (half sold, 24 months) commit in ≤ 15 s and Undo in ≤ 3 s locally; report the numbers.
+- **Perf:** 2,000 rows (half sold, 24 months) commit in ≤ 15 s and Undo in ≤ 4 s locally (raised from 3 s on 14 Dec: Undo measured 2.6–3.0 s after it took the contact-keys lock for safety); report the numbers.
 - **PDF:** the page-number guard for every document.
 
 **Web:**

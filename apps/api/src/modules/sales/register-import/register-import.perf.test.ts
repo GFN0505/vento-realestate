@@ -14,7 +14,7 @@ const SOLD = 1_000
 describe.skipIf(process.env.PERF !== '1')('a 2,000-row sales register', () => {
   // Committed on the real pool (as the concurrency tests are), so each step's deferred checks
   // (a schedule's rows balance its sale) run inside the timing, as they do in production.
-  it('checks, imports within 15 s and undoes within 3 s', { timeout: 120_000 }, async () => {
+  it('checks, imports within 15 s and undoes within 4 s', { timeout: 120_000 }, async () => {
     const w = await registerWorld(db)
     const c = w.client()
     const rows = [
@@ -45,6 +45,6 @@ describe.skipIf(process.env.PERF !== '1')('a 2,000-row sales register', () => {
       undo: Math.round(undoMs),
     })
     expect(commitMs).toBeLessThan(15_000)
-    expect(undoMs).toBeLessThan(3_000)
+    expect(undoMs).toBeLessThan(4_000)
   })
 })
