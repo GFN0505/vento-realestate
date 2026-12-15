@@ -2,7 +2,15 @@
 // that modules/sales may import. Slice 1 PR 1 offers the templates and the plan a sale must use;
 // Sales slice 3 adds the schedule, the money read and payment instructions; Sales slice 5 the
 // imported sale's schedule and its opening position (payments slice 3, decision 0048); Sales slice
-// 6 the cleared % paid and overdue as SQL, for readiness to allocate (decision 0049).
+// 6 the cleared % paid and overdue as SQL, for readiness to allocate (decision 0049); Sales slice 7
+// ageing as SQL (overdue facts, buckets and totals) for Overdue buyers and Home.
+export {
+  bucketSql,
+  type OverdueTotals,
+  overdueDaysSql,
+  overdueFactsSql,
+  overdueTotals,
+} from './ageing'
 export {
   clearedPaidAtLeastSql,
   depositPaidSql,
