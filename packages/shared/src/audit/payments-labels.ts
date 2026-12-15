@@ -43,6 +43,14 @@ export const paymentsWhat = {
   receiptDuplicate: (e: Event) => on('Recorded a receipt with the same reference anyway', e),
   receiptReversed: (e: Event) => on('Reversed a receipt', e),
   receiptEmailed: (e: Event) => on('Emailed a receipt', e),
+  /** "Emailed a statement of account · SUB-0098" or "Downloaded …". */
+  statementIssued: (e: Event) =>
+    on(
+      e.metadata?.delivery === 'email'
+        ? 'Emailed a statement of account'
+        : 'Downloaded a statement of account',
+      e,
+    ),
   openingImported: (e: Event) => on(openingWords('Imported paid to date', e), e),
   openingUndone: (e: Event) => on(openingWords('Removed imported paid to date', e), e),
 }

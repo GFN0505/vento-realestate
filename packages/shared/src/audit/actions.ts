@@ -377,6 +377,9 @@ export const AUDIT_ACTIONS = [
   /** The last approval: `metadata.reason`, approvers. */
   'finance.receipt.reversed',
   'finance.receipt.emailed',
+  // Payments slice 4: a statement of account drawn (never stored). Targets the subscription with
+  // `metadata.asAt` and `metadata.delivery` (`download` or `email`); never the buyer's details.
+  'finance.statement.issued',
   // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
   // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
   'finance.opening_position.imported',

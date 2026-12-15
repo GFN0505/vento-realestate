@@ -583,6 +583,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   ),
   'finance.receipt.reversed': s('finance', 'Reversed a receipt', paymentsWhat.receiptReversed),
   'finance.receipt.emailed': s('finance', 'Emailed a receipt', paymentsWhat.receiptEmailed),
+  'finance.statement.issued': s(
+    'finance',
+    'Made a statement of account',
+    paymentsWhat.statementIssued,
+  ),
   'finance.opening_position.imported': s(
     'finance',
     'Imported paid to date',
