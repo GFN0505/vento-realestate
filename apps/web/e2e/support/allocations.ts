@@ -17,7 +17,8 @@ export { expect, toastOf }
 
 export type AllocationsFixture = Omit<BuyersFixture, 'members'> & {
   members: BuyersFixture['members'] & {
-    facility: { email: string; name: string; totpSecret: string }
+    /** Only with the `facility` option. */
+    facility?: { email: string; name: string; totpSecret: string }
   }
 }
 
@@ -26,7 +27,10 @@ type Role = keyof AllocationsFixture['members']
 export const PHONE_WIDTH = 375
 
 export const test = base.extend<{
-  /** `blocked`: an active caveat on Victoria Gardens Phase 2's land (`test.use`). */
+  /**
+   * `blocked`: an active caveat on Victoria Gardens Phase 2's land; `facility`: adds Kunle
+   * Balogun (Facility). Set with `test.use`.
+   */
   fixtureOption: string | undefined
   fixture: AllocationsFixture
   signIn: (role: Role) => Promise<Page>
@@ -46,7 +50,9 @@ export const test = base.extend<{
         await page.setViewportSize({ width: PHONE_WIDTH, height: 812 })
       }
       await stubTiles(page)
-      await signInAs(page, fixture.members[role], fixture.password)
+      const member = fixture.members[role]
+      if (!member) throw new Error(`Sign in as ${role}: use test.use({ fixtureOption: '${role}' })`)
+      await signInAs(page, member, fixture.password)
       return page
     })
     await Promise.all(contexts.map((c) => c.close()))

@@ -218,27 +218,35 @@ test("the card's buttons and the remove confirm, as the owner in dark mode: Down
   await top.getByRole('button', { name: 'Remove v3' }).click()
   await expect(toastOf(owner, 'Contract v3 removed')).toBeVisible()
   await expect(docs.getByText('Contract of sale v1')).toBeVisible()
+  // The button that opened the confirm is gone: focus waits on the contract's title.
+  await expect(docs.getByText('Contract of sale v1')).toBeFocused()
   await earlier.click()
   await expect(earlier).toHaveAttribute('aria-expanded', 'false')
   await expectAccessible(owner)
 })
 
-test('Facility and an auditor see only that a contract is on file; a sale with none says so', async ({
-  signIn,
-}) => {
-  const kunle = await signIn('facility')
-  await openSale(kunle, 'Chidi Eze')
-  await expect(documentsOf(kunle).getByText('Signed contract on file · v1')).toBeVisible()
-  await expect(
-    documentsOf(kunle).getByRole('button', { name: /contract|^Upload|^Remove this/ }),
-  ).toHaveCount(0)
-  await expectAccessible(kunle)
+test.describe('with Facility', () => {
+  test.use({ fixtureOption: 'facility' })
 
-  const kemi = await signIn('auditor')
-  await openSale(kemi, 'Adaeze Okonkwo')
-  await expect(documentsOf(kemi).getByText('No signed contract yet.')).toBeVisible()
-  await expect(documentsOf(kemi).getByRole('button', { name: /contract|^Upload/ })).toHaveCount(0)
-  // The address can't open the sheet without Sales edit.
-  await kemi.goto(`${kemi.url()}?sheet=upload-contract`)
-  await expect(uploadSheetOf(kemi)).toHaveCount(0)
+  test('Facility and an auditor see only that a contract is on file; a sale with none says so', async ({
+    signIn,
+  }) => {
+    const kunle = await signIn('facility')
+    await openSale(kunle, 'Chidi Eze')
+    await expect(documentsOf(kunle).getByText('Signed contract on file')).toBeVisible()
+    await expect(
+      documentsOf(kunle).getByRole('button', { name: /contract|^Upload|^Remove this/ }),
+    ).toHaveCount(0)
+    await expectAccessible(kunle)
+
+    const kemi = await signIn('auditor')
+    await openSale(kemi, 'Adaeze Okonkwo')
+    await expect(documentsOf(kemi).getByText('No signed contract yet.')).toBeVisible()
+    await expect(documentsOf(kemi).getByRole('button', { name: /contract|^Upload/ })).toHaveCount(0)
+    // The address can't open the sheet without Sales edit.
+    const address = new URL(kemi.url())
+    address.searchParams.set('sheet', 'upload-contract')
+    await kemi.goto(address.toString())
+    await expect(uploadSheetOf(kemi)).toHaveCount(0)
+  })
 })

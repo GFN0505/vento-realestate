@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ContractVersion, SubscriptionDetail } from '@vento/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -83,6 +83,17 @@ describe('the signed contract on the Documents card', () => {
     expect(screen.queryByRole('button', { name: /^Remove this version/ })).toBeNull()
   })
 
+  it('says plainly when a download fails', async () => {
+    const user = userEvent.setup()
+    api.link.mockRejectedValue(new Error('network'))
+    row(withContract())
+    await user.click(screen.getByRole('button', { name: 'Download, contract v2' }))
+    expect(toasts.error).toHaveBeenCalledWith(
+      "The contract couldn't be downloaded. Try again in a moment.",
+      expect.anything(),
+    )
+  })
+
   it('opens the earlier versions with their note and their own Download', async () => {
     const user = userEvent.setup()
     row(withContract(), [version(2, { current: true }), version(1, { note: 'Witnessed in Lekki' })])
@@ -103,7 +114,7 @@ describe('the signed contract on the Documents card', () => {
       byName: 'Olumide Bankole',
       reason: 'Wrong buyer',
     }
-    row(withContract({ removeContract: true }), [
+    row(withContract({ removeContract: true, seeRemovedContracts: true }), [
       version(3, { removed }),
       version(2, { current: true }),
       version(1),
@@ -117,7 +128,10 @@ describe('the signed contract on the Documents card', () => {
   it('asks why before removing the current version, and says which becomes current', async () => {
     const user = userEvent.setup()
     api.remove.mockResolvedValue(version(2, { removed: { at: '', byName: '', reason: '' } }))
-    row(withContract({ removeContract: true }), [version(2, { current: true }), version(1)])
+    row(withContract({ removeContract: true, seeRemovedContracts: true }), [
+      version(2, { current: true }),
+      version(1),
+    ])
     await user.click(screen.getByRole('button', { name: 'Remove this version, contract v2' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Remove contract v2?' })
     expect(dialog).toHaveTextContent(
@@ -130,6 +144,8 @@ describe('the signed contract on the Documents card', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove v2' }))
     expect(api.remove).toHaveBeenCalledWith({ id: id('c2'), reason: 'Unsigned draft uploaded' })
     expect(toasts.success).toHaveBeenCalledWith('Contract v2 removed', expect.anything())
+    // The button that opened it may be gone: focus waits on the contract's title.
+    await waitFor(() => expect(screen.getByText('Contract of sale v2')).toHaveFocus())
   })
 
   it('says there is no signed contract yet and offers Upload signed contract', async () => {
@@ -148,7 +164,28 @@ describe('the signed contract on the Documents card', () => {
         can: { seeContract: false, uploadContract: false, removeContract: false },
       }),
     )
-    expect(screen.getByText('Signed contract on file · v2')).toBeVisible()
+    expect(screen.getByText('Signed contract on file')).toBeVisible()
+    expect(screen.queryByText('Signed')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('shows an owner the removed versions when every version is removed', async () => {
+    const user = userEvent.setup()
+    const removed = {
+      at: '2026-12-13T09:00:00.000Z',
+      byName: 'Olumide Bankole',
+      reason: 'Wrong buyer',
+    }
+    row(
+      allocatedFixture({
+        contract: { current: null, versions: 0 },
+        contractOnFile: null,
+        can: { removeContract: false, seeRemovedContracts: true },
+      }),
+      [version(1, { removed })],
+    )
+    expect(screen.getByText('No signed contract yet.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Removed versions · 1' }))
+    expect(screen.getByText('Removed 13 Dec 2026 by Olumide Bankole: Wrong buyer')).toBeVisible()
   })
 })

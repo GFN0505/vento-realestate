@@ -345,6 +345,8 @@ async function allocationOf(
   /** The newest allocation letter while it's issued (not void). */
   issuedLetter: { version: number } | null,
   today: string,
+  /** Sales edit: only then is Reissue's reason worked out (nobody else could reissue). */
+  edit: boolean,
 ): Promise<SubscriptionAllocation> {
   // Only the threshold is read here; the KYC and its need come from the page's own reads.
   const { allocationThresholdPercent: threshold } = await salesRules(ctx.db, ctx.organizationId)
@@ -359,14 +361,18 @@ async function allocationOf(
     allocatedAtPercent: current?.percentPaid ?? null,
     reissueReasonText: null,
   }
-  const factsNow = () =>
-    allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, { kyc, kycNeed: need })
+  const factsNow = (skipBlock = false) =>
+    allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, {
+      kyc,
+      kycNeed: need,
+      skipBlock,
+    })
   if (current) {
-    if (current.source !== 'letter' || !issuedLetter) {
+    if (current.source !== 'letter' || !issuedLetter || !edit) {
       return { ...base, state: 'allocated', reason: null, reasonText: null }
     }
     const cap = reissueCapRefusal(issuedLetter.version)
-    const refusal = cap ? null : reissueRefusal(await factsNow())
+    const refusal = cap ? null : reissueRefusal(await factsNow(true))
     return {
       ...base,
       state: 'allocated',
@@ -549,6 +555,7 @@ export async function getSubscription(
     current ?? null,
     issuedAllocation,
     today,
+    edit,
   )
   const warnings: string[] = []
   if (current?.percentPaid != null && money.clearedPercentPaid < current.percentPaid) {
@@ -651,6 +658,8 @@ export async function getSubscription(
         contract.highestNo < SALES_CONTRACT_VERSIONS_MAX,
       seeContract: seesContract,
       removeContract: managesContracts(ctx.member) && contract.versions > 0,
+      // Owners and admins see removed versions, even when every version is removed.
+      seeRemovedContracts: seesContract && managesContracts(ctx.member),
     },
     warnings,
   }

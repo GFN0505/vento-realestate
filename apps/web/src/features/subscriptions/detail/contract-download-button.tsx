@@ -2,6 +2,10 @@ import { DownloadIcon, LoaderCircleIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ContractDownload } from './use-contract-actions'
 
+/** Remove is quiet until pointed at: muted, destructive on hover and focus (ghost's -ml-2). */
+export const QUIET_REMOVE =
+  '-ml-2 text-muted-foreground hover:text-destructive focus-visible:text-destructive'
+
 /** **Download** a contract version, with its own pending state; the others wait meanwhile. */
 export function DownloadButton({
   downloads,

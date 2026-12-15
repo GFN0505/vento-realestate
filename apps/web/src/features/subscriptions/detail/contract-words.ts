@@ -18,8 +18,10 @@ export function removedLine(removed: NonNullable<ContractVersion['removed']>) {
   return `Removed ${formatDate(removed.at)} by ${removed.byName}: ${removed.reason}`
 }
 
-/** "Signed contract on file · v2": what people without Compliance view see. */
-export const onFileLine = (versionNo: number) => `Signed contract on file · v${versionNo}`
+/** What people without Compliance view see: that there is one, nothing more. */
+export const ON_FILE = 'Signed contract on file'
+
+export const DOWNLOAD_FAILED = "The contract couldn't be downloaded. Try again in a moment."
 
 export const NO_CONTRACT = 'No signed contract yet.'
 
@@ -33,9 +35,15 @@ export const removedToast = (versionNo: number) => `Contract v${versionNo} remov
  * The remove confirm's consequence: hidden, kept, and what becomes current. `next` is the
  * version that takes its place (null when it was the only one).
  */
-export function removeBody(versionNo: number, next: number | null, current: boolean): string {
+export function removeBody(
+  versionNo: number,
+  next: number | null | undefined,
+  current: boolean,
+): string {
   const kept = `Version ${versionNo} is hidden from everyone but owners and admins, and kept in the history.`
   if (!current) return kept
+  // Not known yet (the versions still loading): said without a number.
+  if (next === undefined) return `${kept} The previous version becomes the current contract.`
   return next
     ? `${kept} Version ${next} becomes the current contract.`
     : `${kept} The sale will have no signed contract on file.`

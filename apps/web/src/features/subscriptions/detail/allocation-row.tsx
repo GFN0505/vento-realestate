@@ -48,6 +48,7 @@ export function AllocationRow({ s, actions, onReissue, onAllocate, onSetTerms }:
         {onAllocate && s.can.allocate && (
           <Button
             size="sm"
+            variant="outline"
             onClick={onAllocate}
             onPointerEnter={preloadAllocate}
             onFocus={preloadAllocate}
@@ -117,7 +118,7 @@ const ALLOCATED: RowBadge = { tone: 'blue', label: 'Allocated' }
 /** One action, so a visible button rather than a ⋯ menu (UI review). */
 function ReissueButton({ onReissue }: { onReissue: () => void }) {
   return (
-    <Button variant="ghost" size="sm" onClick={onReissue} className="max-md:h-11">
+    <Button variant="ghost" size="sm" onClick={onReissue} className="max-md:-ml-2 max-md:h-11">
       <FileClockIcon aria-hidden />
       Reissue letter
     </Button>

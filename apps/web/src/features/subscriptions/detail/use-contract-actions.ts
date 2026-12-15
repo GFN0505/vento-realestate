@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SALES_TOAST } from '@/features/sales/sales-toast'
-import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
+import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { client, orpc } from '@/lib/orpc'
 import { followLink } from '@/lib/pdf-share'
+import { DOWNLOAD_FAILED } from './contract-words'
 
 /** Every version of a sale's signed contract (Compliance view; removed ones for removers). */
 export function contractVersionsQuery(subscriptionId: string) {
@@ -31,8 +32,8 @@ export function useContractDownload() {
     try {
       const link = await client.sales.contracts.link({ id })
       followLink(link.url)
-    } catch (error) {
-      toast.error(apiErrorMessage(error), SALES_TOAST)
+    } catch {
+      toast.error(DOWNLOAD_FAILED, SALES_TOAST)
     } finally {
       setBusy(null)
     }

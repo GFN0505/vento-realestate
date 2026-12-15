@@ -18,17 +18,22 @@ export type RemoveTarget = {
   versionNo: number
   /** The version the card shows as current. */
   current: boolean
-  /** The version that becomes current, when this one is (null: none left). */
-  next: number | null
+  /** What becomes current, when this one is (null: none left; undefined: not known yet). */
+  next: number | null | undefined
 }
 
-type Props = { target: RemoveTarget; onClose: () => void }
+type Props = {
+  target: RemoveTarget
+  onClose: () => void
+  /** After a removal: where focus goes (the button that opened it may be gone). */
+  onRemoved?: () => void
+}
 
 /**
  * Remove this version (owners and admins, question 8): a wrong upload is hidden, never deleted.
  * **Why?** is required and kept in the history; the confirm says what becomes current.
  */
-export function RemoveContractDialog({ target, onClose }: Props) {
+export function RemoveContractDialog({ target, onClose, onRemoved }: Props) {
   const id = useId()
   const queryClient = useQueryClient()
   const reasonRef = useRef<HTMLTextAreaElement>(null)
@@ -54,6 +59,7 @@ export function RemoveContractDialog({ target, onClose }: Props) {
       await client.sales.contracts.remove(parsed.data)
       invalidateSales(queryClient)
       toast.success(removedToast(target.versionNo), SALES_TOAST)
+      onRemoved?.()
       onClose()
     } catch (error) {
       if (!isHandledElsewhere(error)) setProblem(apiErrorMessage(error))

@@ -121,6 +121,7 @@ export function subscriptionFixture(patch: Patch = {}): SubscriptionDetail {
       uploadContract: true,
       seeContract: true,
       removeContract: false,
+      seeRemovedContracts: false,
       ...can,
     },
     warnings: [],

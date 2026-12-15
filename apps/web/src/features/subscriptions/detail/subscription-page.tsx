@@ -25,6 +25,7 @@ import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
 import { LazyUploadContractSheet } from './upload-contract-lazy'
 import { useAllocateAddress } from './use-allocate-address'
+import { useHeldOpen } from './use-held-open'
 import { useLetterActions } from './use-letter-actions'
 
 const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
@@ -92,6 +93,8 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const editsTerms = can(perms, 'documents', 'edit')
   const shareAllocation = (version: number) => void allocationLetters.share(version)
   const confirm = useAllocateAddress(s, allocate)
+  const reissueOpen = useHeldOpen(sheet === 'reissue-allocation', s.can.reissueAllocation)
+  const uploadOpen = useHeldOpen(sheet === 'upload-contract', s.can.uploadContract)
   const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
@@ -167,16 +170,12 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         onShare={shareAllocation}
       />
       <LazyReissueDialog
-        open={sheet === 'reissue-allocation' && s.can.reissueAllocation}
+        open={reissueOpen}
         s={s}
         onClose={address.closeSheet}
         onShare={shareAllocation}
       />
-      <LazyUploadContractSheet
-        open={sheet === 'upload-contract' && s.can.uploadContract}
-        s={s}
-        onClose={address.closeSheet}
-      />
+      <LazyUploadContractSheet open={uploadOpen} s={s} onClose={address.closeSheet} />
       <LazyLetterTermsSheet
         open={sheet === 'letter-terms'}
         project={s.project}

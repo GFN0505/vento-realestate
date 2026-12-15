@@ -40,7 +40,7 @@ export function EmailSwitch({ label, emailMasked, checked, onCheckedChange, disa
         />
       </label>
       {none && (
-        <p id={`${id}-none`} className="-mt-1.5 text-muted-foreground text-xs">
+        <p id={`${id}-none`} className="-mt-1.5 text-[13px] text-muted-foreground">
           {NO_EMAIL_LINE}
         </p>
       )}

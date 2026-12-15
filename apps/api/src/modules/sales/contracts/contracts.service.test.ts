@@ -54,6 +54,7 @@ describe('signed contracts: upload', () => {
         uploadContract: true,
         seeContract: true,
         removeContract: false,
+        seeRemovedContracts: false,
       })
       await w.add()
       const v2 = await w.add()
@@ -210,7 +211,22 @@ describe('signed contracts: who sees them', () => {
         uploadContract: false,
         seeContract: false,
         removeContract: false,
+        seeRemovedContracts: false,
       })
+    }))
+
+  it('still lets the owner see removed versions once every version is removed', () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      await w.contracts(w.org.owner).remove({ id: v.id, reason: 'Wrong buyer' })
+      const owner = await w.client(w.org.owner).client.sales.subscriptions.get({ id: w.sub })
+      expect(owner.contract).toEqual({ current: null, versions: 0 })
+      expect(owner.can).toMatchObject({ removeContract: false, seeRemovedContracts: true })
+      const listed = await w.contracts(w.org.owner).list({ subscriptionId: w.sub })
+      expect(listed.map((c) => c.removed?.reason)).toEqual(['Wrong buyer'])
+      const grace = await w.client(w.grace.user).client.sales.subscriptions.get({ id: w.sub })
+      expect(grace.can.seeRemovedContracts).toBe(false)
     }))
 
   it('answers not found everywhere to a member limited to another company', () =>

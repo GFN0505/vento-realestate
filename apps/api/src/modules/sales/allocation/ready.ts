@@ -146,7 +146,12 @@ export async function allocationFactsOf(
   money: AllocationFacts['money'],
   thresholdPercent: number,
   today: string,
-  known: { kyc?: KycFact | null; kycNeed?: AllocationFacts['kycNeed'] } = {},
+  known: {
+    kyc?: KycFact | null
+    kycNeed?: AllocationFacts['kycNeed']
+    /** Reissue's checks don't look at the land (the allocation already stands): skip its read. */
+    skipBlock?: boolean
+  } = {},
 ): Promise<AllocationFacts> {
   const [row] = await db
     .select({
@@ -182,7 +187,7 @@ export async function allocationFactsOf(
   if (!row) throw new Error('allocationFactsOf: the sale has no unit')
   const kyc =
     known.kyc !== undefined ? known.kyc : await kycFactOf(db, ctx.organizationId, sub.contactId)
-  const block = (await projectBlock(db, ctx, sub.projectId)).block
+  const block = known.skipBlock ? null : (await projectBlock(db, ctx, sub.projectId)).block
   const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
   return {
     status: sub.status,

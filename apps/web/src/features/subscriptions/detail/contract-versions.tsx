@@ -6,13 +6,15 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { DownloadButton } from './contract-download-button'
+import { DownloadButton, QUIET_REMOVE } from './contract-download-button'
 import { contractLine, removedLine } from './contract-words'
 import type { ContractDownload } from './use-contract-actions'
 
 type Props = {
   /** Earlier versions not removed, from the detail (before the list has loaded). */
   known: number
+  /** "Earlier versions", or "Removed versions" when there's no current one. */
+  label: string
   query: Pick<UseQueryResult<ContractVersion[]>, 'data' | 'isError' | 'isFetching' | 'refetch'>
   currentId: string | null
   open: boolean
@@ -29,7 +31,7 @@ type Props = {
  * remove, struck through with who removed it and why.
  */
 export function ContractVersions(props: Props) {
-  const { known, query, currentId, open, onToggle, canRemove } = props
+  const { known, label, query, currentId, open, onToggle, canRemove } = props
   const id = useId()
   const earlier = query.data?.filter((v) => v.id !== currentId)
   const count = earlier?.length ?? known
@@ -43,7 +45,7 @@ export function ContractVersions(props: Props) {
         onClick={onToggle}
         className="-mx-1 inline-flex min-h-8 w-fit items-center gap-1 rounded-sm px-1 font-semibold text-muted-foreground text-xs outline-hidden hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:min-h-11"
       >
-        Earlier versions · {count}
+        {label} · {count}
         <ChevronDownIcon
           aria-hidden
           className={cn(
@@ -63,6 +65,7 @@ function Body({
   query,
   earlier,
   known,
+  label,
   canRemove,
   downloads,
   onRemove,
@@ -70,7 +73,7 @@ function Body({
   if (!earlier && query.isError) {
     return (
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-muted-foreground text-xs">
-        The earlier versions didn't load.
+        {label} didn't load.
         <Button
           variant="outline"
           size="sm"
@@ -97,7 +100,7 @@ function Body({
     )
   }
   return (
-    <ul aria-label="Earlier versions" className="flex flex-col divide-y">
+    <ul aria-label={label} className="flex flex-col divide-y">
       {earlier.map((v) => (
         <li key={v.id} className="flex flex-col gap-1.5 py-2.5">
           <div className="flex items-start justify-between gap-2">
@@ -126,7 +129,7 @@ function Body({
                 size="sm"
                 onClick={() => onRemove(v)}
                 aria-label={`Remove this version, contract v${v.versionNo}`}
-                className="text-destructive hover:text-destructive max-md:h-11"
+                className={`${QUIET_REMOVE} max-md:h-11`}
               >
                 <Trash2Icon aria-hidden />
                 Remove this version

@@ -402,6 +402,8 @@ export const subscriptionDetail = subscriptionRow.extend({
     seeContract: z.boolean(),
     /** Sales delete (Owner, Admin) with Compliance view: hide a wrong upload. */
     removeContract: z.boolean(),
+    /** Sales delete with Compliance view: removed versions are listed, struck through. */
+    seeRemovedContracts: z.boolean(),
   }),
   warnings: z.array(z.string()),
 })

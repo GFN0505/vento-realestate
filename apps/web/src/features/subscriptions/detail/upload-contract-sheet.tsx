@@ -82,7 +82,7 @@ function UploadForm({
     onClose()
   }
 
-  const blocked = upload.pending || !online || pendingCount > 0
+  const blocked = upload.pending || !online || pendingCount > 0 || failedCount > 0
   return (
     <form id={id} noValidate onSubmit={submit} className="flex min-h-full flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -93,6 +93,9 @@ function UploadForm({
           title="Drop the signed PDF here"
           hint="PDF, up to 25 MB. Scan every signed page into one file."
           disabled={!online || upload.pending}
+          collapseWhenDone
+          invalid={!!problems.file}
+          onRefusedChange={(problem) => problem && upload.clearFileProblem()}
         />
         <FieldError id={`${id}-file-error`}>{problems.file}</FieldError>
       </div>

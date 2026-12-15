@@ -36,6 +36,15 @@ export type FileDropProps = {
   preparingTitle?: string
   /** What the pickers offer, when it's wider than the purpose's kinds (photos `prepare` converts). */
   accept?: string
+  /**
+   * One file: once it has uploaded the zone folds away and the file's row offers **Replace
+   * file**, so the sheet reads as done rather than asking for a file again.
+   */
+  collapseWhenDone?: boolean
+  /** The form has a problem with the file: the zone's border turns destructive. */
+  invalid?: boolean
+  /** Told when a pick is refused (its message) and when that clears (null). */
+  onRefusedChange?: (problem: string | null) => void
 }
 
 /** Text or a link dragged over the page isn't a file: no highlight, nothing to drop. */
@@ -62,13 +71,20 @@ export function FileDrop({
   prepare,
   preparingTitle = 'Preparing the photo…',
   accept,
+  collapseWhenDone = false,
+  invalid = false,
+  onRefusedChange,
 }: FileDropProps) {
   const [dragging, setDragging] = useState(false)
   const chooser = useRef<HTMLInputElement>(null)
   const coarse = useMediaQuery('(pointer: coarse)')
   const def = FILE_PURPOSES[uploads.purpose]
   const photoTypes = def.kinds.filter((k) => k !== 'pdf').map((k) => FILE_KINDS[k].contentType)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefusedState] = useState<string | null>(null)
+  const setRefused = (problem: string | null) => {
+    setRefusedState(problem)
+    onRefusedChange?.(problem)
+  }
   const [preparing, setPreparing] = useState(false)
   const refusedId = useId()
   const announcement = useUploadAnnouncement(uploads.items)
@@ -106,73 +122,84 @@ export function FileDrop({
   function removed(key: string) {
     uploads.remove(key)
     setRefused(null)
-    chooser.current?.focus()
+    // A folded zone comes back with its own picker after the render.
+    if (collapsed) requestAnimationFrame(() => chooser.current?.focus())
+    else chooser.current?.focus()
   }
+
+  const only = uploads.items.length === 1 ? uploads.items[0] : undefined
+  const collapsed = collapseWhenDone && !multiple && only?.status === 'done'
+  const picker = (label: string) => (
+    <label className={pickerClass}>
+      <input
+        ref={chooser}
+        type="file"
+        className="sr-only"
+        accept={accept ?? acceptFor(uploads.purpose)}
+        multiple={multiple}
+        disabled={off}
+        aria-describedby={refused ? refusedId : undefined}
+        onChange={picked}
+      />
+      {label}
+    </label>
+  )
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: drop target for a mouse; the buttons inside are the accessible way in. */}
-      <div
-        data-dragging={dragging || undefined}
-        onDragEnter={(e) => {
-          if (!hasFiles(e)) return
-          e.preventDefault()
-          setDragging(!off)
-        }}
-        onDragOver={(e) => {
-          if (hasFiles(e)) e.preventDefault()
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
-        }}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDragging(false)
-          void take(e.dataTransfer.files)
-        }}
-        className={cn(
-          'flex flex-col items-center gap-1.5 rounded-[10px] border-[1.5px] border-border border-dashed bg-muted/60 px-4 py-6 text-center transition-colors duration-150 motion-reduce:transition-none sm:px-6',
-          'data-[dragging]:border-selected-border data-[dragging]:bg-selected',
-          off && 'opacity-60',
-        )}
-      >
-        <UploadIcon aria-hidden className="mb-1 size-5 text-muted-foreground" strokeWidth={1.8} />
-        <p className="font-semibold text-[13px] text-foreground">
-          {preparing ? preparingTitle : title}
-        </p>
-        <p className="text-muted-foreground text-xs">
-          {hint ?? `Up to ${formatFileSize(def.maxBytes)}.`}
-        </p>
-        <div className="mt-2 flex flex-wrap justify-center gap-2">
-          <label className={pickerClass}>
-            <input
-              ref={chooser}
-              type="file"
-              className="sr-only"
-              accept={accept ?? acceptFor(uploads.purpose)}
-              multiple={multiple}
-              disabled={off}
-              aria-describedby={refused ? refusedId : undefined}
-              onChange={picked}
-            />
-            {multiple ? 'Choose files' : 'Choose file'}
-          </label>
-          {takePhoto && coarse && photoTypes.length > 0 && (
-            <label className={pickerClass}>
-              <input
-                type="file"
-                className="sr-only"
-                accept={photoTypes.join(',')}
-                capture="environment"
-                disabled={off}
-                onChange={picked}
-              />
-              <CameraIcon aria-hidden />
-              Take photo
-            </label>
+      {!collapsed && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: drop target for a mouse; the buttons inside are the accessible way in.
+        <div
+          data-dragging={dragging || undefined}
+          onDragEnter={(e) => {
+            if (!hasFiles(e)) return
+            e.preventDefault()
+            setDragging(!off)
+          }}
+          onDragOver={(e) => {
+            if (hasFiles(e)) e.preventDefault()
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragging(false)
+            void take(e.dataTransfer.files)
+          }}
+          className={cn(
+            'flex flex-col items-center gap-1.5 rounded-[10px] border-[1.5px] border-border border-dashed bg-muted/60 px-4 py-6 text-center transition-colors duration-150 motion-reduce:transition-none sm:px-6',
+            'data-[dragging]:border-selected-border data-[dragging]:bg-selected',
+            (invalid || refused) && 'border-destructive',
+            off && 'opacity-60',
           )}
+        >
+          <UploadIcon aria-hidden className="mb-1 size-5 text-muted-foreground" strokeWidth={1.8} />
+          <p className="font-semibold text-[13px] text-foreground">
+            {preparing ? preparingTitle : title}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {hint ?? `Up to ${formatFileSize(def.maxBytes)}.`}
+          </p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {picker(multiple ? 'Choose files' : 'Choose file')}
+            {takePhoto && coarse && photoTypes.length > 0 && (
+              <label className={pickerClass}>
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept={photoTypes.join(',')}
+                  capture="environment"
+                  disabled={off}
+                  onChange={picked}
+                />
+                <CameraIcon aria-hidden />
+                Take photo
+              </label>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {refused && (
         <p id={refusedId} role="alert" className="text-destructive text-xs leading-snug">
           {refused}
@@ -187,7 +214,7 @@ export function FileDrop({
               onRetry={() => uploads.retry(item.key)}
               onRemove={() => removed(item.key)}
             >
-              {renderFile?.(item)}
+              {collapsed ? picker('Replace file') : renderFile?.(item)}
             </FileRow>
           ))}
         </ul>

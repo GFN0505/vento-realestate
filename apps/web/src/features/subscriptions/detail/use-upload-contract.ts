@@ -30,7 +30,9 @@ export function useUploadContract(s: Pick<SubscriptionDetail, 'id' | 'subscribed
   const [problems, setProblems] = useState<UploadProblems>({})
   const [pending, setPending] = useState(false)
   const today = todayInLagos()
-  const fileId = uploads.done.at(-1)?.fileId ?? null
+  // Only the newest pick counts: an earlier file that finished never stands in for one that failed.
+  const last = uploads.items.at(-1)
+  const fileId = last?.status === 'done' ? last.fileId : null
   // A file problem belongs to the file it was about: picking another one clears it.
   const fileKey = uploads.items.at(-1)?.key ?? null
   const [problemFile, setProblemFile] = useState<string | null>(null)
@@ -94,6 +96,8 @@ export function useUploadContract(s: Pick<SubscriptionDetail, 'id' | 'subscribed
       if (problems.signedOn) setProblems(({ signedOn: _, ...rest }) => rest)
     },
     setNote,
+    /** A refused pick says why itself, so the field's own file problem steps aside. */
+    clearFileProblem: () => setProblems(({ file: _, ...rest }) => rest),
     /** A field's problem found before submit (the date, on blur). */
     flag: (field: keyof UploadProblems, message: string) =>
       setProblems((prev) => ({ ...prev, [field]: message })),

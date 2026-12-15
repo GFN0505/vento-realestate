@@ -12,7 +12,7 @@ You'll see "Signed contract uploaded · v1". The card shows the version, when it
 
 **If the file isn't taken**, the sheet says why: a photo or another kind of file ("Upload the signed contract as one PDF, up to 25 MB."), a file that's too big, or you're offline (**Upload contract** waits until you're back; nothing you entered is lost). If you close the sheet with a file or a note in it, you're asked first.
 
-**Who sees the contract.** Opening a contract needs Compliance view as well as Sales view: owners, admins, Sales, Land & legal, project managers, Finance and viewers by default. Others who can see the sale, such as Facility, see only "Signed contract on file · v1". Uploading needs Sales edit.
+**Who sees the contract.** Opening a contract needs Compliance view as well as Sales view: owners, admins, Sales, Land & legal, project managers, Finance and viewers by default. Others who can see the sale, such as Facility, see only "Signed contract on file". Uploading needs Sales edit.
 
 **Remove a wrong upload.** Owners and admins can click **Remove this version**, say why and confirm. The version is hidden from everyone else and kept in the history, never deleted; the version before it becomes the current one. Owners and admins still see it under *Earlier versions*, struck through, with who removed it and why.
 

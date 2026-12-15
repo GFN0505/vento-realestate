@@ -213,42 +213,46 @@ test('step 1b: Grace uploads the signed contract v1, then v2; Earlier versions h
   await expectNoSeriousViolations(grace)
 })
 
-test('step 1b: the owner removes a wrong upload with a reason; Grace sees v1 only; Facility sees only "on file"', async ({
-  signIn,
-}) => {
-  // Chidi's signed contract v1 is seeded; Grace uploads a wrong v2.
-  const grace = await signIn('sales')
-  await openSale(grace, 'Chidi Eze')
-  await expect(documentsOf(grace).getByText('Contract of sale v1')).toBeVisible()
-  await uploadContract(grace, 2)
+test.describe('with Facility', () => {
+  test.use({ fixtureOption: 'facility' })
 
-  const owner = await signIn('owner')
-  await openSale(owner, 'Chidi Eze')
-  const docs = documentsOf(owner)
-  await docs.getByRole('button', { name: 'Remove this version, contract v2' }).click()
-  const confirm = confirmOf(owner, 'Remove contract v2?')
-  await expect(confirm).toContainText('Version 1 becomes the current contract.')
-  await confirm.getByLabel('Why?').fill('Another buyer’s contract')
-  await confirm.getByRole('button', { name: 'Remove v2' }).click()
-  await expect(toastOf(owner, 'Contract v2 removed')).toBeVisible()
-  await expect(docs.getByText('Contract of sale v1')).toBeVisible()
-  // Kept, never deleted: the owner still sees it, struck through with the reason.
-  await docs.getByRole('button', { name: 'Earlier versions · 1' }).click()
-  await expect(
-    docs.getByText(/^Removed .* by Olumide Bankole: Another buyer’s contract$/),
-  ).toBeVisible()
+  test('step 1b: the owner removes a wrong upload with a reason; Grace sees v1 only; Facility sees only "on file"', async ({
+    signIn,
+  }) => {
+    // Chidi's signed contract v1 is seeded; Grace uploads a wrong v2.
+    const grace = await signIn('sales')
+    await openSale(grace, 'Chidi Eze')
+    await expect(documentsOf(grace).getByText('Contract of sale v1')).toBeVisible()
+    await uploadContract(grace, 2)
 
-  await grace.reload()
-  const graceDocs = documentsOf(grace)
-  await expect(graceDocs.getByText('Contract of sale v1')).toBeVisible()
-  await expect(graceDocs.getByRole('button', { name: /^Earlier versions/ })).toHaveCount(0)
-  await expect(graceDocs.getByRole('button', { name: /^Remove this version/ })).toHaveCount(0)
+    const owner = await signIn('owner')
+    await openSale(owner, 'Chidi Eze')
+    const docs = documentsOf(owner)
+    await docs.getByRole('button', { name: 'Remove this version, contract v2' }).click()
+    const confirm = confirmOf(owner, 'Remove contract v2?')
+    await expect(confirm).toContainText('Version 1 becomes the current contract.')
+    await confirm.getByLabel('Why?').fill('Another buyer’s contract')
+    await confirm.getByRole('button', { name: 'Remove v2' }).click()
+    await expect(toastOf(owner, 'Contract v2 removed')).toBeVisible()
+    await expect(docs.getByText('Contract of sale v1')).toBeVisible()
+    // Kept, never deleted: the owner still sees it, struck through with the reason.
+    await docs.getByRole('button', { name: 'Earlier versions · 1' }).click()
+    await expect(
+      docs.getByText(/^Removed .* by Olumide Bankole: Another buyer’s contract$/),
+    ).toBeVisible()
 
-  const kunle = await signIn('facility')
-  await openSale(kunle, 'Chidi Eze')
-  const facilityDocs = documentsOf(kunle)
-  await expect(facilityDocs.getByText('Signed contract on file · v1')).toBeVisible()
-  await expect(facilityDocs.getByRole('button', { name: /contract|^Upload/ })).toHaveCount(0)
+    await grace.reload()
+    const graceDocs = documentsOf(grace)
+    await expect(graceDocs.getByText('Contract of sale v1')).toBeVisible()
+    await expect(graceDocs.getByRole('button', { name: /^Earlier versions/ })).toHaveCount(0)
+    await expect(graceDocs.getByRole('button', { name: /^Remove this version/ })).toHaveCount(0)
+
+    const kunle = await signIn('facility')
+    await openSale(kunle, 'Chidi Eze')
+    const facilityDocs = documentsOf(kunle)
+    await expect(facilityDocs.getByText('Signed contract on file')).toBeVisible()
+    await expect(facilityDocs.getByRole('button', { name: /contract|^Upload/ })).toHaveCount(0)
+  })
 })
 
 test.describe('blocked land', () => {
