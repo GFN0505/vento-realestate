@@ -12,7 +12,7 @@ describe('KycCard', () => {
     render(<KycCard kyc={kycFixture()} company={false} {...a} opening={null} />)
     expect(screen.getByText('Pending verification')).toBeVisible()
     expect(screen.getByText('Passport •••••4921 · expires 3 Mar 2030')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'View id scan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download id scan' }))
     expect(a.onView).toHaveBeenCalledWith(kycFixture().idScan?.fileId)
     await userEvent.click(screen.getByRole('button', { name: 'Verify KYC' }))
     expect(a.onVerify).toHaveBeenCalled()
@@ -37,7 +37,7 @@ describe('KycCard', () => {
     expect(screen.getByText(refusal)).toBeVisible()
   })
 
-  it('offers nothing to someone who can only see KYC, and no View without Compliance edit', () => {
+  it('offers nothing to someone who can only see KYC, and no Download without Compliance edit', () => {
     render(
       <KycCard
         kyc={kycFixture()}
