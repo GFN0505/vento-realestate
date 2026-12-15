@@ -13,6 +13,8 @@ import { reissueAllocation } from './allocation/reissue'
 import { applicationFormRouter, applicationsRouter } from './applications/applications.router'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
+import { logCall } from './calls/calls.service'
+import { contactHistory } from './calls/calls-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
 import { addContract, contractLink, removeContract } from './contracts/contracts.service'
 import { listContracts } from './contracts/contracts-read'
@@ -20,6 +22,7 @@ import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
 import { kycDetail } from './kyc-read'
 import { emailLetter, letterLink } from './letter-delivery'
 import { getLetterTerms, saveLetterTerms } from './letter-terms.service'
+import { listOverdue } from './overdue/overdue-read'
 import {
   createPriceList,
   removePriceList,
@@ -98,6 +101,10 @@ const contractLinkLimit = userRateLimit('sales.contracts.link', 60)
 const letterLimit = userRateLimit('sales.letters', 30)
 // Owner decision B: holds are capped per agent; this stops a script from cycling them.
 const reserveLimit = userRateLimit('sales.reservations.create', 30)
+// Slice 7: Overdue buyers and calls (plan §6). Logging a call is Sales create.
+const seeOverdue = requirePermission('sales', 'view', 'see overdue buyers')
+const seeCalls = requirePermission('sales', 'view', 'see calls with buyers')
+const logCalls = requirePermission('sales', 'create', 'log calls')
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -377,5 +384,21 @@ export const salesRouter = {
     remove: member.sales.contracts.remove
       .use(removeContracts)
       .handler(({ context, input }) => removeContract(serviceContext(context), input)),
+  },
+  // Slice 7: Overdue buyers and calls.
+  overdue: {
+    list: member.sales.overdue.list
+      .use(seeOverdue)
+      .handler(({ context, input }) => listOverdue(serviceContext(context), input)),
+  },
+  calls: {
+    log: member.sales.calls.log
+      .use(logCalls)
+      .handler(({ context, input }) => logCall(serviceContext(context), input)),
+    history: member.sales.calls.history
+      .use(seeCalls)
+      .handler(({ context, input }) =>
+        contactHistory(serviceContext(context), input.subscriptionId),
+      ),
   },
 }
