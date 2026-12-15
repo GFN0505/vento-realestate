@@ -1,5 +1,6 @@
 import type { ReminderPreviewItem } from '@vento/shared'
-import { LoaderCircleIcon, Share2Icon } from 'lucide-react'
+import { LoaderCircleIcon, MoonIcon, Share2Icon } from 'lucide-react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -30,11 +31,14 @@ export function SendReminderSheet({
   onClose,
 }: SendReminderSheetProps) {
   const ready = open && subscriptionIds.length > 0
+  // While a send is on its way the sheet stays: closing mid-send would hide how it ended.
+  const busy = useRef(false)
   return (
-    <Sheet open={ready} onOpenChange={(next) => !next && onClose()}>
+    <Sheet open={ready} onOpenChange={(next) => !next && !busy.current && onClose()}>
       <SheetFrame title={REMINDER_COPY.title} description={REMINDER_COPY.intro}>
         {ready && (
           <Preview
+            busy={busy}
             subscriptionIds={subscriptionIds}
             onSent={() => {
               onSent()
@@ -61,13 +65,19 @@ async function shareMessage(item: ReminderPreviewItem) {
 }
 
 function Preview({
+  busy,
   subscriptionIds,
   onSent,
   onClose,
-}: Pick<SendReminderSheetProps, 'subscriptionIds' | 'onSent' | 'onClose'>) {
+}: Pick<SendReminderSheetProps, 'subscriptionIds' | 'onSent' | 'onClose'> & {
+  busy: RefObject<boolean>
+}) {
   const online = useOnline()
   const phone = useMediaQuery(PHONE_QUERY)
   const r = useSendReminders(subscriptionIds, onSent)
+  useEffect(() => {
+    busy.current = r.pending
+  }, [busy, r.pending])
   const only = r.items.length === 1 ? r.sendable[0] : undefined
   const share = phone && only && canShareText() ? only : null
   return (
@@ -107,6 +117,15 @@ function Preview({
         </ul>
       )}
       <div className="sticky -bottom-5 -mx-5 -mb-5 mt-auto flex flex-col gap-3 border-t bg-card px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+        {r.quiet && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-status-amber-border bg-status-amber-bg px-3 py-2 text-[13px] text-status-amber-fg"
+          >
+            <MoonIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {REMINDER_COPY.quietHours}
+          </p>
+        )}
         {r.refusal && (
           <p role="alert" className="text-[13px] text-destructive">
             {r.refusal}
@@ -128,18 +147,24 @@ function Preview({
               Share
             </Button>
           )}
-          <Button type="button" variant="outline" onClick={onClose} className="max-md:h-11">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={r.pending}
+            className="max-md:h-11"
+          >
             Cancel
           </Button>
           <Button
             type="button"
             onClick={() => void r.send()}
-            disabled={r.pending || !online || r.sendable.length === 0}
+            disabled={r.pending || r.quiet || !online || r.sendable.length === 0}
             aria-busy={r.pending || undefined}
             className="max-md:h-11 max-md:flex-1"
           >
             {r.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-            {sendLabel(r.preview.data ? r.sendable.length : subscriptionIds.length)}
+            {sendLabel(r.preview.data ? r.sendable.length : subscriptionIds.length, r.quiet)}
           </Button>
         </div>
       </div>

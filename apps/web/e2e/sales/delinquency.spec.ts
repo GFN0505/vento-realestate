@@ -1,8 +1,8 @@
 import { expectAccessible, expectNoSidewaysScroll } from '../support/allocation-click'
 import { expect, openSale, test, toastOf } from '../support/allocations'
 import {
+  atLagos,
   dayMonth,
-  inQuietHours,
   lagosDayPlus,
   overdueRowOf,
   phone,
@@ -12,8 +12,9 @@ import {
 
 // J-SAL-04, Sales side (Sales slice 7 plan §8): Grace sees "Tunde Bakare promised to pay today"
 // and the Overdue tile on Home, opens Overdue buyers, filters 61–90 days, ticks Tunde, previews
-// his reminder and sends it (or, in Lagos quiet hours, sees the refusal), logs a call with a
-// new promise, and downloads his statement of account. 1280 and 375 px; axe light and dark.
+// his reminder and sends it at 10:00 Lagos, logs a call with a new promise, and downloads his
+// statement of account; at 21:00 Lagos the sheet says quiet hours up front and holds Send. Both
+// clocks are set (support/overdue.ts atLagos). 1280 and 375 px; axe light and dark.
 
 test.setTimeout(180_000)
 test.use({ fixtureOption: 'overdue' })
@@ -22,6 +23,7 @@ test('Grace chases Tunde Bakare: Home, filter, reminder, Log call with a promise
   signIn,
 }, testInfo) => {
   const grace = await signIn('sales')
+  await atLagos(grace, '10:00')
   await grace.goto('/')
   const queue = grace.getByRole('list', { name: 'Your queue' })
   await expect(queue).toContainText('Tunde Bakare promised to pay today')
@@ -29,7 +31,7 @@ test('Grace chases Tunde Bakare: Home, filter, reminder, Log call with a promise
   await expect(grace.getByText('₦12.6m').first()).toBeVisible()
   const panel = grace.getByRole('region', { name: 'Overdue buyers' })
   await expect(panel).toContainText('Tunde Bakare')
-  await panel.getByRole('link', { name: 'Open Overdue buyers' }).click()
+  await panel.getByRole('link', { name: 'See all 1 overdue buyers' }).click()
 
   // The list, filtered to 61–90 days.
   await expect(grace.getByRole('heading', { level: 1, name: 'Overdue buyers' })).toBeVisible()
@@ -57,19 +59,21 @@ test('Grace chases Tunde Bakare: Home, filter, reminder, Log call with a promise
   await expect(preview).toContainText(/@/)
   await expectAccessible(grace)
   await sheet.getByRole('button', { name: 'Send 1 reminder' }).click()
-  if (inQuietHours()) {
-    await expect(sheet.getByRole('alert')).toHaveText(QUIET_HOURS)
-    await sheet.getByRole('button', { name: 'Cancel' }).click()
-  } else {
-    await expect(toastOf(grace, 'Reminder sent to Tunde Bakare')).toBeVisible()
-  }
+  await expect(toastOf(grace, 'Reminder sent to Tunde Bakare')).toBeVisible()
   await expect(sheet).toBeHidden()
+  // The picked buyer goes once the sheet has closed.
+  await expect(grace.getByText('1 selected')).toBeHidden()
+  await expect(row).toContainText(/Reminder \d{1,2} \w{3}/)
 
   // Log call: a new promise five days out.
   const promise = lagosDayPlus(5)
   await row.getByRole('button', { name: 'Log call with Tunde Bakare' }).click()
   const call = sheetOf(grace, 'Log call')
   await expect(call).toContainText('Tunde Bakare · C-09')
+  await expect(call).toContainText('₦12,600,000.00 · 75 days')
+  await expect(call).toContainText(
+    `This replaces Tunde’s promise to pay on ${dayMonth(lagosDayPlus(0))}.`,
+  )
   await call.getByRole('radio', { name: 'Promised to pay' }).click()
   await call.getByLabel('Promised to pay on').fill(promise)
   await call.getByLabel('Note (optional)').fill('Transfer goes out on Friday.')
@@ -99,4 +103,25 @@ test('the MD sees Overdue live on Home, and it opens Overdue buyers', async ({ s
   await tile.click()
   await expect(owner).toHaveURL(/\/sales\/overdue/)
   await expect(owner.getByText('₦12,600,000 overdue · 1 buyer')).toBeVisible()
+})
+
+test('at 21:00 Lagos the sheet says quiet hours up front and holds Send until 8am', async ({
+  signIn,
+}, testInfo) => {
+  const grace = await signIn('sales')
+  await atLagos(grace, '21:00')
+  await grace.goto('/sales/overdue')
+  const row = overdueRowOf(grace, 'Tunde Bakare', testInfo)
+  if (phone(testInfo)) await grace.getByRole('button', { name: 'Select' }).click()
+  await row.getByRole('checkbox', { name: 'Select Tunde Bakare' }).click()
+  await grace.getByRole('button', { name: 'Send reminder' }).click()
+  const sheet = sheetOf(grace, 'Send reminder')
+  await expect(sheet.getByRole('status')).toHaveText(QUIET_HOURS)
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Send 1 reminder (after 8am)' })).toBeDisabled()
+  await expectAccessible(grace)
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toBeHidden()
+  // Nothing was sent, so the buyer stays picked.
+  await expect(grace.getByText('1 selected')).toBeVisible()
 })

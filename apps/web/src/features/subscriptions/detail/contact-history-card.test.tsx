@@ -36,6 +36,7 @@ const call = (
   loggedBy: grace,
   createdAt: '2026-12-15T09:00:00Z',
   ...patch,
+  hasNote: patch.hasNote ?? Boolean(patch.note),
 })
 
 const reminder = {
@@ -105,6 +106,18 @@ describe('Calls and reminders', () => {
     )
     expect(screen.queryByRole('button', { name: /^Remove note/ })).toBeNull()
     expect(screen.getByText('Note removed')).toBeVisible()
+  })
+
+  it('lets Compliance remove a note it can’t read, and says one is there', async () => {
+    api.removeNote.mockResolvedValue({})
+    show({ promiseOn: null, items: [call(1, { note: null, hasNote: true })] }, true)
+    expect(
+      screen.getByText('A note is on this call (only the sales team can read it)'),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /^Remove note/ }))
+    const confirm = screen.getByRole('alertdialog', { name: 'Remove this note?' })
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove note' }))
+    expect(api.removeNote).toHaveBeenCalledWith({ callId: call(1, {}).id })
   })
 
   it('says what the card is for when nothing has happened yet', () => {

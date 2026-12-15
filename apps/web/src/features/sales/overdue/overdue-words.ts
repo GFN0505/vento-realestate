@@ -62,24 +62,38 @@ export function ngnBeside(row: Pick<OverdueRow, 'currency' | 'amountNgnApprox'>)
   return row.currency === 'NGN' ? null : `≈ ${wholeNaira(row.amountNgnApprox)}`
 }
 
+/** "₦12,600,000.00 · 75 days": what's owed, under the name in Log call. */
+export function owedText(row: Pick<OverdueRow, 'amount' | 'currency' | 'days'>): string {
+  return `${moneyText(row.amount, row.currency as Currency)} · ${plural(row.days, 'day')}`
+}
+
 /** "1 Oct 2026 · 75 days". */
 export function oldestText(row: Pick<OverdueRow, 'oldestDueOn' | 'days'>): string {
   return `${dueDateText(row.oldestDueOn)} · ${plural(row.days, 'day')}`
 }
 
 /**
- * "Called 12 Dec · Promised 15 Dec", "Called 12 Dec · No answer", "Reminder 14 Dec", or "—".
- * The promise is the sale's (its newest call's, while today or later).
+ * The last contact in two short lines, so neither is ever cut off: "Called 12 Dec · No answer"
+ * (or "Reminder 14 Dec", "—") and, under it, the sale's promise "Promised 20 Dec" (its newest
+ * call's, while today or later).
  */
-export function lastContactText(row: Pick<OverdueRow, 'lastContact' | 'promiseOn'>): string {
+export function lastContactLines(row: Pick<OverdueRow, 'lastContact' | 'promiseOn'>): {
+  first: string
+  promise: string | null
+} {
   const c = row.lastContact
   const promise = row.promiseOn ? `Promised ${formatDayMonth(row.promiseOn)}` : null
-  if (!c) return promise ?? '—'
-  if (c.kind === 'reminder') {
-    return [`Reminder ${formatDayMonth(c.at)}`, promise].filter(Boolean).join(' · ')
+  if (!c) return { first: '—', promise }
+  if (c.kind === 'reminder') return { first: `Reminder ${formatDayMonth(c.at)}`, promise }
+  // A promise says itself on line 2; Reached needs no word.
+  const outcome =
+    c.outcome === 'reached' || c.outcome === 'promised_to_pay'
+      ? null
+      : CALL_OUTCOME_LABELS[c.outcome]
+  return {
+    first: [`Called ${formatDayMonth(c.at)}`, outcome].filter(Boolean).join(' · '),
+    promise,
   }
-  const outcome = c.outcome === 'reached' ? null : CALL_OUTCOME_LABELS[c.outcome]
-  return [`Called ${formatDayMonth(c.at)}`, promise ?? outcome].filter(Boolean).join(' · ')
 }
 
 /** "4:12 pm in London" for a buyer abroad; null at home or when the zone is unknown. */
@@ -103,7 +117,8 @@ export const OVERDUE_COPY = {
   title: 'Overdue buyers',
   search: 'Search buyer, phone, unit or SUB',
   empty: 'No overdue buyers. Everyone’s up to date.',
-  filteredEmpty: 'No buyers match these filters.',
+  filteredEmpty: 'No overdue buyers match these filters',
+  filteredHint: 'Try another bucket, or clear the filters to see everyone behind.',
   clearFilters: 'Clear filters',
   loadError: 'Overdue buyers couldn’t load. Check your connection and try again.',
   logCall: 'Log call',

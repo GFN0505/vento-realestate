@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReminderPreview, ReminderPreviewItem } from '@vento/shared'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { orpc } from '@/lib/orpc'
 import { holdNetwork } from '@/test/hold-network'
 import { testMe } from '@/test/me'
@@ -18,10 +18,14 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 
 holdNetwork()
+// The sheet reads the Lagos hour as it opens: 10:00 unless a test says otherwise.
+const lagos = (time: string) => new Date(`2026-12-15T${time}:00+01:00`)
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: lagos('10:00') })
   api.send.mockReset()
   toast.success.mockReset()
 })
+afterEach(() => vi.useRealTimers())
 
 const id = (n: number) => `01900000-0000-7000-8000-00000000000${n}`
 
@@ -76,8 +80,8 @@ describe('Send reminder', () => {
     ])
     expect(screen.getByText('Paused by finance')).toBeVisible()
     expect(screen.getByText('Today’s reminder couldn’t be sent')).toBeVisible()
-    expect(screen.getByText('Skipped: no email on file')).toBeVisible()
-    expect(screen.getByText('No email on file')).toBeVisible()
+    // Said once, by the badge: the address line has no "No email on file" of its own.
+    expect(screen.getAllByText('No email on file')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Send 1 reminder' })).toBeEnabled()
   })
 
@@ -88,20 +92,49 @@ describe('Send reminder', () => {
     expect(screen.getByRole('button', { name: 'Send reminders' })).toBeDisabled()
   })
 
-  it('keeps the sheet open with the quiet hours refusal, and retries with the same key', async () => {
-    const quiet = 'Reminders aren’t sent between 8pm and 8am Lagos time. Send them after 8am.'
+  it('says quiet hours up front in amber, and holds Send until 8am', () => {
+    vi.setSystemTime(lagos('21:00'))
+    open([item(1)])
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Reminders aren’t sent between 8pm and 8am Lagos time. Send them after 8am.',
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send 1 reminder (after 8am)' })).toBeDisabled()
+  })
+
+  it('turns the server’s quiet hours answer into the same notice', async () => {
+    api.send.mockRejectedValueOnce(
+      new ORPCError('CONFLICT', { message: 'quiet', data: { reason: 'quiet_hours' } }),
+    )
+    const onSent = open([item(1)])
+    await userEvent.click(screen.getByRole('button', { name: 'Send 1 reminder' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Send them after 8am.')
+    expect(screen.getByRole('button', { name: 'Send 1 reminder (after 8am)' })).toBeDisabled()
+    expect(onSent).not.toHaveBeenCalled()
+  })
+
+  it('keeps the sheet open after a failure, and retries with the same key', async () => {
     api.send
-      .mockRejectedValueOnce(
-        new ORPCError('CONFLICT', { message: quiet, data: { reason: 'quiet_hours' } }),
-      )
+      .mockRejectedValueOnce(new ORPCError('INTERNAL_SERVER_ERROR', { status: 500 }))
       .mockResolvedValueOnce({ sent: 1, failed: 0, unknown: 0, skipped: [] })
     const onSent = open([item(1)])
     await userEvent.click(screen.getByRole('button', { name: 'Send 1 reminder' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(quiet)
+    expect(await screen.findByRole('alert')).toBeVisible()
     expect(onSent).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Send 1 reminder' }))
     const [first, second] = api.send.mock.calls.map(([input]) => input.requestKey)
     expect(second).toBe(first)
     expect(onSent).toHaveBeenCalled()
+  })
+
+  it('shows a promise on a card that will go, and not on a skipped one', () => {
+    open([
+      item(1, { promiseOn: '2026-12-15' }),
+      item(2, { buyerName: 'Ada Obi', promiseOn: '2026-12-16', skip: 'paused_by_finance' }),
+    ])
+    expect(
+      screen.getByText('Tunde promised to pay on 15 Dec. This reminder will still go.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/Ada promised/)).toBeNull()
   })
 })

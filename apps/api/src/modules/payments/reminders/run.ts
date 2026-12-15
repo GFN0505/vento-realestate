@@ -1,7 +1,8 @@
 import {
+  inQuietHours,
+  lagosHour,
   lagosTodayIso,
   REMINDER_CATCH_UP_DAYS,
-  REMINDER_HOURS_LAGOS,
   REMINDER_MAX_ATTEMPTS,
   REMINDER_STAGE_DAYS,
   REMINDER_STAGES,
@@ -63,21 +64,7 @@ export type ReminderRun =
  */
 export type RunScope = { organizationId?: string; batchSize?: number }
 
-/** The hour in Lagos (UTC+1, no daylight saving) at `now`, 0–23. */
-export function lagosHour(now: Date): number {
-  return Number(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Africa/Lagos',
-      hour: 'numeric',
-      hourCycle: 'h23',
-    }).format(now),
-  )
-}
-
-export function inQuietHours(now: Date): boolean {
-  const h = lagosHour(now)
-  return h < REMINDER_HOURS_LAGOS.from || h >= REMINDER_HOURS_LAGOS.to
-}
+export { inQuietHours, lagosHour }
 
 /**
  * Sends `sending` for over 15 minutes (by the database's clock: how long they have really been

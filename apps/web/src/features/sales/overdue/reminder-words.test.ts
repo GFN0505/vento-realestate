@@ -15,6 +15,7 @@ describe('Send reminder’s words', () => {
   it('names the buttons by how many go', () => {
     expect(sendLabel(1)).toBe('Send 1 reminder')
     expect(sendLabel(2)).toBe('Send 2 reminders')
+    expect(sendLabel(2, true)).toBe('Send 2 reminders (after 8am)')
     expect(sendLabel(0)).toBe('Send reminders')
   })
 

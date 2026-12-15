@@ -1,5 +1,5 @@
 import { MANUAL_REMINDERS_MAX, type OverdueRow } from '@vento/shared'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 type Picked = { name: string; hasEmail: boolean }
 
@@ -11,6 +11,8 @@ export function useOverdueSelection() {
   const [picked, setPicked] = useState<ReadonlyMap<string, Picked>>(new Map())
   const full = picked.size >= MANUAL_REMINDERS_MAX
   const set = (next: Map<string, Picked>) => setPicked(next)
+  // Stable, so the page can let the picked buyers go from an effect.
+  const clear = useCallback(() => setPicked(new Map()), [])
   return {
     ids: [...picked.keys()],
     size: picked.size,
@@ -39,7 +41,11 @@ export function useOverdueSelection() {
       const on = rows.filter((r) => picked.has(r.subscriptionId)).length
       return on === 0 ? false : on === rows.length ? true : 'indeterminate'
     },
-    clear: () => setPicked(new Map()),
+    /** Just this buyer (Send reminder from a row's ⋯). */
+    only(row: OverdueRow) {
+      set(new Map([[row.subscriptionId, { name: row.buyer.name, hasEmail: row.hasEmail }]]))
+    },
+    clear,
   }
 }
 

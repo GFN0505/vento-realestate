@@ -9,16 +9,19 @@ import { phone } from './allocation-click'
 
 export { phone }
 
-const lagos = (now: Date, part: 'hour' | 'day') =>
-  new Intl.DateTimeFormat(part === 'day' ? 'en-CA' : 'en-GB', {
-    timeZone: 'Africa/Lagos',
-    ...(part === 'day' ? {} : { hour: 'numeric', hourCycle: 'h23' as const }),
-  }).format(now)
+const lagosDay = (now: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now)
 
-/** Reminders are refused from 20:00 to 08:00 Lagos (decision 0052): the spec says which it saw. */
-export function inQuietHours(now = new Date()): boolean {
-  const hour = Number(lagos(now, 'hour'))
-  return hour < 8 || hour >= 20
+/**
+ * Sets both clocks to `time` Lagos on the fixture's day (today in Lagos): the browser's, which
+ * says quiet hours up front, and the API's through `x-vento-test-now` (TEST_CLOCK_HEADER=on in
+ * the e2e API only), which decides. So the send and the quiet-hours notice are each tested
+ * whatever the hour the suite runs.
+ */
+export async function atLagos(page: Page, time: '10:00' | '21:00') {
+  const at = new Date(`${lagosDay(new Date())}T${time}:00+01:00`)
+  await page.clock.install({ time: at })
+  await page.setExtraHTTPHeaders({ 'x-vento-test-now': at.toISOString() })
 }
 
 export const QUIET_HOURS =
@@ -26,7 +29,7 @@ export const QUIET_HOURS =
 
 /** Today in Lagos plus `days`, as the date field takes it ("2026-12-20"). */
 export function lagosDayPlus(days: number, now = new Date()): string {
-  const today = lagos(now, 'day')
+  const today = lagosDay(now)
   return new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 

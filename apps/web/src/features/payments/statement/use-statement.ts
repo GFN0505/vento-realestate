@@ -54,8 +54,9 @@ export function useStatement(sale: Sale) {
       void run('share', async () => {
         await shareFile(await pdf(), `Statement of account · ${sale.buyerName}`)
       }),
+    /** Resolves once the email has gone or failed (the confirm waits for it). */
     email: () =>
-      void run('email', async () => {
+      run('email', async () => {
         const out = await client.finance.statements.email({ subscriptionId: sale.subscriptionId })
         if (out.emailed === 'sent')
           toast.success(`Statement emailed to ${sale.buyerName}`, SALES_TOAST)

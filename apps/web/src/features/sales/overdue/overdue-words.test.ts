@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bucketBadge,
   currencyLine,
-  lastContactText,
+  lastContactLines,
   localTimeText,
   ngnBeside,
   oldestText,
@@ -82,24 +82,24 @@ describe('an overdue row', () => {
     expect(bucketBadge('90+')).toEqual({ tone: 'rose', label: '90+ days' })
   })
 
-  it('says the last contact and the promise', () => {
-    expect(lastContactText(row())).toBe('—')
+  it('says the last contact, with the promise on its own line', () => {
+    expect(lastContactLines(row())).toEqual({ first: '—', promise: null })
     expect(
-      lastContactText(
+      lastContactLines(
         row({
           lastContact: { kind: 'call', at: '2026-12-12T09:00:00Z', outcome: 'promised_to_pay' },
-          promiseOn: '2026-12-15',
+          promiseOn: '2026-12-20',
         }),
       ),
-    ).toBe('Called 12 Dec · Promised 15 Dec')
+    ).toEqual({ first: 'Called 12 Dec', promise: 'Promised 20 Dec' })
     expect(
-      lastContactText(
+      lastContactLines(
         row({ lastContact: { kind: 'call', at: '2026-12-12T09:00:00Z', outcome: 'no_answer' } }),
       ),
-    ).toBe('Called 12 Dec · No answer')
+    ).toEqual({ first: 'Called 12 Dec · No answer', promise: null })
     expect(
-      lastContactText(row({ lastContact: { kind: 'reminder', at: '2026-12-14T09:00:00Z' } })),
-    ).toBe('Reminder 14 Dec')
+      lastContactLines(row({ lastContact: { kind: 'reminder', at: '2026-12-14T09:00:00Z' } })),
+    ).toEqual({ first: 'Reminder 14 Dec', promise: null })
   })
 
   it('gives a buyer abroad their local time, and nothing for Lagos', () => {

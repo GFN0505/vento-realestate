@@ -12,10 +12,14 @@ const SKIP_SHORT: Readonly<Record<ReminderSkip, string>> = {
   not_overdue_or_due: 'nothing overdue or due soon',
 }
 
-/** "Send 2 reminders", "Send 1 reminder"; "Send reminders" when every one is skipped. */
-export function sendLabel(count: number): string {
-  if (count === 0) return 'Send reminders'
-  return count === 1 ? 'Send 1 reminder' : `Send ${count} reminders`
+/**
+ * "Send 2 reminders", "Send 1 reminder"; "Send reminders" when every one is skipped; in Lagos
+ * quiet hours "Send 2 reminders (after 8am)".
+ */
+export function sendLabel(count: number, quiet = false): string {
+  const label =
+    count === 0 ? 'Send reminders' : count === 1 ? 'Send 1 reminder' : `Send ${count} reminders`
+  return quiet ? `${label} (after 8am)` : label
 }
 
 /**
@@ -52,8 +56,9 @@ export function sentToast(
 export const REMINDER_COPY = {
   title: 'Send reminder',
   intro: 'Each buyer gets this email from your company. Check it before you send.',
-  noEmail: 'No email on file',
-  promised: (on: string) => `Promised to pay on ${on}. Automatic reminders wait; this one won’t.`,
+  promised: (buyerName: string, on: string) =>
+    `${buyerName.trim().split(/\s+/)[0]} promised to pay on ${on}. This reminder will still go.`,
+  quietHours: 'Reminders aren’t sent between 8pm and 8am Lagos time. Send them after 8am.',
   nothingToSend: 'Nothing to send: every buyer here is skipped.',
   shareNote: 'Sharing isn’t recorded on the sale.',
   loadError: 'The preview couldn’t load. Check your connection and try again.',

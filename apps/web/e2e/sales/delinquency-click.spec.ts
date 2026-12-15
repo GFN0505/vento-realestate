@@ -1,14 +1,6 @@
 import { expectAccessible, expectNoSidewaysScroll } from '../support/allocation-click'
 import { confirmOf, expect, openSale, test, toastOf } from '../support/allocations'
-import {
-  inQuietHours,
-  overdueRowOf,
-  phone,
-  QUIET_HOURS,
-  sharedOn,
-  sheetOf,
-  stubShare,
-} from '../support/overdue'
+import { atLagos, overdueRowOf, phone, sharedOn, sheetOf, stubShare } from '../support/overdue'
 
 // Click-through of J-SAL-04's Sales screens (Sales slice 7 PR 6, owner's rule: every button):
 // Overdue buyers' search, where buyers live, sort, every chip, Clear filters, the boxes (the
@@ -27,13 +19,21 @@ test('Overdue buyers: search, where, sort, chips, Clear filters, boxes, the bar 
 }, testInfo) => {
   const grace = await signIn('sales')
   await stubShare(grace)
-  await grace.goto('/sales/overdue')
+  await atLagos(grace, '10:00')
+  // A sheet in the address with nothing behind it (a reload, an old link) is dropped, and never
+  // springs open once a buyer is picked.
+  await grace.goto('/sales/overdue?sheet=remind')
   await expect(grace.getByText('₦12,600,000 overdue · 1 buyer')).toBeVisible()
+  await expect(grace).not.toHaveURL(/sheet=/)
+  await grace.goto('/sales/overdue?sheet=log-call&sale=01900000-0000-7000-8000-000000000000')
+  await expect(grace.getByText('₦12,600,000 overdue · 1 buyer')).toBeVisible()
+  await expect(grace).not.toHaveURL(/sheet=/)
+  await expect(grace.getByRole('dialog')).toHaveCount(0)
 
   // Every chip, then back to All.
   for (const chip of ['1–30 days', '31–60 days', '90+ days']) {
     await grace.getByRole('button', { name: chip }).click()
-    await expect(grace.getByText('No buyers match these filters.')).toBeVisible()
+    await expect(grace.getByText('No overdue buyers match these filters')).toBeVisible()
   }
   await grace.getByRole('button', { name: '61–90 days' }).click()
   await expect(overdueRowOf(grace, 'Tunde Bakare', testInfo)).toBeVisible()
@@ -51,7 +51,7 @@ test('Overdue buyers: search, where, sort, chips, Clear filters, boxes, the bar 
 
   // A search that finds nobody, then Clear filters.
   await grace.getByRole('searchbox', { name: 'Search buyer, phone, unit or SUB' }).fill('zzzz')
-  await expect(grace.getByText('No buyers match these filters.')).toBeVisible()
+  await expect(grace.getByText('No overdue buyers match these filters')).toBeVisible()
   await expectAccessible(grace)
   await grace.getByRole('button', { name: 'Clear filters' }).click()
   const row = overdueRowOf(grace, 'Tunde Bakare', testInfo)
@@ -73,6 +73,7 @@ test('Overdue buyers: search, where, sort, chips, Clear filters, boxes, the bar 
   }
   await row.getByRole('checkbox', { name: 'Select Tunde Bakare' }).click()
   await expect(grace.getByText('1 selected')).toBeVisible()
+  await expect(grace.getByRole('dialog')).toHaveCount(0)
   await grace.getByRole('button', { name: 'Clear' }).click()
   await expect(grace.getByText('1 selected')).toBeHidden()
 
@@ -95,13 +96,8 @@ test('Overdue buyers: search, where, sort, chips, Clear filters, boxes, the bar 
   }
   await expectAccessible(grace)
   await sheet.getByRole('button', { name: 'Send 1 reminder' }).click()
-  if (inQuietHours()) {
-    await expect(sheet.getByRole('alert')).toHaveText(QUIET_HOURS)
-    await grace.keyboard.press('Escape')
-  } else {
-    await expect(toastOf(grace, 'Reminder sent to Tunde Bakare')).toBeVisible()
-    await expect(grace.getByText('1 selected')).toBeHidden()
-  }
+  await expect(toastOf(grace, 'Reminder sent to Tunde Bakare')).toBeVisible()
+  await expect(grace.getByText('1 selected')).toBeHidden()
   await expect(sheet).toBeHidden()
 })
 
@@ -153,13 +149,15 @@ test('a row: ⋯ Download statement, Call on phones, Open subscription; Log call
       'href',
       /^tel:\+?\d+$/,
     )
-    await actions.click()
-    await expect(grace.getByRole('menuitem', { name: 'Call Tunde Bakare' })).toHaveAttribute(
-      'href',
-      /^tel:/,
-    )
-    await grace.keyboard.press('Escape')
   }
+  // ⋯ Send reminder: just this buyer, then the sheet (Cancel leaves them picked).
+  await actions.click()
+  await expect(grace.getByRole('menuitem', { name: /^Call/ })).toHaveCount(0)
+  await grace.getByRole('menuitem', { name: 'Send reminder' }).click()
+  const remind = sheetOf(grace, 'Send reminder')
+  await expect(remind.getByRole('article', { name: 'Reminder to Tunde Bakare' })).toBeVisible()
+  await remind.getByRole('button', { name: 'Cancel' }).click()
+  await expect(remind).toBeHidden()
   await actions.click()
   await grace.getByRole('menuitem', { name: 'Open subscription' }).click()
   await expect(grace.getByRole('heading', { level: 1 })).toContainText('SUB-')
@@ -174,6 +172,20 @@ test('the sale: Statement’s three, Calls and reminders’ Log call, Send remin
   const card = grace.getByRole('region', { name: 'Calls and reminders' })
   await expect(card).toContainText('Called · Promised to pay')
   await expect(card).toContainText('Reminder emailed')
+  // On a phone the chase sits under the header too: Call (the dialler), Log call, Send reminder.
+  const strip = grace.getByRole('region', { name: 'Chase Tunde Bakare' })
+  if (phone(testInfo)) {
+    await expect(strip.getByRole('link', { name: 'Call Tunde Bakare' })).toHaveAttribute(
+      'href',
+      /^tel:\+?\d+$/,
+    )
+    await strip.getByRole('button', { name: 'Log call' }).click()
+    await expect(sheetOf(grace, 'Log call')).toBeVisible()
+    await grace.keyboard.press('Escape')
+    await expect(sheetOf(grace, 'Log call')).toBeHidden()
+  } else {
+    await expect(strip).toHaveCount(0)
+  }
 
   // Statement: Download PDF, Share (phones), Email to buyer (then the day's cap is the server's).
   const statement = grace.getByRole('button', { name: 'Statement' })
@@ -188,7 +200,11 @@ test('the sale: Statement’s three, Calls and reminders’ Log call, Send remin
   }
   await statement.click()
   await grace.getByRole('menuitem', { name: 'Email to buyer' }).click()
+  const emailIt = grace.getByRole('alertdialog', { name: /^Email statement to t•••@/ })
+  await expect(emailIt).toBeVisible()
+  await emailIt.getByRole('button', { name: 'Email statement' }).click()
   await expect(toastOf(grace, 'Statement emailed to Tunde Bakare')).toBeVisible()
+  await expect(emailIt).toBeHidden()
 
   // Remove note: asks, then erases it; the call stays.
   await card.getByRole('button', { name: /^Remove note/ }).click()
@@ -234,7 +250,7 @@ test('Home: the Overdue tile, the panel’s buyer and See all, and the promise i
     .click()
   await expect(grace.getByRole('heading', { level: 1 })).toContainText('SUB-')
   await grace.goBack()
-  await panel.getByRole('link', { name: 'Open Overdue buyers' }).click()
+  await panel.getByRole('link', { name: 'See all 1 overdue buyers' }).click()
   await expect(grace.getByRole('heading', { level: 1, name: 'Overdue buyers' })).toBeVisible()
   await expectAccessible(grace)
 })

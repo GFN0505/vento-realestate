@@ -1,10 +1,9 @@
-import { CALL_NOTE_MAX, CALL_OUTCOME_LABELS, CALL_OUTCOMES, dueDateText } from '@vento/shared'
+import { CALL_NOTE_MAX, dueDateText } from '@vento/shared'
 import { LoaderCircleIcon } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Sheet } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
@@ -14,10 +13,19 @@ import { focusOnOpen } from '@/features/vendors/open-focus'
 import { useOnline } from '@/lib/connection'
 import { todayInLagos } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { OutcomeField, replacesText } from './log-call-outcome'
 import { type CallDraft, promiseWindow } from './log-call-values'
 import { useLogCall } from './use-log-call'
 
-export type LogCallSale = { subscriptionId: string; buyerName: string; unitNumber: string }
+export type LogCallSale = {
+  subscriptionId: string
+  buyerName: string
+  unitNumber: string
+  /** What's owed: "₦12,600,000.00 · 75 days"; null when unknown. */
+  owed: string | null
+  /** The sale's open promise: a new call replaces it. */
+  promiseOn: string | null
+}
 
 export type LogCallSheetProps = {
   open: boolean
@@ -45,7 +53,14 @@ export function LogCallSheet({ open, sale, remindersOn = false, onClose }: LogCa
       <SheetFrame
         onOpenAutoFocus={focusOnOpen('button[role="radio"]')}
         title="Log call"
-        description={sale ? `${sale.buyerName} · ${sale.unitNumber}` : undefined}
+        description={
+          sale ? (
+            <>
+              {sale.buyerName} · {sale.unitNumber}
+              {sale.owed && <span className="block tabular-nums">{sale.owed}</span>}
+            </>
+          ) : undefined
+        }
       >
         {open && sale && (
           <CallForm sale={sale} remindersOn={remindersOn} guard={guard} onClose={onClose} />
@@ -54,11 +69,6 @@ export function LogCallSheet({ open, sale, remindersOn = false, onClose }: LogCa
     </Sheet>
   )
 }
-
-const choice =
-  'flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-3.5 font-medium text-[14px] transition-colors'
-const chosen = 'border-selected-border bg-selected text-selected-foreground'
-const notChosen = 'bg-card hover:bg-muted'
 
 function CallForm({
   sale,
@@ -79,7 +89,15 @@ function CallForm({
     promiseOn: span.suggested,
     note: '',
   })
-  const discard = useDiscard(draft.outcome !== '' || draft.note.trim() !== '', guard, onClose)
+  const discard = useDiscard(
+    draft.outcome !== '' || draft.note.trim() !== '',
+    guard,
+    onClose,
+    'sheet',
+    {
+      keepEditingPrimary: true,
+    },
+  )
   const call = useLogCall(sale.subscriptionId, () => {
     discard.saved()
     onClose()
@@ -99,32 +117,16 @@ function CallForm({
 
   return (
     <form noValidate onSubmit={submit} className="flex min-h-full flex-col gap-5">
-      <Field data-invalid={!!problems.outcome}>
-        <FieldTitle id={`${id}-outcome`}>What happened?</FieldTitle>
-        <RadioGroup
-          aria-labelledby={`${id}-outcome`}
-          aria-invalid={!!problems.outcome}
-          aria-describedby={problems.outcome ? `${id}-outcome-error` : undefined}
-          value={draft.outcome}
-          onValueChange={(v) => {
-            edit({ outcome: v as CallDraft['outcome'] })
-            call.setProblems({})
-          }}
-          className="grid-cols-2 gap-2"
-        >
-          {CALL_OUTCOMES.map((o) => (
-            <label
-              key={o}
-              htmlFor={`${id}-${o}`}
-              className={cn(choice, draft.outcome === o ? chosen : notChosen)}
-            >
-              <RadioGroupItem id={`${id}-${o}`} value={o} />
-              {CALL_OUTCOME_LABELS[o]}
-            </label>
-          ))}
-        </RadioGroup>
-        <FieldError id={`${id}-outcome-error`}>{problems.outcome}</FieldError>
-      </Field>
+      <OutcomeField
+        id={id}
+        value={draft.outcome}
+        problem={problems.outcome}
+        replaces={sale.promiseOn ? replacesText(sale.buyerName, sale.promiseOn) : null}
+        onChange={(outcome) => {
+          edit({ outcome })
+          call.setProblems({})
+        }}
+      />
       {promising && (
         <Field data-invalid={!!problems.promiseOn}>
           <FieldLabel htmlFor={`${id}-promiseOn`}>Promised to pay on</FieldLabel>

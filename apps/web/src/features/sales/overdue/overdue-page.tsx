@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import type { OverdueRow } from '@vento/shared'
 import { CheckIcon, ListChecksIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PageHeader } from '@/components/page-header'
@@ -10,7 +9,6 @@ import { useCurrentProject } from '@/features/projects/filter/use-current-projec
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { TeamPagination } from '@/features/team/team-pagination'
 import { useOnline } from '@/lib/connection'
-import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
@@ -22,10 +20,11 @@ import { type OverdueSearch, validateOverdueSearch } from './overdue-search'
 import { OverdueEmpty } from './overdue-states'
 import { OverdueTable, type RowActions } from './overdue-table'
 import { OverdueToolbar } from './overdue-toolbar'
-import { currencyLine, OVERDUE_COPY, totalsLine } from './overdue-words'
+import { currencyLine, OVERDUE_COPY, owedText, totalsLine } from './overdue-words'
 import { SelectionBar } from './selection-bar'
 import { LazySendReminderSheet } from './send-reminder-lazy'
 import { useOverdueSelection } from './use-overdue-selection'
+import { useOverdueSheets } from './use-overdue-sheets'
 import { useRemindersOn } from './use-reminders-on'
 
 type Shell = { entity?: string; project?: string }
@@ -45,23 +44,26 @@ export function OverduePage() {
   const project = useCurrentProject().project
   const remindersOn = useRemindersOn()
   const raw = overdueRoute.useSearch() as Record<string, unknown> & Shell
-  const { sheet, sale, ...search } = validateOverdueSearch(raw)
+  const parsed = validateOverdueSearch(raw)
+  const { sheet, sale: _sale, ...search } = parsed
   const navigate = overdueRoute.useNavigate()
-  const overlay = useOverlayHistory()
   const selection = useOverdueSelection()
   const [selecting, setSelecting] = useState(false)
   const list = useQuery(
     overdueListQuery(overdueListInput({ ...search, entity: raw.entity, project: raw.project })),
   )
   const data = list.data
-
-  const go = (patch: Partial<OverdueSearch>, replace = false) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch }), replace })
+  const sheets = useOverdueSheets({
+    search: parsed,
+    selection,
+    rows: data && !list.isPlaceholderData ? data.items : null,
+    scope: `${raw.entity ?? ''}/${raw.project ?? ''}`,
+  })
+  const { go } = sheets
   const filter = (patch: Partial<OverdueSearch>) => {
     selection.clear()
     void go({ ...patch, page: undefined }, true)
   }
-  const closeSheet = () => overlay.close(() => void go({ sheet: undefined, sale: undefined }, true))
   const filtered = Boolean(search.q || search.bucket || search.segment)
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
   useEffect(() => {
@@ -70,11 +72,10 @@ export function OverduePage() {
   }, [pastEnd, search.page, navigate])
   const where = project ? ` in ${project.name}` : ''
   const perCurrency = data ? currencyLine(data.totals) : null
-  const calling = sheet === 'log-call' ? data?.items.find((r) => r.subscriptionId === sale) : null
+  const calling = sheets.calling
   const actions: RowActions = {
-    onLogCall: canLog
-      ? (row: OverdueRow) => overlay.opened(go({ sheet: 'log-call', sale: row.subscriptionId }))
-      : null,
+    onLogCall: canLog ? sheets.openLogCall : null,
+    onRemind: canRemind ? sheets.remindOne : null,
     selection: canRemind ? selection : null,
     online,
   }
@@ -86,7 +87,11 @@ export function OverduePage() {
         description={
           data ? (
             <span className="flex flex-col">
-              <span className="tabular-nums">{`${totalsLine(data.totals)}${where}`}</span>
+              <span className="tabular-nums">
+                {filtered && data.total === 0
+                  ? OVERDUE_COPY.filteredEmpty
+                  : `${totalsLine(data.totals)}${where}`}
+              </span>
               {perCurrency && <span className="text-xs tabular-nums">{perCurrency}</span>}
             </span>
           ) : (
@@ -147,11 +152,7 @@ export function OverduePage() {
         )}
       </div>
       {canRemind && (
-        <SelectionBar
-          selection={selection}
-          online={online}
-          onSend={() => overlay.opened(go({ sheet: 'remind' }))}
-        />
+        <SelectionBar selection={selection} online={online} onSend={sheets.openRemind} />
       )}
       <LazyLogCallSheet
         open={canLog && sheet === 'log-call' && calling != null}
@@ -161,20 +162,22 @@ export function OverduePage() {
                 subscriptionId: calling.subscriptionId,
                 buyerName: calling.buyer.name,
                 unitNumber: calling.unit.number,
+                owed: owedText(calling),
+                promiseOn: calling.promiseOn,
               }
             : null
         }
         remindersOn={remindersOn}
-        onClose={closeSheet}
+        onClose={sheets.close}
       />
       <LazySendReminderSheet
         open={canRemind && sheet === 'remind'}
         subscriptionIds={selection.ids}
         onSent={() => {
-          selection.clear()
+          sheets.sent()
           setSelecting(false)
         }}
-        onClose={closeSheet}
+        onClose={sheets.close}
       />
     </div>
   )

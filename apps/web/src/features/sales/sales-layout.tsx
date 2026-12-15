@@ -1,4 +1,5 @@
-import { Link, Outlet, useMatchRoute } from '@tanstack/react-router'
+import { Link, Outlet, useLocation, useMatchRoute } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 import { useFeature } from '@/features/availability/use-available-features'
 import { cn } from '@/lib/utils'
 
@@ -27,12 +28,24 @@ export function SalesLayout() {
       fuzzy: true,
     }),
   )
+  // At 375 px the row scrolls: the page's tab is brought into view (Overdue buyers is last).
+  const nav = useRef<HTMLElement>(null)
+  const pathname = useLocation({ select: (l) => l.pathname })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes
+  useEffect(() => {
+    const row = nav.current
+    if (!row || row.scrollWidth <= row.clientWidth) return
+    row
+      .querySelector('[aria-current]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' })
+  }, [pathname])
   // `/sales` opens Units (no index route: one less route in the entry bundle). The shell keeps
   // the company and project.
   return (
     <div className="flex flex-col gap-5">
       {!onUnit && (
         <nav
+          ref={nav}
           aria-label="Sales"
           className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
         >

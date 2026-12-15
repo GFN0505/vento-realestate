@@ -170,7 +170,8 @@ export function overduePanelMeta(row: PanelRow): string {
 export const OVERDUE_PANEL_COPY = {
   title: 'Overdue buyers',
   seeAll: (n: number) => `See all ${n.toLocaleString('en-NG')}`,
-  open: 'Open Overdue buyers',
+  /** The name starts with the words on screen (WCAG 2.5.3): "See all 3 overdue buyers". */
+  open: (n: number) => `See all ${n.toLocaleString('en-NG')} overdue buyers`,
   empty: 'No overdue buyers. Everyone’s up to date.',
   loadError: 'Overdue buyers couldn’t load. Check your connection and try again.',
 } as const

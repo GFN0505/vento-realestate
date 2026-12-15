@@ -5,7 +5,7 @@ import {
   EllipsisIcon,
   FileSignatureIcon,
   LoaderCircleIcon,
-  PhoneIcon,
+  SendIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,10 +21,16 @@ import { useOnline } from '@/lib/connection'
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
 /**
- * ⋯ on an overdue row: **Download statement**, **Open subscription**, and **Call** on phones
- * (the card shows Call as a button too).
+ * ⋯ on an overdue row: **Send reminder** to just this buyer (Sales edit), **Download statement**
+ * and **Open subscription**. Call is the phone card's own button.
  */
-export function OverdueRowMenu({ row, phone }: { row: OverdueRow; phone: boolean }) {
+export function OverdueRowMenu({
+  row,
+  onRemind,
+}: {
+  row: OverdueRow
+  onRemind: ((row: OverdueRow) => void) | null
+}) {
   const online = useOnline()
   const statement = useStatement({
     subscriptionId: row.subscriptionId,
@@ -50,6 +56,16 @@ export function OverdueRowMenu({ row, phone }: { row: OverdueRow; phone: boolean
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
+        {onRemind && (
+          <DropdownMenuItem
+            disabled={!online}
+            onSelect={() => onRemind(row)}
+            className="max-md:min-h-11"
+          >
+            <SendIcon aria-hidden />
+            Send reminder
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={busy || !online}
           onSelect={statement.download}
@@ -68,14 +84,6 @@ export function OverdueRowMenu({ row, phone }: { row: OverdueRow; phone: boolean
             Open subscription
           </Link>
         </DropdownMenuItem>
-        {phone && row.buyer.phone && (
-          <DropdownMenuItem asChild className="max-md:min-h-11">
-            <a href={telHref(row.buyer.phone)}>
-              <PhoneIcon aria-hidden />
-              Call {row.buyer.name}
-            </a>
-          </DropdownMenuItem>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

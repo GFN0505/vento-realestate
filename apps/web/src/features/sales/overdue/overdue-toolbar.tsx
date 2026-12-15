@@ -24,8 +24,9 @@ export function OverdueToolbar({ search, update }: Props) {
           placeholder={OVERDUE_COPY.search}
           className="shrink-0 sm:w-72"
         />
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+        {/* Stacked on phones so "Largest amount first" is never cut off. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="min-w-0 sm:w-44 sm:flex-none">
             <NativeSelect
               aria-label="Where buyers live"
               value={search.segment ?? ''}
@@ -41,7 +42,7 @@ export function OverdueToolbar({ search, update }: Props) {
               ))}
             </NativeSelect>
           </div>
-          <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+          <div className="min-w-0 sm:w-48 sm:flex-none">
             <NativeSelect
               aria-label="Sort"
               value={search.sort ?? 'oldest'}

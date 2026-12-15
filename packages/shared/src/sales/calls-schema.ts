@@ -67,6 +67,11 @@ export const salesCall = z.object({
    * chase buyers (Sales create or edit); null for everyone else, and once removed.
    */
   note: z.string().nullable(),
+  /**
+   * A note is on the call, whoever reads it (the text may be withheld from them): Compliance edit
+   * can remove a note it can't read.
+   */
+  hasNote: z.boolean(),
   /** The note was removed (NDPA): "Note removed". */
   noteRemoved: z.boolean(),
   promiseOn: isoDate.nullable(),

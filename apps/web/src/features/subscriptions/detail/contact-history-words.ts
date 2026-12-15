@@ -7,14 +7,17 @@ type Item = ContactHistory['items'][number]
  * One line of the sale's Calls and reminders (plan §6): "Called · Promised to pay 20 Dec",
  * "Called · No answer", "Reminder emailed", and a reminder that didn't go said plainly.
  */
-export function historyTitle(item: Item): string {
+export function historyTitle(item: Item): { text: string; date: string | null } {
   if (item.kind === 'call') {
-    const outcome = CALL_OUTCOME_LABELS[item.outcome]
-    return item.promiseOn
-      ? `Called · ${outcome} ${formatDayMonth(item.promiseOn)}`
-      : `Called · ${outcome}`
+    const text = `Called · ${CALL_OUTCOME_LABELS[item.outcome]}`
+    // The date is kept whole on one line ("15 Dec", never "15 / Dec").
+    return { text, date: item.promiseOn ? formatDayMonth(item.promiseOn) : null }
   }
-  switch (item.status) {
+  return { text: reminderTitle(item.status), date: null }
+}
+
+function reminderTitle(status: Extract<Item, { kind: 'reminder' }>['status']): string {
+  switch (status) {
     case 'sent':
       return 'Reminder emailed'
     case 'sending':
@@ -40,6 +43,7 @@ export const HISTORY_COPY = {
   loadError: 'Calls and reminders couldn’t load.',
   promise: (on: string) => `Promised to pay on ${on}`,
   noteRemoved: 'Note removed',
+  withheld: 'A note is on this call (only the sales team can read it)',
   removeNote: 'Remove note',
   removeTitle: 'Remove this note?',
   removeBody:

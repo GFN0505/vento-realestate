@@ -16,6 +16,7 @@ import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
 import { LazyAllocateDialog, LazyReissueDialog } from './allocate-dialog-lazy'
 import { ChaseCard, SaleStatement, useChase } from './chase-parts'
+import { ChaseStrip } from './chase-strip'
 import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
 import { DocumentsCard } from './documents-card'
@@ -109,6 +110,12 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         onShare={onShare}
         sharing={letters.busy !== null}
         onAllocate={allocates ? address.openAllocate : null}
+      />
+      <ChaseStrip
+        s={s}
+        chase={chase}
+        onLogCall={address.openLogCall}
+        onRemind={address.openRemind}
       />
       {/*
        * Phones stack one column with Documents above Payments (UI review): the columns dissolve

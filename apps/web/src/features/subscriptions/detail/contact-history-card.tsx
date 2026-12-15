@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ContactHistory, dueDateText } from '@vento/shared'
-import { PhoneCallIcon, SendIcon } from 'lucide-react'
+import { NotebookPenIcon, SendIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -57,6 +57,7 @@ export function ContactHistoryCard({
             </p>
           )}
         </div>
+        <ChaseButtons onLogCall={onLogCall} onSendReminder={onSendReminder} online={online} />
       </div>
       {history.isError && !data ? (
         <div className="flex items-center justify-between gap-3">
@@ -91,38 +92,49 @@ export function ContactHistoryCard({
           ))}
         </ol>
       )}
-      {(onLogCall || onSendReminder) && (
-        <div className="flex flex-wrap gap-2">
-          {onLogCall && (
-            <Button
-              variant="outline"
-              onClick={onLogCall}
-              disabled={!online}
-              onPointerEnter={preloadLogCall}
-              onFocus={preloadLogCall}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              <PhoneCallIcon aria-hidden />
-              Log call
-            </Button>
-          )}
-          {onSendReminder && (
-            <Button
-              variant="outline"
-              onClick={onSendReminder}
-              disabled={!online}
-              onPointerEnter={preloadSendReminder}
-              onFocus={preloadSendReminder}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              <SendIcon aria-hidden />
-              Send reminder
-            </Button>
-          )}
-        </div>
-      )}
       <RemoveNoteDialog callId={removing} onClose={() => setRemoving(null)} />
     </section>
+  )
+}
+
+/** **Log call** and **Send reminder** in the card's header (on phones the page's chase strip has them too). */
+function ChaseButtons({
+  onLogCall,
+  onSendReminder,
+  online,
+}: Pick<Props, 'onLogCall' | 'onSendReminder'> & { online: boolean }) {
+  if (!onLogCall && !onSendReminder) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {onLogCall && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onLogCall}
+          disabled={!online}
+          onPointerEnter={preloadLogCall}
+          onFocus={preloadLogCall}
+          className="max-md:min-h-11"
+        >
+          <NotebookPenIcon aria-hidden />
+          Log call
+        </Button>
+      )}
+      {onSendReminder && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onSendReminder}
+          disabled={!online}
+          onPointerEnter={preloadSendReminder}
+          onFocus={preloadSendReminder}
+          className="max-md:min-h-11"
+        >
+          <SendIcon aria-hidden />
+          Send reminder
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -134,30 +146,36 @@ function HistoryRow({
   onRemoveNote: ((callId: string) => void) | null
 }) {
   const meta = historyMeta(item)
+  const title = historyTitle(item)
   const call = item.kind === 'call' ? item : null
   const failed = item.kind === 'reminder' && (item.status === 'failed' || item.status === 'unknown')
   return (
     <li className="flex flex-col gap-1 py-2.5 text-[13px] first:pt-0 last:pb-0">
       <div className="flex items-baseline justify-between gap-3">
         <span className={cn('min-w-0 font-medium', failed && 'text-status-rose-fg')}>
-          {historyTitle(item)}
+          {title.text}
+          {title.date && <span className="whitespace-nowrap"> {title.date}</span>}
         </span>
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{meta}</span>
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums">
+          {meta}
+        </span>
       </div>
       {call?.noteRemoved && (
         <p className="text-muted-foreground italic">{HISTORY_COPY.noteRemoved}</p>
       )}
-      {call?.note && (
+      {call?.note ? (
         // Plain text, never HTML: whatever was typed shows as typed.
         <p className="wrap-anywhere whitespace-pre-wrap text-muted-foreground">{call.note}</p>
+      ) : (
+        call?.hasNote && <p className="text-muted-foreground italic">{HISTORY_COPY.withheld}</p>
       )}
-      {call?.note && onRemoveNote && (
+      {call?.hasNote && onRemoveNote && (
         <Button
           variant="ghost"
           size="sm"
           onClick={() => onRemoveNote(call.id)}
           aria-label={`${HISTORY_COPY.removeNote}: call, ${meta}`}
-          className="-ml-2 self-start text-muted-foreground max-md:h-11"
+          className="-ml-2 self-start text-muted-foreground max-md:min-h-11"
         >
           {HISTORY_COPY.removeNote}
         </Button>

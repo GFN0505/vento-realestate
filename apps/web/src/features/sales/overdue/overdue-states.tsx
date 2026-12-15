@@ -15,7 +15,7 @@ export function OverdueEmpty({ filtered, onClear }: { filtered: boolean; onClear
           </Button>
         }
       >
-        {OVERDUE_COPY.filteredEmpty}
+        {OVERDUE_COPY.filteredHint}
       </EmptyState>
     )
   }

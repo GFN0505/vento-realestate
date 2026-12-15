@@ -10,7 +10,7 @@ import { salesHomeQuery } from '../units/units-queries'
 import { amountText, OVERDUE_PANEL_COPY, overduePanelMeta } from './sales-home-words'
 
 const link =
-  'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-2'
+  'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
 
 /** Spelt out (overdue-words.ts is the list's chunk): under 31 days amber, from 31 days rose. */
 const bucket = (b: OverdueBucket): { tone: StatusTone; label: string } => ({
@@ -37,7 +37,7 @@ export function OverduePanel() {
             to="/sales/overdue"
             search={(prev) => ({ entity: prev.entity, project: prev.project })}
             preload="intent"
-            aria-label={OVERDUE_PANEL_COPY.open}
+            aria-label={OVERDUE_PANEL_COPY.open(total)}
             className={link}
           >
             {OVERDUE_PANEL_COPY.seeAll(total)}

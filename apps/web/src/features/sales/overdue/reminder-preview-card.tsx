@@ -17,19 +17,24 @@ export function ReminderPreviewCard({ item }: { item: ReminderPreviewItem }) {
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
-          <h3 className="truncate font-semibold text-[14px]">{item.buyerName}</h3>
-          <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
-            <MailIcon aria-hidden className="size-3.5" />
-            <span>{item.maskedEmail ?? REMINDER_COPY.noEmail}</span>
-            <span aria-hidden>·</span>
+          <h3 className="break-words font-semibold text-[14px]">{item.buyerName}</h3>
+          <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
+            {/* No address: the badge says so, once. */}
+            {item.maskedEmail && (
+              <>
+                <MailIcon aria-hidden className="size-3.5" />
+                <span>{item.maskedEmail}</span>
+                <span aria-hidden>·</span>
+              </>
+            )}
             <span>{item.number}</span>
           </p>
         </div>
         {item.skip && <StatusBadge tone="slate">{REMINDER_SKIP_LABELS[item.skip]}</StatusBadge>}
       </header>
-      {item.promiseOn && (
+      {item.promiseOn && !item.skip && (
         <p className="text-[13px] text-status-amber-fg">
-          {REMINDER_COPY.promised(formatDayMonth(item.promiseOn))}
+          {REMINDER_COPY.promised(item.buyerName, formatDayMonth(item.promiseOn))}
         </p>
       )}
       {item.subject && !item.skip && (

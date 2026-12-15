@@ -1,8 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import type { SubscriptionDetail } from '@vento/shared'
 import { useFeature } from '@/features/availability/use-available-features'
+import { overdueLine } from '@/features/payments/plan-card/plan-card-words'
 import { StatementMenu } from '@/features/payments/statement/statement-menu'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { LazyLogCallSheet } from '@/features/sales/overdue/log-call-lazy'
+import { contactHistoryQuery } from '@/features/sales/overdue/overdue-queries'
 import { LazySendReminderSheet } from '@/features/sales/overdue/send-reminder-lazy'
 import { useRemindersOn } from '@/features/sales/overdue/use-reminders-on'
 import { can } from '@/lib/permissions'
@@ -35,7 +38,12 @@ export function SaleStatement({ s, chase }: { s: SubscriptionDetail; chase: Chas
   if (!chase.statement) return null
   return (
     <StatementMenu
-      sale={{ subscriptionId: s.id, number: s.number, buyerName: s.buyer.name }}
+      sale={{
+        subscriptionId: s.id,
+        number: s.number,
+        buyerName: s.buyer.name,
+        emailMasked: s.buyer.emailMasked,
+      }}
       canEmail={chase.emailStatement}
       className="max-md:flex-1"
     />
@@ -54,6 +62,8 @@ export function ChaseCard({
 }) {
   const address = useSubscriptionsAddress()
   const remindersOn = useRemindersOn()
+  // The card reads it too: the same query, already in the cache.
+  const promiseOn = useQuery(contactHistoryQuery(s.id)).data?.promiseOn ?? null
   return (
     <>
       <ContactHistoryCard
@@ -64,7 +74,13 @@ export function ChaseCard({
       />
       <LazyLogCallSheet
         open={chase.logCall && sheet === 'log-call'}
-        sale={{ subscriptionId: s.id, buyerName: s.buyer.name, unitNumber: s.unit.number }}
+        sale={{
+          subscriptionId: s.id,
+          buyerName: s.buyer.name,
+          unitNumber: s.unit.number,
+          owed: s.money ? overdueLine(s.money) : null,
+          promiseOn,
+        }}
         remindersOn={remindersOn}
         onClose={address.closeSheet}
       />

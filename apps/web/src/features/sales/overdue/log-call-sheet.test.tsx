@@ -32,13 +32,15 @@ const sale = {
   subscriptionId: '01900000-0000-7000-8000-000000000098',
   buyerName: 'Tunde Bakare',
   unitNumber: 'C-09',
+  owed: '₦12,600,000.00 · 75 days',
+  promiseOn: null as string | null,
 }
 const today = lagosTodayIso()
 
-function open(remindersOn = false) {
+function open(remindersOn = false, promiseOn: string | null = null) {
   const onClose = vi.fn()
   renderWithMe(
-    <LogCallSheet open sale={sale} remindersOn={remindersOn} onClose={onClose} />,
+    <LogCallSheet open sale={{ ...sale, promiseOn }} remindersOn={remindersOn} onClose={onClose} />,
     testMe('sales'),
   )
   return onClose
@@ -48,7 +50,7 @@ describe('Log call', () => {
   it('names the buyer and unit, and asks for the date only for a promise', async () => {
     open()
     expect(screen.getByRole('dialog', { name: 'Log call' })).toHaveAccessibleDescription(
-      'Tunde Bakare · C-09',
+      'Tunde Bakare · C-09₦12,600,000.00 · 75 days',
     )
     expect(screen.queryByLabelText('Promised to pay on')).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: 'Promised to pay' }))
@@ -66,6 +68,11 @@ describe('Log call', () => {
         exact: false,
       }),
     ).toBeVisible()
+  })
+
+  it('says a new call replaces the open promise', () => {
+    open(false, '2026-12-15')
+    expect(screen.getByText('This replaces Tunde’s promise to pay on 15 Dec.')).toBeVisible()
   })
 
   it('asks what happened before it saves, and moves focus there', async () => {
