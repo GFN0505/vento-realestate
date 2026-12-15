@@ -174,7 +174,7 @@ async function plan(
     const unpaid = new Set(
       saleLines.filter((l) => l.status !== 'paid' && l.status !== 'void').map((l) => l.id),
     )
-    // Paid rows drop out; a row's stage is checked against today in TS as well as in SQL.
+    // Paid rows drop out: the money read model decides what is paid (decision 0042).
     const stages = c.stages.filter((s) => unpaid.has(s.rowId))
     if (stages.length === 0) continue
     if (sale.remindedToday) {
