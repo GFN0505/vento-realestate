@@ -547,6 +547,20 @@
       "when": 1797327310535,
       "tag": "0077_allocation_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797360220696,
+      "tag": "0078_sales_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797360226983,
+      "tag": "0079_sales_calls_guards",
+      "breakpoints": true
     }
   ]
 }
