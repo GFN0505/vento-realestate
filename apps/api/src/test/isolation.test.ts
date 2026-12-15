@@ -2557,7 +2557,9 @@ describe('organization isolation: signed contracts (Sales slice 6)', () => {
     }))
 })
 
-describe('organization isolation: overdue buyers and calls (Sales slice 7)', () => {
+describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
+  timeout: 30_000,
+}, () => {
   it("answers not found for another organization's sale, lists none of it, and writes nothing", () =>
     withRollback(async (tx) => {
       const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')

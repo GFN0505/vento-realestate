@@ -27,7 +27,8 @@ async function expected(w: OverdueWorld, id: string, currency: 'NGN' | 'GBP') {
 
 const ids = (items: OverdueRow[]) => items.map((i) => i.subscriptionId)
 
-describe('sales.overdue.list', () => {
+// The world records receipts through the API: heavy under a full parallel run.
+describe('sales.overdue.list', { timeout: 30_000 }, () => {
   it('lists active overdue sales only, oldest first, with the money read’s figures', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)

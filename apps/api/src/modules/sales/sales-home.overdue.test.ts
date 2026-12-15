@@ -7,7 +7,7 @@ import { TODAY } from './sales.test-world'
 // the same filters; the panel lists the oldest five; "promised to pay today" is for whoever logs
 // calls. All three stay inside the member's companies and projects (PR 1 security review).
 
-describe('sales.home: overdue', () => {
+describe('sales.home: overdue', { timeout: 30_000 }, () => {
   it('shows the Overdue buyers header’s figures, the oldest first, and today’s promises', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)

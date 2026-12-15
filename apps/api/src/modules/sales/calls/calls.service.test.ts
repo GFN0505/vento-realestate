@@ -24,7 +24,7 @@ function refused(tx: DbOrTx, write: (inner: DbOrTx) => Promise<unknown>) {
   return tx.transaction(async (inner) => write(inner)).catch((e: unknown) => e)
 }
 
-describe('sales.calls.log', () => {
+describe('sales.calls.log', { timeout: 30_000 }, () => {
   it('logs a promise to pay and audits the outcome and date, never the note', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)
@@ -189,7 +189,7 @@ describe('sales.calls.log', () => {
     }))
 })
 
-describe('sales.calls.history', () => {
+describe('sales.calls.history', { timeout: 30_000 }, () => {
   it('lists the newest calls first with who logged them, and the newest promise wins', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)
