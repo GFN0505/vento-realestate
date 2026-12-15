@@ -18,6 +18,7 @@ import {
   registerRowsKey,
 } from './register-queries'
 import {
+  allocatedLine,
   OVERDUE_NOTE,
   paidLine,
   plural,
@@ -141,7 +142,14 @@ export function RegisterImportStep({
             </span>
           )}
         </Fact>
-        <Fact label="Sales">{c.sales.toLocaleString('en-NG')}</Fact>
+        <Fact label="Sales">
+          {c.sales.toLocaleString('en-NG')}
+          {c.allocated > 0 && (
+            <span className="block font-normal font-sans text-muted-foreground text-xs">
+              {allocatedLine(c.allocated)}
+            </span>
+          )}
+        </Fact>
         <Fact label="Buyers">
           {c.buyers.new.toLocaleString('en-NG')} new
           {c.buyers.matched > 0 && (

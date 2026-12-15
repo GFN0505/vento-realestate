@@ -25,11 +25,11 @@ test('an Owner imports a sales register end to end and undoes it', async ({
 
   // Upload.
   await pickFile(page, 'gardens-register.csv', REGISTER_CSV, 'text/csv')
-  await expect(page.getByText(/gardens-register\.csv .* 11 rows · 13 columns/)).toBeVisible()
+  await expect(page.getByText(/gardens-register\.csv .* 11 rows · 14 columns/)).toBeVisible()
   await step(page, 'Next').click()
 
   // Map columns: grouped Unit · Buyer · Sale · Paid to date, every heading matched.
-  await expect(page.getByText('13 of 13 columns matched.', { exact: false })).toBeVisible()
+  await expect(page.getByText('14 of 14 columns matched.', { exact: false })).toBeVisible()
   const asAt = page.getByLabel('Field for As at')
   await expect(asAt).toHaveValue('paidAsAt')
   for (const group of ['Unit', 'Buyer', 'Sale', 'Paid to date'])

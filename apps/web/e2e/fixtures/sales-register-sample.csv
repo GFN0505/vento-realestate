@@ -1,12 +1,12 @@
-Unit No,Block,Type,Size (m2),Client name,Phone,Country,Price,Date of sale,Deposit,Months,Amount paid,As at
-A-01,Block A,Terrace 4-bed,220,Chidi Eze,+44 7911 123456,United Kingdom,85m,15/03/2025,30%,24,40m,30/11/2026
-A-02,Block A,Terrace 4-bed,220,Ifunanya Obi,0803 000 0101,Nigeria,85m,02/04/2025,30%,24,35m,30/11/2026
-A-03,Block A,Terrace 4-bed,220,Musa Danladi,0803 000 0102,Nigeria,85m,10/05/2025,30%,24,30m,
-A-04,Block A,Terrace 4-bed,220,Halima Yusuf,0803 000 0103,Nigeria,85m,12/05/2025,30%,24,28m,
-A-05,Block A,Terrace 4-bed,220,Nnamdi Kalu,0803 000 0105,Nigeria,85m,01/10/2025,100%,0,85m,30/11/2026
-B-01,Block B,Semi-detached 3-bed,180,Folake Ilori,0803 000 0104,Nigeria,65m,20/06/2025,20%,18,20m,30/11/2026
-B-02,Block B,Semi-detached 3-bed,180,,,,,,,,,
-B-03,Block B,Semi-detached 3-bed,180,,,,,,,,,
-C-01,Block C,Semi-detached 3-bed,,,,,,,,,,
-C-02,Block Z,Semi-detached 3-bed,,,,,,,,,,
-C-03,Block C,Terrace 4-bed,220,Ebube Holdings Ltd,+234 1 270 4455,Nigeria,90m,01/08/2025,30%,12,30m,30/11/2026
+Unit No,Block,Type,Size (m2),Client name,Phone,Country,Price,Date of sale,Deposit,Months,Amount paid,As at,Allocated on
+A-01,Block A,Terrace 4-bed,220,Chidi Eze,+44 7911 123456,United Kingdom,85m,15/03/2025,30%,24,40m,30/11/2026,
+A-02,Block A,Terrace 4-bed,220,Ifunanya Obi,0803 000 0101,Nigeria,85m,02/04/2025,30%,24,35m,30/11/2026,
+A-03,Block A,Terrace 4-bed,220,Musa Danladi,0803 000 0102,Nigeria,85m,10/05/2025,30%,24,30m,,
+A-04,Block A,Terrace 4-bed,220,Halima Yusuf,0803 000 0103,Nigeria,85m,12/05/2025,30%,24,28m,,
+A-05,Block A,Terrace 4-bed,220,Nnamdi Kalu,0803 000 0105,Nigeria,85m,01/10/2025,100%,0,85m,30/11/2026,15/10/2025
+B-01,Block B,Semi-detached 3-bed,180,Folake Ilori,0803 000 0104,Nigeria,65m,20/06/2025,20%,18,20m,30/11/2026,
+B-02,Block B,Semi-detached 3-bed,180,,,,,,,,,,
+B-03,Block B,Semi-detached 3-bed,180,,,,,,,,,,
+C-01,Block C,Semi-detached 3-bed,,,,,,,,,,,
+C-02,Block Z,Semi-detached 3-bed,,,,,,,,,,,
+C-03,Block C,Terrace 4-bed,220,Ebube Holdings Ltd,+234 1 270 4455,Nigeria,90m,01/08/2025,30%,12,30m,30/11/2026,

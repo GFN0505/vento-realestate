@@ -10,7 +10,14 @@ import { StepTitle } from '@/features/import/step-title'
 import { formatDate } from '@/lib/format'
 import { formatDateTimeYear } from '@/lib/format-more'
 import { registerImportsQuery } from './register-queries'
-import { OVERDUE_NOTE, paidLine, plural, REGISTER_COPY, undoUntilLine } from './register-words'
+import {
+  allocatedLine,
+  OVERDUE_NOTE,
+  paidLine,
+  plural,
+  REGISTER_COPY,
+  undoUntilLine,
+} from './register-words'
 import { useRegisterUndo } from './use-register-undo'
 
 type Props = { project: { id: string; name: string }; jobId: string; onContinue: () => void }
@@ -162,6 +169,7 @@ function Added({
             their details didn't change.
           </li>
         )}
+        {s.allocated > 0 && <li>{allocatedLine(s.allocated)}, with no letter.</li>}
         {s.typesCreated > 0 && <li>{plural(s.typesCreated, 'unit type', 'unit types')} added.</li>}
         {s.noLandLinked && (
           <li>

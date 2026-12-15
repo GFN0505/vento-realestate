@@ -121,6 +121,10 @@ export function undoBody(s: Added): string {
   return `Removes ${what} this import added.${existing}${stay}`
 }
 
+/** "1 allocated before Vento Real Estate" / "12 allocated before Vento Real Estate" */
+export const allocatedLine = (count: number) =>
+  `${count.toLocaleString('en-NG')} allocated before Vento Real Estate`
+
 /** The end of last month in Lagos: the usual paid-up-to date of a register. */
 export function lastMonthEnd(today: string): string {
   const [y, m] = today.split('-').map(Number) as [number, number]
