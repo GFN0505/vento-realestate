@@ -1,5 +1,5 @@
 import type { ReminderPreviewItem } from '@vento/shared'
-import { LoaderCircleIcon, MoonIcon, Share2Icon } from 'lucide-react'
+import { InfoIcon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
 import { type RefObject, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
@@ -122,7 +122,7 @@ function Preview({
             role="status"
             className="flex items-start gap-2 rounded-lg border border-status-amber-border bg-status-amber-bg px-3 py-2 text-[13px] text-status-amber-fg"
           >
-            <MoonIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <InfoIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
             {REMINDER_COPY.quietHours}
           </p>
         )}
