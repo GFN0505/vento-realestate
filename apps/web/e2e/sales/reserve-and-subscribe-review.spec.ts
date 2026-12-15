@@ -105,7 +105,7 @@ test("Chidi's letter has the placeholder terms: no Email or Share until they're 
     .getByRole('link', { name: /Chidi Eze/ })
     .first()
     .click()
-  const letters = owner.getByRole('region', { name: 'Letters' })
+  const letters = owner.getByRole('region', { name: 'Documents' })
   await expect(letters.getByText(/^Parkview Residences has no letter terms yet/)).toBeVisible()
   await expect(letters.getByRole('button', { name: 'Email again' })).toHaveCount(0)
   await expect(letters.getByRole('button', { name: /Download PDF/ })).toBeVisible()

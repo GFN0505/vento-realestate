@@ -18,6 +18,10 @@ export function useSubscriptionsAddress() {
     openExtend: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'extend' }))),
     openLetterTerms: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'letter-terms' }))),
     openRecordReceipt: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-receipt' }))),
+    openReissue: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'reissue-allocation' }))),
+    openAllocate: () => overlay.opened(go((prev) => ({ ...prev, allocate: 1 }))),
+    closeAllocate: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, allocate: undefined }), true)),
     closeSheet: () =>
       overlay.close(
         () =>
