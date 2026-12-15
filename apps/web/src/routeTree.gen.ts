@@ -63,6 +63,7 @@ import { Route as AppShellProjectsProjectIdRouteImport } from './routes/_app/_sh
 import { Route as AppShellPurchaseOrdersIndexRouteImport } from './routes/_app/_shell/purchase-orders.index'
 import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_shell/purchase-orders.$poId'
 import { Route as AppShellSalesBuyersRouteImport } from './routes/_app/_shell/sales/buyers'
+import { Route as AppShellSalesOverdueRouteImport } from './routes/_app/_shell/sales/overdue'
 import { Route as AppShellSalesPriceListsRouteImport } from './routes/_app/_shell/sales/price-lists'
 import { Route as AppShellSalesUnitsRouteImport } from './routes/_app/_shell/sales/units'
 import { Route as AppShellSalesImportRouteImport } from './routes/_app/_shell/sales_.import'
@@ -363,6 +364,11 @@ const AppShellSalesBuyersRoute = AppShellSalesBuyersRouteImport.update({
   path: '/buyers',
   getParentRoute: () => AppShellSalesRoute,
 } as any)
+const AppShellSalesOverdueRoute = AppShellSalesOverdueRouteImport.update({
+  id: '/overdue',
+  path: '/overdue',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
 const AppShellSalesPriceListsRoute = AppShellSalesPriceListsRouteImport.update({
   id: '/price-lists',
   path: '/price-lists',
@@ -543,6 +549,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/sales/overdue': typeof AppShellSalesOverdueRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
   '/sales/import': typeof AppShellSalesImportRoute
@@ -614,6 +621,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/sales/overdue': typeof AppShellSalesOverdueRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
   '/sales/import': typeof AppShellSalesImportRoute
@@ -693,6 +701,7 @@ export interface FileRoutesById {
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
   '/_app/_shell/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
   '/_app/_shell/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/_app/_shell/sales/overdue': typeof AppShellSalesOverdueRoute
   '/_app/_shell/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/_app/_shell/sales/units': typeof AppShellSalesUnitsRoute
   '/_app/_shell/sales_/import': typeof AppShellSalesImportRoute
@@ -771,6 +780,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
     | '/sales/buyers'
+    | '/sales/overdue'
     | '/sales/price-lists'
     | '/sales/units'
     | '/sales/import'
@@ -842,6 +852,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/purchase-orders/$poId'
     | '/sales/buyers'
+    | '/sales/overdue'
     | '/sales/price-lists'
     | '/sales/units'
     | '/sales/import'
@@ -920,6 +931,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/projects/$projectId'
     | '/_app/_shell/purchase-orders/$poId'
     | '/_app/_shell/sales/buyers'
+    | '/_app/_shell/sales/overdue'
     | '/_app/_shell/sales/price-lists'
     | '/_app/_shell/sales/units'
     | '/_app/_shell/sales_/import'
@@ -1336,6 +1348,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSalesBuyersRouteImport
       parentRoute: typeof AppShellSalesRoute
     }
+    '/_app/_shell/sales/overdue': {
+      id: '/_app/_shell/sales/overdue'
+      path: '/overdue'
+      fullPath: '/sales/overdue'
+      preLoaderRoute: typeof AppShellSalesOverdueRouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
     '/_app/_shell/sales/price-lists': {
       id: '/_app/_shell/sales/price-lists'
       path: '/price-lists'
@@ -1561,6 +1580,7 @@ const AppShellProjectsRouteWithChildren =
 
 interface AppShellSalesRouteChildren {
   AppShellSalesBuyersRoute: typeof AppShellSalesBuyersRoute
+  AppShellSalesOverdueRoute: typeof AppShellSalesOverdueRoute
   AppShellSalesPriceListsRoute: typeof AppShellSalesPriceListsRoute
   AppShellSalesUnitsRoute: typeof AppShellSalesUnitsRoute
   AppShellSalesApplicationsChar123ApplicationIdChar125Route: typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
@@ -1570,6 +1590,7 @@ interface AppShellSalesRouteChildren {
 
 const AppShellSalesRouteChildren: AppShellSalesRouteChildren = {
   AppShellSalesBuyersRoute: AppShellSalesBuyersRoute,
+  AppShellSalesOverdueRoute: AppShellSalesOverdueRoute,
   AppShellSalesPriceListsRoute: AppShellSalesPriceListsRoute,
   AppShellSalesUnitsRoute: AppShellSalesUnitsRoute,
   AppShellSalesApplicationsChar123ApplicationIdChar125Route:

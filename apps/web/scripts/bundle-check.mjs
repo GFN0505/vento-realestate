@@ -366,6 +366,22 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/sales/register-import/register-history-sheet.tsx'],
     kb: 15,
   },
+  // Sales slice 7 plan §6 (PR 6): Overdue buyers (the route's door and loader, and the page) ≤ 25
+  // KB, the Log call and Send reminder sheets ≤ 12 KB each, in their own chunks.
+  {
+    name: 'Overdue buyers',
+    roots: [
+      'src/routes/_app/_shell/sales/overdue.tsx?tsr-split=component---loader',
+      'src/features/sales/overdue/overdue-page.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Log call sheet', roots: ['src/features/sales/overdue/log-call-sheet.tsx'], kb: 12 },
+  {
+    name: 'Send reminder sheet',
+    roots: ['src/features/sales/overdue/send-reminder-sheet.tsx'],
+    kb: 12,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
