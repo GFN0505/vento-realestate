@@ -35,7 +35,8 @@ export async function recordRefundDue(
   ctx: SeamCtx,
   sale: RefundDueSale,
   quote: RefundQuoteView,
-  endingId: string | null = null,
+  /** The ending it belongs to (0084: every refund names one, on the same sale). */
+  endingId: string,
 ): Promise<{ refundId: string }> {
   if (new Decimal(quote.received).lte(0)) {
     throw new Error('recordRefundDue: an ending with nothing received has no refund')

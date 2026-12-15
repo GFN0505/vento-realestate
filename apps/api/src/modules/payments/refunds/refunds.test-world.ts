@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { type RefundKind, subscriptionRef } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { projectLetterTerms, refunds, subscriptions } from '@/db/schema'
+import {
+  approvalRequests,
+  projectLetterTerms,
+  refunds,
+  subscriptionEndings,
+  subscriptions,
+} from '@/db/schema'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import type { TestUser } from '@/test/factories'
 import { DEPOSIT, receiptsWorld } from '../receipts.test-world'
@@ -10,9 +16,10 @@ import { type KeptOverride, refundQuoteFor } from './quote'
 import { recordRefundDue } from './record-due'
 
 // The refunds tests' world (Sales slice 7 plan §8): the receipts world plus a way to end a sale
-// and record its refund due. PR 5 ends sales through `endSubscription` and approvals; until then
-// the tests move the status directly (the deferred schedule guard only runs at commit, and these
-// tests roll back), then call the payments seam exactly as the ending will.
+// and record its refund due. Sales' own tests end sales through `endSubscription` and approvals;
+// these write the ending row (with a decided request when money was received) and move the status
+// directly, so any sale can end as either kind (the deferred guards only run at commit, and these
+// tests roll back), then call the payments seam exactly as the ending does.
 
 export async function refundsWorld(db: DbOrTx) {
   const w = await receiptsWorld(db)
@@ -74,12 +81,65 @@ export async function refundsWorld(db: DbOrTx) {
     )
     return sub
   }
-  /** Ends the sale directly (test-only; PR 5's ending does this through approvals). */
-  const end = async (id: string, kind: RefundKind) => {
+  /**
+   * Ends the sale directly (test-only): the ending row, with a decided request when money was
+   * received, then the status. Returns the ending's id.
+   */
+  const end = async (id: string, kind: RefundKind): Promise<string> => {
+    const s = await saleOf(id)
+    const q = await refundQuoteFor(db, s, kind, null, TODAY)
+    const received = q?.received ?? '0.00'
+    let approvalRequestId: string | null = null
+    if (q) {
+      const [r] = await db
+        .insert(approvalRequests)
+        .values({
+          organizationId: w.org.id,
+          actionKey: 'sales.subscription.end',
+          module: 'sales',
+          subjectType: 'subscription',
+          subjectId: id,
+          payload: {},
+          summary: {},
+          reason: 'Test ending',
+          makerMemberId: w.org.ownerMemberId,
+          makerUserId: w.org.owner.id,
+          makerName: 'Olumide Bankole',
+          stepCount: 2,
+          policy: 'test',
+          status: 'approved',
+          decidedAt: new Date(),
+          expiresAt: new Date(Date.now() + 86_400_000),
+        })
+        .returning({ id: approvalRequests.id })
+      approvalRequestId = r?.id ?? null
+    }
+    const [e] = await db
+      .insert(subscriptionEndings)
+      .values({
+        organizationId: w.org.id,
+        entityId: s.entityId,
+        projectId: s.projectId,
+        unitId: s.unitId,
+        subscriptionId: id,
+        kind,
+        reason: kind === 'cancelled' ? 'buyer_asked' : 'missed_payments',
+        note: 'Test ending',
+        endedOn: TODAY,
+        statusBefore: s.status,
+        requestedByUserId: w.grace.user.id,
+        approvalRequestId,
+        approvedBy: approvalRequestId ? [{ name: 'Aisha Bello', position: 1 }] : null,
+        received,
+        currency: s.currency,
+      })
+      .returning({ id: subscriptionEndings.id })
+    if (!e) throw new Error('no ending')
     await db
       .update(subscriptions)
       .set({ status: kind, version: sql`${subscriptions.version} + 1` })
       .where(and(eq(subscriptions.organizationId, w.org.id), eq(subscriptions.id, id)))
+    return e.id
   }
   const quote = async (id: string, kind: RefundKind, override: KeptOverride | null = null) =>
     refundQuoteFor(db, await saleOf(id), kind, override, TODAY)
@@ -91,15 +151,16 @@ export async function refundsWorld(db: DbOrTx) {
   ) => {
     const q = await quote(id, kind, override)
     if (!q) throw new Error('nothing received')
-    await end(id, kind)
+    const endingId = await end(id, kind)
     const s = await saleOf(id)
     const { refundId } = await recordRefundDue(
       db,
       seam,
       { ...s, number: subscriptionRef(s.number) },
       q,
+      endingId,
     )
-    return { refundId, quote: q }
+    return { refundId, quote: q, endingId }
   }
   const refundRow = async (refundId: string) => {
     const [r] = await db.select().from(refunds).where(eq(refunds.id, refundId))

@@ -113,7 +113,7 @@ describe('the refund due', () => {
       const w = await refundsWorld(tx)
       await w.setTerms(...LEKKI_TERMS)
       const sub = await w.paidSale('A-02')
-      const { refundId } = await w.endWithRefund(sub, 'defaulted')
+      const { refundId, endingId } = await w.endWithRefund(sub, 'defaulted')
       expect(await w.refundRow(refundId)).toMatchObject({
         subscriptionId: sub,
         entityId: w.victoria.id,
@@ -128,7 +128,7 @@ describe('the refund due', () => {
         keptNgn: '3825000.00',
         dueNgn: '21675000.00',
         changeReason: null,
-        endingId: null,
+        endingId,
       })
       expect(ledger.ledgerPost).toHaveBeenCalledWith(expect.anything(), {
         source: 'refund_due',
@@ -200,13 +200,15 @@ describe('the refund due', () => {
       const q = await w.quote(sub, 'cancelled')
       if (!q) throw new Error('no quote')
       const s = await w.saleOf(sub)
+      // Before the sale ends there is no ending yet: any id, the guard refuses first.
+      let endingId = '01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e0f'
       const due = () =>
         tx.transaction(async (inner) =>
-          recordRefundDue(inner, w.seam, { ...s, number: 'SUB-0001' }, q),
+          recordRefundDue(inner, w.seam, { ...s, number: 'SUB-0001' }, q, endingId),
         )
       await expect(due()).rejects.toBeInstanceOf(StaleError)
       await w.record(w.tunde.user, sub, '1000000.00', { reference: 'LATE-1' })
-      await w.end(sub, 'cancelled')
+      endingId = await w.end(sub, 'cancelled')
       await expect(due()).rejects.toThrow('A payment landed after this was asked. Ask again.')
     }))
 

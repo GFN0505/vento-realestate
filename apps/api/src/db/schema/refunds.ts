@@ -18,6 +18,7 @@ import { id, timestamps } from '../columns'
 import { users } from './auth'
 import { organizations } from './organization'
 import { collectionAccounts } from './receipts'
+import { subscriptionEndings } from './subscription-endings'
 import { fxRateSource, subscriptions } from './subscriptions'
 
 // Payments slice 5 (Sales slice 7 plan §2–§3, decision 0051): the money owed back when a sale with
@@ -42,8 +43,8 @@ export const refunds = pgTable(
     organizationId: org(),
     entityId: uuid().notNull(),
     subscriptionId: uuid().notNull(),
-    /** The ending it came from; NOT NULL with its key once endings exist (0084, PR 5). */
-    endingId: uuid(),
+    /** The ending it came from (one refund per ending, on the same sale). */
+    endingId: uuid().notNull(),
     /** The plan's currency. */
     currency: char({ length: 3 }).notNull(),
     /** Counted receipts (openings and credit included), checked against them by the guard. */
@@ -82,6 +83,16 @@ export const refunds = pgTable(
       columns: [t.organizationId, t.subscriptionId, t.currency],
       foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.currency],
     }),
+    foreignKey({
+      name: 'refunds_ending_fk',
+      columns: [t.organizationId, t.endingId, t.subscriptionId],
+      foreignColumns: [
+        subscriptionEndings.organizationId,
+        subscriptionEndings.id,
+        subscriptionEndings.subscriptionId,
+      ],
+    }),
+    uniqueIndex('refunds_ending_unique').on(t.endingId),
     uniqueIndex('refunds_subscription_unique').on(t.subscriptionId),
     // Finance home's queue: a company's refunds, oldest first.
     index('refunds_org_entity_created_idx').on(t.organizationId, t.entityId, t.createdAt),
