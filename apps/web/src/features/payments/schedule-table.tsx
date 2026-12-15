@@ -5,7 +5,7 @@ import {
   type InstalmentStatus,
   moneyText,
 } from '@vento/shared'
-import { ChevronUpIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -61,16 +61,19 @@ export function ScheduleTable({
   const withStatus = rows.some((r) => r.status)
   return (
     <div className="flex flex-col gap-2">
-      {start > 0 && (
+      {win.start > 0 && (
+        // One toggle that says what it does now: Show while folded, Hide once open (design
+        // review: the arrow and words disagreed, and the rows couldn't fold again).
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => setEarlier(true)}
+          aria-expanded={earlier}
+          onClick={() => setEarlier((on) => !on)}
           className="self-start max-md:h-11"
         >
-          <ChevronUpIcon aria-hidden />
-          Show {start === 1 ? '1 paid row' : `${start} paid rows`}
+          {earlier ? <ChevronUpIcon aria-hidden /> : <ChevronDownIcon aria-hidden />}
+          {earlier ? 'Hide' : 'Show'} {win.start === 1 ? '1 paid row' : `${win.start} paid rows`}
         </Button>
       )}
       {shown.length > 0 && (

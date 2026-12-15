@@ -9,6 +9,9 @@ import { uuidParam } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { LazyAddUnits } from '../bulk/add-units-lazy'
 import { LazyPriceSheet } from '../price-sheet/price-sheet-lazy'
+import { canImportSales, seesImportHistory } from '../register-import/register-access'
+import { ImportFromExcel, UnitsImportMenu } from '../register-import/register-entry'
+import { LazyRegisterHistory } from '../register-import/register-history'
 import { LazyReserveSheet } from '../reserve/reserve-sheet-lazy'
 import { LazyEditUnitSheet, LazyUnitSheet, LazyUnitTypesSheet } from '../unit/unit-sheet-lazy'
 import { AddUnitsButton } from './add-units-button'
@@ -56,6 +59,16 @@ export function UnitsPage() {
       : UNITS_COPY.pick
   const openAdd = () => address.openSheet('add')
   const showAdd = canCreate && (list || projectId !== undefined)
+  const canImport = canImportSales(access) && !grid.data?.project.readOnly
+  const history = seesImportHistory(access)
+  // The grid's empty state: Add units, and Import from Excel for those who may import.
+  const emptyGridAction =
+    canCreate || canImport ? (
+      <div className="flex flex-wrap justify-center gap-2">
+        {canCreate && <AddUnitsButton onClick={openAdd} />}
+        {canImport && projectId && <ImportFromExcel projectId={projectId} />}
+      </div>
+    ) : null
 
   return (
     <div className={cn('flex flex-col gap-5', showAdd && 'pb-24 md:pb-0')}>
@@ -78,6 +91,13 @@ export function UnitsPage() {
             )}
             {projectId && <PriceSheetButton onClick={() => address.openSheet('price-sheet')} />}
             {showAdd && <AddUnitsButton onClick={openAdd} className="max-md:hidden" />}
+            {projectId && (
+              <UnitsImportMenu
+                projectId={projectId}
+                canImport={canImport}
+                onHistory={history ? () => address.openSheet('imports') : null}
+              />
+            )}
           </>
         }
       />
@@ -106,7 +126,7 @@ export function UnitsPage() {
           selectedId={search.unit}
           onOpen={address.openUnit}
           onPage={address.page}
-          addAction={canCreate ? <AddUnitsButton onClick={openAdd} /> : null}
+          addAction={emptyGridAction}
           onTypes={canEdit ? () => address.openSheet('types') : undefined}
         />
       ) : (
@@ -145,6 +165,14 @@ export function UnitsPage() {
         onClose={address.closeSheet}
         onReserved={address.openUnit}
       />
+      {history && projectId && (
+        <LazyRegisterHistory
+          projectId={projectId}
+          open={search.sheet === 'imports'}
+          onClose={address.closeSheet}
+          canUndo={canImportSales(access)}
+        />
+      )}
       <LazyAddUnits
         open={search.sheet === 'add'}
         projectId={projectId}

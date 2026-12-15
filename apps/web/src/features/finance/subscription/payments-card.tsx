@@ -1,5 +1,11 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
-import type { HeldCashRow, SubscriptionDetail } from '@vento/shared'
+import {
+  type Currency,
+  dueDateText,
+  type HeldCashRow,
+  moneyText,
+  type SubscriptionDetail,
+} from '@vento/shared'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -21,7 +27,8 @@ const FIRST = 5
  * newest first, the latest 5 then **Show all**, each with its PDF once issued, for anyone who sees
  * the subscription. Each held receipt is read on its own for Compliance editors (why, who
  * recorded it, whether they may clear it), so **Clear** never depends on an organization-wide
- * list.
+ * list. An imported sale's paid to date (Sales slice 5) comes first: "Paid before Vento Real
+ * Estate · as at 30 Nov 2026", never a numbered receipt.
  */
 export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
   const access = useEffectiveAccess()
@@ -30,6 +37,7 @@ export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
   const list = useQuery(subscriptionReceiptsQuery(s.id))
   const [all, setAll] = useState(false)
   const items = list.data?.items ?? []
+  const opening = list.data?.opening ?? null
   const shown = all ? items : items.slice(0, FIRST)
   const heldIds = clears ? items.filter((r) => r.status === 'held').map((r) => r.id) : []
   const held = useQueries({
@@ -79,11 +87,24 @@ export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
         </div>
       ) : !list.data ? (
         <Skeleton aria-hidden className="h-14 w-full" />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !opening ? (
         <p className="text-[13px] text-muted-foreground">No payments recorded yet.</p>
       ) : (
         <>
           <ul className="flex flex-col divide-y">
+            {opening && (
+              <li className="flex items-baseline justify-between gap-4 py-2.5 text-[13px]">
+                <span className="min-w-0">
+                  <span className="block font-medium">Paid before Vento Real Estate</span>
+                  <span className="block text-muted-foreground text-xs">
+                    as at {dueDateText(opening.asAt)} · imported
+                  </span>
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  {moneyText(opening.amount, opening.currency as Currency)}
+                </span>
+              </li>
+            )}
             {shown.map((r) => (
               <PaymentRow
                 key={r.id}

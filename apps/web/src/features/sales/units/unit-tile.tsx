@@ -40,7 +40,7 @@ export function UnitTileButton({
 }: Props) {
   const look = unitLook(tile.status, blocked)
   const status = statusWords(tile.status, blocked)
-  const price = tilePrice(tile.listPrice)
+  const price = tilePrice(tile.listPrice, tile.status)
   return (
     <button
       type="button"
@@ -50,7 +50,7 @@ export function UnitTileButton({
       onFocus={onIntent}
       // What's shown, in order, then the type: a voice user says what they see (WCAG 2.5.3).
       // A dimmed tile says so: the colour alone mustn't carry the filter.
-      aria-label={`${tile.number}, ${price}, ${status}, ${typeName}${dimmed ? ', not in this filter' : ''}`}
+      aria-label={`${tile.number}, ${price ? `${price}, ` : ''}${status}, ${typeName}${dimmed ? ', not in this filter' : ''}`}
       aria-current={selected || undefined}
       title={`${tile.number} · ${typeName}`}
       className={cn(
@@ -77,7 +77,8 @@ export function UnitTileButton({
           !tile.listPrice && 'font-medium text-muted-foreground',
         )}
       >
-        {price}{' '}
+        {/* A sold tile without a price keeps the line, so tiles stay one height. */}
+        {price || '\u00a0'}{' '}
       </span>
       <span className="truncate font-semibold text-xs">{status} </span>
       {/* From sm up the type fits; phones keep four tiles a row and the type in the name. */}

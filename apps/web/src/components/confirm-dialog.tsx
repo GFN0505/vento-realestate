@@ -14,6 +14,8 @@ type Props = {
   confirmLabel: string
   cancelLabel?: string
   destructive?: boolean
+  /** Keeping things as they are is the recommended answer: Cancel is the primary button. */
+  cancelPrimary?: boolean
   pending?: boolean
   /** A field the confirm needs, under the explanation (e.g. a reason). */
   extra?: ReactNode
@@ -37,6 +39,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  cancelPrimary = false,
   pending = false,
   extra,
   initialFocus,
@@ -75,12 +78,16 @@ export function ConfirmDialog({
           {extra}
           <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Primitive.Cancel asChild>
-              <Button variant="ghost" disabled={pending} className="max-sm:h-12">
+              <Button
+                variant={cancelPrimary ? 'default' : 'ghost'}
+                disabled={pending}
+                className="max-sm:h-12"
+              >
                 {cancelLabel}
               </Button>
             </Primitive.Cancel>
             <Button
-              variant={destructive ? 'destructive' : 'default'}
+              variant={cancelPrimary ? 'outline' : destructive ? 'destructive' : 'default'}
               disabled={pending}
               aria-busy={pending || undefined}
               onClick={onConfirm}

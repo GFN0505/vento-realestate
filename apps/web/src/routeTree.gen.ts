@@ -65,6 +65,7 @@ import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_s
 import { Route as AppShellSalesBuyersRouteImport } from './routes/_app/_shell/sales/buyers'
 import { Route as AppShellSalesPriceListsRouteImport } from './routes/_app/_shell/sales/price-lists'
 import { Route as AppShellSalesUnitsRouteImport } from './routes/_app/_shell/sales/units'
+import { Route as AppShellSalesImportRouteImport } from './routes/_app/_shell/sales_.import'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
 import { Route as AppShellSettingsApplicationFormRouteImport } from './routes/_app/_shell/settings/application-form'
 import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
@@ -372,6 +373,11 @@ const AppShellSalesUnitsRoute = AppShellSalesUnitsRouteImport.update({
   path: '/units',
   getParentRoute: () => AppShellSalesRoute,
 } as any)
+const AppShellSalesImportRoute = AppShellSalesImportRouteImport.update({
+  id: '/sales_/import',
+  path: '/sales/import',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellSettingsIndexRoute = AppShellSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -539,6 +545,7 @@ export interface FileRoutesByFullPath {
   '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
+  '/sales/import': typeof AppShellSalesImportRoute
   '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
@@ -609,6 +616,7 @@ export interface FileRoutesByTo {
   '/sales/buyers': typeof AppShellSalesBuyersRoute
   '/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/sales/units': typeof AppShellSalesUnitsRoute
+  '/sales/import': typeof AppShellSalesImportRoute
   '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
@@ -687,6 +695,7 @@ export interface FileRoutesById {
   '/_app/_shell/sales/buyers': typeof AppShellSalesBuyersRoute
   '/_app/_shell/sales/price-lists': typeof AppShellSalesPriceListsRoute
   '/_app/_shell/sales/units': typeof AppShellSalesUnitsRoute
+  '/_app/_shell/sales_/import': typeof AppShellSalesImportRoute
   '/_app/_shell/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
@@ -764,6 +773,7 @@ export interface FileRouteTypes {
     | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
+    | '/sales/import'
     | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
@@ -834,6 +844,7 @@ export interface FileRouteTypes {
     | '/sales/buyers'
     | '/sales/price-lists'
     | '/sales/units'
+    | '/sales/import'
     | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
@@ -911,6 +922,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/sales/buyers'
     | '/_app/_shell/sales/price-lists'
     | '/_app/_shell/sales/units'
+    | '/_app/_shell/sales_/import'
     | '/_app/_shell/settings/application-form'
     | '/_app/_shell/settings/approval-rules'
     | '/_app/_shell/settings/audit-log'
@@ -1338,6 +1350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSalesUnitsRouteImport
       parentRoute: typeof AppShellSalesRoute
     }
+    '/_app/_shell/sales_/import': {
+      id: '/_app/_shell/sales_/import'
+      path: '/sales/import'
+      fullPath: '/sales/import'
+      preLoaderRoute: typeof AppShellSalesImportRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/settings/': {
       id: '/_app/_shell/settings/'
       path: '/'
@@ -1632,6 +1651,7 @@ interface AppShellRouteChildren {
   AppShellContactsChar123ContactIdChar125Route: typeof AppShellContactsChar123ContactIdChar125Route
   AppShellGoodsNewRoute: typeof AppShellGoodsNewRoute
   AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
+  AppShellSalesImportRoute: typeof AppShellSalesImportRoute
   AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
   AppShellPurchaseOrdersIndexRoute: typeof AppShellPurchaseOrdersIndexRoute
 }
@@ -1657,6 +1677,7 @@ const AppShellRouteChildren: AppShellRouteChildren = {
     AppShellContactsChar123ContactIdChar125Route,
   AppShellGoodsNewRoute: AppShellGoodsNewRoute,
   AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
+  AppShellSalesImportRoute: AppShellSalesImportRoute,
   AppShellVendorsChar123VendorIdChar125Route:
     AppShellVendorsChar123VendorIdChar125Route,
   AppShellPurchaseOrdersIndexRoute: AppShellPurchaseOrdersIndexRoute,

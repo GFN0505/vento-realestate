@@ -112,6 +112,7 @@ export function SubscriptionsTable({
                   </Link>
                   <span className="block truncate text-muted-foreground text-xs tabular-nums">
                     {s.number}
+                    {s.imported && ' · Imported'}
                   </span>
                 </td>
                 <td className={cn(td, 'font-medium tabular-nums')}>{s.unit.number}</td>

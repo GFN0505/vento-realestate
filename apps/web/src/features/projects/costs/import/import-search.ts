@@ -4,8 +4,8 @@ import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
 
 /*
  * The Import BoQ page's address: `/projects/<id>/import-boq?job=<id>&step=preview&errors=1`.
- * Hand-written, not zod: route search validation runs in the entry bundle (bundle-check allows
- * this one file). The staged job is in the address, so a reload or Back keeps it.
+ * The route takes it as typed; the page reads it through this, in its own chunk (Home's first
+ * load stays lean). The staged job is in the address, so a reload or Back keeps it.
  */
 
 export type { ImportStep }

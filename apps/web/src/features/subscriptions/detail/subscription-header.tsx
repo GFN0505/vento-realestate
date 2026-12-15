@@ -3,6 +3,7 @@ import { dueDateText, type SubscriptionDetail } from '@vento/shared'
 import { CalendarPlusIcon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { lagosDay } from '@/lib/format'
 import { statusBadge } from '../subscription-words'
 
 const link =
@@ -16,14 +17,26 @@ type Props = {
   sharing: boolean
 }
 
-/** "Offer until 14 Dec 2026 · extended", "Active since 9 Dec 2026", "Lapsed on 15 Dec 2026". */
-function stateLine(s: SubscriptionDetail): string {
+/** An instant's day in Lagos ("2026-12-14T23:30:00Z" is 15 Dec there). */
+const dayOf = (iso: string) => dueDateText(lagosDay.format(new Date(iso)))
+
+/**
+ * "Offer until 14 Dec 2026 · extended", "Active since 9 Dec 2026", "Lapsed on 15 Dec 2026"; an
+ * imported sale: "Sold 2 Apr 2025 · imported" (it became active on the import day, not then).
+ */
+export function stateLine(
+  s: Pick<
+    SubscriptionDetail,
+    'status' | 'offer' | 'importedOn' | 'activatedAt' | 'lapsedAt' | 'subscribedOn'
+  >,
+): string {
   if (s.status === 'offered') {
     const extended = s.offer.extension ? ' · extended' : ''
     return `Offer until ${dueDateText(s.offer.validUntil)}${extended}`
   }
-  if (s.activatedAt) return `Active since ${dueDateText(s.activatedAt.slice(0, 10))}`
-  if (s.lapsedAt) return `Lapsed on ${dueDateText(s.lapsedAt.slice(0, 10))}`
+  if (s.importedOn && s.status !== 'lapsed') return `Sold ${dueDateText(s.subscribedOn)} · imported`
+  if (s.activatedAt) return `Active since ${dayOf(s.activatedAt)}`
+  if (s.lapsedAt) return `Lapsed on ${dayOf(s.lapsedAt)}`
   return `Subscribed on ${dueDateText(s.subscribedOn)}`
 }
 
@@ -46,6 +59,10 @@ export function SubscriptionHeader({ s, onExtend, onShare, sharing }: Props) {
           </h1>
           <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           {s.overdue && <StatusBadge tone="rose">Overdue</StatusBadge>}
+          {/* Brought in by a sales register import (slice 5): the day it came in. */}
+          {s.importedOn && (
+            <StatusBadge tone="slate">Imported {dueDateText(s.importedOn)}</StatusBadge>
+          )}
         </div>
         <p className="text-pretty text-[13px] text-muted-foreground">
           <Link

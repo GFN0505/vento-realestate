@@ -47,6 +47,8 @@ describe('unit words', () => {
     expect(sqm('142.50')).toBe('142.5 m²')
     expect(tilePrice('85000000.00')).toBe('₦85m')
     expect(tilePrice(null)).toBe('No price')
+    // An imported sale's unit has no list price; its tile doesn't ask for one.
+    expect(tilePrice(null, 'subscribed')).toBe('')
     expect(
       unitsLine('Victoria Gardens Phase 2', {
         total: 60,

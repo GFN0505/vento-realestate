@@ -32,6 +32,10 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
  * (`?sheet=extend`), so Back closes it.
  */
+/** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
+const IMPORTED_PLAN_NOTE =
+  'Imported. Instalments follow Vento Real Estate’s schedule from the sale date.'
+
 export function SubscriptionPage({
   id,
   sheet,
@@ -99,6 +103,7 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
             schedule={s.schedule}
             planLine={planLine(s)}
             rate={s.lines.fx?.rate ?? null}
+            note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
             action={
               canRecord && (
                 <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />

@@ -70,6 +70,7 @@ docs/help/
 | [Reserve a unit](sales/reserve-a-unit.md) | J-SAL-03 | written |
 | [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
 | [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |
+| [Import existing sales](sales/import-existing-sales.md) | J-ONB-03 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
 | [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
 | [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
