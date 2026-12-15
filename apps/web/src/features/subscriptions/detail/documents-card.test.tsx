@@ -30,6 +30,7 @@ function card(s: SubscriptionDetail, terms: (() => void) | null = null) {
       onSetTermsForAllocation={terms}
       onReissue={onReissue}
       onAllocate={onAllocate}
+      onUploadContract={vi.fn()}
     />,
     testMe('sales'),
   )
@@ -128,16 +129,16 @@ describe('the Documents card', () => {
     expect(screen.queryByRole('button', { name: 'Reissue letter' })).toBeNull()
   })
 
-  it('says a letter at 20 versions cannot be reissued again', () => {
-    const s = allocatedFixture()
-    const [al] = s.allocationLetters
-    if (!al) throw new Error('the fixture has its letter')
-    card({ ...s, allocationLetters: [{ ...al, version: 20 }] })
-    expect(
-      screen.getByText(
-        "This letter has 20 versions, the most it can have, so it can't be reissued again.",
-      ),
-    ).toBeVisible()
+  it("gives Reissue's reason in the server's words when it can't be reissued", () => {
+    const why =
+      "This allocation letter has 20 versions, the most it can have, so it can't be reissued again."
+    card(
+      allocatedFixture({
+        allocation: { reissueReasonText: why },
+        can: { reissueAllocation: false },
+      }),
+    )
+    expect(screen.getByText(why)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Reissue letter' })).toBeNull()
   })
 

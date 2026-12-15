@@ -23,6 +23,7 @@ import { SubscriptionLoadError } from './load-error'
 import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
+import { LazyUploadContractSheet } from './upload-contract-lazy'
 import { useAllocateAddress } from './use-allocate-address'
 import { useLetterActions } from './use-letter-actions'
 
@@ -33,7 +34,7 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * the payment plan and its payments, and beside them the price and the documents. **Record receipt**
  * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
  * (`?sheet=extend`), so Back closes it, as are Issue allocation letter's confirm (`?allocate=1`, Home's
- * link) and Reissue letter (`?sheet=reissue-allocation`).
+ * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`).
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
@@ -148,6 +149,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               onSetTermsForAllocation={editsTerms ? address.openLetterTerms : null}
               onReissue={address.openReissue}
               onAllocate={allocates ? address.openAllocate : null}
+              onUploadContract={allocates ? address.openUploadContract : null}
             />
           </div>
         </div>
@@ -169,6 +171,11 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         s={s}
         onClose={address.closeSheet}
         onShare={shareAllocation}
+      />
+      <LazyUploadContractSheet
+        open={sheet === 'upload-contract' && s.can.uploadContract}
+        s={s}
+        onClose={address.closeSheet}
       />
       <LazyLetterTermsSheet
         open={sheet === 'letter-terms'}

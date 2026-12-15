@@ -3,7 +3,7 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 /*
  * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
- * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation` or `?allocate=1` on a subscription. The company and project are the shell's
+ * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract` or `?allocate=1` on a subscription. The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
  * route takes the address as typed, so none of this reaches Home's first load. The API checks
  * them again.
@@ -29,10 +29,16 @@ export type SubscriptionsSearch = {
   dir?: 'asc' | 'desc'
   page?: number
   /**
-   * **New subscription** (list), **Extend offer**, the project's **Letter terms** or **Record
-   * receipt** (a subscription).
+   * **New subscription** (list), **Extend offer**, the project's **Letter terms**, **Record
+   * receipt** or **Upload signed contract** (a subscription).
    */
-  sheet?: 'new' | 'extend' | 'letter-terms' | 'record-receipt' | 'reissue-allocation'
+  sheet?:
+    | 'new'
+    | 'extend'
+    | 'letter-terms'
+    | 'record-receipt'
+    | 'reissue-allocation'
+    | 'upload-contract'
   /** Issue allocation letter's confirm (Home's queue links here with `?allocate=1`). */
   allocate?: 1
   /** The unit and buyer the flow starts with. */
@@ -49,6 +55,7 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     'letter-terms',
     'record-receipt',
     'reissue-allocation',
+    'upload-contract',
   ] as const)
   return {
     status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),
