@@ -7,6 +7,7 @@ import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '..
 import { MAX_PLAN_MONTHS } from '../payments/catalog'
 import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
 import { offeredPlanTemplate } from '../payments/plans-schema'
+import { refundTerms, refundTermsView } from '../payments/refunds-schema'
 import { depositInput, fxRate } from '../payments/schedule-schema'
 import { subscriptionAllocation, subscriptionContract } from './allocation-schema'
 import { kycStatus } from './buyers-schema'
@@ -171,6 +172,8 @@ export const saveLetterTermsInput = z.strictObject({
       message: `Use ${LETTER_TERMS_MAX.toLocaleString('en-NG')} characters or fewer`,
     })
     .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
+  /** Slice 7: refund terms (payments). Left out means unchanged. */
+  refund: refundTerms.optional(),
 })
 export const letterTerms = z.object({
   projectId: id,
@@ -178,6 +181,8 @@ export const letterTerms = z.object({
   isPlaceholder: z.boolean(),
   version: z.number().int().min(0),
   updatedByName: z.string().nullable(),
+  /** Slice 7: 0% with no clause until someone sets them. */
+  refund: refundTermsView,
   can: z.object({ edit: z.boolean() }),
 })
 export type LetterTerms = z.infer<typeof letterTerms>

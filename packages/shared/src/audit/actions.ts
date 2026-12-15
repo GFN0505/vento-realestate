@@ -400,6 +400,12 @@ export const AUDIT_ACTIONS = [
   /** The automatic reminders switch (organization target): before → after `remindersOn`. */
   'finance.reminders.turned_on',
   'finance.reminders.turned_off',
+  // Payments slice 5: refunds. Target the subscription; `metadata` holds ids, amounts, currency,
+  // NGN figures and the account id only, never the buyer's details.
+  /** The refund due recorded as a sale ended: received, kept, due, the terms and any change. */
+  'finance.refund.due_recorded',
+  /** A refund payment recorded after the bank paid: amount, currency, NGN, account id. */
+  'finance.refund.payment_recorded',
   // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
   // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
   'finance.opening_position.imported',

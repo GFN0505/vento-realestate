@@ -594,6 +594,8 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'finance.reminder.sent': s('finance', 'Sent a payment reminder', paymentsWhat.reminderSent),
   'finance.reminders.turned_on': s('finance', 'Turned on automatic reminders'),
   'finance.reminders.turned_off': s('finance', 'Turned off automatic reminders'),
+  'finance.refund.due_recorded': s('finance', 'Recorded a refund due'),
+  'finance.refund.payment_recorded': s('finance', 'Recorded a refund payment'),
   'finance.opening_position.imported': s(
     'finance',
     'Imported paid to date',

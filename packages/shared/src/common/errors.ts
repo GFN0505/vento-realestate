@@ -199,6 +199,11 @@ export const badRequestReason = z.enum([
   // Sales slice 7: calls.
   /** A promise to pay dated outside today to 30 days ahead (Lagos), e.g. after midnight. */
   'promise_date',
+  // Payments slice 5: refunds.
+  /** A changed deduction above what was received. */
+  'kept_over_received',
+  /** A refund payment dated after today (Lagos) or before the sale. */
+  'paid_on',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -655,6 +660,11 @@ export const conflictReason = z.enum([
   'sale_ended',
   /** Slice 7: a call on a sale paid in full: nothing to chase. */
   'sale_not_live',
+  // Payments slice 5: refunds.
+  /** A refund payment above what is still due ("Only ₦13,800,000.00 is still due."). */
+  'over_due',
+  /** The account isn't the refund company's, live, in the refund's currency. */
+  'account_unavailable',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
