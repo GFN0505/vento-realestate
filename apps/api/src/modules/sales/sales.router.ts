@@ -14,6 +14,8 @@ import { applicationFormRouter, applicationsRouter } from './applications/applic
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
+import { addContract, contractLink, removeContract } from './contracts/contracts.service'
+import { listContracts } from './contracts/contracts-read'
 import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
 import { kycDetail } from './kyc-read'
 import { emailLetter, letterLink } from './letter-delivery'
@@ -85,6 +87,13 @@ const editLetterTerms = requirePermission('documents', 'edit', 'edit letter term
 // Slice 6: allocation (spec Permissions: "issue allocation" is sales.edit). No approval (question 13).
 const allocateUnits = requirePermission('sales', 'edit', 'issue allocation letters')
 const reissueAllocations = requirePermission('sales', 'edit', 'reissue allocation letters')
+// Slice 6, question 8: signed contracts. Opening one also needs Compliance view, checked in the
+// contract services (NOT_FOUND without it), since signDownload checks only purpose and organization.
+const seeContracts = requirePermission('sales', 'view', 'see signed contracts')
+const uploadContracts = requirePermission('sales', 'edit', 'upload signed contracts')
+const removeContracts = requirePermission('sales', 'delete', 'remove signed contracts')
+// Links to a buyer's signed contract: a cap per person against bulk downloading (as land's).
+const contractLinkLimit = userRateLimit('sales.contracts.link', 60)
 // Rendering and emailing a letter: a cap per person, as the price sheet's.
 const letterLimit = userRateLimit('sales.letters', 30)
 // Owner decision B: holds are capped per agent; this stops a script from cycling them.
@@ -353,4 +362,20 @@ export const salesRouter = {
   applicationForm: applicationFormRouter,
   // Slice 5: import existing sales from a sales register (decision 0048).
   registerImport: registerImportRouter,
+  // Slice 6: the signed contract of sale, with versions.
+  contracts: {
+    list: member.sales.contracts.list
+      .use(seeContracts)
+      .handler(({ context, input }) => listContracts(serviceContext(context), input)),
+    add: member.sales.contracts.add
+      .use(uploadContracts)
+      .handler(({ context, input }) => addContract(serviceContext(context), input)),
+    link: member.sales.contracts.link
+      .use(seeContracts)
+      .use(contractLinkLimit)
+      .handler(({ context, input }) => contractLink(serviceContext(context), input)),
+    remove: member.sales.contracts.remove
+      .use(removeContracts)
+      .handler(({ context, input }) => removeContract(serviceContext(context), input)),
+  },
 }
