@@ -12,8 +12,8 @@ import { type Person, seedContextOf } from './seed-subscriptions'
 
 // The golden thread's overdue chase (Sales slice 7 plan §7), through the real service: Grace logs
 // a call to Tunde Bakare, who promised to pay today. Dated the seed day, so Home's "promised to
-// pay today" never rots on a fresh seed. Run after seed-allocations.ts. Idempotent: a sale that
-// already has a call is left alone (calls are append-only).
+// pay today" never rots. Run after seed-allocations.ts. Idempotent per day: a promise already
+// made today is left alone; a re-seed on a later day logs today's (calls are append-only).
 
 export type OverdueSeedInput = {
   organizationId: string
@@ -33,6 +33,7 @@ export async function seedOverdue(db: DbOrTx, input: OverdueSeedInput): Promise<
       and(
         eq(salesCalls.organizationId, input.organizationId),
         eq(salesCalls.subscriptionId, sale.id),
+        eq(salesCalls.promiseOn, today),
       ),
     )
     .limit(1)

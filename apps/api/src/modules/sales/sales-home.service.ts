@@ -74,7 +74,7 @@ export async function salesHome(
     () => applicationQueue(ctx, input),
     () => allocationQueue(ctx, input, today),
     // Slice 7: the Overdue tile, panel and today's promises, within the member's scope.
-    () => overdueHome(ctx.db, ctx, input, today, logsCalls(ctx.member.permissions)),
+    () => overdueHome(ctx.db, ctx, input, today, chasesBuyers(ctx.member.permissions)),
   ])
   const sales = saleTiles(totals)
   const byAvailable = [...rows].sort(
@@ -127,8 +127,11 @@ export async function salesHome(
   }
 }
 
-/** Slice 7: "promised to pay today" is for whoever chases it (Log call: Sales create; or edit). */
-export function logsCalls(perms: Ctx['member']['permissions']): boolean {
+/**
+ * Slice 7: whoever chases overdue buyers (Log call is Sales create; Sales edit sends reminders)
+ * gets "promised to pay today" in their queue; viewers see only the tile and panel.
+ */
+export function chasesBuyers(perms: Ctx['member']['permissions']): boolean {
   return hasPermission(perms, 'sales', 'create') || hasPermission(perms, 'sales', 'edit')
 }
 

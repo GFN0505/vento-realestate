@@ -330,6 +330,8 @@ export const AUDIT_ACTIONS = [
    * it can hold anything the buyer said.
    */
   'sales.call.logged',
+  /** Slice 7: a call's note removed (NDPA). `metadata.callId`, `entityId`, `projectId`; never the text. */
+  'sales.call.note_removed',
   // Sales slice 4: the buyer application form. Applications target
   // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
   // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any

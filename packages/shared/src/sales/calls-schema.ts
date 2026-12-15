@@ -5,8 +5,9 @@ import { addDays, lagosTodayIso } from '../projects/days'
 import { CALL_NOTE_MAX, CALL_OUTCOMES, PROMISE_MAX_DAYS } from './catalog'
 
 // Calls (Sales slice 7 plan §2, question 10): a logged contact with the buyer about one sale,
-// append-only (a wrong log is corrected by logging another). A promise to pay is a date from
-// today to 30 days ahead in Lagos; the newest promise on a sale wins. *Disputes* pauses nothing.
+// append-only (a wrong log is corrected by logging another; only its note can be removed). A
+// promise to pay is a date from today to 30 days ahead in Lagos. It holds while it is the sale's
+// newest call: any later call ends it, so a mistaken promise is corrected by logging another.
 
 export const callOutcome = z.enum(CALL_OUTCOMES)
 
@@ -60,13 +61,21 @@ export const salesCall = z.object({
   id,
   subscriptionId: id,
   outcome: callOutcome,
-  /** Never in the audit trail or logs: it can hold anything the buyer said. */
+  /**
+   * Never in the audit trail or logs: it can hold anything the buyer said. Only for people who
+   * chase buyers (Sales create or edit); null for everyone else, and once removed.
+   */
   note: z.string().nullable(),
+  /** The note was removed (NDPA): "Note removed". */
+  noteRemoved: z.boolean(),
   promiseOn: isoDate.nullable(),
   loggedBy: z.object({ id, name: z.string() }),
   createdAt: z.iso.datetime(),
 })
 export type SalesCall = z.infer<typeof salesCall>
+
+/** Remove note: the call stays; its note is erased for good (the buyer asked, or it was wrong). */
+export const removeCallNoteInput = z.strictObject({ callId: id })
 
 export const contactHistoryInput = z.strictObject({ subscriptionId: id })
 
@@ -79,7 +88,10 @@ export const contactHistoryItem = z.discriminatedUnion('kind', [
 ])
 export const contactHistory = z.object({
   items: z.array(contactHistoryItem),
-  /** The sale's promise: the newest promise's date while it is today or later, else null. */
+  /**
+   * The sale's promise: the newest call's promised date while it is today or later, else null.
+   * Any later call (Reached, No answer, Disputes) ends it.
+   */
   promiseOn: isoDate.nullable(),
 })
 export type ContactHistory = z.infer<typeof contactHistory>

@@ -5,10 +5,11 @@ import { salesCalls, subscriptions, users } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { promisedUntilSql } from '../seam'
 import { subscriptionScope } from '../subscription-access'
+import { readsCallNotes, toSalesCall } from './calls.service'
 
 // The sale's *Calls and reminders* card (Sales slice 7 plan §5): the newest calls with who logged
-// them, and the sale's promise. NOT_FOUND outside the sale's company and project limits.
-// Reminders join in payments slice 4.
+// them, and the sale's promise. NOT_FOUND outside the sale's company and project limits. Notes
+// only for people who chase buyers (Sales create or edit). Reminders join in payments slice 4.
 
 type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -23,16 +24,7 @@ export async function contactHistory(
     .where(and(subscriptionScope(ctx), eq(subscriptions.id, subscriptionId)))
   if (!sub) throw notFound()
   const rows = await ctx.db
-    .select({
-      id: salesCalls.id,
-      subscriptionId: salesCalls.subscriptionId,
-      outcome: salesCalls.outcome,
-      note: salesCalls.note,
-      promiseOn: salesCalls.promiseOn,
-      loggedById: users.id,
-      loggedByName: users.name,
-      createdAt: salesCalls.createdAt,
-    })
+    .select({ call: salesCalls, loggedById: users.id, loggedByName: users.name })
     .from(salesCalls)
     .innerJoin(users, eq(users.id, salesCalls.loggedByUserId))
     .where(
@@ -41,18 +33,14 @@ export async function contactHistory(
         eq(salesCalls.subscriptionId, subscriptionId),
       ),
     )
-    .orderBy(desc(salesCalls.createdAt), desc(salesCalls.id))
+    // uuidv7: newest by id (two calls in one transaction share created_at).
+    .orderBy(desc(salesCalls.id))
     .limit(CONTACT_HISTORY_MAX)
+  const showNotes = readsCallNotes(ctx.member.permissions)
   return {
     items: rows.map((r) => ({
       kind: 'call' as const,
-      id: r.id,
-      subscriptionId: r.subscriptionId,
-      outcome: r.outcome,
-      note: r.note,
-      promiseOn: r.promiseOn,
-      loggedBy: { id: r.loggedById, name: r.loggedByName },
-      createdAt: r.createdAt.toISOString(),
+      ...toSalesCall(r.call, { id: r.loggedById, name: r.loggedByName }, showNotes),
     })),
     promiseOn: sub.promiseOn,
   }

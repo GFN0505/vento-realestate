@@ -33,7 +33,7 @@ import { subscriptionScope } from '../subscription-access'
 // are read from that one set.
 
 type ScopeCtx = Pick<ServiceContext, 'organizationId' | 'member'>
-type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
+type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 
 export type OverdueFilters = {
   entityId?: string | undefined
@@ -154,7 +154,7 @@ function itemsSql(today: string, sort: 'oldest' | 'amount', limit: number, offse
       join projects p on p.organization_id = od.organization_id and p.id = od.project_id
       left join lateral (select sc.created_at, sc.outcome from sales_calls sc
           where sc.organization_id = od.organization_id and sc.subscription_id = od.id
-          order by sc.created_at desc, sc.id desc limit 1) lc on true
+          order by sc.id desc limit 1) lc on true
     order by ${orderSql(sort)}
     limit ${limit} offset ${offset}) r)`
 }
@@ -206,6 +206,15 @@ export function overdueListQuery(
       ${itemsSql(today, input.sort, limit, offset)} as items`
 }
 
+/**
+ * Ageing is payments' read (decision 0042), released with `finance`: while it isn't available to
+ * the organization, Overdue buyers and Home's overdue parts are empty (as the applications queue
+ * is without its flag).
+ */
+export function agesSales(ctx: Pick<ServiceContext, 'features'>): boolean {
+  return ctx.features.has('finance')
+}
+
 type ListResult = { total: number; by_currency: OverdueTotalsRow[]; items: ItemJson[] }
 
 export async function listOverdue(
@@ -213,6 +222,15 @@ export async function listOverdue(
   input: z.output<typeof listOverdueInput>,
   today: string = lagosTodayIso(),
 ): Promise<OverdueList> {
+  if (!agesSales(ctx)) {
+    return {
+      items: [],
+      page: input.page,
+      pageSize: input.pageSize,
+      total: 0,
+      totals: toOverdueTotals([]),
+    }
+  }
   const { rows } = await ctx.db.execute<ListResult>(overdueListQuery(ctx, input, today))
   const r = rows[0]
   return {
@@ -310,11 +328,14 @@ type HomeResult = {
 
 export async function overdueHome(
   db: DbOrTx,
-  ctx: ScopeCtx,
+  ctx: ScopeCtx & Pick<ServiceContext, 'features'>,
   f: Pick<OverdueFilters, 'entityId' | 'projectId'>,
   today: string,
   withPromises: boolean,
 ): Promise<OverdueHome> {
+  if (!agesSales(ctx)) {
+    return { overdue: toOverdueTotals([]), overduePanel: [], promises: [], promisesMore: 0 }
+  }
   const { rows } = await db.execute<HomeResult>(overdueHomeQuery(ctx, f, today, withPromises))
   const r = rows[0]
   return {

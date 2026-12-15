@@ -205,6 +205,7 @@ describe('discarding unfinished staff accounts', () => {
           'sales_applications.withdrawn_by_user_id',
           // Calls with buyers (Sales slice 7): only through `member` procedures.
           'sales_calls.logged_by_user_id',
+          'sales_calls.note_removed_by_user_id',
           // Allocation and the signed contract (Sales slice 6), only through `member` procedures.
           'sales_contract_versions.removed_by_user_id',
           'sales_contract_versions.uploaded_by_user_id',

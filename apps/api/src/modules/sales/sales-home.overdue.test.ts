@@ -1,5 +1,7 @@
+import { addDays } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
+import { setOverride } from '@/test/factories'
 import { overdueWorld } from './overdue/overdue.test-world'
 import { TODAY } from './sales.test-world'
 
@@ -58,6 +60,16 @@ describe('sales.home: overdue', { timeout: 30_000 }, () => {
         outcome: 'promised_to_pay',
         promiseOn: TODAY,
       })
+      // A promise for a later day is not today's.
+      await client.sales.calls.log({
+        subscriptionId: w.sales.chidiGbp,
+        outcome: 'promised_to_pay',
+        promiseOn: addDays(TODAY, 3),
+      })
+      const all = await client.sales.home({})
+      expect(all.queue.promises.map((p) => p.subscriptionId).sort()).toEqual(
+        [w.sales.adaPv, w.sales.adaVg].sort(),
+      )
       const pv = await client.sales.home({ entityId: w.parkview.id })
       expect(pv.overdue).toEqual(
         (await client.sales.overdue.list({ entityId: w.parkview.id })).totals,
@@ -105,6 +117,21 @@ describe('sales.home: overdue', { timeout: 30_000 }, () => {
       expect(home.queue.promises).toEqual([])
       const outside = await client.sales.home({ projectId: w.pv.id })
       expect(outside.overdue.sales).toBe(0)
+    }))
+
+  it('hides the tile, panel and promises while finance isn’t available', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'promised_to_pay',
+        promiseOn: TODAY,
+      })
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance', enabled: false })
+      const home = await w.client(w.grace.user).client.sales.home({})
+      expect(home.overdue).toMatchObject({ sales: 0, buyers: 0, amountNgnApprox: '0.00' })
+      expect(home.overduePanel).toEqual([])
+      expect(home.queue.promises).toEqual([])
     }))
 
   it('shows the tile to a viewer but not the promises, which are for whoever logs calls', () =>

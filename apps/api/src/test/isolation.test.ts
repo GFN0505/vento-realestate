@@ -2565,9 +2565,10 @@ describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
       const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
       const { salesCalls } = await import('@/db/schema')
       const w = await overdueWorld(tx)
-      await w.client(w.grace.user).client.sales.calls.log({
+      const theirCall = await w.client(w.grace.user).client.sales.calls.log({
         subscriptionId: w.sales.adaVg,
         outcome: 'reached',
+        note: 'Call back on Monday',
       })
       const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
       const { client } = clientAs(tx, mine.owner)
@@ -2577,6 +2578,7 @@ describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
           () => client.sales.calls.log({ subscriptionId: w.sales.adaVg, outcome: 'reached' }),
         ],
         ['calls.history', () => client.sales.calls.history({ subscriptionId: w.sales.adaVg })],
+        ['calls.removeNote', () => client.sales.calls.removeNote({ callId: theirCall.id })],
       ]
       for (const [name, call] of calls) {
         await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -2595,9 +2597,9 @@ describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
       expect(home.overduePanel).toEqual([])
       expect(home.queue.promises).toEqual([])
       const kept = await tx
-        .select({ id: salesCalls.id })
+        .select({ id: salesCalls.id, note: salesCalls.note })
         .from(salesCalls)
         .where(eq(salesCalls.organizationId, w.org.id))
-      expect(kept).toHaveLength(1)
+      expect(kept).toEqual([{ id: theirCall.id, note: 'Call back on Monday' }])
     }))
 })

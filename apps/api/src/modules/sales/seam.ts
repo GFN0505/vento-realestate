@@ -80,15 +80,15 @@ export async function fxTolerancePercent(
 
 /**
  * The sale's (the alias `s`) promise to pay (slice 7 plan §2, question 10): `promise_on` of its
- * newest call that has one, while that date is `today` (Lagos) or later; null otherwise. The
- * newest promise wins, even over a later date promised before. Payments' reminder job skips a
- * sale through this date; *Disputes* has no date, so it pauses nothing.
+ * newest call, of any outcome, while that date is `today` (Lagos) or later; null otherwise. Any
+ * later call (Reached, No answer, Disputes) ends a promise, so a mistaken one is corrected by
+ * logging another call. Newest is by id (uuidv7). Payments' reminder job skips a sale through
+ * this date.
  */
 export function promisedUntilSql(s: SQL, today: string): SQL<string | null> {
   return sql<string | null>`(select p.promise_on::text from (select c.promise_on
       from sales_calls c
       where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
-        and c.promise_on is not null
-      order by c.created_at desc, c.id desc limit 1) p
+      order by c.id desc limit 1) p
     where p.promise_on >= ${today}::date)`
 }

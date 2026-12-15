@@ -1,6 +1,6 @@
 {
-  "id": "2f0934c8-1f8d-4f07-a7d1-bacd5972e4c4",
-  "prevId": "9ce7ffca-33cd-426e-86c9-09ce728b7d75",
+  "id": "ff6019dd-aab2-452c-98a8-72937fd041e9",
+  "prevId": "2846f343-f78d-4806-a5e4-902d7e7931af",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23236,6 +23236,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "note_removed_at": {
+          "name": "note_removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note_removed_by_user_id": {
+          "name": "note_removed_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23252,8 +23264,8 @@
         }
       },
       "indexes": {
-        "sales_calls_org_subscription_created_idx": {
-          "name": "sales_calls_org_subscription_created_idx",
+        "sales_calls_org_subscription_idx": {
+          "name": "sales_calls_org_subscription_idx",
           "columns": [
             {
               "expression": "organization_id",
@@ -23268,7 +23280,7 @@
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "id",
               "isExpression": false,
               "asc": false,
               "nulls": "last"
@@ -23336,6 +23348,21 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "sales_calls_note_removed_by_idx": {
+          "name": "sales_calls_note_removed_by_idx",
+          "columns": [
+            {
+              "expression": "note_removed_by_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -23357,6 +23384,19 @@
           "tableFrom": "sales_calls",
           "columnsFrom": [
             "logged_by_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "sales_calls_note_removed_by_user_id_users_id_fk": {
+          "name": "sales_calls_note_removed_by_user_id_users_id_fk",
+          "tableFrom": "sales_calls",
+          "columnsFrom": [
+            "note_removed_by_user_id"
           ],
           "tableTo": "users",
           "columnsTo": [
@@ -23414,6 +23454,10 @@
         "sales_calls_promise_with_outcome": {
           "name": "sales_calls_promise_with_outcome",
           "value": "(\"sales_calls\".\"outcome\" = 'promised_to_pay') = (\"sales_calls\".\"promise_on\" is not null)"
+        },
+        "sales_calls_note_removed_together": {
+          "name": "sales_calls_note_removed_together",
+          "value": "(\"sales_calls\".\"note_removed_at\" is null) = (\"sales_calls\".\"note_removed_by_user_id\" is null) and (\"sales_calls\".\"note_removed_at\" is null or \"sales_calls\".\"note\" is null)"
         },
         "sales_calls_note_length": {
           "name": "sales_calls_note_length",

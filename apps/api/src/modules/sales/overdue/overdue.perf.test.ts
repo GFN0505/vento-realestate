@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { logger } from '@/lib/logger'
-import { contextFor } from '@/test/factories'
+import { contextFor, createMember, createProject } from '@/test/factories'
 import { registerWorld, soldRow, stage } from '../register-import/register-import.test-world'
 import { salesHome } from '../sales-home.service'
 import { listOverdue, overdueHomeQuery, overdueListQuery } from './overdue-read'
@@ -88,22 +88,49 @@ describe.skipIf(process.env.PERF !== '1')('overdue buyers and Home at 2,000 acti
       listOverdue(ctx, listOverdueInput.parse({ q: 'Register Buyer 1', bucket: '1-30' }), today),
     )
     const homeP95 = await p95(() => salesHome(ctx, {}, today))
+    // A member limited to several projects (the scope's `in (…)` on every read).
+    const others = await Promise.all(
+      ['Phase 3', 'Phase 4', 'Phase 5'].map((name) =>
+        createProject(db, w.org, { entityId: w.vg.entityId, name: `Victoria Gardens ${name}` }),
+      ),
+    )
+    const limited = await createMember(db, w.org, {
+      role: 'sales',
+      name: 'Project-limited agent',
+      projectIds: [w.vg.id, ...others.map((p) => p.id)],
+    })
+    const limitedCtx = await contextFor(db, limited.user, w.org)
+    expect((await listOverdue(limitedCtx, input, today)).total).toBe(OVERDUE)
+    const limitedList = await p95(() => listOverdue(limitedCtx, input, today))
+    const limitedHome = await p95(() => salesHome(limitedCtx, {}, today))
     logger.info('overdue perf (2,000 active sales, 300 overdue)', {
       listP95: Math.round(list),
       searchedP95: Math.round(searched),
       homeP95: Math.round(homeP95),
+      limitedListP95: Math.round(limitedList),
+      limitedHomeP95: Math.round(limitedHome),
       pageBytes: bytes,
       page100Bytes: bytes100,
     })
     if (process.env.PERF_OUT) {
       writeFileSync(
         `${process.env.PERF_OUT}.numbers.json`,
-        JSON.stringify({ list, searched, home: homeP95, bytes, bytes100 }),
+        JSON.stringify({
+          list,
+          searched,
+          home: homeP95,
+          limitedList,
+          limitedHome,
+          bytes,
+          bytes100,
+        }),
       )
     }
     expect(list).toBeLessThan(BUDGET_MS)
     expect(searched).toBeLessThan(BUDGET_MS)
     expect(homeP95).toBeLessThan(BUDGET_MS)
+    expect(limitedList).toBeLessThan(BUDGET_MS)
+    expect(limitedHome).toBeLessThan(BUDGET_MS)
     expect(bytes).toBeLessThan(PAGE_BYTES)
   })
 })

@@ -13,7 +13,7 @@ import { reissueAllocation } from './allocation/reissue'
 import { applicationFormRouter, applicationsRouter } from './applications/applications.router'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
-import { logCall } from './calls/calls.service'
+import { logCall, removeCallNote } from './calls/calls.service'
 import { contactHistory } from './calls/calls-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
 import { addContract, contractLink, removeContract } from './contracts/contracts.service'
@@ -105,6 +105,9 @@ const reserveLimit = userRateLimit('sales.reservations.create', 30)
 const seeOverdue = requirePermission('sales', 'view', 'see overdue buyers')
 const seeCalls = requirePermission('sales', 'view', 'see calls with buyers')
 const logCalls = requirePermission('sales', 'create', 'log calls')
+// Caps per person: logging writes for good; the list reads every buyer's phone (security review).
+const callLogLimit = userRateLimit('sales.calls.log', 30)
+const overdueListLimit = userRateLimit('sales.overdue.list', 120)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -389,12 +392,18 @@ export const salesRouter = {
   overdue: {
     list: member.sales.overdue.list
       .use(seeOverdue)
+      .use(overdueListLimit)
       .handler(({ context, input }) => listOverdue(serviceContext(context), input)),
   },
   calls: {
     log: member.sales.calls.log
       .use(logCalls)
+      .use(callLogLimit)
       .handler(({ context, input }) => logCall(serviceContext(context), input)),
+    // Sales edit or Compliance edit (NDPA erasure): no single middleware permission fits the pair.
+    removeNote: member.sales.calls.removeNote.handler(({ context, input }) =>
+      removeCallNote(serviceContext(context), input),
+    ),
     history: member.sales.calls.history
       .use(seeCalls)
       .handler(({ context, input }) =>

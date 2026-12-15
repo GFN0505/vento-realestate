@@ -5,7 +5,7 @@ import type { DbOrTx } from '@/db/client'
 import { auditEvents, salesCalls, subscriptions } from '@/db/schema'
 import { isCheckViolation, isGuardViolation } from '@/lib/errors'
 import { withRollback } from '@/test/db'
-import { createOrganization } from '@/test/factories'
+import { createMember, createOrganization } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { overdueWorld } from '../overdue/overdue.test-world'
 import { TODAY } from '../sales.test-world'
@@ -136,12 +136,38 @@ describe('sales.calls.log', { timeout: 30_000 }, () => {
       const call = await w.client(w.grace.user).client.sales.calls.log({
         subscriptionId: w.sales.adaVg,
         outcome: 'reached',
+        note: NOTE,
       })
       const guard = 'sales_calls_flow' as const
       const updated = await refused(tx, (i) =>
         i.update(salesCalls).set({ outcome: 'disputes' }).where(eq(salesCalls.id, call.id)),
       )
       expect(isGuardViolation(updated, guard)).toBe(true)
+      // Removing the note is the one change, and only with who and when, and only once.
+      const removal = {
+        note: null,
+        noteRemovedAt: new Date(),
+        noteRemovedByUserId: w.grace.user.id,
+      }
+      const withOther = await refused(tx, (i) =>
+        i
+          .update(salesCalls)
+          .set({ ...removal, outcome: 'disputes' })
+          .where(eq(salesCalls.id, call.id)),
+      )
+      expect(isGuardViolation(withOther, guard)).toBe(true)
+      const unsigned = await refused(tx, (i) =>
+        i.update(salesCalls).set({ note: null }).where(eq(salesCalls.id, call.id)),
+      )
+      expect(isGuardViolation(unsigned, guard)).toBe(true)
+      await tx.update(salesCalls).set(removal).where(eq(salesCalls.id, call.id))
+      const again = await refused(tx, (i) =>
+        i
+          .update(salesCalls)
+          .set({ noteRemovedByUserId: w.org.owner.id })
+          .where(eq(salesCalls.id, call.id)),
+      )
+      expect(isGuardViolation(again, guard)).toBe(true)
       const deleted = await refused(tx, (i) =>
         i.delete(salesCalls).where(eq(salesCalls.id, call.id)),
       )
@@ -190,7 +216,7 @@ describe('sales.calls.log', { timeout: 30_000 }, () => {
 })
 
 describe('sales.calls.history', { timeout: 30_000 }, () => {
-  it('lists the newest calls first with who logged them, and the newest promise wins', () =>
+  it('lists the newest calls first with who logged them; any later call ends a promise', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)
       const sub = w.sales.adaVg
@@ -204,21 +230,120 @@ describe('sales.calls.history', { timeout: 30_000 }, () => {
           outcome,
           ...(days !== undefined && { promiseOn: addDays(TODAY, days) }),
         })
+      const history = () =>
+        w.client(w.viewer.user).client.sales.calls.history({ subscriptionId: sub })
       await log(w.grace.user, 'promised_to_pay', 20)
       await log(w.org.owner, 'promised_to_pay', 3)
+      // The newer promise (3 days) wins over the later date promised before it.
+      expect((await history()).promiseOn).toBe(addDays(TODAY, 3))
+      const ctx = await w.ctxOf(w.grace.user)
+      expect((await contactHistory(ctx, sub, addDays(TODAY, 4))).promiseOn).toBeNull()
       await log(w.grace.user, 'reached')
-      const history = await w
-        .client(w.viewer.user)
-        .client.sales.calls.history({ subscriptionId: sub })
-      expect(history.items.map((i) => [i.outcome, i.loggedBy.id])).toEqual([
+      const after = await history()
+      expect(after.items.map((i) => [i.outcome, i.loggedBy.id])).toEqual([
         ['reached', w.grace.user.id],
         ['promised_to_pay', w.org.owner.id],
         ['promised_to_pay', w.grace.user.id],
       ])
-      // The newer promise (3 days) wins over the later date promised before it.
-      expect(history.promiseOn).toBe(addDays(TODAY, 3))
-      // Once its day has passed, there is no promise.
-      const ctx = await w.ctxOf(w.grace.user)
-      expect((await contactHistory(ctx, sub, addDays(TODAY, 4))).promiseOn).toBeNull()
+      expect(after.promiseOn).toBeNull()
+    }))
+
+  it('shows notes only to people who chase buyers (Sales create or edit)', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      const sub = w.sales.adaVg
+      await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: sub,
+        outcome: 'reached',
+        note: NOTE,
+      })
+      const noteFor = async (user: typeof w.grace.user) =>
+        (await w.client(user).client.sales.calls.history({ subscriptionId: sub })).items[0]?.note
+      expect(await noteFor(w.grace.user)).toBe(NOTE)
+      expect(await noteFor(w.org.owner)).toBe(NOTE)
+      expect(await noteFor(w.viewer.user)).toBeNull()
+      expect(await noteFor(w.aisha.user)).toBeNull()
+    }))
+
+  it('lets a member limited by project log and read calls on its sales only', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      const halima = await createMember(tx, w.org, {
+        role: 'sales',
+        name: 'Halima Sales',
+        projectIds: [w.vg.id],
+      })
+      const { client } = w.client(halima.user)
+      await client.sales.calls.log({ subscriptionId: w.sales.adaVg, outcome: 'reached' })
+      expect(
+        (await client.sales.calls.history({ subscriptionId: w.sales.adaVg })).items,
+      ).toHaveLength(1)
+      await expect(
+        client.sales.calls.log({ subscriptionId: w.sales.adaPv, outcome: 'reached' }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        client.sales.calls.history({ subscriptionId: w.sales.adaPv }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+})
+
+describe('sales.calls.removeNote', { timeout: 30_000 }, () => {
+  it('erases the note for good, keeps the call, and audits without the text', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      const call = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'promised_to_pay',
+        promiseOn: TODAY,
+        note: NOTE,
+      })
+      // Ngozi (Land & legal: Compliance edit, no Sales edit) may remove it too.
+      const removed = await w
+        .client(w.ngozi.user)
+        .client.sales.calls.removeNote({ callId: call.id })
+      expect(removed).toMatchObject({ note: null, noteRemoved: true, promiseOn: TODAY })
+      const [row] = await tx.select().from(salesCalls).where(eq(salesCalls.id, call.id))
+      expect(row).toMatchObject({ note: null, noteRemovedByUserId: w.ngozi.user.id })
+      const [event] = await tx
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.call.note_removed'),
+          ),
+        )
+      expect(event?.metadata).toEqual({
+        callId: call.id,
+        entityId: w.victoria.id,
+        projectId: w.vg.id,
+      })
+      expect(JSON.stringify(event)).not.toContain('GTBank')
+      // Idempotent: removing again changes nothing and audits nothing more.
+      await w.client(w.grace.user).client.sales.calls.removeNote({ callId: call.id })
+      const history = await w.client(w.grace.user).client.sales.calls.history({
+        subscriptionId: w.sales.adaVg,
+      })
+      expect(history.items[0]).toMatchObject({ note: null, noteRemoved: true })
+    }))
+
+  it('needs Sales edit or Compliance edit, within scope', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      const call = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'reached',
+        note: NOTE,
+      })
+      await expect(
+        w.client(w.viewer.user).client.sales.calls.removeNote({ callId: call.id }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(
+        w.client(w.funmi.user).client.sales.calls.removeNote({ callId: call.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      const other = await createOrganization(tx)
+      await expect(
+        clientAs(tx, other.owner).client.sales.calls.removeNote({ callId: call.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 })

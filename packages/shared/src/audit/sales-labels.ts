@@ -185,6 +185,7 @@ export const salesWhat = {
   },
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
+  callNoteRemoved: (e: Event) => on('Removed the note on a call', e),
   // Slice 7: the outcome in words, and the promised date; never the note.
   callLogged: (e: Event) => {
     const outcome = text(e, 'outcome')

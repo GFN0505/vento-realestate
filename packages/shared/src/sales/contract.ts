@@ -56,7 +56,13 @@ import {
   matchContactsOutput,
   updateBuyerInput,
 } from './buyers-schema'
-import { contactHistory, contactHistoryInput, logCallInput, salesCall } from './calls-schema'
+import {
+  contactHistory,
+  contactHistoryInput,
+  logCallInput,
+  removeCallNoteInput,
+  salesCall,
+} from './calls-schema'
 import {
   flagKycInput,
   kycByContact,
@@ -499,7 +505,7 @@ export const salesContractsContract = {
  * and project limits apply, and `entityId` / `projectId` narrow within them (outside: empty).
  */
 export const salesOverdueContract = {
-  /** sales.view. Paginated rows with the filtered set's totals. */
+  /** sales.view, 120 a minute. Paginated rows with the filtered set's totals; empty without `finance`. */
   list: sales.input(listOverdueInput).output(overdueList),
 }
 
@@ -509,12 +515,21 @@ export const salesOverdueContract = {
  */
 export const salesCallsContract = {
   /**
-   * sales.create. CONFLICT `sale_ended` (cancelled, defaulted or lapsed), `sale_not_live` (paid
-   * in full); BAD_REQUEST `promise_date` (the date moved out of the window, e.g. past midnight).
+   * sales.create, 30 a minute. CONFLICT `sale_ended` (cancelled, defaulted or lapsed),
+   * `sale_not_live` (paid in full); BAD_REQUEST `promise_date` (the date moved out of the window,
+   * e.g. past midnight).
    */
   log: sales.input(logCallInput).output(salesCall),
-  /** sales.view. The newest 10 calls (reminders join in payments slice 4) and the promise. */
+  /**
+   * sales.view. The newest 10 calls (reminders join in payments slice 4) and the promise; notes
+   * only for Sales create or edit.
+   */
   history: sales.input(contactHistoryInput).output(contactHistory),
+  /**
+   * Sales edit or Compliance edit. Erases a call's note for good (NDPA); the call stays.
+   * Idempotent. NOT_FOUND outside the sale's company and project limits.
+   */
+  removeNote: sales.input(removeCallNoteInput).output(salesCall),
 }
 
 export const salesContract = {

@@ -2,7 +2,7 @@ import { amountNgn, type OverdueRow } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { subscriptionMoney } from '@/modules/payments/seam'
 import { withRollback } from '@/test/db'
-import { createEntity, createOrganization } from '@/test/factories'
+import { createEntity, createOrganization, setOverride } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { TODAY } from '../sales.test-world'
 import { GBP_RATE, type OverdueWorld, overdueWorld } from './overdue.test-world'
@@ -145,20 +145,36 @@ describe('sales.overdue.list', { timeout: 30_000 }, () => {
       expect(outside).toMatchObject({ items: [], total: 0, totals: { sales: 0 } })
     }))
 
-  it('shows the newest call as the last contact, and the newest promise', () =>
+  it('shows the newest call as the last contact; any later call ends a promise', () =>
     withRollback(async (tx) => {
       const w = await overdueWorld(tx)
       const { client } = w.client(w.grace.user)
       const sub = w.sales.adaVg
+      const row = async () => (await client.sales.overdue.list({ q: 'A-02' })).items[0]
+      await client.sales.calls.log({ subscriptionId: sub, outcome: 'no_answer' })
       await client.sales.calls.log({
         subscriptionId: sub,
         outcome: 'promised_to_pay',
         promiseOn: TODAY,
       })
-      await client.sales.calls.log({ subscriptionId: sub, outcome: 'no_answer' })
-      const row = (await client.sales.overdue.list({ q: 'A-02' })).items[0]
-      expect(row?.lastContact).toMatchObject({ kind: 'call', outcome: 'no_answer' })
-      expect(row?.promiseOn).toBe(TODAY)
+      expect(await row()).toMatchObject({
+        promiseOn: TODAY,
+        lastContact: { kind: 'call', outcome: 'promised_to_pay' },
+      })
+      // Disputes after the promise: the pause ends (a mistaken promise is corrected the same way).
+      await client.sales.calls.log({ subscriptionId: sub, outcome: 'disputes' })
+      expect(await row()).toMatchObject({
+        promiseOn: null,
+        lastContact: { kind: 'call', outcome: 'disputes' },
+      })
+    }))
+
+  it('is empty, totals included, while finance isn’t available to the organization', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance', enabled: false })
+      const list = await w.client(w.grace.user).client.sales.overdue.list({})
+      expect(list).toMatchObject({ items: [], total: 0, totals: { sales: 0, buyers: 0 } })
     }))
 
   it('pages through the set and lists nothing of another organization', () =>

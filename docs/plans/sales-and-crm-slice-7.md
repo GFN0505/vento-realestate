@@ -44,7 +44,8 @@
 
 **Call** (`sales_calls`, new, Sales). A logged contact with the buyer about one sale. Append-only (a wrong log is corrected by logging another).
 - Outcome `reached`, `no_answer`, `promised_to_pay`, `disputes`; note (optional, up to 500); `promise_on` date, required exactly when the outcome is `promised_to_pay`, from today to today + 30 days (Lagos) (question 10).
-- **The sale's promise** = `promise_on` of its newest call that has one, if that date is today or later. Worked out on read.
+- **The sale's promise** = `promise_on` of its newest call (any outcome; newest by id, uuidv7), if that date is today or later. Worked out on read. Any later call (*Reached*, *No answer*, *Disputes*) ends the promise, so a mistaken promise is corrected by logging another call (PR 2 review).
+- A call's note may be removed once (`sales.calls.removeNote`, Sales edit or Compliance edit, NDPA); the call stays, audited `sales.call.note_removed` without the text. Notes are shown only to Sales create or edit.
 - Belongs to the subscription's company (`entity_id`).
 
 **Reminder** (`payment_reminders`, new, Payments). One email to one buyer about one sale, automatic or manual.
@@ -141,6 +142,7 @@ Not touched: receipts (never edited; an ended sale's receipts can't be reversed,
 - `payment_reminders_flow`: status moves as in §2 (with `failed → sending` only on the same `sent_on` and `attempts + 1`); every other column frozen; delete and TRUNCATE refused.
 - `payment_reminder_rows_flow`: insert only for an `automatic` reminder, a row of the same subscription; never updated or deleted.
 - `payment_settings` changes need the changed pair to move together (check) and nothing else.
+- **Promise pause (PR 2 review):** a run of promises (each call promising a new date within 30 days) pauses automatic reminders for at most 30 days from the first promise in the run, unless a payment lands in between: the job reads the run's first promise, not only the newest call, so a buyer can't be kept off reminders indefinitely.
 
 ### `0082_refunds.sql` (generated, PR 4)
 - **`project_letter_terms`** gains `cancel_keep_percent numeric(5,2) not null default 0`, `cancel_clause text null`, `default_keep_percent numeric(5,2) not null default 0`, `default_clause text null`. Checks: percents 0–100; clauses 1–20 characters. Constant defaults: metadata-only.
@@ -432,6 +434,7 @@ Server-side in middleware (`requirePermission`); the "or" pairs and the every-co
 - **Concurrency:** ending vs a receipt on the same sale (both orders: serialised, the later one sees the other); ending vs allocate; two endings at once (one wins, the other `end_waiting` or `not_endable`); ending vs the reminder job (the job decides from committed rows only: it either skips the ended sale or its reminder committed first).
 - **Isolation:** another organization's subscription, call, reminder, refund or ending id gives NOT_FOUND on every new procedure; a collection account from another organization in `recordPayment` is `account_unavailable`.
 - **Permissions matrix:** §6's rows for every built-in role (Facility sees the list but can't log calls; Viewer reads only; Finance approves endings and records refund payments but can't request an ending).
+- **Perf (PR 2, measured):** at 2,000 active sales, 300 overdue, 100 promised today: list p95 49 ms (searched 31 ms), whole `salesHome` 56 ms; a member limited to four projects 55 / 55 ms; a page of 25 is 17.7 KB (a page of 100 is 70 KB, so the web keeps 25). **Growth:** each request works out ageing for every active sale in scope (about 25 µs a sale), so near 20,000 active sales in one scope the list and Home approach the budget; then narrow first (e.g. only sales with a live row due before today, by `schedule_rows_due_idx`) before any stored ageing (decision 0042).
 - **Perf:** `overdue.list` and `salesHome` with 2,000 active sales (the import perf world) and 300 overdue: p95 ≤ 200 ms locally, response ≤ 50 KB a page; the reminder run over 2,000 sales with 300 due stages under 30 s; the statement of a 24-month plan renders under 1.5 s. `EXPLAIN ANALYZE` of the list and Home queries pasted in the PRs. Report the numbers.
 
 **Web:**

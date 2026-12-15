@@ -3202,6 +3202,18 @@ describe('permissions matrix: overdue buyers and calls', MATRIX, () => {
           result: defaultRoleAllows(role, 'sales', action) ? 'allowed' : 'denied',
         })
       }
+      // Removing a note (NDPA): Sales edit or Compliance edit.
+      const logged = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: sub,
+        outcome: 'reached',
+        note: 'Asked to call back after the holidays',
+      })
+      const removes =
+        defaultRoleAllows(role, 'sales', 'edit') || defaultRoleAllows(role, 'compliance', 'edit')
+      expect({
+        procedure: 'calls.removeNote',
+        result: await outcome(() => client.sales.calls.removeNote({ callId: logged.id })),
+      }).toEqual({ procedure: 'calls.removeNote', result: removes ? 'allowed' : 'denied' })
     }),
   )
 })
