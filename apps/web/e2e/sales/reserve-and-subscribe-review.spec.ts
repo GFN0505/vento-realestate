@@ -120,6 +120,6 @@ test("Chidi's letter has the placeholder terms: no Email or Share until they're 
   await expect(toastOf(owner, 'Letter terms saved')).toBeVisible()
   // The letter on file still has the placeholder: Extend offer issues it with the terms.
   await expect(
-    letters.getByText(/was issued before Parkview Residences's terms were set/),
+    letters.getByText(/^Parkview Residences' terms weren't set when this letter was issued/),
   ).toBeVisible()
 })

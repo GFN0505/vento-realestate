@@ -16,8 +16,16 @@ describe('allocationReason', () => {
     [{ reason: 'not_sold' }, 'Only sold units can be allocated.'],
     [{ reason: 'allocated', unitNumber: 'A-14' }, 'A-14 is already allocated.'],
     [
-      { reason: 'below_threshold', clearedPercentPaid: 38, thresholdPercent: 50 },
+      { reason: 'below_threshold', clearedPercentPaid: 38, thresholdPercent: 50, held: false },
       '38% paid · allocation from 50%',
+    ],
+    [
+      { reason: 'below_threshold', clearedPercentPaid: 30, thresholdPercent: 50, held: true },
+      '30% cleared · allocation from 50%',
+    ],
+    [
+      { reason: 'terms_placeholder', projectName: 'Parkview Residences' },
+      "Set Parkview Residences' letter terms first. Allocation letters go to buyers.",
     ],
     [
       { reason: 'held_cash', held: '6000000.00', currency: 'NGN' },

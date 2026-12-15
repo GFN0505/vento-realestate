@@ -12,6 +12,7 @@ import {
   heldLine,
 } from './allocation-words'
 import { useAllocate } from './use-allocate'
+import { useOpenerFocus } from './use-opener-focus'
 
 export type AllocateDialogProps = {
   s: SubscriptionDetail
@@ -28,7 +29,8 @@ export type AllocateDialogProps = {
 export function AllocateDialog({ s, onClose, onShare }: AllocateDialogProps) {
   const id = useId()
   const [email, setEmail] = useState(true)
-  const allocation = useAllocate(s, (out) => allocatedToast(s, out.letter), onShare)
+  useOpenerFocus()
+  const allocation = useAllocate(s, (out) => allocatedToast(s, out.letter, email), onShare)
   const held = heldLine(s.money)
 
   async function allocate() {

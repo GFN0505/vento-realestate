@@ -1,15 +1,16 @@
 import type { SubscriptionDetail } from '@vento/shared'
-import { EllipsisIcon, FileClockIcon } from 'lucide-react'
+import { FileClockIcon, KeyRoundIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { canShareFiles } from '@/lib/pdf-share'
-import { atVersionCap, heldLine, importedLine, VERSION_CAP_LINE } from './allocation-words'
+import { preloadAllocate } from './allocate-dialog-lazy'
+import {
+  atVersionCap,
+  heldLine,
+  importedLine,
+  latestVersion,
+  VERSION_CAP_LINE,
+} from './allocation-words'
 import { LetterVersions } from './letter-versions'
 import type { useLetterActions } from './use-letter-actions'
 
@@ -17,6 +18,8 @@ type Props = {
   s: SubscriptionDetail
   actions: ReturnType<typeof useLetterActions>
   onReissue: () => void
+  /** Issue allocation letter (Sales edit, ready): the header's confirm; null hides it. */
+  onAllocate: (() => void) | null
   /** Set letter terms, for the placeholder reason; null without Documents edit. */
   onSetTerms: (() => void) | null
 }
@@ -37,14 +40,32 @@ type RowBadge = { tone: 'blue' | 'slate'; label: string }
 
 /**
  * The allocation letter on the Documents card (board SubscriptionDetailMobile, plan §6): its
- * versions with **Download PDF**, **Share**, **Email again** and ⋯ **Reissue letter**; "Ready to
+ * versions with **Download PDF**, **Share**, **Email again** and **Reissue letter**; "Ready to
  * issue"; why not yet; or an allocation recorded from the sales register, which has no letter.
  * Nothing while the sale can't be allocated at all (an offer, an ended sale).
  */
-export function AllocationRow({ s, actions, onReissue, onSetTerms }: Props) {
+export function AllocationRow({ s, actions, onReissue, onAllocate, onSetTerms }: Props) {
   const a = s.allocation
   if (a.state === 'not_applicable') return null
-  if (a.state === 'ready') return <Line title="Allocation letter" badge={READY} />
+  if (a.state === 'ready') {
+    return (
+      <div className="flex flex-col gap-2 pb-2.5">
+        <Line title="Allocation letter" badge={READY} />
+        {onAllocate && s.can.allocate && (
+          <Button
+            size="sm"
+            onClick={onAllocate}
+            onPointerEnter={preloadAllocate}
+            onFocus={preloadAllocate}
+            className="-mt-1 self-start max-md:h-11"
+          >
+            <KeyRoundIcon aria-hidden />
+            Issue allocation letter
+          </Button>
+        )}
+      </div>
+    )
+  }
   if (a.state === 'not_ready') {
     // Held AML cash isn't counted: said beside any reason, so a low % explains itself.
     const held = a.reason === 'held_cash' ? null : heldLine(s.money)
@@ -74,7 +95,7 @@ export function AllocationRow({ s, actions, onReissue, onSetTerms }: Props) {
       </Line>
     )
   }
-  const latest = Math.max(...s.allocationLetters.map((l) => l.version))
+  const latest = latestVersion(s.allocationLetters)
   const capped = atVersionCap(latest)
   return (
     <div className="flex flex-col">
@@ -85,7 +106,7 @@ export function AllocationRow({ s, actions, onReissue, onSetTerms }: Props) {
         share={s.can.shareAllocationLetter && canShareFiles()}
         email={s.can.emailAllocationLetter}
         buyerName={s.buyer.name}
-        more={s.can.reissueAllocation && !capped && <ReissueMenu onReissue={onReissue} />}
+        more={s.can.reissueAllocation && !capped && <ReissueButton onReissue={onReissue} />}
       />
       {s.can.reissueAllocation && capped && (
         <p className="pb-2 text-muted-foreground text-xs">{VERSION_CAP_LINE}</p>
@@ -98,25 +119,12 @@ const READY: RowBadge = { tone: 'blue', label: 'Ready to issue' }
 const NOT_YET: RowBadge = { tone: 'slate', label: 'Not yet' }
 const ALLOCATED: RowBadge = { tone: 'blue', label: 'Allocated' }
 
-function ReissueMenu({ onReissue }: { onReissue: () => void }) {
+/** One action, so a visible button rather than a ⋯ menu (UI review). */
+function ReissueButton({ onReissue }: { onReissue: () => void }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="More for the allocation letter"
-          className="size-8 max-md:size-11"
-        >
-          <EllipsisIcon aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onReissue}>
-          <FileClockIcon aria-hidden />
-          Reissue letter
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Button variant="ghost" size="sm" onClick={onReissue} className="max-md:h-11">
+      <FileClockIcon aria-hidden />
+      Reissue letter
+    </Button>
   )
 }

@@ -1,4 +1,5 @@
 import type { Currency } from '../common/schemas'
+import { possessive } from '../common/text'
 import { ENCUMBRANCE_LABELS, ENCUMBRANCE_WORDS, type EncumbranceType } from '../land/encumbrance'
 import { dueDateText, moneyText } from '../payments/words'
 import type { AllocationNotReadyReason } from './catalog'
@@ -10,7 +11,16 @@ import type { AllocationNotReadyReason } from './catalog'
 export type AllocationReasonFacts =
   | { reason: 'not_sold' }
   | { reason: 'allocated'; unitNumber: string }
-  | { reason: 'below_threshold'; clearedPercentPaid: number; thresholdPercent: number }
+  | {
+      reason: 'below_threshold'
+      clearedPercentPaid: number
+      thresholdPercent: number
+      /**
+       * Cash is held for AML review: the % then says "cleared", since the payment plan's
+       * received % beside it counts the held cash.
+       */
+      held: boolean
+    }
   | { reason: 'held_cash'; held: string; currency: Currency }
   | {
       reason: 'kyc'
@@ -43,12 +53,12 @@ function kycWords(f: Extract<AllocationReasonFacts, { reason: 'kyc' }>): string 
   switch (f.need) {
     case 'id_expired':
       return f.idExpiresOn
-        ? `${f.callName}'s ID expired on ${dueDateText(f.idExpiresOn)}. Add the new one.`
-        : `${f.callName}'s ID has expired. Add the new one.`
+        ? `${possessive(f.callName)} ID expired on ${dueDateText(f.idExpiresOn)}. Add the new one.`
+        : `${possessive(f.callName)} ID has expired. Add the new one.`
     case 'source_of_funds':
-      return `Add ${f.callName}'s source of funds first.`
+      return `Add ${possessive(f.callName)} source of funds first.`
     default:
-      return `Verify ${f.buyerName}'s KYC first.`
+      return `Verify ${possessive(f.buyerName)} KYC first.`
   }
 }
 
@@ -60,7 +70,7 @@ export function allocationReason(f: AllocationReasonFacts): string {
     case 'allocated':
       return `${f.unitNumber} is already allocated.`
     case 'below_threshold':
-      return `${f.clearedPercentPaid}% paid · allocation from ${f.thresholdPercent}%`
+      return `${f.clearedPercentPaid}% ${f.held ? 'cleared' : 'paid'} · allocation from ${f.thresholdPercent}%`
     case 'held_cash':
       return `${moneyText(f.held, f.currency)} is held for AML review. It counts once cleared.`
     case 'kyc':
@@ -72,7 +82,7 @@ export function allocationReason(f: AllocationReasonFacts): string {
         ? `${ENCUMBRANCE_LABELS[f.encumbranceType]} on ${f.parcelName} blocks allocation on ${f.projectName}. Ask Land & legal.`
         : `A ${ENCUMBRANCE_WORDS[f.encumbranceType]} on its land blocks allocation on ${f.projectName}. Ask Land & legal.`
     case 'terms_placeholder':
-      return `Set ${f.projectName}'s letter terms first. Allocation letters go to buyers.`
+      return `Set ${possessive(f.projectName)} letter terms first. Allocation letters go to buyers.`
     case 'closed':
       return `${f.name} is archived, so nothing is allocated on it.`
   }

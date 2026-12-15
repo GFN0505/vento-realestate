@@ -16,6 +16,8 @@ type Props = {
   /** Set letter terms from the allocation's reason; null without Documents edit. */
   onSetTermsForAllocation: (() => void) | null
   onReissue: () => void
+  /** Issue allocation letter from the ready row; null without Sales edit. */
+  onAllocate: (() => void) | null
 }
 
 /**
@@ -30,6 +32,7 @@ export function DocumentsCard({
   onSetTerms,
   onSetTermsForAllocation,
   onReissue,
+  onAllocate,
 }: Props) {
   const held = s.letters.find((l) => l.status === 'issued')?.placeholderTerms ?? false
   return (
@@ -42,6 +45,7 @@ export function DocumentsCard({
           s={s}
           actions={allocationActions}
           onReissue={onReissue}
+          onAllocate={onAllocate}
           onSetTerms={onSetTermsForAllocation}
         />
         <div className="flex flex-col">

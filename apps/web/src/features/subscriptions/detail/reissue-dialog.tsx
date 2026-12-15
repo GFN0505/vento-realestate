@@ -5,8 +5,9 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { client } from '@/lib/orpc'
-import { reissueBody, reissuedToast } from './allocation-words'
+import { latestVersion, reissueBody, reissuedToast } from './allocation-words'
 import { useAllocate } from './use-allocate'
+import { useOpenerFocus } from './use-opener-focus'
 
 export type ReissueDialogProps = {
   s: SubscriptionDetail
@@ -25,9 +26,10 @@ export function ReissueDialog({ s, onClose, onShare }: ReissueDialogProps) {
   const [reason, setReason] = useState('')
   const [email, setEmail] = useState(true)
   const [reasonProblem, setReasonProblem] = useState<string | null>(null)
-  const reissue = useAllocate(s, (out) => reissuedToast(out.letter), onShare)
-  const latest = s.allocationLetters[0]
-  const name = latest ? latest.number : 'the allocation letter'
+  useOpenerFocus()
+  const reissue = useAllocate(s, (out) => reissuedToast(out.letter, s.buyer.name, email), onShare)
+  const latest = latestVersion(s.allocationLetters)
+  const name = s.allocationLetters[0]?.number ?? 'the allocation letter'
 
   async function submit() {
     const parsed = reissueAllocationInput.safeParse({
@@ -96,7 +98,7 @@ export function ReissueDialog({ s, onClose, onShare }: ReissueDialogProps) {
         </div>
       }
     >
-      {reissueBody(s.project.name, latest?.version ?? 1)}
+      {reissueBody(s.project.name, Math.max(latest, 1))}
     </ConfirmDialog>
   )
 }

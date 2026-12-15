@@ -80,9 +80,11 @@ test('sales that are not ready say why: held cash left out, overdue', async ({ s
   await openSale(grace, 'Kelechi Nwosu')
   const issue = grace.getByRole('button', { name: 'Issue allocation letter' })
   await expect(issue).toBeDisabled()
-  await expect(issue).toHaveAccessibleDescription(/^\d+% paid · allocation from 50%$/)
+  // Beside the payment plan's received % (held cash counted), the reason says "cleared".
+  await expect(issue).toHaveAccessibleDescription('30% cleared · allocation from 50%')
   const docs = documentsOf(grace)
   await expect(docs.getByText('Not yet')).toBeVisible()
+  await expect(docs.getByText('30% cleared · allocation from 50%')).toBeVisible()
   await expect(
     docs.getByText("₦6,000,000.00 is held for AML review and isn't counted."),
   ).toBeVisible()
@@ -103,8 +105,7 @@ test("Grace reissues Chidi's AL-0001 with a reason: v2, v1 superseded", async ({
   await openSale(grace, 'Chidi Eze')
   const docs = documentsOf(grace)
   await expect(docs.getByText('Allocation letter AL-0001 v1')).toBeVisible()
-  await docs.getByRole('button', { name: 'More for the allocation letter' }).click()
-  await grace.getByRole('menuitem', { name: 'Reissue letter' }).click()
+  await docs.getByRole('button', { name: 'Reissue letter' }).click()
   const dialog = confirmOf(grace, 'Reissue AL-0001?')
   await expect(dialog).toContainText('A letter can have up to 20 versions.')
   await expect(grace).toHaveURL(/sheet=reissue-allocation/)
@@ -170,6 +171,8 @@ test('Subscriptions: Ready to allocate lists Adaeze, Chidi reads Active · Alloc
   await openSale(kemi, 'Adaeze Okonkwo')
   await kemi.goto(`${kemi.url()}?allocate=1`)
   await expect(kemi.getByRole('heading', { level: 1 })).toContainText('SUB-')
+  // The link's ?allocate=1 is dropped: nothing for her to confirm.
+  await expect(kemi).not.toHaveURL(/allocate=1/)
   await expect(kemi.getByRole('button', { name: 'Issue allocation letter' })).toHaveCount(0)
   await expect(kemi.getByRole('alertdialog')).toHaveCount(0)
   await expect(documentsOf(kemi).getByText('Ready to issue')).toBeVisible()

@@ -67,6 +67,7 @@ export function SalesQueue() {
   return (
     <HomeQueue
       items={rows}
+      actionAlways
       empty={queueEmpty(parts)}
       aside={<ShowAll queue={data.queue} />}
       renderLink={(row, props) =>

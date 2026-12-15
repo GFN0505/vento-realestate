@@ -4,6 +4,7 @@ import { CalendarPlusIcon, KeyRoundIcon, LoaderCircleIcon, Share2Icon } from 'lu
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { lagosDay } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { statusBadge } from '../subscription-words'
 import { preloadAllocate } from './allocate-dialog-lazy'
 import { allocatedChip } from './allocation-words'
@@ -19,7 +20,7 @@ type Props = {
   sharing: boolean
   /**
    * **Issue allocation letter** for Sales edit while the sale can be allocated: on when ready,
-   * off with its reason underneath when not. Null hides it.
+   * off when not (its reason is on the Documents card, and read out with the button). Null hides it.
    */
   onAllocate: (() => void) | null
 }
@@ -59,6 +60,7 @@ export function SubscriptionHeader({ s, onExtend, onShare, sharing, onAllocate }
   const a = s.allocation
   const allocating = onAllocate !== null && (a.state === 'ready' || a.state === 'not_ready')
   const ready = allocating && s.can.allocate
+  const reason = allocating && !ready ? a.reasonText : null
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -104,52 +106,49 @@ export function SubscriptionHeader({ s, onExtend, onShare, sharing, onAllocate }
         </p>
       </div>
       {(onExtend || onShare || allocating) && (
-        <div className="flex shrink-0 flex-col gap-1.5 sm:max-w-sm sm:items-end">
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            {onExtend && (
-              <Button variant="outline" onClick={onExtend} className="max-md:h-11 max-md:flex-1">
-                <CalendarPlusIcon aria-hidden />
-                Extend offer
-              </Button>
-            )}
-            {onShare && (
-              <Button
-                variant={ready ? 'outline' : 'default'}
-                onClick={onShare}
-                disabled={sharing}
-                aria-busy={sharing || undefined}
-                className="max-md:h-11 max-md:flex-1"
-              >
-                {sharing ? (
-                  <LoaderCircleIcon aria-hidden className="animate-spin" />
-                ) : (
-                  <Share2Icon aria-hidden />
-                )}
-                Share letter of offer
-              </Button>
-            )}
-            {allocating && (
-              <Button
-                variant={ready ? 'default' : 'outline'}
-                onClick={onAllocate ?? undefined}
-                disabled={!ready}
-                onPointerEnter={ready ? preloadAllocate : undefined}
-                onFocus={ready ? preloadAllocate : undefined}
-                aria-describedby={ready ? undefined : 'allocation-reason'}
-                className="max-md:h-11 max-md:flex-1"
-              >
-                <KeyRoundIcon aria-hidden />
-                Issue allocation letter
-              </Button>
-            )}
-          </div>
-          {allocating && !ready && a.reasonText && (
-            <p
-              id="allocation-reason"
-              className="text-pretty text-muted-foreground text-xs sm:text-right"
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+          {onExtend && (
+            <Button variant="outline" onClick={onExtend} className="max-md:h-11 max-md:flex-1">
+              <CalendarPlusIcon aria-hidden />
+              Extend offer
+            </Button>
+          )}
+          {onShare && (
+            <Button
+              variant={ready ? 'outline' : 'default'}
+              onClick={onShare}
+              disabled={sharing}
+              aria-busy={sharing || undefined}
+              // On phones the primary action comes first.
+              className={cn('max-md:h-11 max-md:flex-1', !ready && 'max-md:order-first')}
             >
-              {a.reasonText}
-            </p>
+              {sharing ? (
+                <LoaderCircleIcon aria-hidden className="animate-spin" />
+              ) : (
+                <Share2Icon aria-hidden />
+              )}
+              Share letter of offer
+            </Button>
+          )}
+          {allocating && (
+            <Button
+              variant={ready ? 'default' : 'outline'}
+              onClick={onAllocate ?? undefined}
+              disabled={!ready}
+              onPointerEnter={ready ? preloadAllocate : undefined}
+              onFocus={ready ? preloadAllocate : undefined}
+              aria-describedby={reason ? 'allocation-reason' : undefined}
+              className={cn('max-md:h-11 max-md:flex-1', ready && 'max-md:order-first')}
+            >
+              <KeyRoundIcon aria-hidden />
+              Issue allocation letter
+            </Button>
+          )}
+          {/* The reason shows once, on the Documents card; the off button still says it. */}
+          {reason && (
+            <span id="allocation-reason" className="sr-only">
+              {reason}
+            </span>
           )}
         </div>
       )}

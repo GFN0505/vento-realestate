@@ -20,6 +20,7 @@ const idle = () => ({
 function card(s: SubscriptionDetail, terms: (() => void) | null = null) {
   const allocation = idle()
   const onReissue = vi.fn()
+  const onAllocate = vi.fn()
   renderWithMe(
     <DocumentsCard
       s={s}
@@ -28,18 +29,27 @@ function card(s: SubscriptionDetail, terms: (() => void) | null = null) {
       onSetTerms={vi.fn()}
       onSetTermsForAllocation={terms}
       onReissue={onReissue}
+      onAllocate={onAllocate}
     />,
     testMe('sales'),
   )
-  return { allocation, onReissue, region: screen.getByRole('region', { name: 'Documents' }) }
+  return {
+    allocation,
+    onReissue,
+    onAllocate,
+    region: screen.getByRole('region', { name: 'Documents' }),
+  }
 }
 
 describe('the Documents card', () => {
-  it('says the allocation letter is ready to issue, above the letter of offer', () => {
-    const { region } = card(subscriptionFixture())
+  it('says the allocation letter is ready to issue, above the letter of offer, with its button', async () => {
+    const user = userEvent.setup()
+    const { region, onAllocate } = card(subscriptionFixture())
     expect(within(region).getByText('Allocation letter')).toBeVisible()
     expect(within(region).getByText('Ready to issue')).toBeVisible()
     expect(within(region).getByText('Letter of offer LO-0142 v1')).toBeVisible()
+    await user.click(within(region).getByRole('button', { name: 'Issue allocation letter' }))
+    expect(onAllocate).toHaveBeenCalled()
   })
 
   it('gives the reason when not ready, and Set letter terms for placeholder terms', async () => {
@@ -89,8 +99,7 @@ describe('the Documents card', () => {
     expect(emails).toHaveLength(2)
     await user.click(emails[0] as HTMLElement)
     expect(allocation.email).toHaveBeenCalledWith(1, 'Adaeze Okonkwo')
-    await user.click(screen.getByRole('button', { name: 'More for the allocation letter' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Reissue letter' }))
+    await user.click(screen.getByRole('button', { name: 'Reissue letter' }))
     expect(onReissue).toHaveBeenCalled()
   })
 
@@ -116,7 +125,7 @@ describe('the Documents card', () => {
     expect(screen.getByText('Void')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download PDF, AL-0031 v1' })).toBeEnabled()
     expect(screen.getAllByRole('button', { name: 'Email again' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'More for the allocation letter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reissue letter' })).toBeNull()
   })
 
   it('says a letter at 20 versions cannot be reissued again', () => {
@@ -129,7 +138,7 @@ describe('the Documents card', () => {
         "This letter has 20 versions, the most it can have, so it can't be reissued again.",
       ),
     ).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'More for the allocation letter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reissue letter' })).toBeNull()
   })
 
   it('shows nothing about allocation on an offer', () => {

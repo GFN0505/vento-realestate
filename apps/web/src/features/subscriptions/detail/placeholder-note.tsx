@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { SubscriptionDetail } from '@vento/shared'
+import { possessive, type SubscriptionDetail } from '@vento/shared'
 import { Button } from '@/components/ui/button'
 import { letterTermsQuery } from '@/features/sales/letter-terms/letter-terms-queries'
 
@@ -24,7 +24,7 @@ export function PlaceholderNote({
     >
       <p>
         {set
-          ? `This letter was issued before ${s.project.name}'s terms were set, so it can't go to ${s.buyer.name}. Extend the offer to issue it with the terms.`
+          ? `${possessive(s.project.name)} terms weren't set when this letter was issued, so it can't go to ${s.buyer.name}.${s.status === 'offered' ? ' Extend the offer to reissue it.' : ''}`
           : `${s.project.name} has no letter terms yet, so this letter can't be emailed or shared with ${s.buyer.name}.`}
       </p>
       {!set && (

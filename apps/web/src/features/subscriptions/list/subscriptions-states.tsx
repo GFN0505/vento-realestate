@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { DEFAULT_ALLOCATION_THRESHOLD_PERCENT } from '@vento/shared'
 import { FileSignatureIcon, KeyRoundIcon, PlusIcon, SearchXIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { salesSettingsQuery } from '@/features/sales/units/units-queries'
 import { cn } from '@/lib/utils'
 import { preloadNewSubscription } from '../new/new-subscription-lazy'
@@ -30,11 +30,11 @@ export function NewSubscriptionButton({
 
 /**
  * The Ready to allocate chip with nothing in it: what makes a sale ready, at the organization's
- * threshold (Settings → Sales; the default until it has loaded).
+ * threshold (Settings → Sales); its line waits as a skeleton until the threshold is known.
  */
 function ReadyEmpty({ onClear }: { onClear: () => void }) {
   const settings = useQuery(salesSettingsQuery())
-  const percent = settings.data?.allocationThresholdPercent ?? DEFAULT_ALLOCATION_THRESHOLD_PERCENT
+  const percent = settings.data?.allocationThresholdPercent
   return (
     <EmptyState
       icon={KeyRoundIcon}
@@ -44,7 +44,14 @@ function ReadyEmpty({ onClear }: { onClear: () => void }) {
         </Button>
       }
     >
-      {SUBSCRIPTIONS_COPY.readyEmpty(percent)}
+      {percent === undefined ? (
+        <span className="flex flex-col items-center gap-2" aria-busy>
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+          <Skeleton className="h-3.5 w-48 max-w-full" />
+        </span>
+      ) : (
+        SUBSCRIPTIONS_COPY.readyEmpty(percent)
+      )}
     </EmptyState>
   )
 }

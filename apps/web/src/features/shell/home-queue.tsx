@@ -27,6 +27,11 @@ type Props<T extends HomeQueueItem> = {
   /** The item's one action, as the module's own typed link: `<Link to=… {...props} />`. */
   renderLink: (item: T, props: QueueLinkProps) => ReactNode
   empty?: string
+  /**
+   * The action reads as a button on phones too, below the row's words, and the whole row is
+   * the link everywhere (Sales' queue, UI review).
+   */
+  actionAlways?: boolean
 } & FrameProps
 
 type FrameProps = {
@@ -55,6 +60,11 @@ const linkClass = cn(
   'shrink-0 max-md:absolute max-md:inset-0 max-md:z-10 max-md:h-auto max-md:rounded-[14px] max-md:border-0 max-md:bg-transparent max-md:text-transparent max-md:shadow-none max-md:hover:bg-transparent',
 )
 
+const alwaysClass = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'shrink-0 after:absolute after:inset-0 after:rounded-[14px] md:after:rounded-none max-md:h-11 max-md:basis-full',
+)
+
 /**
  * A role home's queue (board HomeLand "Your queue"): sorted by due date, then impact, by the
  * module. Items aren't ticked off; they leave when the record they're about changes.
@@ -65,6 +75,7 @@ export function HomeQueue<T extends HomeQueueItem>({
   empty = "You're clear for today.",
   title = 'Your queue',
   aside,
+  actionAlways = false,
 }: Props<T>) {
   return (
     <QueueFrame title={title} aside={aside}>
@@ -78,7 +89,10 @@ export function HomeQueue<T extends HomeQueueItem>({
           {items.map((item) => (
             <li
               key={item.key}
-              className="relative flex min-h-[56px] items-center gap-3 rounded-[14px] border bg-card px-3.5 py-3 md:rounded-none md:border-0 md:border-b md:px-5 md:last:border-b-0"
+              className={cn(
+                'relative flex min-h-[56px] items-center gap-3 rounded-[14px] border bg-card px-3.5 py-3 md:rounded-none md:border-0 md:border-b md:px-5 md:last:border-b-0',
+                actionAlways && 'max-md:flex-wrap transition-colors hover:bg-muted/50',
+              )}
             >
               <span
                 aria-hidden
@@ -103,7 +117,7 @@ export function HomeQueue<T extends HomeQueueItem>({
               </div>
               <DueText item={item} className="max-md:hidden" />
               {renderLink(item, {
-                className: linkClass,
+                className: actionAlways ? alwaysClass : linkClass,
                 // Starts with the visible words; says everything the row shows, urgency included.
                 'aria-label': `${item.action}: ${item.title}, ${item.meta}, ${item.due.text}, ${item.due.badge}`,
                 children: item.action,

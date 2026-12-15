@@ -80,6 +80,17 @@ describe('Issue allocation letter’s confirm', () => {
     expect(onShare).toHaveBeenCalledWith(1)
   })
 
+  it('asks to share when the email was on but the buyer has no email', async () => {
+    const user = userEvent.setup()
+    api.allocate.mockResolvedValue(letter('skipped'))
+    open()
+    await user.click(screen.getByRole('button', { name: 'Allocate A-14' }))
+    expect(toasts.success).toHaveBeenCalledWith(
+      'A-14 allocated · AL-0031. Adaeze Okonkwo has no email on file, so share the letter.',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Share' }) }),
+    )
+  })
+
   it('says the email failed but the unit is allocated', async () => {
     const user = userEvent.setup()
     api.allocate.mockResolvedValue(letter('failed'))

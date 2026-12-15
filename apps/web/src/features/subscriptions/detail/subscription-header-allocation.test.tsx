@@ -29,7 +29,7 @@ describe('the subscription header’s allocation', () => {
     expect(onAllocate).toHaveBeenCalled()
   })
 
-  it('turns it off with the reason underneath when the sale is not ready', () => {
+  it('turns it off, reading out the reason the Documents card shows', () => {
     header(
       subscriptionFixture({
         allocation: {
@@ -43,6 +43,20 @@ describe('the subscription header’s allocation', () => {
     const button = screen.getByRole('button', { name: 'Issue allocation letter' })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription('38% paid · allocation from 50%')
+    // Shown once, on the card: here it's for screen readers only.
+    expect(screen.getByText('38% paid · allocation from 50%')).toHaveClass('sr-only')
+  })
+
+  it('points at no description when there is no reason', () => {
+    header(
+      subscriptionFixture({
+        allocation: { state: 'not_ready', reason: null, reasonText: null },
+        can: { allocate: false },
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'Issue allocation letter' })).not.toHaveAttribute(
+      'aria-describedby',
+    )
   })
 
   it('is not offered to someone without Sales edit', () => {

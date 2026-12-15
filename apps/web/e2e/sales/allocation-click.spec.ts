@@ -1,58 +1,39 @@
-import AxeBuilder from '@axe-core/playwright'
-import type { Page } from '@playwright/test'
-import { confirmOf, documentsOf, expect, openSale, test, toastOf } from '../support/allocations'
-import { settle } from '../support/projects'
+import {
+  expectAccessible,
+  expectNoSidewaysScroll,
+  failAllocate,
+  patchDetail,
+  phone,
+  tabTo,
+} from '../support/allocation-click'
+import {
+  confirmOf,
+  documentsOf,
+  expect,
+  issueOf,
+  openSale,
+  test,
+  toastOf,
+} from '../support/allocations'
 
 // Click-through of allocation's screens (Sales slice 6 PR 5, owner's rule: every button): the
-// header's Issue allocation letter, its confirm (Not now, Esc, Back, the email switch, a server
-// failure and Try again, offline), the Documents card's allocation letter (Download PDF, Share,
-// Email again, ⋯ Reissue letter and its dialog), the toast's Share, the Ready to allocate chip
-// and its empty state. 1280 and 375 px, light and dark.
+// header's Issue allocation letter and the Documents card's, by mouse and by keyboard; the
+// confirm (Not now, Esc, Back, the email switch, a server failure, offline, submit); Home's
+// out-of-date link; the allocation letter's Download PDF, Share, Email again and Reissue letter
+// (Cancel, Esc, the reason's check, submit); a letter at its 20th version; an allocation
+// recorded from the sales register; the Ready to allocate chip and its empty state; and
+// Settings → Sales' threshold (save, its checks, read-only). 1280 and 375 px; axe in light and
+// dark on each.
 
 test.setTimeout(240_000)
 test.use({ actionTimeout: 15_000 })
-
-const phone = (testInfo: { project: { name: string } }) => testInfo.project.name === 'mobile'
-
-async function expectAccessible(page: Page) {
-  await settle(page)
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
-  expect(
-    serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
-  ).toEqual([])
-}
-
-async function expectNoSidewaysScroll(page: Page) {
-  const over = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(over, 'the page scrolls sideways').toBeLessThanOrEqual(0)
-}
-
-/** Answers allocate with a server error until `release()`. */
-async function failAllocate(page: Page) {
-  let failing = true
-  await page.route('**/rpc/sales/subscriptions/allocate', (route) =>
-    failing
-      ? route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: '{"json":{"code":"INTERNAL_SERVER_ERROR","status":500,"message":"Server error"}}',
-        })
-      : route.continue(),
-  )
-  return () => {
-    failing = false
-  }
-}
 
 test("the confirm: Not now, Esc and Back close it; a failure and offline keep it open; email off, then the toast's Share", async ({
   signIn,
 }, testInfo) => {
   const grace = await signIn('sales')
   await openSale(grace, 'Adaeze Okonkwo')
-  const issue = grace.getByRole('button', { name: 'Issue allocation letter' })
+  const issue = issueOf(grace)
   const confirm = confirmOf(grace, 'Allocate A-14 to Adaeze Okonkwo?')
   await expect(documentsOf(grace).getByText('Ready to issue')).toBeVisible()
   await expectNoSidewaysScroll(grace)
@@ -107,7 +88,7 @@ test("the confirm: Not now, Esc and Back close it; a failure and offline keep it
   await expectAccessible(grace)
 })
 
-test("the allocation letter's buttons: Download PDF, Email again, Share on phones, ⋯ Reissue letter with Cancel and Esc, in dark mode", async ({
+test("the allocation letter's buttons: Download PDF, Email again, Share on phones, Reissue letter (Cancel, Esc, the reason's check, submit), in dark mode", async ({
   signIn,
 }, testInfo) => {
   const grace = await signIn('sales')
@@ -147,23 +128,35 @@ test("the allocation letter's buttons: Download PDF, Email again, Share on phone
     await expect(letterRow.getByRole('button', { name: 'Share' })).toHaveCount(0)
   }
 
-  // ⋯ → Reissue letter: Cancel, then Esc, each leaves v1 as it is.
-  const more = docs.getByRole('button', { name: 'More for the allocation letter' })
+  // Reissue letter: Cancel, then Esc, each leaves v1 as it is.
+  const reissue = docs.getByRole('button', { name: 'Reissue letter' })
   const dialog = confirmOf(grace, 'Reissue AL-0001?')
-  await more.click()
-  await grace.getByRole('menuitem', { name: 'Reissue letter' }).click()
+  await reissue.click()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Why?')).toBeFocused()
   await expectAccessible(grace)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
-  await more.click()
-  await grace.getByRole('menuitem', { name: 'Reissue letter' }).click()
+  await expect(reissue).toBeFocused()
+  await reissue.click()
   await expect(dialog).toBeVisible()
   await grace.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(docs.getByText('Allocation letter AL-0001 v1')).toBeVisible()
   await expect(docs.getByText('Superseded')).toHaveCount(0)
+
+  // Submit: no reason is caught in the dialog; with one, v2 replaces v1.
+  await reissue.click()
+  await dialog.getByRole('button', { name: 'Reissue letter' }).click()
+  await expect(dialog.getByText('Say why, in a few words')).toBeVisible()
+  await expect(dialog.getByLabel('Why?')).toBeFocused()
+  await expectAccessible(grace)
+  await dialog.getByLabel('Why?').fill('Unit number corrected on the plan')
+  await dialog.getByRole('button', { name: 'Reissue letter' }).click()
+  await expect(toastOf(grace, /^Allocation letter reissued · AL-0001 v2/)).toBeVisible()
+  await expect(dialog).toBeHidden()
+  await expect(docs.getByText('Allocation letter AL-0001 v2')).toBeVisible()
+  await expect(docs.getByText('Superseded')).toBeVisible()
 
   // The letter of offer's own Download PDF still answers beside it.
   const offer = grace.waitForEvent('download')
@@ -189,7 +182,7 @@ test('the Ready to allocate chip: on and off, and its empty state once Adaeze is
 
   // Allocate her, then the chip is empty and says what makes a sale ready.
   await openSale(grace, 'Adaeze Okonkwo')
-  await grace.getByRole('button', { name: 'Issue allocation letter' }).click()
+  await issueOf(grace).click()
   await confirmOf(grace, 'Allocate A-14 to Adaeze Okonkwo?')
     .getByRole('button', { name: 'Allocate A-14' })
     .click()
@@ -204,4 +197,126 @@ test('the Ready to allocate chip: on and off, and its empty state once Adaeze is
   await grace.getByRole('button', { name: 'Show all subscriptions' }).click()
   await expect(grace).not.toHaveURL(/status=/)
   await expect(grace.getByText('Active · Allocated').first()).toBeVisible()
+})
+
+test("the keyboard path, the Documents card's Issue allocation letter and Home's out-of-date link", async ({
+  signIn,
+}) => {
+  const grace = await signIn('sales')
+  // Kelechi isn't ready: Home's link to his confirm drops ?allocate=1 and shows the sale.
+  await openSale(grace, 'Kelechi Nwosu')
+  await grace.goto(`${grace.url()}?allocate=1`)
+  await expect(grace).not.toHaveURL(/allocate=1/)
+  await expect(grace.getByRole('alertdialog')).toHaveCount(0)
+  // The reason shows once, on the card, and the off button reads it out.
+  await expect(grace.getByText('30% cleared · allocation from 50%')).toHaveCount(2)
+  await expect(documentsOf(grace).getByText('30% cleared · allocation from 50%')).toBeVisible()
+  await expectAccessible(grace)
+
+  // Tab to Issue, Enter opens, Esc closes and focus goes back to the button.
+  await openSale(grace, 'Adaeze Okonkwo')
+  const issue = issueOf(grace)
+  const confirm = confirmOf(grace, 'Allocate A-14 to Adaeze Okonkwo?')
+  await tabTo(grace, issue)
+  await grace.keyboard.press('Enter')
+  await expect(confirm).toBeVisible()
+  await expect(grace).toHaveURL(/allocate=1/)
+  await expectAccessible(grace)
+  await grace.keyboard.press('Escape')
+  await expect(confirm).toBeHidden()
+  await expect(issue).toBeFocused()
+
+  // The Documents card's own button opens the same confirm; Allocate with the email on.
+  const docs = documentsOf(grace)
+  await docs.getByRole('button', { name: 'Issue allocation letter' }).click()
+  await expect(confirm).toBeVisible()
+  await expect(
+    confirm.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' }),
+  ).toBeChecked()
+  await confirm.getByRole('button', { name: 'Allocate A-14' }).click()
+  await expect(
+    toastOf(grace, /^Allocation letter AL-\d{4} emailed to Adaeze Okonkwo$/),
+  ).toBeVisible()
+  await expect(confirm).toBeHidden()
+  await expect(docs.getByRole('button', { name: 'Issue allocation letter' })).toHaveCount(0)
+  await expect(docs.getByText(/^Allocation letter AL-\d{4} v1$/)).toBeVisible()
+  await expectAccessible(grace)
+})
+
+test("a letter at its 20th version can't be reissued; an allocation from the sales register has no letter", async ({
+  signIn,
+}) => {
+  const grace = await signIn('sales')
+  await patchDetail(grace, (d) => {
+    for (const l of d.allocationLetters) l.version = 20
+  })
+  await openSale(grace, 'Chidi Eze')
+  const docs = documentsOf(grace)
+  await expect(docs.getByText('Allocation letter AL-0001 v20')).toBeVisible()
+  await expect(
+    docs.getByText(
+      "This letter has 20 versions, the most it can have, so it can't be reissued again.",
+    ),
+  ).toBeVisible()
+  await expect(docs.getByRole('button', { name: 'Reissue letter' })).toHaveCount(0)
+  await expectNoSidewaysScroll(grace)
+  await expectAccessible(grace)
+
+  await grace.unrouteAll({ behavior: 'wait' })
+  await patchDetail(grace, (d) => {
+    Object.assign(d.allocation, { source: 'import', letterId: null, allocatedOn: '2025-04-02' })
+    d.allocationLetters = []
+    d.can.reissueAllocation = false
+  })
+  await grace.reload()
+  await expect(docs.getByText('Allocation', { exact: true })).toBeVisible()
+  await expect(
+    docs.getByText('Allocated on 2 Apr 2025 · recorded from your sales register · no letter'),
+  ).toBeVisible()
+  await expect(docs.getByRole('button', { name: /AL-/ })).toHaveCount(0)
+  await expectAccessible(grace)
+})
+
+test("Settings → Sales' allocation threshold: the owner saves it, its checks, read-only for others", async ({
+  signIn,
+}) => {
+  const owner = await signIn('owner')
+  await owner.goto('/settings/sales')
+  const threshold = owner.getByLabel('Allocation threshold')
+  const save = owner.getByRole('button', { name: 'Save', exact: true })
+  await expect(threshold).toHaveValue('50')
+  await expect(
+    owner.getByText(/^Allocation letters can be issued once a buyer has paid/),
+  ).toBeVisible()
+  await expect(save).toBeDisabled()
+  await expectNoSidewaysScroll(owner)
+
+  for (const typed of ['', '0', '12.5', '101']) {
+    await threshold.fill(typed)
+    await save.click()
+    await expect(threshold).toHaveAttribute('aria-invalid', 'true')
+    await expect(threshold).toBeFocused()
+  }
+  await expect(owner.getByText('Enter a whole number from 1 to 100')).toBeVisible()
+  await expectAccessible(owner)
+
+  await threshold.fill('55')
+  await save.click()
+  await expect(toastOf(owner, 'Allocation threshold set to 55%')).toBeVisible()
+  await expect(threshold).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(save).toBeDisabled()
+  await owner.reload()
+  await expect(owner.getByLabel('Allocation threshold')).toHaveValue('55')
+  await expectAccessible(owner)
+
+  // Kemi (Auditor) reads Settings: the threshold shows and can't be changed.
+  const kemi = await signIn('auditor')
+  await kemi.goto('/settings/sales')
+  await expect(kemi.getByLabel('Allocation threshold')).toHaveValue('55')
+  await expect(kemi.getByLabel('Allocation threshold')).not.toBeEditable()
+  await expect(
+    kemi.getByText('Only owners and admins with every company can change this.'),
+  ).toBeVisible()
+  await expect(kemi.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expectAccessible(kemi)
 })

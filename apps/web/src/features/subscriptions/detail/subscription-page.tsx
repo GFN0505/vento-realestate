@@ -23,6 +23,7 @@ import { SubscriptionLoadError } from './load-error'
 import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
+import { useAllocateAddress } from './use-allocate-address'
 import { useLetterActions } from './use-letter-actions'
 
 const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
@@ -89,6 +90,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const allocates = can(perms, 'sales', 'edit')
   const editsTerms = can(perms, 'documents', 'edit')
   const shareAllocation = (version: number) => void allocationLetters.share(version)
+  const confirm = useAllocateAddress(s, allocate)
   const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
@@ -102,33 +104,52 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         sharing={letters.busy !== null}
         onAllocate={allocates ? address.openAllocate : null}
       />
+      {/*
+       * Phones stack one column with Documents above Payments (UI review): the columns dissolve
+       * into the grid below lg and each card takes its place by order.
+       */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {(s.status === 'offered' || s.warnings.length > 0) && <ChecklistCard s={s} />}
-          <PlanCard
-            money={s.money}
-            schedule={s.schedule}
-            planLine={planLine(s)}
-            rate={s.lines.fx?.rate ?? null}
-            note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
-            action={
-              canRecord && (
-                <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
-              )
-            }
-          />
-          {money && <PaymentsCard s={s} />}
+        <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          {(s.status === 'offered' || s.warnings.length > 0) && (
+            <div className="max-lg:order-1">
+              <ChecklistCard s={s} />
+            </div>
+          )}
+          <div className="min-w-0 max-lg:order-2">
+            <PlanCard
+              money={s.money}
+              schedule={s.schedule}
+              planLine={planLine(s)}
+              rate={s.lines.fx?.rate ?? null}
+              note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
+              action={
+                canRecord && (
+                  <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
+                )
+              }
+            />
+          </div>
+          {money && (
+            <div className="min-w-0 max-lg:order-4">
+              <PaymentsCard s={s} />
+            </div>
+          )}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <PriceCard s={s} />
-          <DocumentsCard
-            s={s}
-            offerActions={letters}
-            allocationActions={allocationLetters}
-            onSetTerms={address.openLetterTerms}
-            onSetTermsForAllocation={editsTerms ? address.openLetterTerms : null}
-            onReissue={address.openReissue}
-          />
+        <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          <div className="min-w-0 max-lg:order-5">
+            <PriceCard s={s} />
+          </div>
+          <div className="min-w-0 max-lg:order-3">
+            <DocumentsCard
+              s={s}
+              offerActions={letters}
+              allocationActions={allocationLetters}
+              onSetTerms={address.openLetterTerms}
+              onSetTermsForAllocation={editsTerms ? address.openLetterTerms : null}
+              onReissue={address.openReissue}
+              onAllocate={allocates ? address.openAllocate : null}
+            />
+          </div>
         </div>
       </div>
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
@@ -137,9 +158,8 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         subscriptionId={s.id}
         onClose={address.closeSheet}
       />
-      {/* Home's link may be out of date: the confirm opens only while the sale is ready. */}
       <LazyAllocateDialog
-        open={allocate === 1 && s.can.allocate}
+        open={confirm}
         s={s}
         onClose={address.closeAllocate}
         onShare={shareAllocation}

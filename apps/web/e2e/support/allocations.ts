@@ -59,3 +59,7 @@ export const documentsOf = (page: Page) => page.getByRole('region', { name: 'Doc
 
 export const confirmOf = (page: Page, name: string | RegExp) =>
   page.getByRole('alertdialog', { name })
+
+/** The header's Issue allocation letter (the Documents card has its own while ready). */
+export const issueOf = (page: Page) =>
+  page.locator('main header').getByRole('button', { name: 'Issue allocation letter' })
