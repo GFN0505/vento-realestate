@@ -28,15 +28,11 @@ function unitLine(row: RegisterRow): string {
     .join(' · ')
 }
 
-/** "24 months · deposit ₦25,500,000.00 · sold 15 Mar 2025". */
-function saleLine(row: RegisterRow): string {
+/** "24 months · deposit ₦25,500,000.00". */
+function planLine(row: RegisterRow): string {
   const s = row.sale
   if (!s) return ''
-  return [
-    s.planName,
-    `deposit ${moneyText(s.depositAmount, s.currency as Currency)}`,
-    `sold ${dueDateText(s.subscribedOn)}`,
-  ].join(' · ')
+  return `${s.planName} · deposit ${moneyText(s.depositAmount, s.currency as Currency)}`
 }
 
 function UnitCell({ row }: { row: RegisterRow }) {
@@ -56,7 +52,8 @@ function SaleCell({ row }: { row: RegisterRow }) {
       <span className="font-medium tabular-nums">
         {moneyText(s.contractPrice, s.currency as Currency)}
       </span>
-      <span className="text-muted-foreground text-xs">{saleLine(row)}</span>
+      <span className="text-muted-foreground text-xs">{planLine(row)}</span>
+      <span className="text-muted-foreground text-xs">Sold {dueDateText(s.subscribedOn)}</span>
     </div>
   )
 }
@@ -84,26 +81,26 @@ const heading =
 export function RegisterTable({ rows, areas, fixes }: Props) {
   return (
     <div className="overflow-x-auto rounded-lg border bg-card">
-      <table className="w-full min-w-[56rem] text-sm">
+      <table className="w-full min-w-[52rem] text-sm">
         <caption className="sr-only">Rows in the file</caption>
         <thead className="border-b bg-muted/40">
           <tr>
-            <th scope="col" className={cn(th, 'w-14')}>
+            <th scope="col" className={cn(th, 'w-12')}>
               Row
             </th>
-            <th scope="col" className={cn(th, 'min-w-44')}>
+            <th scope="col" className={cn(th, 'min-w-36')}>
               Unit
             </th>
-            <th scope="col" className={cn(th, 'min-w-56')}>
+            <th scope="col" className={cn(th, 'min-w-48')}>
               Buyer
             </th>
-            <th scope="col" className={cn(th, 'min-w-56')}>
+            <th scope="col" className={cn(th, 'min-w-48')}>
               Sale
             </th>
-            <th scope="col" className={cn(th, 'w-40')}>
+            <th scope="col" className={cn(th, 'w-36')}>
               Paid to date
             </th>
-            <th scope="col" className={cn(th, 'w-32')}>
+            <th scope="col" className={cn(th, 'w-32 whitespace-nowrap')}>
               Status
             </th>
           </tr>
@@ -142,7 +139,7 @@ export function RegisterTable({ rows, areas, fixes }: Props) {
                   <td className={td}>
                     <PaidCell row={row} />
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, 'whitespace-nowrap')}>
                     <StatusBadge tone={b.tone}>{b.label}</StatusBadge>
                   </td>
                 </tr>
