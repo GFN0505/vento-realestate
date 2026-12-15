@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   auditEvents,
   buyerKyc,
+  files,
   reservations,
   salesDocuments,
   scheduleRows,
@@ -79,6 +80,11 @@ describe('sales.subscriptions.create', () => {
         .where(eq(salesDocuments.subscriptionId, out.subscription.id))
       expect(letter).toMatchObject({ status: 'issued', version: 1, number: 1 })
       expect(letter?.fileId).not.toBeNull()
+      const [pdf] = await tx
+        .select({ purpose: files.purpose })
+        .from(files)
+        .where(eq(files.id, letter?.fileId ?? ''))
+      expect(pdf?.purpose).toBe('letter_of_offer_pdf')
       // The email goes to the buyer only, from the company, with the letter attached.
       expect(mailer.messages).toHaveLength(1)
       expect(mailer.messages[0]).toMatchObject({

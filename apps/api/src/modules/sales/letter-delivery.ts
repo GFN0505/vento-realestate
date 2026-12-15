@@ -128,7 +128,16 @@ export async function deliverLetter(
         eq(salesDocuments.kind, kind),
       ),
     )
-  const number = LETTER_KINDS[kind].ref(letter?.number ?? 0)
+  // The caller's transaction just issued it: missing means the id or kind is wrong, not a race.
+  if (!letter) {
+    logger.error('Letter to deliver not found', {
+      organizationId: ctx.organizationId,
+      letterId: core.letterId,
+      kind,
+    })
+    throw notFound()
+  }
+  const number = LETTER_KINDS[kind].ref(letter.number)
   if (!core.emailLetter) {
     try {
       await storedFile(ctx, kind, core.letterId)

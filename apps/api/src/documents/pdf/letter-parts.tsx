@@ -21,7 +21,7 @@ export type LetterDocumentProps<S extends LetterHead> = {
 const SIDE = 44
 
 /** The Page style. No lineHeight here: it would reach the footer's page number (BODY_LINE). */
-export const letterPage = {
+const letterPage = {
   fontFamily: DOCUMENT_FONT,
   fontSize: 9.5,
   color: INK,
@@ -31,7 +31,7 @@ export const letterPage = {
 }
 
 /** Wraps the body, never the footer (see BODY_LINE). */
-export const letterBody = { lineHeight: BODY_LINE }
+const letterBody = { lineHeight: BODY_LINE }
 
 function logoBox(logo: LetterPdfLogo): { width: number; height: number } {
   const scale = Math.min(140 / logo.width, 34 / logo.height)
@@ -83,7 +83,7 @@ export function Band({ s, logo }: { s: LetterHead; logo: LetterPdfLogo | null })
  * body view, and the `render` text a direct child of this `fixed` view: nothing above the page
  * number may carry a lineHeight (BODY_LINE), or react-pdf draws it off the page.
  */
-export function Footer({ s }: { s: LetterHead }) {
+function Footer({ s }: { s: LetterHead }) {
   const c = s.brand.contact
   const contact = [c?.phone, c?.email, c?.website].filter(Boolean).join(' · ')
   return (
@@ -113,7 +113,7 @@ export function Footer({ s }: { s: LetterHead }) {
   )
 }
 
-export function Void() {
+function Void() {
   return (
     <View
       fixed

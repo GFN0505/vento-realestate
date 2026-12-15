@@ -119,6 +119,10 @@ export async function issueLetter<K extends LetterKind>(
   snapshot: LetterSnapshots[K],
   letter: { number: number; version: number },
 ): Promise<{ id: string }> {
+  // The renderer refuses a snapshot that doesn't read; never store one.
+  if (!LETTER_KINDS[kind].read(snapshot)) {
+    throw new Error('issueLetter: snapshot does not match its kind')
+  }
   const ref = LETTER_KINDS[kind].ref(letter.number)
   if (letter.version > 1) {
     await tx
