@@ -1,6 +1,7 @@
 import { Decimal, lagosTodayIso } from '@vento/shared'
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { reservations, salesDocuments, subscriptions, units } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
@@ -245,7 +246,7 @@ export async function sweepSales(
             projectId: units.projectId,
             number: units.number,
             entityId: sql<string>`(select p.entity_id from projects p
-              where p.organization_id = ${units.organizationId} and p.id = ${units.projectId})`,
+              where p.organization_id = ${qualified(units.organizationId)} and p.id = ${qualified(units.projectId)})`,
           })
           .from(units)
           .where(and(eq(units.organizationId, d.organization_id), eq(units.id, d.unit_id)))

@@ -211,6 +211,7 @@ export type DownloadLink = { url: string; expiresAt: string }
 const ATTACHMENT_ONLY: ReadonlySet<FilePurpose> = new Set([
   'application_document',
   'sales_contract',
+  'kyc_document',
 ])
 
 /**
@@ -225,8 +226,8 @@ export async function signDownload(
   fileId: string,
   options: { purpose: FilePurpose; disposition: 'inline' | 'attachment'; filename: string },
 ): Promise<DownloadLink> {
-  // A file from outside (an applicant's ID photo or CAC PDF; a signed contract staff scanned or
-  // received), not yet scanned for malware, is never opened in the browser: always a download
+  // A file from outside (an applicant's ID photo or CAC PDF; a buyer's KYC document or signed
+  // contract staff scanned or received), not yet scanned for malware, is never opened in the browser: always a download
   // (security review, decisions 0025 and 0047).
   if (ATTACHMENT_ONLY.has(options.purpose) && options.disposition !== 'attachment') {
     throw new Error(`${options.purpose} files are downloaded as attachments only`)

@@ -309,6 +309,11 @@ export const AUDIT_ACTIONS = [
   'sales.document.uploaded',
   /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */
   'sales.contract.removed',
+  /**
+   * Slice 6: a 5-minute download link to a signed contract version: `metadata.entityId`,
+   * `projectId`, `versionNo` (`removed` when it was hidden). Seen with Compliance view only.
+   */
+  'sales.contract.link_issued',
   /** A sale found the buyer's ID expired: KYC back to pending, `metadata.reason = 'id_expired'`. */
   'sales.kyc.reopened',
   /** A project's letter terms: body length before → after, never the text. */

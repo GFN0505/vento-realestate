@@ -43,9 +43,14 @@ export async function subscriptionInScope(
   db: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
   id: string,
-): Promise<{ id: string; number: number }> {
+): Promise<{ id: string; number: number; status: SubscriptionStatus; subscribedOn: string }> {
   const [row] = await db
-    .select({ id: subscriptions.id, number: subscriptions.number })
+    .select({
+      id: subscriptions.id,
+      number: subscriptions.number,
+      status: subscriptions.status,
+      subscribedOn: subscriptions.subscribedOn,
+    })
     .from(subscriptions)
     .where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
   if (!row) throw notFound()

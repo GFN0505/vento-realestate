@@ -102,7 +102,8 @@ export type ActorStanding = 'member' | 'staff' | 'other'
 
 /**
  * Buyer and KYC events a viewer may not read (Sales slice 2 review 2): buyer events need Sales
- * view; KYC events and their document links need Sales view and Compliance view. From
+ * view; KYC events and their document links need Sales view and Compliance view, as do opened
+ * signed contracts (slice 6, question 8: seeing one needs Compliance view). From
  * AUDIT_ACTIONS, so a new buyer or KYC action is hidden the same way.
  */
 export function hiddenSalesActions(member: Pick<MemberContext, 'permissions'>): string[] {
@@ -111,7 +112,10 @@ export function hiddenSalesActions(member: Pick<MemberContext, 'permissions'>): 
   return AUDIT_ACTIONS.filter(
     (a) =>
       (!sales && a.startsWith('sales.buyer.')) ||
-      (!kyc && (a.startsWith('sales.kyc.') || a === 'sales.file.link_issued')),
+      (!kyc &&
+        (a.startsWith('sales.kyc.') ||
+          a === 'sales.file.link_issued' ||
+          a === 'sales.contract.link_issued')),
   )
 }
 

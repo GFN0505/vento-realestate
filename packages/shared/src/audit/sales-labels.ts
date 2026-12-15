@@ -90,13 +90,6 @@ export const salesWhat = {
   kycFlagged: (e: Event) => on('Flagged KYC', e),
   kycFileOpened: (e: Event) => {
     const kind = text(e, 'kind')
-    if (kind === 'sales_contract') {
-      const v = e.metadata?.versionNo
-      return on(
-        typeof v === 'number' ? `Opened signed contract v${v}` : 'Opened a signed contract',
-        e,
-      )
-    }
     return on(kind === 'cac_certificate' ? 'Opened the CAC certificate' : 'Opened the ID scan', e)
   },
   priceSheetIssued: (e: Event) => {
@@ -162,6 +155,13 @@ export const salesWhat = {
     const v = e.metadata?.versionNo
     return on(
       typeof v === 'number' ? `Uploaded signed contract v${v}` : 'Uploaded a signed contract',
+      e,
+    )
+  },
+  contractOpened: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Opened signed contract v${v}` : 'Opened a signed contract',
       e,
     )
   },

@@ -174,7 +174,12 @@ async function seedChidiContract(
   const [s] = await db
     .select({ subscribedOn: subscriptions.subscribedOn })
     .from(subscriptions)
-    .where(eq(subscriptions.id, subscriptionId))
+    .where(
+      and(
+        eq(subscriptions.organizationId, grace.organizationId),
+        eq(subscriptions.id, subscriptionId),
+      ),
+    )
   if (!s) throw new Error('Seed sale missing on B-02')
   const bytes = samplePdf('Contract of sale · Parkview Residences B-02')
   const [idRow] = (await db.execute<{ id: string }>(sql`select uuidv7() as id`)).rows

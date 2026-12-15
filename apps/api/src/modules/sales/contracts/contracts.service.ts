@@ -6,13 +6,14 @@ import {
   lagosTodayIso,
   type removeContractInput,
   SALES_CONTRACT_VERSIONS_MAX,
+  type SubscriptionStatus,
   subscriptionRef,
 } from '@vento/shared'
 import { and, eq, isNull, max } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { salesContractVersions, subscriptions } from '@/db/schema'
+import { files, salesContractVersions, subscriptions } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, keepUpload, signDownload } from '@/modules/files/files.records'
@@ -42,32 +43,28 @@ export async function addContract(
   input: z.output<typeof addContractInput>,
   today: string = lagosTodayIso(),
 ): Promise<ContractVersion> {
-  // Scope first, so another company's sale is NOT_FOUND before anything touches the bucket.
-  await subscriptionInScope(ctx.db, ctx, input.subscriptionId)
-  if (input.signedOn && input.signedOn > today) {
-    throw badRequest('signed_on_future', "The signed date can't be after today.")
-  }
+  // Scope first, so another company's sale is NOT_FOUND before anything touches the bucket. The
+  // same refusals run unlocked here, so a refused upload is never copied to kept/ (where nothing
+  // can be deleted); the locked checks below stay the authority.
+  const seen = await subscriptionInScope(ctx.db, ctx, input.subscriptionId)
+  assertAccepts(
+    seen,
+    input.signedOn,
+    await highestVersion(ctx.db, ctx.organizationId, seen.id),
+    today,
+  )
   // The bucket copy runs before the subscription's lock is taken (keepUpload is idempotent).
   await keepUpload(ctx, input.fileId, 'sales_contract')
   return ctx.db.transaction(async (tx) => {
     const sub = await lockSubscription(tx, ctx, input.subscriptionId)
-    if (!CONTRACT_OPEN.includes(sub.status)) {
-      throw conflict('sale_ended', "This sale has ended, so its contract can't change.")
-    }
-    if (input.signedOn && input.signedOn < sub.subscribedOn) {
-      throw badRequest(
-        'signed_on_before_sale',
-        `The signed date can't be before the sale was made on ${dueDateText(sub.subscribedOn)}.`,
-      )
-    }
     const versionNo = (await highestVersion(tx, ctx.organizationId, sub.id)) + 1
-    if (versionNo > SALES_CONTRACT_VERSIONS_MAX) {
-      throw conflict(
-        'too_many_versions',
-        `This contract has ${SALES_CONTRACT_VERSIONS_MAX} versions, the most it can have.`,
-      )
-    }
+    assertAccepts(sub, input.signedOn, versionNo - 1, today)
     await attachFile(tx, ctx, input.fileId, 'sales_contract', { kept: true })
+    // The uploader's own file name may name the buyer ("Adaeze Okonkwo contract.pdf"): replaced.
+    await tx
+      .update(files)
+      .set({ originalName: contractFileName(versionNo) })
+      .where(and(eq(files.organizationId, ctx.organizationId), eq(files.id, input.fileId)))
     const [row] = await tx
       .insert(salesContractVersions)
       .values({
@@ -99,6 +96,38 @@ export async function addContract(
   })
 }
 
+/** "Signed contract v2.pdf": the stored name of every contract file. */
+export function contractFileName(versionNo: number): string {
+  return `Signed contract v${versionNo}.pdf`
+}
+
+/** The add's refusals: the sale ended, a signed date outside the sale and today, the cap. */
+function assertAccepts(
+  sub: { status: SubscriptionStatus; subscribedOn: string },
+  signedOn: string | undefined,
+  highest: number,
+  today: string,
+): void {
+  if (signedOn && signedOn > today) {
+    throw badRequest('signed_on_future', "The signed date can't be after today.")
+  }
+  if (!CONTRACT_OPEN.includes(sub.status)) {
+    throw conflict('sale_ended', "This sale has ended, so its contract can't change.")
+  }
+  if (signedOn && signedOn < sub.subscribedOn) {
+    throw badRequest(
+      'signed_on_before_sale',
+      `The signed date can't be before the sale was made on ${dueDateText(sub.subscribedOn)}.`,
+    )
+  }
+  if (highest >= SALES_CONTRACT_VERSIONS_MAX) {
+    throw conflict(
+      'too_many_versions',
+      `This contract has ${SALES_CONTRACT_VERSIONS_MAX} versions, the most it can have.`,
+    )
+  }
+}
+
 async function highestVersion(
   tx: DbOrTx,
   organizationId: string,
@@ -123,6 +152,8 @@ type VersionRef = {
   fileId: string
   removedAt: Date | null
   number: number
+  entityId: string
+  projectId: string
 }
 
 /** A version of a sale in the member's reach (no lock), or NOT_FOUND. */
@@ -139,6 +170,8 @@ async function versionInScope(
       fileId: salesContractVersions.fileId,
       removedAt: salesContractVersions.removedAt,
       number: subscriptions.number,
+      entityId: subscriptions.entityId,
+      projectId: subscriptions.projectId,
     })
     .from(salesContractVersions)
     .innerJoin(
@@ -214,10 +247,15 @@ export async function contractLink(
     const fileName = `${subscriptionRef(v.number)} · Signed contract v${v.versionNo}`
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
-      action: 'sales.file.link_issued',
+      action: 'sales.contract.link_issued',
       actor: actorOf(ctx),
       target: subscriptionTarget({ id: v.subscriptionId, number: v.number }),
-      metadata: { kind: 'sales_contract', versionNo: v.versionNo },
+      metadata: {
+        entityId: v.entityId,
+        projectId: v.projectId,
+        versionNo: v.versionNo,
+        ...(v.removedAt && { removed: true }),
+      },
     })
     const link = await signDownload({ ...ctx, db: tx }, v.fileId, {
       purpose: 'sales_contract',

@@ -3094,6 +3094,13 @@ describe('permissions matrix: allocation', MATRIX, () => {
  * reaches neither); removing needs Sales delete (Owner, Admin).
  */
 describe('permissions matrix: signed contracts', MATRIX, () => {
+  it("lets only Owner and Admin remove a signed contract (the owner's question 8)", () => {
+    expect(SYSTEM_ROLE_KEYS.filter((r) => defaultRoleAllows(r, 'sales', 'delete'))).toEqual([
+      'owner',
+      'admin',
+    ])
+  })
+
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
       const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')

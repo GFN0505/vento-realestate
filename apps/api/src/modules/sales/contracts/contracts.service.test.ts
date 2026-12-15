@@ -5,7 +5,13 @@ import { auditEvents, files, salesContractVersions } from '@/db/schema'
 import { signDownload } from '@/modules/files/files.records'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
-import { createOrganization, createReadyFile } from '@/test/factories'
+import {
+  createCustomRole,
+  createMember,
+  createOrganization,
+  createProject,
+  createReadyFile,
+} from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { contractsWorld } from './contracts.test-world'
 
@@ -154,14 +160,19 @@ describe('signed contracts: upload', () => {
         .where(
           and(
             eq(auditEvents.organizationId, w.org.id),
-            inArray(auditEvents.action, ['sales.document.uploaded', 'sales.file.link_issued']),
+            inArray(auditEvents.action, ['sales.document.uploaded', 'sales.contract.link_issued']),
           ),
         )
       expect(events.map((e) => [e.action, e.targetId])).toEqual([
         ['sales.document.uploaded', w.sub],
-        ['sales.file.link_issued', w.sub],
+        ['sales.contract.link_issued', w.sub],
       ])
       expect(events[0]?.metadata).toMatchObject({ kind: 'sales_contract', versionNo: 1 })
+      expect(events[1]?.metadata).toEqual({
+        entityId: w.victoria.id,
+        projectId: w.vg.id,
+        versionNo: 1,
+      })
       expect(JSON.stringify(events)).not.toMatch(/Adaeze|Okonkwo|Bode|\.pdf/)
     }))
 })
@@ -304,6 +315,79 @@ describe('signed contracts: isolation', () => {
       ]
       for (const [name, call] of calls) await expect(call(), name).rejects.toMatchObject(NOT_FOUND)
       expect(await rows(w)).toHaveLength(1)
+    }))
+})
+
+describe('signed contracts: review fixes', () => {
+  it('refuses before the bucket copy, so a refused upload leaves nothing under kept/', () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      const kept = () => w.storage.keysUnder(`kept/org/${w.org.id}/`)
+      const before = kept()
+      const fileId = await w.upload()
+      await expect(
+        w.contracts().add({ subscriptionId: w.sub, fileId, signedOn: addDays(TODAY, -400) }),
+      ).rejects.toMatchObject({ data: { reason: 'signed_on_before_sale' } })
+      await w.lapse()
+      await expect(w.contracts().add({ subscriptionId: w.sub, fileId })).rejects.toMatchObject({
+        data: { reason: 'sale_ended' },
+      })
+      expect(kept()).toEqual(before)
+      const [file] = await tx.select().from(files).where(eq(files.id, fileId))
+      expect(file).toMatchObject({ attachedAt: null })
+      expect(file?.objectKey).toMatch(/^incoming\//)
+    }))
+
+  it('refuses a 21st version before the copy too', () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      for (let i = 0; i < 20; i += 1) await w.add()
+      const before = w.storage.keysUnder(`kept/org/${w.org.id}/`)
+      await expect(w.add()).rejects.toMatchObject({ data: { reason: 'too_many_versions' } })
+      expect(w.storage.keysUnder(`kept/org/${w.org.id}/`)).toEqual(before)
+    }))
+
+  it("stores the file as 'Signed contract vN.pdf', never the uploader's name for it", () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      await w.add()
+      await w.add()
+      const names = await tx
+        .select({ name: files.originalName })
+        .from(salesContractVersions)
+        .innerJoin(files, eq(files.id, salesContractVersions.fileId))
+        .where(eq(salesContractVersions.subscriptionId, w.sub))
+        .orderBy(salesContractVersions.versionNo)
+      expect(names.map((n) => n.name)).toEqual(['Signed contract v1.pdf', 'Signed contract v2.pdf'])
+    }))
+
+  it('answers not found to a member limited to another project of the same company', () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      const other = await createProject(tx, w.org, { entityId: w.victoria.id, name: 'VG Phase 3' })
+      const ade = await createMember(tx, w.org, { role: 'sales', projectIds: [other.id] })
+      const c = w.contracts(ade.user)
+      const fileId = await w.upload(ade.user)
+      await expect(c.list({ subscriptionId: w.sub })).rejects.toMatchObject(NOT_FOUND)
+      await expect(c.add({ subscriptionId: w.sub, fileId })).rejects.toMatchObject(NOT_FOUND)
+      await expect(c.link({ id: v.id })).rejects.toMatchObject(NOT_FOUND)
+    }))
+
+  it('answers not found to Sales delete without Compliance view, on remove and a removed version', () =>
+    withRollback(async (tx) => {
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      const role = await createCustomRole(tx, w.org, {
+        name: 'Sales manager',
+        permissions: { sales: ['view', 'create', 'edit', 'delete'] },
+      })
+      const manager = await createMember(tx, w.org, { role: 'viewer', roleId: role.id })
+      const c = w.contracts(manager.user)
+      await expect(c.remove({ id: v.id, reason: 'Wrong buyer' })).rejects.toMatchObject(NOT_FOUND)
+      await w.contracts(w.org.owner).remove({ id: v.id, reason: 'Wrong buyer' })
+      await expect(c.link({ id: v.id })).rejects.toMatchObject(NOT_FOUND)
+      await expect(c.list({ subscriptionId: w.sub })).rejects.toMatchObject(NOT_FOUND)
     }))
 })
 
