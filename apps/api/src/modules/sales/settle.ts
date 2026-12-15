@@ -1,4 +1,4 @@
-import { Decimal, lagosTodayIso, letterRef } from '@vento/shared'
+import { Decimal, lagosTodayIso } from '@vento/shared'
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { reservations, salesDocuments, subscriptions, units } from '@/db/schema'
@@ -12,6 +12,7 @@ import {
 } from '@/modules/payments/seam'
 import { eraseDueApplications } from './applications/erase'
 import { expireDueApplications } from './applications/expire'
+import { LETTER_KINDS } from './letter-kinds'
 import {
   RESERVATION_TARGET,
   SYSTEM_ACTOR,
@@ -125,6 +126,7 @@ export async function lapse(
     )
     .returning({
       id: salesDocuments.id,
+      kind: salesDocuments.kind,
       number: salesDocuments.number,
       version: salesDocuments.version,
     })
@@ -134,8 +136,14 @@ export async function lapse(
       organizationId: ctx.organizationId,
       action: 'sales.document.voided',
       actor: ctx.actor,
-      target: { type: 'sales_document', id: d.id, label: letterRef(d.number) },
-      metadata: { ...meta, subscriptionId: offer.id, version: d.version, reason: 'lapsed' },
+      target: { type: 'sales_document', id: d.id, label: LETTER_KINDS[d.kind].ref(d.number) },
+      metadata: {
+        ...meta,
+        subscriptionId: offer.id,
+        kind: d.kind,
+        version: d.version,
+        reason: 'lapsed',
+      },
     })
   }
   await recordAudit(tx, {

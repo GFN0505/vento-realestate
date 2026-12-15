@@ -1,4 +1,7 @@
 import {
+  type AllocationLetterSnapshot,
+  allocationLetterSnapshot,
+  allocationRef,
   type FilePurpose,
   type LetterHead,
   type LetterOfOfferSnapshot,
@@ -8,8 +11,10 @@ import {
 } from '@vento/shared'
 import { createElement, type ReactElement } from 'react'
 import type { z } from 'zod'
+import { AllocationLetterDocument } from '@/documents/pdf/allocation-letter'
 import { LetterOfOfferDocument } from '@/documents/pdf/letter-of-offer'
 import type { LetterDocumentProps, LetterPdfLogo } from '@/documents/pdf/letter-parts'
+import { allocationLetterEmail } from '@/email/templates/allocation-letter'
 import type { RenderedEmail } from '@/email/templates/layout'
 import { letterOfOfferEmail } from '@/email/templates/letter-of-offer'
 
@@ -69,9 +74,20 @@ export const LETTER_KINDS = {
     email: letterOfOfferEmail,
     voidRefusal: 'This letter is void: the offer lapsed. Start a new subscription.',
   }),
-} satisfies Partial<Record<SalesDocumentKind, LetterKindEntry>>
+  allocation_letter: kind<AllocationLetterSnapshot>({
+    ref: allocationRef,
+    snapshot: allocationLetterSnapshot,
+    filePurpose: 'allocation_letter_pdf',
+    document: AllocationLetterDocument,
+    email: allocationLetterEmail,
+    voidRefusal: 'This allocation letter is void: the sale ended.',
+  }),
+} satisfies Record<SalesDocumentKind, LetterKindEntry>
 
 export type LetterKind = keyof typeof LETTER_KINDS
 
 /** Each kind's snapshot type, for the transaction that issues it. */
-export type LetterSnapshots = { letter_of_offer: LetterOfOfferSnapshot }
+export type LetterSnapshots = {
+  letter_of_offer: LetterOfOfferSnapshot
+  allocation_letter: AllocationLetterSnapshot
+}

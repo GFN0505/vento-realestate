@@ -1,9 +1,12 @@
 import {
+  allocationReason,
   hasPermission,
   lagosTodayIso,
-  letterRef,
   type listSubscriptionsInput,
+  type SalesDocumentKind,
+  type SubscriptionAllocation,
   type SubscriptionDetail,
+  type SubscriptionMoney,
   type SubscriptionRow,
   subscriptionRef,
 } from '@vento/shared'
@@ -23,6 +26,7 @@ import {
   salesDocuments,
   subscriptionCharges,
   subscriptions,
+  unitAllocations,
   units,
   unitTypes,
   users,
@@ -31,14 +35,24 @@ import { notFound } from '@/lib/errors'
 import { pageOffset } from '@/lib/paginate'
 import { scheduleOf, subscriptionMoney, subscriptionOverdueSql } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
-import { kycFactOf, kycNeed } from './activation'
+import { type KycFact, kycFactOf, kycNeed } from './activation'
+import {
+  allocationFactsOf,
+  allocationReadySql,
+  allocationVerdict,
+  currentAllocationWhere,
+} from './allocation/ready'
 import { discountApprovePlugin, UNIT_SUBJECT } from './discount.approvals'
-import { subscriptionScope } from './subscription-access'
+import { sourceOfFundsAt } from './kyc-sql'
+import { LETTER_KINDS } from './letter-kinds'
+import { salesRules } from './sales-settings.service'
+import { type SubscriptionRecord, subscriptionScope } from './subscription-access'
 
 // Subscriptions list and detail (slice 3 plan §5): scoped by company (entityScope) and project;
-// money from payments' read model only (decision 0042).
+// money from payments' read model only (decision 0042). Slice 6: allocation, worked out by the
+// shared rule (allocation/ready.ts), and letters by kind.
 
-type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
+type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 
 const rowColumns = {
   id: subscriptions.id,
@@ -57,6 +71,9 @@ const rowColumns = {
   subscribedOn: subscriptions.subscribedOn,
   offerValidUntil: subscriptions.offerValidUntil,
   imported: sql<boolean>`${subscriptions.importJobId} is not null`,
+  allocated: sql<boolean>`exists (select 1 from unit_allocations ua
+    where ua.organization_id = ${subscriptions.organizationId}
+      and ua.subscription_id = ${subscriptions.id} and ua.ended_at is null)`,
 }
 
 function from(db: DbOrTx) {
@@ -108,11 +125,17 @@ async function toRows(db: DbOrTx, organizationId: string, rows: RawRow[], today:
       subscribedOn: r.subscribedOn,
       offerValidUntil: r.offerValidUntil,
       imported: r.imported,
+      allocated: r.allocated,
     }
   })
 }
 
-function chipCondition(chip: z.output<typeof listSubscriptionsInput>['chip'], today: string) {
+async function chipCondition(
+  db: DbOrTx,
+  organizationId: string,
+  chip: z.output<typeof listSubscriptionsInput>['chip'],
+  today: string,
+) {
   switch (chip) {
     case 'offered':
       return eq(subscriptions.status, 'offered')
@@ -127,6 +150,11 @@ function chipCondition(chip: z.output<typeof listSubscriptionsInput>['chip'], to
         inArray(subscriptions.status, ['offered', 'active']),
         subscriptionOverdueSql(today),
       )
+    case 'ready_to_allocate': {
+      // The threshold and the source-of-funds rule, read once; then the shared rule in SQL.
+      const { allocationThresholdPercent } = await salesRules(db, organizationId)
+      return allocationReadySql(today, allocationThresholdPercent, await sourceOfFundsAt(db, today))
+    }
     default:
       return undefined
   }
@@ -154,7 +182,7 @@ export async function listSubscriptions(
     input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
     input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
     input.contactId ? eq(subscriptions.contactId, input.contactId) : undefined,
-    chipCondition(input.chip, today),
+    await chipCondition(ctx.db, ctx.organizationId, input.chip, today),
     searchCondition(input.q),
   )
   const dir = input.dir === 'asc' ? asc : desc
@@ -247,6 +275,82 @@ const agent = alias(users, 'subscription_agent')
 const extender = alias(users, 'offer_extender')
 const issuer = alias(users, 'letter_issuer')
 const holder = alias(users, 'reservation_holder')
+const allocator = alias(users, 'allocation_issuer')
+
+type LetterRead = {
+  id: string
+  kind: SalesDocumentKind
+  number: number
+  version: number
+  status: SubscriptionDetail['letters'][number]['status']
+  createdAt: Date
+  voidedAt: Date | null
+  issuedByName: string
+  placeholderTerms: boolean
+}
+
+/** Each kind's versions, newest first, numbered by the kind ("LO-0031", "AL-0031"). */
+function lettersByKind(rows: readonly LetterRead[]) {
+  const out: Record<SalesDocumentKind, SubscriptionDetail['letters']> = {
+    letter_of_offer: [],
+    allocation_letter: [],
+  }
+  for (const l of rows) {
+    out[l.kind].push({
+      id: l.id,
+      kind: l.kind,
+      number: LETTER_KINDS[l.kind].ref(l.number),
+      version: l.version,
+      status: l.status,
+      issuedAt: l.createdAt.toISOString(),
+      issuedByName: l.issuedByName,
+      placeholderTerms: l.placeholderTerms,
+      voidedAt: l.voidedAt?.toISOString() ?? null,
+    })
+  }
+  return out
+}
+
+type CurrentAllocation = {
+  source: 'letter' | 'import'
+  allocatedOn: string
+  letterId: string | null
+  percentPaid: number | null
+  thresholdPercent: number | null
+  byName: string
+}
+
+/** Where the sale stands on allocation: allocated, ready, or why not (the shared rule). */
+async function allocationOf(
+  ctx: ReadCtx,
+  sub: SubscriptionRecord,
+  money: SubscriptionMoney,
+  kyc: KycFact | null,
+  current: CurrentAllocation | null,
+  today: string,
+): Promise<SubscriptionAllocation> {
+  const { allocationThresholdPercent: threshold } = await salesRules(ctx.db, ctx.organizationId)
+  const base = {
+    percentPaid: money.percentPaid,
+    clearedPercentPaid: money.clearedPercentPaid,
+    thresholdPercent: current?.thresholdPercent ?? threshold,
+    allocatedOn: current?.allocatedOn ?? null,
+    allocatedByName: current?.byName ?? null,
+    source: current?.source ?? null,
+    letterId: current?.letterId ?? null,
+    allocatedAtPercent: current?.percentPaid ?? null,
+  }
+  if (current) return { ...base, state: 'allocated', reason: null, reasonText: null }
+  // Offers and ended sales aren't for allocation: no reason to show.
+  if (sub.status !== 'active' && sub.status !== 'completed') {
+    return { ...base, state: 'not_applicable', reason: null, reasonText: null }
+  }
+  const facts = await allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, { kyc })
+  const verdict = allocationVerdict(facts)
+  return verdict
+    ? { ...base, state: 'not_ready', reason: verdict.reason, reasonText: allocationReason(verdict) }
+    : { ...base, state: 'ready', reason: null, reasonText: null }
+}
 
 const KYC_NEED_WORDS = {
   not_verified: 'KYC not verified',
@@ -262,7 +366,7 @@ export async function getSubscription(
 ): Promise<SubscriptionDetail> {
   const [base] = await from(ctx.db).where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
   if (!base) throw notFound()
-  const [[s], charges, letters, holds, schedule, kyc] = await runQueries(ctx.db, [
+  const [[s], charges, allLetters, holds, schedule, kyc, [current]] = await runQueries(ctx.db, [
     () =>
       ctx.db
         .select({
@@ -321,6 +425,7 @@ export async function getSubscription(
       ctx.db
         .select({
           id: salesDocuments.id,
+          kind: salesDocuments.kind,
           number: salesDocuments.number,
           version: salesDocuments.version,
           status: salesDocuments.status,
@@ -336,7 +441,6 @@ export async function getSubscription(
           and(
             eq(salesDocuments.organizationId, ctx.organizationId),
             eq(salesDocuments.subscriptionId, id),
-            eq(salesDocuments.kind, 'letter_of_offer'),
           ),
         )
         .orderBy(desc(salesDocuments.version)),
@@ -360,6 +464,19 @@ export async function getSubscription(
         .orderBy(desc(reservations.createdAt)),
     () => scheduleOf(ctx.db, ctx.organizationId, id, today),
     () => kycFactOf(ctx.db, ctx.organizationId, base.contactId),
+    () =>
+      ctx.db
+        .select({
+          source: unitAllocations.source,
+          allocatedOn: unitAllocations.allocatedOn,
+          letterId: unitAllocations.letterDocumentId,
+          percentPaid: unitAllocations.percentPaid,
+          thresholdPercent: unitAllocations.thresholdPercent,
+          byName: allocator.name,
+        })
+        .from(unitAllocations)
+        .innerJoin(allocator, eq(allocator.id, unitAllocations.allocatedByUserId))
+        .where(currentAllocationWhere(ctx.organizationId, id)),
   ])
   if (!s) throw notFound()
   const sub = s.sub
@@ -370,8 +487,16 @@ export async function getSubscription(
   const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
   const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
   const create = hasPermission(ctx.member.permissions, 'sales', 'create')
-  const live = letters.find((l) => l.status !== 'superseded')
+  const letters = lettersByKind(allLetters)
+  const live = letters.letter_of_offer.find((l) => l.status !== 'superseded')
+  const liveAllocation = letters.allocation_letter.find((l) => l.status !== 'superseded')
+  const allocation = await allocationOf(ctx, sub, money, kyc, current ?? null, today)
   const warnings: string[] = []
+  if (current?.percentPaid != null && money.clearedPercentPaid < current.percentPaid) {
+    warnings.push(
+      `Allocated at ${current.percentPaid}% paid. A reversal since leaves ${money.clearedPercentPaid}% paid.`,
+    )
+  }
   if (sub.status === 'active' && !money.depositPaid) {
     warnings.push(`Deposit no longer covered on ${subscriptionRef(sub.number)}`)
   }
@@ -435,16 +560,9 @@ export async function getSubscription(
     },
     money,
     schedule,
-    letters: letters.map((l) => ({
-      id: l.id,
-      number: letterRef(l.number),
-      version: l.version,
-      status: l.status,
-      issuedAt: l.createdAt.toISOString(),
-      issuedByName: l.issuedByName,
-      placeholderTerms: l.placeholderTerms,
-      voidedAt: l.voidedAt?.toISOString() ?? null,
-    })),
+    letters: letters.letter_of_offer,
+    allocationLetters: letters.allocation_letter,
+    allocation,
     reservations: holds.map((h) => ({
       id: h.id,
       status: h.status,
@@ -456,6 +574,11 @@ export async function getSubscription(
       extendOffer: edit && sub.status === 'offered',
       shareLetter: Boolean(live),
       emailLetter: create && live?.status === 'issued',
+      shareAllocationLetter: Boolean(liveAllocation),
+      emailAllocationLetter: create && liveAllocation?.status === 'issued',
+      allocate: edit && allocation.state === 'ready',
+      reissueAllocation:
+        edit && allocation.source === 'letter' && liveAllocation?.status === 'issued',
     },
     warnings,
   }

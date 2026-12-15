@@ -95,7 +95,7 @@ async function sendLetter(
         id: letter.id,
         label: LETTER_KINDS[kind].ref(letter.number),
       },
-      metadata: { subscriptionId: letter.subscriptionId, version: letter.version },
+      metadata: { subscriptionId: letter.subscriptionId, kind, version: letter.version },
     })
     return 'sent'
   } catch (error) {

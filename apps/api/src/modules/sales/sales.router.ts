@@ -8,6 +8,8 @@ import {
   subscriptionReceiptsRouter,
 } from '@/modules/payments/payments.router'
 import { member } from '@/orpc'
+import { allocate } from './allocation/allocate'
+import { reissueAllocation } from './allocation/reissue'
 import { applicationFormRouter, applicationsRouter } from './applications/applications.router'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
@@ -80,6 +82,9 @@ const seeSubscriptions = requirePermission('sales', 'view', 'see subscriptions')
 const extendOffers = requirePermission('sales', 'edit', 'extend offers')
 const sendLetters = requirePermission('sales', 'create', 'send letters')
 const editLetterTerms = requirePermission('documents', 'edit', 'edit letter terms')
+// Slice 6: allocation (spec Permissions: "issue allocation" is sales.edit). No approval (question 13).
+const allocateUnits = requirePermission('sales', 'edit', 'issue allocation letters')
+const reissueAllocations = requirePermission('sales', 'edit', 'reissue allocation letters')
 // Rendering and emailing a letter: a cap per person, as the price sheet's.
 const letterLimit = userRateLimit('sales.letters', 30)
 // Owner decision B: holds are capped per agent; this stops a script from cycling them.
@@ -313,14 +318,23 @@ export const salesRouter = {
     letterLink: member.sales.subscriptions.letterLink
       .use(seeSubscriptions)
       .use(letterLimit)
-      .handler(({ context, input }) =>
-        letterLink(serviceContext(context), { ...input, kind: 'letter_of_offer' }),
-      ),
+      .handler(({ context, input }) => letterLink(serviceContext(context), input)),
     emailLetter: member.sales.subscriptions.emailLetter
       .use(sendLetters)
       .use(letterLimit)
+      .handler(({ context, input }) => emailLetter(serviceContext(context), input, context.mailer)),
+    // Slice 6: one transaction, then the letter is rendered and emailed after commit.
+    allocate: member.sales.subscriptions.allocate
+      .use(allocateUnits)
+      .use(letterLimit)
       .handler(({ context, input }) =>
-        emailLetter(serviceContext(context), { ...input, kind: 'letter_of_offer' }, context.mailer),
+        allocate(serviceContext(context), input, { mailer: context.mailer }),
+      ),
+    reissueAllocation: member.sales.subscriptions.reissueAllocation
+      .use(reissueAllocations)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        reissueAllocation(serviceContext(context), input, { mailer: context.mailer }),
       ),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,

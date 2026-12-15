@@ -118,6 +118,8 @@ export async function issueLetter<K extends LetterKind>(
   kind: K,
   snapshot: LetterSnapshots[K],
   letter: { number: number; version: number },
+  /** A reissue's "Why?" (`metadata.reason`). */
+  extra: { reason?: string } = {},
 ): Promise<{ id: string }> {
   // The renderer refuses a snapshot that doesn't read; never store one.
   if (!LETTER_KINDS[kind].read(snapshot)) {
@@ -159,8 +161,10 @@ export async function issueLetter<K extends LetterKind>(
       projectId: sub.projectId,
       entityId: sub.entityId,
       subscriptionId: sub.id,
+      kind,
       number: ref,
       version: letter.version,
+      ...(extra.reason && { reason: extra.reason }),
     },
   })
   return row
