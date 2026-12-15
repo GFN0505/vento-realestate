@@ -21,8 +21,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vento_app
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_events, plan_versions, platform_audit_events FROM vento_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE vento_migrator IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vento_app;
+-- The sales register import analyzes the tables it fills once it commits (Postgres 17+'s
+-- MAINTAIN; without it each ANALYZE is skipped with only a warning, and Home can time out on
+-- stale statistics after a large import).
+GRANT MAINTAIN ON units, contacts, buyer_profiles, buyer_kyc, subscriptions, schedule_rows,
+  receipts, receipt_allocations, unit_allocations TO vento_app;
 ```
 Check: as `vento_app`, `ALTER TABLE platform_audit_events DISABLE TRIGGER ALL` and `SET session_replication_role = replica` both fail, and `UPDATE plan_versions …` is refused. New append-only tables in later bricks get the same `REVOKE`.
+- Check: as `vento_app`, `ANALYZE units` raises no warning. The API logs `analyze after import skipped tables` at warn when the grant is missing.
 
 After `0011_console`, `vento_app` still has only `SELECT, INSERT` on `platform_audit_events`: the new `channel` and `idempotency_key` columns are written on insert, and old rows are never backfilled (pre-console rows keep `channel` null and are labelled at read time). The console's activity writes go to `sessions` and `platform_admins`, which are ordinary tables.
 

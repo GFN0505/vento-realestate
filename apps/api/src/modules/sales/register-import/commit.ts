@@ -14,7 +14,7 @@ import {
 } from '@vento/shared'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
-import { eachChunk, inChunks } from '@/db/bulk'
+import { type ChunkOptions, eachChunk, inChunks } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import {
   buyerKyc,
@@ -54,7 +54,6 @@ import {
   plural,
 } from './access'
 import { checkJobRows } from './check'
-import { refreshImportStatistics } from './statistics'
 import { registerJobRow } from './summary'
 
 // Import (plan §5, decision 0048), one transaction under the project's lock, the job's lock and
@@ -123,6 +122,7 @@ async function createUnits(
   jobId: string,
   ready: readonly Ready[],
   newTypes: ReadonlyMap<string, string>,
+  chunk: ChunkOptions,
 ): Promise<Map<string, string>> {
   const rows = ready.flatMap((r) => {
     const u = r.values.unit
@@ -144,8 +144,10 @@ async function createUnits(
       },
     ]
   })
-  const made = await inChunks(rows, (batch) =>
-    tx.insert(units).values(batch).returning({ id: units.id, number: units.number }),
+  const made = await inChunks(
+    rows,
+    (batch) => tx.insert(units).values(batch).returning({ id: units.id, number: units.number }),
+    chunk,
   )
   return new Map(made.map((u) => [unitNumberKey(u.number), u.id]))
 }
@@ -174,6 +176,7 @@ async function writeBuyers(
   ctx: Ctx,
   jobId: string,
   sold: readonly Ready[],
+  chunk: ChunkOptions,
 ): Promise<{ buyers: Buyers; audits: AuditInput[] }> {
   const buyers: Buyers = {
     ids: new Map(),
@@ -242,6 +245,7 @@ async function writeBuyers(
           if (isUniqueViolation(e)) throw rowsChanged()
           throw e
         }),
+    chunk,
   )
   // New buyers always have a phone (the checker refuses one without), so the phone key is theirs.
   const byPhone = new Map(made.map((m) => [`n:phone:${m.phoneKey}`, m.id]))
@@ -292,9 +296,9 @@ async function writeBuyers(
     createdByUserId: ctx.user.id,
     importJobId: jobId,
   }))
-  await eachChunk(profiles, (batch) => tx.insert(buyerProfiles).values(batch))
+  await eachChunk(profiles, (batch) => tx.insert(buyerProfiles).values(batch), chunk)
   const kyc = ids.map((contactId) => ({ organizationId: ctx.organizationId, contactId }))
-  await eachChunk(kyc, (batch) => tx.insert(buyerKyc).values(batch))
+  await eachChunk(kyc, (batch) => tx.insert(buyerKyc).values(batch), chunk)
   return { buyers, audits }
 }
 
@@ -334,6 +338,7 @@ async function writeSales(
   p: ProjectRecord,
   jobId: string,
   sold: readonly Sold[],
+  chunk: ChunkOptions,
 ): Promise<{ ids: Map<number, { id: string; number: number }>; audits: AuditInput[] }> {
   const numbers = await nextNumbers(tx, ctx.organizationId, 'subscription', sold.length)
   const planned = sold.map((s, i) => {
@@ -377,11 +382,14 @@ async function writeSales(
     activatedAt: sql`now()`,
     importJobId: jobId,
   }))
-  const made = await inChunks(rows, (batch) =>
-    tx
-      .insert(subscriptions)
-      .values(batch)
-      .returning({ id: subscriptions.id, number: subscriptions.number }),
+  const made = await inChunks(
+    rows,
+    (batch) =>
+      tx
+        .insert(subscriptions)
+        .values(batch)
+        .returning({ id: subscriptions.id, number: subscriptions.number }),
+    chunk,
   )
   const byNumber = new Map(made.map((m) => [m.number, m.id]))
   const seam = seamCtxOf(ctx)
@@ -452,7 +460,8 @@ async function sellMatchedUnits(tx: DbOrTx, ctx: Ctx, ids: readonly string[]) {
  * Allocations made before Vento Real Estate (Allocated on; slice 6 question 7): source `import`,
  * no letter and no % paid (a paper allocation is taken as it is), stamped with the job so Undo
  * can remove it. Then each unit moves subscribed → allocated, which 0077 allows only once its
- * current allocation exists. Returns each allocation id by row number.
+ * current allocation exists. Returns each allocation id by row number, and one
+ * `sales.allocation.recorded` event each (ids and the date only) for the import's audit batch.
  */
 async function recordAllocations(
   tx: DbOrTx,
@@ -460,8 +469,9 @@ async function recordAllocations(
   p: ProjectRecord,
   jobId: string,
   sold: readonly Sold[],
-  sales: ReadonlyMap<number, { id: string }>,
-): Promise<Map<number, string>> {
+  sales: ReadonlyMap<number, { id: string; number: number }>,
+  chunk: ChunkOptions,
+): Promise<{ ids: Map<number, string>; audits: AuditInput[] }> {
   const rows = sold.flatMap((s) => {
     const on = s.row.values.allocatedOn
     const sub = sales.get(s.row.rowNumber)
@@ -481,12 +491,15 @@ async function recordAllocations(
       },
     ]
   })
-  if (rows.length === 0) return new Map()
-  const made = await inChunks(rows, (batch) =>
-    tx
-      .insert(unitAllocations)
-      .values(batch)
-      .returning({ id: unitAllocations.id, subscriptionId: unitAllocations.subscriptionId }),
+  if (rows.length === 0) return { ids: new Map(), audits: [] }
+  const made = await inChunks(
+    rows,
+    (batch) =>
+      tx
+        .insert(unitAllocations)
+        .values(batch)
+        .returning({ id: unitAllocations.id, subscriptionId: unitAllocations.subscriptionId }),
+    chunk,
   )
   const unitIds = rows.map((r) => r.unitId)
   const moved = await tx
@@ -503,12 +516,32 @@ async function recordAllocations(
   // Every unit was made or marked sold above, under the project lock.
   if (moved.length !== unitIds.length) throw rowsChanged()
   const bySub = new Map(made.map((m) => [m.subscriptionId, m.id]))
-  const out = new Map<number, string>()
+  const ids = new Map<number, string>()
+  const audits: AuditInput[] = []
   for (const [rowNumber, sub] of sales) {
     const id = bySub.get(sub.id)
-    if (id) out.set(rowNumber, id)
+    if (id) ids.set(rowNumber, id)
   }
-  return out
+  const subById = new Map([...sales.values()].map((x) => [x.id, x]))
+  for (const r of rows) {
+    const sub = subById.get(r.subscriptionId)
+    if (!sub) throw new Error('commit: an allocation has its sale')
+    audits.push({
+      organizationId: ctx.organizationId,
+      action: 'sales.allocation.recorded',
+      actor: actorOf(ctx),
+      target: subscriptionTarget(sub),
+      metadata: {
+        ...salesMetadata(p),
+        subscriptionId: r.subscriptionId,
+        unitId: r.unitId,
+        allocatedOn: r.allocatedOn,
+        jobId,
+        source: 'import',
+      },
+    })
+  }
+  return { ids, audits }
 }
 
 function paidTotals(rows: readonly Ready[]): { currency: Currency; amount: string }[] {
@@ -630,11 +663,12 @@ async function writeImport(
   jobId: string,
   ready: readonly Ready[],
   at: At,
+  chunk: ChunkOptions,
 ): Promise<{ summary: RegisterSummary; flags: Map<number, ImportedRowValues> }> {
   const newTypes = await createTypes(tx, ctx, p, ready)
-  const unitIds = await createUnits(tx, ctx, p, jobId, ready, newTypes)
+  const unitIds = await createUnits(tx, ctx, p, jobId, ready, newTypes, chunk)
   const soldRows = ready.filter((r) => r.sold)
-  const { buyers, audits: buyerAudits } = await writeBuyers(tx, ctx, jobId, soldRows)
+  const { buyers, audits: buyerAudits } = await writeBuyers(tx, ctx, jobId, soldRows, chunk)
   const sold: Sold[] = soldRows.map((row) => {
     const u = row.values.unit
     const unitId = u.existing?.id ?? (u.number ? unitIds.get(unitNumberKey(u.number)) : undefined)
@@ -642,17 +676,17 @@ async function writeImport(
     if (!unitId || !contactId) throw new Error('commit: a sale has its unit and buyer')
     return { row, unitId, contactId }
   })
-  const sales = await writeSales(tx, ctx, p, jobId, sold)
+  const sales = await writeSales(tx, ctx, p, jobId, sold, chunk)
   const matchedUnits = sold.flatMap((s) => (s.row.values.unit.existing ? [s.unitId] : []))
   await sellMatchedUnits(tx, ctx, matchedUnits)
-  await recordAudits(tx, [...buyerAudits, ...sales.audits])
   const openings = soldRows.flatMap((r) => {
     const o = r.values.opening
     const sub = sales.ids.get(r.rowNumber)
     return o && sub ? [{ subscriptionId: sub.id, ...o }] : []
   })
-  await importOpeningPositions(tx, ctx, jobId, openings, { today: at.today })
-  const allocations = await recordAllocations(tx, ctx, p, jobId, sold, sales.ids)
+  await importOpeningPositions(tx, ctx, jobId, openings, { today: at.today, ...chunk })
+  const allocations = await recordAllocations(tx, ctx, p, jobId, sold, sales.ids, chunk)
+  await recordAudits(tx, [...buyerAudits, ...sales.audits, ...allocations.audits], chunk)
   const after = await tx
     .select({
       id: subscriptions.id,
@@ -698,7 +732,7 @@ async function writeImport(
       subscriptionVersion: s?.version ?? null,
       subscriptionStatus: s?.status ?? null,
       openingReceiptId: s?.receiptId ?? null,
-      allocationId: allocations.get(r.rowNumber) ?? null,
+      allocationId: allocations.ids.get(r.rowNumber) ?? null,
     })
   }
   const summary: RegisterSummary = {
@@ -707,7 +741,7 @@ async function writeImport(
       existing: ready.filter((r) => r.values.unit.existing).length,
     },
     sales: soldRows.length,
-    allocated: allocations.size,
+    allocated: allocations.ids.size,
     buyers: { new: buyers.created.size, matched: buyers.matched.size },
     kycNotCollected: buyers.created.size + buyers.roleAdded.size,
     paid: paidTotals(soldRows),
@@ -726,10 +760,12 @@ export async function commitRegisterImport(
   ctx: Ctx,
   input: { jobId: string },
   now: Date = new Date(),
+  /** Tests only: a small parameter budget, so a few rows cross every chunk boundary. */
+  chunk: ChunkOptions = {},
 ): Promise<{ job: RegisterImportJob; summary: RegisterSummary }> {
   assertImportAvailable(ctx)
   assertOwnerOrAdmin(ctx)
-  const { out, rows } = await ctx.db.transaction(async (tx) => {
+  return ctx.db.transaction(async (tx) => {
     const { project: p, job } = await lockProjectAndJob(tx, ctx, input.jobId)
     assertOwnStaged(job, ctx)
     assertWritable(p)
@@ -753,7 +789,7 @@ export async function commitRegisterImport(
     if (ready.length === 0) {
       throw conflict('nothing_to_import', 'Every row is skipped, so there is nothing to import.')
     }
-    const { summary, flags } = await writeImport(tx, ctx, p, job.id, ready, at)
+    const { summary, flags } = await writeImport(tx, ctx, p, job.id, ready, at, chunk)
     await rewriteRows(tx, ctx, job.id, flags)
     await tx
       .update(importJobs)
@@ -785,11 +821,6 @@ export async function commitRegisterImport(
         paid: summary.paid,
       },
     })
-    return {
-      out: { job: await registerJobRow(tx, ctx, p, job.id, now), summary },
-      rows: ready.length,
-    }
+    return { job: await registerJobRow(tx, ctx, p, job.id, now), summary }
   })
-  await refreshImportStatistics(ctx.db, ctx.organizationId, rows)
-  return out
 }

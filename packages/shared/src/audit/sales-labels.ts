@@ -2,6 +2,8 @@
 // Activity); unit events the unit ("A-14 · Victoria Gardens Phase 2"); price-list events the list
 // ("Phase 3 prices · Victoria Gardens Phase 2"). Without a label (Activity) the sentence stops.
 
+import { dueDateText } from '../payments/words'
+
 type Event = {
   targetLabel: string | null
   metadata: Readonly<Record<string, unknown>> | null
@@ -150,6 +152,14 @@ export const salesWhat = {
   allocationIssued: (e: Event) => {
     const n = text(e, 'number')
     return on(n ? `Allocated the unit · ${n}` : 'Allocated the unit', e)
+  },
+  // Slice 6 PR 4: made before Vento Real Estate, so no letter; the date is the register's.
+  allocationRecorded: (e: Event) => {
+    const day = text(e, 'allocatedOn')
+    return on(
+      day ? `Recorded the allocation of ${dueDateText(day)} · no letter` : 'Recorded an allocation',
+      e,
+    )
   },
   documentUploaded: (e: Event) => {
     const v = e.metadata?.versionNo

@@ -755,13 +755,15 @@ function openingOf(
 
 /**
  * Allocated on (slice 6 question 7): an allocation made on paper before Vento Real Estate, taken
- * as it is (no threshold: the developer already allocated). Never before the sale, and never
- * after the day the import started, which records what had happened by then.
+ * as it is (no threshold: the developer already allocated). Never before the sale, and, like the
+ * sale, before the day the import started: one made that day or later is allocated in Vento Real
+ * Estate, with its letter.
  */
 function allocatedOnOf(
   p: Problems,
   cells: RegisterCells,
   sale: RegisterSaleValues | null,
+  opening: RegisterRowValues['opening'],
   ctx: RegisterCheckContext,
 ): string | null {
   const text = clean(cells.allocatedOn)
@@ -772,11 +774,11 @@ function allocatedOnOf(
     p.error('allocatedOn', 'date_future', 'Allocated on is after today.')
     return null
   }
-  if (on > ctx.importDay) {
+  if (on >= ctx.importDay) {
     p.error(
       'allocatedOn',
       'allocated_after_import_day',
-      `Allocated on ${dueDateText(on)} is after the day this import started. Allocate it in Vento Real Estate instead.`,
+      `Allocated on ${dueDateText(on)} is on or after the day this import started. Allocate it in Vento Real Estate instead.`,
     )
     return null
   }
@@ -790,6 +792,14 @@ function allocatedOnOf(
     return null
   }
   p.note('allocatedOn', 'allocated_before_vento', 'Allocated before Vento Real Estate · no letter')
+  if (opening && on > opening.asAt) {
+    // Not wrong: payments made between the as-at date and the allocation aren't in the figure.
+    p.note(
+      'paidAsAt',
+      'paid_before_allocation',
+      `Paid to date is as at ${dueDateText(opening.asAt)}; record payments since then.`,
+    )
+  }
   return on
 }
 
@@ -827,12 +837,14 @@ export function checkRegisterRow(
     buyer = buyerOf(p, c, row.fixes, ctx)
     sale = saleOf(p, c, ctx)
     opening = openingOf(p, c, row.fixes, sale, ctx)
-    allocatedOn = allocatedOnOf(p, c, sale, ctx)
+    allocatedOn = allocatedOnOf(p, c, sale, opening, ctx)
     if (ctx.landBlocked) {
       p.note(
         'unitNumber',
         'blocked_land',
-        'On land under a caveat: this records an existing sale; new sales stay blocked.',
+        allocatedOn
+          ? 'On land under a caveat: this records an existing sale and its allocation; new sales and allocations stay blocked.'
+          : 'On land under a caveat: this records an existing sale; new sales stay blocked.',
       )
     }
   } else if (SALE_FIELDS.some((f) => clean(c[f]) !== '')) {

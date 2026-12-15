@@ -497,7 +497,7 @@ async function removeAdded(
   ctx: Ctx,
   jobId: string,
   a: Added,
-): Promise<{ allocationsRemoved: number }> {
+): Promise<{ allocations: { subscriptionId: string; unitId: string }[] }> {
   const org = ctx.organizationId
   const subIds = a.subs.map((s) => s.id)
   // Its own allocations first (Allocated on): the guard deletes only an `import` one while its
@@ -511,7 +511,7 @@ async function removeAdded(
         eq(unitAllocations.source, 'import'),
       ),
     )
-    .returning({ id: unitAllocations.id })
+    .returning({ subscriptionId: unitAllocations.subscriptionId, unitId: unitAllocations.unitId })
   // Each matched unit goes back to what it was (code review 1). Not released first, while its
   // imported sale still exists: the status guard allows that move only for an undoing import.
   if (a.unreleasedUnits.length) {
@@ -607,7 +607,8 @@ async function removeAdded(
         ),
       )
   }
-  return { allocationsRemoved: allocations.length }
+  allocations.sort((x, y) => (x.subscriptionId < y.subscriptionId ? -1 : 1))
+  return { allocations }
 }
 
 /** The job's own checks: undone already, not imported, past its 7 days, project read-only. */
@@ -665,7 +666,7 @@ export async function undoRegisterImport(
         ),
       )
     const openings = await undoOpeningPositions(tx, ctx, job.id)
-    let removed: { allocationsRemoved: number }
+    let removed: Awaited<ReturnType<typeof removeAdded>>
     try {
       removed = await removeAdded(tx, ctx, job.id, a)
     } catch (e) {
@@ -685,7 +686,9 @@ export async function undoRegisterImport(
         // The file's hash, not its name: a name can carry a person's (security L5).
         fileSha256: job.fileSha256,
         sales: a.subs.length,
-        allocationsRemoved: removed.allocationsRemoved,
+        allocationsRemoved: removed.allocations.length,
+        // The import allocations it deleted, as ids (slice 6 PR 4).
+        removedAllocations: removed.allocations,
         unitsRemoved: a.createdUnits.length,
         unitsReleased: a.matchedUnits.length,
         buyersRemoved: a.createdContacts.length,

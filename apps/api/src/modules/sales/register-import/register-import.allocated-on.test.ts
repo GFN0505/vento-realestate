@@ -1,8 +1,9 @@
+import { addDays } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, importJobs, unitAllocations, units } from '@/db/schema'
-import { isGuardViolation } from '@/lib/errors'
+import { isCheckViolation, isGuardViolation } from '@/lib/errors'
 import { withRollback } from '@/test/db'
 import {
   AS_AT,
@@ -12,6 +13,7 @@ import {
   SOLD_ON,
   soldRow,
   stage,
+  TODAY,
   tableCounts,
   unitStatuses,
 } from './register-import.test-world'
@@ -95,19 +97,57 @@ describe('Allocated on in a sales register import', () => {
       expect(event?.metadata).toMatchObject({ jobId, sales: 4, allocated: 3 })
     }))
 
-  it('refuses a date before the sale, so nothing is imported', () =>
+  it('refuses a date before the sale or on the import day, so nothing is imported', () =>
     withRollback(async (tx) => {
       const w = await registerWorld(tx)
       const c = w.client()
       const before = await tableCounts(tx, w.org.id)
-      const early = { allocatedOn: dmy(SOLD_ON.replace(/-\d\d$/, '-01')) }
-      const jobId = await stage(c, w.vg.id, [soldRow(1, early)])
-      expect(await c.sales.registerImport.check({ jobId })).toMatchObject({ needsFix: 1 })
+      const jobId = await stage(c, w.vg.id, [
+        soldRow(1, { allocatedOn: dmy(addDays(SOLD_ON, -1)) }),
+        soldRow(2, { allocatedOn: dmy(TODAY) }),
+      ])
+      expect(await c.sales.registerImport.check({ jobId })).toMatchObject({ needsFix: 2 })
+      const { items } = await c.sales.registerImport.rows({ jobId, page: 1, pageSize: 50 })
+      expect(items.map((r) => r.problems.find((p) => p.field === 'allocatedOn')?.code)).toEqual([
+        'allocated_before_sale',
+        'allocated_after_import_day',
+      ])
       await expect(c.sales.registerImport.commit({ jobId })).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'rows_need_fixing' },
       })
       expect(await tableCounts(tx, w.org.id)).toEqual(before)
+    }))
+
+  it('writes one audit event per allocation, with ids and the date only', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId } = await importAllocated(w)
+      const events = await tx
+        .select({ targetId: auditEvents.targetId, metadata: auditEvents.metadata })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.allocation.recorded'),
+          ),
+        )
+      const allocations = await tx
+        .select({ subscriptionId: unitAllocations.subscriptionId, unitId: unitAllocations.unitId })
+        .from(unitAllocations)
+        .where(eq(unitAllocations.importJobId, jobId))
+      expect(events).toHaveLength(3)
+      expect(events.map((e) => e.metadata)).toEqual(
+        expect.arrayContaining(
+          allocations.map((a) =>
+            expect.objectContaining({ ...a, allocatedOn: ALLOCATED_ON, jobId, source: 'import' }),
+          ),
+        ),
+      )
+      expect(events.every((e) => allocations.some((a) => a.subscriptionId === e.targetId))).toBe(
+        true,
+      )
+      expect(JSON.stringify(events)).not.toMatch(/Register Buyer|0805/)
     }))
 
   it('keeps an import allocation from being deleted outside its Undo', () =>
@@ -128,6 +168,10 @@ describe('undoing an import with Allocated on', () => {
       const before = await tableCounts(tx, w.org.id)
       const statuses = await unitStatuses(tx, w.vg.id)
       const { jobId } = await importAllocated(w)
+      const allocated = await tx
+        .select({ subscriptionId: unitAllocations.subscriptionId, unitId: unitAllocations.unitId })
+        .from(unitAllocations)
+        .where(eq(unitAllocations.importJobId, jobId))
       const out = await w.client().sales.registerImport.undo({ jobId })
       expect(out.job.status).toBe('undone')
       expect(await tableCounts(tx, w.org.id)).toEqual(before)
@@ -143,6 +187,43 @@ describe('undoing an import with Allocated on', () => {
           ),
         )
       expect(event?.metadata).toMatchObject({ jobId, allocationsRemoved: 3, unitsReleased: 2 })
+      const pairs = allocated.map((a) => ({ subscriptionId: a.subscriptionId, unitId: a.unitId }))
+      expect(event?.metadata).toMatchObject({
+        removedAllocations: [...pairs].sort((x, y) =>
+          x.subscriptionId < y.subscriptionId ? -1 : 1,
+        ),
+      })
+    }))
+
+  it('is refused once an import-allocated unit was handed over; it cannot be archived', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId } = await importAllocated(w)
+      const unit = async (n: string) => {
+        const [u] = await tx
+          .select({ id: units.id })
+          .from(units)
+          .where(and(eq(units.projectId, w.vg.id), eq(units.number, n)))
+        if (!u) throw new Error(`${n} is imported`)
+        return u.id
+      }
+      // Archiving a sold unit is refused by the database, so Undo never meets one.
+      const archived = await refused(tx, async (i) =>
+        i
+          .update(units)
+          .set({ archivedAt: new Date() })
+          .where(eq(units.id, await unit('B-01'))),
+      )
+      expect(isCheckViolation(archived, 'units_archived_unsold')).toBe(true)
+      await tx
+        .update(units)
+        .set({ status: 'handed_over' })
+        .where(eq(units.id, await unit('A-01')))
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: 'Unit A-01 has changed since the import, so this import can no longer be undone.',
+      })
     }))
 
   it('reads an older import summary without the allocated count as none', () =>

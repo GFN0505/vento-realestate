@@ -32,6 +32,7 @@ const EXAMPLES: readonly Partial<Record<RegisterField, string>>[] = [
     deposit: '30%',
     months: '24',
     firstDueOn: '15/04/2025',
+    allocatedOn: '15/04/2025',
     paidToDate: '40m',
     paidAsAt: '31/10/2026',
   },

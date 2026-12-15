@@ -86,11 +86,16 @@ test('an Owner imports a sales register end to end and undoes it', async ({
     page.getByRole('heading', { name: `Ready to import 10 rows into ${GARDENS}` }),
   ).toBeVisible()
   await expect(page.getByText("Buyers won't be messaged.", { exact: false })).toBeVisible()
+  // A-05 was allocated on paper before Vento Real Estate (Allocated on, slice 6).
+  await expect(page.getByText('1 allocated before Vento Real Estate')).toBeVisible()
   await expectAccessible(page)
   await page.getByRole('button', { name: 'Import 10 rows' }).locator('visible=true').click()
   await expect(toastOf(page, 'Sales register imported · 10 rows')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible()
   await expect(page.getByText(/5 buyers need KYC/)).toBeVisible()
+  await expect(
+    page.getByText('1 allocated before Vento Real Estate, with no letter.'),
+  ).toBeVisible()
   await expectAccessible(page)
   await expectNoSidewaysScroll(page)
 
@@ -113,8 +118,10 @@ test('an Owner imports a sales register end to end and undoes it', async ({
   await page.goto('/sales/buyers?kyc=not_collected')
   await expect(page.getByRole('link', { name: /^Ifunanya Obi/ }).first()).toBeVisible()
 
-  // Undo from the Units page's history, with its confirm.
+  // Undo from the Units page's history, with its confirm. A-05 reads Allocated until then.
   await page.goto(`/sales/units?project=${gardens}`)
+  const a05 = page.getByRole('button', { name: /^A-05, (.+, )?Allocated, / })
+  await expect(a05).toBeVisible()
   await page.getByRole('button', { name: 'More units actions' }).click()
   await page.getByRole('menuitem', { name: 'Import history' }).click()
   const history = page.getByRole('dialog', { name: 'Import history' })
@@ -128,5 +135,7 @@ test('an Owner imports a sales register end to end and undoes it', async ({
   await confirm.getByRole('button', { name: 'Undo import' }).click()
   await expect(toastOf(page, /^Import undone/)).toBeVisible()
   await expect(history).toContainText(/Undone/)
+  // The import made A-05, so Undo removes it with its allocation.
+  await expect(a05).toHaveCount(0)
   if (!isPhone(testInfo)) await expectAccessible(page)
 })

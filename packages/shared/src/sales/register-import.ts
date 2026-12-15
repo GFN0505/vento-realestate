@@ -174,13 +174,7 @@ export const REGISTER_FIELD_SYNONYMS: Readonly<Record<RegisterField, readonly st
     'first instalment date',
     '1st instalment',
   ],
-  allocatedOn: [
-    'allocated on',
-    'allocated',
-    'allocation date',
-    'date allocated',
-    'date of allocation',
-  ],
+  allocatedOn: ['allocated on', 'allocation date', 'date allocated', 'date of allocation'],
   paidToDate: [
     'paid to date',
     'amount paid',

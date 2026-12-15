@@ -11,7 +11,7 @@ import {
 } from '@vento/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
-import { eachChunk, inChunks } from '@/db/bulk'
+import { type ChunkOptions, eachChunk, inChunks } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { importJobs, projects, receiptAllocations, receipts, subscriptions } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
@@ -127,7 +127,7 @@ export async function importOpeningPositions(
   ctx: Ctx,
   jobId: string,
   rows: readonly OpeningRow[],
-  options: { today?: string } = {},
+  options: { today?: string } & ChunkOptions = {},
 ): Promise<OpeningTotals & { completed: string[] }> {
   if (rows.length === 0) return { count: 0, totals: [], completed: [] }
   const today = options.today ?? lagosTodayIso()
@@ -178,11 +178,14 @@ export async function importOpeningPositions(
     importJobId: jobId,
   }))
   // In chunks: a 2,000-sale import binds more than Postgres' 65,535 parameters in one statement.
-  const made = await inChunks(openingRows, (batch) =>
-    tx
-      .insert(receipts)
-      .values(batch)
-      .returning({ id: receipts.id, subscriptionId: receipts.subscriptionId }),
+  const made = await inChunks(
+    openingRows,
+    (batch) =>
+      tx
+        .insert(receipts)
+        .values(batch)
+        .returning({ id: receipts.id, subscriptionId: receipts.subscriptionId }),
+    options,
   )
   const receiptOf = new Map(made.map((m) => [m.subscriptionId, m.id]))
   const allocations = planned.flatMap(({ s, allocation }) => {
@@ -197,7 +200,7 @@ export async function importOpeningPositions(
       currency: s.currency,
     }))
   })
-  await eachChunk(allocations, (batch) => tx.insert(receiptAllocations).values(batch))
+  await eachChunk(allocations, (batch) => tx.insert(receiptAllocations).values(batch), options)
   const totals = totalsOf(rows)
   const p = await jobProject(tx, ctx, jobId)
   await recordAudit(tx, {

@@ -454,7 +454,8 @@ Server-side in middleware (`requirePermission`), with the second permission (`co
 - The isolation and permissions-matrix rows.
 
 **PR 4 · `feat/sales-import-allocated-on` (backend, with the small web mapping change)**
-- `packages/shared/src/sales/register-import.ts` (field `allocatedOn`, synonyms "Allocated", "Allocation date", "Date allocated"), `register-check.ts` (problems `allocated_before_sale`, `allocated_after_as_at`, `date_future`; note `allocated_before_vento`), tests.
+- `packages/shared/src/sales/register-import.ts` (field `allocatedOn`, synonyms "Allocated on", "Allocation date", "Date allocated", "Date of allocation"; not "Allocated", often a yes/no column), `register-check.ts` (problems `allocated_before_sale`, `allocated_after_import_day`, `date_future`; notes `allocated_before_vento`, `paid_before_allocation`), tests.
+  - `allocated_after_import_day` (built, review of PR 4): an allocation on or after the import day is refused, the sale's own cutoff, because an import records what happened before Vento Real Estate and a later allocation goes through Allocate with its letter; a date after paid-as-at is only a note, since payments since then are recorded as receipts.
 - `apps/api/src/modules/sales/register-import/commit.ts` (insert `import` allocations after the subscriptions, then the unit), `undo.ts` (delete them first; the `moved` exception), `summary.ts` (count).
 - `apps/web/src/features/sales/register-import/register-fields.ts`, `register-words.ts`; `apps/web/e2e/fixtures/sales-register-sample.csv` (one allocated row).
 - Tests: commit makes `import` allocations with units `allocated`; Undo removes them and the units go back; an allocation without the job undoing can't be deleted.

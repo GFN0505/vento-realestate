@@ -272,12 +272,39 @@ describe('checkRegisterRow: Allocated on', () => {
     expect(codes({ ...sold, allocatedOn: '15/12/2026' })).toContain('date_future')
   })
 
-  it('takes the import day itself, and refuses a day after it', () => {
+  it('refuses the import day and after it, as for the sale', () => {
     const c = ctx({ importDay: '2026-12-10' })
-    expect(check({ ...sold, allocatedOn: '10/12/2026' }, {}, c).status).toBe('ready')
-    const after = check({ ...sold, allocatedOn: '11/12/2026' }, {}, c)
-    expect(after.problems.map((p) => p.code)).toContain('allocated_after_import_day')
-    expect(after.values.allocatedOn).toBeNull()
+    expect(check({ ...sold, allocatedOn: '09/12/2026' }, {}, c).status).toBe('ready')
+    for (const day of ['10/12/2026', '11/12/2026']) {
+      const row = check({ ...sold, allocatedOn: day }, {}, c)
+      expect(row.problems.map((p) => p.code)).toContain('allocated_after_import_day')
+      expect(row.problems.find((p) => p.code === 'allocated_after_import_day')?.message).toMatch(
+        /on or after the day this import started/,
+      )
+      expect(row.values.allocatedOn).toBeNull()
+    }
+  })
+
+  it('notes paid to date as at a day before the allocation, and still imports it', () => {
+    const row = check({ ...sold, paidAsAt: '31/08/2026', allocatedOn: '15/09/2026' })
+    expect(row.status).toBe('ready')
+    expect(row.problems).toContainEqual({
+      field: 'paidAsAt',
+      code: 'paid_before_allocation',
+      message: 'Paid to date is as at 31 Aug 2026; record payments since then.',
+      severity: 'note',
+    })
+    expect(codes({ ...sold, allocatedOn: '15/09/2026' })).not.toContain('paid_before_allocation')
+  })
+
+  it('mentions the allocation in the blocked-land note', () => {
+    const c = ctx({ landBlocked: true })
+    const note = check({ ...sold, allocatedOn: '15/09/2026' }, {}, c).problems.find(
+      (p) => p.code === 'blocked_land',
+    )
+    expect(note?.message).toBe(
+      'On land under a caveat: this records an existing sale and its allocation; new sales and allocations stay blocked.',
+    )
   })
 
   it('refuses it on a row without a buyer', () => {
@@ -408,9 +435,11 @@ describe('mapping and headings', () => {
   })
 
   it('maps Allocated on by its headings, and only with the sale columns', () => {
-    for (const h of ['Allocated on', 'Allocated', 'Allocation date', 'Date allocated']) {
+    for (const h of ['Allocated on', 'Allocation date', 'Date allocated', 'Date of allocation']) {
       expect(suggestRegisterField(h)).toBe('allocatedOn')
     }
+    // Too loose: a register's "Allocated" column is often a yes/no.
+    expect(suggestRegisterField('Allocated')).toBeNull()
     const unitOnly = { unitNumber: 'A', unitType: 'B', allocatedOn: 'C' }
     expect(registerMappingProblem(unitOnly, { paidAllowed: true })?.message).toBe(
       'Map the buyer and sale columns to import Allocated on.',

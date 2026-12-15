@@ -1,5 +1,6 @@
 import { requireOwnerOrAdmin, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
+import { db } from '@/db/client'
 import { member } from '@/orpc'
 import { OWNER_OR_ADMIN } from './register-import/access'
 import { commitRegisterImport } from './register-import/commit'
@@ -10,6 +11,7 @@ import {
   discardRegisterImport,
   startRegisterImport,
 } from './register-import/start'
+import { importedRows, refreshImportStatistics } from './register-import/statistics'
 import { listRegisterImports } from './register-import/summary'
 import { undoRegisterImport } from './register-import/undo'
 
@@ -56,7 +58,13 @@ export const registerImportRouter = {
     .use(ownersAndAdmins)
     // Each Import writes up to 2,000 sales in one transaction (security L4).
     .use(userRateLimit('registerImport.commit', 6))
-    .handler(({ context, input }) => commitRegisterImport(serviceContext(context), input)),
+    .handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const out = await commitRegisterImport(ctx, input)
+      // After the commit, and not awaited: the response doesn't wait for the statistics.
+      void refreshImportStatistics(db, ctx.organizationId, importedRows(out.summary))
+      return out
+    }),
   discard: member.sales.registerImport.discard
     .use(importSales)
     .use(ownersAndAdmins)
