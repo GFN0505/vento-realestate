@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
@@ -76,4 +76,19 @@ export async function fxTolerancePercent(
   ctx: Pick<SeamCtx, 'organizationId'>,
 ): Promise<string> {
   return (await salesRules(db, ctx.organizationId)).fxTolerancePercent
+}
+
+/**
+ * The sale's (the alias `s`) promise to pay (slice 7 plan §2, question 10): `promise_on` of its
+ * newest call that has one, while that date is `today` (Lagos) or later; null otherwise. The
+ * newest promise wins, even over a later date promised before. Payments' reminder job skips a
+ * sale through this date; *Disputes* has no date, so it pauses nothing.
+ */
+export function promisedUntilSql(s: SQL, today: string): SQL<string | null> {
+  return sql<string | null>`(select p.promise_on::text from (select c.promise_on
+      from sales_calls c
+      where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
+        and c.promise_on is not null
+      order by c.created_at desc, c.id desc limit 1) p
+    where p.promise_on >= ${today}::date)`
 }
