@@ -1,12 +1,15 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { confirmOf, documentsOf, expect, openSale, test, toastOf } from '../support/allocations'
+import { lagosToday, SIGNED_CONTRACT, uploadContract } from '../support/contracts'
 import { newestEmail } from '../support/mailbox'
 import { settle } from '../support/projects'
 
-// J-SAL-07 step 1 (Sales slice 6 plan §8): Grace issues Adaeze's allocation letter from Home in
-// two taps; the sales that aren't ready say why; Chidi's letter is reissued; the owner's
-// threshold moves Adaeze in and out of the queue. Desktop (1280 px) and phone (375 px).
+// J-SAL-07 (Sales slice 6 plan §8): Grace issues Adaeze's allocation letter from Home in two
+// taps; the sales that aren't ready say why (blocked land too); Chidi's letter is reissued; the
+// owner's threshold moves Adaeze in and out of the queue. Step 1b: Grace uploads the signed
+// contract (v1, v2), the owner removes a wrong upload, Grace can't, and Facility sees only that
+// one is on file. Desktop (1280 px) and phone (375 px).
 
 test.setTimeout(180_000)
 
@@ -43,7 +46,7 @@ test('Grace allocates A-14 from Home: confirm, emailed, Allocated, AL v1 downloa
   )
   await expect(confirm).toContainText("It can't be undone")
   await expect(
-    confirm.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' }),
+    confirm.getByRole('switch', { name: 'Email the letter to a•••@example.com' }),
   ).toBeChecked()
   await expectNoSeriousViolations(grace)
 
@@ -176,4 +179,92 @@ test('Subscriptions: Ready to allocate lists Adaeze, Chidi reads Active · Alloc
   await expect(kemi.getByRole('button', { name: 'Issue allocation letter' })).toHaveCount(0)
   await expect(kemi.getByRole('alertdialog')).toHaveCount(0)
   await expect(documentsOf(kemi).getByText('Ready to issue')).toBeVisible()
+})
+
+test('step 1b: Grace uploads the signed contract v1, then v2; Earlier versions holds v1; Download works', async ({
+  signIn,
+}) => {
+  const grace = await signIn('sales')
+  await openSale(grace, 'Adaeze Okonkwo')
+  const docs = documentsOf(grace)
+  await expect(docs.getByText('No signed contract yet.')).toBeVisible()
+  await uploadContract(grace, 1)
+  await expect(docs.getByText(/^Uploaded \d{1,2} \w{3} \d{4} by Grace Umeh$/)).toBeVisible()
+
+  // A second scan, with the day it was signed and a note.
+  await docs.getByRole('button', { name: 'Upload new version' }).click()
+  const sheet = grace.getByRole('dialog', { name: 'Upload signed contract' })
+  await sheet.getByLabel('Choose file').setInputFiles(SIGNED_CONTRACT)
+  await sheet.getByLabel('Signed on (optional)').fill(lagosToday())
+  await sheet.getByLabel('Note (optional)').fill('Witnessed at the Lekki office')
+  await expect(sheet.getByText('Uploaded', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Upload contract' }).click()
+  await expect(toastOf(grace, 'Signed contract uploaded · v2')).toBeVisible()
+  await expect(docs.getByText('Contract of sale v2')).toBeVisible()
+  await expect(docs.getByText(/^Signed \d{1,2} \w{3} \d{4} · uploaded /)).toBeVisible()
+
+  await docs.getByRole('button', { name: 'Earlier versions · 1' }).click()
+  await expect(docs.getByText('Contract v1', { exact: true })).toBeVisible()
+  const download = grace.waitForEvent('download')
+  await docs.getByRole('button', { name: 'Download, contract v2' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^SUB-\d{4} · Signed contract v2\.pdf$/)
+  // Grace (Sales) can upload but not remove.
+  await expect(docs.getByRole('button', { name: /^Remove this version/ })).toHaveCount(0)
+  await expectNoSeriousViolations(grace)
+})
+
+test('step 1b: the owner removes a wrong upload with a reason; Grace sees v1 only; Facility sees only "on file"', async ({
+  signIn,
+}) => {
+  // Chidi's signed contract v1 is seeded; Grace uploads a wrong v2.
+  const grace = await signIn('sales')
+  await openSale(grace, 'Chidi Eze')
+  await expect(documentsOf(grace).getByText('Contract of sale v1')).toBeVisible()
+  await uploadContract(grace, 2)
+
+  const owner = await signIn('owner')
+  await openSale(owner, 'Chidi Eze')
+  const docs = documentsOf(owner)
+  await docs.getByRole('button', { name: 'Remove this version, contract v2' }).click()
+  const confirm = confirmOf(owner, 'Remove contract v2?')
+  await expect(confirm).toContainText('Version 1 becomes the current contract.')
+  await confirm.getByLabel('Why?').fill('Another buyer’s contract')
+  await confirm.getByRole('button', { name: 'Remove v2' }).click()
+  await expect(toastOf(owner, 'Contract v2 removed')).toBeVisible()
+  await expect(docs.getByText('Contract of sale v1')).toBeVisible()
+  // Kept, never deleted: the owner still sees it, struck through with the reason.
+  await docs.getByRole('button', { name: 'Earlier versions · 1' }).click()
+  await expect(
+    docs.getByText(/^Removed .* by Olumide Bankole: Another buyer’s contract$/),
+  ).toBeVisible()
+
+  await grace.reload()
+  const graceDocs = documentsOf(grace)
+  await expect(graceDocs.getByText('Contract of sale v1')).toBeVisible()
+  await expect(graceDocs.getByRole('button', { name: /^Earlier versions/ })).toHaveCount(0)
+  await expect(graceDocs.getByRole('button', { name: /^Remove this version/ })).toHaveCount(0)
+
+  const kunle = await signIn('facility')
+  await openSale(kunle, 'Chidi Eze')
+  const facilityDocs = documentsOf(kunle)
+  await expect(facilityDocs.getByText('Signed contract on file · v1')).toBeVisible()
+  await expect(facilityDocs.getByRole('button', { name: /contract|^Upload/ })).toHaveCount(0)
+})
+
+test.describe('blocked land', () => {
+  test.use({ fixtureOption: 'blocked' })
+
+  test("a caveat on the project's land refuses Adaeze's allocation and says who to ask", async ({
+    signIn,
+  }) => {
+    const grace = await signIn('sales')
+    await openSale(grace, 'Adaeze Okonkwo')
+    const issue = grace.getByRole('button', { name: 'Issue allocation letter' })
+    await expect(issue).toBeDisabled()
+    const reason =
+      /^Caveat on .+ blocks allocation on Victoria Gardens Phase 2\. Ask Land & legal\.$/
+    await expect(documentsOf(grace).getByText(reason)).toBeVisible()
+    await grace.goto('/')
+    await expect(grace.getByText('A-14 ready for allocation')).toHaveCount(0)
+  })
 })

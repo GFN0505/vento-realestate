@@ -9,24 +9,32 @@ import { stubTiles } from './stub-tiles'
  * Allocation e2e support (Sales slice 6). Every test gets its own organization: the
  * subscriptions fixture with every seeded receipt and the golden thread's allocations, through
  * the real services. Adaeze's A-14 is ready at 52%; Chidi's B-02 is allocated with AL-0001;
- * Kelechi Nwosu has ₦6m held for AML review; Tunde Bakare is overdue. Phones are 375 px wide.
+ * Kelechi Nwosu has ₦6m held for AML review; Tunde Bakare is overdue; Kunle Balogun is Facility
+ * (no Compliance view). Phones are 375 px wide.
  */
 
 export { expect, toastOf }
 
-export type AllocationsFixture = BuyersFixture
+export type AllocationsFixture = Omit<BuyersFixture, 'members'> & {
+  members: BuyersFixture['members'] & {
+    facility: { email: string; name: string; totpSecret: string }
+  }
+}
 
 type Role = keyof AllocationsFixture['members']
 
 export const PHONE_WIDTH = 375
 
 export const test = base.extend<{
+  /** `blocked`: an active caveat on Victoria Gardens Phase 2's land (`test.use`). */
+  fixtureOption: string | undefined
   fixture: AllocationsFixture
   signIn: (role: Role) => Promise<Page>
 }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright needs the destructured first argument.
-  fixture: async ({}, use) => {
-    await use(runFixture<AllocationsFixture>('allocations'))
+  fixtureOption: [undefined, { option: true }],
+  fixture: async ({ fixtureOption }, use) => {
+    const args = fixtureOption ? ['allocations', fixtureOption] : ['allocations']
+    await use(runFixture<AllocationsFixture>(...args))
   },
   signIn: async ({ browser, fixture }, use, testInfo) => {
     const contexts: BrowserContext[] = []
