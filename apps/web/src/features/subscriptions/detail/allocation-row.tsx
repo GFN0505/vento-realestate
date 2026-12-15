@@ -49,13 +49,18 @@ export function AllocationRow({ s, actions, onReissue, onSetTerms }: Props) {
     // Held AML cash isn't counted: said beside any reason, so a low % explains itself.
     const held = a.reason === 'held_cash' ? null : heldLine(s.money)
     return (
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-col gap-2">
         <Line title="Allocation letter" badge={NOT_YET}>
           {a.reasonText ?? undefined}
         </Line>
         {held && <p className="-mt-2 pb-2.5 text-muted-foreground text-xs">{held}</p>}
         {a.reason === 'terms_placeholder' && onSetTerms && (
-          <Button size="sm" variant="outline" onClick={onSetTerms} className="max-md:h-11">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onSetTerms}
+            className="self-start max-md:h-11"
+          >
             Set letter terms
           </Button>
         )}

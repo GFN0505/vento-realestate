@@ -45,7 +45,6 @@ export function DocumentsCard({
           onSetTerms={onSetTermsForAllocation}
         />
         <div className="flex flex-col">
-          {held && <PlaceholderNote s={s} onSetTerms={onSetTerms} />}
           {s.letters.length === 0 ? (
             <p className="py-2.5 text-[13px] text-muted-foreground">No letter of offer yet.</p>
           ) : (
@@ -58,6 +57,8 @@ export function DocumentsCard({
               buyerName={s.buyer.name}
             />
           )}
+          {/* About the letter of offer, so it sits under it. */}
+          {held && <PlaceholderNote s={s} onSetTerms={onSetTerms} />}
         </div>
       </div>
     </section>
