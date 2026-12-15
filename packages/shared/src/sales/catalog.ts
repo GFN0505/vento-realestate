@@ -217,7 +217,15 @@ export const OPEN_SUBSCRIPTION_STATUSES = [
 ] as const satisfies readonly SubscriptionStatus[]
 
 /** The list's chips: `overdue` is worked out from money; `ended` is lapsed, cancelled, defaulted. */
-export const SUBSCRIPTION_CHIPS = ['offered', 'active', 'overdue', 'completed', 'ended'] as const
+export const SUBSCRIPTION_CHIPS = [
+  'offered',
+  'active',
+  'overdue',
+  'completed',
+  'ended',
+  // Slice 6: worked out on read (decision 0049), the same rule as Home's queue.
+  'ready_to_allocate',
+] as const
 export type SubscriptionChip = (typeof SUBSCRIPTION_CHIPS)[number]
 export const SUBSCRIPTION_SORTS = ['subscribed', 'buyer', 'price'] as const
 
@@ -278,3 +286,48 @@ export function subscriptionRef(n: number): string {
 export function letterRef(n: number): string {
   return `LO-${String(n).padStart(4, '0')}`
 }
+
+// Slice 6 (plan §2, decision 0049): allocation. An allocation is a record that a sold unit is this
+// buyer's; the unit's `allocated` status follows it. Readiness is worked out on read.
+
+/** "AL-0031": an allocation letter's number, the same across its versions. */
+export function allocationRef(n: number): string {
+  return `AL-${String(n).padStart(4, '0')}`
+}
+
+/** `letter`: issued in Vento with its AL letter; `import`: recorded from a sales register. */
+export const ALLOCATION_SOURCES = ['letter', 'import'] as const
+export type AllocationSource = (typeof ALLOCATION_SOURCES)[number]
+
+/** How slice 7 ends an allocation (cancel or default); unused before then. */
+export const ALLOCATION_END_REASONS = ['cancelled', 'defaulted'] as const
+export type AllocationEndReason = (typeof ALLOCATION_END_REASONS)[number]
+
+/** Settings → Sales: allocation letters from this whole % of cleared money paid. */
+export const DEFAULT_ALLOCATION_THRESHOLD_PERCENT = 50
+export const MIN_ALLOCATION_THRESHOLD_PERCENT = 1
+export const MAX_ALLOCATION_THRESHOLD_PERCENT = 100
+
+/**
+ * Why a sale isn't ready for allocation, in the order they're checked and shown (plan §2): the
+ * first that holds is the one reason given.
+ */
+export const ALLOCATION_NOT_READY_REASONS = [
+  'not_sold',
+  'allocated',
+  'below_threshold',
+  'held_cash',
+  'kyc',
+  'overdue',
+  'blocked',
+  'terms_placeholder',
+  'closed',
+] as const
+export type AllocationNotReadyReason = (typeof ALLOCATION_NOT_READY_REASONS)[number]
+
+/** Where a sale stands on allocation (the detail's header and Documents card). */
+export const ALLOCATION_STATES = ['allocated', 'ready', 'not_ready', 'not_applicable'] as const
+export type AllocationState = (typeof ALLOCATION_STATES)[number]
+
+/** Signed contract versions one subscription may have (service cap; the DB checks 1–20). */
+export const SALES_CONTRACT_VERSIONS_MAX = 20

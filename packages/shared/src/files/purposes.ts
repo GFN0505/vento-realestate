@@ -109,6 +109,8 @@ export const FILE_PURPOSE_KEYS = [
   'letter_of_offer_pdf',
   'receipt_pdf',
   'application_document',
+  'allocation_letter_pdf',
+  'sales_contract',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -256,6 +258,33 @@ export const FILE_PURPOSES = {
     kindMessage: 'Add a photo of your ID (JPG). A CAC certificate may also be a PDF.',
     uploadable: false,
     heldForReview: true,
+  },
+  /**
+   * An allocation letter (Sales slice 6), rendered and stored by the server (0037), as the letter
+   * of offer. Links come from the letter procedures only.
+   */
+  allocation_letter_pdf: {
+    feature: 'sales',
+    module: 'sales',
+    action: 'view',
+    doing: 'download allocation letters',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Allocation letters are made by Vento Real Estate.',
+    uploadable: false,
+  },
+  /**
+   * A signed contract of sale (Sales slice 6), scanned and uploaded by staff: one PDF, checked by
+   * content. Reading one also needs Compliance view (the contract services check it).
+   */
+  sales_contract: {
+    feature: 'sales',
+    module: 'sales',
+    action: 'edit',
+    doing: 'upload signed contracts',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'Upload the signed contract as one PDF, up to 25 MB.',
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

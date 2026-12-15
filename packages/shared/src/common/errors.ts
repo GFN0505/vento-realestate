@@ -619,6 +619,23 @@ export const conflictReason = z.enum([
   'rows_changed',
   /** Undo of an import something now depends on (a receipt, letter, reservation, KYC…). */
   'import_used',
+  // Sales slice 6: allocation. Each message comes from `allocationReason`.
+  /** Allocate a sale that isn't active or completed ("Only sold units can be allocated."). */
+  'not_sold',
+  /** The sale or its unit already has a current allocation ("A-14 is already allocated."). */
+  'already_allocated',
+  /** Cleared % paid is below the threshold ("38% paid · allocation from 50%"). */
+  'below_threshold',
+  /** Enough paid only with cash held for AML review ("… It counts once cleared."). */
+  'held_cash',
+  /** The buyer's KYC isn't satisfied (verified, ID in date, source of funds when due). */
+  'kyc_not_satisfied',
+  /** An instalment is overdue ("… Allocation waits until it's paid."). */
+  'overdue',
+  /** Reissue on a sale with no current allocation. */
+  'not_allocated',
+  /** Reissue on an allocation recorded from the sales register: it has no letter. */
+  'import_allocation',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

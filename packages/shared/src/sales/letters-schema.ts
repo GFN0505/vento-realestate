@@ -94,3 +94,28 @@ export type LetterOfOfferSnapshot = z.infer<typeof letterOfOfferSnapshot>
 
 /** The letter's first paragraph and the email's first line say the same thing. */
 export const LETTER_PAYMENTS_MISSING = 'Payment details will follow from our finance team.'
+
+/**
+ * The allocation letter's snapshot (slice 6 plan §4): the letterhead, then what was paid when it
+ * was issued, in the plan's currency (the NGN line and rate beside a foreign one).
+ */
+export const allocationLetterSnapshot = letterHead.extend({
+  version: z.literal(LETTER_SNAPSHOT_VERSION),
+  money: z.object({
+    currency,
+    contractPrice: amount,
+    contractPriceNgn: amount,
+    fx: z.object({ rate: z.string(), source: fxRateSource, date: isoDate }).nullable(),
+    /** Contract price plus charges. */
+    contractTotal: amount,
+    /** As payments reads it (subscriptionMoney): held AML cash counts on the balance. */
+    received: amount,
+    /** Of the total, rounded down (100 only when fully paid). */
+    percentPaid: z.number().int().min(0).max(100),
+    balance: amount,
+    nextDue: z.object({ dueOn: isoDate, amount }).nullable(),
+    /** The Lagos day the figures were read. */
+    asAt: isoDate,
+  }),
+})
+export type AllocationLetterSnapshot = z.infer<typeof allocationLetterSnapshot>

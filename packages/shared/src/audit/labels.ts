@@ -484,6 +484,9 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'sales.document.issued': s('sales', 'Issued a letter of offer', salesWhat.documentIssued),
   'sales.document.emailed': s('sales', 'Emailed a letter of offer', salesWhat.documentEmailed),
   'sales.document.voided': s('sales', 'Voided a letter of offer', salesWhat.documentVoided),
+  'sales.allocation.issued': s('sales', 'Allocated a unit', salesWhat.allocationIssued),
+  'sales.document.uploaded': s('sales', 'Uploaded a signed contract', salesWhat.documentUploaded),
+  'sales.contract.removed': s('sales', 'Removed a signed contract', salesWhat.contractRemoved),
   'sales.kyc.reopened': s('compliance', 'Reopened KYC (ID expired)', salesWhat.kycReopened),
   'sales.letter_terms.updated': s(
     'sales',

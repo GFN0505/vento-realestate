@@ -20,6 +20,16 @@ const named = (verb: string, fallback: string, key: string) => (e: Event) => {
   return on(name ? `${verb} ${name}` : fallback, e)
 }
 
+/** Which letter a document event is about: `metadata.kind`, else its number's prefix. */
+function letterWords(e: Event): 'allocation letter' | 'letter of offer' {
+  const kind = text(e, 'kind')
+  if (kind) return kind === 'allocation_letter' ? 'allocation letter' : 'letter of offer'
+  const n = text(e, 'number') ?? e.targetLabel ?? ''
+  return n.startsWith('AL-') ? 'allocation letter' : 'letter of offer'
+}
+
+const a = (words: string) => `${/^[aeiou]/.test(words) ? 'an' : 'a'} ${words}`
+
 /** "Added 60 units, A-01 to C-20". */
 function unitsCreated(e: Event): string {
   const n = e.metadata?.count
@@ -131,10 +141,18 @@ export const salesWhat = {
   discountRequested: (e: Event) => on('Asked for a discount above the limit', e),
   documentIssued: (e: Event) => {
     const n = text(e, 'number')
-    return on(n ? `Issued letter of offer ${n}` : 'Issued a letter of offer', e)
+    const kind = letterWords(e)
+    return on(n ? `Issued ${kind} ${n}` : `Issued ${a(kind)}`, e)
   },
-  documentEmailed: (e: Event) => on('Emailed a letter of offer', e),
-  documentVoided: (e: Event) => on('Voided a letter of offer', e),
+  documentEmailed: (e: Event) => on(`Emailed ${a(letterWords(e))}`, e),
+  documentVoided: (e: Event) => on(`Voided ${a(letterWords(e))}`, e),
+  // Slice 6: the subscription is the target; the AL number and % in metadata.
+  allocationIssued: (e: Event) => {
+    const n = text(e, 'number')
+    return on(n ? `Allocated the unit · ${n}` : 'Allocated the unit', e)
+  },
+  documentUploaded: (e: Event) => on('Uploaded a signed contract', e),
+  contractRemoved: (e: Event) => on('Removed a signed contract version', e),
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
   applicationSent: (e: Event) =>

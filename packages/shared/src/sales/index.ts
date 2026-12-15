@@ -1,3 +1,5 @@
+export * from './allocation-schema'
+export * from './allocation-words'
 export * from './application-checks'
 export * from './application-form-schema'
 export * from './applications'
