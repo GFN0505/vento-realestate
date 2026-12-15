@@ -64,6 +64,26 @@ describe('Settings → Sales', () => {
     expect(screen.getByRole('heading', { name: 'Holds and offers' })).toBeVisible()
   })
 
+  it('shows the allocation threshold in %, and refuses one outside 1 to 100 beside it', async () => {
+    const user = userEvent.setup()
+    renderPage(true)
+    const threshold = screen.getByLabelText('Allocation threshold')
+    expect(threshold).toHaveValue('50')
+    expect(screen.getByRole('heading', { name: 'Allocation' })).toBeVisible()
+    expect(screen.getByText(/once a buyer has paid this much of the total/)).toBeVisible()
+    await user.clear(threshold)
+    await user.type(threshold, '120')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter a whole number from 1 to 100')).toBeVisible()
+    expect(threshold).toHaveValue('120')
+    expect(threshold).toHaveFocus()
+  })
+
+  it('reads the allocation threshold only, for someone without every company', () => {
+    renderPage(false)
+    expect(screen.getByLabelText('Allocation threshold')).toBeDisabled()
+  })
+
   it('says what is wrong next to the field and keeps what was typed', async () => {
     const user = userEvent.setup()
     renderPage(true)

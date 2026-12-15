@@ -17,6 +17,7 @@ export const SETTINGS_FIELDS = [
   'holdHours',
   'holdLimit',
   'offerDays',
+  'allocationThresholdPercent',
 ] as const
 export type SettingsKey = (typeof SETTINGS_FIELDS)[number]
 /** The numbers as typed, and the default finish ('' = not stated). */
@@ -36,6 +37,7 @@ export function valuesFrom(s: SalesSettings): SettingsValues {
     holdHours: String(s.holdHours),
     holdLimit: String(s.holdLimit),
     offerDays: String(s.offerDays),
+    allocationThresholdPercent: String(s.allocationThresholdPercent),
     defaultFinishState: s.defaultFinishState ?? '',
   }
 }
@@ -46,6 +48,7 @@ const NUMBER_WORDS: Partial<Record<SettingsKey, string>> = {
   holdHours: 'Enter whole hours',
   holdLimit: 'Enter a whole number',
   offerDays: 'Enter whole days',
+  allocationThresholdPercent: 'Enter a whole number from 1 to 100',
 }
 
 export function parseSettings(values: SettingsValues, version: number) {
@@ -56,6 +59,7 @@ export function parseSettings(values: SettingsValues, version: number) {
     holdHours: whole(values.holdHours),
     holdLimit: whole(values.holdLimit),
     offerDays: whole(values.offerDays),
+    allocationThresholdPercent: whole(values.allocationThresholdPercent),
     defaultFinishState: finishOf(values.defaultFinishState),
   }
   const result = updateSalesSettingsInput.safeParse(input)
