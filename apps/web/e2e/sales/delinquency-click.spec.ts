@@ -61,7 +61,10 @@ test('Overdue buyers: search, where, sort, chips, Clear filters, boxes, the bar 
   // The boxes: the page's (computer) or Select (phone), a row's, and the bar's Clear.
   if (phone(testInfo)) {
     await grace.getByRole('button', { name: 'Select' }).click()
-    await expect(grace.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(grace.getByRole('button', { name: 'Done' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   } else {
     await grace.getByRole('checkbox', { name: 'Select every buyer on this page' }).click()
     await expect(grace.getByText('1 selected')).toBeVisible()
@@ -213,7 +216,10 @@ test('Home: the Overdue tile, the panel’s buyer and See all, and the promise i
 }) => {
   const grace = await signIn('sales')
   await grace.goto('/')
-  await grace.getByRole('link', { name: /Overdue/ }).filter({ hasText: '₦12.6m' }).click()
+  await grace
+    .getByRole('link', { name: /Overdue/ })
+    .filter({ hasText: '₦12.6m' })
+    .click()
   await expect(grace).toHaveURL(/\/sales\/overdue/)
   await grace.goBack()
   const panel = grace.getByRole('region', { name: 'Overdue buyers' })

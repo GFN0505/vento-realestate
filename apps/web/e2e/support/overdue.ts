@@ -32,12 +32,20 @@ export function lagosDayPlus(days: number, now = new Date()): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "2026-12-20" → "20 Dec". */
-export const dayMonth = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
+export const dayMonth = (iso: string) =>
+  `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 
 /** Tunde's row: a table row on a computer, a card on a phone. */
-export function overdueRowOf(page: Page, buyer: string, testInfo: { project: { name: string } }): Locator {
+export function overdueRowOf(
+  page: Page,
+  buyer: string,
+  testInfo: { project: { name: string } },
+): Locator {
   return phone(testInfo)
-    ? page.getByRole('list', { name: 'Overdue buyers' }).getByRole('listitem').filter({ hasText: buyer })
+    ? page
+        .getByRole('list', { name: 'Overdue buyers' })
+        .getByRole('listitem')
+        .filter({ hasText: buyer })
     : page.getByRole('row').filter({ hasText: buyer })
 }
 
