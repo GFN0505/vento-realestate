@@ -334,3 +334,21 @@ export const SALES_CONTRACT_VERSIONS_MAX = 20
 
 /** Versions one allocation letter may have (service cap; the DB checks it too). */
 export const ALLOCATION_LETTER_VERSIONS_MAX = 20
+
+/** Slice 7: what came of a call with the buyer (plan §2). */
+export const CALL_OUTCOMES = ['reached', 'no_answer', 'promised_to_pay', 'disputes'] as const
+export type CallOutcome = (typeof CALL_OUTCOMES)[number]
+
+/** The Log call sheet's four choices and the history's words. */
+export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
+  reached: 'Reached',
+  no_answer: 'No answer',
+  promised_to_pay: 'Promised to pay',
+  disputes: 'Disputes the amount',
+}
+
+/** A promise is at most this many days ahead (question 10): it can't silence reminders for months. */
+export const PROMISE_MAX_DAYS = 30
+export const CALL_NOTE_MAX = 500
+/** The *Calls and reminders* card shows the newest this many. */
+export const CONTACT_HISTORY_MAX = 10

@@ -324,6 +324,12 @@ export const AUDIT_ACTIONS = [
   'sales.kyc.reopened',
   /** A project's letter terms: body length before → after, never the text. */
   'sales.letter_terms.updated',
+  /**
+   * Slice 7: a call with the buyer logged on a sale. Targets the subscription;
+   * `metadata.outcome`, `promiseOn` (with a promise), `entityId`, `projectId`. Never the note:
+   * it can hold anything the buyer said.
+   */
+  'sales.call.logged',
   // Sales slice 4: the buyer application form. Applications target
   // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
   // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any

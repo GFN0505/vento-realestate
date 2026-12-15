@@ -499,6 +499,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Changed the letter terms',
     salesWhat.letterTermsUpdated,
   ),
+  'sales.call.logged': s('sales', 'Logged a call with a buyer', salesWhat.callLogged),
   'sales.application.sent': s('sales', 'Sent an application form', salesWhat.applicationSent),
   'sales.application.submitted': s(
     'sales',
