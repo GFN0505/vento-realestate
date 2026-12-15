@@ -606,6 +606,9 @@ export const conflictReason = z.enum([
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
   'request_key_reused',
+  // Sales slice 7: statements of account.
+  /** Three statements emailed to one sale's buyer today already. */
+  'recently_sent',
   // Sales slice 4: the buyer application form.
   /** The organization already has 500 open links ("… Withdraw some first."). */
   'too_many_open_links',

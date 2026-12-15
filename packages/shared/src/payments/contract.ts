@@ -150,8 +150,9 @@ export const statementsContract = {
   /** sales.view or finance.view. The PDF, drawn now; audited. CONFLICT `pdf_failed`. */
   pdf: finance.input(statementInput).output(z.file()),
   /**
-   * sales.view or finance.view. Emails the PDF to the sale's buyer only; audited when sent.
-   * CONFLICT `no_email`, `pdf_failed`. Rate-limited.
+   * sales.create or finance.edit (as emailing a letter). Emails the PDF to the sale's buyer only;
+   * audited when sent. At most 3 a sale per Lagos day. CONFLICT `no_email`, `pdf_failed`,
+   * `recently_sent`. Rate-limited (5 a minute).
    */
   email: finance.input(emailStatementInput).output(emailStatementOutput),
 }

@@ -60,13 +60,18 @@ export const statementSnapshot = z.object({
       status: z.enum(INSTALMENT_STATUSES),
     }),
   ),
-  /** Oldest first. Held cash has no number until its receipt goes out. */
+  /**
+   * Oldest first. Held cash has no number until its receipt goes out; cash held and then reversed
+   * without a receipt never counted and is left off. Strict: a line carries nothing else (no hold
+   * reason, no status), so nothing about a review can reach a renderer.
+   */
   receipts: z.array(
-    z.object({
+    z.strictObject({
       number: z.string().nullable(),
       receivedOn: isoDate,
       method: z.enum(RECEIPT_METHODS).nullable(),
       amount,
+      currency,
       state: z.enum(STATEMENT_RECEIPT_STATES),
       reversedOn: isoDate.nullable(),
     }),
@@ -85,7 +90,8 @@ export type StatementSnapshot = z.infer<typeof statementSnapshot>
 
 export const statementInput = z.strictObject({ subscriptionId: id })
 export const emailStatementInput = z.strictObject({ subscriptionId: id })
-export const emailStatementOutput = z.object({ emailed: z.enum(['sent', 'failed']) })
+/** `skipped`: not allowed to send here (the staging allow-list), as letters report it. */
+export const emailStatementOutput = z.object({ emailed: z.enum(['sent', 'failed', 'skipped']) })
 
 /** The statement's words, shared by the PDF and the email. */
 export const STATEMENT_WORDS = {
@@ -97,4 +103,5 @@ export const STATEMENT_WORDS = {
   opening: (asAt: string) => `Paid to date as at ${asAt}`,
   noReceipts: 'No payments received yet.',
   noEmail: 'The buyer has no email address. Add one, or download the statement and share it.',
+  recentlySent: 'A statement already went to this buyer today.',
 } as const

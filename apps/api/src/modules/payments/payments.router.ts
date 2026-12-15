@@ -99,8 +99,9 @@ const clearCash = requirePermission('compliance', 'edit', 'clear held cash')
 const seeSales = requirePermission('sales', 'view', 'see subscriptions')
 const pickerLimit = userRateLimit('receipt-subscriptions', 60)
 const pdfLimit = userRateLimit('receipt-pdf', 30)
-// Each statement is drawn on request (a full render), and the email reaches a buyer.
+// Each statement is drawn on request (a full render); an email also reaches a buyer, so fewer.
 const statementLimit = userRateLimit('finance.statements', 30)
+const statementEmailLimit = userRateLimit('finance.statements.email', 5)
 
 const today = () => lagosTodayIso()
 
@@ -199,8 +200,8 @@ export const financeRouter = {
       return { receipt: out.receipt, noOtherClearer: out.noOtherClearer, emailed }
     }),
   },
-  // Sales view or Finance view, checked in the service (either reads a sale's money): no
-  // middleware permission here, so a Sales-only member isn't refused before the service asks.
+  // "Either of two" permissions, checked in the service: download needs Sales view or Finance
+  // view, email Sales create or Finance edit. No single middleware permission fits either pair.
   statements: {
     pdf: member.finance.statements.pdf
       .use(statementLimit)
@@ -208,7 +209,7 @@ export const financeRouter = {
         statementPdf(serviceContext(context), input.subscriptionId, today()),
       ),
     email: member.finance.statements.email
-      .use(statementLimit)
+      .use(statementEmailLimit)
       .handler(({ context, input }) =>
         emailStatement(serviceContext(context), context.mailer, input.subscriptionId, today()),
       ),

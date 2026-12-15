@@ -91,6 +91,7 @@ export function headerSafe(value: string): string {
 export function withSafeHeaders(message: EmailMessage): EmailMessage {
   return {
     ...message,
+    to: headerSafe(message.to),
     subject: headerSafe(message.subject),
     ...(message.fromName !== undefined && { fromName: headerSafe(message.fromName) }),
     ...(message.replyTo && {

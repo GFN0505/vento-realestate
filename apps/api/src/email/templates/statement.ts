@@ -29,7 +29,8 @@ export function statementEmail(s: StatementSnapshot): RenderedEmail {
     overdue,
     next,
     'The full statement is attached.',
-    'If anything doesn’t match your records, reply to this email.',
+    // Only when replies reach the developer (its brand's email is the reply-to).
+    s.brand.contact?.email ? 'If anything doesn’t match your records, reply to this email.' : null,
     'We will never ask you to pay into a new account by email.',
   ].filter((l): l is string => l !== null)
   const contact = s.brand.contact

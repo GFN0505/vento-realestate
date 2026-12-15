@@ -4,29 +4,41 @@ import {
   receiptRef,
   STATEMENT_VERSION,
   type StatementSnapshot,
+  statementSnapshot as statementSchema,
   subscriptionRef,
 } from '@vento/shared'
 import { and, asc, eq } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { consistentRead } from '@/db/consistent-read'
 import { contacts, entities, projects, receipts, units } from '@/db/schema'
 import { brandFor } from '@/modules/branding/brand-for'
-import { scheduleOf, subscriptionMoney } from '../money-read'
+import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
 import { type MoneySubscription, subscriptionInScope } from '../receipt-access'
 import { neverIssued } from '../receipt-delivery'
 
 // What one sale's statement prints (Sales slice 7 plan §5), read when asked: the money read
 // (one rule for paid, overdue and balance), every receipt on the sale with its state, the opening
-// position, the developer's brand and payment accounts. Nothing is stored (question 12).
+// position, the developer's brand and payment accounts. Nothing is stored (question 12). Every
+// read runs in one repeatable-read, read-only transaction, and the summary and the schedule come
+// from the same rows, so a receipt landing meanwhile can't make the statement disagree with itself.
 //
-// Held cash is `to_follow` with no number and no reason: the buyer must never learn that a
-// payment is under review (tipping-off), so the reason is never even read here.
+// Held cash is `to_follow` with no number. Its hold reason is never selected here, and the
+// snapshot is parsed with its strict schema, so no reason can reach the PDF or the email
+// (tipping-off).
 
 export type StatementCtx = Pick<
   ServiceContext,
   'db' | 'organizationId' | 'organizationName' | 'member'
 >
+
+/** The statement and what its audit event needs (the sale's company and project). */
+export type Statement = {
+  snapshot: StatementSnapshot
+  entityId: string
+  projectId: string
+}
 
 async function factsOf(db: DbOrTx, organizationId: string, s: MoneySubscription) {
   const [f] = await db
@@ -60,7 +72,7 @@ async function factsOf(db: DbOrTx, organizationId: string, s: MoneySubscription)
   return f
 }
 
-/** Every receipt on the sale (any state), oldest first, with what the statement says of it. */
+/** Every receipt on the sale that counts or once counted, oldest first, as the statement says it. */
 async function receiptLines(
   db: DbOrTx,
   organizationId: string,
@@ -73,6 +85,7 @@ async function receiptLines(
       receivedOn: receipts.receivedOn,
       method: receipts.method,
       amount: receipts.amount,
+      currency: receipts.currency,
       status: receipts.status,
       heldAt: receipts.heldAt,
       clearedAt: receipts.clearedAt,
@@ -88,45 +101,42 @@ async function receiptLines(
     opening: opening ? { amount: opening.amount, asAt: opening.receivedOn } : null,
     receipts: rows
       .filter((r) => r.kind === 'receipt')
-      .map((r) => {
-        const state =
-          r.status === 'reversed' ? 'reversed' : r.status === 'held' ? 'to_follow' : 'counted'
-        return {
-          // A receipt that never went out (held, or reversed while held) shows no number.
-          number: !neverIssued(r) && r.number !== null ? receiptRef(r.number) : null,
-          receivedOn: r.receivedOn,
-          method: r.method,
-          amount: r.amount,
-          state,
-          reversedOn: r.reversedAt ? lagosTodayIso(r.reversedAt) : null,
-        }
-      }),
+      // Cash held and then reversed without a receipt never counted and was never issued.
+      .filter((r) => !(r.status === 'reversed' && neverIssued(r)))
+      .map((r) => ({
+        // Held cash shows no number until its receipt goes out.
+        number: !neverIssued(r) && r.number !== null ? receiptRef(r.number) : null,
+        receivedOn: r.receivedOn,
+        method: r.method,
+        amount: r.amount,
+        currency: r.currency as Currency,
+        state:
+          r.status === 'reversed'
+            ? ('reversed' as const)
+            : r.status === 'held'
+              ? ('to_follow' as const)
+              : ('counted' as const),
+        reversedOn: r.reversedAt ? lagosTodayIso(r.reversedAt) : null,
+      })),
   }
 }
 
-/**
- * The statement of one sale in the member's scope (NOT_FOUND otherwise), as at `today` (Lagos).
- * Reads only: safe outside a transaction, every figure from committed rows.
- */
-export async function statementSnapshot(
+async function build(
+  db: DbOrTx,
   ctx: StatementCtx,
-  subscriptionId: string,
+  s: MoneySubscription,
   today: string,
 ): Promise<StatementSnapshot> {
-  const s = await subscriptionInScope(ctx.db, ctx, subscriptionId)
-  // One after another: inside a transaction the reads share one client.
-  const facts = await factsOf(ctx.db, ctx.organizationId, s)
-  const money = await subscriptionMoney(ctx.db, ctx.organizationId, [s], today)
-  const lines = await scheduleOf(ctx.db, ctx.organizationId, s.id, today)
-  const received = await receiptLines(ctx.db, ctx.organizationId, s.id)
-  const brand = await brandFor(ctx.db, ctx.organizationId, s.entityId)
-  const instructions = await paymentInstructions(ctx.db, ctx, {
+  const facts = await factsOf(db, ctx.organizationId, s)
+  const read = await moneyAndSchedule(db, ctx.organizationId, s.id, today)
+  if (!read) throw new Error('statement: no money read for the subscription')
+  const { money: m, lines } = read
+  const received = await receiptLines(db, ctx.organizationId, s.id)
+  const brand = await brandFor(db, ctx.organizationId, s.entityId)
+  const instructions = await paymentInstructions(db, ctx, {
     ...s,
     number: subscriptionRef(s.number),
   })
-  const m = money.get(s.id)
-  if (!m) throw new Error('statement: no money read for the subscription')
-  const currency = s.currency as Currency
   return {
     version: STATEMENT_VERSION,
     asAt: today,
@@ -160,7 +170,7 @@ export async function statementSnapshot(
       location: [facts.area, facts.lga, facts.state].filter(Boolean).join(', '),
     },
     plan: { name: s.planName },
-    currency,
+    currency: s.currency as Currency,
     fx:
       s.fxRate && s.fxRateSource && s.fxRateDate
         ? { rate: s.fxRate, source: s.fxRateSource, date: s.fxRateDate }
@@ -190,4 +200,23 @@ export async function statementSnapshot(
     ...received,
     paymentInstructions: instructions,
   }
+}
+
+/**
+ * The statement of one sale in the member's scope (NOT_FOUND otherwise), as at `today` (Lagos),
+ * read from one snapshot of the database and checked against its schema.
+ */
+export function loadStatement(
+  ctx: StatementCtx,
+  subscriptionId: string,
+  today: string,
+): Promise<Statement> {
+  return consistentRead(ctx.db, async (tx) => {
+    const s = await subscriptionInScope(tx, ctx, subscriptionId)
+    return {
+      snapshot: statementSchema.parse(await build(tx, ctx, s, today)),
+      entityId: s.entityId,
+      projectId: s.projectId,
+    }
+  })
 }

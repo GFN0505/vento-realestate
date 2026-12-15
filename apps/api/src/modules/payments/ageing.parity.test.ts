@@ -7,7 +7,13 @@ import { TODAY } from '@/modules/sales/sales.test-world'
 import { sweepSales } from '@/modules/sales/settle'
 import { withRollback } from '@/test/db'
 import { createMember, createUnits } from '@/test/factories'
-import { bucketSql, overdueDaysSql, overdueFactsSql, overdueTotals } from './ageing'
+import {
+  activeOverdueFactsSql,
+  bucketSql,
+  overdueDaysSql,
+  overdueFactsSql,
+  overdueTotals,
+} from './ageing'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { importOpeningPositions } from './opening-positions'
 import { AS_AT, TODAY as IMPORT_TODAY, importedWorld } from './opening-positions.test-world'
@@ -42,7 +48,14 @@ async function salesOf(tx: DbOrTx, organizationId: string, ids: readonly string[
     )
 }
 
-async function sqlFacts(tx: DbOrTx, organizationId: string, ids: readonly string[], today: string) {
+async function sqlFacts(
+  tx: DbOrTx,
+  organizationId: string,
+  ids: readonly string[],
+  today: string,
+  activeOnly = false,
+) {
+  const facts = activeOnly ? activeOverdueFactsSql : overdueFactsSql
   const { rows } = await tx.execute<{
     id: string
     amount: string
@@ -56,7 +69,7 @@ async function sqlFacts(tx: DbOrTx, organizationId: string, ids: readonly string
       ${overdueDaysSql(sql`f.oldest_due_on`, today)} as days,
       ${bucketSql(sql`f.oldest_due_on`, today)} as bucket,
       f.amount_ngn_approx::text as amount_ngn_approx
-    from subscriptions s cross join lateral ${overdueFactsSql(sql`s`, today)} as f
+    from subscriptions s cross join lateral ${facts(sql`s`, today)} as f
     where s.organization_id = ${organizationId}
       and s.id in (${sql.join(
         ids.map((id) => sql`${id}::uuid`),
@@ -106,7 +119,8 @@ async function tsTotals(tx: DbOrTx, organizationId: string, sales: readonly Sale
     if (!o) continue
     const c = byCurrency.get(s.currency) ?? { amount: new Decimal(0), sales: 0 }
     byCurrency.set(s.currency, { amount: c.amount.plus(o.amount), sales: c.sales + 1 })
-    ngn = ngn.plus(new Decimal(o.amount).times(s.fxRate ?? 1))
+    // Each sale rounded to the kobo, then summed (owner, 15 Dec 2026).
+    ngn = ngn.plus(s.fxRate ? amountNgn(o.amount, s.fxRate) : o.amount)
   }
   return {
     amountNgnApprox: toMoneyString(ngn),
@@ -128,15 +142,37 @@ async function expectParity(tx: DbOrTx, organizationId: string, ids: string[], d
   }
 }
 
-/** The receipts world with four more 3-bed terraces on the list (A-05 to A-08). */
+/** The receipts world with five more 3-bed terraces on the list (A-05 to A-09). */
 async function gridWorld(tx: DbOrTx) {
   const w = await receiptsWorld(tx)
   await createUnits(tx, w.org, w.vg, {
     type: w.t3,
-    numbers: ['A-05', 'A-06', 'A-07', 'A-08'],
+    numbers: ['A-05', 'A-06', 'A-07', 'A-08', 'A-09'],
     areaId: w.blocks.a.id,
   })
   return w
+}
+
+/**
+ * Moves a sale's version-1 deposit to 20 days after its first instalment (test-only: no service
+ * reorders rows), so position order and due-date order differ. Returns the first instalment's day.
+ */
+async function swapDeposit(tx: DbOrTx, subscriptionId: string): Promise<string> {
+  const rows = await tx
+    .select()
+    .from(scheduleRows)
+    .where(eq(scheduleRows.subscriptionId, subscriptionId))
+    .orderBy(scheduleRows.position)
+  const deposit = rows.find((r) => r.kind === 'deposit')
+  const first = rows.find((r) => r.kind === 'instalment')
+  if (!deposit || !first) throw new Error('expected a deposit and an instalment')
+  await tx.execute(sql`set local session_replication_role = replica`)
+  await tx
+    .update(scheduleRows)
+    .set({ dueOn: addDays(first.dueOn, 20) })
+    .where(eq(scheduleRows.id, deposit.id))
+  await tx.execute(sql`set local session_replication_role = origin`)
+  return first.dueOn
 }
 
 /** Copies a sale's version-1 rows as version 2, `shift` days later (no reschedule service yet). */
@@ -178,7 +214,7 @@ describe('ageing parity: overdueFactsSql and bucketSql against subscriptionMoney
         requestId: asked.requestId,
         decision: 'approve',
       })
-      // Active with cash held for AML review on top (it counts, but no row takes it).
+      // Active with cash held for AML review on top (it counts and is allocated like any receipt).
       const held = await w.offer('A-05', w.adaeze.id)
       await w.record(w.tunde.user, held, DEPOSIT)
       expect((await w.record(w.tunde.user, held, '6000000.00', { method: 'cash' })).held).toBe(true)
@@ -203,15 +239,34 @@ describe('ageing parity: overdueFactsSql and bucketSql against subscriptionMoney
       if (!offer) throw new Error('missing')
       await sweepSales(tx, new Date(`${offer.offerValidUntil}T23:30:00Z`))
       expect(await w.status(lapsed)).toBe('lapsed')
+      // Offered and part paid, its rows' due dates out of position order: instalment 1 is due first.
+      const swapped = await w.offer('A-09', w.adaeze.id)
+      await w.record(w.tunde.user, swapped, '1000000.00')
+      const firstDue = await swapDeposit(tx, swapped)
 
-      const ids = [paid, part, held, gbp, versioned, lapsed]
+      const ids = [paid, part, held, gbp, versioned, lapsed, swapped]
       const due = offer.offerValidUntil
       const days = [TODAY, ...[0, 1, 30, 31, 60, 61, 90, 91, 200, 800].map((d) => addDays(due, d))]
       await expectParity(tx, w.org.id, ids, days)
       // Not a vacuous match: late on, every sale but the lapsed one is overdue.
-      const late = await sqlFacts(tx, w.org.id, ids, addDays(due, 800))
+      const lateDay = addDays(due, 800)
+      const late = await sqlFacts(tx, w.org.id, ids, lateDay)
       expect([...late.keys()].sort()).toEqual(ids.filter((id) => id !== lapsed).sort())
       expect(late.get(gbp)?.amountNgnApprox).not.toBe(late.get(gbp)?.amount)
+      // Oldest is the earliest due date, not the first row by position, in SQL and in TS.
+      expect(late.get(swapped)?.oldestDueOn).toBe(firstDue)
+      const tsSwapped = await subscriptionMoney(
+        tx,
+        w.org.id,
+        [{ id: swapped, currency: 'NGN' }],
+        lateDay,
+      )
+      expect(tsSwapped.get(swapped)?.overdue?.oldestDueOn).toBe(firstDue)
+      // The active variant: the same facts for active sales, none for offered or lapsed ones.
+      const active = await sqlFacts(tx, w.org.id, ids, lateDay, true)
+      const activeIds = [paid, held, gbp, versioned]
+      expect([...active.keys()].sort()).toEqual(activeIds.sort())
+      for (const id of activeIds) expect(active.get(id)).toEqual(late.get(id))
 
       // The offered sale's deposit is its oldest row: each bucket edge lands where the spec says.
       const edge = async (d: number) =>

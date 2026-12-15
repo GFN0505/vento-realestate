@@ -164,9 +164,21 @@ export function Line({ label, value, strong }: { label: string; value: string; s
   )
 }
 
-export function Heading({ children, accent }: { children: ReactNode; accent: string }) {
+/** A section heading. `keepWithNext` moves it to the next page rather than leave it at a foot. */
+export function Heading({
+  children,
+  accent,
+  keepWithNext,
+}: {
+  children: ReactNode
+  accent: string
+  keepWithNext?: boolean
+}) {
   return (
-    <View style={{ marginTop: 14, marginBottom: 6, flexDirection: 'row', alignItems: 'center' }}>
+    <View
+      minPresenceAhead={keepWithNext ? 48 : undefined}
+      style={{ marginTop: 14, marginBottom: 6, flexDirection: 'row', alignItems: 'center' }}
+    >
       <View style={{ width: 3, height: 11, backgroundColor: accent, marginRight: 6 }} />
       <Text style={{ fontSize: 10.5, fontWeight: 600 }}>{children}</Text>
     </View>

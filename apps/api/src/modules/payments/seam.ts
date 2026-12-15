@@ -5,6 +5,7 @@
 // 6 the cleared % paid and overdue as SQL, for readiness to allocate (decision 0049); Sales slice 7
 // ageing as SQL (overdue facts, buckets and totals) for Overdue buyers and Home.
 export {
+  activeOverdueFactsSql,
   bucketSql,
   type OverdueTotals,
   overdueDaysSql,

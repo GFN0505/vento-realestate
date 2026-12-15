@@ -208,8 +208,8 @@ Not touched: receipts (never edited; an ended sale's receipts can't be reversed,
 | `sales.reminders.send` | finance | `sendRemindersInput` → counts; emails after commit | NOT_FOUND; BAD_REQUEST `too_many` (> 50); idempotent on `requestKey` |
 | `sales.subscriptions.endQuote` | sales | `endQuoteInput` → quote, blockers, effects | NOT_FOUND; BAD_REQUEST `effective_on` |
 | `sales.subscriptions.end` | sales | `endSubscriptionInput` → result | NOT_FOUND; CONFLICT `stale`, `not_endable` ("Only offered or active sales can be cancelled."), `not_overdue` ("Only overdue subscriptions can be marked as defaulted."), `cash_held`, `reversal_waiting`, `end_waiting`, `money_received` (a payment landed while the sheet was open), `no_rule` (engine wording: "Cancelling a subscription needs an approval rule for Victoria Gardens Dev. Ltd. Ask an owner to add one in Approval rules."); BAD_REQUEST `kept_over_received`, `change_reason` |
-| `payments.statements.pdf` | finance | `statementInput` → `z.file()` (drawn now) | NOT_FOUND; CONFLICT `pdf_failed` |
-| `payments.statements.email` | finance | `emailStatementInput` → `{ emailed: 'sent' | 'failed' }` | NOT_FOUND; CONFLICT `no_email`, `pdf_failed`; rate-limited (`letterLimit`) |
+| `finance.statements.pdf` | finance | `statementInput` → `z.file()` (drawn now) | NOT_FOUND; CONFLICT `pdf_failed` |
+| `finance.statements.email` | finance | `emailStatementInput` → `{ emailed: 'sent' | 'failed' | 'skipped' }` | NOT_FOUND; CONFLICT `no_email`, `recently_sent` (3 a sale per Lagos day, counted from the audit trail), `pdf_failed`; rate-limited (5 a minute per person) |
 | `payments.settings.get` / `.setReminders` | finance | → `paymentSettings` | FORBIDDEN by middleware; CONFLICT `stale` |
 | `payments.refunds.get` | finance | `{subscriptionId}` → `refundSummary | null` | NOT_FOUND |
 | `payments.refunds.recordPayment` | finance | `recordRefundPaymentInput` → `refundPayment`; idempotent on `requestKey` | NOT_FOUND; CONFLICT `over_due` ("Only ₦13,800,000.00 is still due."), `account_unavailable`; BAD_REQUEST `paid_on`, `fx` |
@@ -259,7 +259,7 @@ Statements and refunds read are also allowed to `sales.view` holders from the su
 - `modules/sales/subscriptions-read.ts`: `ending`, `pendingEnd`, `promise`, `can`; the list chip `refund_due` (Finance view; refunds with outstanding > 0).
 - `modules/sales/register-import/undo.ts`: refusals "SUB-0214 was cancelled since the import" (the status refusal names the ending), "SUB-0214 has a call logged since the import", "…has a reminder sent since the import".
 
-**Router:** `sales.router.ts` mounts `overdue.list`, `calls.*`, `reminders.*`, `subscriptions.endQuote`, `.end`; `payments.router.ts` mounts `statements.*`, `settings.*`, `refunds.*`; `finance.home` on the finance router. `reminders.send` and `statements.email` use `letterLimit` (they send email). The approval registry gains `endPlugin`.
+**Router:** `sales.router.ts` mounts `overdue.list`, `calls.*`, `reminders.*`, `subscriptions.endQuote`, `.end`; `payments.router.ts` mounts `finance.statements.*`, `settings.*`, `refunds.*`; `finance.home` on the finance router. `reminders.send` uses `letterLimit`; `finance.statements.email` has its own limit (5 a minute) and the daily cap per sale. The approval registry gains `endPlugin`.
 
 ## 6. Permissions, UI and copy
 
@@ -271,7 +271,8 @@ Statements and refunds read are also allowed to `sales.view` holders from the su
 | `subscriptions.endQuote` | `sales.view` with access | as view |
 | `subscriptions.end` (at once, or to request) | `sales.edit` with access | Owner, Admin, Sales |
 | Approve `sales.subscription.end` | `sales.approve`, named in the rule's step, not the maker | Finance, then Owner (default rule) |
-| `statements.pdf`, `.email` | `sales.view` or `finance.view`, with access | as view, plus Finance |
+| `finance.statements.pdf` | `sales.view` or `finance.view`, with access | as view, plus Finance |
+| `finance.statements.email` | `sales.create` or `finance.edit`, with access (as emailing a letter) | Owner, Admin, Sales, Finance |
 | `settings.setReminders` | `finance.edit` and every company | Owner, Admin, Finance |
 | `refunds.get` | `sales.view` or `finance.view`, with access | as view |
 | `refunds.recordPayment` | `finance.create` in the refund's company | Owner, Admin, Finance |
@@ -325,7 +326,7 @@ Server-side in middleware (`requirePermission`); the "or" pairs and the every-co
 ## 7. Files
 
 **PR 1 · `feat/payments-ageing-statement` (payments, API; no migration)**
-- `packages/shared/src/payments/statement-schema.ts` (new), `index.ts`, `contract.ts` (`statements.*`).
+- `packages/shared/src/payments/statement-schema.ts` (new), `index.ts`, `contract.ts` (`finance.statements.*`).
 - `packages/shared/src/audit/actions.ts`, `labels.ts`: `finance.statement.issued`.
 - `apps/api/src/modules/payments/ageing.ts` (+ `ageing.parity.test.ts`): `overdueFactsSql`, `bucketSql`; `seam.ts` exports.
 - `apps/api/src/modules/payments/statement/statement-snapshot.ts`, `statement.service.ts` (+ tests).

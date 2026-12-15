@@ -1,8 +1,10 @@
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { statementFixture } from '@/test/letter-snapshots'
+import { pdfBytesText } from '@/test/pdf-bytes'
 import { pdfText, renderedPageTexts } from '@/test/pdf-text'
-import { TIPPING_OFF } from '@/test/tipping-off'
+import { tippingOffIn } from '@/test/tipping-off'
+import { renderPdf } from './render'
 import { StatementDocument } from './statement'
 
 // The statement of account PDF (Sales slice 7 plan §8): every schedule row with what was paid,
@@ -40,7 +42,9 @@ describe('statement of account PDF', () => {
       '₦4,958,333.00',
       '₦1,000,000.00',
       'Overdue',
-      '₦3,958,333.00 · since 1 Nov 2026 (44 days)',
+      '₦8,916,666.00 · since 1 Nov 2026 (44 days)',
+      'Next due',
+      '₦4,958,333.00 on 1 Jan 2027',
       '₦52,500,000.00',
       'RCT-0031',
       'RCT-0036',
@@ -55,7 +59,41 @@ describe('statement of account PDF', () => {
   it('shows held cash as a payment with its receipt to follow, and no AML words anywhere', () => {
     const text = pdfText(doc())
     expect(text).toContain('Payment received · receipt to follow')
-    for (const word of TIPPING_OFF) expect(text, String(word)).not.toMatch(word)
+    expect(tippingOffIn(text)).toEqual([])
+  })
+
+  it('says the same in the real bytes: page text, metadata and nothing about a review', async () => {
+    const { text, metadata } = pdfBytesText(await renderPdf(doc()))
+    // The extractor really reads the drawn words (not a vacuous pass).
+    expect(text).toContain('Statement of account')
+    expect(text).toContain('Payment received · receipt to follow')
+    expect(metadata).toContain('SUB-0098 statement of account')
+    expect(metadata).toContain('Victoria Gardens Dev. Ltd')
+    expect(tippingOffIn(text)).toEqual([])
+    expect(tippingOffIn(metadata)).toEqual([])
+  })
+
+  it('prints the as-at day once, and no contract total once the sale has no live rows', () => {
+    const base = statementFixture()
+    const text = pdfText(doc())
+    expect(text.split('15 Dec 2026').length - 1).toBe(2) // the heading and the footer
+    const ended = pdfText(
+      doc({
+        ...base,
+        saleStatus: 'lapsed',
+        schedule: base.schedule.map((r) => ({ ...r, status: 'void' as const })),
+        summary: {
+          ...base.summary,
+          contractTotal: '0.00',
+          balance: '0.00',
+          overdue: null,
+          nextDue: null,
+        },
+      }),
+    )
+    expect(ended).not.toContain('Contract total')
+    expect(ended).toContain('Lapsed')
+    expect(ended).not.toContain('How to pay')
   })
 
   it('strikes a reversed receipt and dates its reversal', () => {
@@ -116,5 +154,19 @@ describe('statement of account PDF', () => {
     })
     // The schedule's header row repeats on the next page the table runs onto.
     expect(pages[1]).toContain('Payment\nDue\nAmount\nPaid\nStatus')
+  })
+
+  it('repeats the receipts header on the next page the list runs onto', {
+    timeout: 60_000,
+  }, async () => {
+    const base = statementFixture(4)
+    const many = Array.from({ length: 70 }, (_, i) => ({
+      ...(base.receipts[0] as (typeof base.receipts)[number]),
+      number: `RCT-${String(i + 100).padStart(4, '0')}`,
+    }))
+    const pages = await renderedPageTexts(doc({ ...base, receipts: many }))
+    const withHeader = pages.filter((t) => t.includes('Received\nReceipt\nMethod\nAmount'))
+    expect(pages.length).toBeGreaterThanOrEqual(2)
+    expect(withHeader.length).toBeGreaterThanOrEqual(2)
   })
 })

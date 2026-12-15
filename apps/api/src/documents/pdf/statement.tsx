@@ -40,11 +40,11 @@ function Top({ s }: { s: StatementSnapshot }) {
           <Text style={{ fontSize: 17, lineHeight: 1.25, fontWeight: 600 }}>
             {STATEMENT_WORDS.title}
           </Text>
+          {/* The as-at day, once: every status and figure below is as at it. */}
           <Text style={{ color: MUTED }}>
             {`${s.subscriptionNumber} · as at ${dueDateText(s.asAt)}`}
           </Text>
         </View>
-        <Text style={{ color: MUTED }}>{dueDateText(s.asAt)}</Text>
       </View>
       <Text style={bold}>{s.buyer.name}</Text>
       {s.buyer.address ? <Text style={{ color: MUTED }}>{s.buyer.address}</Text> : null}
@@ -55,7 +55,9 @@ function Top({ s }: { s: StatementSnapshot }) {
 function Sale({ s }: { s: StatementSnapshot }) {
   return (
     <>
-      <Heading accent={s.brand.accent}>The sale</Heading>
+      <Heading accent={s.brand.accent} keepWithNext>
+        The sale
+      </Heading>
       <Line label="Unit" value={`${s.unit.number} · ${s.project.name}, ${s.project.location}`} />
       <Line label="Payment plan" value={s.plan.name} />
       {CLOSED.has(s.saleStatus) ? (
@@ -74,10 +76,14 @@ function Sale({ s }: { s: StatementSnapshot }) {
 function Summary({ s }: { s: StatementSnapshot }) {
   const m = (v: string) => moneyText(v, s.currency)
   const { summary: t } = s
+  const live = s.schedule.some((r) => r.status !== 'void')
   return (
     <>
-      <Heading accent={s.brand.accent}>Summary</Heading>
-      <Line label="Contract total" value={m(t.contractTotal)} />
+      <Heading accent={s.brand.accent} keepWithNext>
+        Summary
+      </Heading>
+      {/* An ended or lapsed sale has no live rows: its total would read ₦0.00. */}
+      {live ? <Line label="Contract total" value={m(t.contractTotal)} /> : null}
       <Line label="Received" value={m(t.received)} />
       <Line label="Balance" value={m(t.balance)} strong />
       {t.overdue ? (
@@ -102,7 +108,9 @@ function Schedule({ s }: { s: StatementSnapshot }) {
   const m = (v: string) => moneyText(v, s.currency)
   return (
     <>
-      <Heading accent={s.brand.accent}>Payment schedule</Heading>
+      <Heading accent={s.brand.accent} keepWithNext>
+        Payment schedule
+      </Heading>
       <View>
         {/* Repeats at the top of each page the table runs onto (a static row, no page number). */}
         <View fixed style={{ flexDirection: 'row', ...head }}>
@@ -148,34 +156,48 @@ function receiptWords(r: StatementSnapshot['receipts'][number]): string {
 }
 
 function Received({ s }: { s: StatementSnapshot }) {
-  const m = (v: string) => moneyText(v, s.currency)
   const none = s.receipts.length === 0 && !s.opening
   return (
     <>
-      <Heading accent={s.brand.accent}>Payments received</Heading>
+      <Heading accent={s.brand.accent} keepWithNext>
+        Payments received
+      </Heading>
       {none ? <Text style={{ color: MUTED }}>{STATEMENT_WORDS.noReceipts}</Text> : null}
       {s.opening ? (
         <Line
           label={STATEMENT_WORDS.opening(dueDateText(s.opening.asAt))}
-          value={m(s.opening.amount)}
+          value={moneyText(s.opening.amount, s.currency)}
         />
       ) : null}
-      {s.receipts.map((r, i) => {
-        const struck = r.state === 'reversed'
-        const strike = struck ? { textDecoration: 'line-through' as const, color: MUTED } : {}
-        return (
-          // Receipts have no stable key beyond their order on the statement (held ones no number).
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered
-          <View key={i} style={{ flexDirection: 'row', ...cell }} wrap={false}>
-            <Text style={{ flex: 1.3, ...strike }}>{dueDateText(r.receivedOn)}</Text>
-            <Text style={{ flex: 3, color: struck ? MUTED : INK }}>{receiptWords(r)}</Text>
-            <Text style={{ flex: 1.4, ...strike }}>
-              {r.method ? RECEIPT_METHOD_LABELS[r.method] : ''}
-            </Text>
-            <Text style={{ flex: 1.6, ...right, ...strike }}>{m(r.amount)}</Text>
+      {s.receipts.length ? (
+        <View>
+          {/* Repeats at the top of each page the list runs onto. */}
+          <View fixed style={{ flexDirection: 'row', ...head }}>
+            <Text style={{ flex: 1.3, ...bold }}>Received</Text>
+            <Text style={{ flex: 3, ...bold }}>Receipt</Text>
+            <Text style={{ flex: 1.4, ...bold }}>Method</Text>
+            <Text style={{ flex: 1.6, ...bold, ...right }}>Amount</Text>
           </View>
-        )
-      })}
+          {s.receipts.map((r, i) => {
+            const struck = r.state === 'reversed'
+            const strike = struck ? { textDecoration: 'line-through' as const, color: MUTED } : {}
+            return (
+              // Receipts have no stable key beyond their order (held ones have no number yet).
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered
+              <View key={i} style={{ flexDirection: 'row', ...cell }} wrap={false}>
+                <Text style={{ flex: 1.3, ...strike }}>{dueDateText(r.receivedOn)}</Text>
+                <Text style={{ flex: 3, color: struck ? MUTED : INK }}>{receiptWords(r)}</Text>
+                <Text style={{ flex: 1.4, ...strike }}>
+                  {r.method ? RECEIPT_METHOD_LABELS[r.method] : ''}
+                </Text>
+                <Text style={{ flex: 1.6, ...right, ...strike }}>
+                  {moneyText(r.amount, r.currency)}
+                </Text>
+              </View>
+            )
+          })}
+        </View>
+      ) : null}
     </>
   )
 }
@@ -184,7 +206,9 @@ function HowToPay({ s }: { s: StatementSnapshot }) {
   const p = s.paymentInstructions
   return (
     <>
-      <Heading accent={s.brand.accent}>How to pay</Heading>
+      <Heading accent={s.brand.accent} keepWithNext>
+        How to pay
+      </Heading>
       {p.missing ? <Text>{LETTER_PAYMENTS_MISSING}</Text> : null}
       {p.accounts.map((a) => (
         <Line
@@ -213,10 +237,13 @@ export function StatementDocument({ snapshot: s, logo }: StatementDocumentProps)
         <Summary s={s} />
         <Schedule s={s} />
         <Received s={s} />
-        {open && s.summary.balance !== '0.00' ? <HowToPay s={s} /> : null}
-        <Text style={{ marginTop: 16, color: MUTED }}>
-          {`If anything here doesn’t match your records, contact ${s.company.name}.`}
-        </Text>
+        {/* How to pay and the closing line stay together on one page. */}
+        <View wrap={false}>
+          {open && s.summary.balance !== '0.00' ? <HowToPay s={s} /> : null}
+          <Text style={{ marginTop: 16, color: MUTED }}>
+            {`If anything here doesn’t match your records, contact ${s.company.name}.`}
+          </Text>
+        </View>
       </LetterPage>
     </Document>
   )

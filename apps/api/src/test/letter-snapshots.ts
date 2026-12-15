@@ -128,7 +128,7 @@ export const allocationLetterHeldFixture: AllocationLetterSnapshot = {
 }
 
 /**
- * A statement of account: a 12-month NGN sale part paid with one overdue instalment, a counted
+ * A statement of account: a 12-month NGN sale part paid with two overdue instalments, a counted
  * receipt, held cash ("receipt to follow") and a reversed receipt. `rows` makes a longer one.
  */
 export function statementFixture(rows = 13): StatementSnapshot {
@@ -137,10 +137,8 @@ export function statementFixture(rows = 13): StatementSnapshot {
     dueOn: `${2026 + Math.floor((9 + i) / 12)}-${String(((9 + i) % 12) + 1).padStart(2, '0')}-01`,
     amount: i === 0 ? '25500000.00' : '4958333.00',
     paid: i === 0 ? '25500000.00' : i === 1 ? '1000000.00' : '0.00',
-    status: (i === 0 ? 'paid' : i === 1 ? 'overdue' : 'upcoming') as
-      | 'paid'
-      | 'overdue'
-      | 'upcoming',
+    // As at 15 Dec 2026: 1 Nov and 1 Dec are overdue; 1 Jan 2027 is next.
+    status: (i === 0 ? 'paid' : i <= 2 ? 'overdue' : 'upcoming') as 'paid' | 'overdue' | 'upcoming',
   }))
   return {
     version: 1,
@@ -160,8 +158,8 @@ export function statementFixture(rows = 13): StatementSnapshot {
       received: '32500000.00',
       balance: '52500000.00',
       credit: '0.00',
-      nextDue: { dueOn: '2026-12-01', amount: '4958333.00' },
-      overdue: { amount: '3958333.00', since: '2026-11-01', days: 44, rows: 1 },
+      nextDue: { dueOn: '2027-01-01', amount: '4958333.00' },
+      overdue: { amount: '8916666.00', since: '2026-11-01', days: 44, rows: 2 },
     },
     schedule,
     receipts: [
@@ -170,6 +168,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
         receivedOn: '2026-10-01',
         method: 'bank_transfer',
         amount: '25500000.00',
+        currency: 'NGN',
         state: 'counted',
         reversedOn: null,
       },
@@ -178,6 +177,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
         receivedOn: '2026-11-03',
         method: 'cash',
         amount: '6000000.00',
+        currency: 'NGN',
         state: 'to_follow',
         reversedOn: null,
       },
@@ -186,6 +186,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
         receivedOn: '2026-11-04',
         method: 'bank_transfer',
         amount: '2000000.00',
+        currency: 'NGN',
         state: 'reversed',
         reversedOn: '2026-11-09',
       },
@@ -194,6 +195,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
         receivedOn: '2026-11-05',
         method: 'pos',
         amount: '1000000.00',
+        currency: 'NGN',
         state: 'counted',
         reversedOn: null,
       },

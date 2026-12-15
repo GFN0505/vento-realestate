@@ -27,7 +27,8 @@ export function allocationLetterEmail(s: AllocationLetterSnapshot): RenderedEmai
         ]
       : []),
     `Your allocation letter (${s.number}) is attached.`,
-    'If you have any questions, reply to this email.',
+    // Replies reach the developer only when its brand has an email (reply-to); else no promise.
+    ...(s.brand.contact?.email ? ['If you have any questions, reply to this email.'] : []),
   ]
   const contact = s.brand.contact
   const footer = [
