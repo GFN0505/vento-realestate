@@ -1,4 +1,5 @@
 import {
+  ALLOCATION_LETTER_VERSIONS_MAX,
   type AllocationReasonFacts,
   allocationReason,
   type ConflictReason,
@@ -103,6 +104,13 @@ export function reissueRefusal(f: AllocationFacts): AllocationReasonFacts | null
   if (f.termsPlaceholder) return { reason: 'terms_placeholder', projectName: f.projectName }
   if (f.closedName) return { reason: 'closed', name: f.closedName }
   return null
+}
+
+/** Reissue's version cap in words, or null while the newest letter is under it. */
+export function reissueCapRefusal(newestVersion: number): string | null {
+  return newestVersion >= ALLOCATION_LETTER_VERSIONS_MAX
+    ? `This allocation letter has ${ALLOCATION_LETTER_VERSIONS_MAX} versions, the most it can have, so it can't be reissued again.`
+    : null
 }
 
 const CONFLICT_REASONS = {

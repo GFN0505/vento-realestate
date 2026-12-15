@@ -42,6 +42,8 @@ import {
   allocationReadySql,
   allocationVerdict,
   currentAllocationWhere,
+  reissueCapRefusal,
+  reissueRefusal,
 } from './allocation/ready'
 import {
   CONTRACT_OPEN,
@@ -52,6 +54,7 @@ import {
 import { discountApprovePlugin, UNIT_SUBJECT } from './discount.approvals'
 import { sourceOfFundsAt } from './kyc-sql'
 import { LETTER_KINDS } from './letter-kinds'
+import { maskEmail } from './mask-email'
 import { salesRules } from './sales-settings.service'
 import { type SubscriptionRecord, subscriptionScope } from './subscription-access'
 
@@ -327,7 +330,11 @@ type CurrentAllocation = {
   byName: string
 }
 
-/** Where the sale stands on allocation: allocated, ready, or why not (the shared rule). */
+/**
+ * Where the sale stands on allocation: allocated, ready, or why not (the shared rule). Once
+ * allocated by letter, whether Reissue would refuse, by its own checks (cap, then reissueRefusal),
+ * so the page never offers a reissue the procedure turns down.
+ */
 async function allocationOf(
   ctx: ReadCtx,
   sub: SubscriptionRecord,
@@ -335,6 +342,8 @@ async function allocationOf(
   kyc: KycFact | null,
   need: Awaited<ReturnType<typeof kycNeed>>,
   current: CurrentAllocation | null,
+  /** The newest allocation letter while it's issued (not void). */
+  issuedLetter: { version: number } | null,
   today: string,
 ): Promise<SubscriptionAllocation> {
   // Only the threshold is read here; the KYC and its need come from the page's own reads.
@@ -348,17 +357,29 @@ async function allocationOf(
     source: current?.source ?? null,
     letterId: current?.letterId ?? null,
     allocatedAtPercent: current?.percentPaid ?? null,
+    reissueReasonText: null,
   }
-  if (current) return { ...base, state: 'allocated', reason: null, reasonText: null }
+  const factsNow = () =>
+    allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, { kyc, kycNeed: need })
+  if (current) {
+    if (current.source !== 'letter' || !issuedLetter) {
+      return { ...base, state: 'allocated', reason: null, reasonText: null }
+    }
+    const cap = reissueCapRefusal(issuedLetter.version)
+    const refusal = cap ? null : reissueRefusal(await factsNow())
+    return {
+      ...base,
+      state: 'allocated',
+      reason: null,
+      reasonText: null,
+      reissueReasonText: cap ?? (refusal ? allocationReason(refusal) : null),
+    }
+  }
   // Offers and ended sales aren't for allocation: no reason to show.
   if (sub.status !== 'active' && sub.status !== 'completed') {
     return { ...base, state: 'not_applicable', reason: null, reasonText: null }
   }
-  const facts = await allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, {
-    kyc,
-    kycNeed: need,
-  })
-  const verdict = allocationVerdict(facts)
+  const verdict = allocationVerdict(await factsNow())
   return verdict
     ? { ...base, state: 'not_ready', reason: verdict.reason, reasonText: allocationReason(verdict) }
     : { ...base, state: 'ready', reason: null, reasonText: null }
@@ -390,6 +411,8 @@ export async function getSubscription(
             agentName: agent.name,
             extenderName: extender.name,
             priceListName: priceLists.name,
+            // Masked below: only "a•••@example.com" leaves the server.
+            buyerEmail: contacts.email,
           })
           .from(subscriptions)
           .innerJoin(
@@ -411,6 +434,13 @@ export async function getSubscription(
             and(
               eq(unitTypes.organizationId, units.organizationId),
               eq(unitTypes.id, units.unitTypeId),
+            ),
+          )
+          .innerJoin(
+            contacts,
+            and(
+              eq(contacts.organizationId, subscriptions.organizationId),
+              eq(contacts.id, subscriptions.contactId),
             ),
           )
           // An imported sale has no price list (decision 0048).
@@ -509,7 +539,17 @@ export async function getSubscription(
   const letters = lettersByKind(allLetters)
   const live = letters.letter_of_offer.find((l) => l.status !== 'superseded')
   const liveAllocation = letters.allocation_letter.find((l) => l.status !== 'superseded')
-  const allocation = await allocationOf(ctx, sub, money, kyc, need, current ?? null, today)
+  const issuedAllocation = liveAllocation?.status === 'issued' ? liveAllocation : null
+  const allocation = await allocationOf(
+    ctx,
+    sub,
+    money,
+    kyc,
+    need,
+    current ?? null,
+    issuedAllocation,
+    today,
+  )
   const warnings: string[] = []
   if (current?.percentPaid != null && money.clearedPercentPaid < current.percentPaid) {
     warnings.push(
@@ -529,6 +569,7 @@ export async function getSubscription(
     salesAgentName: s.agentName,
     // The import transaction made it, so its creation day is the import's (Lagos).
     importedOn: sub.importJobId ? lagosTodayIso(sub.createdAt) : null,
+    buyer: { ...row.buyer, emailMasked: maskEmail(s.buyerEmail) },
     lines: {
       priceListName: s.priceListName,
       listPrice: sub.listPrice,
@@ -598,8 +639,12 @@ export async function getSubscription(
       shareAllocationLetter: Boolean(liveAllocation),
       emailAllocationLetter: create && liveAllocation?.status === 'issued',
       allocate: edit && allocation.state === 'ready',
+      // Exactly when reissueAllocation would run (apart from races): allocationOf applied its checks.
       reissueAllocation:
-        edit && allocation.source === 'letter' && liveAllocation?.status === 'issued',
+        edit &&
+        allocation.source === 'letter' &&
+        issuedAllocation !== null &&
+        allocation.reissueReasonText === null,
       uploadContract:
         edit &&
         CONTRACT_OPEN.includes(sub.status) &&

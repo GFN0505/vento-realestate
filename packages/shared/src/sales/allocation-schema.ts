@@ -53,6 +53,12 @@ export const subscriptionAllocation = z.object({
   letterId: id.nullable(),
   /** The % paid recorded when it was allocated by letter. */
   allocatedAtPercent: z.number().int().min(0).max(100).nullable(),
+  /**
+   * Why the issued allocation letter can't be reissued now (the version cap, or KYC, placeholder
+   * terms, an archived project or company), in the words Reissue would refuse with; null when it
+   * can be, or when there's no issued letter to reissue.
+   */
+  reissueReasonText: z.string().nullable(),
 })
 export type SubscriptionAllocation = z.infer<typeof subscriptionAllocation>
 

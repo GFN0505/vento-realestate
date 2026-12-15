@@ -28,6 +28,7 @@ import { offeredOnProject } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
 import { findRuleOn } from '@/platform/statutory'
 import { loadBuyer } from './buyer-access'
+import { maskEmail } from './mask-email'
 import { currentListIdSql, unitPriceOnSql } from './price-sql'
 import { salesRules } from './sales-settings.service'
 import { projectBlock } from './unit-blocks'
@@ -46,13 +47,6 @@ function currencyFor(country: string | null): Currency {
   if (country === 'US') return 'USD'
   if (country && EURO.has(country)) return 'EUR'
   return 'NGN'
-}
-
-/** "a•••@example.com": enough to recognise, not to read. */
-function maskEmail(email: string | null): string | null {
-  if (!email) return null
-  const [user = '', domain = ''] = email.split('@')
-  return `${user.slice(0, 1)}•••@${domain}`
 }
 
 async function lastRates(ctx: Ctx): Promise<SubscriptionDraft['lastRates']> {
