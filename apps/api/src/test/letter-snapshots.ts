@@ -1,4 +1,4 @@
-import type { LetterOfOfferSnapshot } from '@vento/shared'
+import type { AllocationLetterSnapshot, LetterOfOfferSnapshot } from '@vento/shared'
 
 // Fictional letter snapshots for PDF and letter-kind tests: no database, no golden-thread data.
 // Thirteen schedule rows, so the letter of offer runs to its annex on page 2.
@@ -55,4 +55,50 @@ export const letterOfOfferFixture: LetterOfOfferSnapshot = {
   },
   paymentInstructions: { accounts: [], narration: 'B12 Chidi Eze', missing: true },
   terms: { body: 'The usual terms.', isPlaceholder: false },
+}
+
+/** An allocation letter for Chidi's B12 at 52%, the same letterhead (one page). */
+export const allocationLetterFixture: AllocationLetterSnapshot = {
+  version: 1,
+  number: 'AL-0001',
+  letterVersion: 1,
+  subscriptionNumber: 'SUB-0001',
+  issuedOn: '2026-12-15',
+  issuedByName: 'Grace Okafor',
+  brand: letterOfOfferFixture.brand,
+  company: letterOfOfferFixture.company,
+  buyer: letterOfOfferFixture.buyer,
+  unit: letterOfOfferFixture.unit,
+  project: letterOfOfferFixture.project,
+  titleStage: 'C of O granted',
+  money: {
+    currency: 'NGN',
+    contractPrice: '85000000.00',
+    contractPriceNgn: '85000000.00',
+    fx: null,
+    contractTotal: '89250000.00',
+    received: '46450000.00',
+    percentPaid: 52,
+    balance: '42800000.00',
+    nextDue: { dueOn: '2027-01-14', amount: '2479200.00' },
+    asAt: '2026-12-15',
+  },
+  terms: { body: 'The usual terms.', isPlaceholder: false },
+}
+
+/** The same letter for a GBP sale at ₦1,960/£ (CBN, 1 Dec 2026). */
+export const allocationLetterGbpFixture: AllocationLetterSnapshot = {
+  ...allocationLetterFixture,
+  money: {
+    currency: 'GBP',
+    contractPrice: '42000.00',
+    contractPriceNgn: '82320000.00',
+    fx: { rate: '1960.000000', source: 'cbn_official', date: '2026-12-01' },
+    contractTotal: '42000.00',
+    received: '27300.00',
+    percentPaid: 65,
+    balance: '14700.00',
+    nextDue: null,
+    asAt: '2026-12-15',
+  },
 }

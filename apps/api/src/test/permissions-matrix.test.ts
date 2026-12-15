@@ -20,6 +20,7 @@ import {
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import { allocationWorld, TO_FIFTY } from '@/modules/sales/allocation/allocation.test-world'
 import {
   applicationsWorld,
   submitForTest,
@@ -3036,6 +3037,51 @@ describe('permissions matrix: importing existing sales', MATRIX, () => {
         expect({ procedure: c.name, result: await gateOf(c.call) }).toEqual({
           procedure: c.name,
           result: expected,
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Allocation (Sales slice 6, plan §5): issuing and reissuing the allocation letter need Sales
+ * edit; reading its link needs Sales view, emailing it Sales create, as the letter of offer.
+ */
+describe('permissions matrix: allocation', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = clientAs(tx, actor)
+      const subs = client.sales.subscriptions
+      const allocated = await outcome(async () =>
+        subs.allocate({ id: w.sub, expectedVersion: await w.version(), emailLetter: false }),
+      )
+      expect({ procedure: 'allocate', result: allocated }).toEqual({
+        procedure: 'allocate',
+        result: defaultRoleAllows(role, 'sales', 'edit') ? 'allowed' : 'denied',
+      })
+      if (allocated === 'denied') await w.allocate({ user: w.org.owner, emailLetter: false })
+      const cases: [string, PermissionAction, () => Promise<unknown>][] = [
+        ['letterLink', 'view', () => subs.letterLink({ id: w.sub, kind: 'allocation_letter' })],
+        ['emailLetter', 'create', () => subs.emailLetter({ id: w.sub, kind: 'allocation_letter' })],
+        [
+          'reissueAllocation',
+          'edit',
+          async () =>
+            subs.reissueAllocation({
+              id: w.sub,
+              expectedVersion: await w.version(),
+              reason: 'Address corrected',
+              emailLetter: false,
+            }),
+        ],
+      ]
+      for (const [name, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'sales', action) ? 'allowed' : 'denied',
         })
       }
     }),

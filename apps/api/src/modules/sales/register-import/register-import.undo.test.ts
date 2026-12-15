@@ -18,7 +18,7 @@ import {
   unitStatuses,
   unsoldRow,
 } from './register-import.test-world'
-import { undoRegisterImport } from './undo'
+import { letterWords, undoRegisterImport } from './undo'
 
 const DAY = 86_400_000
 
@@ -201,4 +201,11 @@ describe('undoing a sales register import', () => {
         .where(eq(importJobs.id, jobId))
       expect(job?.status).toBe('imported')
     }))
+})
+
+describe("Undo's refusal names the letter by kind (slice 6)", () => {
+  it('says "letter of offer LO-0031" or "allocation letter AL-0031"', () => {
+    expect(letterWords({ kind: 'letter_of_offer', number: 31 })).toBe('letter of offer LO-0031')
+    expect(letterWords({ kind: 'allocation_letter', number: 31 })).toBe('allocation letter AL-0031')
+  })
 })
