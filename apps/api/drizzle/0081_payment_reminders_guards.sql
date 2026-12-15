@@ -2,8 +2,20 @@
 -- connects as the table owner, so triggers, not grants, keep them. Each raises check_violation
 -- naming itself in CONSTRAINT (isGuardViolation tells guards apart), and pins its search_path.
 
--- A reminder is recorded `sending` (first attempt) for an active sale, to the sale's own buyer
--- only; the sale's row is read FOR SHARE, so a sale ending at the same moment waits for it (or
+-- The Lagos day a reminder may be recorded or retried on. `vento.reminders_today` lets a test
+-- run the job on another day inside its own transaction; the app never sets it, and it is no
+-- weaker than session_replication_role, which a table owner can set anyway.
+CREATE FUNCTION payment_reminders_today() RETURNS date
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT coalesce(nullif(current_setting('vento.reminders_today', true), '')::date,
+    (now() AT TIME ZONE 'Africa/Lagos')::date)
+$$;
+--> statement-breakpoint
+
+-- A reminder is recorded `sending` (first attempt) on today's Lagos date for an active sale, to
+-- the sale's own buyer only; the sale's row is read FOR SHARE, so a sale ending at the same moment waits for it (or
 -- it for the ending). Afterwards only its status moves: sending → sent | failed | unknown, and
 -- failed → sending to retry on its own Lagos day (attempts + 1, at most 3). What it said, who
 -- sent it and when are kept as they were; it is never deleted.
@@ -28,8 +40,9 @@ BEGIN
       OR NEW.contact_id IS DISTINCT FROM sale_contact
       OR NEW.status <> 'sending'
       OR NEW.attempts <> 1
+      OR NEW.sent_on IS DISTINCT FROM payment_reminders_today()
     THEN
-      RAISE EXCEPTION 'a reminder starts as sending, for an active sale, to its buyer'
+      RAISE EXCEPTION 'a reminder starts as sending, today, for an active sale, to its buyer'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_reminders_flow';
     END IF;
     RETURN NEW;
@@ -50,7 +63,7 @@ BEGIN
         AND NEW.attempts = OLD.attempts)
       OR (OLD.status = 'failed' AND NEW.status = 'sending'
         AND NEW.attempts = OLD.attempts + 1 AND NEW.attempts <= 3
-        AND OLD.sent_on = (now() AT TIME ZONE 'Africa/Lagos')::date)
+        AND OLD.sent_on = payment_reminders_today())
     )
   THEN
     RAISE EXCEPTION 'a reminder only moves sending → sent, failed or unknown, or failed → sending'
@@ -99,3 +112,19 @@ CREATE TRIGGER payment_reminder_rows_flow
 --> statement-breakpoint
 CREATE TRIGGER payment_reminder_rows_no_truncate BEFORE TRUNCATE ON payment_reminder_rows
   FOR EACH STATEMENT EXECUTE FUNCTION payments_no_truncate();
+--> statement-breakpoint
+
+-- A request key's record is written once and kept: a changed answer could let a retry send twice.
+CREATE FUNCTION payment_reminder_requests_kept() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  RAISE EXCEPTION 'a reminder request is kept as answered'
+    USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_reminder_requests_kept';
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER payment_reminder_requests_kept
+  BEFORE UPDATE OR DELETE ON payment_reminder_requests
+  FOR EACH ROW EXECUTE FUNCTION payment_reminder_requests_kept();

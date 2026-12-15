@@ -2,7 +2,9 @@ import {
   addDays,
   type Currency,
   Decimal,
+  REMINDER_AML_PAUSE_DAYS_DEFAULT,
   REMINDER_FACTS_VERSION,
+  REMINDER_MAX_ATTEMPTS,
   type ReminderFactRow,
   type ReminderFacts,
   type ScheduleLine,
@@ -12,7 +14,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { contacts, entities, projects, subscriptions, units } from '@/db/schema'
-import { reminderPauseUntilSql } from '@/modules/sales/seam'
+import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
 import { paymentInstructions } from '../payment-instructions'
 
 // What a reminder about one sale says (Sales slice 7 plan §5): its overdue rows and the rows
@@ -30,6 +32,7 @@ export type ReminderSale = {
   currency: Currency
   status: string
   buyerName: string
+  buyerKind: 'individual' | 'company'
   /** The buyer's own email; never anyone else's. */
   email: string | null
   unitNumber: string
@@ -37,8 +40,43 @@ export type ReminderSale = {
   companyName: string
   /** The promise to pay that pauses automatic reminders, or null (`reminderPauseUntilSql`). */
   pausedUntil: string | null
-  /** A reminder (automatic or manual) already went today. */
-  remindedToday: boolean
+  /** The promise staff see (`promisedUntilSql`): the newest call's, uncapped. */
+  promisedUntil: string | null
+  /**
+   * Finance paused reminders: a receipt on the sale was reversed for AML review within the
+   * organization's `reminder_aml_pause_days`. Never shown to Sales as anything but "Paused by
+   * finance" (tipping-off).
+   */
+  financePaused: boolean
+  /** Today's reminder (automatic or manual), if one was recorded. */
+  today: TodayReminder | null
+}
+
+/** Today's reminder on a sale, and whether it may go again today. */
+export type TodayReminder = {
+  id: string
+  status: 'sending' | 'sent' | 'failed' | 'unknown'
+  /**
+   * Failed with a provider-reported transient error, under 3 attempts, and no payment on the sale
+   * since (it would name money already paid): it may be sent again today.
+   */
+  retryable: boolean
+  attempts: number
+  kind: 'automatic' | 'manual'
+  facts: ReminderFacts
+}
+
+/** Finance paused reminders on the sale `s` (see `ReminderSale.financePaused`). */
+export function financePausedSql(s: ReturnType<typeof sql>, today: string) {
+  return sql<boolean>`exists (select 1 from receipts rc
+      join receipt_reversals rr
+        on rr.organization_id = rc.organization_id and rr.receipt_id = rc.id
+      where rc.organization_id = ${s}.organization_id and rc.subscription_id = ${s}.id
+        and rc.status = 'reversed' and rr.reason = 'aml_review'
+        and (rc.reversed_at at time zone 'Africa/Lagos')::date > ${today}::date - coalesce(
+          (select ps.reminder_aml_pause_days from payment_settings ps
+            where ps.organization_id = ${s}.organization_id),
+          ${REMINDER_AML_PAUSE_DAYS_DEFAULT}::int))`
 }
 
 /** These sales of the organization (ids of another simply don't come back), with their buyer. */
@@ -60,13 +98,27 @@ export async function remindableSales(
       currency: subscriptions.currency,
       status: subscriptions.status,
       buyerName: contacts.name,
+      buyerKind: contacts.kind,
       email: contacts.email,
       unitNumber: units.number,
       projectName: projects.name,
       companyName: entities.name,
       pausedUntil: reminderPauseUntilSql(sql`${subscriptions}`, today),
-      remindedToday: sql<boolean>`exists (select 1 from payment_reminders pr
-        where pr.subscription_id = ${subscriptions.id} and pr.sent_on = ${today}::date)`,
+      promisedUntil: promisedUntilSql(sql`${subscriptions}`, today),
+      financePaused: financePausedSql(sql`${subscriptions}`, today),
+      today: sql<TodayReminder | null>`(select json_build_object(
+          'id', pr.id, 'status', pr.status, 'attempts', pr.attempts, 'kind', pr.kind,
+          'facts', pr.facts,
+          'retryable', pr.status = 'failed' and pr.failure = 'transient'
+            and pr.attempts < ${REMINDER_MAX_ATTEMPTS}::int
+            and not exists (select 1 from receipts rc
+              where rc.organization_id = pr.organization_id
+                and rc.subscription_id = pr.subscription_id
+                -- uuidv7 ids carry the clock time they were made (created_at is the transaction's).
+                and rc.status <> 'reversed' and rc.id > pr.id))
+        from payment_reminders pr
+        where pr.organization_id = ${subscriptions.organizationId}
+          and pr.subscription_id = ${subscriptions.id} and pr.sent_on = ${today}::date)`,
     })
     .from(subscriptions)
     .innerJoin(
@@ -105,6 +157,7 @@ export async function remindableSales(
     number: subscriptionRef(r.number),
     currency: r.currency as Currency,
     status: r.status,
+    buyerKind: r.buyerKind === 'company' ? 'company' : 'individual',
   }))
 }
 

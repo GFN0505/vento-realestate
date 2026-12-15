@@ -1,4 +1,3 @@
-import { lagosTodayIso } from '@vento/shared'
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
@@ -423,13 +422,13 @@ export const salesRouter = {
       .use(remind)
       .use(reminderPreviewLimit)
       .handler(({ context, input }) =>
-        previewManual(serviceContext(context), input.subscriptionIds, lagosTodayIso()),
+        previewManual(serviceContext(context), input.subscriptionIds, new Date()),
       ),
     send: member.sales.reminders.send
       .use(remind)
       .use(letterLimit)
       .handler(({ context, input }) =>
-        sendManual(serviceContext(context), context.mailer, input, lagosTodayIso()),
+        sendManual(serviceContext(context), context.mailer, input, new Date()),
       ),
   },
 }

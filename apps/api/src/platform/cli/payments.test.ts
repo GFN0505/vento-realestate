@@ -28,14 +28,17 @@ describe('payments remind', { timeout: 30_000 }, () => {
   it('sends the day’s reminders from cron and prints counts only', () =>
     withRollback(async (tx) => {
       const w = await remindersWorld(tx)
-      await w.activeSale('A-02', { dueOn: TODAY })
+      const sale = await w.activeSale('A-02', { dueOn: TODAY })
       await w.turnOn()
-      const { code, io, mailer } = await remind(tx, true, at(TODAY))
+      const { code, io } = await remind(tx, true, at(TODAY))
       expect(code).toBe(0)
       const line = io.output.at(-1) ?? ''
-      expect(line).toMatch(/^Organizations: \d+\. Reminders sent: [1-9]\d*\./)
+      expect(line).toMatch(
+        /^Organizations: \d+ \(stopped mid-run: \d+\)\. Reminders sent: [1-9]\d*\./,
+      )
       expect(line).not.toMatch(/Adaeze|example\.com/)
-      expect(mailer.to('adaeze.okonkwo@example.com')).toHaveLength(1)
+      // Other test files' organizations may run too: this one's sale got its reminder.
+      expect(await w.reminders(sale.id)).toMatchObject([{ status: 'sent' }])
     }))
 
   it('sends nothing in quiet hours', () =>

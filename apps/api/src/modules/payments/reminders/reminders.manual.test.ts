@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { addDays, dueDateText as dueText } from '@vento/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { paymentSettings } from '@/db/schema'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { createBuyer, createKyc, createMember, setOverride } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { tippingOffIn } from '@/test/tipping-off'
-import { remindersWorld } from './reminders.test-world'
+import { at, inLagosAt, remindersWorld, reverseForAml } from './reminders.test-world'
 
 // Send reminder (Sales slice 7 plan §8): the preview is what goes; at most one a sale a Lagos
 // day, automatic ones included; up to 50; idempotent on the request key; an id outside the
@@ -16,6 +17,7 @@ import { remindersWorld } from './reminders.test-world'
 const ADAEZE = 'adaeze.okonkwo@example.com'
 
 describe('sales.reminders', { timeout: 30_000 }, () => {
+  inLagosAt()
   it('sends exactly what the preview showed, to the buyer only, and audits ids and counts', () =>
     withRollback(async (tx) => {
       const w = await remindersWorld(tx)
@@ -29,7 +31,7 @@ describe('sales.reminders', { timeout: 30_000 }, () => {
       )
       const requestKey = randomUUID()
       const out = await client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey })
-      expect(out).toEqual({ sent: 1, failed: 0, skipped: [] })
+      expect(out).toEqual({ sent: 1, failed: 0, unknown: 0, skipped: [] })
       const sent = mailer.to(ADAEZE)
       expect(sent).toHaveLength(1)
       expect(sent[0]?.subject).toBe(item?.subject)
@@ -39,12 +41,13 @@ describe('sales.reminders', { timeout: 30_000 }, () => {
       expect(r).toMatchObject({ kind: 'manual', status: 'sent', sentByUserId: w.grace.user.id })
       expect(await w.stages(sale.id)).toEqual([])
       const [event] = await w.audits('sales.reminder.sent')
+      expect(event).toMatchObject({ targetType: 'subscription', targetId: sale.id })
       expect(event?.metadata).toEqual({
         requestKey,
-        count: 1,
-        subscriptionIds: [sale.id],
-        reminderIds: [r?.id],
-        skipped: [],
+        reminderId: r?.id,
+        retry: false,
+        entityId: w.vg.entityId,
+        projectId: w.vg.id,
       })
       expect(JSON.stringify(event)).not.toMatch(/example\.com|Hello/)
     }))
@@ -81,6 +84,7 @@ describe('sales.reminders', { timeout: 30_000 }, () => {
       ).toEqual({
         sent: 0,
         failed: 0,
+        unknown: 0,
         skipped: [
           { subscriptionId: auto.id, reason: 'reminded_today' },
           { subscriptionId: manual.id, reason: 'reminded_today' },
@@ -246,5 +250,106 @@ describe('sales.reminders', { timeout: 30_000 }, () => {
       })
       const item = preview.items[0]
       expect(tippingOffIn([item?.subject ?? '', ...(item?.lines ?? [])].join('\n'))).toEqual([])
+    }))
+
+  it('sends today’s failed reminder again by hand, the same message, up to 3 attempts', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      const { client, mailer } = w.client(w.grace.user)
+      const send = () =>
+        client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey: randomUUID() })
+      mailer.failNext('transient', 2, 503)
+      expect(await send()).toMatchObject({ sent: 0, failed: 1 })
+      const preview = await client.sales.reminders.preview({ subscriptionIds: [sale.id] })
+      expect(preview.items[0]).toMatchObject({ skip: null })
+      expect(await send()).toMatchObject({ sent: 0, failed: 1 })
+      expect(await send()).toMatchObject({ sent: 1, failed: 0, skipped: [] })
+      expect(await w.reminders(sale.id)).toMatchObject([{ status: 'sent', attempts: 3 }])
+      expect(mailer.to(ADAEZE)).toHaveLength(1)
+      const events = await w.audits('sales.reminder.sent')
+      expect(events.map((e) => (e.metadata as { retry: boolean }).retry)).toEqual([
+        false,
+        true,
+        true,
+      ])
+    }))
+
+  it('says today’s reminder couldn’t be sent when it may not go again', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      const { client, mailer } = w.client(w.grace.user)
+      mailer.failNext('rejected', 1, 422)
+      await client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey: randomUUID() })
+      const preview = await client.sales.reminders.preview({ subscriptionIds: [sale.id] })
+      expect(preview.items[0]).toMatchObject({ skip: 'failed_today', lines: [] })
+      expect(
+        await client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey: randomUUID() }),
+      ).toMatchObject({ sent: 0, skipped: [{ subscriptionId: sale.id, reason: 'failed_today' }] })
+    }))
+
+  it('refuses a request key used for other sales, and remembers one where all were skipped', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const later = await w.activeSale('A-02', { dueOn: w.day(20) })
+      const other = await w.activeSale('A-03', { dueOn: w.day(-10) })
+      const { client, mailer } = w.client(w.grace.user)
+      const requestKey = randomUUID()
+      const first = await client.sales.reminders.send({ subscriptionIds: [later.id], requestKey })
+      expect(first).toMatchObject({ sent: 0, skipped: [{ reason: 'not_overdue_or_due' }] })
+      expect(
+        await client.sales.reminders.send({ subscriptionIds: [later.id], requestKey }),
+      ).toEqual(first)
+      await expect(
+        client.sales.reminders.send({ subscriptionIds: [later.id, other.id], requestKey }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'request_key_reused' } })
+      expect(mailer.messages).toEqual([])
+    }))
+
+  it('sends nothing from 20:00 to 08:00 Lagos, and says when it can', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      vi.setSystemTime(at(TODAY, '20:00'))
+      const { client, mailer } = w.client(w.grace.user)
+      await expect(
+        client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey: randomUUID() }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'quiet_hours' },
+        message: 'Reminders aren’t sent between 8pm and 8am Lagos time. Send them after 8am.',
+      })
+      expect(mailer.messages).toEqual([])
+      expect(await w.reminders()).toEqual([])
+    }))
+
+  it('shows only “Paused by finance” for a sale with a receipt reversed for AML review', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      await reverseForAml(w, sale.id)
+      const { client, mailer } = w.client(w.grace.user)
+      const preview = await client.sales.reminders.preview({ subscriptionIds: [sale.id] })
+      expect(preview.items[0]).toMatchObject({ skip: 'paused_by_finance', subject: null })
+      expect(JSON.stringify(preview)).not.toMatch(/aml|review|suspic/i)
+      const out = await client.sales.reminders.send({
+        subscriptionIds: [sale.id],
+        requestKey: randomUUID(),
+      })
+      expect(out.skipped).toEqual([{ subscriptionId: sale.id, reason: 'paused_by_finance' }])
+      expect(mailer.messages).toEqual([])
+    }))
+
+  it('pauses for the organization’s days after the AML reversal, then not', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      await reverseForAml(w, sale.id)
+      await tx.insert(paymentSettings).values({ organizationId: w.org.id, reminderAmlPauseDays: 0 })
+      const preview = await w
+        .client(w.grace.user)
+        .client.sales.reminders.preview({ subscriptionIds: [sale.id] })
+      expect(preview.items[0]).toMatchObject({ skip: null })
     }))
 })

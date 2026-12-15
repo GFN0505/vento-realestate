@@ -43,6 +43,7 @@ describe('reminder email', () => {
     const email = reminderEmail({
       facts,
       buyerName: 'Tunde Bakare',
+      buyerKind: 'individual',
       organizationName: 'Adeyemi Homes',
       sentOn: '2026-12-15',
       brand: brand(null),
@@ -60,6 +61,7 @@ describe('reminder email', () => {
     const email = reminderEmail({
       facts,
       buyerName: 'Tunde Bakare',
+      buyerKind: 'individual',
       organizationName: 'Adeyemi Homes',
       sentOn: '2026-12-15',
       brand: brand('accounts@lekkipearl.example'),
@@ -74,6 +76,7 @@ describe('reminder email', () => {
     const email = reminderEmail({
       facts,
       buyerName: '<b>Tunde</b> Bakare',
+      buyerKind: 'individual',
       organizationName: 'Adeyemi Homes',
       sentOn: '2026-12-15',
       brand: brand(null),

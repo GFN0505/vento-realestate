@@ -1,7 +1,8 @@
 import { lagosTodayIso } from '@vento/shared'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
+import { paymentSettings } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import {
@@ -9,9 +10,10 @@ import {
   soldRow,
   stage,
 } from '@/modules/sales/register-import/register-import.test-world'
+import { uniqueSuffix } from '@/test/db'
 import { activeOverdueFactsSql } from '../ageing'
 import { at } from './reminders.test-world'
-import { runReminders } from './run'
+import { type OrganizationRun, runReminders } from './run'
 
 // The reminder run at scale (Sales slice 7 plan §8 Performance): 2,000 active sales, 300 of them
 // with a stage due today (7 days overdue), the rest with nothing due for 10 days. One run sends
@@ -27,9 +29,12 @@ describe.skipIf(process.env.PERF !== '1')('the reminder run at 2,000 active sale
   it('sends 300 due stages in under 30 s, once', { timeout: 600_000 }, async () => {
     const w = await registerWorld(db)
     const c = w.client()
+    // Committed and shared with other test files: unique addresses, this organization only, and
+    // the switch turned off however it ends.
+    const tag = uniqueSuffix()
     const rows = Array.from({ length: SALES }, (_, i) =>
       soldRow(i + 1, {
-        email: `register.buyer.${i + 1}@example.com`,
+        email: `register.buyer.${i + 1}.${tag}@example.com`,
         ...(i < DUE && { paidToDate: '₦30,000,000' }),
       }),
     )
@@ -64,22 +69,31 @@ describe.skipIf(process.env.PERF !== '1')('the reminder run at 2,000 active sale
     await db.execute(sql`analyze`)
 
     const mailer = createMemoryTransport()
-    const started = performance.now()
-    const run = await runReminders(db, mailer, () => at(today))
-    const ms = performance.now() - started
-    if (run.status !== 'done') throw new Error('quiet hours')
-    const mine = run.organizations.find((o) => o.organizationId === w.org.id)
-    const again = await runReminders(db, mailer, () => at(today))
-    const second =
-      again.status === 'done'
-        ? again.organizations.find((o) => o.organizationId === w.org.id)
-        : null
+    const scope = { organizationId: w.org.id }
+    let ms = 0
+    let mine: OrganizationRun | undefined
+    let second: OrganizationRun | undefined
+    try {
+      const started = performance.now()
+      const run = await runReminders(db, mailer, () => at(today), scope)
+      ms = performance.now() - started
+      if (run.status !== 'done') throw new Error('quiet hours')
+      mine = run.organizations[0]
+      const again = await runReminders(db, mailer, () => at(today), scope)
+      second = again.status === 'done' ? again.organizations[0] : undefined
+    } finally {
+      await db
+        .update(paymentSettings)
+        .set({ remindersOn: false })
+        .where(eq(paymentSettings.organizationId, w.org.id))
+    }
     logger.info('reminder run perf (2,000 active sales, 300 due)', { ms: Math.round(ms) })
     if (process.env.PERF_OUT) {
       const { writeFileSync } = await import('node:fs')
       writeFileSync(`${process.env.PERF_OUT}.reminders.json`, JSON.stringify({ ms, mine }))
     }
     expect(mine?.sent).toBe(DUE)
+    expect(mailer.messages.filter((m) => m.to.endsWith(`.${tag}@example.com`))).toHaveLength(DUE)
     expect(second?.sent).toBe(0)
     expect(ms).toBeLessThan(BUDGET_MS)
   })

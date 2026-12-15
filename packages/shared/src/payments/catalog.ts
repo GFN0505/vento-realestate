@@ -118,6 +118,12 @@ export const MANUAL_DUE_WITHIN_DAYS = 7
  * promise, unless a payment lands in between (owner, 15 Dec 2026).
  */
 export const PROMISE_PAUSE_MAX_DAYS = 30
+/**
+ * The default of `payment_settings.reminder_aml_pause_days`: reminders stay off a sale for this
+ * many days after a receipt on it is reversed for AML review (tipping-off). Configuration, per
+ * organization; this is only its starting value.
+ */
+export const REMINDER_AML_PAUSE_DAYS_DEFAULT = 90
 
 /** Mailer failure kinds a reminder keeps (`skipped`: not allowed to send here, e.g. staging). */
 export const REMINDER_FAILURES = ['inactive', 'rejected', 'transient', 'config', 'skipped'] as const

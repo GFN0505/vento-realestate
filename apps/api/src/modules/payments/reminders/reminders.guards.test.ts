@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { paymentReminderRows, paymentReminders } from '@/db/schema'
+import { paymentReminderRequests, paymentReminderRows, paymentReminders } from '@/db/schema'
 import { isForeignKeyViolation, isGuardViolation, isUniqueViolation } from '@/lib/errors'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
-import { remindersWorld } from './reminders.test-world'
+import { onDay, remindersWorld } from './reminders.test-world'
 
 // 0080 and 0081 (Sales slice 7 plan §3): one reminder a sale a Lagos day, each row and stage once,
 // to the sale's own buyer while it is active; only the status moves (sending → sent, failed or
@@ -60,6 +60,61 @@ describe('reminder guards', { timeout: 30_000 }, () => {
           'payment_reminders_flow',
         ),
       ).toBe(true)
+    }))
+
+  it('records a reminder only on today’s Lagos date', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      for (const sentOn of [w.day(-1), w.day(1)]) {
+        expect(
+          isGuardViolation(
+            await refused(tx, (t) => w.insert(t, { sentOn })),
+            'payment_reminders_flow',
+          ),
+        ).toBe(true)
+      }
+      expect(await w.insert(tx)).toHaveLength(1)
+    }))
+
+  it('refuses retrying a failed reminder on another Lagos day', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const [r] = await w.insert(tx)
+      await tx
+        .update(paymentReminders)
+        .set({ status: 'failed', failure: 'transient' })
+        .where(eq(paymentReminders.id, r?.id ?? ''))
+      const e = await onDay(tx, w.day(1), () =>
+        refused(tx, (t) =>
+          t
+            .update(paymentReminders)
+            .set({ status: 'sending', failure: null, attempts: 2 })
+            .where(eq(paymentReminders.id, r?.id ?? '')),
+        ),
+      )
+      expect(isGuardViolation(e, 'payment_reminders_flow')).toBe(true)
+    }))
+
+  it('keeps a request key’s record as answered', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await tx.insert(paymentReminderRequests).values({
+        organizationId: w.org.id,
+        userId: w.grace.user.id,
+        requestKey: randomUUID(),
+        subscriptionIds: [w.sale.id],
+        reminderIds: [],
+        skipped: [],
+      })
+      const where = eq(paymentReminderRequests.organizationId, w.org.id)
+      for (const write of [
+        (t: DbOrTx) => t.update(paymentReminderRequests).set({ reminderIds: [] }).where(where),
+        (t: DbOrTx) => t.delete(paymentReminderRequests).where(where),
+      ]) {
+        expect(isGuardViolation(await refused(tx, write), 'payment_reminder_requests_kept')).toBe(
+          true,
+        )
+      }
     }))
 
   it('refuses a second reminder for the same sale and day', () =>
@@ -120,18 +175,16 @@ describe('reminder guards', { timeout: 30_000 }, () => {
           stage: s,
         })
       await stage(tx, auto?.id ?? '')
-      const [manual] = await w.insert(tx, {
-        kind: 'manual',
-        sentByUserId: w.grace.user.id,
-        sentOn: '2026-01-01',
-      })
+      const [manual] = await onDay(tx, w.day(1), () =>
+        w.insert(tx, { kind: 'manual', sentByUserId: w.grace.user.id, sentOn: w.day(1) }),
+      )
       expect(
         isGuardViolation(
           await refused(tx, (t) => stage(t, manual?.id ?? '', 'after_7')),
           'payment_reminder_rows_flow',
         ),
       ).toBe(true)
-      const [later] = await w.insert(tx, { sentOn: '2026-01-02' })
+      const [later] = await onDay(tx, w.day(2), () => w.insert(tx, { sentOn: w.day(2) }))
       expect(
         isUniqueViolation(
           await refused(tx, (t) => stage(t, later?.id ?? '')),

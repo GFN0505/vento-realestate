@@ -50,6 +50,8 @@ export type ReminderFacts = z.infer<typeof reminderFacts>
 export type ReminderMessageInput = {
   facts: ReminderFacts
   buyerName: string
+  /** A company buyer is greeted by its full name; a person by their first name. */
+  buyerKind: 'individual' | 'company'
   /** The developer's name in the subject ("Adeyemi Homes: …"). */
   organizationName: string
   /** Replies reach the developer (its brand has an email): only then may the message ask for one. */
@@ -94,7 +96,10 @@ const when = (r: ReminderFactRow, today: string) =>
  */
 export function reminderMessage(input: ReminderMessageInput, today: string): ReminderMessage {
   const { facts: f } = input
-  const first = input.buyerName.trim().split(/\s+/)[0] || input.buyerName
+  const first =
+    input.buyerKind === 'company'
+      ? input.buyerName.trim()
+      : input.buyerName.trim().split(/\s+/)[0] || input.buyerName
   const unit = `Unit ${f.unitNumber}, ${f.projectName}`
   const coming = f.rows.filter((r) => r.status === 'due')
   const lines: string[] = []

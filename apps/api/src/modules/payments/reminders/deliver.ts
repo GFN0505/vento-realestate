@@ -1,20 +1,16 @@
 import type { ReminderFacts, ReminderFailure } from '@vento/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { paymentReminders } from '@/db/schema'
-import {
-  type EmailMessage,
-  type Mailer,
-  type SendResult,
-  sendAll,
-  withSafeHeaders,
-} from '@/email/mailer'
+import { type EmailMessage, type Mailer, type SendResult, withSafeHeaders } from '@/email/mailer'
 import { type ReminderEmailInput, reminderEmail } from '@/email/templates/reminder'
+import { errorSummary } from '@/lib/error-summary'
+import { logger } from '@/lib/logger'
 import { brandFor, type ResolvedBrand } from '@/modules/branding/brand-for'
 
 // Sending reminders that are already committed as `sending` (decision 0052): draw each email from
-// what the reminder stored, send after the commit, then record how it went. A send that never
-// reports back stays `sending` and the next run marks it `unknown`, never sending it again.
+// what the reminder stored, send after the commit, then record how it went. A send that throws,
+// times out or never reports back is `unknown` (a crash leaves it `sending`, and the next run marks
+// it so), never sent again.
 
 /** A committed reminder and what its email needs. */
 export type Outgoing = {
@@ -25,12 +21,13 @@ export type Outgoing = {
   sentOn: string
   facts: ReminderFacts
   buyerName: string
+  buyerKind: 'individual' | 'company'
   /** The buyer's own email (read with the sale, never from input). */
   email: string
   organizationName: string
 }
 
-export type Delivered = { sent: number; failed: number }
+export type Delivered = { sent: number; failed: number; unknown: number }
 
 /** Brands per company, read once per run or request. */
 export type BrandCache = Map<string, ResolvedBrand>
@@ -73,6 +70,7 @@ export async function reminderMessageFor(
   const email = reminderEmail({
     facts: o.facts,
     buyerName: o.buyerName,
+    buyerKind: o.buyerKind,
     organizationName: o.organizationName,
     sentOn: o.sentOn,
     brand,
@@ -89,18 +87,69 @@ export async function reminderMessageFor(
   })
 }
 
-function outcomeOf(
-  result: SendResult,
-): { status: 'sent' } | { status: 'failed'; failure: ReminderFailure } {
+/** How long the provider has to answer before the batch is `unknown` (maybe sent). */
+const SEND_TIMEOUT_MS = 60_000
+
+type Outcome =
+  | { status: 'sent' }
+  | { status: 'unknown' }
+  | { status: 'failed'; failure: ReminderFailure }
+
+/**
+ * What a send result means for the reminder. Only a failure the provider clearly reported before
+ * accepting the message is `failed`, and only a transient one with the provider's status code is
+ * retried; a send that threw, timed out or failed without an answer may have gone: `unknown`.
+ */
+function outcomeOf(result: SendResult | undefined): Outcome {
+  if (!result) return { status: 'unknown' }
   if (result.status === 'sent') return { status: 'sent' }
   // Not allowed to send here (a staging allow-list): it didn't go, and isn't retried.
   if (result.status === 'skipped') return { status: 'failed', failure: 'skipped' }
+  if (result.kind === 'transient' && result.code === undefined) return { status: 'unknown' }
   return { status: 'failed', failure: result.kind }
 }
 
+/** The provider's answers, or null when it threw or didn't answer in time (all `unknown`). */
+async function sendBatch(
+  mailer: Mailer,
+  messages: readonly EmailMessage[],
+): Promise<readonly SendResult[] | null> {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SEND_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([mailer.sendBatch(messages), timeout])
+  } catch (error) {
+    logger.error('Reminder send threw', { count: messages.length, ...errorSummary(error) })
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Records every outcome in one statement; only rows still `sending` move. */
+async function record(
+  db: DbOrTx,
+  outcomes: readonly { o: Pick<Outgoing, 'organizationId' | 'reminderId'>; out: Outcome }[],
+): Promise<void> {
+  if (outcomes.length === 0) return
+  const values = outcomes.map(
+    ({ o, out }) =>
+      sql`(${o.organizationId}::uuid, ${o.reminderId}::uuid, ${out.status}::reminder_status, ${
+        out.status === 'failed' ? out.failure : null
+      }::text)`,
+  )
+  await db.execute(sql`update payment_reminders pr
+    set status = v.status, failure = v.failure, updated_at = now()
+    from (values ${sql.join(values, sql`, `)}) as v(organization_id, id, status, failure)
+    where pr.organization_id = v.organization_id and pr.id = v.id and pr.status = 'sending'`)
+}
+
 /**
- * Sends the committed reminders and records each outcome (`sent`, or `failed` with the mailer's
- * kind only). Never throws for a failed send: the reminder says so.
+ * Sends the committed reminders and records each outcome (`sent`; `failed` with the mailer's
+ * kind only; `unknown`). Never throws for a send: the reminder says how it went. A reminder whose
+ * message can't be built is `failed` (`config`) and never left `sending`.
  */
 export async function deliver(
   db: DbOrTx,
@@ -108,30 +157,35 @@ export async function deliver(
   outgoing: readonly Outgoing[],
   cache: BrandCache,
 ): Promise<Delivered> {
-  if (outgoing.length === 0) return { sent: 0, failed: 0 }
-  const messages: EmailMessage[] = []
-  for (const o of outgoing) messages.push(await reminderMessageFor(db, o, cache))
-  const results = await sendAll(mailer, messages)
-  let sent = 0
-  let failed = 0
-  for (const [i, o] of outgoing.entries()) {
-    const out = outcomeOf(results[i] ?? { status: 'failed', kind: 'transient' })
-    if (out.status === 'sent') sent++
-    else failed++
-    await db
-      .update(paymentReminders)
-      .set({
-        status: out.status,
-        failure: out.status === 'failed' ? out.failure : null,
-        updatedAt: sql`now()`,
+  const tally: Delivered = { sent: 0, failed: 0, unknown: 0 }
+  if (outgoing.length === 0) return tally
+  const built: { o: Outgoing; message: EmailMessage }[] = []
+  const outcomes: { o: Outgoing; out: Outcome }[] = []
+  for (const o of outgoing) {
+    try {
+      built.push({ o, message: await reminderMessageFor(db, o, cache) })
+    } catch (error) {
+      logger.error('Reminder message could not be built', {
+        reminderId: o.reminderId,
+        ...errorSummary(error),
       })
-      .where(
-        and(
-          eq(paymentReminders.organizationId, o.organizationId),
-          eq(paymentReminders.id, o.reminderId),
-          eq(paymentReminders.status, 'sending'),
-        ),
-      )
+      outcomes.push({ o, out: { status: 'failed', failure: 'config' } })
+    }
   }
-  return { sent, failed }
+  if (built.length) {
+    const results = await sendBatch(
+      mailer,
+      built.map((b) => b.message),
+    )
+    for (const [i, b] of built.entries()) {
+      const out = outcomeOf(results?.[i])
+      if (out.status === 'failed') {
+        logger.error('Reminder send failed', { reminderId: b.o.reminderId, kind: out.failure })
+      }
+      outcomes.push({ o: b.o, out })
+    }
+  }
+  for (const { out } of outcomes) tally[out.status]++
+  await record(db, outcomes)
+  return tally
 }

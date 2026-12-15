@@ -609,6 +609,8 @@ export const conflictReason = z.enum([
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
   'request_key_reused',
+  /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
+  'quiet_hours',
   // Sales slice 7: statements of account.
   /** Three statements emailed to one sale's buyer today already. */
   'recently_sent',

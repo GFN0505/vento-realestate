@@ -11,6 +11,7 @@ import type { RenderedEmail } from './layout'
 export type ReminderEmailInput = {
   facts: ReminderFacts
   buyerName: string
+  buyerKind: 'individual' | 'company'
   organizationName: string
   /** The day the reminder was sent (Lagos). */
   sentOn: string
@@ -27,6 +28,7 @@ export function reminderWords(r: ReminderEmailInput): ReminderMessage {
     {
       facts: r.facts,
       buyerName: r.buyerName,
+      buyerKind: r.buyerKind,
       organizationName: r.organizationName,
       replies: Boolean(r.brand.contact?.email),
     },

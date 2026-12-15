@@ -9,17 +9,26 @@ export type MemoryMailer = Mailer & {
   /** Messages sent to one address, newest last. */
   to(address: string): EmailMessage[]
   clear(): void
-  /** The next `times` sends fail with this kind, as a provider would report it. */
-  failNext(kind: FailureKind, times?: number): void
+  /**
+   * The next `times` sends fail with this kind, as a provider would report it (with its HTTP
+   * status `code` when it answered one).
+   */
+  failNext(kind: FailureKind, times?: number, code?: number): void
 }
 
 /** For Vitest: keeps messages in memory so tests can read links and codes. */
 export function createMemoryTransport(): MemoryMailer {
   const messages: EmailMessage[] = []
-  const failures: FailureKind[] = []
+  const failures: { kind: FailureKind; code?: number }[] = []
   const send = async (message: EmailMessage): Promise<SendResult> => {
     const failure = failures.shift()
-    if (failure) return { status: 'failed', kind: failure }
+    if (failure) {
+      return {
+        status: 'failed',
+        kind: failure.kind,
+        ...(failure.code !== undefined && { code: failure.code }),
+      }
+    }
     messages.push(message)
     return { status: 'sent', messageId: `memory-${randomUUID()}` }
   }
@@ -33,8 +42,8 @@ export function createMemoryTransport(): MemoryMailer {
     clear() {
       messages.length = 0
     },
-    failNext(kind, times = 1) {
-      for (let i = 0; i < times; i++) failures.push(kind)
+    failNext(kind, times = 1, code) {
+      for (let i = 0; i < times; i++) failures.push({ kind, ...(code !== undefined && { code }) })
     },
   }
 }

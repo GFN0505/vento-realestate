@@ -20,6 +20,7 @@ import {
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import { inLagosAt, remindersWorld } from '@/modules/payments/reminders/reminders.test-world'
 import { allocationWorld, TO_FIFTY } from '@/modules/sales/allocation/allocation.test-world'
 import {
   applicationsWorld,
@@ -3223,9 +3224,10 @@ describe('permissions matrix: overdue buyers and calls', MATRIX, () => {
  * view and changed with Finance edit (every company: built-in roles have no limits here).
  */
 describe('permissions matrix: reminders', MATRIX, () => {
+  // Send reminder refuses from 20:00 to 08:00 Lagos: the app's clock is a Lagos morning here.
+  inLagosAt()
   it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
     withRollback(async (tx) => {
-      const { remindersWorld } = await import('@/modules/payments/reminders/reminders.test-world')
       const { randomUUID } = await import('node:crypto')
       const w = await remindersWorld(tx)
       const sub = (await w.activeSale('A-02', { dueOn: w.day(-10) })).id

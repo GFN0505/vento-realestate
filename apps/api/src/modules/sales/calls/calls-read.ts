@@ -76,9 +76,8 @@ export async function contactHistory(
       createdAt: r.createdAt.toISOString(),
     })),
   ]
-  // Both ids are uuidv7: newest first by time, then id (a call and a reminder in one instant).
-  items.sort((a, b) =>
-    a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1,
-  )
+  // Both ids are uuidv7, made from the clock: newest first by id alone. created_at is the
+  // transaction's start, so it can put a later write first.
+  items.sort((a, b) => (a.id < b.id ? 1 : -1))
   return { items: items.slice(0, CONTACT_HISTORY_MAX), promiseOn: sub.promiseOn }
 }

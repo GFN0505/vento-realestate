@@ -1,6 +1,6 @@
 {
-  "id": "74a02c68-1a02-4a26-9cdb-e597c6129324",
-  "prevId": "fc4eb6bd-2e20-49db-b84e-cf8c00361c53",
+  "id": "e897e48d-7dcb-4973-a3e0-d388a7e51d71",
+  "prevId": "c16e4e08-1128-41bb-8748-53e4e8b5020b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11694,6 +11694,129 @@
       },
       "isRLSEnabled": false
     },
+    "public.payment_reminder_requests": {
+      "name": "payment_reminder_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subscription_ids": {
+          "name": "subscription_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reminder_ids": {
+          "name": "reminder_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skipped": {
+          "name": "skipped",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_reminder_requests_user_idx": {
+          "name": "payment_reminder_requests_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "payment_reminder_requests_organization_id_organizations_id_fk": {
+          "name": "payment_reminder_requests_organization_id_organizations_id_fk",
+          "tableFrom": "payment_reminder_requests",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_reminder_requests_user_id_users_id_fk": {
+          "name": "payment_reminder_requests_user_id_users_id_fk",
+          "tableFrom": "payment_reminder_requests",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_reminder_requests_key_unique": {
+          "name": "payment_reminder_requests_key_unique",
+          "columns": [
+            "organization_id",
+            "user_id",
+            "request_key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.payment_reminder_rows": {
       "name": "payment_reminder_rows",
       "schema": "",
@@ -12189,6 +12312,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reminder_aml_pause_days": {
+          "name": "reminder_aml_pause_days",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 90
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12253,6 +12383,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "payment_settings_aml_pause_days": {
+          "name": "payment_settings_aml_pause_days",
+          "value": "\"payment_settings\".\"reminder_aml_pause_days\" between 0 and 3650"
+        },
         "payment_settings_changed_together": {
           "name": "payment_settings_changed_together",
           "value": "(\"payment_settings\".\"reminders_changed_by_user_id\" is null) = (\"payment_settings\".\"reminders_changed_at\" is null)"

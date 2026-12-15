@@ -501,7 +501,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   ),
   'sales.call.logged': s('sales', 'Logged a call with a buyer', salesWhat.callLogged),
   'sales.call.note_removed': s('sales', 'Removed a call note', salesWhat.callNoteRemoved),
-  'sales.reminder.sent': s('sales', 'Sent payment reminders', paymentsWhat.manualRemindersSent),
+  'sales.reminder.sent': s('sales', 'Sent a payment reminder', paymentsWhat.reminderSent),
   'sales.application.sent': s('sales', 'Sent an application form', salesWhat.applicationSent),
   'sales.application.submitted': s(
     'sales',

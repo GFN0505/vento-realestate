@@ -1,4 +1,5 @@
 import {
+  REMINDER_AML_PAUSE_DAYS_DEFAULT,
   REMINDER_CHANNELS,
   REMINDER_FAILURES,
   REMINDER_KINDS,
@@ -55,10 +56,16 @@ export const paymentSettings = pgTable(
       onDelete: 'restrict',
     }),
     remindersChangedAt: timestamptz(),
+    /**
+     * Days reminders stay off a sale after a receipt on it is reversed for AML review: a reminder
+     * then could tip the buyer off. Configuration (statutory rules are data), 90 to start.
+     */
+    reminderAmlPauseDays: smallint().notNull().default(REMINDER_AML_PAUSE_DAYS_DEFAULT),
     ...timestamps,
   },
   (t) => [
     index('payment_settings_changed_by_idx').on(t.remindersChangedByUserId),
+    check('payment_settings_aml_pause_days', sql`${t.reminderAmlPauseDays} between 0 and 3650`),
     check(
       'payment_settings_changed_together',
       sql`(${t.remindersChangedByUserId} is null) = (${t.remindersChangedAt} is null)`,
@@ -168,5 +175,35 @@ export const paymentReminderRows = pgTable(
       foreignColumns: [scheduleRows.organizationId, scheduleRows.id, scheduleRows.subscriptionId],
     }),
     index('payment_reminder_rows_org_reminder_idx').on(t.organizationId, t.reminderId),
+  ],
+)
+
+/**
+ * Send reminder's request keys (idempotency): what a person's request asked for and answered, so
+ * a double tap or a retry answers as the first, and the same key for other sales is refused. Kept
+ * even when every sale was skipped. Written once, never changed.
+ */
+export const paymentReminderRequests = pgTable(
+  'payment_reminder_requests',
+  {
+    id: id(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    userId: uuid()
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    requestKey: uuid().notNull(),
+    /** The sales asked for, sorted. */
+    subscriptionIds: uuid().array().notNull(),
+    /** The reminders it recorded or retried. */
+    reminderIds: uuid().array().notNull(),
+    /** Each skipped sale and why (ids and reasons only). */
+    skipped: jsonb().$type<{ subscriptionId: string; reason: string }[]>().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('payment_reminder_requests_key_unique').on(t.organizationId, t.userId, t.requestKey),
+    index('payment_reminder_requests_user_idx').on(t.userId),
   ],
 )

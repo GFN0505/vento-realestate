@@ -34,11 +34,15 @@ const base: ReminderFacts = {
   narration: 'SUB-0142',
 }
 
-const say = (facts: ReminderFacts, o: { replies?: boolean; today?: string } = {}) =>
+const say = (
+  facts: ReminderFacts,
+  o: { replies?: boolean; today?: string; company?: string } = {},
+) =>
   reminderMessage(
     {
       facts,
-      buyerName: 'Adaeze Okonkwo',
+      buyerName: o.company ?? 'Adaeze Okonkwo',
+      buyerKind: o.company ? 'company' : 'individual',
       organizationName: 'Adeyemi Homes',
       replies: o.replies ?? false,
     },
@@ -54,6 +58,12 @@ describe('reminderMessage', () => {
       'Pay to Wema Bank 0123456789 (Victoria Gardens Dev. Ltd), narration SUB-0142.',
     ])
     expect(m.lines).toContain('We will never ask you to pay into a new account by email.')
+  })
+
+  it('greets a company buyer by its full name', () => {
+    expect(say(base, { company: 'Ebube Holdings Ltd' }).lines[0]).toMatch(
+      /^Hello Ebube Holdings Ltd, instalment 2 of/,
+    )
   })
 
   it('says “today” on the due day', () => {

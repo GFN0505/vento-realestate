@@ -250,6 +250,7 @@ export type GuardName =
   | 'sales_calls_flow'
   | 'payment_reminders_flow'
   | 'payment_reminder_rows_flow'
+  | 'payment_reminder_requests_kept'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -258,6 +259,11 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
+export function isDeadlock(error: unknown): boolean {
+  return findPgError(error)?.code === '40P01'
 }
 
 /** A CHECK constraint (not a guard trigger) refused the write: check_violation naming it. */

@@ -1,13 +1,22 @@
 import { dueDateText as dueText } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { receipts, salesCalls, subscriptions } from '@/db/schema'
+import { paymentSettings, receipts, salesCalls, subscriptions } from '@/db/schema'
+import type { EmailMessage } from '@/email/mailer'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { withRollback } from '@/test/db'
 import { createBuyer, createKyc, setOverride } from '@/test/factories'
 import { tippingOffIn } from '@/test/tipping-off'
-import { at, type RemindersWorld, remindersWorld } from './reminders.test-world'
+import {
+  at,
+  onDay,
+  type RemindersWorld,
+  remindersWorld,
+  reverseForAml,
+  reverseSmallReceipt,
+} from './reminders.test-world'
+import { runReminders } from './run'
 
 // The automatic reminders job (Sales slice 7 plan §8, decision 0052): off until Finance turns it
 // on; each due stage once, a 2-day catch-up, quiet hours, one message per sale covering every row
@@ -209,6 +218,62 @@ describe('reminders job: what it skips', { timeout: 30_000 }, () => {
         expect(tippingOffIn(part ?? '')).toEqual([])
       }
     }))
+
+  it('skips a sale with a receipt reversed for AML review, on its after_7 day too', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-7) })
+      await reverseForAml(w, sale.id)
+      await w.turnOn()
+      expect(await w.run()).toMatchObject({ sent: 0, skipped: { pausedByFinance: 1 } })
+      expect(await w.reminders(sale.id)).toEqual([])
+      expect(w.mailer.messages).toEqual([])
+    }))
+
+  it('stops before the next batch when the switch goes off mid-run', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const first = await w.activeSale('A-02', { dueOn: TODAY })
+      const second = await w.activeSale('A-03', { dueOn: TODAY })
+      await w.turnOn()
+      // Finance turns reminders off while the first batch is being sent.
+      const turnsOff = {
+        send: w.mailer.send,
+        sendBatch: async (m: readonly EmailMessage[]) => {
+          await tx
+            .update(paymentSettings)
+            .set({ remindersOn: false })
+            .where(eq(paymentSettings.organizationId, w.org.id))
+          return w.mailer.sendBatch(m)
+        },
+      }
+      const out = await onDay(tx, TODAY, () =>
+        runReminders(tx, turnsOff, () => at(TODAY), { organizationId: w.org.id, batchSize: 1 }),
+      )
+      expect(out).toMatchObject({ organizations: [{ sent: 1, stopped: true }] })
+      const reminded = [...(await w.reminders(first.id)), ...(await w.reminders(second.id))]
+      expect(reminded).toHaveLength(1)
+    }))
+
+  it('sends only for organizations with the switch on and finance available', () =>
+    withRollback(async (tx) => {
+      const a = await remindersWorld(tx)
+      const b = await remindersWorld(tx)
+      const c = await remindersWorld(tx)
+      for (const w of [a, b, c]) await w.activeSale('A-02', { dueOn: TODAY })
+      await a.turnOn()
+      await c.turnOn()
+      await setOverride(tx, c.org, { kind: 'release', key: 'finance', enabled: false })
+      const out = await runReminders(tx, a.mailer, () => at(TODAY))
+      if (out.status !== 'done') throw new Error('quiet hours')
+      const ran = out.organizations.map((o) => o.organizationId)
+      expect(ran).toContain(a.org.id)
+      expect(ran).not.toContain(b.org.id)
+      expect(ran).not.toContain(c.org.id)
+      expect(await a.reminders()).toHaveLength(1)
+      expect(await b.reminders()).toEqual([])
+      expect(await c.reminders()).toEqual([])
+    }))
 })
 
 describe('reminders job: the promise pause has a cap', { timeout: 30_000 }, () => {
@@ -278,6 +343,49 @@ describe('reminders job: the promise pause has a cap', { timeout: 30_000 }, () =
         subscriptionId: sale.id,
       })
       expect(history.promiseOn).toBe(w.day(20))
+    }))
+
+  it('pauses through the 30th day after the first promise, and not the 31st', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const held = await w.activeSale('A-02', { dueOn: w.day(-7) })
+      const freed = await w.activeSale('A-03', { dueOn: w.day(-7) })
+      for (const [sale, ago] of [
+        [held, 30],
+        [freed, 31],
+      ] as const) {
+        await backdateReceipts(w, sale.id, 40)
+        await pastCall(w, sale.id, ago, ago + 5)
+      }
+      await w.turnOn()
+      expect(await w.run()).toMatchObject({ sent: 1, skipped: { promised: 1 } })
+      expect(await w.reminders(held.id)).toEqual([])
+      expect(await w.reminders(freed.id)).toHaveLength(1)
+    }))
+
+  it('shows staff the promise in the Send reminder preview, past the cap too', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-7) })
+      await backdateReceipts(w, sale.id, 40)
+      await pastCall(w, sale.id, 35, 40)
+      const preview = await w
+        .client(w.grace.user)
+        .client.sales.reminders.preview({ subscriptionIds: [sale.id] })
+      expect(preview.items[0]).toMatchObject({ skip: null, promiseOn: w.day(5) })
+    }))
+
+  it('keeps the run going across a receipt that was reversed (it never counted)', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-7) })
+      const reversed = await reverseSmallReceipt(w, sale.id, 'wrong_amount')
+      await backdateReceipts(w, sale.id, 40)
+      await pastCall(w, sale.id, 35, 25)
+      await backdateReceipts(w, sale.id, 20, reversed)
+      await pastCall(w, sale.id, 5, 25)
+      await w.turnOn()
+      expect(await w.run()).toMatchObject({ sent: 1, skipped: { promised: 0 } })
     }))
 })
 

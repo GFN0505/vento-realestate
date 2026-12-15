@@ -16,12 +16,22 @@ const subscriptionIds = z
 export const previewRemindersInput = z.strictObject({ subscriptionIds })
 export type PreviewRemindersInput = z.input<typeof previewRemindersInput>
 
-export const REMINDER_SKIPS = ['no_email', 'reminded_today', 'not_overdue_or_due'] as const
+export const REMINDER_SKIPS = [
+  'no_email',
+  'reminded_today',
+  /** Today's reminder failed and can't go again today (refused, or 3 attempts). */
+  'failed_today',
+  /** Finance paused reminders on the sale. Neutral on purpose: Sales never learns why. */
+  'paused_by_finance',
+  'not_overdue_or_due',
+] as const
 export type ReminderSkip = (typeof REMINDER_SKIPS)[number]
 
 export const REMINDER_SKIP_LABELS: Readonly<Record<ReminderSkip, string>> = {
   no_email: 'Skipped: no email on file',
   reminded_today: 'Reminded today already',
+  failed_today: 'Today’s reminder couldn’t be sent',
+  paused_by_finance: 'Paused by finance',
   not_overdue_or_due: 'Nothing overdue or due in the next 7 days',
 }
 
@@ -54,6 +64,8 @@ export type SendRemindersInput = z.input<typeof sendRemindersInput>
 export const sendRemindersOutput = z.object({
   sent: z.number().int().min(0),
   failed: z.number().int().min(0),
+  /** Handed to the provider with no answer back: maybe sent, never sent again. */
+  unknown: z.number().int().min(0),
   skipped: z.array(z.object({ subscriptionId: id, reason: z.enum(REMINDER_SKIPS) })),
 })
 export type SendRemindersOutput = z.infer<typeof sendRemindersOutput>

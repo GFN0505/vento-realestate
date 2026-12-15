@@ -147,6 +147,7 @@ describe('discarding unfinished staff accounts', () => {
           // Payment plan templates (payments slice 1), like Sales, only through `member` procedures.
           'payment_plan_templates.created_by_user_id',
           'payment_plan_templates.retired_by_user_id',
+          'payment_reminder_requests.user_id',
           'payment_reminders.sent_by_user_id',
           'payment_settings.reminders_changed_by_user_id',
           'plan_versions.published_by_user_id',

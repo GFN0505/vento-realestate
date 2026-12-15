@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { addDays, lagosTodayIso, logCallInput } from '@vento/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { assertLocalOnly } from '@/lib/local-only'
@@ -44,16 +44,21 @@ export async function seedOverdue(
       and(eq(paymentReminders.subscriptionId, sale.id), eq(paymentReminders.sentOn, yesterday)),
     )
     .limit(1)
+  // Yesterday at 10:00 Lagos, through the real service: the reminder guard dates reminders by the
+  // database's Lagos day, so the seed sets the test clock for this transaction only (0081).
   const reminders = reminded
     ? 0
-    : (
-        await sendManual(
-          grace,
+    : await db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('vento.reminders_today', ${yesterday}, true)`)
+        const out = await sendManual(
+          { ...grace, db: tx },
           createMemoryTransport(),
           { subscriptionIds: [sale.id], requestKey: randomUUID() },
-          yesterday,
+          new Date(`${yesterday}T10:00:00+01:00`),
         )
-      ).sent
+        await tx.execute(sql`select set_config('vento.reminders_today', '', true)`)
+        return out.sent
+      })
   const [called] = await db
     .select({ id: salesCalls.id })
     .from(salesCalls)

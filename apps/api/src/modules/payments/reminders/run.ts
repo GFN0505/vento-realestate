@@ -11,14 +11,15 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
-import { organizations, paymentReminderRows, paymentReminders } from '@/db/schema'
+import { organizations, paymentReminderRows, paymentReminders, paymentSettings } from '@/db/schema'
 import type { Mailer } from '@/email/mailer'
 import { errorSummary } from '@/lib/error-summary'
+import { isDeadlock } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type AuditInput, recordAudits } from '@/modules/audit/audit.service'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { schedulesOf } from '../money-read'
-import { type BrandCache, deliver, type Outgoing } from './deliver'
+import { type BrandCache, type Delivered, deliver, type Outgoing } from './deliver'
 import {
   factsOf,
   type ReminderAccount,
@@ -29,7 +30,8 @@ import {
 } from './reminder-facts'
 
 // The automatic reminders job (payments slice 4, Sales slice 7 plan §5, decision 0052): `pnpm
-// payments remind`, daily at 08:00 Lagos. At most once: each reminder is committed `sending`
+// payments remind`, hourly from 08:00 to 18:00 Lagos (a re-run is always safe; it retries the
+// day's transient failures). At most once: each reminder is committed `sending`
 // before its email goes, at most one per sale per Lagos day (manual ones count), and each row and
 // stage once for good. Money, promises, the switch and `finance` are read at run time. Nothing is
 // sent from 20:00 to 08:00 Lagos. It locks nothing it doesn't write, and logs counts only.
@@ -44,13 +46,22 @@ export type OrganizationRun = {
   organizationId: string
   sent: number
   failed: number
+  unknown: number
   retried: number
-  skipped: { noEmail: number; promised: number; remindedToday: number }
+  skipped: { noEmail: number; promised: number; remindedToday: number; pausedByFinance: number }
+  /** The switch went off, or `finance` went away, during the run: it stopped before committing more. */
+  stopped: boolean
 }
 
 export type ReminderRun =
   | { status: 'quiet_hours' }
   | { status: 'done'; unknown: number; organizations: OrganizationRun[] }
+
+/**
+ * `organizationId` limits a run to one organization (tests, and a support re-run for one
+ * customer); `batchSize` is for tests that need several batches.
+ */
+export type RunScope = { organizationId?: string; batchSize?: number }
 
 /** The hour in Lagos (UTC+1, no daylight saving) at `now`, 0–23. */
 export function lagosHour(now: Date): number {
@@ -72,12 +83,15 @@ export function inQuietHours(now: Date): boolean {
  * Sends `sending` for over 15 minutes (by the database's clock: how long they have really been
  * waiting) never reported back: `unknown` (decision 0052).
  */
-async function markUnknown(db: DbOrTx): Promise<number> {
+async function markUnknown(db: DbOrTx, scope: RunScope): Promise<number> {
   const rows = await db
     .update(paymentReminders)
     .set({ status: 'unknown', updatedAt: sql`now()` })
     .where(
       and(
+        scope.organizationId
+          ? eq(paymentReminders.organizationId, scope.organizationId)
+          : undefined,
         eq(paymentReminders.status, 'sending'),
         sql`${paymentReminders.updatedAt} < now() - make_interval(mins => ${STALE_MINUTES}::int)`,
       ),
@@ -87,12 +101,24 @@ async function markUnknown(db: DbOrTx): Promise<number> {
 }
 
 /** Organizations with the switch on, oldest first. */
-async function switchedOn(db: DbOrTx): Promise<{ id: string; name: string }[]> {
+async function switchedOn(db: DbOrTx, scope: RunScope): Promise<{ id: string; name: string }[]> {
   const { rows } = await db.execute<{ id: string; name: string }>(sql`
     select o.id, o.name from payment_settings ps
       join ${organizations} o on o.id = ps.organization_id
-    where ps.reminders_on order by o.id`)
+    where ps.reminders_on
+      ${scope.organizationId ? sql`and o.id = ${scope.organizationId}::uuid` : sql``}
+    order by o.id`)
   return rows
+}
+
+/** The switch is on and `finance` available, now: read again before each batch commits. */
+async function stillOn(db: DbOrTx, organizationId: string, at: Date): Promise<boolean> {
+  const [row] = await db
+    .select({ on: paymentSettings.remindersOn })
+    .from(paymentSettings)
+    .where(eq(paymentSettings.organizationId, organizationId))
+  if (!row?.on) return false
+  return (await availabilityForOrganization(db, organizationId, at)).has('finance')
 }
 
 /** `when d between from and from + 2 then 'stage'` for each stage (d = today − due date). */
@@ -115,6 +141,7 @@ async function candidates(
   organizationId: string,
   today: string,
   after: string | null,
+  batchSize: number,
 ): Promise<Candidate[]> {
   const days = Object.values(REMINDER_STAGE_DAYS)
   const earliest = Math.max(...days) + REMINDER_CATCH_UP_DAYS
@@ -138,7 +165,7 @@ async function candidates(
         where pr.schedule_row_id = due.row_id and pr.stage = due.stage::reminder_stage)
     group by due.subscription_id
     order by due.subscription_id
-    limit ${BATCH}`)
+    limit ${batchSize}::int`)
   return rows
 }
 
@@ -177,8 +204,12 @@ async function plan(
     // Paid rows drop out: the money read model decides what is paid (decision 0042).
     const stages = c.stages.filter((s) => unpaid.has(s.rowId))
     if (stages.length === 0) continue
-    if (sale.remindedToday) {
+    if (sale.today) {
       skipped.remindedToday++
+      continue
+    }
+    if (sale.financePaused) {
+      skipped.pausedByFinance++
       continue
     }
     if (sale.pausedUntil) {
@@ -266,6 +297,7 @@ async function commit(
         sentOn: today,
         facts: p.facts,
         buyerName: p.sale.buyerName,
+        buyerKind: p.sale.buyerKind,
         email: p.email,
         organizationName: org.name,
       })
@@ -292,9 +324,30 @@ async function commit(
 class NothingLeft extends Error {}
 
 /**
- * Failed sends worth another go today: a transient failure, under 3 attempts, on a sale still
- * active with its buyer's email, not paused by a promise (automatic ones), and with no payment
- * since the reminder (it would name money already paid). Each moves failed → sending (attempts
+ * `commit`, once more if Postgres broke a deadlock by rolling it back (another run or a manual
+ * send locking the same sales in another order): nothing of the first try was kept.
+ */
+async function commitWithRetry(
+  db: DbOrTx,
+  org: { id: string; name: string },
+  planned: readonly Planned[],
+  today: string,
+  skipped: Skipped,
+): Promise<Outgoing[]> {
+  const before = { ...skipped }
+  try {
+    return await commit(db, org, planned, today, skipped)
+  } catch (error) {
+    if (!isDeadlock(error)) throw error
+    Object.assign(skipped, before)
+    return commit(db, org, planned, today, skipped)
+  }
+}
+
+/**
+ * Failed sends worth another go today: a transient failure the provider reported, under 3
+ * attempts, on a sale still active with its buyer's email, not paused by finance or (automatic
+ * ones) by a promise, and with no payment since the reminder (it would name money already paid). Each moves failed → sending (attempts
  * + 1) before it is sent again, so two runs can't both retry it.
  */
 async function retries(
@@ -333,7 +386,8 @@ async function retries(
   const out: Outgoing[] = []
   for (const r of rows) {
     const sale = sales.get(r.subscription_id)
-    if (!sale?.email || (r.kind === 'automatic' && sale.pausedUntil)) continue
+    if (!sale?.email || sale.financePaused) continue
+    if (r.kind === 'automatic' && sale.pausedUntil) continue
     const [moved] = await db
       .update(paymentReminders)
       .set({ status: 'sending', attempts: r.attempts + 1, failure: null, updatedAt: sql`now()` })
@@ -355,6 +409,7 @@ async function retries(
       sentOn: today,
       facts: moved.facts,
       buyerName: sale.buyerName,
+      buyerKind: sale.buyerKind,
       email: sale.email,
       organizationName: org.name,
     })
@@ -368,34 +423,43 @@ async function runOrganization(
   org: { id: string; name: string },
   now: () => Date,
   today: string,
+  batchSize: number,
 ): Promise<OrganizationRun> {
   const result: OrganizationRun = {
     organizationId: org.id,
     sent: 0,
     failed: 0,
+    unknown: 0,
     retried: 0,
-    skipped: { noEmail: 0, promised: 0, remindedToday: 0 },
+    skipped: { noEmail: 0, promised: 0, remindedToday: 0, pausedByFinance: 0 },
+    stopped: false,
+  }
+  const tally = (d: Delivered) => {
+    result.sent += d.sent
+    result.failed += d.failed
+    result.unknown += d.unknown
   }
   const brands: BrandCache = new Map()
   const accounts = new Map<string, ReminderAccount>()
   const again = await retries(db, org, today)
   result.retried = again.length
-  const first = await deliver(db, mailer, again, brands)
-  result.sent += first.sent
-  result.failed += first.failed
+  tally(await deliver(db, mailer, again, brands))
   let after: string | null = null
   for (;;) {
-    const batch = await candidates(db, org.id, today, after)
+    const batch = await candidates(db, org.id, today, after, batchSize)
     if (batch.length === 0) break
     after = batch[batch.length - 1]?.subscription_id ?? null
     // A long run that reaches 20:00 Lagos stops before committing anything more.
     if (inQuietHours(now())) break
     const planned = await plan(db, org.id, batch, today, accounts, result.skipped)
-    const outgoing = await commit(db, org, planned, today, result.skipped)
-    const d = await deliver(db, mailer, outgoing, brands)
-    result.sent += d.sent
-    result.failed += d.failed
-    if (batch.length < BATCH) break
+    // Turned off (or `finance` gone) mid-run: nothing more is committed or sent.
+    if (!(await stillOn(db, org.id, now()))) {
+      result.stopped = true
+      break
+    }
+    const outgoing = await commitWithRetry(db, org, planned, today, result.skipped)
+    tally(await deliver(db, mailer, outgoing, brands))
+    if (batch.length < batchSize) break
   }
   return result
 }
@@ -409,17 +473,20 @@ export async function runReminders(
   db: DbOrTx,
   mailer: Mailer,
   now: () => Date,
+  scope: RunScope = {},
 ): Promise<ReminderRun> {
   const at = now()
   if (inQuietHours(at)) return { status: 'quiet_hours' }
   const today = lagosTodayIso(at)
-  const unknown = await markUnknown(db)
+  const unknown = await markUnknown(db, scope)
   const organizationsRun: OrganizationRun[] = []
-  for (const org of await switchedOn(db)) {
+  for (const org of await switchedOn(db, scope)) {
     // Availability at run time: an organization that lost `finance` gets nothing.
     if (!(await availabilityForOrganization(db, org.id, at)).has('finance')) continue
     try {
-      organizationsRun.push(await runOrganization(db, mailer, org, now, today))
+      organizationsRun.push(
+        await runOrganization(db, mailer, org, now, today, scope.batchSize ?? BATCH),
+      )
     } catch (error) {
       // One organization's failure never stops the others; the next run picks it up.
       logger.error('Reminder run failed for an organization', {
