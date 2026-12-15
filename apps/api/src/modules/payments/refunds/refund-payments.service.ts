@@ -20,6 +20,7 @@ import {
   subscriptions,
 } from '@/db/schema'
 import { badRequest, conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
+import { lagosIsoDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { fxTolerancePercent } from '@/modules/sales/seam'
 import { ngnOrRefuse, rateOff } from '../aml-cash'
@@ -37,7 +38,7 @@ import { moneyScope } from '../receipt-access'
 
 export type RecordedRefundPayment = { paymentId: string; refundId: string; subscriptionId: string }
 
-/** `endedOn`: the ending's date; a refund is paid back no earlier (0085). */
+/** `endedOn`: the first day a refund can be paid back (0085): see lockedRefund. */
 type Sale = { number: number; endedOn: string; fxRate: string | null; projectId: string }
 
 function keyReused() {
@@ -69,10 +70,12 @@ async function lockedRefund(tx: DbOrTx, ctx: ServiceContext, refundId: string) {
     .from(refunds)
     .where(and(eq(refunds.organizationId, ctx.organizationId), eq(refunds.id, found.id)))
     .for('update')
+  if (!r) throw notFound()
   const [sale] = await tx
     .select({
       number: subscriptions.number,
       endedOn: subscriptionEndings.endedOn,
+      recordedAt: subscriptionEndings.createdAt,
       fxRate: subscriptions.fxRate,
       projectId: subscriptions.projectId,
     })
@@ -81,17 +84,24 @@ async function lockedRefund(tx: DbOrTx, ctx: ServiceContext, refundId: string) {
       subscriptionEndings,
       and(
         eq(subscriptionEndings.organizationId, subscriptions.organizationId),
-        eq(subscriptionEndings.id, r?.endingId ?? ''),
+        eq(subscriptionEndings.id, r.endingId),
       ),
     )
     .where(
       and(
         eq(subscriptions.organizationId, ctx.organizationId),
-        eq(subscriptions.id, r?.subscriptionId ?? ''),
+        eq(subscriptions.id, r.subscriptionId),
       ),
     )
-  if (!r || !sale) throw notFound()
-  return { refund: r, sale: sale as Sale }
+  if (!sale) throw notFound()
+  // The later of the day the ending took effect and the Lagos day it was recorded (0085).
+  const recordedOn = lagosIsoDate(sale.recordedAt)
+  // ISO dates compare as text, so the later one sorts last.
+  const from = [recordedOn, sale.endedOn].sort()[1] ?? sale.endedOn
+  return {
+    refund: r,
+    sale: { number: sale.number, endedOn: from, fxRate: sale.fxRate, projectId: sale.projectId },
+  }
 }
 
 /** A repeat of the same key returns the first payment; anything else on it is refused. */
@@ -129,7 +139,7 @@ function checkInput(
   if (input.paidOn < sale.endedOn) {
     throw badRequest(
       'paid_on',
-      `That date is before ${subscriptionRef(sale.number)} ended (${auditDateText(sale.endedOn)}).`,
+      `Pick ${auditDateText(sale.endedOn)} or later: ${subscriptionRef(sale.number)} ended then.`,
     )
   }
   if (refund.currency === 'NGN' && input.fx) {

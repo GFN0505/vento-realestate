@@ -13,7 +13,7 @@ import {
 } from '@/modules/payments/seam'
 import { eraseDueApplications } from './applications/erase'
 import { expireDueApplications } from './applications/expire'
-import { voidLetters } from './ending/void-letters'
+import { voidLetters } from './letters-void'
 import {
   RESERVATION_TARGET,
   SYSTEM_ACTOR,

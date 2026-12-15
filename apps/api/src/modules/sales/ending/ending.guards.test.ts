@@ -1,13 +1,13 @@
-import { addDays } from '@vento/shared'
+import { addDays, Decimal } from '@vento/shared'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { receipts, subscriptions } from '@/db/schema'
+import { approvalDecisions, approvalRequests, receipts, refunds, subscriptions } from '@/db/schema'
 import { type GuardName, isForeignKeyViolation, isGuardViolation } from '@/lib/errors'
 import { DEPOSIT } from '@/modules/payments/receipts.test-world'
 import { withRollback } from '@/test/db'
 import { TODAY } from '../sales.test-world'
-import { endingWorld } from './ending.test-world'
+import { type EndingWorld, endingWorld } from './ending.test-world'
 
 // 0084 and 0085's guards (Sales slice 7 plan §3, PR 4's security review): each refuses with its
 // name, inside a savepoint so the test's transaction carries on. The at-commit checks are made
@@ -100,12 +100,13 @@ describe('refunds tied to their ending (0084)', T, () => {
       const other = await w.paidSale('A-03')
       const endingId = await w.endDirect(one, 'cancelled')
       await w.endDirect(other, 'cancelled')
-      // `other` reads cancelled and the amounts are its own, so only the ending is wrong.
+      // `other` reads cancelled, the amounts are its own and the deduction is `one`'s approved
+      // quote, so only the ending is wrong: the composite key refuses it.
       const insert = (ending: SQL) => sql`insert into refunds (organization_id, entity_id,
           subscription_id, ending_id, currency, received, received_ngn, terms_percent,
           terms_clause, kept, due, kept_ngn, due_ngn)
         select s.organization_id, s.entity_id, s.id, ${ending}, s.currency, ${DEPOSIT},
-          ${DEPOSIT}, 0, null, 0, ${DEPOSIT}, 0, ${DEPOSIT}
+          ${DEPOSIT}, 10, '9.1', 2550000, 22950000, 2550000, 22950000
         from subscriptions s where s.id = ${other}`
       const wrong = await tx
         .transaction((sp) => sp.execute(insert(sql`${endingId}::uuid`)))
@@ -114,7 +115,8 @@ describe('refunds tied to their ending (0084)', T, () => {
       const none = await tx
         .transaction((sp) => sp.execute(insert(sql`null`)))
         .catch((err: unknown) => err)
-      expect(findCode(none)).toBe('23502')
+      // Refused either way: NOT NULL, or refunds_flow first (no approved quote to match).
+      expect(findCode(none) === '23502' || isGuardViolation(none, 'refunds_flow')).toBe(true)
     }))
 })
 
@@ -167,5 +169,187 @@ describe('refund_payments_fit (tightened by 0085)', T, () => {
       await expect(
         w.pay(w.tunde.user, refundId, '1000.00', { paidOn: addDays(TODAY, -5) }),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    }))
+})
+
+describe('refund_payments_fit: from the day the ending was recorded', T, () => {
+  it('refuses a payment between a back-dated ending and the day it was recorded', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      await w.endRule()
+      const sub = await w.paidSale('A-02')
+      // Test-only: the sale was made 10 days ago, so the ending can take effect 5 days ago.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx
+        .update(subscriptions)
+        .set({ subscribedOn: addDays(TODAY, -10) })
+        .where(eq(subscriptions.id, sub))
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await w.endApproved(sub, 'cancelled', { effectiveOn: addDays(TODAY, -5) })
+      const refund = await w.refundOf(sub)
+      await expect(
+        w.pay(w.tunde.user, refund?.id ?? '', '1000.00', { paidOn: addDays(TODAY, -3) }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'paid_on' } })
+      const e = await tx
+        .transaction((sp) =>
+          sp.execute(sql`insert into refund_payments (organization_id, entity_id, refund_id,
+            subscription_id, paid_on, amount, currency, amount_ngn, collection_account_id,
+            recorded_by_user_id)
+            select organization_id, entity_id, id, subscription_id, ${addDays(TODAY, -3)}::date,
+              1000, currency, 1000, ${w.wema}, ${w.tunde.user.id} from refunds where id = ${refund?.id}`),
+        )
+        .catch((err: unknown) => err)
+      expect(isGuardViolation(e, 'refund_payments_fit')).toBe(true)
+      await expect(w.pay(w.tunde.user, refund?.id ?? '', '1000.00')).resolves.toBeDefined()
+    }))
+})
+
+describe('subscription_endings_flow: only its request’s last approval writes an ending', T, () => {
+  type Ask = {
+    decisions: ('approve' | 'reject')[]
+    status?: 'pending' | 'rejected'
+    maker?: 'grace' | 'kunle'
+  }
+  /** A request to cancel `sub`, as the engine would hold it, then an ending naming it. */
+  async function endingFor(w: EndingWorld, sub: string, a: Ask): Promise<SQL> {
+    const s = await w.saleOf(sub)
+    const q = await w.quote(sub, 'cancelled')
+    const maker = a.maker === 'kunle' ? w.kunle : w.grace
+    const [r] = await w.tx
+      .insert(approvalRequests)
+      .values({
+        organizationId: w.org.id,
+        actionKey: 'sales.subscription.end',
+        module: 'sales',
+        subjectType: 'subscription',
+        subjectId: sub,
+        payload: { kind: 'cancelled', effectiveOn: TODAY, quote: q },
+        summary: {},
+        reason: 'Test ending',
+        makerMemberId: maker.member.id,
+        makerUserId: maker.user.id,
+        makerName: 'Test',
+        stepCount: 2,
+        currentStep: a.decisions.length === 0 ? 1 : 2,
+        status: a.status ?? 'pending',
+        decidedAt: a.status === 'rejected' ? new Date() : null,
+        policy: 'test',
+        expiresAt: new Date(Date.now() + 86_400_000),
+      })
+      .returning({ id: approvalRequests.id })
+    const deciders = [w.aisha, { member: { id: w.org.ownerMemberId }, user: w.org.owner }]
+    for (const [i, decision] of a.decisions.entries()) {
+      await w.tx.insert(approvalDecisions).values({
+        organizationId: w.org.id,
+        requestId: r?.id ?? '',
+        position: i + 1,
+        memberId: deciders[i]?.member.id ?? '',
+        userId: deciders[i]?.user.id ?? '',
+        memberName: 'Test',
+        decision,
+        comment: decision === 'reject' ? 'Not agreed' : null,
+      })
+    }
+    return sql`insert into subscription_endings (organization_id, entity_id, project_id, unit_id,
+        subscription_id, kind, reason, note, ended_on, status_before, requested_by_user_id,
+        approval_request_id, approved_by, received, currency)
+      values (${w.org.id}, ${s.entityId}, ${s.projectId}, ${s.unitId}, ${sub}, 'cancelled',
+        'buyer_asked', 'Test', ${TODAY}, 'active', ${w.grace.user.id}, ${r?.id},
+        '[]'::jsonb, ${q?.received}, ${s.currency})`
+  }
+
+  it('refuses a request still waiting for its last step', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.paidSale('A-02')
+      await refused(tx, 'subscription_endings_flow', await endingFor(w, sub, { decisions: [] }))
+      const w2 = await endingWorld(tx)
+      const sub2 = await w2.paidSale('A-02')
+      // On its last step, but nobody decided it yet.
+      const halfway = await endingFor(w2, sub2, { decisions: ['approve'] })
+      await refused(tx, 'subscription_endings_flow', halfway)
+    }))
+
+  it('refuses a rejected request', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const q = await endingFor(w, sub, { decisions: ['approve', 'reject'], status: 'rejected' })
+      await refused(tx, 'subscription_endings_flow', q)
+    }))
+
+  it('refuses a request someone else asked for', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const q = await endingFor(w, sub, { decisions: ['approve', 'approve'], maker: 'kunle' })
+      await refused(tx, 'subscription_endings_flow', q)
+    }))
+
+  it('accepts the request on its last step with its approval (the control)', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const q = await endingFor(w, sub, { decisions: ['approve', 'approve'] })
+      await expect(tx.transaction((sp) => sp.execute(q))).resolves.toBeDefined()
+    }))
+
+  it('refuses an ending while cash on the sale is held', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.offer('A-03', w.adaeze.id)
+      const r = await w.record(w.tunde.user, sub, '6000000.00', { method: 'cash', reference: null })
+      expect(r.held).toBe(true)
+      const s = await w.saleOf(sub)
+      await refused(
+        tx,
+        'subscription_endings_flow',
+        sql`insert into subscription_endings (organization_id, entity_id, project_id, unit_id,
+            subscription_id, kind, reason, note, ended_on, status_before, requested_by_user_id,
+            received, currency)
+          values (${w.org.id}, ${s.entityId}, ${s.projectId}, ${s.unitId}, ${sub}, 'cancelled',
+            'buyer_asked', 'Test', ${TODAY}, 'offered', ${w.grace.user.id}, '6000000.00', 'NGN')`,
+      )
+    }))
+})
+
+describe('refunds_flow: a refund is the quote its ending was approved with', T, () => {
+  it('refuses a refund that keeps other than the approved quote', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const q = await w.quote(sub, 'cancelled')
+      if (!q) throw new Error('no quote')
+      const endingId = await w.endDirect(sub, 'cancelled')
+      const s = await w.saleOf(sub)
+      const changed = {
+        ...q,
+        kept: '1000.00',
+        due: new Decimal(q.received).minus('1000.00').toFixed(2),
+        changeReason: 'Changed after approval',
+      }
+      // Straight to the table: recordRefundDue would turn the refusal into a StaleError.
+      const e = await tx
+        .transaction((sp) =>
+          sp.insert(refunds).values({
+            organizationId: w.org.id,
+            entityId: s.entityId,
+            subscriptionId: sub,
+            endingId,
+            currency: s.currency,
+            received: changed.received,
+            receivedNgn: changed.receivedNgn,
+            termsPercent: changed.termsPercent,
+            termsClause: changed.clause,
+            kept: changed.kept,
+            due: changed.due,
+            fxRate: null,
+            keptNgn: changed.kept,
+            dueNgn: changed.due,
+            changeReason: changed.changeReason,
+          }),
+        )
+        .catch((err: unknown) => err)
+      expect(isGuardViolation(e, 'refunds_flow'), String(e)).toBe(true)
     }))
 })

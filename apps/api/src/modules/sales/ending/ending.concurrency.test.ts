@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { subscriptionEndings, subscriptions } from '@/db/schema'
-import type { TestUser } from '@/test/factories'
+import { createMember, type TestUser } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { type EndingWorld, endingWorld } from './ending.test-world'
 
@@ -90,11 +90,13 @@ describe('ending a sale under concurrent requests', RACES, () => {
     const { orgId, people, out } = await committed(async (w) => {
       await w.endRule()
       const sub = await w.paidSale('A-02')
-      return { sub, end: await w.input(sub, 'cancelled') }
+      // A second salesperson: the owner asking would have nobody left for the Owner step.
+      const kemi = await createMember(w.tx, w.org, { role: 'sales', name: 'Kemi Sales' })
+      return { sub, kemi: kemi.user, end: await w.input(sub, 'cancelled') }
     })
     const results = await Promise.allSettled([
       as(orgId, people.grace).sales.subscriptions.end(out.end),
-      as(orgId, people.owner).sales.subscriptions.end(out.end),
+      as(orgId, out.kemi).sales.subscriptions.end(out.end),
     ])
     const got = results.map(outcome).sort()
     expect(got[1]).toBe('ok')

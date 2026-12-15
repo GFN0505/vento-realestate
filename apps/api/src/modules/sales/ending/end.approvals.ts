@@ -24,7 +24,8 @@ import { END_ACTION } from './blockers'
 // changed deduction and its reason beside the terms' own figure). The last approval runs
 // `applyEnding` as the maker, which checks everything again under its locks.
 
-async function facts(tx: DbOrTx, ctx: ServiceContext, id: string, scoped: boolean) {
+/** The sale as the maker may see it (their entity and project limits apply). */
+async function facts(tx: DbOrTx, ctx: ServiceContext, id: string) {
   const [row] = await tx
     .select({
       id: subscriptions.id,
@@ -65,12 +66,7 @@ async function facts(tx: DbOrTx, ctx: ServiceContext, id: string, scoped: boolea
         eq(entities.id, subscriptions.entityId),
       ),
     )
-    .where(
-      and(
-        scoped ? subscriptionScope(ctx) : eq(subscriptions.organizationId, ctx.organizationId),
-        eq(subscriptions.id, id),
-      ),
-    )
+    .where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
   return row ?? null
 }
 
@@ -90,7 +86,7 @@ export const endPlugin: ApprovalPlugin<EndPayload, EndResult> = {
   payload: endPayload,
   subject: (p) => ({ type: SUBSCRIPTION_TARGET, id: p.subscriptionId }),
   async describe(tx, ctx, p) {
-    const s = await facts(tx, ctx, p.subscriptionId, true)
+    const s = await facts(tx, ctx, p.subscriptionId)
     if (!s) throw notFound()
     const q = p.quote
     const ref = subscriptionRef(s.number)
@@ -144,7 +140,7 @@ export const endPlugin: ApprovalPlugin<EndPayload, EndResult> = {
   execute: (tx, ctx, p, meta) => applyEnding(tx, ctx, p, meta),
   async appliesTo(tx, ctx, subject) {
     if (subject.type !== SUBSCRIPTION_TARGET) return { applies: false, entityId: null }
-    const s = await facts(tx, ctx, subject.id, true)
+    const s = await facts(tx, ctx, subject.id)
     if (!s) throw notFound()
     return { applies: true, entityId: s.entityId, projectId: s.projectId }
   },

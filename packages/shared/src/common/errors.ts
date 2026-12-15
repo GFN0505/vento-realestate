@@ -671,6 +671,7 @@ export const conflictReason = z.enum([
   // Sales slice 7: ending a sale (decision 0051). Each message names the sale or receipt.
   /** Not offered or active (cancel), or not active (default). */
   'not_endable',
+  'fully_paid',
   /** Mark as defaulted with nothing overdue. */
   'not_overdue',
   /** Cash held for AML review on the sale: clear or reverse it first. */

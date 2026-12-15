@@ -151,13 +151,18 @@ async function backDate(db: DbOrTx, organizationId: string, subId: string, today
   )
 }
 
-/** Every date on a new sale, `days` earlier (seed-only, before any money lands on it). */
+/**
+ * Every date on a new sale, `days` earlier (seed-only, before any money lands on it). It bypasses
+ * the guards, so it refuses itself anywhere but a local or CI database, whoever calls it.
+ */
 export async function moveSaleBack(
   db: DbOrTx,
   organizationId: string,
   subId: string,
   by: number,
+  where: Parameters<typeof assertLocalOnly>[0] = { ...env, CI: process.env.CI },
 ): Promise<void> {
+  assertLocalOnly(where)
   const days = sql.raw(String(Math.trunc(by)))
   await db.transaction(async (tx) => {
     await tx.execute(sql`set local session_replication_role = replica`)

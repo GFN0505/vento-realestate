@@ -55,6 +55,15 @@ describe('blockersFrom', () => {
     )
   })
 
+  it('refuses a sale paid in full whatever its status, with nothing else listed', () => {
+    const paid = money({ fullyPaid: true, balance: '0.00', percentPaid: 100 })
+    expect(reasons(facts({ status: 'offered', money: paid }))).toEqual(['fully_paid'])
+    expect(reasons(facts({ kind: 'defaulted', money: paid }))).toEqual(['fully_paid'])
+    expect(
+      blockersFrom(facts({ kind: 'defaulted', status: 'completed', money: paid }))[0]?.message,
+    ).toBe("SUB-0007 is paid in full, so it can't be marked as defaulted.")
+  })
+
   it('needs an overdue amount, of any age, to default', () => {
     expect(reasons(facts({ kind: 'defaulted' }))).toEqual(['not_overdue'])
     const overdue = {

@@ -4,7 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import { salesDocuments } from '@/db/schema'
 import { recordAudit } from '@/modules/audit/audit.service'
 import type { SeamCtx } from '@/modules/payments/seam'
-import { LETTER_KINDS } from '../letter-kinds'
+import { LETTER_KINDS } from './letter-kinds'
 
 // Voids every issued letter of a sale (offer and allocation letters alike), one audit event each:
 // a lapse (`lapsed`) or an ending (`ended`). Superseded versions stay superseded. The "Void"

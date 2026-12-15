@@ -29,6 +29,7 @@ export function reasonFitsKind(kind: EndKind, reason: EndReason): boolean {
 /** What's in the way of ending, in the order checked; the first one is the one shown. */
 export const END_BLOCKERS = [
   'not_endable',
+  'fully_paid',
   'not_overdue',
   'cash_held',
   'reversal_waiting',

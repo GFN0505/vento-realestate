@@ -114,8 +114,12 @@ export async function allocationWorld(tx: DbOrTx) {
    * test can check 0077's guards on their own.
    */
   const setSaleStatus = async (status: 'cancelled' | 'defaulted') => {
-    await tx.execute(sql`set constraints subscriptions_ended_has_ending immediate`)
-    await tx.execute(sql`set constraints subscriptions_ended_has_ending deferred`)
+    await tx.execute(
+      sql`set constraints subscriptions_ended_has_ending, subscriptions_ended_has_ending_insert immediate`,
+    )
+    await tx.execute(
+      sql`set constraints subscriptions_ended_has_ending, subscriptions_ended_has_ending_insert deferred`,
+    )
     await bypass(() =>
       tx.execute(sql`update subscriptions set status = ${status} where id = ${sub}`),
     )

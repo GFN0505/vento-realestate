@@ -13,7 +13,7 @@ import {
 } from '@/db/schema'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
-import { createReadyFile } from '@/test/factories'
+import { createApprovalRule, createReadyFile } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import {
   type RegisterWorld,
@@ -242,6 +242,41 @@ describe("Undo's refusals for slice 6", () => {
         code: 'CONFLICT',
         data: { reason: 'import_used' },
         message: `${subscriptionRef(sub?.number ?? 0)} has a call logged since the import, so this import can no longer be undone.`,
+      })
+    }))
+
+  it('is refused once one of its sales was cancelled through approval, naming it', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      await createApprovalRule(tx, w.org, {
+        actionKey: 'sales.subscription.end',
+        steps: [['finance'], ['owner']],
+      })
+      const grace = w.client(w.grace.user)
+      const q = await grace.sales.subscriptions.endQuote({
+        subscriptionId: sub?.id ?? '',
+        kind: 'cancelled',
+      })
+      const asked = await grace.sales.subscriptions.end({
+        subscriptionId: sub?.id ?? '',
+        expectedVersion: q.version,
+        kind: 'cancelled',
+        reason: 'buyer_asked',
+        note: 'The buyer asked to cancel',
+        effectiveOn: TODAY,
+        expectedReceived: q.received,
+      })
+      for (const user of [w.aisha.user, w.olumide.user]) {
+        await w
+          .client(user)
+          .approvals.decide({ requestId: asked.requestId ?? '', decision: 'approve' })
+      }
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `${subscriptionRef(sub?.number ?? 0)} was cancelled since the import, so this import can no longer be undone.`,
       })
     }))
 

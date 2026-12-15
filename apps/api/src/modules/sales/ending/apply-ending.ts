@@ -14,11 +14,12 @@ import { StaleError } from '@/approvals/errors'
 import { approvalMetadata, type ExecuteMeta, type ExecuteResult } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import { contacts, subscriptionEndings, subscriptions, units } from '@/db/schema'
-import { notFound } from '@/lib/errors'
+import { conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { onSubscriptionEnded, recordRefundDue, subscriptionMoney } from '@/modules/payments/seam'
 import { loadProject } from '@/modules/projects/project-access'
 import { endAllocation } from '../allocation/end-allocation'
+import { voidLetters } from '../letters-void'
 import {
   lockSubscription,
   type SubscriptionRecord,
@@ -28,7 +29,6 @@ import {
   subscriptionTarget,
 } from '../subscription-access'
 import { blockersFrom, endFacts } from './blockers'
-import { voidLetters } from './void-letters'
 
 // Ending a sale (Sales slice 7 plan §2, decision 0051), in one transaction: at once with nothing
 // received, or as the last approval of `sales.subscription.end` (as the maker). Lock order:
@@ -158,7 +158,13 @@ export async function applyEnding(
       ),
     )
     .returning({ number: units.number })
-  if (!unit) throw new Error('applyEnding: the sale held no unit')
+  // Only a handed-over unit (Estates, R4) gets here today; ending one is a handover question.
+  if (!unit) {
+    throw conflict(
+      'not_endable',
+      `${subscriptionRef(sub.number)}'s unit is no longer held by this sale, so it can't be ended here. Ask an owner.`,
+    )
+  }
   if (p.quote) {
     await recordRefundDue(
       tx,

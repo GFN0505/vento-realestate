@@ -398,13 +398,13 @@ export const salesSubscriptionsContract = {
   reissueAllocation: sales.input(reissueAllocationInput).output(allocateOutput),
   /**
    * Slice 7, sales.view. What ending as `kind` would do: received, the refund quote, blockers
-   * (`not_endable`, `not_overdue`, `cash_held`, `reversal_waiting`, `end_waiting`) and the
+   * (`not_endable`, `fully_paid`, `not_overdue`, `cash_held`, `reversal_waiting`, `end_waiting`) and the
    * effects. BAD_REQUEST `effective_on`.
    */
   endQuote: sales.input(endQuoteInput).output(endQuote),
   /**
    * Slice 7, sales.edit. Nothing received: ends at once. Money received: through
-   * `sales.subscription.end` (Finance, then Owner). CONFLICT `stale`, `not_endable`,
+   * `sales.subscription.end` (Finance, then Owner). CONFLICT `stale`, `not_endable`, `fully_paid`,
    * `not_overdue`, `cash_held`, `reversal_waiting`, `end_waiting`, `money_received`, `no_rule`,
    * `no_approver`; BAD_REQUEST `effective_on`, `kept_over_received`.
    */

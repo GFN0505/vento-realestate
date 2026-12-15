@@ -3,6 +3,7 @@ import { type RefundKind, subscriptionRef } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import {
+  approvalDecisions,
   approvalRequests,
   projectLetterTerms,
   refunds,
@@ -82,13 +83,20 @@ export async function refundsWorld(db: DbOrTx) {
     return sub
   }
   /**
-   * Ends the sale directly (test-only): the ending row, with a decided request when money was
-   * received, then the status. Returns the ending's id.
+   * Ends the sale directly (test-only), as the last approval would: with money received, a request
+   * by Grace on its last step with Aisha's and Olumide's approvals and the quote in its payload
+   * (0085 checks all of it), then the ending row and the status, then the request approved.
+   * Returns the ending's id.
    */
-  const end = async (id: string, kind: RefundKind): Promise<string> => {
+  const end = async (
+    id: string,
+    kind: RefundKind,
+    override: KeptOverride | null = null,
+  ): Promise<string> => {
     const s = await saleOf(id)
-    const q = await refundQuoteFor(db, s, kind, null, TODAY)
+    const q = await refundQuoteFor(db, s, kind, override, TODAY)
     const received = q?.received ?? '0.00'
+    const reason = kind === 'cancelled' ? 'buyer_asked' : 'missed_payments'
     let approvalRequestId: string | null = null
     if (q) {
       const [r] = await db
@@ -99,20 +107,48 @@ export async function refundsWorld(db: DbOrTx) {
           module: 'sales',
           subjectType: 'subscription',
           subjectId: id,
-          payload: {},
+          payload: {
+            subscriptionId: id,
+            expectedVersion: s.version,
+            kind,
+            reason,
+            note: 'Test ending',
+            effectiveOn: TODAY,
+            quote: q,
+          },
           summary: {},
           reason: 'Test ending',
-          makerMemberId: w.org.ownerMemberId,
-          makerUserId: w.org.owner.id,
-          makerName: 'Olumide Bankole',
+          makerMemberId: w.grace.member.id,
+          makerUserId: w.grace.user.id,
+          makerName: 'Grace Umeh',
           stepCount: 2,
+          currentStep: 2,
           policy: 'test',
-          status: 'approved',
-          decidedAt: new Date(),
           expiresAt: new Date(Date.now() + 86_400_000),
         })
         .returning({ id: approvalRequests.id })
-      approvalRequestId = r?.id ?? null
+      if (!r) throw new Error('no request')
+      approvalRequestId = r.id
+      await db.insert(approvalDecisions).values([
+        {
+          organizationId: w.org.id,
+          requestId: r.id,
+          position: 1,
+          memberId: w.aisha.member.id,
+          userId: w.aisha.user.id,
+          memberName: 'Aisha Bello',
+          decision: 'approve',
+        },
+        {
+          organizationId: w.org.id,
+          requestId: r.id,
+          position: 2,
+          memberId: w.org.ownerMemberId,
+          userId: w.org.owner.id,
+          memberName: 'Olumide Bankole',
+          decision: 'approve',
+        },
+      ])
     }
     const [e] = await db
       .insert(subscriptionEndings)
@@ -123,13 +159,18 @@ export async function refundsWorld(db: DbOrTx) {
         unitId: s.unitId,
         subscriptionId: id,
         kind,
-        reason: kind === 'cancelled' ? 'buyer_asked' : 'missed_payments',
+        reason,
         note: 'Test ending',
         endedOn: TODAY,
         statusBefore: s.status,
         requestedByUserId: w.grace.user.id,
         approvalRequestId,
-        approvedBy: approvalRequestId ? [{ name: 'Aisha Bello', position: 1 }] : null,
+        approvedBy: approvalRequestId
+          ? [
+              { name: 'Aisha Bello', position: 1 },
+              { name: 'Olumide Bankole', position: 2 },
+            ]
+          : null,
         received,
         currency: s.currency,
       })
@@ -139,6 +180,12 @@ export async function refundsWorld(db: DbOrTx) {
       .update(subscriptions)
       .set({ status: kind, version: sql`${subscriptions.version} + 1` })
       .where(and(eq(subscriptions.organizationId, w.org.id), eq(subscriptions.id, id)))
+    if (approvalRequestId) {
+      await db
+        .update(approvalRequests)
+        .set({ status: 'approved', decidedAt: new Date() })
+        .where(eq(approvalRequests.id, approvalRequestId))
+    }
     return e.id
   }
   const quote = async (id: string, kind: RefundKind, override: KeptOverride | null = null) =>
@@ -151,7 +198,7 @@ export async function refundsWorld(db: DbOrTx) {
   ) => {
     const q = await quote(id, kind, override)
     if (!q) throw new Error('nothing received')
-    const endingId = await end(id, kind)
+    const endingId = await end(id, kind, override)
     const s = await saleOf(id)
     const { refundId } = await recordRefundDue(
       db,

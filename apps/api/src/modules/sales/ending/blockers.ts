@@ -48,26 +48,28 @@ const block = (
 export function blockersFrom(f: EndFacts): EndBlocker[] {
   const out: EndBlocker[] = []
   const ref = subscriptionRef(f.number)
-  if (f.kind === 'defaulted' && f.status !== 'active') {
+  // Paid in full, whatever the status: an offer can be fully paid while KYC is pending.
+  if (f.money.fullyPaid || f.status === 'completed') {
+    const doing = f.kind === 'cancelled' ? 'cancelled' : 'marked as defaulted'
+    out.push(block('fully_paid', `${ref} is paid in full, so it can't be ${doing}.`))
+  } else if (f.kind === 'defaulted' && f.status !== 'active') {
     out.push(
       block(
         'not_endable',
         f.status === 'offered'
           ? 'Only active subscriptions can be marked as defaulted. Cancel the offer instead.'
-          : `${ref} has ended or is paid in full, so it can't be marked as defaulted.`,
+          : `${ref} has ended, so it can't be marked as defaulted.`,
       ),
     )
   } else if (f.status !== 'offered' && f.status !== 'active') {
-    out.push(
-      block(
-        'not_endable',
-        f.status === 'completed'
-          ? `${ref} is paid in full, so it can't be cancelled.`
-          : 'Only offered or active sales can be cancelled.',
-      ),
-    )
+    out.push(block('not_endable', 'Only offered or active sales can be cancelled.'))
   }
-  if (f.kind === 'defaulted' && f.status === 'active' && f.money.overdue === null) {
+  if (
+    f.kind === 'defaulted' &&
+    f.status === 'active' &&
+    f.money.overdue === null &&
+    !f.money.fullyPaid
+  ) {
     out.push(block('not_overdue', 'Only overdue subscriptions can be marked as defaulted.'))
   }
   if (new Decimal(f.money.held).gt(0)) {

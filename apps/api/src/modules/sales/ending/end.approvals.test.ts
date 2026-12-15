@@ -1,8 +1,10 @@
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { approvalRequests, receipts } from '@/db/schema'
 import { DEPOSIT } from '@/modules/payments/receipts.test-world'
 import { withRollback } from '@/test/db'
 import { createApprovalRule } from '@/test/factories'
+import { TODAY } from '../sales.test-world'
 import { endingWorld } from './ending.test-world'
 
 // sales.subscription.end through the real service (decision 0024's plug-in test, plan §8): never
@@ -76,10 +78,27 @@ describe('sales.subscription.end', T, () => {
       const sub = await w.paidSale('A-02')
       const extra = await w.record(w.tunde.user, sub, '100000.00', { reference: 'EXTRA-1' })
       const asked = await w.end(w.grace.user, sub, 'cancelled')
-      await w.client(w.tunde.user).client.finance.receipts.reverse({
-        id: extra.receipt.id,
-        reason: 'wrong_amount',
-        note: 'Typed the wrong amount',
+      // Asking now is refused (end_waiting); a reversal asked in the same instant, before that
+      // check could see the ending's request, is what this stands in for (test-only insert).
+      await tx.insert(approvalRequests).values({
+        organizationId: w.org.id,
+        actionKey: 'finance.receipt.reverse',
+        module: 'finance',
+        subjectType: 'receipt',
+        subjectId: extra.receipt.id,
+        payload: {
+          receiptId: extra.receipt.id,
+          reason: 'wrong_amount',
+          note: 'Typed the wrong amount',
+        },
+        summary: {},
+        reason: 'Typed the wrong amount',
+        makerMemberId: w.tunde.member.id,
+        makerUserId: w.tunde.user.id,
+        makerName: 'Tunde',
+        stepCount: 1,
+        policy: 'test',
+        expiresAt: new Date(Date.now() + 86_400_000),
       })
       await w.approve(w.aisha.user, asked.requestId ?? '')
       await expect(w.approve(w.org.owner, asked.requestId ?? '')).rejects.toMatchObject({
@@ -93,5 +112,40 @@ describe('sales.subscription.end', T, () => {
         .then((r) => r.rows)
       expect(expired?.note).toMatch(/has a reversal waiting for approval/)
       expect(await w.status(sub)).toBe('active')
+    }))
+
+  it('values a USD sale in naira at each receipt’s own rate: request, summary and refund agree', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      await w.endRule()
+      const sub = await w.offer('A-03', w.adaeze.id, { fx: { rate: '1500', currency: 'USD' } })
+      const usd = (rate: string, reference: string) => ({
+        currency: 'USD' as const,
+        account: w.vgUsd,
+        method: 'foreign_transfer' as const,
+        fx: { rate, source: 'manual' as const, date: TODAY },
+        reference,
+      })
+      await w.record(w.tunde.user, sub, '10000.00', usd('1500', 'USD-1'))
+      await w.record(w.tunde.user, sub, '2000.00', usd('1520', 'USD-2'))
+      const [{ ngn } = { ngn: '' }] = await tx
+        .select({ ngn: sql<string>`sum(amount_ngn)::numeric(14,2)::text` })
+        .from(receipts)
+        .where(eq(receipts.subscriptionId, sub))
+      expect(ngn).toBe('18040000.00')
+      const asked = await w.end(w.grace.user, sub, 'cancelled')
+      const req = await w.request(asked.requestId ?? '')
+      expect(req).toMatchObject({ amount: '12000.00', currency: 'USD', ngnAmount: ngn })
+      const summary = req?.summary as { changes: { field: string; after: string }[] }
+      expect(summary.changes.find((c) => c.field === 'Received')?.after).toBe(
+        '$12,000.00 (₦18,040,000.00)',
+      )
+      await w.approve(w.aisha.user, asked.requestId ?? '')
+      await w.approve(w.org.owner, asked.requestId ?? '')
+      expect(await w.refundOf(sub)).toMatchObject({
+        currency: 'USD',
+        received: '12000.00',
+        receivedNgn: ngn,
+      })
     }))
 })

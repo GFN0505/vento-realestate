@@ -1,7 +1,7 @@
 import { dueDateText, type reverseReceiptInput } from '@vento/shared'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
-import { requestOrRun } from '@/approvals/engine'
+import { pendingRequestId, requestOrRun } from '@/approvals/engine'
 import type { EmailMessage } from '@/email/mailer'
 import { conflict } from '@/lib/errors'
 import { endingOf } from '@/modules/sales/seam'
@@ -41,6 +41,19 @@ export async function requestReversal(
     }
     const ending = await endingOf(tx, ctx, row.subscriptionId)
     if (ending) throw saleEndedRefusal(row.subscriptionNumber, ending)
+    // Unlocked on purpose: if the two requests still cross, whichever is approved second expires
+    // (the ending re-checks for a waiting reversal, and a reversal re-checks for an ending).
+    const endRequest = await pendingRequestId(tx, ctx.organizationId, 'sales.subscription.end', {
+      type: 'subscription',
+      id: row.subscriptionId,
+    })
+    if (endRequest) {
+      throw conflict(
+        'end_waiting',
+        `Ending ${row.subscriptionNumber} is waiting for approval. Decide it before reversing ${row.number}.`,
+        { requestId: endRequest },
+      )
+    }
     const out = await requestOrRun(tx, ctx, receiptReversePlugin, {
       payload: { receiptId: input.id, reason: input.reason, note: input.note },
       reason: input.note,

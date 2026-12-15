@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { approvalRequests, subscriptions, unitAllocations } from '@/db/schema'
 import { DEPOSIT } from '@/modules/payments/receipts.test-world'
 import { withRollback } from '@/test/db'
-import { createMember } from '@/test/factories'
+import { createBuyer, createMember } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { TODAY } from '../sales.test-world'
 import { endingWorld } from './ending.test-world'
@@ -246,6 +246,23 @@ describe('what blocks an ending', T, () => {
       })
     }))
 
+  it('fully_paid: an offer paid in full while KYC is pending cannot be cancelled', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      const buyer = await createBuyer(tx, w.org, { name: 'Bisi Pending', phone: '+2348011112222' })
+      const sub = await w.offer('A-03', buyer.id)
+      const before = await w.client(w.grace.user).client.sales.subscriptions.get({ id: sub })
+      await w.record(w.tunde.user, sub, before.money.contractTotal, { reference: 'FULL-1' })
+      expect(await w.status(sub)).toBe('offered')
+      const q = await w.quoteOf(w.grace.user, sub, 'cancelled')
+      expect(q.blockers.map((b) => b.reason)).toEqual(['fully_paid'])
+      await expect(w.end(w.grace.user, sub, 'cancelled')).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'fully_paid' },
+        message: expect.stringMatching(/^SUB-\d{4} is paid in full, so it can't be cancelled\.$/),
+      })
+    }))
+
   it('cash_held: cash held for AML review blocks ending until cleared or reversed', () =>
     withRollback(async (tx) => {
       const w = await endingWorld(tx)
@@ -284,6 +301,25 @@ describe('what blocks an ending', T, () => {
       await w.end(w.grace.user, sub, 'cancelled')
       await expect(w.end(w.grace.user, sub, 'cancelled')).rejects.toMatchObject({
         data: { reason: 'end_waiting' },
+      })
+    }))
+  it('a reversal cannot be asked for while an ending waits (end_waiting)', () =>
+    withRollback(async (tx) => {
+      const w = await endingWorld(tx)
+      await w.endRule()
+      await w.reverseRule()
+      const sub = await w.paidSale('A-02')
+      const extra = await w.record(w.tunde.user, sub, '100000.00', { reference: 'EXTRA-1' })
+      const asked = await w.end(w.grace.user, sub, 'cancelled')
+      await expect(
+        w.client(w.tunde.user).client.finance.receipts.reverse({
+          id: extra.receipt.id,
+          reason: 'wrong_amount',
+          note: 'Typed the wrong amount',
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'end_waiting', requestId: asked.requestId },
       })
     }))
 })
