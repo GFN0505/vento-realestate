@@ -89,12 +89,11 @@ async function receiptLines(
     receipts: rows
       .filter((r) => r.kind === 'receipt')
       .map((r) => {
-        // A receipt that never went out (held, or reversed while held) shows no number.
-        const issued = !neverIssued(r) && r.number !== null
         const state =
           r.status === 'reversed' ? 'reversed' : r.status === 'held' ? 'to_follow' : 'counted'
         return {
-          number: issued && r.number !== null ? receiptRef(r.number) : null,
+          // A receipt that never went out (held, or reversed while held) shows no number.
+          number: !neverIssued(r) && r.number !== null ? receiptRef(r.number) : null,
           receivedOn: r.receivedOn,
           method: r.method,
           amount: r.amount,
