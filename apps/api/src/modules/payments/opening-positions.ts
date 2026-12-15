@@ -11,6 +11,7 @@ import {
 } from '@vento/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { eachChunk, inChunks } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { importJobs, projects, receiptAllocations, receipts, subscriptions } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
@@ -155,32 +156,34 @@ export async function importOpeningPositions(
     }
     return { row, s, allocation }
   })
-  const made = await tx
-    .insert(receipts)
-    .values(
-      planned.map(({ row, s }) => ({
-        organizationId: ctx.organizationId,
-        entityId: s.entityId,
-        subscriptionId: s.id,
-        contactId: s.contactId,
-        kind: 'opening' as const,
-        number: null,
-        receivedOn: row.asAt,
-        amount: row.amount,
-        currency: s.currency,
-        fxRate: s.fxRate,
-        fxRateSource: s.fxRateSource,
-        fxRateDate: s.fxRateDate,
-        amountNgn: s.fxRate ? amountNgn(row.amount, s.fxRate) : row.amount,
-        method: null,
-        status: 'recorded' as const,
-        recordedByUserId: ctx.user.id,
-        // Nothing is printed for an opening; the shape says what it is.
-        snapshot: { kind: 'opening', asAt: row.asAt },
-        importJobId: jobId,
-      })),
-    )
-    .returning({ id: receipts.id, subscriptionId: receipts.subscriptionId })
+  const openingRows = planned.map(({ row, s }) => ({
+    organizationId: ctx.organizationId,
+    entityId: s.entityId,
+    subscriptionId: s.id,
+    contactId: s.contactId,
+    kind: 'opening' as const,
+    number: null,
+    receivedOn: row.asAt,
+    amount: row.amount,
+    currency: s.currency,
+    fxRate: s.fxRate,
+    fxRateSource: s.fxRateSource,
+    fxRateDate: s.fxRateDate,
+    amountNgn: s.fxRate ? amountNgn(row.amount, s.fxRate) : row.amount,
+    method: null,
+    status: 'recorded' as const,
+    recordedByUserId: ctx.user.id,
+    // Nothing is printed for an opening; the shape says what it is.
+    snapshot: { kind: 'opening', asAt: row.asAt },
+    importJobId: jobId,
+  }))
+  // In chunks: a 2,000-sale import binds more than Postgres' 65,535 parameters in one statement.
+  const made = await inChunks(openingRows, (batch) =>
+    tx
+      .insert(receipts)
+      .values(batch)
+      .returning({ id: receipts.id, subscriptionId: receipts.subscriptionId }),
+  )
   const receiptOf = new Map(made.map((m) => [m.subscriptionId, m.id]))
   const allocations = planned.flatMap(({ s, allocation }) => {
     const receiptId = receiptOf.get(s.id)
@@ -194,7 +197,7 @@ export async function importOpeningPositions(
       currency: s.currency,
     }))
   })
-  if (allocations.length) await tx.insert(receiptAllocations).values(allocations)
+  await eachChunk(allocations, (batch) => tx.insert(receiptAllocations).values(batch))
   const totals = totalsOf(rows)
   const p = await jobProject(tx, ctx, jobId)
   await recordAudit(tx, {

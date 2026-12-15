@@ -1,5 +1,6 @@
 import type { AuditAction } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
+import { eachChunk } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, members } from '@/db/schema'
 import { logger } from '@/lib/logger'
@@ -115,8 +116,8 @@ export async function recordAudit(db: DbOrTx, input: AuditInput): Promise<void> 
 
 /** Writes several events in one statement (an import creating many materials). */
 export async function recordAudits(db: DbOrTx, inputs: readonly AuditInput[]): Promise<void> {
-  if (inputs.length === 0) return
-  await db.insert(auditEvents).values(inputs.map(row))
+  // In chunks: an import's events can bind more than Postgres' 65,535 parameters at once.
+  await eachChunk(inputs.map(row), (batch) => db.insert(auditEvents).values(batch))
 }
 
 /**
