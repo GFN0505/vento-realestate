@@ -1,7 +1,7 @@
 import { pickFile } from '../support/boq-import'
 import { expect, expectNoSidewaysScroll, isPhone, test } from '../support/buyers-click'
 import { toastOf } from '../support/land'
-import { expectAccessible, REGISTER_CSV, step } from '../support/register-import'
+import { expectAccessible, groupFixes, REGISTER_CSV, step } from '../support/register-import'
 import { GARDENS, gardensOf } from '../support/sales'
 
 // J-ONB-03 (sales and money): an Owner imports E2E Gardens' sales register, fixes what the check
@@ -41,12 +41,17 @@ test('an Owner imports a sales register end to end and undoes it', async ({
   await expect(page).toHaveURL(/step=preview&job=/)
   const strip = page.getByRole('status').filter({ hasText: 'ready' }).first()
   await expect(strip).toContainText('11 rows · 0 ready · 11 need fixing')
-  await expect(page.getByText(/Instalments follow Vento Real Estate’s schedule/)).toBeVisible()
+  // Phones keep the rounding behind a disclosure.
+  if (isPhone(testInfo)) await page.getByText('How instalments are rounded').click()
+  await expect(page.getByText(/Instalments follow Vento Real Estate’s schedule:/)).toBeVisible()
+  await expect(
+    page.getByText('Short amounts are read in full, like 85m as ₦85,000,000.00.'),
+  ).toBeVisible()
   await expectAccessible(page)
   await expectNoSidewaysScroll(page)
 
   // Groups: two new types, Block Z, the paid-as-at date.
-  const fixes = page.getByRole('list', { name: 'Fix many rows at once' })
+  const fixes = await groupFixes(page)
   await fixes.getByRole('button', { name: 'Create type Terrace 4-bed' }).click()
   await expect(fixes.getByRole('button', { name: 'Create type Terrace 4-bed' })).toHaveCount(0)
   await fixes.getByLabel('Kind for Semi-detached 3-bed').selectOption({ label: 'House' })
@@ -91,12 +96,17 @@ test('an Owner imports a sales register end to end and undoes it', async ({
 
   // What it made: a sale with its paid-before line and Imported chip.
   await page.getByRole('link', { name: 'View sales' }).click()
-  await expect(page.getByText('Imported', { exact: false }).first()).toBeVisible()
+  // The SUB line ends " · Imported" (the table: SUB-0002 · Imported; cards add unit and project).
+  await expect(page.getByText(/^SUB-\d+( · [^·]+)* · Imported$/).first()).toBeVisible()
   await page
     .getByRole('link', { name: /Ifunanya Obi/ })
     .first()
     .click()
   await expect(page.getByText(/^Imported \d+ \w+ \d{4}$/)).toBeVisible()
+  await expect(page.getByText(/^Sold 2 Apr 2025 · imported/)).toBeVisible()
+  await expect(
+    page.getByText('Imported. Instalments follow Vento Real Estate’s schedule from the sale date.'),
+  ).toBeVisible()
   await expect(page.getByText('Paid before Vento Real Estate')).toBeVisible()
   await expect(page.getByText(/as at 30 Nov 2026 · imported/)).toBeVisible()
   await expect(page.getByText('Imported · no price list')).toBeVisible()

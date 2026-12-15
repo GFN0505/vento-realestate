@@ -45,3 +45,14 @@ export async function toPreview(page: Page, projectId: string, fileName = 'garde
 }
 
 export const NOT_FOUND = "We can't find that page"
+
+/**
+ * The *Fix many rows at once* list: on phones it's folded into one card, opened here first.
+ */
+export async function groupFixes(page: Page) {
+  const card = page.getByRole('button', { name: /to fix for many rows at once$/ })
+  if ((await card.count()) > 0 && (await card.getAttribute('aria-expanded')) === 'false') {
+    await card.click()
+  }
+  return page.getByRole('list', { name: 'Fix many rows at once' })
+}

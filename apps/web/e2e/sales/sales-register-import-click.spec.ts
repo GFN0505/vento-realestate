@@ -1,6 +1,12 @@
 import { pickFile } from '../support/boq-import'
 import { expect, expectNoSidewaysScroll, isPhone, test } from '../support/buyers-click'
-import { expectAccessible, REGISTER_CSV, step, toPreview } from '../support/register-import'
+import {
+  expectAccessible,
+  groupFixes,
+  REGISTER_CSV,
+  step,
+  toPreview,
+} from '../support/register-import'
 import { GARDENS, gardensOf } from '../support/sales'
 import { sql } from '../support/sql'
 
@@ -43,7 +49,7 @@ test('every button on every step, in dark mode', async ({ fixture, signInAt }, t
   const strip = page.getByRole('status').filter({ hasText: 'ready' }).first()
   await expect(strip).toContainText('11 need fixing')
   await expectAccessible(page)
-  const fixes = page.getByRole('list', { name: 'Fix many rows at once' })
+  const fixes = await groupFixes(page)
   await fixes.getByRole('button', { name: 'Create type Terrace 4-bed' }).click()
   await fixes.getByRole('button', { name: 'Create type Semi-detached 3-bed' }).click()
   await page.getByLabel('Show only rows that need fixing').check()
