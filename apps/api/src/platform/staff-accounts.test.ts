@@ -150,6 +150,8 @@ describe('discarding unfinished staff accounts', () => {
           'payment_reminder_requests.user_id',
           'payment_reminders.sent_by_user_id',
           'payment_settings.reminders_changed_by_user_id',
+          // Refund payments (payments slice 5), only through `member` procedures.
+          'refund_payments.recorded_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',

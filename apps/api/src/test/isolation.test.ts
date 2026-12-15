@@ -2647,3 +2647,42 @@ describe('organization isolation: reminders (Sales slice 7 PR 3)', { timeout: 30
       )
     }))
 })
+
+describe('organization isolation: refunds and Finance home (Sales slice 7 PR 4)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's refund, records nothing, and keeps Home apart", () =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const { refundPayments } = await import('@/db/schema')
+      const w = await refundsWorld(tx)
+      const theirs = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        ['refunds.get', () => client.finance.refunds.get({ subscriptionId: theirs })],
+        [
+          'refunds.recordPayment',
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1000.00')),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx
+          .select({ id: refundPayments.id })
+          .from(refundPayments)
+          .where(eq(refundPayments.organizationId, w.org.id)),
+      ).toEqual([])
+      expect(await client.finance.home({})).toMatchObject({
+        overdue: { sales: 0, buyers: 0 },
+        collected: { amountNgn: '0.00', count: 0, dueThisMonthNgn: '0.00' },
+        refundsDue: [],
+        refundsDueMore: 0,
+      })
+      // Their own Home still sees it.
+      expect((await w.client(w.tunde.user).client.finance.home({})).refundsDue).toHaveLength(1)
+    }))
+})

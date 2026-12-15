@@ -3263,3 +3263,37 @@ describe('permissions matrix: reminders', MATRIX, () => {
     }),
   )
 })
+
+/**
+ * Refunds and Finance home (Sales slice 7 plan §6): a refund is read with Sales view or Finance
+ * view; a refund payment recorded with Finance create; Finance home read with Finance view.
+ */
+describe('permissions matrix: refunds and Finance home', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const w = await refundsWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const either =
+        defaultRoleAllows(role, 'sales', 'view') || defaultRoleAllows(role, 'finance', 'view')
+      const cases: [string, boolean, () => Promise<unknown>][] = [
+        ['refunds.get', either, () => client.finance.refunds.get({ subscriptionId: sub })],
+        [
+          'refunds.recordPayment',
+          defaultRoleAllows(role, 'finance', 'create'),
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1.00')),
+        ],
+        ['home', defaultRoleAllows(role, 'finance', 'view'), () => client.finance.home({})],
+      ]
+      for (const [name, allowed, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
