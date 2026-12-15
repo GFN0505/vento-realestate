@@ -3087,3 +3087,59 @@ describe('permissions matrix: allocation', MATRIX, () => {
     }),
   )
 })
+
+/**
+ * Signed contracts (Sales slice 6, question 8): uploading needs Sales edit; listing and opening
+ * need Sales view (FORBIDDEN without it) and Compliance view (NOT_FOUND without it, so Facility
+ * reaches neither); removing needs Sales delete (Owner, Admin).
+ */
+describe('permissions matrix: signed contracts', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')
+      const w = await contractsWorld(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const contracts = w.client(actor).client.sales.contracts
+      const fileId = await w.upload(actor)
+      expect({
+        procedure: 'add',
+        result: await outcome(() => contracts.add({ subscriptionId: w.sub, fileId })),
+      }).toEqual({
+        procedure: 'add',
+        result: defaultRoleAllows(role, 'sales', 'edit') ? 'allowed' : 'denied',
+      })
+      const v = await w.add({ user: w.org.owner })
+      const sees = defaultRoleAllows(role, 'sales', 'view')
+      const reads = !sees
+        ? 'denied'
+        : defaultRoleAllows(role, 'compliance', 'view')
+          ? 'allowed'
+          : 'hidden'
+      const cases: [string, string, () => Promise<unknown>][] = [
+        ['list', reads, () => contracts.list({ subscriptionId: w.sub })],
+        ['link', reads, () => contracts.link({ id: v.id })],
+        [
+          'remove',
+          defaultRoleAllows(role, 'sales', 'delete') ? 'allowed' : 'denied',
+          () => contracts.remove({ id: v.id, reason: 'Wrong buyer' }),
+        ],
+      ]
+      for (const [name, expected, call] of cases) {
+        expect({ procedure: name, result: await visibility(call) }).toEqual({
+          procedure: name,
+          result: expected,
+        })
+      }
+    }),
+  )
+})
+
+/** outcome(), with NOT_FOUND read as 'hidden' (a second permission checked in the service). */
+async function visibility(call: () => Promise<unknown>): Promise<'allowed' | 'denied' | 'hidden'> {
+  try {
+    return await outcome(call)
+  } catch (error) {
+    if ((error as { code?: string }).code === 'NOT_FOUND') return 'hidden'
+    throw error
+  }
+}

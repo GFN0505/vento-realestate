@@ -2518,3 +2518,38 @@ describe('organization isolation: allocation (Sales slice 6)', () => {
       expect((await subs.list({ chip: 'ready_to_allocate' })).total).toBe(0)
     }))
 })
+
+describe('organization isolation: signed contracts (Sales slice 6)', () => {
+  it("answers not found for another organization's sale and contract versions, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')
+      const { salesContractVersions } = await import('@/db/schema')
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const contracts = clientAs(tx, mine.owner, { storage: w.storage }).client.sales.contracts
+      const theirFile = await createReadyFile(tx, mine, {
+        uploadedBy: mine.owner,
+        storage: w.storage,
+        purpose: 'sales_contract',
+      })
+      const calls: [string, () => Promise<unknown>][] = [
+        ['list', () => contracts.list({ subscriptionId: w.sub })],
+        ['add', () => contracts.add({ subscriptionId: w.sub, fileId: theirFile.id })],
+        ['link', () => contracts.link({ id: v.id })],
+        ['remove', () => contracts.remove({ id: v.id, reason: 'Not ours' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Another organization's file id on our own sale is only ever "unavailable".
+      await expect(
+        w.contracts().add({ subscriptionId: w.sub, fileId: theirFile.id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      const kept = await tx
+        .select({ id: salesContractVersions.id })
+        .from(salesContractVersions)
+        .where(eq(salesContractVersions.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: v.id }])
+    }))
+})

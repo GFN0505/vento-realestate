@@ -1,3 +1,4 @@
+import { subscriptionRef } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
@@ -5,10 +6,14 @@ import {
   auditEvents,
   contacts,
   importJobs,
+  salesDocuments,
   subscriptions,
   units,
 } from '@/db/schema'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
+import { createReadyFile } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
 import {
   type RegisterWorld,
   registerWorld,
@@ -200,6 +205,51 @@ describe('undoing a sales register import', () => {
         .from(importJobs)
         .where(eq(importJobs.id, jobId))
       expect(job?.status).toBe('imported')
+    }))
+})
+
+describe("Undo's refusals for slice 6", () => {
+  it('is refused once a signed contract was uploaded to one of its sales, removed or not', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const storage = createMemoryStorage()
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      const file = await createReadyFile(tx, w.org, {
+        uploadedBy: w.olumide.user,
+        storage,
+        purpose: 'sales_contract',
+      })
+      const c = clientAs(tx, w.olumide.user, { storage }).client
+      const v = await c.sales.contracts.add({ subscriptionId: sub?.id ?? '', fileId: file.id })
+      await c.sales.contracts.remove({ id: v.id, reason: 'Wrong buyer' })
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `${subscriptionRef(sub?.number ?? 0)} has a signed contract since the import, so this import can no longer be undone.`,
+      })
+    }))
+
+  it('is refused once an allocation letter was issued, naming it', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      // A shortcut past the letter guards: allocating an imported sale needs KYC and terms.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.insert(salesDocuments).values({
+        organizationId: w.org.id,
+        subscriptionId: subs[0]?.id ?? '',
+        kind: 'allocation_letter',
+        number: 31,
+        version: 1,
+        snapshot: {},
+        issuedByUserId: w.olumide.user.id,
+      })
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        data: { reason: 'import_used' },
+        message: expect.stringMatching(/^SUB-\d+ has allocation letter AL-0031 since the import/),
+      })
     }))
 })
 
