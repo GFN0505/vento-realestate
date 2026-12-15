@@ -2686,3 +2686,27 @@ describe('organization isolation: refunds and Finance home (Sales slice 7 PR 4)'
       expect((await w.client(w.tunde.user).client.finance.home({})).refundsDue).toHaveLength(1)
     }))
 })
+
+describe('organization isolation: ending a sale (Sales slice 7 PR 5)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale and ends nothing", () =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const theirs = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: theirs, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await w.status(theirs)).toBe('offered')
+      expect(await w.endingRow(theirs)).toBeNull()
+    }))
+})

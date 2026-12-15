@@ -85,10 +85,12 @@ describe('sales.subscription.end', T, () => {
       await expect(w.approve(w.org.owner, asked.requestId ?? '')).rejects.toMatchObject({
         data: { reason: 'approval_stale' },
       })
-      const [expired] = await tx.execute<{ note: string | null }>(
-        sql`select metadata->>'note' as note from audit_events
+      const [expired] = await tx
+        .execute<{ note: string | null }>(
+          sql`select metadata->>'note' as note from audit_events
           where action = 'approval.expired' and metadata->>'approvalRequestId' = ${asked.requestId}`,
-      ).then((r) => r.rows)
+        )
+        .then((r) => r.rows)
       expect(expired?.note).toMatch(/has a reversal waiting for approval/)
       expect(await w.status(sub)).toBe('active')
     }))

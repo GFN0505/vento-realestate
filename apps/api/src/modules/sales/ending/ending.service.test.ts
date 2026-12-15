@@ -39,8 +39,9 @@ describe('ending a sale with nothing received', T, () => {
         statusBefore: 'offered',
       })
       expect(await w.refundOf(sub)).toBeNull()
-      expect(await tx.select().from(approvalRequests).where(eq(approvalRequests.subjectId, sub)))
-        .toEqual([])
+      expect(
+        await tx.select().from(approvalRequests).where(eq(approvalRequests.subjectId, sub)),
+      ).toEqual([])
       const [audit] = await w.audits('sales.subscription.cancelled', sub)
       expect(audit?.metadata).toMatchObject({ received: '0.00', reason: 'buyer_asked' })
       expect(audit?.metadata).not.toHaveProperty('approvedBy')
@@ -185,7 +186,10 @@ describe('ending a sale with money received', T, () => {
       })
       expect(await w.unitStatus('C-01')).toBe('allocated')
       await w.endApproved(sub, 'cancelled')
-      const [a] = await tx.select().from(unitAllocations).where(eq(unitAllocations.subscriptionId, sub))
+      const [a] = await tx
+        .select()
+        .from(unitAllocations)
+        .where(eq(unitAllocations.subscriptionId, sub))
       expect(a?.endedReason).toBe('cancelled')
       expect(a?.endedAt).not.toBeNull()
       expect(await w.unitStatus('C-01')).toBe('available')
@@ -300,7 +304,11 @@ describe('after a sale has ended', T, () => {
         code: 'CONFLICT',
       })
       await expect(
-        tunde.finance.receipts.reverse({ id: first?.id ?? '', reason: 'wrong_amount', note: 'x y z' }),
+        tunde.finance.receipts.reverse({
+          id: first?.id ?? '',
+          reason: 'wrong_amount',
+          note: 'x y z',
+        }),
       ).rejects.toMatchObject({
         data: { reason: 'sale_ended' },
         message: expect.stringMatching(
@@ -369,7 +377,9 @@ describe('who may end a sale', T, () => {
       const sent = await w.input(sub, 'cancelled')
       for (const user of [w.aisha.user, w.viewer.user]) {
         const c = w.client(user).client.sales.subscriptions
-        expect((await c.endQuote({ subscriptionId: sub, kind: 'cancelled' })).can.atOnce).toBe(false)
+        expect((await c.endQuote({ subscriptionId: sub, kind: 'cancelled' })).can.atOnce).toBe(
+          false,
+        )
         await expect(c.end(sent)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       }
       const parkviewSales = await createMember(tx, w.org, {

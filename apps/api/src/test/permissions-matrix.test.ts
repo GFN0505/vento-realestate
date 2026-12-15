@@ -3297,3 +3297,35 @@ describe('permissions matrix: refunds and Finance home', MATRIX, () => {
     }),
   )
 })
+
+/**
+ * Ending a sale (Sales slice 7 plan §8): the quote is read with Sales view; ending (at once, or
+ * asking for approval) needs Sales edit.
+ */
+describe('permissions matrix: ending a sale', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const sub = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, 'sales', 'view' | 'edit', () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          'sales',
+          'view',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: sub, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', 'sales', 'edit', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, module, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})

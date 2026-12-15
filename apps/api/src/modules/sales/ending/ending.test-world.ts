@@ -122,6 +122,8 @@ export async function endingWorld(db: DbOrTx) {
     ...w,
     /** The refunds world's direct ending (test-only: no request, no blockers). */
     endDirect: w.end,
+    /** The receipts world's Record receipt input (shadowed below by the end sheet's). */
+    receiptInput: w.input,
     endRule,
     overdueSale,
     quoteOf,
