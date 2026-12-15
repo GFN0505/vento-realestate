@@ -1,8 +1,9 @@
-import { brandColours, type LetterOfOfferSnapshot } from '@vento/shared'
+import { brandColours } from '@vento/shared'
 import { createElement, type ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { PoSnapshot } from '@/modules/projects/po-snapshot'
 import { DEFAULT_FORM_OPTIONS, snapshotOf } from '@/modules/sales/applications/form-options.service'
+import { letterOfOfferFixture as letter } from '@/test/letter-snapshots'
 import { renderAncestors, renderedPageTexts } from '@/test/pdf-text'
 import {
   paletteOf,
@@ -21,60 +22,6 @@ import { CombinedSheetDocument, PriceSheetDocument } from './price-sheet'
 // (The receipt is one page with no page number.)
 
 const colours = brandColours(null, null)
-
-const letter: LetterOfOfferSnapshot = {
-  version: 1,
-  number: 'LO-0001',
-  letterVersion: 1,
-  subscriptionNumber: 'SUB-0001',
-  issuedOn: '2026-12-01',
-  issuedByName: 'Grace Okafor',
-  brand: {
-    primary: '#121A3F',
-    onPrimary: '#FFFFFF',
-    accent: '#2F6FED',
-    logoFileId: null,
-    tagline: null,
-    contact: { phone: '+234 801 234 5678', email: null, address: null, website: null },
-  },
-  company: {
-    name: 'Victoria Gardens Dev. Ltd',
-    rcNumber: 'RC 1652310',
-    tin: null,
-    organizationName: 'Adeyemi Homes',
-  },
-  buyer: { name: 'Chidi Eze', address: '12 Admiralty Way, Lekki' },
-  unit: { number: 'B12', typeName: '3-bed terrace', sizeSqm: '180', block: 'B' },
-  project: { name: 'Victoria Gardens Phase 2', location: 'Lekki, Lagos' },
-  titleStage: null,
-  price: {
-    currency: 'NGN',
-    listPrice: '85000000.00',
-    discountAmount: '0.00',
-    discountReason: null,
-    planName: '12 months',
-    planChangePercent: '0',
-    planChangeAmount: '0.00',
-    contractPriceNgn: '85000000.00',
-    contractPrice: '85000000.00',
-    fx: null,
-    charges: [],
-  },
-  deposit: { amount: '25000000.00', dueOn: '2026-12-08' },
-  plan: { months: 12, firstInstalmentOn: '2027-01-08' },
-  schedule: {
-    rows: Array.from({ length: 13 }, (_, i) => ({
-      label: i === 0 ? 'Deposit' : `Instalment ${i}`,
-      dueOn: `20${i === 0 ? '26-12' : `27-${String(i).padStart(2, '0')}`}-08`,
-      amount: i === 0 ? '25000000.00' : '5000000.00',
-      amountNgn: null,
-    })),
-    total: '85000000.00',
-    totalNgn: null,
-  },
-  paymentInstructions: { accounts: [], narration: 'B12 Chidi Eze', missing: true },
-  terms: { body: 'The usual terms.', isPlaceholder: false },
-}
 
 const po: PoSnapshot = {
   version: 1,
@@ -202,6 +149,7 @@ describe('page numbers on every PDF', () => {
 describe('page numbers printed', { timeout: 60_000 }, () => {
   it.each([
     ['letter of offer', 'LO-0001 v1 · '],
+    ['void letter of offer', 'LO-0001 v1 · '],
     ['price sheet', ''],
     ['purchase order', 'PO-0001 · '],
     ['combined price sheet', ''],
@@ -223,5 +171,38 @@ describe('page numbers printed', { timeout: 60_000 }, () => {
     for (const text of pages.slice(1)) {
       expect(text).toContain(`${sheet.title}\nas at 8 Dec 2026`)
     }
+  })
+})
+
+// The letter parts (letter-parts.tsx) are shared by every letter kind: the footer sits beside
+// the body on each page, so the letter and its annex both carry it, and VOID marks both.
+describe('letter of offer footers', { timeout: 60_000 }, () => {
+  it('prints the contact line and "LO-0001 v1 · Page n of 2" on both pages', async () => {
+    const pages = await renderedPageTexts(documents['letter of offer'])
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('Letter of offer')
+    expect(pages[1]).toContain('Annex: payment schedule')
+    pages.forEach((text, i) => {
+      expect(text).toContain('+234 801 234 5678')
+      expect(text).toContain(`LO-0001 v1 · Page ${i + 1} of 2`)
+    })
+  })
+
+  it('prints the version in the footer of a reissued letter', async () => {
+    const pages = await renderedPageTexts(
+      createElement(LetterOfOfferDocument, {
+        snapshot: { ...letter, letterVersion: 2 },
+        logo: null,
+        isVoid: false,
+      }),
+    )
+    expect(pages.map((t) => t.includes('LO-0001 v2 · Page'))).toEqual([true, true])
+  })
+
+  it('marks both pages of a void letter VOID, and a live one neither', async () => {
+    const live = await renderedPageTexts(documents['letter of offer'])
+    const dead = await renderedPageTexts(documents['void letter of offer'])
+    expect(live.map((t) => t.includes('VOID'))).toEqual([false, false])
+    expect(dead.map((t) => t.includes('VOID'))).toEqual([true, true])
   })
 })

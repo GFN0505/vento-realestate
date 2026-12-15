@@ -313,11 +313,15 @@ export const salesRouter = {
     letterLink: member.sales.subscriptions.letterLink
       .use(seeSubscriptions)
       .use(letterLimit)
-      .handler(({ context, input }) => letterLink(serviceContext(context), input)),
+      .handler(({ context, input }) =>
+        letterLink(serviceContext(context), { ...input, kind: 'letter_of_offer' }),
+      ),
     emailLetter: member.sales.subscriptions.emailLetter
       .use(sendLetters)
       .use(letterLimit)
-      .handler(({ context, input }) => emailLetter(serviceContext(context), input, context.mailer)),
+      .handler(({ context, input }) =>
+        emailLetter(serviceContext(context), { ...input, kind: 'letter_of_offer' }, context.mailer),
+      ),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,
   },

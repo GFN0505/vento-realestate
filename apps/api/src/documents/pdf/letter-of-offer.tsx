@@ -1,4 +1,4 @@
-import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
+import { Document, Text, View } from '@react-pdf/renderer'
 import {
   dueDateText,
   FX_RATE_SOURCE_LABELS,
@@ -6,148 +6,13 @@ import {
   type LetterOfOfferSnapshot,
   moneyText,
 } from '@vento/shared'
-import type { ReactNode } from 'react'
 import { fxRateText } from './format'
-import { DOCUMENT_FONT } from './render'
-import { BODY_LINE, INK, MUTED, RULE } from './theme'
+import { Band, Heading, type LetterDocumentProps, LetterPage, Line, Terms } from './letter-parts'
+import { INK, MUTED, RULE } from './theme'
 
 // The letter of offer (slice 3 plan §9, decision 0037): drawn from its snapshot only, in the
 // developer's branding (decision 0045: their logo or name, their colour band, no Vento mark).
 // Page 1 is the letter; the schedule annex follows. A void letter carries "VOID" on every page.
-
-export type LetterPdfLogo = { data: Buffer; format: 'png' | 'jpg'; width: number; height: number }
-
-const SIDE = 44
-
-function logoBox(logo: LetterPdfLogo): { width: number; height: number } {
-  const scale = Math.min(140 / logo.width, 34 / logo.height)
-  return { width: logo.width * scale, height: logo.height * scale }
-}
-
-function Band({ s, logo }: { s: LetterOfOfferSnapshot; logo: LetterPdfLogo | null }) {
-  const ids = [s.company.rcNumber, s.company.tin ? `TIN ${s.company.tin}` : null].filter(Boolean)
-  return (
-    <View
-      style={{
-        backgroundColor: s.brand.primary,
-        marginHorizontal: -SIDE,
-        marginTop: -40,
-        paddingHorizontal: SIDE,
-        paddingVertical: 18,
-        marginBottom: 20,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-      }}
-    >
-      {logo ? (
-        <View style={{ backgroundColor: '#FFFFFF', padding: 6, borderRadius: 4 }}>
-          <Image src={{ data: logo.data, format: logo.format }} style={logoBox(logo)} />
-        </View>
-      ) : (
-        <Text style={{ color: s.brand.onPrimary, fontSize: 15, lineHeight: 1.25, fontWeight: 600 }}>
-          {s.company.organizationName}
-        </Text>
-      )}
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ color: s.brand.onPrimary, fontSize: 9, fontWeight: 600 }}>
-          {s.company.name}
-        </Text>
-        {ids.length ? (
-          <Text style={{ color: s.brand.onPrimary, fontSize: 8 }}>{ids.join(' · ')}</Text>
-        ) : null}
-        {s.brand.tagline ? (
-          <Text style={{ color: s.brand.onPrimary, fontSize: 8 }}>{s.brand.tagline}</Text>
-        ) : null}
-      </View>
-    </View>
-  )
-}
-
-function Footer({ s }: { s: LetterOfOfferSnapshot }) {
-  const c = s.brand.contact
-  const contact = [c?.phone, c?.email, c?.website].filter(Boolean).join(' · ')
-  return (
-    <View
-      fixed
-      style={{
-        position: 'absolute',
-        bottom: 22,
-        left: SIDE,
-        right: SIDE,
-        borderTopWidth: 1,
-        borderTopColor: RULE,
-        paddingTop: 6,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        fontSize: 7.5,
-        color: MUTED,
-      }}
-    >
-      <Text>{contact || s.company.name}</Text>
-      <Text
-        render={({ pageNumber, totalPages }) =>
-          `${s.number} v${s.letterVersion} · Page ${pageNumber} of ${totalPages}`
-        }
-      />
-    </View>
-  )
-}
-
-function Void() {
-  return (
-    <View
-      fixed
-      style={{
-        position: 'absolute',
-        top: 330,
-        left: 0,
-        right: 0,
-        alignItems: 'center',
-        transform: 'rotate(-30deg)',
-      }}
-    >
-      {/* The body's line spacing, as when the Page carried it: the mark sits where it always has. */}
-      <Text
-        style={{
-          fontSize: 110,
-          lineHeight: BODY_LINE,
-          fontWeight: 600,
-          color: '#BE123C',
-          opacity: 0.22,
-        }}
-      >
-        VOID
-      </Text>
-    </View>
-  )
-}
-
-function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingVertical: 4,
-        borderBottomWidth: 1,
-        borderBottomColor: RULE,
-      }}
-    >
-      <Text style={{ color: strong ? INK : MUTED, fontWeight: strong ? 600 : 400 }}>{label}</Text>
-      <Text style={{ fontWeight: strong ? 600 : 400 }}>{value}</Text>
-    </View>
-  )
-}
-
-function Heading({ children, accent }: { children: ReactNode; accent: string }) {
-  return (
-    <View style={{ marginTop: 14, marginBottom: 6, flexDirection: 'row', alignItems: 'center' }}>
-      <View style={{ width: 3, height: 11, backgroundColor: accent, marginRight: 6 }} />
-      <Text style={{ fontSize: 10.5, fontWeight: 600 }}>{children}</Text>
-    </View>
-  )
-}
 
 function Letter({ s }: { s: LetterOfOfferSnapshot }) {
   const cur = s.price.currency
@@ -246,24 +111,6 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
   )
 }
 
-function Terms({ s }: { s: LetterOfOfferSnapshot }) {
-  return (
-    <>
-      <Heading accent={s.brand.accent}>Terms</Heading>
-      {s.terms.isPlaceholder ? (
-        <Text style={{ color: '#BE123C', fontWeight: 600, marginBottom: 4 }}>DRAFT TERMS</Text>
-      ) : null}
-      {s.terms.body.split(/\n{2,}/).map((para, i) => (
-        // Paragraphs of plain text, in the order the lawyers wrote them.
-        // biome-ignore lint/suspicious/noArrayIndexKey: static text, never reordered
-        <Text key={i} style={{ marginBottom: 6 }}>
-          {para}
-        </Text>
-      ))}
-    </>
-  )
-}
-
 function Annex({ s }: { s: LetterOfOfferSnapshot }) {
   const cur = s.price.currency
   const withNgn = cur !== 'NGN'
@@ -316,49 +163,25 @@ function Annex({ s }: { s: LetterOfOfferSnapshot }) {
   )
 }
 
-const page = {
-  fontFamily: DOCUMENT_FONT,
-  fontSize: 9.5,
-  color: INK,
-  paddingTop: 40,
-  paddingBottom: 56,
-  paddingHorizontal: SIDE,
-}
-
-/** Wraps the body, never the footer (see BODY_LINE). */
-const body = { lineHeight: BODY_LINE }
-
 export function LetterOfOfferDocument({
   snapshot: s,
   logo,
   isVoid,
-}: {
-  snapshot: LetterOfOfferSnapshot
-  logo: LetterPdfLogo | null
-  isVoid: boolean
-}) {
+}: LetterDocumentProps<LetterOfOfferSnapshot>) {
   return (
     <Document
       title={`${s.number} letter of offer`}
       author={s.company.name}
       creator={s.company.name}
     >
-      <Page size="A4" style={page}>
-        <View style={body}>
-          <Band s={s} logo={logo} />
-          <Letter s={s} />
-          <Terms s={s} />
-        </View>
-        {isVoid ? <Void /> : null}
-        <Footer s={s} />
-      </Page>
-      <Page size="A4" style={page}>
-        <View style={body}>
-          <Annex s={s} />
-        </View>
-        {isVoid ? <Void /> : null}
-        <Footer s={s} />
-      </Page>
+      <LetterPage s={s} isVoid={isVoid}>
+        <Band s={s} logo={logo} />
+        <Letter s={s} />
+        <Terms s={s} />
+      </LetterPage>
+      <LetterPage s={s} isVoid={isVoid}>
+        <Annex s={s} />
+      </LetterPage>
     </Document>
   )
 }

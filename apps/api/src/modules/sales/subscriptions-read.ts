@@ -336,6 +336,7 @@ export async function getSubscription(
           and(
             eq(salesDocuments.organizationId, ctx.organizationId),
             eq(salesDocuments.subscriptionId, id),
+            eq(salesDocuments.kind, 'letter_of_offer'),
           ),
         )
         .orderBy(desc(salesDocuments.version)),

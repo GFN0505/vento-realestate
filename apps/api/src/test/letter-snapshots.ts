@@ -1,0 +1,58 @@
+import type { LetterOfOfferSnapshot } from '@vento/shared'
+
+// Fictional letter snapshots for PDF and letter-kind tests: no database, no golden-thread data.
+// Thirteen schedule rows, so the letter of offer runs to its annex on page 2.
+
+export const letterOfOfferFixture: LetterOfOfferSnapshot = {
+  version: 1,
+  number: 'LO-0001',
+  letterVersion: 1,
+  subscriptionNumber: 'SUB-0001',
+  issuedOn: '2026-12-01',
+  issuedByName: 'Grace Okafor',
+  brand: {
+    primary: '#121A3F',
+    onPrimary: '#FFFFFF',
+    accent: '#2F6FED',
+    logoFileId: null,
+    tagline: null,
+    contact: { phone: '+234 801 234 5678', email: null, address: null, website: null },
+  },
+  company: {
+    name: 'Victoria Gardens Dev. Ltd',
+    rcNumber: 'RC 1652310',
+    tin: null,
+    organizationName: 'Adeyemi Homes',
+  },
+  buyer: { name: 'Chidi Eze', address: '12 Admiralty Way, Lekki' },
+  unit: { number: 'B12', typeName: '3-bed terrace', sizeSqm: '180', block: 'B' },
+  project: { name: 'Victoria Gardens Phase 2', location: 'Lekki, Lagos' },
+  titleStage: null,
+  price: {
+    currency: 'NGN',
+    listPrice: '85000000.00',
+    discountAmount: '0.00',
+    discountReason: null,
+    planName: '12 months',
+    planChangePercent: '0',
+    planChangeAmount: '0.00',
+    contractPriceNgn: '85000000.00',
+    contractPrice: '85000000.00',
+    fx: null,
+    charges: [],
+  },
+  deposit: { amount: '25000000.00', dueOn: '2026-12-08' },
+  plan: { months: 12, firstInstalmentOn: '2027-01-08' },
+  schedule: {
+    rows: Array.from({ length: 13 }, (_, i) => ({
+      label: i === 0 ? 'Deposit' : `Instalment ${i}`,
+      dueOn: `20${i === 0 ? '26-12' : `27-${String(i).padStart(2, '0')}`}-08`,
+      amount: i === 0 ? '25000000.00' : '5000000.00',
+      amountNgn: null,
+    })),
+    total: '85000000.00',
+    totalNgn: null,
+  },
+  paymentInstructions: { accounts: [], narration: 'B12 Chidi Eze', missing: true },
+  terms: { body: 'The usual terms.', isPlaceholder: false },
+}
