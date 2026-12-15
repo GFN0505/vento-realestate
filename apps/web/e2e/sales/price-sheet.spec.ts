@@ -130,6 +130,7 @@ test('Settings → Sales: an Auditor reads it, the owner tabs through it in orde
     'Reservation hold',
     'Holds per agent',
     'Offer stands for',
+    'Allocation threshold',
     'Default finish',
   ]) {
     await owner.keyboard.press('Tab')
