@@ -42,6 +42,7 @@ import {
   subscriptionReceiptsInput,
 } from './receipts-schema'
 import { scheduleInput, scheduleResult } from './schedule-schema'
+import { paymentSettings, setRemindersInput } from './settings-schema'
 import { emailStatementInput, emailStatementOutput, statementInput } from './statement-schema'
 
 // Payments slice 1 (plan §5). Plans and schedules ride the `sales` flag under `sales.*`: the plan
@@ -157,11 +158,21 @@ export const statementsContract = {
   email: finance.input(emailStatementInput).output(emailStatementOutput),
 }
 
+// Payments slice 4: automatic reminders' one switch (Settings → Payment plans), off until Finance
+// turns it on. Unavailable without `finance` (NOT_FOUND), like every reminder.
+export const paymentSettingsContract = {
+  /** finance.view, 60 a minute. The switch, who last changed it, and buyers without an email. */
+  get: finance.input(z.strictObject({})).output(paymentSettings),
+  /** finance.edit with every company, 10 a minute. Audited; the same state again is a no-op. */
+  setReminders: finance.input(setRemindersInput).output(paymentSettings),
+}
+
 export const financeContract = {
   collectionAccounts: collectionAccountsContract,
   receipts: receiptsContract,
   heldCash: heldCashContract,
   statements: statementsContract,
+  settings: paymentSettingsContract,
 }
 
 /** Sales' view of a subscription's receipts (sales.view, subscription scope). */

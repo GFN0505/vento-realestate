@@ -85,6 +85,12 @@ import {
 } from './price-sheet-schema'
 import { salesRegisterImportContract } from './register-import-contract'
 import {
+  previewRemindersInput,
+  reminderPreview,
+  sendRemindersInput,
+  sendRemindersOutput,
+} from './reminders-schema'
+import {
   createReservationInput,
   extendReservationInput,
   reservationById,
@@ -521,7 +527,7 @@ export const salesCallsContract = {
    */
   log: sales.input(logCallInput).output(salesCall),
   /**
-   * sales.view. The newest 10 calls (reminders join in payments slice 4) and the promise; notes
+   * sales.view, 120 a minute. The newest 10 calls and reminders, merged, and the promise; notes
    * only for Sales create or edit.
    */
   history: sales.input(contactHistoryInput).output(contactHistory),
@@ -530,6 +536,22 @@ export const salesCallsContract = {
    * Idempotent. NOT_FOUND outside the sale's company and project limits.
    */
   removeNote: sales.input(removeCallNoteInput).output(salesCall),
+}
+
+/**
+ * Slice 7: **Send reminder** (payments' words and record, so it rides `finance`). Sales edit,
+ * within the sales' company and project limits: any id outside them is NOT_FOUND for the whole
+ * call. Up to 50 sales (BAD_REQUEST beyond).
+ */
+const finance = forFeature('finance')
+export const salesRemindersContract = {
+  /** sales.edit, 30 a minute. Each buyer's email exactly as it would go, or why it's skipped. */
+  preview: finance.input(previewRemindersInput).output(reminderPreview),
+  /**
+   * sales.edit, 30 a minute. Records each reminder, then emails after commit. Idempotent on
+   * `requestKey`. Skips `no_email`, `reminded_today`, `not_overdue_or_due`.
+   */
+  send: finance.input(sendRemindersInput).output(sendRemindersOutput),
 }
 
 export const salesContract = {
@@ -560,6 +582,7 @@ export const salesContract = {
   /** Slice 7: Overdue buyers and calls. */
   overdue: salesOverdueContract,
   calls: salesCallsContract,
+  reminders: salesRemindersContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

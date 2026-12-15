@@ -51,6 +51,14 @@ export const paymentsWhat = {
         : 'Downloaded a statement of account',
       e,
     ),
+  /** "Sent a payment reminder · SUB-0098" (automatic). */
+  reminderSent: (e: Event) => on('Sent a payment reminder', e),
+  /** "Sent payment reminders to 12 buyers". */
+  manualRemindersSent: (e: Event) => {
+    const n = e.metadata?.count
+    if (typeof n !== 'number') return 'Sent payment reminders'
+    return n === 1 ? 'Sent a payment reminder to 1 buyer' : `Sent payment reminders to ${n} buyers`
+  },
   openingImported: (e: Event) => on(openingWords('Imported paid to date', e), e),
   openingUndone: (e: Event) => on(openingWords('Removed imported paid to date', e), e),
 }
