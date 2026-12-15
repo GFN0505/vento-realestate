@@ -1,10 +1,14 @@
 // The payments side of the Sales–payments seam (decision 0042): the only file in modules/payments
 // that modules/sales may import. Slice 1 PR 1 offers the templates and the plan a sale must use;
 // Sales slice 3 adds the schedule, the money read and payment instructions; Sales slice 5 the
-// imported sale's schedule and its opening position (payments slice 3, decision 0048).
+// imported sale's schedule and its opening position (payments slice 3, decision 0048); Sales slice
+// 6 the cleared % paid and overdue as SQL, for readiness to allocate (decision 0049).
 export {
+  clearedPaidAtLeastSql,
   depositPaidSql,
   instalmentStatusSql,
+  overdueSql,
+  paidAtLeastSql,
   receivedOnSql,
   scheduleOf,
   subscriptionMoney,

@@ -631,7 +631,7 @@ describe('expiry and the Home queue', () => {
       const a = await w.send()
       await submitForTest(tx, { ...a.application, organizationId: w.org.id, projectId: w.vg.id })
       const home = await salesHome(w.graceCtx, { entityId: undefined, projectId: undefined })
-      expect(home.queue).toEqual({
+      expect(home.queue).toMatchObject({
         applications: [
           expect.objectContaining({
             id: a.application.id,
@@ -672,6 +672,6 @@ describe('expiry and the Home queue', () => {
         .where(eq(salesApplications.id, a.application.id))
       if (!row) throw new Error('no application')
       await eraseApplication(tx, row, w.vg.name, actorOf(w.graceCtx), new Date(), 'not_reviewed')
-      expect((await salesHome(w.graceCtx, all)).queue).toEqual({ applications: [], more: 0 })
+      expect((await salesHome(w.graceCtx, all)).queue).toMatchObject({ applications: [], more: 0 })
     }))
 })

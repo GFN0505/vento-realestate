@@ -21,6 +21,11 @@ export const subscriptionMoney = z.object({
   held: amount,
   /** Rounded down; 100 only when fully paid. */
   percentPaid: z.number().int().min(0).max(100),
+  /**
+   * `percentPaid` with held AML cash left out, rounded down the same way: what Sales' allocation
+   * threshold is compared with (slice 6, question 1).
+   */
+  clearedPercentPaid: z.number().int().min(0).max(100),
   depositAmount: amount,
   depositReceived: amount,
   /** The deposit row alone; charges due with it don't count. */

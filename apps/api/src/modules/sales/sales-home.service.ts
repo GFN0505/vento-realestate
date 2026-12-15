@@ -19,6 +19,7 @@ import {
 } from '@/db/schema'
 import { depositPaidSql } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
+import { allocationQueue } from './allocation/allocation-queue'
 import { applicationScope } from './applications/application-access'
 import { unitBlockedSql, unitCurrentListSql, unitPriceOnSql } from './price-sql'
 import { unitCountColumns } from './project-units'
@@ -44,7 +45,7 @@ export async function salesHome(
   const price = unitPriceOnSql(unitCurrentListSql(today))
   const sellable = sql`${units.status} = 'available' and not ${unitBlockedSql}`
   // One round trip for the units and the sale tiles (code review).
-  const [rows, [totals], queue] = await runQueries(ctx.db, [
+  const [rows, [totals], queue, allocations] = await runQueries(ctx.db, [
     () =>
       ctx.db
         .select({
@@ -69,6 +70,7 @@ export async function salesHome(
         .groupBy(projects.id, projects.name),
     () => saleTotals(ctx, input, today),
     () => applicationQueue(ctx, input),
+    () => allocationQueue(ctx, input, today),
   ])
   const sales = saleTiles(totals)
   const byAvailable = [...rows].sort(
@@ -112,6 +114,7 @@ export async function salesHome(
         submittedAt: a.submittedAt.toISOString(),
       })),
       more: Math.max(0, (queue[0]?.total ?? 0) - QUEUE),
+      ...allocations,
     },
   }
 }

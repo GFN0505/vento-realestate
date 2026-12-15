@@ -300,6 +300,15 @@ export const AUDIT_ACTIONS = [
   'sales.document.emailed',
   /** `metadata.reason` (`lapsed`, `ended`). */
   'sales.document.voided',
+  /**
+   * Slice 6: a unit allocated by letter. Targets the subscription; `metadata.number` (AL),
+   * `unitId`, `percentPaid`, `thresholdPercent`. Never an amount, name or address.
+   */
+  'sales.allocation.issued',
+  /** Slice 6: a signed contract version: `metadata.subscriptionId`, `entityId`, `versionNo`; never the file name. */
+  'sales.document.uploaded',
+  /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */
+  'sales.contract.removed',
   /** A sale found the buyer's ID expired: KYC back to pending, `metadata.reason = 'id_expired'`. */
   'sales.kyc.reopened',
   /** A project's letter terms: body length before → after, never the text. */

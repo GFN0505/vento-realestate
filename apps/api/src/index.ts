@@ -14,6 +14,22 @@ const features = await startFeatureStore(db, {
 })
 const app = createApp({ db, features })
 
+// JIT off for the app's connections (decision 0050): the pool asks for it at connect, but a
+// pooler (pgbouncer) may drop startup options. Say so once, loudly, rather than run slow.
+async function checkJit() {
+  try {
+    const { rows } = await pool.query<{ jit: string }>('show jit')
+    if (rows[0]?.jit !== 'off') {
+      logger.warn('postgres_jit_on', { hint: 'ALTER ROLE <app_role> SET jit = off (RUNBOOK §15)' })
+    }
+  } catch (error) {
+    logger.warn('postgres_jit_check_failed', {
+      reason: error instanceof Error ? error.name : 'unknown',
+    })
+  }
+}
+void checkJit()
+
 // Approximate places (decision 0020): read in the background, so startup doesn't wait for a
 // 120 MB file; sign-ins before it's ready simply show no place.
 void preloadPlaces()

@@ -3,6 +3,7 @@ import {
   type RegisterImportJob,
   type RegisterSummary,
   receiptRef,
+  type SalesDocumentKind,
   subscriptionRef,
 } from '@vento/shared'
 import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
@@ -36,6 +37,7 @@ import {
   type ProjectRecord,
   projectTarget,
 } from '@/modules/projects/project-access'
+import { LETTER_KINDS } from '../letter-kinds'
 import { salesMetadata } from '../sales-access'
 import { assertOwnerOrAdmin, lockProjectAndJob } from './access'
 import type { ImportedRowValues } from './commit'
@@ -176,6 +178,12 @@ async function lockAdded(tx: DbOrTx, ctx: Ctx, a: Added) {
 
 const USED = 'so this import can no longer be undone.'
 
+/** "letter of offer LO-0031", "allocation letter AL-0031". */
+export function letterWords(l: { kind: SalesDocumentKind; number: number }): string {
+  const ref = LETTER_KINDS[l.kind].ref(l.number)
+  return l.kind === 'allocation_letter' ? `allocation letter ${ref}` : `letter of offer ${ref}`
+}
+
 function used(what: string) {
   return conflict('import_used', `${what} since the import, ${USED}`)
 }
@@ -239,9 +247,12 @@ async function assertUnused(
       number: subscriptions.number,
       version: subscriptions.version,
       status: subscriptions.status,
-      letters: sql<number>`(select count(*)::int from ${salesDocuments} d
+      // The first letter, by kind then number, so the refusal names it (slice 6 plan §5).
+      letter: sql<{ kind: SalesDocumentKind; number: number } | null>`(select json_build_object(
+          'kind', d.kind, 'number', d.number) from ${salesDocuments} d
         where d.organization_id = ${subscriptions.organizationId}
-          and d.subscription_id = ${subscriptions.id})`,
+          and d.subscription_id = ${subscriptions.id}
+        order by d.kind, d.number limit 1)`,
       charges: sql<number>`(select count(*)::int from ${subscriptionCharges} c
         where c.organization_id = ${subscriptions.organizationId}
           and c.subscription_id = ${subscriptions.id})`,
@@ -255,7 +266,7 @@ async function assertUnused(
   const recorded = new Map(a.subs.map((s) => [s.id, s]))
   for (const s of current) {
     const ref = subscriptionRef(s.number)
-    if (s.letters > 0) throw used(`${ref} has a letter`)
+    if (s.letter) throw used(`${ref} has ${letterWords(s.letter)}`)
     const was = recorded.get(s.id)
     if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {
       throw used(`${ref} has changed`)

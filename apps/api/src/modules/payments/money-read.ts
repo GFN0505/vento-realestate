@@ -156,6 +156,7 @@ function emptyMoney(
     credit: toMoneyString(received),
     held: toMoneyString(held),
     percentPaid: 0,
+    clearedPercentPaid: 0,
     depositAmount: '0.00',
     depositReceived: '0.00',
     depositPaid: false,
@@ -194,6 +195,8 @@ function moneyOf(
     credit: toMoneyString(credit),
     held: toMoneyString(totals.held),
     percentPaid: percentPaid(received.toFixed(2), total.toFixed(2)),
+    // Held AML cash counts on the balance, never towards allocation (Sales slice 6, question 1).
+    clearedPercentPaid: percentPaid(received.minus(totals.held).toFixed(2), total.toFixed(2)),
     depositAmount: deposit ? deposit.amount : '0.00',
     depositReceived: deposit ? deposit.paid : '0.00',
     depositPaid: deposit ? new Decimal(deposit.paid).gte(deposit.amount) : false,
@@ -287,16 +290,57 @@ export async function schedulesOf(
 }
 
 /**
- * "Overdue" for a list filter, correlated on `subscriptions`: some row of the newest version
- * reads overdue, by the same rows and the same status as everything else (one rule).
+ * Whether one subscription (the alias `s`) has a row of its newest version that reads overdue, by
+ * the same rows and the same status as everything else (one rule): `moneyOf`'s `overdue` in SQL.
  */
-export function subscriptionOverdueSql(today: string): SQL<boolean> {
-  const which = sql`r.organization_id = "subscriptions"."organization_id"
-    and r.subscription_id = "subscriptions"."id"`
+export function overdueSql(s: SQL, today: string): SQL<boolean> {
+  // Only live rows of the newest version already past due can be overdue: narrowing first means
+  // the paid sum runs for those rows alone (the status below still decides, so this never changes
+  // the answer). The version is found once per sale, and the date test is kept off the index
+  // (`is true`): otherwise the planner ANDs in schedule_rows_due_idx, every row of the
+  // organization due before today, once per sale (0.5 s at 2,000 sales).
+  const which = sql`r.organization_id = ${s}.organization_id and r.subscription_id = ${s}.id
+    and r.version = (select max(v.version) from schedule_rows v
+      where v.organization_id = ${s}.organization_id and v.subscription_id = ${s}.id)
+    and r.voided_at is null and (r.due_on < ${today}::date) is true`
   const status = instalmentStatusSql(
     { dueOn: sql`od.due_on`, amount: sql`od.amount`, voided: sql`od.voided`, paid: sql`od.paid` },
     today,
   )
   return sql<boolean>`exists (select 1 from (${rowsWithPaidSql(which)}) od
     where ${status} = 'overdue')`
+}
+
+/** "Overdue" for a list filter, correlated on `subscriptions`. */
+export function subscriptionOverdueSql(today: string): SQL<boolean> {
+  return overdueSql(sql`"subscriptions"`, today)
+}
+
+/**
+ * Whether one subscription's (the alias `s`) cleared % paid is at least `percent` (a whole number
+ * 1–100), as a scalar SQL boolean: `clearedPercentPaid >= percent` in `moneyOf`, exactly. Cleared
+ * is counted receipts less held cash (recorded ones only); the total is the newest version's live
+ * rows. (received − held) × 100 ≥ total × percent is the same as "rounded down ≥ percent" for a
+ * whole percent, and 100 only when fully paid, as `percentPaid` caps 99 below it. Integer maths on
+ * numeric: never a float.
+ */
+/** `percentPaid(paid, total) >= percent` on numerics, for a whole percent 1–100 (exact). */
+export function paidAtLeastSql(paid: SQL, total: SQL, percent: number): SQL<boolean> {
+  if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+    throw new Error('paidAtLeastSql: percent must be a whole number from 1 to 100')
+  }
+  return sql<boolean>`(${total} > 0 and ${paid} * 100 >= ${total} * ${percent}::int)`
+}
+
+export function clearedPaidAtLeastSql(s: SQL, percent: number): SQL<boolean> {
+  return sql<boolean>`(select ${paidAtLeastSql(sql`c.cleared`, sql`t.total`, percent)}
+    from (select coalesce(sum(r.amount), 0) as total from schedule_rows r
+        where r.organization_id = ${s}.organization_id and r.subscription_id = ${s}.id
+          and r.voided_at is null
+          -- Correlated on the sale, not the row: the newest version is found once per sale.
+          and r.version = (select max(v.version) from schedule_rows v
+            where v.organization_id = ${s}.organization_id and v.subscription_id = ${s}.id)) t,
+      (select coalesce(sum(rc.amount), 0) as cleared from receipts rc
+        where rc.organization_id = ${s}.organization_id and rc.subscription_id = ${s}.id
+          and rc.status = 'recorded') c)`
 }

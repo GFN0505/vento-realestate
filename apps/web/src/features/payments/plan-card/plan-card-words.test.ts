@@ -11,6 +11,7 @@ const money: SubscriptionMoney = {
   credit: '0.00',
   held: '0.00',
   percentPaid: 53,
+  clearedPercentPaid: 53,
   depositAmount: '12600.00',
   depositReceived: '12600.00',
   depositPaid: true,

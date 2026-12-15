@@ -231,6 +231,7 @@ describe('files procedures: feature, then permission', () => {
         'purchase_order_pdf',
         'letter_of_offer_pdf',
         'receipt_pdf',
+        'allocation_letter_pdf',
         // Held for review (decision 0047): only the public form's submit puts these.
         'application_document',
       ] as const) {
@@ -270,6 +271,8 @@ describe('files procedures: feature, then permission', () => {
       'letter_of_offer_pdf',
       'receipt_pdf',
       'application_document',
+      'allocation_letter_pdf',
+      'sales_contract',
     ])
   })
 })

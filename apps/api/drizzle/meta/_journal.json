@@ -533,6 +533,20 @@
       "when": 1797287317313,
       "tag": "0075_units_back_to_not_released_on_undo",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797327298428,
+      "tag": "0076_allocation_and_contracts",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797327310535,
+      "tag": "0077_allocation_guards",
+      "breakpoints": true
     }
   ]
 }

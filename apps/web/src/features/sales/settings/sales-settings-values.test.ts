@@ -9,6 +9,7 @@ const settings: SalesSettings = {
   holdLimit: 10,
   offerDays: 7,
   defaultFinishState: 'semi_finished',
+  allocationThresholdPercent: 50,
   version: 2,
   can: { edit: true },
 }

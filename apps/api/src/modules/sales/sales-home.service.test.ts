@@ -1,6 +1,7 @@
-import { sql } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { auditEvents } from '@/db/schema'
 import { withRollback } from '@/test/db'
 import {
   createEncumbrance,
@@ -123,6 +124,7 @@ describe('sales.settings', () => {
         fxTolerancePercent: '5.00',
         holdLimit: 10,
         defaultFinishState: null,
+        allocationThresholdPercent: 50,
         version: 0,
         can: { edit: true },
       })
@@ -137,6 +139,7 @@ describe('sales.settings', () => {
         fxTolerancePercent: '5.00',
         holdLimit: 10,
         defaultFinishState: null,
+        allocationThresholdPercent: 50,
         version: 1,
         can: { edit: true },
       })
@@ -148,6 +151,23 @@ describe('sales.settings', () => {
         offerDays: 10,
       })
       expect(longer).toMatchObject({ holdHours: 48, offerDays: 10, version: 2 })
+      // Slice 6: the allocation threshold, audited before → after like the rest.
+      const higher = await owner.sales.settings.update({
+        expectedVersion: 2,
+        discountLimitPercent: '7',
+        allocationThresholdPercent: 60,
+      })
+      expect(higher).toMatchObject({ allocationThresholdPercent: 60, holdHours: 48, version: 3 })
+      const [audit] = await tx
+        .select({ before: auditEvents.before, after: auditEvents.after })
+        .from(auditEvents)
+        .where(eq(auditEvents.action, 'sales.settings.updated'))
+        .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
+        .limit(1)
+      expect(audit).toEqual({
+        before: { allocationThresholdPercent: 50 },
+        after: { allocationThresholdPercent: 60 },
+      })
       await expect(
         owner.sales.settings.update({ expectedVersion: 1, discountLimitPercent: '6' }),
       ).rejects.toMatchObject({ data: { reason: 'stale', changedByName: 'Olumide Bankole' } })

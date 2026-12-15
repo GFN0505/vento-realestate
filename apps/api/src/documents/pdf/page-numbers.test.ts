@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { PoSnapshot } from '@/modules/projects/po-snapshot'
 import { DEFAULT_FORM_OPTIONS, snapshotOf } from '@/modules/sales/applications/form-options.service'
-import { letterOfOfferFixture as letter } from '@/test/letter-snapshots'
+import { allocationLetterFixture, letterOfOfferFixture as letter } from '@/test/letter-snapshots'
 import { renderAncestors, renderedPageTexts } from '@/test/pdf-text'
 import {
   paletteOf,
@@ -11,6 +11,7 @@ import {
   type SheetTableView,
   type SheetView,
 } from '../price-sheet-view'
+import { AllocationLetterDocument } from './allocation-letter'
 import { ApplicationFormDocument } from './application-form'
 import { LetterOfOfferDocument } from './letter-of-offer'
 import { PoDocument } from './po-document'
@@ -112,6 +113,25 @@ const documents = {
     logo: null,
     isVoid: true,
   }),
+  'allocation letter': createElement(AllocationLetterDocument, {
+    snapshot: allocationLetterFixture,
+    logo: null,
+    isVoid: false,
+  }),
+  // Long terms run the allocation letter onto a second page: the footer follows it there.
+  'long allocation letter': createElement(AllocationLetterDocument, {
+    snapshot: {
+      ...allocationLetterFixture,
+      terms: {
+        body: Array.from({ length: 40 }, (_, i) => `Clause ${i + 1}. ${'Terms. '.repeat(30)}`).join(
+          '\n\n',
+        ),
+        isPlaceholder: false,
+      },
+    },
+    logo: null,
+    isVoid: true,
+  }),
   'price sheet': createElement(PriceSheetDocument, { view: sheet, logo: null }),
   'combined price sheet': createElement(CombinedSheetDocument, {
     view: { ...common, title: 'Available units', tables: [table, { ...table, name: 'Parkview' }] },
@@ -150,6 +170,7 @@ describe('page numbers printed', { timeout: 60_000 }, () => {
   it.each([
     ['letter of offer', 'LO-0001 v1 · '],
     ['void letter of offer', 'LO-0001 v1 · '],
+    ['long allocation letter', 'AL-0001 v1 · '],
     ['price sheet', ''],
     ['purchase order', 'PO-0001 · '],
     ['combined price sheet', ''],
@@ -204,5 +225,15 @@ describe('letter of offer footers', { timeout: 60_000 }, () => {
     const dead = await renderedPageTexts(documents['void letter of offer'])
     expect(live.map((t) => t.includes('VOID'))).toEqual([false, false])
     expect(dead.map((t) => t.includes('VOID'))).toEqual([true, true])
+  })
+})
+
+describe('allocation letter footer', { timeout: 60_000 }, () => {
+  it('prints the contact line and "AL-0001 v1 · Page 1 of 1" on its one page', async () => {
+    const pages = await renderedPageTexts(documents['allocation letter'])
+    expect(pages).toHaveLength(1)
+    expect(pages[0]).toContain('Letter of allocation')
+    expect(pages[0]).toContain('+234 801 234 5678')
+    expect(pages[0]).toContain('AL-0001 v1 · Page 1 of 1')
   })
 })

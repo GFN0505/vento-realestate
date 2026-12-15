@@ -8,6 +8,7 @@ import { MAX_PLAN_MONTHS } from '../payments/catalog'
 import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
 import { offeredPlanTemplate } from '../payments/plans-schema'
 import { depositInput, fxRate } from '../payments/schedule-schema'
+import { subscriptionAllocation } from './allocation-schema'
 import { kycStatus } from './buyers-schema'
 import {
   DISCOUNT_BASES,
@@ -17,6 +18,7 @@ import {
   LETTER_TERMS_MAX,
   PRICE_CHARGE_BASES,
   PRICE_CHARGE_DUES,
+  SALES_DOCUMENT_KINDS,
   SALES_DOCUMENT_STATUSES,
   SUBSCRIPTION_CHIPS,
   SUBSCRIPTION_SORTS,
@@ -133,8 +135,12 @@ export const extendOfferInput = z.strictObject({
   emailLetter: z.boolean(),
 })
 
+/** Which of the sale's letters: the letter of offer unless asked (slice 6). */
+export const salesDocumentKind = z.enum(SALES_DOCUMENT_KINDS)
+
 export const letterLinkInput = z.strictObject({
   id,
+  kind: salesDocumentKind.default('letter_of_offer'),
   version: z.number().int().min(1).optional(),
   disposition: z.enum(['inline', 'attachment']).default('attachment'),
   /** For the buyer (Share): refused while the letter has the placeholder terms. */
@@ -146,7 +152,10 @@ export const letterLinkOutput = z.object({
   fileName: z.string(),
 })
 
-export const emailLetterInput = z.strictObject({ id })
+export const emailLetterInput = z.strictObject({
+  id,
+  kind: salesDocumentKind.default('letter_of_offer'),
+})
 export const emailLetterOutput = z.object({ emailed: z.boolean() })
 
 export const letterTermsInput = z.strictObject({ projectId: id })
@@ -256,6 +265,8 @@ export const subscriptionRow = z.object({
   offerValidUntil: isoDate,
   /** Brought in by a sales register import (Sales slice 5): the "Imported" chip. */
   imported: z.boolean(),
+  /** Slice 6: a current allocation ("Active · Allocated"). */
+  allocated: z.boolean(),
 })
 export type SubscriptionRow = z.infer<typeof subscriptionRow>
 export const subscriptionList = paginated(subscriptionRow).extend({
@@ -290,6 +301,7 @@ export type CreateSubscriptionOutput = z.infer<typeof createSubscriptionOutput>
 
 export const subscriptionLetter = z.object({
   id,
+  kind: salesDocumentKind,
   number: z.string(),
   version: z.number().int().min(1),
   status: z.enum(SALES_DOCUMENT_STATUSES),
@@ -347,12 +359,42 @@ export const subscriptionDetail = subscriptionRow.extend({
   }),
   money: subscriptionMoney,
   schedule: z.array(scheduleLine),
+  /** The letter of offer's versions, newest first. */
   letters: z.array(subscriptionLetter),
+  /** Slice 6: the allocation letter's versions, newest first. */
+  allocationLetters: z.array(subscriptionLetter),
+  allocation: subscriptionAllocation,
   reservations: z.array(
     reservationView.pick({ id: true, status: true, heldUntil: true, createdByName: true }),
   ),
   version: z.number().int().min(1),
-  can: z.object({ extendOffer: z.boolean(), shareLetter: z.boolean(), emailLetter: z.boolean() }),
+  can: z.object({
+    extendOffer: z.boolean(),
+    /** The letter of offer. */
+    shareLetter: z.boolean(),
+    emailLetter: z.boolean(),
+    /** Slice 6: the allocation letter, worked out the same way for its own versions. */
+    shareAllocationLetter: z.boolean(),
+    emailAllocationLetter: z.boolean(),
+    /** Sales edit and ready. */
+    allocate: z.boolean(),
+    /** Sales edit, allocated by letter, the letter issued. */
+    reissueAllocation: z.boolean(),
+  }),
   warnings: z.array(z.string()),
 })
 export type SubscriptionDetail = z.infer<typeof subscriptionDetail>
+
+/** Issue allocation letter and Reissue letter (slice 6): the sale as it now reads, and the letter. */
+export const allocateOutput = z.object({
+  subscription: subscriptionDetail,
+  letter: z.object({
+    id,
+    /** "AL-0031". */
+    number: z.string(),
+    version: z.number().int().min(1),
+    /** After commit: a failed send keeps the allocation ("The letter wasn't emailed…"). */
+    emailed: z.enum(['sent', 'failed', 'skipped']),
+  }),
+})
+export type AllocateOutput = z.infer<typeof allocateOutput>

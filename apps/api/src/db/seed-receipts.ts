@@ -95,7 +95,7 @@ async function seedAccounts(ctx: ServiceContext): Promise<number> {
 }
 
 /** The open sale on a unit (offered, active or completed), by its number. */
-async function saleOn(db: DbOrTx, organizationId: string, unit: string) {
+export async function saleOn(db: DbOrTx, organizationId: string, unit: string) {
   const [s] = await db
     .select({
       id: subscriptions.id,
@@ -191,7 +191,8 @@ async function accountId(db: DbOrTx, organizationId: string, entity: string, num
   return a.id
 }
 
-async function record(
+/** Records one seed receipt on the unit's open sale through the real service; false if there. */
+export async function record(
   ctx: ServiceContext,
   r: ReceiptSeed & { receivedOn: string; currency: 'NGN' | 'GBP' },
 ): Promise<boolean> {

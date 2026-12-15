@@ -6,6 +6,7 @@ import {
   schedulesContract,
   subscriptionReceiptsContract,
 } from '../payments/contract'
+import { allocateInput, reissueAllocationInput } from './allocation-schema'
 import {
   applicationForm,
   applicationFormInput,
@@ -106,6 +107,7 @@ import {
   updateUnitTypeInput,
 } from './schema'
 import {
+  allocateOutput,
   createSubscriptionInput,
   createSubscriptionOutput,
   emailLetterInput,
@@ -347,10 +349,29 @@ export const salesSubscriptionsContract = {
    * `extend_too_far`, `date_in_past`.
    */
   extendOffer: sales.input(extendOfferInput).output(subscriptionDetail),
-  /** sales.view. A 5-minute link to the letter (the current version unless asked). CONFLICT `pdf_failed`. */
+  /**
+   * sales.view. A 5-minute link to the letter of `kind` (the current version unless asked).
+   * NOT_FOUND for a kind the sale doesn't have; CONFLICT `pdf_failed`, `terms_placeholder` (share).
+   */
   letterLink: sales.input(letterLinkInput).output(letterLinkOutput),
-  /** sales.create. Emails the current letter to the buyer only. CONFLICT `no_email`, `letter_void`. */
+  /**
+   * sales.create. Emails the current letter of `kind` to the buyer only. CONFLICT `no_email`,
+   * `letter_void`, `terms_placeholder`.
+   */
   emailLetter: sales.input(emailLetterInput).output(emailLetterOutput),
+  /**
+   * Slice 6, sales.edit. One transaction: allocation letter AL-0001 v1, the allocation and the
+   * unit `allocated`; emailed after commit. CONFLICT `stale`, `not_sold`, `already_allocated`,
+   * `below_threshold`, `held_cash`, `kyc_not_satisfied`, `overdue`, `sales_blocked`,
+   * `terms_placeholder`, `project_archived`.
+   */
+  allocate: sales.input(allocateInput).output(allocateOutput),
+  /**
+   * Slice 6, sales.edit. The allocation letter's next version (same AL number, today's figures);
+   * the allocation is unchanged. CONFLICT `stale`, `not_allocated`, `import_allocation`,
+   * `terms_placeholder`, `letter_void`.
+   */
+  reissueAllocation: sales.input(reissueAllocationInput).output(allocateOutput),
   /** Payments slice 2: the subscription's receipts and a link to each PDF (sales.view). */
   ...subscriptionReceiptsContract,
 }

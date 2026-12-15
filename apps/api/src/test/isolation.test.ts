@@ -2473,3 +2473,48 @@ describe('organization isolation: sales register imports (Sales slice 5)', () =>
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 })
+
+describe('organization isolation: allocation (Sales slice 6)', () => {
+  it("answers not found for another organization's allocation and its letters, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { allocationWorld, TO_FIFTY } = await import(
+        '@/modules/sales/allocation/allocation.test-world'
+      )
+      const { unitAllocations } = await import('@/db/schema')
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      await w.allocate({ emailLetter: false })
+      const before = await tx
+        .select()
+        .from(unitAllocations)
+        .where(eq(unitAllocations.organizationId, w.org.id))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const subs = clientAs(tx, mine.owner).client.sales.subscriptions
+      const version = await w.version()
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'allocate',
+          () => subs.allocate({ id: w.sub, expectedVersion: version, emailLetter: false }),
+        ],
+        [
+          'reissueAllocation',
+          () =>
+            subs.reissueAllocation({
+              id: w.sub,
+              expectedVersion: version,
+              reason: 'Not ours',
+              emailLetter: false,
+            }),
+        ],
+        ['letterLink', () => subs.letterLink({ id: w.sub, kind: 'allocation_letter' })],
+        ['emailLetter', () => subs.emailLetter({ id: w.sub, kind: 'allocation_letter' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx.select().from(unitAllocations).where(eq(unitAllocations.organizationId, w.org.id)),
+      ).toEqual(before)
+      expect((await subs.list({ chip: 'ready_to_allocate' })).total).toBe(0)
+    }))
+})

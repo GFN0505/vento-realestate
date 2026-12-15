@@ -26,6 +26,7 @@ function renderPage(canEdit: boolean) {
       fxTolerancePercent: '5.00',
       holdLimit: 10,
       defaultFinishState: 'semi_finished',
+      allocationThresholdPercent: 50,
       version: 0,
       can: { edit: canEdit },
     }),

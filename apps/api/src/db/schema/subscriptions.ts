@@ -246,6 +246,8 @@ export const subscriptions = pgTable(
     ),
     // Schedule rows (and receipts) name the company through the subscription: it can't differ.
     unique('subscriptions_org_id_entity_unique').on(t.organizationId, t.id, t.entityId),
+    // Slice 6: an allocation names its subscription's own unit through this key.
+    unique('subscriptions_org_id_unit_unique').on(t.organizationId, t.id, t.unitId),
     // Charges copy the currency through this key, so a naira charge equals its naira amount.
     unique('subscriptions_org_id_currency_unique').on(t.organizationId, t.id, t.currency),
     unique('subscriptions_org_number_unique').on(t.organizationId, t.number),
