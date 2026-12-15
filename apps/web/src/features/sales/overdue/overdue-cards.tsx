@@ -43,7 +43,7 @@ export function OverdueCards({
             key={row.subscriptionId}
             className={cn(
               'flex flex-col gap-3 rounded-xl border bg-card px-3.5 py-3',
-              picked && 'border-selected-border bg-selected',
+              picked && 'border-selected-border',
             )}
           >
             <div className="flex items-start gap-3">

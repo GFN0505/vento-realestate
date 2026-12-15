@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { type OverdueRow, segmentLabel } from '@vento/shared'
+import { type Currency, moneyText, type OverdueRow, segmentLabel } from '@vento/shared'
 import { PhoneCallIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import {
   ngnBeside,
   OVERDUE_COPY,
   oldestText,
-  overdueText,
+  plural,
 } from './overdue-words'
 import type { OverdueSelection } from './use-overdue-selection'
 
@@ -56,10 +56,10 @@ export function OverdueTable({
         <colgroup>
           {selection && <col className="w-12" />}
           <col />
-          <col className="w-[15%]" />
-          <col className="w-[22%]" />
-          <col className="hidden lg:table-column lg:w-[15%]" />
-          <col className="hidden xl:table-column xl:w-[17%]" />
+          <col className="w-[12%]" />
+          <col className="w-[17%]" />
+          <col className="hidden lg:table-column lg:w-[13%]" />
+          <col className="hidden xl:table-column xl:w-[15%]" />
           {onLogCall && <col className="w-28" />}
           <col className="w-14" />
         </colgroup>
@@ -110,7 +110,7 @@ export function OverdueTable({
                 key={row.subscriptionId}
                 className={cn(
                   'relative transition-colors hover:bg-muted/50',
-                  picked && 'bg-selected',
+                  picked && 'bg-muted/50',
                 )}
               >
                 {selection && (
@@ -148,13 +148,13 @@ export function OverdueTable({
                 </td>
                 <td className={cn(td, 'text-right')}>
                   <span className="block truncate font-medium tabular-nums">
-                    {overdueText(row)}
+                    {moneyText(row.amount, row.currency as Currency)}
                   </span>
-                  {beside && (
-                    <span className="block truncate text-muted-foreground text-xs tabular-nums">
-                      {beside}
-                    </span>
-                  )}
+                  <span className="block truncate text-muted-foreground text-xs tabular-nums">
+                    {beside
+                      ? `${plural(row.rows, 'instalment')} · ${beside}`
+                      : plural(row.rows, 'instalment')}
+                  </span>
                   <span className="mt-1 inline-flex lg:hidden">
                     <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                   </span>
