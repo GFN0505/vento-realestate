@@ -157,7 +157,8 @@ describe('ending a sale with money received', T, () => {
         keptOverride: { amount: '1000000.00', reason: 'Goodwill: the buyer relocated' },
       })
       const req = await w.request(asked.requestId ?? '')
-      const changes = (req?.summary as { changes: { field: string; after: string }[] }).changes
+      if (!req) throw new Error('no request')
+      const changes = (req.summary as { changes: { field: string; after: string }[] }).changes
       expect(changes.find((c) => c.field === 'Deduction')?.after).toBe(
         'Changed: ₦1,000,000.00 kept (terms: Clause 9.1: 10.00%, ₦2,550,000.00) · Goodwill: the buyer relocated',
       )
