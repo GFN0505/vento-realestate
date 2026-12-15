@@ -87,16 +87,16 @@ Deductions come from the project's **refund terms** on the letter terms sheet (%
 
 ## J-SAL-07 · Allocate and hand over a unit
 **Who / how often:** Sales issues allocation; PM and facility hand over.
-**Starts from:** "Ready for allocation" card (subscriptions past the allocation threshold, e.g. 50% paid) or *Subscription detail*.
+**Starts from:** Home's queue "A-14 ready for allocation · 52% paid", the Subscriptions chip **Ready to allocate**, or *Subscription detail*.
 
 **Steps**
-1. "Issue allocation letter" (offered once the subscription is active, KYC verified and the threshold paid; Sales spec slice 6) → confirm "Allocate A-14" → letter drawn from the snapshot and emailed, no approval. Unit `allocated`.
+1. **Issue allocation letter** (1) on the Home row opens the subscription on the confirm "Allocate A-14 to Adaeze Okonkwo?" ("Adaeze Okonkwo has paid 52% (₦46,450,000.00 of ₦89,250,000.00) … It can't be undone", "Email the letter to Adaeze Okonkwo" on) → **Allocate A-14** (2) → "Allocation letter AL-0031 emailed to Adaeze Okonkwo". No approval. Unit `allocated`; the header reads "Allocated 15 Dec 2026", the *Documents* card has AL-0031 v1 with **Download PDF**, **Share** (phones) and **Email again**, and ⋯ **Reissue letter** (asks **Why?**, same AL number, v2; 20 versions at most). With the email off: "A-14 allocated · AL-0031" with **Share**. The button is offered once the sale is active or completed, cleared % paid (held AML cash left out) is at the threshold (Settings → Sales, 50% by default), KYC is satisfied, nothing is overdue, the land isn't blocked and the project has its letter terms; otherwise it's off with the reason underneath ("38% paid · allocation from 50%").
 2. When construction completes and the buyer has paid in full: *Handover checklist* (snag items with photos, keys, meter readings, manuals). Buyer or their representative signs on the device.
 3. "Complete handover" → *Handover certificate* PDF. Unit `handed_over`; it appears in the estate.
 
 **Behind the scenes:** handover can trigger revenue recognition (policy per project); the deed of assignment becomes available to generate; the facility module starts service charge from the handover date.
-**Watch for:** handover with open snag items (allowed, carried as maintenance requests); handover before full payment (blocked unless approved).
-**Test:** `e2e/sales/allocation-handover.spec.ts` **Status:** draft
+**Watch for:** held cash (said beside the % on the *Documents* card), an overdue instalment, a blocked parcel, placeholder letter terms (**Set letter terms**), a reversal after allocation ("Allocated at 52% paid; now 38% paid."); handover with open snag items (allowed, carried as maintenance requests); handover before full payment (blocked unless approved).
+**Test:** step 1 `e2e/sales/allocation.spec.ts` and `e2e/sales/allocation-click.spec.ts`; handover gets its own spec in R4. **Status:** step 1 built (slice 6), steps 2–3 draft (R4)
 
 ## J-SAL-08 · Pay a realtor's commission
 **Who / how often:** Sales manager approves, finance pays; monthly.
