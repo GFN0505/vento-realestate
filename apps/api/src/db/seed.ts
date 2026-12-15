@@ -54,6 +54,7 @@ import {
   staffInvitations,
   users,
 } from './schema'
+import { seedAllocations } from './seed-allocations'
 import { seedApplications } from './seed-applications'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
@@ -580,6 +581,7 @@ async function seed() {
   const branding = await seedVentoBranding()
   const sold = await seedVentoSubscriptions()
   const money = await seedVentoReceipts()
+  const allocated = await seedVentoAllocations()
   const applied = await seedVentoApplications()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
@@ -612,7 +614,8 @@ async function seed() {
     discountsWaiting: sold.pending,
     reservations: sold.reserved,
     bankAccounts: money.accounts,
-    receipts: money.receipts,
+    receipts: money.receipts + allocated.receipts,
+    allocations: allocated.allocations,
     applicationLinks: applied.sent + applied.expired + applied.submitted,
     applicationsToReview: applied.submitted,
   })
@@ -1062,6 +1065,32 @@ async function seedVentoReceipts() {
     return row
   }
   return seedReceipts(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Allocations (seed-allocations.ts): Adaeze at 52% and ready, Chidi at 65% with AL-0001 and B-02
+ * allocated. After the receipts.
+ */
+async function seedVentoAllocations() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedAllocations(db, {
     organizationId: org.id,
     aisha: await person('aisha@ventohomes.ng'),
     grace: await person('grace@ventohomes.ng'),
