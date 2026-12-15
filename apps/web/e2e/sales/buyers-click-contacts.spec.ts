@@ -186,7 +186,7 @@ test('Profile KYC card in every status shows the right badge, words and buttons 
   await expect(card.getByRole('button', { name: 'Verify KYC' })).toBeEnabled()
   await expect(card.getByRole('button', { name: 'Flag' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Edit KYC' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'View id scan' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Download id scan' })).toBeVisible()
 
   // Verified.
   await ngozi.goto(`/contacts/${chidi}`)

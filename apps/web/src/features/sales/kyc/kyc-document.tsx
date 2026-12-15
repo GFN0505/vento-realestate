@@ -27,7 +27,7 @@ const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,image
 
 /**
  * A KYC document: the ID scan or the CAC certificate. The one on file shows as a tile with
- * **View** and **Replace**; replacing keeps the old one in the history (AML evidence).
+ * **Download** and **Replace**; replacing keeps the old one in the history (AML evidence).
  */
 export function KycDocument({
   id,

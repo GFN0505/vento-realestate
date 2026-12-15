@@ -149,11 +149,11 @@ test('KYC sheet: a PDF is refused for the ID scan, a JPEG goes through, and the 
   await sheet.getByLabel('Choose file').setInputFiles(ID_PHOTO)
   await sheet.getByRole('button', { name: 'Save KYC' }).click()
   await expect(toastOf(grace, 'KYC saved · ready to verify')).toBeVisible()
-  await expect(grace.getByRole('button', { name: 'View id scan' })).toBeVisible()
+  await expect(grace.getByRole('button', { name: 'Download id scan' })).toBeVisible()
   await grace.getByRole('button', { name: 'Edit KYC' }).click()
   const edit = sheetOf(grace, 'Edit KYC')
   await expect(edit.getByRole('button', { name: 'Replace', exact: true })).toBeVisible()
-  await expect(edit.getByRole('button', { name: 'View id scan' })).toBeVisible()
+  await expect(edit.getByRole('button', { name: 'Download id scan' })).toBeVisible()
 })
 
 test('KYC sheet: Yes to public office needs the role and checks; Other source of funds needs a few words', async ({
