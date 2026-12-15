@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { todayInLagos } from '@/lib/format'
 import { BUYER, fixesFixture, rowFixture } from './register.fixture'
 import { RowFixes } from './register-fixes'
 
@@ -58,5 +59,31 @@ describe('a preview row’s fixes', () => {
     render(<RowFixes row={row} areas={[]} fixes={fixes} />)
     await userEvent.selectOptions(screen.getByLabelText('Time zone for row 4'), 'Chicago')
     expect(fixes.fixRow).toHaveBeenCalledWith(row, { kind: 'timeZone', tz: 'America/Chicago' })
+  })
+
+  it('leaves how an amount was read to the line above the rows', () => {
+    const row = rowFixture({
+      problems: [
+        {
+          field: 'contractPrice',
+          code: 'money_read_as',
+          message: 'Read 85m as ₦85,000,000.00',
+          severity: 'note',
+        },
+      ],
+    })
+    render(<RowFixes row={row} areas={[]} fixes={fixesFixture()} />)
+    expect(screen.queryByText(/Read 85m/)).toBeNull()
+  })
+
+  it('takes no paid-as-at date after today', () => {
+    const row = rowFixture({
+      status: 'needs_fix',
+      problems: [
+        { field: 'paidAsAt', code: 'as_at_missing', message: 'Add the date.', severity: 'error' },
+      ],
+    })
+    render(<RowFixes row={row} areas={[]} fixes={fixesFixture()} />)
+    expect(screen.getByLabelText('Paid as at, row 4')).toHaveAttribute('max', todayInLagos())
   })
 })

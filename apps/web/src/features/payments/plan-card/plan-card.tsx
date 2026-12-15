@@ -19,13 +19,15 @@ type Props = {
   rate: string | null
   /** Payments slice 2 adds **Record receipt** here. */
   action?: ReactNode
+  /** A muted line under the plan, e.g. an imported sale's schedule note. */
+  note?: string
 }
 
 /**
  * The Payment plan card (payments plan §8, board SubscriptionDetail): received of the total with
  * its %, balance, next due and anything overdue, then the rows with their derived badges.
  */
-export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
+export function PlanCard({ money, schedule, planLine, rate, action, note }: Props) {
   const currency = money.currency as Currency
   const overdue = overdueLine(money)
   const held = heldLine(money)
@@ -41,6 +43,7 @@ export function PlanCard({ money, schedule, planLine, rate, action }: Props) {
             Payment plan
           </h2>
           <p className="text-[13px] text-muted-foreground">{planLine}</p>
+          {note && <p className="text-muted-foreground text-xs">{note}</p>}
         </div>
         {action}
       </div>

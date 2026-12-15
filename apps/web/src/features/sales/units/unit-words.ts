@@ -65,9 +65,15 @@ export function sqm(size: string): string {
   return `${Number(whole).toLocaleString('en-NG')}${kept ? `.${kept}` : ''} m²`
 }
 
-/** A tile's price: "₦85m", or "No price" without one on the current list. */
-export const tilePrice = (listPrice: string | null) =>
-  listPrice ? compactNaira(listPrice) : 'No price'
+/**
+ * A tile's price: "₦85m", or "No price" for an available unit without one on the current list.
+ * A sold unit with no list price (an imported sale has none) shows none: "No price" read as
+ * something to fix (design review). The tile's status already says Sold.
+ */
+export function tilePrice(listPrice: string | null, status: UnitStatus = 'available'): string {
+  if (listPrice) return compactNaira(listPrice)
+  return SOLD.includes(status) ? '' : 'No price'
+}
 
 /** "Victoria Gardens Phase 2 · 60 units · 38 sold · 6 reserved · 16 available". */
 export function unitsLine(projectName: string, counts: UnitCounts): string {

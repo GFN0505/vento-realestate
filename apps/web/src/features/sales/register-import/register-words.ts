@@ -127,3 +127,17 @@ export function lastMonthEnd(today: string): string {
   const end = new Date(Date.UTC(y, m - 1, 0))
   return end.toISOString().slice(0, 10)
 }
+
+/** "1 row skipped, by you." / "3 rows skipped, by you." */
+export const skippedLine = (count: number) => `${rowsText(count)} skipped, by you.`
+
+/** "1 row still needs fixing." / "3 rows still need fixing." */
+export const stillNeedFixing = (count: number) =>
+  `${rowsText(count)} still ${count === 1 ? 'needs' : 'need'} fixing.`
+
+/**
+ * A register's sales started months ago, so their schedules have instalments due before today.
+ * The check doesn't count them, so this says what happens without a number.
+ */
+export const OVERDUE_NOTE =
+  'Sales whose instalments fell due before today will show as overdue for anything their paid to date doesn’t cover.'

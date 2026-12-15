@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { dueDateText } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import { todayInLagos } from '@/lib/format'
-import { GroupBanners } from './group-banners'
+import { GroupBanners } from './group-fixes'
 import { fixesFixture } from './register.fixture'
 import { lastMonthEnd } from './register-words'
 
 const AREAS = [{ id: '0193b3a4-6c1e-7d2f-9a8b-000000000001', name: 'Block A' }]
 
-function renderBanners(groups: Parameters<typeof GroupBanners>[0]['groups']) {
+function renderBanners(groups: Parameters<typeof GroupBanners>[0]['groups'], collapsible = false) {
   const fixes = fixesFixture()
   render(
     <GroupBanners
@@ -18,6 +18,7 @@ function renderBanners(groups: Parameters<typeof GroupBanners>[0]['groups']) {
       areas={AREAS}
       types={[]}
       fixes={fixes}
+      collapsible={collapsible}
     />,
   )
   return fixes
@@ -64,5 +65,33 @@ describe('group banners', () => {
       key: 'block z',
       fix: { areaId: AREAS[0]?.id },
     })
+  })
+
+  it('puts types first, then blocks, then the paid-as-at date', () => {
+    renderBanners([
+      { kind: 'asAt', key: 'missing', label: 'No paid-as-at date', rows: 7 },
+      { kind: 'block', key: 'block z', label: 'Block Z', rows: 3 },
+      { kind: 'type', key: 't', label: 'Terrace 4-bed', rows: 40 },
+    ])
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(items[0]).toMatch(/Terrace 4-bed/)
+    expect(items[1]).toMatch(/Block Z/)
+    expect(items[2]).toMatch(/paid-as-at/)
+  })
+
+  it('folds into one card on phones that opens to the banners', async () => {
+    renderBanners(
+      [
+        { kind: 'type', key: 't', label: 'Terrace 4-bed', rows: 40 },
+        { kind: 'block', key: 'block z', label: 'Block Z', rows: 3 },
+      ],
+      true,
+    )
+    expect(screen.queryByRole('list', { name: 'Fix many rows at once' })).toBeNull()
+    const card = screen.getByRole('button', { name: '2 things to fix for many rows at once' })
+    expect(card).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(card)
+    expect(card).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('list', { name: 'Fix many rows at once' })).toBeVisible()
   })
 })

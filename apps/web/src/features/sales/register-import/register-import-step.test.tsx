@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -6,7 +7,7 @@ import { resetConnectionForTests } from '@/lib/connection'
 import { holdNetwork } from '@/test/hold-network'
 import { countsFixture } from './register.fixture'
 import { RegisterImportStep } from './register-import-step'
-import { registerCountsQuery } from './register-queries'
+import { registerCountsQuery, registerImportsKey } from './register-queries'
 
 const imports = vi.hoisted(() => ({ commit: vi.fn(), check: vi.fn() }))
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -29,6 +30,8 @@ function renderStep(counts = countsFixture()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(registerCountsQuery(JOB).queryKey, counts)
   const onImported = vi.fn()
+  const onRecheck = vi.fn()
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
   render(
     <QueryClientProvider client={queryClient}>
       <RegisterImportStep
@@ -37,11 +40,11 @@ function renderStep(counts = countsFixture()) {
         onCommitting={() => {}}
         onImported={onImported}
         onBack={() => {}}
-        onRecheck={() => {}}
+        onRecheck={onRecheck}
       />
     </QueryClientProvider>,
   )
-  return { onImported }
+  return { onImported, onRecheck, invalidate }
 }
 
 describe('the Import step', () => {
@@ -59,10 +62,43 @@ describe('the Import step', () => {
     expect(toasts.success).toHaveBeenCalledWith('Sales register imported · 11 rows')
   })
 
-  it('is off while a row still needs fixing', () => {
+  it('is off while a row still needs fixing, and says how many', () => {
     renderStep(countsFixture({ needsFix: 2 }))
-    expect(screen.getByRole('button', { name: 'Import 11 rows' })).toBeDisabled()
+    const button = screen.getByRole('button', { name: 'Import 11 rows' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription('2 rows still need fixing.')
   })
+
+  it('reads the history again when the line drops mid-import, to find out if it went through', async () => {
+    imports.commit.mockRejectedValue(new TypeError('Failed to fetch'))
+    const { invalidate, onImported } = renderStep()
+    await userEvent.click(screen.getByRole('button', { name: 'Import 11 rows' }))
+    expect(onImported).not.toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: registerImportsKey() })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: registerCountsQuery(JOB).queryKey })
+  })
+
+  it('reads the history again when the job is no longer staged (imported in another tab)', async () => {
+    imports.commit.mockRejectedValue(
+      new ORPCError('CONFLICT', { data: { reason: 'job_not_staged' } }),
+    )
+    const { invalidate } = renderStep()
+    await userEvent.click(screen.getByRole('button', { name: 'Import 11 rows' }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: registerImportsKey() })
+  })
+
+  it.each(['rows_changed', 'rows_need_fixing'])(
+    'offers Check rows again after %s, and goes back to the preview',
+    async (reason) => {
+      imports.commit.mockRejectedValue(new ORPCError('CONFLICT', { data: { reason } }))
+      imports.check.mockResolvedValue(countsFixture({ needsFix: 1 }))
+      const { onRecheck } = renderStep()
+      await userEvent.click(screen.getByRole('button', { name: 'Import 11 rows' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Check rows again' }))
+      expect(imports.check).toHaveBeenCalledWith({ jobId: JOB })
+      expect(onRecheck).toHaveBeenCalled()
+    },
+  )
 
   it('is off offline, and says why', () => {
     resetConnectionForTests(false)

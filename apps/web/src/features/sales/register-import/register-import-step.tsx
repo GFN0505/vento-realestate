@@ -9,9 +9,24 @@ import { StepBar } from '@/features/import/step-footer'
 import { StepTitle } from '@/features/import/step-title'
 import { apiErrorMessage, errorReason } from '@/lib/api-errors'
 import { useOnline } from '@/lib/connection'
+import { isNetworkFailure } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
-import { refreshAfterRegister, registerCountsQuery, registerRowsKey } from './register-queries'
-import { paidLine, plural, REGISTER_COPY, rowsText, undoFromToday } from './register-words'
+import {
+  refreshAfterRegister,
+  registerCountsQuery,
+  registerImportsKey,
+  registerRowsKey,
+} from './register-queries'
+import {
+  OVERDUE_NOTE,
+  paidLine,
+  plural,
+  REGISTER_COPY,
+  rowsText,
+  skippedLine,
+  stillNeedFixing,
+  undoFromToday,
+} from './register-words'
 
 type Props = {
   projectName: string
@@ -83,6 +98,12 @@ export function RegisterImportStep({
     } catch (caught) {
       onCommitting(false)
       setError(caught)
+      // The import may have gone through before the line dropped (or in another tab): read the
+      // history again, and the page moves to the summary if it did.
+      if (isNetworkFailure(caught) || errorReason(caught) === 'job_not_staged') {
+        void queryClient.invalidateQueries({ queryKey: registerImportsKey() })
+        void queryClient.invalidateQueries({ queryKey: registerCountsQuery(jobId).queryKey })
+      }
     } finally {
       setPending(false)
     }
@@ -111,7 +132,7 @@ export function RegisterImportStep({
       <StepTitle id={`${id}-title`}>
         Ready to import {rowsText(c.ready)} into {projectName}
       </StepTitle>
-      <dl className="grid gap-4 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 text-sm lg:grid-cols-4">
         <Fact label="Units">
           {c.units.new.toLocaleString('en-NG')} new
           {c.units.existing > 0 && (
@@ -131,20 +152,19 @@ export function RegisterImportStep({
         </Fact>
         <Fact label="Paid to date">{paid ?? 'None'}</Fact>
       </dl>
-      {c.skipped > 0 && (
-        <p className="text-muted-foreground text-sm">
-          {rowsText(c.skipped)} skipped (you chose to skip them).
-        </p>
-      )}
+      {c.skipped > 0 && <p className="text-muted-foreground text-sm">{skippedLine(c.skipped)}</p>}
       {c.blockedRows > 0 && (
         <p className="text-sm">
           {plural(c.blockedRows, 'sale is', 'sales are')} on land under a caveat. They're recorded
           as existing sales; new sales there stay blocked.
         </p>
       )}
-      <p className="text-muted-foreground text-sm">
-        {REGISTER_COPY.noMessages} You can undo this whole import until {undoFromToday()}.
-      </p>
+      <div className="flex flex-col gap-1 rounded-lg bg-muted/60 px-4 py-3 text-muted-foreground text-sm">
+        <p>
+          {REGISTER_COPY.noMessages} You can undo this whole import until {undoFromToday()}.
+        </p>
+        {c.sales > 0 && <p>{OVERDUE_NOTE}</p>}
+      </div>
       {error !== null && (
         <div className="flex flex-col items-start gap-2">
           <SaveErrorAlert error={error} />
@@ -165,13 +185,14 @@ export function RegisterImportStep({
         <Button variant="outline" onClick={onBack} disabled={pending} className="max-md:h-11">
           Back
         </Button>
+        {/* Always there, so a message arriving never moves the buttons. */}
         <span id={`${id}-why`} role="status" className="flex-1 text-muted-foreground text-sm">
-          {online ? '' : REGISTER_COPY.offline}
+          {!online ? REGISTER_COPY.offline : c.needsFix > 0 ? stillNeedFixing(c.needsFix) : ''}
         </span>
         <Button
           onClick={() => void commit()}
           disabled={off}
-          aria-describedby={off && !online ? `${id}-why` : undefined}
+          aria-describedby={off && (!online || c.needsFix > 0) ? `${id}-why` : undefined}
           className="max-md:h-11"
         >
           {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}

@@ -8,7 +8,8 @@ import { apiErrorMessage } from '@/lib/api-errors'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { unitTypesQuery } from '../units/units-queries'
-import { GroupBanners } from './group-banners'
+import { GroupBanners } from './group-fixes'
+import { RoundingNote, readAsLine } from './preview-notes'
 import type { Area } from './register-fixes'
 import { RegisterCards, RegisterTable } from './register-preview-rows'
 import { PREVIEW_PAGE_SIZE, registerCountsQuery, registerRowsQuery } from './register-queries'
@@ -43,6 +44,7 @@ export function RegisterPreview({ project, jobId, onlyErrors, page, onOnlyErrors
   const types = useQuery(unitTypesQuery(project.id)).data?.items ?? []
   const fixes = useRegisterFixes(jobId)
   const c = counts.data
+  const readAs = readAsLine(rows.data?.items ?? [])
 
   if (counts.isError && !c) {
     return (
@@ -58,7 +60,8 @@ export function RegisterPreview({ project, jobId, onlyErrors, page, onOnlyErrors
         <p role="status" aria-live="polite" className="text-sm tabular-nums">
           {c ? stripLine(c) : <Skeleton className="inline-block h-3.5 w-72 align-middle" />}
         </p>
-        <p className="text-muted-foreground text-xs">{REGISTER_COPY.rounding}</p>
+        {readAs && <p className="text-muted-foreground text-xs">{readAs}</p>}
+        <RoundingNote phone={phone} />
       </div>
       {c && (
         <GroupBanners
@@ -67,6 +70,7 @@ export function RegisterPreview({ project, jobId, onlyErrors, page, onOnlyErrors
           areas={project.areas}
           types={types}
           fixes={fixes}
+          collapsible={phone}
         />
       )}
       {/* Off while nothing needs fixing (kept in place so the page doesn't jump). */}

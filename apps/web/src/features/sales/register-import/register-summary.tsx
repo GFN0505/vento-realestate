@@ -10,12 +10,14 @@ import { StepTitle } from '@/features/import/step-title'
 import { formatDate } from '@/lib/format'
 import { formatDateTimeYear } from '@/lib/format-more'
 import { registerImportsQuery } from './register-queries'
-import { paidLine, plural, REGISTER_COPY, undoUntilLine } from './register-words'
+import { OVERDUE_NOTE, paidLine, plural, REGISTER_COPY, undoUntilLine } from './register-words'
 import { useRegisterUndo } from './use-register-undo'
 
 type Props = { project: { id: string; name: string }; jobId: string; onContinue: () => void }
 
 const outline = buttonVariants({ variant: 'outline', className: 'max-md:h-11' })
+const LINK =
+  'font-semibold text-link underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -81,7 +83,7 @@ export function RegisterSummary({ project, jobId, onContinue }: Props) {
           {job.undoneAt ? ` on ${formatDate(job.undoneAt)}` : ''}. Nothing else changed.
         </p>
       ) : (
-        job.summary && <Added job={job} projectName={project.name} />
+        job.summary && <Added job={job} projectId={project.id} projectName={project.name} />
       )}
       {undo.refusal && (
         <Alert variant="destructive" aria-live="polite">
@@ -109,27 +111,40 @@ export function RegisterSummary({ project, jobId, onContinue }: Props) {
             View sales
           </Link>
         )}
-        {job.canUndo && !undone && (
-          <Button variant="outline" onClick={() => undo.start(job)} className="max-md:h-11">
-            {REGISTER_COPY.undoImport}
-          </Button>
-        )}
       </div>
       {job.undoUntil && !undone && job.canUndo && (
-        <p className="text-muted-foreground text-sm">{undoUntilLine(job.undoUntil)}</p>
+        // Undo is the quiet way back, under the date it lasts until (design review).
+        <p className="flex flex-wrap items-center gap-x-1 text-muted-foreground text-sm">
+          {undoUntilLine(job.undoUntil)}
+          <Button
+            variant="link"
+            onClick={() => undo.start(job)}
+            className="h-auto p-0 font-semibold max-md:min-h-11"
+          >
+            {REGISTER_COPY.undoImport}
+          </Button>
+        </p>
       )}
       {undo.dialogs}
     </section>
   )
 }
 
-function Added({ job, projectName }: { job: RegisterImportJob; projectName: string }) {
+function Added({
+  job,
+  projectId,
+  projectName,
+}: {
+  job: RegisterImportJob
+  projectId: string
+  projectName: string
+}) {
   const s = job.summary
   if (!s) return null
   const paid = paidLine(s.paid)
   return (
     <>
-      <dl className="grid gap-4 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 text-sm lg:grid-cols-4">
         <Fact label="Units added">{s.units.new.toLocaleString('en-NG')}</Fact>
         <Fact label="Sales">{s.sales.toLocaleString('en-NG')}</Fact>
         <Fact label="New buyers">{s.buyers.new.toLocaleString('en-NG')}</Fact>
@@ -148,7 +163,19 @@ function Added({ job, projectName }: { job: RegisterImportJob; projectName: stri
           </li>
         )}
         {s.typesCreated > 0 && <li>{plural(s.typesCreated, 'unit type', 'unit types')} added.</li>}
-        {s.noLandLinked && <li>No land linked to {projectName} yet. New sales need it.</li>}
+        {s.noLandLinked && (
+          <li>
+            No land linked to {projectName} yet. New sales need it.{' '}
+            <Link
+              to="/projects/$projectId"
+              params={{ projectId }}
+              search={{ sheet: 'parcel' }}
+              className={LINK}
+            >
+              Link land
+            </Link>
+          </li>
+        )}
         {s.kycNotCollected > 0 && (
           <li>
             {plural(s.kycNotCollected, 'buyer needs', 'buyers need')} KYC.{' '}
@@ -156,13 +183,18 @@ function Added({ job, projectName }: { job: RegisterImportJob; projectName: stri
               to="/sales/buyers"
               search={{ kyc: 'not_collected' }}
               preload="intent"
-              className="font-semibold text-link underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+              className={LINK}
             >
               Open Buyers
             </Link>
           </li>
         )}
       </ul>
+      {s.sales > 0 && (
+        <p className="rounded-lg bg-muted/60 px-4 py-3 text-muted-foreground text-sm">
+          {OVERDUE_NOTE}
+        </p>
+      )}
     </>
   )
 }

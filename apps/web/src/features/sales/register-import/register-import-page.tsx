@@ -22,7 +22,12 @@ import { LazyRegisterHistory } from './register-history'
 import { RegisterJobStep } from './register-job-step'
 import { BackToUnits, CantImport, PickProject, StartProblem } from './register-page-notices'
 import { registerCountsQuery } from './register-queries'
-import { type RegisterSearch, validateRegisterSearch } from './register-search'
+import {
+  FRESH_START,
+  leavesImport,
+  type RegisterSearch,
+  validateRegisterSearch,
+} from './register-search'
 import { REGISTER_COPY } from './register-words'
 import { fixedRegisterJobs } from './use-register-fixes'
 import { useRegisterImport } from './use-register-import'
@@ -38,8 +43,19 @@ const route = getRouteApi('/_app/_shell/sales_/import')
  */
 export function RegisterImportPage() {
   const search = validateRegisterSearch(route.useSearch() as Record<string, unknown>)
+  const navigate = route.useNavigate()
   const projectId = search.project
   usePageTitle(REGISTER_COPY.title, { module: 'sales', recent: false })
+  // Another project picked in the top bar (after Leave and discard): start its import clean.
+  const last = useRef(projectId)
+  const stale = Boolean(search.job || search.step || search.page || search.errors)
+  useEffect(() => {
+    const was = last.current
+    last.current = projectId
+    if (was !== undefined && was !== projectId && stale) {
+      void navigate({ search: (prev) => ({ ...prev, ...FRESH_START }), replace: true })
+    }
+  }, [projectId, stale, navigate])
   if (!projectId) return <PickProject />
   return <ProjectImport key={projectId} projectId={projectId} search={search} />
 }
@@ -207,6 +223,7 @@ function ProjectImport({ projectId, search }: { projectId: string; search: Regis
         }
         rowsSent={(Boolean(job) && !gone) || sending}
         onLeave={discard}
+        blocks={leavesImport}
       />
     </div>
   )

@@ -33,6 +33,8 @@ export function BuyerCell({
   if (!row.sold || !b) return <span className="text-muted-foreground">Unsold</span>
   const busy = fixes?.pending.has(row.rowNumber) ?? false
   const skipped = row.status === 'skipped'
+  // A buyer refused for flagged KYC: the row's error says so; a "Matches" chip would read as fine.
+  const refused = row.problems.some((p) => p.code === 'buyer_kyc_flagged')
 
   async function fix(kind: 'newBuyer' | 'useMatch', next: string) {
     if (!fixes || busy) return
@@ -47,9 +49,9 @@ export function BuyerCell({
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <span className="font-medium">{b.name ?? '—'}</span>
       {reach && <span className="truncate text-muted-foreground text-xs">{reach}</span>}
-      {b.match && (
-        <span className="flex flex-wrap items-center gap-1">
-          <StatusBadge tone="blue">
+      {b.match && !refused && (
+        <span className="flex min-w-0 items-center gap-1">
+          <StatusBadge tone="blue" className="min-w-0 truncate">
             Matches {b.match.name} · same {b.match.via}
           </StatusBadge>
           {fixes && !skipped && (

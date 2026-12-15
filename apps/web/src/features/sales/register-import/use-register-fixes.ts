@@ -6,7 +6,8 @@ import { apiErrorMessage, errorReason } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { registerCountsQuery, registerRowsKey } from './register-queries'
 
-type RowsPage = { items: RegisterRow[] }
+/** A preview page, as the contract answers it. */
+type RowsPage = Awaited<ReturnType<typeof client.sales.registerImport.rows>>
 type GroupInput = Parameters<typeof client.sales.registerImport.fixGroup>[0]
 /** A group fix without its job (each kind keeps its own key and fix). */
 export type GroupFix = GroupInput extends infer G

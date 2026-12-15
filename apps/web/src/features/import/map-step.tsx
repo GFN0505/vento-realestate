@@ -77,16 +77,20 @@ export function MapStep<F extends string>({ fields, words, draft, onDraft }: Pro
                   <th scope="row" className="px-4 py-2.5 text-left font-medium">
                     <span className="text-muted-foreground tabular-nums">{c.letter} · </span>
                     {label}
-                    {/* Board: every column says whether it's matched, in words as well as colour. */}
-                    <StatusBadge tone={field ? 'emerald' : 'amber'} className="ml-2">
-                      {field ? 'Matched' : 'Not imported'}
-                    </StatusBadge>
+                    {/* Only the exception is marked (design review): a matched column shows its
+                        field beside it, so a badge on every row was noise. */}
+                    {!field && (
+                      <StatusBadge tone="amber" className="ml-2">
+                        Not imported
+                      </StatusBadge>
+                    )}
                     <span className="block truncate font-normal text-muted-foreground text-xs md:hidden">
                       {c.sample}
                     </span>
                   </th>
-                  <td className="px-4 py-2.5">
+                  <td className="max-w-64 px-4 py-2.5">
                     <NativeSelect
+                      className="truncate"
                       id={`${id}-${c.letter}`}
                       aria-label={`Field for ${label}`}
                       value={field}

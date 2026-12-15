@@ -14,7 +14,8 @@ export const FLOW_COPY = {
   recheck: 'Check rows again',
   leaveTitle: 'Leave this import?',
   /** Rows were sent: leaving discards them, and the fixes made to them. */
-  leaveBody: 'Nothing has been imported. The rows you checked, and any fixes, are discarded.',
+  leaveBody:
+    "Nothing has been imported. Leaving discards the checked rows and your fixes, so you'd choose the file again to start over.",
   /** Only a file chosen: nothing was sent, and the file isn't kept. */
   leaveFileBody: "Nothing has been imported or sent. You'll need to choose the file again.",
   leave: 'Leave and discard',

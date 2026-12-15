@@ -51,6 +51,9 @@ type Props<F extends string> = {
   notice: string | null
 }
 
+export const NO_ROWS =
+  'This file has no rows under its headings. Check the heading row or choose another file.'
+
 const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
 
@@ -120,12 +123,22 @@ export function UploadStep<F extends string>({
             words.drop
           )
         }
-        done={draft !== null}
+        // No tick for a file with nothing under its headings: it can't go on.
+        done={draft !== null && count > 0}
         hint={reading ? words.reading : draft && !touch ? words.replace : words.dropHint}
         choose={draft ? words.chooseAnother : words.chooseFile}
         reading={reading}
         onFile={(file) => void pick(file)}
       />
+      {/* Right under the pick: the template is the other way to start (design review). */}
+      <Button
+        variant="ghost"
+        className="-mt-2 w-fit max-md:min-h-11"
+        onClick={() => downloadText(fields.template.fileName, templateCsv(templateRows(fields)))}
+      >
+        <DownloadIcon aria-hidden />
+        {words.template}
+      </Button>
       {words.note && (
         <p className="flex items-start gap-2 text-muted-foreground text-sm">
           <ShieldCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -168,6 +181,11 @@ export function UploadStep<F extends string>({
               </button>
             </p>
           )}
+          {count === 0 && (
+            <p role="alert" className="text-destructive text-sm">
+              {NO_ROWS}
+            </p>
+          )}
           {count > fields.maxRows && (
             <p role="alert" className="text-destructive text-sm">
               {tooManyRows(count, fields.maxRows)}
@@ -175,14 +193,6 @@ export function UploadStep<F extends string>({
           )}
         </div>
       )}
-      <Button
-        variant="ghost"
-        className="w-fit max-md:min-h-11"
-        onClick={() => downloadText(fields.template.fileName, templateCsv(templateRows(fields)))}
-      >
-        <DownloadIcon aria-hidden />
-        {words.template}
-      </Button>
     </section>
   )
 }

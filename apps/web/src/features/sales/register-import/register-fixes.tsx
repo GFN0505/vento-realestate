@@ -4,6 +4,7 @@ import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { focusAfterFix } from '@/features/import/fix-focus'
+import { todayInLagos } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { RegisterFixes } from './use-register-fixes'
 
@@ -12,11 +13,22 @@ export type Area = { id: string; name: string }
 type Props = { row: RegisterRow; areas: readonly Area[]; fixes: RegisterFixes }
 
 const BUSY = 'aria-disabled:opacity-60 max-md:h-11 md:text-sm'
+/** A ghost button first on its line lines its label up with the text above. */
+const GHOST = `${BUSY} first:-ml-3`
 const has = (row: RegisterRow, code: string) => row.problems.some((p) => p.code === code)
 
-/** Problems the row says in words; the buyer match shows as the buyer cell's chip instead. */
+/**
+ * How an amount was read: said once under the preview's strip (the row shows the amount read),
+ * not on every row.
+ */
+export const READ_AS = new Set(['money_read_as', 'money_rounded'])
+
+/**
+ * Problems the row says in words: errors, and notes that change what's imported. The buyer
+ * match shows as the buyer cell's chip; how amounts were read, once above the rows.
+ */
 export function shownProblems(row: RegisterRow) {
-  const list = row.problems.filter((p) => p.code !== 'buyer_match')
+  const list = row.problems.filter((p) => p.code !== 'buyer_match' && !READ_AS.has(p.code))
   // A skipped row drops its errors: its cells won't be imported. Notes stay.
   return row.status === 'skipped' ? list.filter((p) => p.severity !== 'error') : list
 }
@@ -119,6 +131,7 @@ export function RowFixes({ row, areas, fixes }: Props) {
               type="date"
               aria-label={`Paid as at, row ${n}`}
               value={asAt}
+              max={todayInLagos()}
               onChange={(e) => setAsAt(e.target.value)}
               className="h-9 w-40 max-md:h-11"
             />
@@ -141,7 +154,7 @@ export function RowFixes({ row, areas, fixes }: Props) {
             variant="ghost"
             size="sm"
             {...lock}
-            className={BUSY}
+            className={GHOST}
             onClick={() => void fix({ kind: 'skip' }, { next: 'Include row' })}
           >
             Skip row
@@ -154,7 +167,7 @@ export function RowFixes({ row, areas, fixes }: Props) {
             variant="ghost"
             size="sm"
             {...lock}
-            className={BUSY}
+            className={GHOST}
             onClick={() => void fix({ kind: 'unskip' }, { next: 'Skip row' })}
           >
             Include row

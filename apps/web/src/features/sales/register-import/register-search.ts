@@ -33,3 +33,27 @@ export function validateRegisterSearch(search: Record<string, unknown>): Registe
     imports: on(search.imports),
   }
 }
+
+type Place = { pathname: string; search: unknown }
+
+const param = (place: Place, key: string) => (place.search as Record<string, unknown>)[key]
+
+/**
+ * Mid-import, these leave the import (and ask first): another page, or another project or
+ * company in the top bar (the job belongs to this project). Steps, pages and the history don't.
+ */
+export function leavesImport(current: Place, next: Place): boolean {
+  return (
+    current.pathname !== next.pathname ||
+    param(current, 'project') !== param(next, 'project') ||
+    param(current, 'entity') !== param(next, 'entity')
+  )
+}
+
+/** Another project's import starts clean: the job, step and preview page were this project's. */
+export const FRESH_START = {
+  job: undefined,
+  step: undefined,
+  page: undefined,
+  errors: undefined,
+} as const

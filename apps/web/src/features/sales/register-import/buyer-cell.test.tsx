@@ -30,4 +30,15 @@ describe('the preview’s buyer cell', () => {
     render(<BuyerCell row={rowFixture({ sold: false, buyer: null })} />)
     expect(screen.getByText('Unsold')).toBeVisible()
   })
+
+  it('shows no match chip on a buyer refused for flagged KYC: the row’s error says it', () => {
+    const row = rowFixture({
+      status: 'needs_fix',
+      problems: [
+        { field: 'phone', code: 'buyer_kyc_flagged', message: 'Flagged.', severity: 'error' },
+      ],
+    })
+    render(<BuyerCell row={row} fixes={fixesFixture()} />)
+    expect(screen.queryByText(/Matches Chidi Eze/)).toBeNull()
+  })
 })

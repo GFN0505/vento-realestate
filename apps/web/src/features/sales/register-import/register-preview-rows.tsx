@@ -1,4 +1,4 @@
-import { type Currency, dueDateText, moneyText, type RegisterRow } from '@vento/shared'
+import { dueDateText, moneyText, type RegisterRow } from '@vento/shared'
 import { Fragment } from 'react'
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
@@ -32,7 +32,7 @@ function unitLine(row: RegisterRow): string {
 function planLine(row: RegisterRow): string {
   const s = row.sale
   if (!s) return ''
-  return `${s.planName} · deposit ${moneyText(s.depositAmount, s.currency as Currency)}`
+  return `${s.planName} · deposit ${moneyText(s.depositAmount, s.currency)}`
 }
 
 function UnitCell({ row }: { row: RegisterRow }) {
@@ -49,9 +49,7 @@ function SaleCell({ row }: { row: RegisterRow }) {
   if (!s) return <span className="text-muted-foreground">—</span>
   return (
     <div className="flex flex-col">
-      <span className="font-medium tabular-nums">
-        {moneyText(s.contractPrice, s.currency as Currency)}
-      </span>
+      <span className="font-medium tabular-nums">{moneyText(s.contractPrice, s.currency)}</span>
       <span className="text-muted-foreground text-xs">{planLine(row)}</span>
       <span className="text-muted-foreground text-xs">Sold {dueDateText(s.subscribedOn)}</span>
     </div>
@@ -63,9 +61,7 @@ function PaidCell({ row }: { row: RegisterRow }) {
   if (!o) return <span className="text-muted-foreground">—</span>
   return (
     <div className="flex flex-col">
-      <span className="font-medium tabular-nums">
-        {moneyText(o.amount, o.currency as Currency)}
-      </span>
+      <span className="font-medium tabular-nums">{moneyText(o.amount, o.currency)}</span>
       <span className="text-muted-foreground text-xs">as at {dueDateText(o.asAt)}</span>
     </div>
   )

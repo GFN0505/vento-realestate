@@ -53,4 +53,14 @@ describe('the shared Upload step', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Row 2/ }))
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ headingRow: 2, mapping: {} }))
   })
+
+  it('says a file with nothing under its headings can’t go on, with Change in reach', () => {
+    renderUpload(draftFor(fields, testFile(rows(0))))
+    expect(
+      screen.getByText(
+        'This file has no rows under its headings. Check the heading row or choose another file.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Change' })).toBeVisible()
+  })
 })

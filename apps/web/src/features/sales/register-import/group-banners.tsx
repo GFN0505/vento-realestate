@@ -14,18 +14,17 @@ import type { Area } from './register-fixes'
 import { lastMonthEnd, rowsText } from './register-words'
 import type { GroupFix, RegisterFixes } from './use-register-fixes'
 
-type Group = RegisterCountsOutput['groups'][number]
+export type Group = RegisterCountsOutput['groups'][number]
 type Type = { id: string; name: string }
 
-type Props = {
-  groups: readonly Group[]
+export type BannerProps = {
   projectName: string
   areas: readonly Area[]
   types: readonly Type[]
   fixes: RegisterFixes
 }
 
-const BOX =
+export const BOX =
   'flex flex-col gap-2 rounded-[10px] border border-status-amber-border bg-status-amber-bg px-4 py-3 text-sm'
 const CONTROL = 'h-9 max-md:h-11 md:h-9'
 
@@ -34,26 +33,13 @@ const CONTROL = 'h-9 max-md:h-11 md:h-9'
  * (**Create type** with its kind, or use one of the project's), a block it doesn't have (pick one
  * or leave it blank), and rows with no paid-as-at date (**Use 30 Nov 2026**).
  */
-export function GroupBanners({ groups, ...rest }: Props) {
-  if (groups.length === 0) return null
-  return (
-    <ul aria-label="Fix many rows at once" className="flex flex-col gap-2">
-      {groups.map((g) => (
-        <li key={`${g.kind}:${g.key}`} className={BOX}>
-          <GroupBanner group={g} {...rest} />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function GroupBanner({
+export function GroupBanner({
   group: g,
   projectName,
   areas,
   types,
   fixes,
-}: { group: Group } & Omit<Props, 'groups'>) {
+}: { group: Group } & BannerProps) {
   const id = useId()
   const [kind, setKind] = useState<UnitKind>('house')
   const [typeId, setTypeId] = useState('')
