@@ -11,7 +11,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { collectionAccounts, entities, refundPayments, refunds, subscriptions } from '@/db/schema'
+import { collectionAccounts, entities, refundPayments, refunds, subscriptionEndings, subscriptions } from '@/db/schema'
 import { badRequest, conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { fxTolerancePercent } from '@/modules/sales/seam'
@@ -30,7 +30,8 @@ import { moneyScope } from '../receipt-access'
 
 export type RecordedRefundPayment = { paymentId: string; refundId: string; subscriptionId: string }
 
-type Sale = { number: number; subscribedOn: string; fxRate: string | null; projectId: string }
+/** `endedOn`: the ending's date; a refund is paid back no earlier (0085). */
+type Sale = { number: number; endedOn: string; fxRate: string | null; projectId: string }
 
 function keyReused() {
   return conflict(
@@ -64,11 +65,18 @@ async function lockedRefund(tx: DbOrTx, ctx: ServiceContext, refundId: string) {
   const [sale] = await tx
     .select({
       number: subscriptions.number,
-      subscribedOn: subscriptions.subscribedOn,
+      endedOn: subscriptionEndings.endedOn,
       fxRate: subscriptions.fxRate,
       projectId: subscriptions.projectId,
     })
     .from(subscriptions)
+    .innerJoin(
+      subscriptionEndings,
+      and(
+        eq(subscriptionEndings.organizationId, subscriptions.organizationId),
+        eq(subscriptionEndings.id, r?.endingId ?? ''),
+      ),
+    )
     .where(
       and(
         eq(subscriptions.organizationId, ctx.organizationId),
@@ -111,10 +119,10 @@ function checkInput(
   today: string,
 ) {
   if (input.paidOn > today) throw badRequest('paid_on', 'Pick today or an earlier date.')
-  if (input.paidOn < sale.subscribedOn) {
+  if (input.paidOn < sale.endedOn) {
     throw badRequest(
       'paid_on',
-      `That date is before ${subscriptionRef(sale.number)} was created (${auditDateText(sale.subscribedOn)}).`,
+      `That date is before ${subscriptionRef(sale.number)} ended (${auditDateText(sale.endedOn)}).`,
     )
   }
   if (refund.currency === 'NGN' && input.fx) {
