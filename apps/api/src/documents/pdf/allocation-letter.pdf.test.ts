@@ -7,6 +7,7 @@ import {
   allocationLetterHeldFixture,
 } from '@/test/letter-snapshots'
 import { pdfText } from '@/test/pdf-text'
+import { tippingOffIn } from '../../test/tipping-off'
 import { AllocationLetterDocument } from './allocation-letter'
 
 // The allocation letter (slice 6 plan §8): drawn from its snapshot only, in the developer's
@@ -50,10 +51,12 @@ describe('allocation letter PDF', () => {
   it('prints what cleared, as the allocation was made, and the held cash apart', () => {
     const text = draw(allocationLetterHeldFixture)
     expect(text).toContain('Paid to date (55%)₦49,087,500.00')
-    expect(text).toContain('₦5,000,000.00 more is held for review.')
+    expect(text).toContain('₦5,000,000.00 more is received, its receipt to follow.')
     expect(text).not.toContain('54,087,500')
     expect(text).not.toContain('(60%)')
-    expect(draw()).not.toContain('held for review')
+    // Never tip the buyer off that cash is under AML review (MLPPA 2022).
+    expect(tippingOffIn(text)).toEqual([])
+    expect(draw()).not.toContain('receipt to follow')
   })
 
   it('prints a GBP sale in pounds with the naira line and its rate', () => {
@@ -99,7 +102,8 @@ describe('allocation letter email', () => {
   it('says what cleared and the held cash apart', () => {
     const email = allocationLetterEmail(allocationLetterHeldFixture)
     expect(email.text).toContain("You've paid ₦49,087,500.00 of ₦89,250,000.00 (55%).")
-    expect(email.text).toContain('₦5,000,000.00 more is held for review.')
+    expect(email.text).toContain('₦5,000,000.00 more is received, its receipt to follow.')
+    expect(tippingOffIn(`${email.subject}\n${email.text}\n${email.html}`)).toEqual([])
   })
 
   it('leaves out the next instalment when there is none, and escapes names', () => {

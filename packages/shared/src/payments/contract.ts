@@ -42,6 +42,7 @@ import {
   subscriptionReceiptsInput,
 } from './receipts-schema'
 import { scheduleInput, scheduleResult } from './schedule-schema'
+import { emailStatementInput, emailStatementOutput, statementInput } from './statement-schema'
 
 // Payments slice 1 (plan §5). Plans and schedules ride the `sales` flag under `sales.*`: the plan
 // step is part of selling. Reads need Sales view; writes need Settings edit with every company
@@ -142,10 +143,25 @@ export const heldCashContract = {
   clear: finance.input(clearHeldCashInput).output(clearHeldCashOutput),
 }
 
+// Payments slice 4 (Sales slice 7 plan §4): the statement of account, drawn when asked and never
+// stored. Sales view or Finance view (checked in the service), within the sale's company and
+// project; another organization's sale is NOT_FOUND.
+export const statementsContract = {
+  /** sales.view or finance.view. The PDF, drawn now; audited. CONFLICT `pdf_failed`. */
+  pdf: finance.input(statementInput).output(z.file()),
+  /**
+   * sales.create or finance.edit (as emailing a letter). Emails the PDF to the sale's buyer only;
+   * audited when sent. At most 3 a sale per Lagos day. CONFLICT `no_email`, `pdf_failed`,
+   * `recently_sent`. Rate-limited (5 a minute).
+   */
+  email: finance.input(emailStatementInput).output(emailStatementOutput),
+}
+
 export const financeContract = {
   collectionAccounts: collectionAccountsContract,
   receipts: receiptsContract,
   heldCash: heldCashContract,
+  statements: statementsContract,
 }
 
 /** Sales' view of a subscription's receipts (sales.view, subscription scope). */

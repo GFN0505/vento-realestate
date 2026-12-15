@@ -19,7 +19,7 @@ export function allocationLetterEmail(s: AllocationLetterSnapshot): RenderedEmai
     `Dear ${first},`,
     `Unit ${s.unit.number} is allocated to you. You've paid ${moneyText(m.cleared, m.currency)} of ${moneyText(m.contractTotal, m.currency)} (${m.clearedPercentPaid}%).`,
     ...(new Decimal(m.held).greaterThan(0)
-      ? [`${moneyText(m.held, m.currency)} more is held for review.`]
+      ? [`${moneyText(m.held, m.currency)} more is received, its receipt to follow.`]
       : []),
     ...(m.nextDue
       ? [
@@ -27,7 +27,8 @@ export function allocationLetterEmail(s: AllocationLetterSnapshot): RenderedEmai
         ]
       : []),
     `Your allocation letter (${s.number}) is attached.`,
-    'If you have any questions, reply to this email.',
+    // Replies reach the developer only when its brand has an email (reply-to); else no promise.
+    ...(s.brand.contact?.email ? ['If you have any questions, reply to this email.'] : []),
   ]
   const contact = s.brand.contact
   const footer = [

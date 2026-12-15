@@ -27,7 +27,8 @@ export function letterOfOfferEmail(s: LetterOfOfferSnapshot): RenderedEmail {
     s.paymentInstructions.missing
       ? LETTER_PAYMENTS_MISSING
       : `Use ${s.subscriptionNumber} as the narration when you pay.`,
-    `If you have any questions, reply to this email.`,
+    // Replies reach the developer only when its brand has an email (reply-to); else no promise.
+    ...(s.brand.contact?.email ? ['If you have any questions, reply to this email.'] : []),
   ]
   const contact = s.brand.contact
   const footer = [

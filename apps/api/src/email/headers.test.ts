@@ -10,7 +10,7 @@ describe('email headers', () => {
       'Vento Homes Ltd Bcc: x@evil.example',
     )
     const safe = withSafeHeaders({
-      to: 'a@example.com',
+      to: 'a@example.com\r\nBcc: x@evil.example',
       subject: 'Letter\nof offer',
       html: '',
       text: '',
@@ -18,7 +18,8 @@ describe('email headers', () => {
       fromName: 'A\rB',
       replyTo: { name: 'C\nD', email: 'sales@example.com' },
     })
-    expect([safe.subject, safe.fromName, safe.replyTo?.name]).toEqual([
+    expect([safe.to, safe.subject, safe.fromName, safe.replyTo?.name]).toEqual([
+      'a@example.com Bcc: x@evil.example',
       'Letter of offer',
       'A B',
       'C D',

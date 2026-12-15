@@ -7,7 +7,15 @@ import {
   moneyText,
 } from '@vento/shared'
 import { fxRateText } from './format'
-import { Band, Heading, type LetterDocumentProps, LetterPage, Line, Terms } from './letter-parts'
+import {
+  Band,
+  Heading,
+  type LetterDocumentProps,
+  LetterPage,
+  Line,
+  letterLabel,
+  Terms,
+} from './letter-parts'
 import { INK, MUTED, RULE } from './theme'
 
 // The letter of offer (slice 3 plan §9, decision 0037): drawn from its snapshot only, in the
@@ -174,12 +182,12 @@ export function LetterOfOfferDocument({
       author={s.company.name}
       creator={s.company.name}
     >
-      <LetterPage s={s} isVoid={isVoid}>
+      <LetterPage s={s} label={letterLabel(s)} isVoid={isVoid}>
         <Band s={s} logo={logo} />
         <Letter s={s} />
         <Terms s={s} />
       </LetterPage>
-      <LetterPage s={s} isVoid={isVoid}>
+      <LetterPage s={s} label={letterLabel(s)} isVoid={isVoid}>
         <Annex s={s} />
       </LetterPage>
     </Document>

@@ -2296,7 +2296,7 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
       const held = await w.record(w.tunde.user, sub, '6000000.00', { method: 'cash' })
       const mine = await createOrganization(tx)
       const myEntity = await createEntity(tx, mine, { name: 'Mine Ltd' })
-      const { client } = clientAs(tx, mine.owner)
+      const { client, mailer } = clientAs(tx, mine.owner)
       const before = await receiptRowsOf(tx, w.org.id)
       const fields = {
         entityId: w.victoria.id,
@@ -2341,6 +2341,8 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
         ['account archive', () => client.finance.collectionAccounts.archive({ id: w.access })],
         ['account restore', () => client.finance.collectionAccounts.restore({ id: w.access })],
         ['sales receipts', () => client.sales.subscriptions.receipts({ subscriptionId: sub })],
+        ['statement pdf', () => client.finance.statements.pdf({ subscriptionId: sub })],
+        ['statement email', () => client.finance.statements.email({ subscriptionId: sub })],
         [
           'sales receiptLink',
           () =>
@@ -2354,6 +2356,7 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
         await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
       expect(await receiptRowsOf(tx, w.org.id)).toEqual(before)
+      expect(mailer.messages).toEqual([])
       expect((await client.finance.receipts.list({})).total).toBe(0)
       expect((await client.finance.heldCash.list({})).items).toEqual([])
       expect((await client.finance.collectionAccounts.list({})).total).toBe(0)

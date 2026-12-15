@@ -184,7 +184,11 @@ function moneyOf(
   const owing = (r: PaidRow) => new Decimal(r.amount).minus(r.paid)
   const next = live.find((r) => r.status !== 'paid' && r.status !== 'overdue')
   const overdueRows = live.filter((r) => r.status === 'overdue')
-  const oldest = overdueRows[0]
+  // The earliest due date (ageing's definition), whatever the rows' order on the schedule.
+  const oldest = overdueRows.reduce<PaidRow | undefined>(
+    (o, r) => (o === undefined || r.due_on < o.due_on ? r : o),
+    undefined,
+  )
   const fullyPaid = received.gte(total)
   return {
     subscriptionId,
@@ -226,15 +230,12 @@ export async function subscriptionMoney(
   if (ids.length === 0) return new Map()
   const [rows, received] = await Promise.all([
     paidRows(db, organizationId, ids, today),
-    db.execute<{ subscription_id: string; currency: Currency; received: string; held: string }>(
-      sql`select subscription_id, currency, received::text as received, held::text as held
-        from (${receivedSql(organizationId, ids)}) x`,
-    ),
+    receivedTotals(db, organizationId, ids),
   ])
   const bySub = new Map<string, PaidRow[]>()
   for (const r of rows) bySub.set(r.subscription_id, [...(bySub.get(r.subscription_id) ?? []), r])
   return new Map(
-    received.rows.map((s) => [
+    received.map((s) => [
       s.subscription_id,
       moneyOf(
         s.subscription_id,
@@ -245,6 +246,40 @@ export async function subscriptionMoney(
       ),
     ]),
   )
+}
+
+type ReceivedRow = { subscription_id: string; currency: Currency; received: string; held: string }
+
+async function receivedTotals(
+  db: DbOrTx,
+  organizationId: string,
+  ids: readonly string[],
+): Promise<ReceivedRow[]> {
+  const { rows } = await db.execute<ReceivedRow>(
+    sql`select subscription_id, currency, received::text as received, held::text as held
+      from (${receivedSql(organizationId, ids)}) x`,
+  )
+  return rows
+}
+
+/**
+ * One sale's money and its schedule lines from the same rows (one read of what each row was
+ * paid), so a statement's summary and its table can never disagree. Null for another
+ * organization's id.
+ */
+export async function moneyAndSchedule(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptionId: string,
+  today: string,
+): Promise<{ money: SubscriptionMoney; lines: ScheduleLine[] } | null> {
+  const rows = await paidRows(db, organizationId, [subscriptionId], today)
+  const [t] = await receivedTotals(db, organizationId, [subscriptionId])
+  if (!t) return null
+  return {
+    money: moneyOf(t.subscription_id, t.currency, t, rows, today),
+    lines: rows.map(lineOf),
+  }
 }
 
 const lineOf = (r: PaidRow): ScheduleLine => ({
@@ -290,10 +325,11 @@ export async function schedulesOf(
 }
 
 /**
- * Whether one subscription (the alias `s`) has a row of its newest version that reads overdue, by
- * the same rows and the same status as everything else (one rule): `moneyOf`'s `overdue` in SQL.
+ * The rows of one subscription's (the alias `s`) newest version that read overdue, each with what
+ * it was paid (`paid`), as a subquery: the same rows and the same status as `moneyOf`'s `overdue`.
+ * `overdueSql` asks whether there is one; ageing (`ageing.ts`) sums them.
  */
-export function overdueSql(s: SQL, today: string): SQL<boolean> {
+export function overdueRowsSql(s: SQL, today: string): SQL {
   // Only live rows of the newest version already past due can be overdue: narrowing first means
   // the paid sum runs for those rows alone (the status below still decides, so this never changes
   // the answer). The version is found once per sale, and the date test is kept off the index
@@ -307,8 +343,16 @@ export function overdueSql(s: SQL, today: string): SQL<boolean> {
     { dueOn: sql`od.due_on`, amount: sql`od.amount`, voided: sql`od.voided`, paid: sql`od.paid` },
     today,
   )
-  return sql<boolean>`exists (select 1 from (${rowsWithPaidSql(which)}) od
-    where ${status} = 'overdue')`
+  return sql`select od.due_on, od.amount, od.paid from (${rowsWithPaidSql(which)}) od
+    where ${status} = 'overdue'`
+}
+
+/**
+ * Whether one subscription (the alias `s`) has a row of its newest version that reads overdue, by
+ * the same rows and the same status as everything else (one rule): `moneyOf`'s `overdue` in SQL.
+ */
+export function overdueSql(s: SQL, today: string): SQL<boolean> {
+  return sql<boolean>`exists (${overdueRowsSql(s, today)})`
 }
 
 /** "Overdue" for a list filter, correlated on `subscriptions`. */

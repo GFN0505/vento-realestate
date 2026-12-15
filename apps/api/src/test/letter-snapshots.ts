@@ -1,4 +1,8 @@
-import type { AllocationLetterSnapshot, LetterOfOfferSnapshot } from '@vento/shared'
+import type {
+  AllocationLetterSnapshot,
+  LetterOfOfferSnapshot,
+  StatementSnapshot,
+} from '@vento/shared'
 
 // Fictional letter snapshots for PDF and letter-kind tests: no database, no golden-thread data.
 // Thirteen schedule rows, so the letter of offer runs to its annex on page 2.
@@ -121,4 +125,92 @@ export const allocationLetterHeldFixture: AllocationLetterSnapshot = {
     held: '5000000.00',
     balance: '35162500.00',
   },
+}
+
+/**
+ * A statement of account: a 12-month NGN sale part paid with two overdue instalments, a counted
+ * receipt, held cash ("receipt to follow") and a reversed receipt. `rows` makes a longer one.
+ */
+export function statementFixture(rows = 13): StatementSnapshot {
+  const schedule = Array.from({ length: rows }, (_, i) => ({
+    label: i === 0 ? 'Deposit' : `Instalment ${i}`,
+    dueOn: `${2026 + Math.floor((9 + i) / 12)}-${String(((9 + i) % 12) + 1).padStart(2, '0')}-01`,
+    amount: i === 0 ? '25500000.00' : '4958333.00',
+    paid: i === 0 ? '25500000.00' : i === 1 ? '1000000.00' : '0.00',
+    // As at 15 Dec 2026: 1 Nov and 1 Dec are overdue; 1 Jan 2027 is next.
+    status: (i === 0 ? 'paid' : i <= 2 ? 'overdue' : 'upcoming') as 'paid' | 'overdue' | 'upcoming',
+  }))
+  return {
+    version: 1,
+    asAt: '2026-12-15',
+    subscriptionNumber: 'SUB-0098',
+    saleStatus: 'active',
+    brand: letterOfOfferFixture.brand,
+    company: letterOfOfferFixture.company,
+    buyer: { name: 'Tunde Bakare', address: '3 Glover Road, Ikoyi' },
+    unit: { number: 'C-09' },
+    project: { name: 'Lekki Pearl', location: 'Lekki, Eti-Osa, Lagos' },
+    plan: { name: '12 months' },
+    currency: 'NGN',
+    fx: null,
+    summary: {
+      contractTotal: '85000000.00',
+      received: '32500000.00',
+      balance: '52500000.00',
+      credit: '0.00',
+      nextDue: { dueOn: '2027-01-01', amount: '4958333.00' },
+      overdue: { amount: '8916666.00', since: '2026-11-01', days: 44, rows: 2 },
+    },
+    schedule,
+    receipts: [
+      {
+        number: 'RCT-0031',
+        receivedOn: '2026-10-01',
+        method: 'bank_transfer',
+        amount: '25500000.00',
+        currency: 'NGN',
+        state: 'counted',
+        reversedOn: null,
+      },
+      {
+        number: null,
+        receivedOn: '2026-11-03',
+        method: 'cash',
+        amount: '6000000.00',
+        currency: 'NGN',
+        state: 'to_follow',
+        reversedOn: null,
+      },
+      {
+        number: 'RCT-0035',
+        receivedOn: '2026-11-04',
+        method: 'bank_transfer',
+        amount: '2000000.00',
+        currency: 'NGN',
+        state: 'reversed',
+        reversedOn: '2026-11-09',
+      },
+      {
+        number: 'RCT-0036',
+        receivedOn: '2026-11-05',
+        method: 'pos',
+        amount: '1000000.00',
+        currency: 'NGN',
+        state: 'counted',
+        reversedOn: null,
+      },
+    ],
+    opening: null,
+    paymentInstructions: {
+      accounts: [
+        {
+          bankName: 'Zenith Bank',
+          accountName: 'Victoria Gardens Collections',
+          accountNumber: '1012345678',
+        },
+      ],
+      narration: 'Use SUB-0098 as the narration.',
+      missing: false,
+    },
+  }
 }

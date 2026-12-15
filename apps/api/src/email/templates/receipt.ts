@@ -24,7 +24,8 @@ export function receiptEmail(s: ReceiptSnapshot): RenderedEmail {
     `Thank you, ${first}. We received ${money(s.amount)} on ${dueDateText(s.receivedOn)} for Unit ${s.unit.number}, ${s.project.name}.`,
     `Balance: ${money(s.after.balance)}.${next}`,
     'Your receipt is attached.',
-    'If you have any questions, reply to this email.',
+    // Replies reach the developer only when its brand has an email (reply-to); else no promise.
+    ...(s.brand.contact?.email ? ['If you have any questions, reply to this email.'] : []),
   ]
   const contact = s.brand.contact
   const footer = [

@@ -7,7 +7,15 @@ import {
   moneyText,
 } from '@vento/shared'
 import { fxRateText } from './format'
-import { Band, Heading, type LetterDocumentProps, LetterPage, Line, Terms } from './letter-parts'
+import {
+  Band,
+  Heading,
+  type LetterDocumentProps,
+  LetterPage,
+  Line,
+  letterLabel,
+  Terms,
+} from './letter-parts'
 import { MUTED } from './theme'
 
 // The allocation letter (slice 6 plan §5, board DocAllocation with the departures in §6): one A4
@@ -71,7 +79,7 @@ function Letter({ s }: { s: AllocationLetterSnapshot }) {
       />
       {new Decimal(m.held).greaterThan(0) ? (
         <Text style={{ color: MUTED, marginBottom: 4 }}>
-          {moneyText(m.held, cur)} more is held for review.
+          {moneyText(m.held, cur)} more is received, its receipt to follow.
         </Text>
       ) : null}
       <Line label="Balance" value={moneyText(m.balance, cur)} />
@@ -115,7 +123,7 @@ export function AllocationLetterDocument({
       author={s.company.name}
       creator={s.company.name}
     >
-      <LetterPage s={s} isVoid={isVoid}>
+      <LetterPage s={s} label={letterLabel(s)} isVoid={isVoid}>
         <Band s={s} logo={logo} />
         <Letter s={s} />
         <Terms s={s} />
