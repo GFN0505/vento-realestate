@@ -1819,9 +1819,15 @@ async function createReceiptsFixture() {
  * Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt, Adaeze's
  * included, then the golden thread's allocations through the real services: Adaeze at 52% and
  * ready, Chidi allocated with AL-0001 and his signed contract, Kelechi's held cash and Tunde
- * Bakare overdue, each with its reason.
+ * Bakare overdue, each with its reason. `facility` adds Kunle Balogun (Facility, no Compliance
+ * view), who sees only that a signed contract is on file. `blocked` adds an active caveat on Victoria Gardens Phase
+ * 2's land after the sales, so Adaeze's allocation is refused for blocked land. (Abuja Heights
+ * can't carry a sale: its caveat predates every sale and Subscribe refuses blocked land.)
  */
-async function createAllocationsFixture() {
+async function createAllocationsFixture(option?: string) {
+  if (option !== undefined && option !== 'blocked' && option !== 'facility') {
+    throw new Error('Use: allocations [blocked | facility]')
+  }
   const fixture = await createSubscriptionsFixture()
   const { db } = await import('@/db/client')
   const { env } = await import('@/env')
@@ -1844,7 +1850,47 @@ async function createAllocationsFixture() {
   const grace = await person(people.sales?.email)
   await seedReceipts(db, { organizationId: fixture.organizationId, aisha, grace, storage })
   await seedAllocations(db, { organizationId: fixture.organizationId, aisha, grace, storage })
-  return fixture
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, people.owner?.email ?? ''))
+  if (!owner) throw new Error('The allocations fixture has no owner')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+    owner,
+    ownerMemberId: '',
+  }
+  if (option === 'blocked') {
+    const { projectParcels } = await import('@/db/schema')
+    const { and } = await import('drizzle-orm')
+    const projects: Record<string, string | undefined> = fixture.projects
+    const vg = projects['Victoria Gardens Phase 2']
+    if (!vg) throw new Error('The allocations fixture has no Victoria Gardens Phase 2')
+    const [land] = await db
+      .select({ id: projectParcels.parcelId })
+      .from(projectParcels)
+      .where(
+        and(
+          eq(projectParcels.organizationId, fixture.organizationId),
+          eq(projectParcels.projectId, vg),
+        ),
+      )
+    if (!land) throw new Error('Victoria Gardens Phase 2 has no land')
+    await f.createEncumbrance(db, org, land, { type: 'caveat', blocksSales: true, storage })
+  }
+  if (option !== 'facility') return fixture
+  const kunle = await passwordUser(db, 'Kunle Balogun', 'e2e.alloc.facility')
+  await f.createMember(db, org, { role: 'facility', user: kunle })
+  const facility = {
+    email: kunle.email,
+    name: kunle.name,
+    totpSecret: await turnOnTwoStep(kunle.email),
+  }
+  return { ...fixture, members: { ...fixture.members, facility } }
 }
 
 async function createProcurementFixture() {
@@ -2185,7 +2231,7 @@ async function main() {
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,
     receipts: createReceiptsFixture,
-    allocations: createAllocationsFixture,
+    allocations: () => createAllocationsFixture(arg),
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

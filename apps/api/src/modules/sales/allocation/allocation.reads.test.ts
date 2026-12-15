@@ -1,8 +1,16 @@
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { salesDocuments, unitAllocations } from '@/db/schema'
+import { contacts, salesDocuments, unitAllocations } from '@/db/schema'
 import { withRollback } from '@/test/db'
 import { type AllocationWorld, allocationWorld, TO_FIFTY } from './allocation.test-world'
+
+const reissueAs = async (w: AllocationWorld) =>
+  w.as(w.grace.user).client.sales.subscriptions.reissueAllocation({
+    id: w.sub,
+    expectedVersion: await w.version(),
+    reason: 'Address corrected',
+    emailLetter: false,
+  })
 
 // The reads slice 6 changes (plan §5): the detail's allocation block and `can`, the list's chip
 // and "Allocated", the letter procedures by kind, Reissue, and a reversal after allocation.
@@ -181,6 +189,80 @@ describe('reissue refusals', () => {
         message:
           "This allocation letter has 20 versions, the most it can have, so it can't be reissued again.",
       })
+    }))
+})
+
+describe('the reissue flag agrees with Reissue', () => {
+  const allocated = async (w: AllocationWorld) => {
+    await w.pay(TO_FIFTY)
+    return w.allocate({ emailLetter: false })
+  }
+  const blockers: [string, (w: AllocationWorld, letterId: string) => Promise<unknown>][] = [
+    ['an expired ID', (w) => w.setKyc({ idType: 'passport', idExpiresOn: '2026-01-01' })],
+    ['flagged KYC', (w) => w.setKyc({ status: 'flagged' })],
+    ['an archived project', (w) => w.archiveProject()],
+    ['placeholder terms', (w) => w.dropTerms()],
+    [
+      'the 20-version cap',
+      (w, letterId) =>
+        w.bypass(() =>
+          w.tx.execute(sql`update sales_documents set version = 20 where id = ${letterId}`),
+        ),
+    ],
+  ]
+
+  it.each(blockers)('is off with the refusal’s own words for %s', (_, block) =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const out = await allocated(w)
+      await block(w, out.letter.id)
+      const d = await w.detail()
+      expect(d.can.reissueAllocation).toBe(false)
+      expect(d.allocation.reissueReasonText).toEqual(expect.any(String))
+      await expect(reissueAs(w)).rejects.toMatchObject({ message: d.allocation.reissueReasonText })
+    }),
+  )
+
+  it('is on with no reason exactly when Reissue runs, and off for Sales view', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await allocated(w)
+      const d = await w.detail()
+      expect(d.can.reissueAllocation).toBe(true)
+      expect(d.allocation.reissueReasonText).toBeNull()
+      expect((await w.detail(w.viewer.user)).can.reissueAllocation).toBe(false)
+      await expect(reissueAs(w)).resolves.toMatchObject({ letter: { version: 2 } })
+    }))
+
+  it('gives no reissue reason before allocation or for a register allocation', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      expect((await w.detail()).allocation.reissueReasonText).toBeNull()
+      await w.pay(TO_FIFTY)
+      await w.importAllocation()
+      const d = await w.detail()
+      expect(d.allocation.reissueReasonText).toBeNull()
+      expect(d.can.reissueAllocation).toBe(false)
+    }))
+})
+
+describe('the buyer’s email on the detail', () => {
+  it('gives the masked form only, and null with no email on file', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await tx
+        .update(contacts)
+        .set({ email: 'adaeze.okonkwo@example.com' })
+        .where(eq(contacts.id, w.adaeze.id))
+      const d = await w.detail()
+      expect(d.buyer).toEqual({
+        id: w.adaeze.id,
+        name: 'Adaeze Okonkwo',
+        emailMasked: 'a•••@example.com',
+      })
+      expect(JSON.stringify(d)).not.toContain('adaeze.okonkwo')
+      await tx.update(contacts).set({ email: null }).where(eq(contacts.id, w.adaeze.id))
+      expect((await w.detail()).buyer.emailMasked).toBeNull()
     }))
 })
 

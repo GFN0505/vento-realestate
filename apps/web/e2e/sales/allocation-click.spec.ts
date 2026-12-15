@@ -69,7 +69,7 @@ test("the confirm: Not now, Esc and Back close it; a failure and offline keep it
   await expect(confirm.getByRole('alert')).toContainText(/offline/i)
   await grace.context().setOffline(false)
 
-  const email = confirm.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' })
+  const email = confirm.getByRole('switch', { name: 'Email the letter to a•••@example.com' })
   await email.click()
   await expect(email).not.toBeChecked()
   await confirm.getByRole('button', { name: 'Allocate A-14' }).click()
@@ -231,7 +231,7 @@ test("the keyboard path, the Documents card's Issue allocation letter and Home's
   await docs.getByRole('button', { name: 'Issue allocation letter' }).click()
   await expect(confirm).toBeVisible()
   await expect(
-    confirm.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' }),
+    confirm.getByRole('switch', { name: 'Email the letter to a•••@example.com' }),
   ).toBeChecked()
   await confirm.getByRole('button', { name: 'Allocate A-14' }).click()
   await expect(
@@ -247,17 +247,18 @@ test("a letter at its 20th version can't be reissued; an allocation from the sal
   signIn,
 }) => {
   const grace = await signIn('sales')
+  // The API folds the cap into can.reissueAllocation and says why in reissueReasonText.
+  const capped =
+    "This allocation letter has 20 versions, the most it can have, so it can't be reissued again."
   await patchDetail(grace, (d) => {
     for (const l of d.allocationLetters) l.version = 20
+    d.can.reissueAllocation = false
+    d.allocation.reissueReasonText = capped
   })
   await openSale(grace, 'Chidi Eze')
   const docs = documentsOf(grace)
   await expect(docs.getByText('Allocation letter AL-0001 v20')).toBeVisible()
-  await expect(
-    docs.getByText(
-      "This letter has 20 versions, the most it can have, so it can't be reissued again.",
-    ),
-  ).toBeVisible()
+  await expect(docs.getByText(capped)).toBeVisible()
   await expect(docs.getByRole('button', { name: 'Reissue letter' })).toHaveCount(0)
   await expectNoSidewaysScroll(grace)
   await expectAccessible(grace)

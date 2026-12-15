@@ -36,7 +36,7 @@ function renderPage(canEdit: boolean) {
 describe('Settings → Sales', () => {
   it('reads only, in plain words, for someone without every company', () => {
     renderPage(false)
-    expect(screen.getByLabelText('Discount limit')).toBeDisabled()
+    expect(screen.getByLabelText('Discount limit')).toHaveAttribute('readonly')
     expect(screen.getByLabelText('Discount limit')).toHaveValue('5')
     expect(screen.getByText('Discounts up to this need no approval.')).toBeVisible()
     expect(
@@ -81,7 +81,7 @@ describe('Settings → Sales', () => {
 
   it('reads the allocation threshold only, for someone without every company', () => {
     renderPage(false)
-    expect(screen.getByLabelText('Allocation threshold')).toBeDisabled()
+    expect(screen.getByLabelText('Allocation threshold')).toHaveAttribute('readonly')
   })
 
   it('says what is wrong next to the field and keeps what was typed', async () => {

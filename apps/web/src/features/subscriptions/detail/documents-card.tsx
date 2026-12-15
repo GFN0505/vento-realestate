@@ -2,6 +2,7 @@ import type { SubscriptionDetail } from '@vento/shared'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { canShareFiles } from '@/lib/pdf-share'
 import { AllocationRow } from './allocation-row'
+import { ContractRow } from './contract-row'
 import { LetterVersions } from './letter-versions'
 import { PlaceholderNote } from './placeholder-note'
 import type { useLetterActions } from './use-letter-actions'
@@ -18,12 +19,14 @@ type Props = {
   onReissue: () => void
   /** Issue allocation letter from the ready row; null without Sales edit. */
   onAllocate: (() => void) | null
+  /** Upload signed contract (`?sheet=upload-contract`); null without Sales edit. */
+  onUploadContract: (() => void) | null
 }
 
 /**
  * Documents (board SubscriptionDetailMobile, replaces *Letters*): the allocation letter (or where
- * the sale stands on it), then each version of the letter of offer. A letter with the placeholder
- * terms is for staff only: the note says why and how to fix it. The signed contract joins in PR 6.
+ * the sale stands on it), the signed contract of sale, then each version of the letter of offer.
+ * A letter with the placeholder terms is for staff only: the note says why and how to fix it.
  */
 export function DocumentsCard({
   s,
@@ -33,6 +36,7 @@ export function DocumentsCard({
   onSetTermsForAllocation,
   onReissue,
   onAllocate,
+  onUploadContract,
 }: Props) {
   const held = s.letters.find((l) => l.status === 'issued')?.placeholderTerms ?? false
   return (
@@ -48,6 +52,7 @@ export function DocumentsCard({
           onAllocate={onAllocate}
           onSetTerms={onSetTermsForAllocation}
         />
+        <ContractRow s={s} onUpload={onUploadContract} />
         <div className="flex flex-col">
           {s.letters.length === 0 ? (
             <p className="py-2.5 text-[13px] text-muted-foreground">No letter of offer yet.</p>

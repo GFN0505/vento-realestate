@@ -1,8 +1,4 @@
-import {
-  ALLOCATION_LETTER_VERSIONS_MAX,
-  type AllocateOutput,
-  type reissueAllocationInput,
-} from '@vento/shared'
+import type { AllocateOutput, reissueAllocationInput } from '@vento/shared'
 import { and, eq, max, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
@@ -23,6 +19,7 @@ import {
   allocationConflict,
   allocationFactsOf,
   currentAllocationWhere,
+  reissueCapRefusal,
   reissueRefusal,
 } from './ready'
 
@@ -72,12 +69,8 @@ export async function reissueAllocation(
       )
     if (!last?.number || !last.version) throw new Error('reissue: the allocation has no letter')
     if (last.void) throw conflict('letter_void', LETTER_KINDS.allocation_letter.voidRefusal)
-    if (last.version >= ALLOCATION_LETTER_VERSIONS_MAX) {
-      throw conflict(
-        'too_many_versions',
-        `This allocation letter has ${ALLOCATION_LETTER_VERSIONS_MAX} versions, the most it can have, so it can't be reissued again.`,
-      )
-    }
+    const cap = reissueCapRefusal(last.version)
+    if (cap) throw conflict('too_many_versions', cap)
     const money = (await subscriptionMoney(tx, ctx.organizationId, [sub], at.today)).get(sub.id)
     if (!money) throw new Error('reissue: no money read for the locked subscription')
     const { allocationThresholdPercent: threshold } = await salesRules(tx, ctx.organizationId)

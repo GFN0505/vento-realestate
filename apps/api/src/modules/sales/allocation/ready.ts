@@ -1,4 +1,5 @@
 import {
+  ALLOCATION_LETTER_VERSIONS_MAX,
   type AllocationReasonFacts,
   allocationReason,
   type ConflictReason,
@@ -105,6 +106,13 @@ export function reissueRefusal(f: AllocationFacts): AllocationReasonFacts | null
   return null
 }
 
+/** Reissue's version cap in words, or null while the newest letter is under it. */
+export function reissueCapRefusal(newestVersion: number): string | null {
+  return newestVersion >= ALLOCATION_LETTER_VERSIONS_MAX
+    ? `This allocation letter has ${ALLOCATION_LETTER_VERSIONS_MAX} versions, the most it can have, so it can't be reissued again.`
+    : null
+}
+
 const CONFLICT_REASONS = {
   not_sold: 'not_sold',
   allocated: 'already_allocated',
@@ -138,7 +146,12 @@ export async function allocationFactsOf(
   money: AllocationFacts['money'],
   thresholdPercent: number,
   today: string,
-  known: { kyc?: KycFact | null; kycNeed?: AllocationFacts['kycNeed'] } = {},
+  known: {
+    kyc?: KycFact | null
+    kycNeed?: AllocationFacts['kycNeed']
+    /** Reissue's checks don't look at the land (the allocation already stands): skip its read. */
+    skipBlock?: boolean
+  } = {},
 ): Promise<AllocationFacts> {
   const [row] = await db
     .select({
@@ -174,7 +187,7 @@ export async function allocationFactsOf(
   if (!row) throw new Error('allocationFactsOf: the sale has no unit')
   const kyc =
     known.kyc !== undefined ? known.kyc : await kycFactOf(db, ctx.organizationId, sub.contactId)
-  const block = (await projectBlock(db, ctx, sub.projectId)).block
+  const block = known.skipBlock ? null : (await projectBlock(db, ctx, sub.projectId)).block
   const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
   return {
     status: sub.status,

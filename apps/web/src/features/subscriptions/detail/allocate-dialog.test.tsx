@@ -53,7 +53,9 @@ describe('Issue allocation letter’s confirm', () => {
     const user = userEvent.setup()
     api.allocate.mockResolvedValue(letter('sent'))
     const { onClose } = open()
-    expect(screen.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' })).toBeChecked()
+    expect(
+      screen.getByRole('switch', { name: 'Email the letter to a•••@example.com' }),
+    ).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Allocate A-14' }))
     expect(api.allocate).toHaveBeenCalledWith({
       id: sale.id,
@@ -71,7 +73,7 @@ describe('Issue allocation letter’s confirm', () => {
     const user = userEvent.setup()
     api.allocate.mockResolvedValue(letter('skipped'))
     const { onShare } = open()
-    await user.click(screen.getByRole('switch', { name: 'Email the letter to Adaeze Okonkwo' }))
+    await user.click(screen.getByRole('switch', { name: 'Email the letter to a•••@example.com' }))
     await user.click(screen.getByRole('button', { name: 'Allocate A-14' }))
     expect(api.allocate).toHaveBeenCalledWith(expect.objectContaining({ emailLetter: false }))
     const [text, options] = toasts.success.mock.calls[0] ?? []
@@ -80,13 +82,29 @@ describe('Issue allocation letter’s confirm', () => {
     expect(onShare).toHaveBeenCalledWith(1)
   })
 
-  it('asks to share when the email was on but the buyer has no email', async () => {
+  it('asks to share when the email was on but the server found no email', async () => {
     const user = userEvent.setup()
     api.allocate.mockResolvedValue(letter('skipped'))
     open()
     await user.click(screen.getByRole('button', { name: 'Allocate A-14' }))
     expect(toasts.success).toHaveBeenCalledWith(
       'A-14 allocated · AL-0031. Adaeze Okonkwo has no email on file, so share the letter.',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Share' }) }),
+    )
+  })
+
+  it('turns the email off, and keeps it off, when the buyer has no email on file', async () => {
+    const user = userEvent.setup()
+    api.allocate.mockResolvedValue(letter('skipped'))
+    open(subscriptionFixture({ buyer: { ...sale.buyer, emailMasked: null } }))
+    const email = screen.getByRole('switch', { name: 'Email the letter' })
+    expect(email).not.toBeChecked()
+    expect(email).toBeDisabled()
+    expect(email).toHaveAccessibleDescription('No email on file. Share it after.')
+    await user.click(screen.getByRole('button', { name: 'Allocate A-14' }))
+    expect(api.allocate).toHaveBeenCalledWith(expect.objectContaining({ emailLetter: false }))
+    expect(toasts.success).toHaveBeenCalledWith(
+      'A-14 allocated · AL-0031',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Share' }) }),
     )
   })

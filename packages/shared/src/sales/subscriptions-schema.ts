@@ -318,6 +318,12 @@ export const subscriptionDetail = subscriptionRow.extend({
   salesAgentName: z.string(),
   /** The day a sales register import brought it in (Lagos); null for a sale made in Vento. */
   importedOn: isoDate.nullable(),
+  buyer: z.object({
+    id,
+    name: z.string(),
+    /** "a•••@example.com", or null with no email on file (the email switch turns off). */
+    emailMasked: z.string().nullable(),
+  }),
   lines: z.object({
     /** Null for an imported sale: it has no price list ("Imported · no price list"). */
     priceListName: z.string().nullable(),
@@ -385,7 +391,10 @@ export const subscriptionDetail = subscriptionRow.extend({
     emailAllocationLetter: z.boolean(),
     /** Sales edit and ready. */
     allocate: z.boolean(),
-    /** Sales edit, allocated by letter, the letter issued. */
+    /**
+     * Sales edit, allocated by letter, the letter issued, under the version cap and nothing
+     * refusing it (`allocation.reissueReasonText` is null): exactly when Reissue would run.
+     */
     reissueAllocation: z.boolean(),
     /** Sales edit, the sale not ended, under the version cap. */
     uploadContract: z.boolean(),
@@ -393,6 +402,8 @@ export const subscriptionDetail = subscriptionRow.extend({
     seeContract: z.boolean(),
     /** Sales delete (Owner, Admin) with Compliance view: hide a wrong upload. */
     removeContract: z.boolean(),
+    /** Sales delete with Compliance view: removed versions are listed, struck through. */
+    seeRemovedContracts: z.boolean(),
   }),
   warnings: z.array(z.string()),
 })
