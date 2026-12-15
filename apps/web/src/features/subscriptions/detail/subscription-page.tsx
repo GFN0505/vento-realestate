@@ -15,6 +15,7 @@ import { subscriptionQuery } from '../subscriptions-queries'
 import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
 import { LazyAllocateDialog, LazyReissueDialog } from './allocate-dialog-lazy'
+import { ChaseCard, SaleStatement, useChase } from './chase-parts'
 import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
 import { DocumentsCard } from './documents-card'
@@ -92,6 +93,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const allocates = can(perms, 'sales', 'edit')
   const editsTerms = can(perms, 'documents', 'edit')
   const shareAllocation = (version: number) => void allocationLetters.share(version)
+  const chase = useChase(s)
   const confirm = useAllocateAddress(s, allocate)
   const reissueOpen = useHeldOpen(sheet === 'reissue-allocation', s.can.reissueAllocation)
   const uploadOpen = useHeldOpen(sheet === 'upload-contract', s.can.uploadContract)
@@ -127,8 +129,13 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               rate={s.lines.fx?.rate ?? null}
               note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
               action={
-                canRecord && (
-                  <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
+                (canRecord || chase.statement) && (
+                  <div className="flex gap-2 max-md:w-full">
+                    <SaleStatement s={s} chase={chase} />
+                    {canRecord && (
+                      <RecordButton onClick={address.openRecordReceipt} className="max-md:flex-1" />
+                    )}
+                  </div>
                 )
               }
             />
@@ -154,6 +161,9 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               onAllocate={allocates ? address.openAllocate : null}
               onUploadContract={allocates ? address.openUploadContract : null}
             />
+          </div>
+          <div className="min-w-0 max-lg:order-5">
+            <ChaseCard s={s} chase={chase} sheet={sheet} />
           </div>
         </div>
       </div>
