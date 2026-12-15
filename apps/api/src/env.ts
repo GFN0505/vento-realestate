@@ -26,6 +26,11 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(3).default('Vento Real Estate <no-reply@localhost>'),
   EMAIL_DEV_DIR: z.string().min(1).default('.mail'),
   AUTH_RATE_LIMIT: onOff.default('on'),
+  /**
+   * e2e only: lets the `x-vento-test-now` header set a request's clock (lib/test-clock.ts).
+   * Refused in production and against a database that isn't local.
+   */
+  TEST_CLOCK_HEADER: onOff.default('off'),
   TRUSTED_IP_HEADER: optionalText.transform((v) => v?.toLowerCase()),
   /** Proxies in front of the API that append to TRUSTED_IP_HEADER; the client is that many from the right. */
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),

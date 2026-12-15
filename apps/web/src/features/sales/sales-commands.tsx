@@ -203,7 +203,11 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
             Send application form
           </CommandItem>
         )}
-        <SubscriptionCommandItems go={go} canCreate={canCreate} />
+        <SubscriptionCommandItems
+          go={go}
+          canCreate={canCreate}
+          overdue={access.features.has('finance')}
+        />
         <CommandItem
           value="sales:price-sheet"
           keywords={['Share price sheet', 'availability prices pdf whatsapp link what is left']}

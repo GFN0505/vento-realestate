@@ -20,6 +20,7 @@ import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
+import { requestClock, testClockEnabled } from '@/lib/test-clock'
 import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { applicationRoutes } from '@/public/application.routes'
@@ -46,6 +47,8 @@ export type AppDeps = {
   submitSlots?: Semaphore
   /** How long the form's POST body may take to arrive; tests pass a short one. */
   applyBodyDeadlineMs?: number
+  /** The e2e clock header (lib/test-clock.ts); defaults to TEST_CLOCK_HEADER, checked at boot. */
+  testClock?: boolean
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -74,6 +77,8 @@ export function createApp(deps: AppDeps): Hono {
   const rateLimiter = deps.rateLimiter ?? createRateLimiter()
   const publicRateLimiter = deps.publicRateLimiter ?? deps.rateLimiter ?? createRateLimiter()
   const features = deps.features ?? liveFeatureStore(db)
+  // Throws at boot when TEST_CLOCK_HEADER=on in production or against a non-local database.
+  const testClock = deps.testClock ?? testClockEnabled({ ...env, CI: process.env.CI })
 
   const rpc = new RPCHandler(router, {
     plugins: [new ResponseHeadersPlugin()],
@@ -227,6 +232,7 @@ export function createApp(deps: AppDeps): Hono {
         storage,
         rateLimiter,
         featureStore: features,
+        now: requestClock(c.req.raw.headers, testClock),
       },
     })
     if (matched) return c.newResponse(response.body, response)

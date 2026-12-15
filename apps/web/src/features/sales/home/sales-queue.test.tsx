@@ -50,7 +50,15 @@ const allocation = (n: number) => ({
 
 function home(queue: Partial<SalesHome['queue']>) {
   const data = {
-    queue: { applications: [], more: 0, allocations: [], allocationsMore: 0, ...queue },
+    queue: {
+      applications: [],
+      more: 0,
+      allocations: [],
+      allocationsMore: 0,
+      promises: [],
+      promisesMore: 0,
+      ...queue,
+    },
   } as unknown as SalesHome
   renderWithMe(<SalesQueue />, testMe('sales'), undefined, (qc) =>
     qc.setQueryData(salesHomeQuery(undefined, undefined).queryKey, data),
@@ -76,6 +84,26 @@ describe('the Sales queue on Home', () => {
       'href',
       '/sales/subscriptions?status=ready_to_allocate',
     )
+  })
+
+  it('puts "promised to pay today" first and opens the subscription', () => {
+    home({
+      allocations: [allocation(4)],
+      promises: [
+        {
+          subscriptionId: allocation(8).subscriptionId,
+          number: 'SUB-0098',
+          buyerName: 'Tunde Bakare',
+          unitNumber: 'C-09',
+          amount: '12600000.00',
+          currency: 'NGN',
+        },
+      ],
+    })
+    const links = screen.getAllByRole('link')
+    expect(links[0]).toHaveAccessibleName(/^Open subscription: Tunde Bakare promised to pay today/)
+    expect(links[0]).toHaveAttribute('href', `/sales/subscriptions/${allocation(8).subscriptionId}`)
+    expect(screen.getByText('C-09 · ₦12,600,000.00 overdue')).toBeVisible()
   })
 
   it('says the queue is clear', () => {

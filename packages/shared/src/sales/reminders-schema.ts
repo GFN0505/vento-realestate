@@ -1,6 +1,27 @@
 import { z } from 'zod'
 import { id, isoDate } from '../common/schemas'
-import { MANUAL_REMINDERS_MAX } from '../payments/catalog'
+import { MANUAL_REMINDERS_MAX, REMINDER_HOURS_LAGOS } from '../payments/catalog'
+
+/** The hour in Lagos (UTC+1, no daylight saving) at `now`, 0–23. */
+export function lagosHour(now: Date = new Date()): number {
+  // Made on call, not at import: a module-level formatter would ride into every bundle.
+  return Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(now),
+  )
+}
+
+/**
+ * No reminders, automatic or manual, from 20:00 to 08:00 Lagos. The server decides; the web uses
+ * the same rule only to say so up front.
+ */
+export function inQuietHours(now: Date = new Date()): boolean {
+  const h = lagosHour(now)
+  return h < REMINDER_HOURS_LAGOS.from || h >= REMINDER_HOURS_LAGOS.to
+}
 
 // Send reminder (Sales slice 7 plan §4, question 8): up to 50 buyers at a time, each previewed
 // exactly as sent, at most one reminder per sale per Lagos day (manual and automatic together).
@@ -28,7 +49,7 @@ export const REMINDER_SKIPS = [
 export type ReminderSkip = (typeof REMINDER_SKIPS)[number]
 
 export const REMINDER_SKIP_LABELS: Readonly<Record<ReminderSkip, string>> = {
-  no_email: 'Skipped: no email on file',
+  no_email: 'No email on file',
   reminded_today: 'Reminded today already',
   failed_today: 'Today’s reminder couldn’t be sent',
   paused_by_finance: 'Paused by finance',

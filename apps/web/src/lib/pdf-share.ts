@@ -39,13 +39,18 @@ export function downloadFile(file: Blob, fileName: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
-/** Shares the file (closing the share sheet isn't a failure); downloads where that can't be done. */
+/**
+ * Shares the file (closing the share sheet isn't a failure); downloads where that can't be done,
+ * including iOS refusing the share (NotAllowedError) once the tap is too far behind the fetch.
+ */
 export async function shareFile(file: File, title: string): Promise<void> {
   if (!navigator.canShare?.({ files: [file] })) return downloadFile(file, file.name)
   try {
     await navigator.share({ files: [file], title })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return
+    if (error instanceof DOMException && error.name === 'NotAllowedError')
+      return downloadFile(file, file.name)
     throw error
   }
 }

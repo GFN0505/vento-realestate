@@ -422,13 +422,13 @@ export const salesRouter = {
       .use(remind)
       .use(reminderPreviewLimit)
       .handler(({ context, input }) =>
-        previewManual(serviceContext(context), input.subscriptionIds, new Date()),
+        previewManual(serviceContext(context), input.subscriptionIds, context.now()),
       ),
     send: member.sales.reminders.send
       .use(remind)
       .use(letterLimit)
       .handler(({ context, input }) =>
-        sendManual(serviceContext(context), context.mailer, input, new Date()),
+        sendManual(serviceContext(context), context.mailer, input, context.now()),
       ),
   },
 }

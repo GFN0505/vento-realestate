@@ -324,6 +324,21 @@ describe('sales.reminders', { timeout: 30_000 }, () => {
       expect(await w.reminders()).toEqual([])
     }))
 
+  it('goes by the request’s clock (the e2e seam), not the server’s', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      // The server's clock says 09:00 Lagos; the request's says 21:00.
+      const { client, mailer } = clientAs(tx, w.grace.user, {
+        activeOrganizationId: w.org.id,
+        now: at(TODAY, '21:00'),
+      })
+      await expect(
+        client.sales.reminders.send({ subscriptionIds: [sale.id], requestKey: randomUUID() }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'quiet_hours' } })
+      expect(mailer.messages).toEqual([])
+    }))
+
   it('shows only “Paused by finance” for a sale with a receipt reversed for AML review', () =>
     withRollback(async (tx) => {
       const w = await remindersWorld(tx)

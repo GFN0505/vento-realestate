@@ -536,6 +536,12 @@ Server-side in middleware (`requirePermission`); the "or" pairs and the every-co
 - **Parity drift.** `overdueFactsSql`/`bucketSql` vs `moneyOf`, `refundQuote` vs the DB check: parity and property tests; any new rule adds a fixture.
 - **Job safety.** At-most-once may silently lose a reminder after a crash; the run logs counts and `unknown` rows, and RUNBOOK says how to check them.
 
+## 12. Follow-ups (from PR 6's review, 15 Dec 2026)
+
+- **Log call idempotency.** A double tap or a retry after a dropped connection can log the same call twice; give `sales.calls.log` a request key, as Send reminder has.
+- **A promise filter on Overdue buyers.** "Promised to pay" (and "promise broken") as a chip, so a chaser can work today's promises from the list as well as from Home.
+- **The buyer's phone on the sale.** `subscriptionDetail` has no buyer phone, so the phone chase strip reads the buyer's contact for **Call**; carrying it (masked like the email) would save that read.
+
 ## Questions for the owner
 
 Answered 15 Dec 2026: all as recommended.

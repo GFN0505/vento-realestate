@@ -21,4 +21,9 @@ export type BaseContext = {
   rateLimiter: RateLimiter
   /** The in-memory availability snapshot (decision 0016). */
   featureStore: FeatureStore
+  /**
+   * The request's clock for time-bound rules (reminders' quiet hours): the real one, or in e2e
+   * the `x-vento-test-now` header's (lib/test-clock.ts).
+   */
+  now: () => Date
 }

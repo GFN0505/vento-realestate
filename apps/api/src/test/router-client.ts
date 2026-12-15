@@ -31,6 +31,8 @@ export function clientAs(
     rateLimit?: boolean
     /** Shared with the test, to upload parts and look at objects; a fresh one by default. */
     storage?: MemoryStorage
+    /** The request's clock (`context.now`), e.g. 10:00 or 21:00 Lagos; the real one by default. */
+    now?: Date
     /** Session fields beyond the defaults (a fresh session entered now, never confirmed). */
     session?: {
       createdAt?: Date
@@ -95,6 +97,7 @@ export function testContext(
     storage: options.storage ?? createMemoryStorage(),
     rateLimiter: createRateLimiter(options.rateLimit ?? false),
     featureStore: options.features ?? liveFeatureStore(db),
+    now: options.now ? () => options.now as Date : () => new Date(),
   }
 }
 

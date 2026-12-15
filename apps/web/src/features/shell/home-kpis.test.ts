@@ -23,8 +23,32 @@ const all = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => navAccess(perms(key))
 
 describe('home numbers', () => {
   it.each(SYSTEM_ROLE_KEYS)('gives %s four numbers it can view', (key) => {
-    expect(homeKpis(all(key), key)).toEqual(HOME_KPIS[key])
+    expect(homeKpis(all(key), key)).toEqual(HOME_KPIS[key].slice(0, 4))
     expect(homeKpis(all(key), key)).toHaveLength(4)
+  })
+
+  it('gives Sales the Overdue tile fourth, and Sales booked there without finance', () => {
+    expect(homeKpis(all('sales'), 'sales').map((k) => k.live)).toEqual([
+      'sales_sold_month',
+      'sales_units_available',
+      'sales_offers',
+      'sales_overdue',
+    ])
+    const noAgeing = navAccess(perms('sales'), {
+      features: NAV_FLAGS.filter((f) => f !== 'finance'),
+    })
+    expect(homeKpis(noAgeing, 'sales').map((k) => k.label)).toEqual([
+      'Sold this month',
+      'Units available',
+      'Offers waiting',
+      'Sales booked',
+    ])
+  })
+
+  it('makes the executives’ Overdue tile live', () => {
+    expect(homeKpis(all('owner'), 'owner').find((k) => k.label === 'Overdue')?.live).toBe(
+      'sales_overdue',
+    )
   })
 
   it('never shows a number from a module the role cannot view, and still shows four', () => {
@@ -59,7 +83,7 @@ describe('home numbers', () => {
   })
 
   it('names the modules the numbers wait for', () => {
-    // Sales booked is live, so the owner's Overdue arrives unannounced.
+    // Sales booked and Overdue are live; Collected this month waits for Finance.
     expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance'])
     expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
@@ -76,6 +100,13 @@ describe('home numbers', () => {
         icon: 'gauge',
         module: 'projects',
         live: 'projects_completion',
+      },
+      {
+        label: 'Overdue',
+        icon: 'calendar-clock',
+        module: 'sales',
+        live: 'sales_overdue',
+        flag: 'finance',
       },
       { label: 'Sales booked', icon: 'key-round', module: 'sales', live: 'sales_booked' },
       { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },

@@ -267,6 +267,9 @@ describe('sales.calls.history', { timeout: 30_000 }, () => {
       expect(await noteFor(w.org.owner)).toBe(NOTE)
       expect(await noteFor(w.viewer.user)).toBeNull()
       expect(await noteFor(w.aisha.user)).toBeNull()
+      // Compliance edit can't read the note but must know one is there to remove it.
+      const ngozi = await w.client(w.ngozi.user).client.sales.calls.history({ subscriptionId: sub })
+      expect(ngozi.items[0]).toMatchObject({ kind: 'call', note: null, hasNote: true })
     }))
 
   it('lets a member limited by project log and read calls on its sales only', () =>
@@ -305,7 +308,12 @@ describe('sales.calls.removeNote', { timeout: 30_000 }, () => {
       const removed = await w
         .client(w.ngozi.user)
         .client.sales.calls.removeNote({ callId: call.id })
-      expect(removed).toMatchObject({ note: null, noteRemoved: true, promiseOn: TODAY })
+      expect(removed).toMatchObject({
+        note: null,
+        hasNote: false,
+        noteRemoved: true,
+        promiseOn: TODAY,
+      })
       const [row] = await tx.select().from(salesCalls).where(eq(salesCalls.id, call.id))
       expect(row).toMatchObject({ note: null, noteRemovedByUserId: w.ngozi.user.id })
       const [event] = await tx

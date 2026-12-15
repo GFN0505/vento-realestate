@@ -53,6 +53,7 @@ export function toSalesCall(
     subscriptionId: row.subscriptionId,
     outcome: row.outcome,
     note: showNote ? row.note : null,
+    hasNote: row.note !== null,
     noteRemoved: row.noteRemovedAt !== null,
     promiseOn: row.promiseOn,
     loggedBy,
