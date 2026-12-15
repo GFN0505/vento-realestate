@@ -3174,3 +3174,46 @@ async function visibility(call: () => Promise<unknown>): Promise<'allowed' | 'de
     throw error
   }
 }
+
+/**
+ * Overdue buyers and calls (Sales slice 7 plan §6): the list and a sale's calls with Sales view;
+ * logging a call with Sales create (Facility sees the list but can't log; Viewer reads only).
+ */
+describe('permissions matrix: overdue buyers and calls', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
+      const w = await overdueWorld(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const sub = w.sales.adaVg
+      const cases: [string, PermissionAction, () => Promise<unknown>][] = [
+        ['overdue.list', 'view', () => client.sales.overdue.list({})],
+        ['calls.history', 'view', () => client.sales.calls.history({ subscriptionId: sub })],
+        [
+          'calls.log',
+          'create',
+          () => client.sales.calls.log({ subscriptionId: sub, outcome: 'reached' }),
+        ],
+      ]
+      for (const [name, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'sales', action) ? 'allowed' : 'denied',
+        })
+      }
+      // Removing a note (NDPA): Sales edit or Compliance edit.
+      const logged = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: sub,
+        outcome: 'reached',
+        note: 'Asked to call back after the holidays',
+      })
+      const removes =
+        defaultRoleAllows(role, 'sales', 'edit') || defaultRoleAllows(role, 'compliance', 'edit')
+      expect({
+        procedure: 'calls.removeNote',
+        result: await outcome(() => client.sales.calls.removeNote({ callId: logged.id })),
+      }).toEqual({ procedure: 'calls.removeNote', result: removes ? 'allowed' : 'denied' })
+    }),
+  )
+})

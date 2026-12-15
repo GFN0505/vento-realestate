@@ -3,6 +3,7 @@
 // ("Phase 3 prices · Victoria Gardens Phase 2"). Without a label (Activity) the sentence stops.
 
 import { dueDateText } from '../payments/words'
+import { CALL_OUTCOME_LABELS, type CallOutcome } from '../sales/catalog'
 
 type Event = {
   targetLabel: string | null
@@ -184,6 +185,18 @@ export const salesWhat = {
   },
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
+  callNoteRemoved: (e: Event) => on('Removed the note on a call', e),
+  // Slice 7: the outcome in words, and the promised date; never the note.
+  callLogged: (e: Event) => {
+    const outcome = text(e, 'outcome')
+    const label =
+      outcome && outcome in CALL_OUTCOME_LABELS ? CALL_OUTCOME_LABELS[outcome as CallOutcome] : null
+    const promiseOn = text(e, 'promiseOn')
+    const words = label
+      ? `Logged a call · ${label}${promiseOn ? ` on ${dueDateText(promiseOn)}` : ''}`
+      : 'Logged a call'
+    return on(words, e)
+  },
   applicationSent: (e: Event) =>
     on(text(e, 'replacesId') ? 'Sent an application form again' : 'Sent an application form', e),
   applicationSubmitted: (e: Event) => on('An application was submitted', e),

@@ -60,6 +60,7 @@ import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedOverdue } from './seed-overdue'
 import { seedPaymentPlans } from './seed-payments'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
@@ -582,6 +583,7 @@ async function seed() {
   const sold = await seedVentoSubscriptions()
   const money = await seedVentoReceipts()
   const allocated = await seedVentoAllocations()
+  const chased = await seedVentoOverdue()
   const applied = await seedVentoApplications()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
@@ -616,6 +618,7 @@ async function seed() {
     bankAccounts: money.accounts,
     receipts: money.receipts + allocated.receipts,
     allocations: allocated.allocations,
+    calls: chased.calls,
     applicationLinks: applied.sent + applied.expired + applied.submitted,
     applicationsToReview: applied.submitted,
   })
@@ -1096,6 +1099,24 @@ async function seedVentoAllocations() {
     grace: await person('grace@ventohomes.ng'),
     storage: seedStorage,
   })
+}
+
+/**
+ * The overdue chase (seed-overdue.ts): Grace's call to Tunde Bakare, who promised to pay today.
+ * After the allocations.
+ */
+async function seedVentoOverdue() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedOverdue(db, { organizationId: org.id, grace, storage: seedStorage })
 }
 
 /**

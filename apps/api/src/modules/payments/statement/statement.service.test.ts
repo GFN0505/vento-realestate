@@ -1,5 +1,5 @@
 import { addDays } from '@vento/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { type DbOrTx, db } from '@/db/client'
@@ -27,19 +27,23 @@ import { loadStatement } from './statement-snapshot'
 type W = Awaited<ReturnType<typeof receiptsWorld>>
 
 async function issued(tx: DbOrTx, organizationId: string) {
-  return tx
-    .select({
-      actor: auditEvents.actorName,
-      target: auditEvents.targetLabel,
-      meta: auditEvents.metadata,
-    })
-    .from(auditEvents)
-    .where(
-      and(
-        eq(auditEvents.organizationId, organizationId),
-        eq(auditEvents.action, 'finance.statement.issued'),
-      ),
-    )
+  return (
+    tx
+      .select({
+        actor: auditEvents.actorName,
+        target: auditEvents.targetLabel,
+        meta: auditEvents.metadata,
+      })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.organizationId, organizationId),
+          eq(auditEvents.action, 'finance.statement.issued'),
+        ),
+      )
+      // uuidv7 ids are time-ordered; without an order the events can come back shuffled.
+      .orderBy(asc(auditEvents.id))
+  )
 }
 
 /** Adaeze's A-02: ₦10,000,000 counted, ₦1,000,000 reversed, ₦6,000,000 cash held. */

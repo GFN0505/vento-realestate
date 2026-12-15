@@ -196,6 +196,9 @@ export const badRequestReason = z.enum([
   'signed_on_future',
   /** The signed date is before the sale was made. */
   'signed_on_before_sale',
+  // Sales slice 7: calls.
+  /** A promise to pay dated outside today to 30 days ahead (Lagos), e.g. after midnight. */
+  'promise_date',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -646,8 +649,10 @@ export const conflictReason = z.enum([
   'import_allocation',
   /** Reissue past the allocation letter's version cap (20); a 21st signed contract version. */
   'too_many_versions',
-  /** A signed contract on a sale that lapsed, was cancelled or defaulted. */
+  /** A signed contract, or a call, on a sale that lapsed, was cancelled or defaulted. */
   'sale_ended',
+  /** Slice 7: a call on a sale paid in full: nothing to chase. */
+  'sale_not_live',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

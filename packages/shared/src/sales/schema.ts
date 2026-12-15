@@ -50,6 +50,7 @@ import {
   UNIT_NUMBER_PATTERN,
   UNIT_STATUSES,
 } from './catalog'
+import { overduePanelRow, overdueTotals, promiseDueRow } from './overdue-schema'
 import { reservationView } from './reservations-schema'
 
 // Sales slice 1 (plan §4). Inputs are strict and their messages are the forms'. Money is 2-dp
@@ -775,6 +776,19 @@ export const salesHome = z.object({
       }),
     ),
     allocationsMore: count,
+    /**
+     * Slice 7: active sales still overdue whose promise to pay is today (Lagos), oldest overdue
+     * first (up to 5); only for someone who can log a call (Sales create or edit).
+     */
+    promises: z.array(promiseDueRow),
+    promisesMore: count,
   }),
+  /**
+   * Slice 7: the *Overdue* tile (Sales and MD), the same figures as the Overdue buyers header over
+   * the same filters.
+   */
+  overdue: overdueTotals,
+  /** Slice 7: the *Overdue buyers* panel, oldest first (up to 5); `overdue.sales` counts all. */
+  overduePanel: z.array(overduePanelRow),
 })
 export type SalesHome = z.infer<typeof salesHome>

@@ -2556,3 +2556,50 @@ describe('organization isolation: signed contracts (Sales slice 6)', () => {
       expect(kept).toEqual([{ id: v.id }])
     }))
 })
+
+describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's sale, lists none of it, and writes nothing", () =>
+    withRollback(async (tx) => {
+      const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
+      const { salesCalls } = await import('@/db/schema')
+      const w = await overdueWorld(tx)
+      const theirCall = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'reached',
+        note: 'Call back on Monday',
+      })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'calls.log',
+          () => client.sales.calls.log({ subscriptionId: w.sales.adaVg, outcome: 'reached' }),
+        ],
+        ['calls.history', () => client.sales.calls.history({ subscriptionId: w.sales.adaVg })],
+        ['calls.removeNote', () => client.sales.calls.removeNote({ callId: theirCall.id })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their company or project named in the filters: empty, never an error.
+      for (const input of [
+        {},
+        { entityId: w.victoria.id },
+        { projectId: w.vg.id },
+        { q: 'Adaeze' },
+      ]) {
+        expect(await client.sales.overdue.list(input)).toMatchObject({ items: [], total: 0 })
+      }
+      const home = await client.sales.home({ entityId: w.victoria.id })
+      expect(home.overdue).toMatchObject({ sales: 0, buyers: 0 })
+      expect(home.overduePanel).toEqual([])
+      expect(home.queue.promises).toEqual([])
+      const kept = await tx
+        .select({ id: salesCalls.id, note: salesCalls.note })
+        .from(salesCalls)
+        .where(eq(salesCalls.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: theirCall.id, note: 'Call back on Monday' }])
+    }))
+})

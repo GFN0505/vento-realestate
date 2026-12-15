@@ -73,11 +73,13 @@ export type OverdueTotals = {
   byCurrency: { currency: Currency; amount: string; sales: number }[]
 }
 
-type TotalsRow = {
+/** One currency's overdue sales: what `overdueTotalsQuery` (and Sales' own lists) select. */
+export type OverdueTotalsRow = {
   currency: Currency
   sales: number
   amount: string
   ngn: string
+  /** Distinct buyers over every currency (the same on each row). */
   buyers: number
 }
 
@@ -108,7 +110,12 @@ export async function overdueTotals(
   today: string,
   filter?: SQL,
 ): Promise<OverdueTotals> {
-  const { rows } = await db.execute<TotalsRow>(overdueTotalsQuery(ctx, today, filter))
+  const { rows } = await db.execute<OverdueTotalsRow>(overdueTotalsQuery(ctx, today, filter))
+  return toOverdueTotals(rows)
+}
+
+/** The totals from one row per currency: NGN first, the naira figures summed exactly. */
+export function toOverdueTotals(rows: readonly OverdueTotalsRow[]): OverdueTotals {
   const byCurrency = rows
     .map((r) => ({ currency: r.currency, amount: toMoneyString(r.amount), sales: r.sales }))
     .sort((a, b) =>

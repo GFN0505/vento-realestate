@@ -8,9 +8,11 @@ export {
   activeOverdueFactsSql,
   bucketSql,
   type OverdueTotals,
+  type OverdueTotalsRow,
   overdueDaysSql,
   overdueFactsSql,
   overdueTotals,
+  toOverdueTotals,
 } from './ageing'
 export {
   clearedPaidAtLeastSql,

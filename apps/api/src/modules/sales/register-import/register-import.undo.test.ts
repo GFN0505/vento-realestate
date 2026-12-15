@@ -230,6 +230,19 @@ describe("Undo's refusals for slice 6", () => {
       })
     }))
 
+  it('is refused once a call was logged on one of its sales (calls are kept for good)', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      await w.client().sales.calls.log({ subscriptionId: sub?.id ?? '', outcome: 'no_answer' })
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `${subscriptionRef(sub?.number ?? 0)} has a call logged since the import, so this import can no longer be undone.`,
+      })
+    }))
+
   it('is refused once an allocation letter was issued, naming it', () =>
     withRollback(async (tx) => {
       const w = await registerWorld(tx)

@@ -57,6 +57,13 @@ import {
   updateBuyerInput,
 } from './buyers-schema'
 import {
+  contactHistory,
+  contactHistoryInput,
+  logCallInput,
+  removeCallNoteInput,
+  salesCall,
+} from './calls-schema'
+import {
   flagKycInput,
   kycByContact,
   kycDetail,
@@ -65,6 +72,7 @@ import {
   saveKycInput,
   verifyKycInput,
 } from './kyc-schema'
+import { listOverdueInput, overdueList } from './overdue-schema'
 import {
   combinedSheetInput,
   combinedSheetView,
@@ -492,6 +500,38 @@ export const salesContractsContract = {
   remove: sales.input(removeContractInput).output(contractVersion),
 }
 
+/**
+ * Slice 7: Overdue buyers, from payments' ageing (decision 0042). Only active sales age; company
+ * and project limits apply, and `entityId` / `projectId` narrow within them (outside: empty).
+ */
+export const salesOverdueContract = {
+  /** sales.view, 120 a minute. Paginated rows with the filtered set's totals; empty without `finance`. */
+  list: sales.input(listOverdueInput).output(overdueList),
+}
+
+/**
+ * Slice 7: calls with the buyer about one sale, append-only. NOT_FOUND outside the sale's company
+ * and project limits.
+ */
+export const salesCallsContract = {
+  /**
+   * sales.create, 30 a minute. CONFLICT `sale_ended` (cancelled, defaulted or lapsed),
+   * `sale_not_live` (paid in full); BAD_REQUEST `promise_date` (the date moved out of the window,
+   * e.g. past midnight).
+   */
+  log: sales.input(logCallInput).output(salesCall),
+  /**
+   * sales.view. The newest 10 calls (reminders join in payments slice 4) and the promise; notes
+   * only for Sales create or edit.
+   */
+  history: sales.input(contactHistoryInput).output(contactHistory),
+  /**
+   * Sales edit or Compliance edit. Erases a call's note for good (NDPA); the call stays.
+   * Idempotent. NOT_FOUND outside the sale's company and project limits.
+   */
+  removeNote: sales.input(removeCallNoteInput).output(salesCall),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -517,6 +557,9 @@ export const salesContract = {
   registerImport: salesRegisterImportContract,
   /** Slice 6: signed contracts of sale. */
   contracts: salesContractsContract,
+  /** Slice 7: Overdue buyers and calls. */
+  overdue: salesOverdueContract,
+  calls: salesCallsContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }
