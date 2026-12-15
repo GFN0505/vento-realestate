@@ -59,7 +59,7 @@ test('With Compliance view only the ID shows masked, there are no scans to open 
   const card = kunle.getByRole('region', { name: 'KYC' })
   await expect(card.getByText('Verified', { exact: true })).toBeVisible()
   await expect(card.getByText(/^Passport •••••4921/)).toBeVisible()
-  for (const name of ['Edit KYC', 'Add KYC', 'Verify KYC', 'Flag', 'View id scan'])
+  for (const name of ['Edit KYC', 'Add KYC', 'Verify KYC', 'Flag', 'Download id scan'])
     await expect(kunle.getByRole('button', { name })).toHaveCount(0)
   await expect(card.getByRole('button')).toHaveCount(0)
   await expect(kunle.getByRole('button', { name: 'Edit buyer' })).toHaveCount(0)

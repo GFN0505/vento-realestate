@@ -1,6 +1,7 @@
 import { and, eq, lte, sql } from 'drizzle-orm'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import { salesApplications } from '@/db/schema'
 import { recordAudits } from '@/modules/audit/audit.service'
 import {
@@ -71,8 +72,8 @@ export async function expireDueApplications(db: DbOrTx, now: Date): Promise<numb
           projectId: salesApplications.projectId,
           entityId: salesApplications.entityId,
           projectName: sql<string>`(select p.name from projects p
-            where p.organization_id = ${salesApplications.organizationId}
-              and p.id = ${salesApplications.projectId})`,
+            where p.organization_id = ${qualified(salesApplications.organizationId)}
+              and p.id = ${qualified(salesApplications.projectId)})`,
         })
         .from(salesApplications)
         .where(and(eq(salesApplications.status, 'sent'), lte(salesApplications.expiresAt, now)))

@@ -9,6 +9,7 @@ import {
 import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { qualified } from '@/db/qualified'
 import {
   approvalRequests,
   buyerKyc,
@@ -20,6 +21,7 @@ import {
   priceListPrices,
   receipts,
   reservations,
+  salesContractVersions,
   salesDocuments,
   scheduleRows,
   subscriptionCharges,
@@ -207,7 +209,7 @@ async function subOf(tx: DbOrTx, ctx: Ctx, jobId: string, by: { contactId?: stri
 
 /**
  * CONFLICT `import_used`, naming the first record something depends on (plan §2): a receipt, a
- * letter, a reservation, saved KYC or documents, a sale that changed (ended, a reschedule, a
+ * letter, a signed contract, a reservation, saved KYC or documents, a sale that changed (ended, a reschedule, a
  * charge), a request waiting for approval, a per-unit price, a buyer's other sale or role.
  */
 async function assertUnused(
@@ -247,18 +249,24 @@ async function assertUnused(
       number: subscriptions.number,
       version: subscriptions.version,
       status: subscriptions.status,
+      // qualified(): in a single-table select Drizzle writes the outer columns unqualified, and
+      // inside a subquery "id" meant the inner table's own id, so these checks never matched.
       // The first letter, by kind then number, so the refusal names it (slice 6 plan §5).
       letter: sql<{ kind: SalesDocumentKind; number: number } | null>`(select json_build_object(
           'kind', d.kind, 'number', d.number) from ${salesDocuments} d
-        where d.organization_id = ${subscriptions.organizationId}
-          and d.subscription_id = ${subscriptions.id}
+        where d.organization_id = ${qualified(subscriptions.organizationId)}
+          and d.subscription_id = ${qualified(subscriptions.id)}
         order by d.kind, d.number limit 1)`,
+      // A signed contract, removed versions included: they are kept for good (0077).
+      contract: sql<boolean>`exists (select 1 from ${salesContractVersions} v
+        where v.organization_id = ${qualified(subscriptions.organizationId)}
+          and v.subscription_id = ${qualified(subscriptions.id)})`,
       charges: sql<number>`(select count(*)::int from ${subscriptionCharges} c
-        where c.organization_id = ${subscriptions.organizationId}
-          and c.subscription_id = ${subscriptions.id})`,
+        where c.organization_id = ${qualified(subscriptions.organizationId)}
+          and c.subscription_id = ${qualified(subscriptions.id)})`,
       rescheduled: sql<boolean>`exists (select 1 from ${scheduleRows} r
-        where r.organization_id = ${subscriptions.organizationId}
-          and r.subscription_id = ${subscriptions.id} and r.version > 1)`,
+        where r.organization_id = ${qualified(subscriptions.organizationId)}
+          and r.subscription_id = ${qualified(subscriptions.id)} and r.version > 1)`,
     })
     .from(subscriptions)
     .where(and(eq(subscriptions.organizationId, org), inArray(subscriptions.id, subIds)))
@@ -267,6 +275,7 @@ async function assertUnused(
   for (const s of current) {
     const ref = subscriptionRef(s.number)
     if (s.letter) throw used(`${ref} has ${letterWords(s.letter)}`)
+    if (s.contract) throw used(`${ref} has a signed contract`)
     const was = recorded.get(s.id)
     if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {
       throw used(`${ref} has changed`)

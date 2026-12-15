@@ -3,6 +3,7 @@ import {
   hasPermission,
   lagosTodayIso,
   type listSubscriptionsInput,
+  SALES_CONTRACT_VERSIONS_MAX,
   type SalesDocumentKind,
   type SubscriptionAllocation,
   type SubscriptionDetail,
@@ -42,6 +43,12 @@ import {
   allocationVerdict,
   currentAllocationWhere,
 } from './allocation/ready'
+import {
+  CONTRACT_OPEN,
+  contractFactsOf,
+  managesContracts,
+  seesContracts,
+} from './contracts/contracts-read'
 import { discountApprovePlugin, UNIT_SUBJECT } from './discount.approvals'
 import { sourceOfFundsAt } from './kyc-sql'
 import { LETTER_KINDS } from './letter-kinds'
@@ -371,118 +378,124 @@ export async function getSubscription(
 ): Promise<SubscriptionDetail> {
   const [base] = await from(ctx.db).where(and(subscriptionScope(ctx), eq(subscriptions.id, id)))
   if (!base) throw notFound()
-  const [[s], charges, allLetters, holds, schedule, kyc, [current]] = await runQueries(ctx.db, [
-    () =>
-      ctx.db
-        .select({
-          sub: subscriptions,
-          entityName: entities.name,
-          unitTypeName: unitTypes.name,
-          agentName: agent.name,
-          extenderName: extender.name,
-          priceListName: priceLists.name,
-        })
-        .from(subscriptions)
-        .innerJoin(
-          entities,
-          and(
-            eq(entities.organizationId, subscriptions.organizationId),
-            eq(entities.id, subscriptions.entityId),
+  const [[s], charges, allLetters, holds, schedule, kyc, [current], contract] = await runQueries(
+    ctx.db,
+    [
+      () =>
+        ctx.db
+          .select({
+            sub: subscriptions,
+            entityName: entities.name,
+            unitTypeName: unitTypes.name,
+            agentName: agent.name,
+            extenderName: extender.name,
+            priceListName: priceLists.name,
+          })
+          .from(subscriptions)
+          .innerJoin(
+            entities,
+            and(
+              eq(entities.organizationId, subscriptions.organizationId),
+              eq(entities.id, subscriptions.entityId),
+            ),
+          )
+          .innerJoin(
+            units,
+            and(
+              eq(units.organizationId, subscriptions.organizationId),
+              eq(units.id, subscriptions.unitId),
+            ),
+          )
+          .innerJoin(
+            unitTypes,
+            and(
+              eq(unitTypes.organizationId, units.organizationId),
+              eq(unitTypes.id, units.unitTypeId),
+            ),
+          )
+          // An imported sale has no price list (decision 0048).
+          .leftJoin(
+            priceLists,
+            and(
+              eq(priceLists.organizationId, subscriptions.organizationId),
+              eq(priceLists.id, subscriptions.priceListId),
+            ),
+          )
+          .innerJoin(agent, eq(agent.id, subscriptions.salesAgentUserId))
+          .leftJoin(extender, eq(extender.id, subscriptions.offerExtendedByUserId))
+          .where(
+            and(eq(subscriptions.organizationId, ctx.organizationId), eq(subscriptions.id, id)),
           ),
-        )
-        .innerJoin(
-          units,
-          and(
-            eq(units.organizationId, subscriptions.organizationId),
-            eq(units.id, subscriptions.unitId),
-          ),
-        )
-        .innerJoin(
-          unitTypes,
-          and(
-            eq(unitTypes.organizationId, units.organizationId),
-            eq(unitTypes.id, units.unitTypeId),
-          ),
-        )
-        // An imported sale has no price list (decision 0048).
-        .leftJoin(
-          priceLists,
-          and(
-            eq(priceLists.organizationId, subscriptions.organizationId),
-            eq(priceLists.id, subscriptions.priceListId),
-          ),
-        )
-        .innerJoin(agent, eq(agent.id, subscriptions.salesAgentUserId))
-        .leftJoin(extender, eq(extender.id, subscriptions.offerExtendedByUserId))
-        .where(and(eq(subscriptions.organizationId, ctx.organizationId), eq(subscriptions.id, id))),
-    () =>
-      ctx.db
-        .select()
-        .from(subscriptionCharges)
-        .where(
-          and(
-            eq(subscriptionCharges.organizationId, ctx.organizationId),
-            eq(subscriptionCharges.subscriptionId, id),
-          ),
-        )
-        .orderBy(subscriptionCharges.position),
-    () =>
-      ctx.db
-        .select({
-          id: salesDocuments.id,
-          kind: salesDocuments.kind,
-          number: salesDocuments.number,
-          version: salesDocuments.version,
-          status: salesDocuments.status,
-          createdAt: salesDocuments.createdAt,
-          voidedAt: salesDocuments.voidedAt,
-          issuedByName: issuer.name,
-          // The flag only, not the whole snapshot.
-          placeholderTerms: sql<boolean>`coalesce((${salesDocuments.snapshot}->'terms'->>'isPlaceholder')::boolean, true)`,
-        })
-        .from(salesDocuments)
-        .innerJoin(issuer, eq(issuer.id, salesDocuments.issuedByUserId))
-        .where(
-          and(
-            eq(salesDocuments.organizationId, ctx.organizationId),
-            eq(salesDocuments.subscriptionId, id),
-          ),
-        )
-        .orderBy(desc(salesDocuments.version)),
-    () =>
-      ctx.db
-        .select({
-          id: reservations.id,
-          status: reservations.status,
-          heldUntil: reservations.heldUntil,
-          createdByName: holder.name,
-        })
-        .from(reservations)
-        .innerJoin(holder, eq(holder.id, reservations.createdByUserId))
-        .where(
-          and(
-            eq(reservations.organizationId, ctx.organizationId),
-            eq(reservations.unitId, base.unitId),
-            eq(reservations.contactId, base.contactId),
-          ),
-        )
-        .orderBy(desc(reservations.createdAt)),
-    () => scheduleOf(ctx.db, ctx.organizationId, id, today),
-    () => kycFactOf(ctx.db, ctx.organizationId, base.contactId),
-    () =>
-      ctx.db
-        .select({
-          source: unitAllocations.source,
-          allocatedOn: unitAllocations.allocatedOn,
-          letterId: unitAllocations.letterDocumentId,
-          percentPaid: unitAllocations.percentPaid,
-          thresholdPercent: unitAllocations.thresholdPercent,
-          byName: allocator.name,
-        })
-        .from(unitAllocations)
-        .innerJoin(allocator, eq(allocator.id, unitAllocations.allocatedByUserId))
-        .where(currentAllocationWhere(ctx.organizationId, id)),
-  ])
+      () =>
+        ctx.db
+          .select()
+          .from(subscriptionCharges)
+          .where(
+            and(
+              eq(subscriptionCharges.organizationId, ctx.organizationId),
+              eq(subscriptionCharges.subscriptionId, id),
+            ),
+          )
+          .orderBy(subscriptionCharges.position),
+      () =>
+        ctx.db
+          .select({
+            id: salesDocuments.id,
+            kind: salesDocuments.kind,
+            number: salesDocuments.number,
+            version: salesDocuments.version,
+            status: salesDocuments.status,
+            createdAt: salesDocuments.createdAt,
+            voidedAt: salesDocuments.voidedAt,
+            issuedByName: issuer.name,
+            // The flag only, not the whole snapshot.
+            placeholderTerms: sql<boolean>`coalesce((${salesDocuments.snapshot}->'terms'->>'isPlaceholder')::boolean, true)`,
+          })
+          .from(salesDocuments)
+          .innerJoin(issuer, eq(issuer.id, salesDocuments.issuedByUserId))
+          .where(
+            and(
+              eq(salesDocuments.organizationId, ctx.organizationId),
+              eq(salesDocuments.subscriptionId, id),
+            ),
+          )
+          .orderBy(desc(salesDocuments.version)),
+      () =>
+        ctx.db
+          .select({
+            id: reservations.id,
+            status: reservations.status,
+            heldUntil: reservations.heldUntil,
+            createdByName: holder.name,
+          })
+          .from(reservations)
+          .innerJoin(holder, eq(holder.id, reservations.createdByUserId))
+          .where(
+            and(
+              eq(reservations.organizationId, ctx.organizationId),
+              eq(reservations.unitId, base.unitId),
+              eq(reservations.contactId, base.contactId),
+            ),
+          )
+          .orderBy(desc(reservations.createdAt)),
+      () => scheduleOf(ctx.db, ctx.organizationId, id, today),
+      () => kycFactOf(ctx.db, ctx.organizationId, base.contactId),
+      () =>
+        ctx.db
+          .select({
+            source: unitAllocations.source,
+            allocatedOn: unitAllocations.allocatedOn,
+            letterId: unitAllocations.letterDocumentId,
+            percentPaid: unitAllocations.percentPaid,
+            thresholdPercent: unitAllocations.thresholdPercent,
+            byName: allocator.name,
+          })
+          .from(unitAllocations)
+          .innerJoin(allocator, eq(allocator.id, unitAllocations.allocatedByUserId))
+          .where(currentAllocationWhere(ctx.organizationId, id)),
+      () => contractFactsOf(ctx.db, ctx.organizationId, id),
+    ],
+  )
   if (!s) throw notFound()
   const sub = s.sub
   const [row] = await toRows(ctx.db, ctx.organizationId, [base], today)
@@ -492,6 +505,7 @@ export async function getSubscription(
   const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
   const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
   const create = hasPermission(ctx.member.permissions, 'sales', 'create')
+  const seesContract = seesContracts(ctx.member)
   const letters = lettersByKind(allLetters)
   const live = letters.letter_of_offer.find((l) => l.status !== 'superseded')
   const liveAllocation = letters.allocation_letter.find((l) => l.status !== 'superseded')
@@ -568,6 +582,8 @@ export async function getSubscription(
     letters: letters.letter_of_offer,
     allocationLetters: letters.allocation_letter,
     allocation,
+    contract: seesContract ? { current: contract.current, versions: contract.versions } : null,
+    contractOnFile: contract.current?.versionNo ?? null,
     reservations: holds.map((h) => ({
       id: h.id,
       status: h.status,
@@ -584,6 +600,12 @@ export async function getSubscription(
       allocate: edit && allocation.state === 'ready',
       reissueAllocation:
         edit && allocation.source === 'letter' && liveAllocation?.status === 'issued',
+      uploadContract:
+        edit &&
+        CONTRACT_OPEN.includes(sub.status) &&
+        contract.highestNo < SALES_CONTRACT_VERSIONS_MAX,
+      seeContract: seesContract,
+      removeContract: managesContracts(ctx.member) && contract.versions > 0,
     },
     warnings,
   }

@@ -6,7 +6,15 @@ import {
   schedulesContract,
   subscriptionReceiptsContract,
 } from '../payments/contract'
-import { allocateInput, reissueAllocationInput } from './allocation-schema'
+import {
+  addContractInput,
+  allocateInput,
+  contractLinkInput,
+  contractVersion,
+  listContractsInput,
+  reissueAllocationInput,
+  removeContractInput,
+} from './allocation-schema'
 import {
   applicationForm,
   applicationFormInput,
@@ -459,6 +467,31 @@ export const salesApplicationFormContract = {
   pdf: applications.input(applicationFormPdfInput).output(z.file()),
 }
 
+/**
+ * Slice 6: the signed contract of sale, one per subscription with versions (question 8). Every
+ * procedure is NOT_FOUND outside the sale's company and project limits.
+ */
+export const salesContractsContract = {
+  /**
+   * sales.view and compliance.view (NOT_FOUND without it). Newest first; removed versions only
+   * for sales.delete, marked.
+   */
+  list: sales.input(listContractsInput).output(z.array(contractVersion)),
+  /**
+   * sales.edit. The caller's finished `sales_contract` upload becomes the next version. CONFLICT
+   * `sale_ended`, `too_many_versions`; BAD_REQUEST `file_unavailable`, `signed_on_future`,
+   * `signed_on_before_sale`.
+   */
+  add: sales.input(addContractInput).output(contractVersion),
+  /**
+   * sales.view and compliance.view. A 5-minute download link, never inline (audited). NOT_FOUND
+   * without Compliance view, or for a removed version unless sales.delete.
+   */
+  link: sales.input(contractLinkInput).output(letterLinkOutput),
+  /** sales.delete. Hides a wrong upload with a reason (kept, never deleted). CONFLICT `already_removed`. */
+  remove: sales.input(removeContractInput).output(contractVersion),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -482,6 +515,8 @@ export const salesContract = {
   applicationForm: salesApplicationFormContract,
   /** Slice 5: import existing sales from a sales register (decision 0048). */
   registerImport: salesRegisterImportContract,
+  /** Slice 6: signed contracts of sale. */
+  contracts: salesContractsContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

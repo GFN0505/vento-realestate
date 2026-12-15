@@ -8,7 +8,7 @@ import { MAX_PLAN_MONTHS } from '../payments/catalog'
 import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
 import { offeredPlanTemplate } from '../payments/plans-schema'
 import { depositInput, fxRate } from '../payments/schedule-schema'
-import { subscriptionAllocation } from './allocation-schema'
+import { subscriptionAllocation, subscriptionContract } from './allocation-schema'
 import { kycStatus } from './buyers-schema'
 import {
   DISCOUNT_BASES,
@@ -364,6 +364,13 @@ export const subscriptionDetail = subscriptionRow.extend({
   /** Slice 6: the allocation letter's versions, newest first. */
   allocationLetters: z.array(subscriptionLetter),
   allocation: subscriptionAllocation,
+  /** Slice 6: the signed contract; null without Compliance view (question 8). */
+  contract: subscriptionContract.nullable(),
+  /**
+   * The current signed contract's version number for everyone who sees the sale ("Signed
+   * contract on file · v2", no link); null when there's none.
+   */
+  contractOnFile: z.number().int().min(1).nullable(),
   reservations: z.array(
     reservationView.pick({ id: true, status: true, heldUntil: true, createdByName: true }),
   ),
@@ -380,6 +387,12 @@ export const subscriptionDetail = subscriptionRow.extend({
     allocate: z.boolean(),
     /** Sales edit, allocated by letter, the letter issued. */
     reissueAllocation: z.boolean(),
+    /** Sales edit, the sale not ended, under the version cap. */
+    uploadContract: z.boolean(),
+    /** Compliance view as well as Sales view: list and open the versions. */
+    seeContract: z.boolean(),
+    /** Sales delete (Owner, Admin) with Compliance view: hide a wrong upload. */
+    removeContract: z.boolean(),
   }),
   warnings: z.array(z.string()),
 })

@@ -9,6 +9,7 @@ import {
   buyerKycReviews,
   statutoryRules,
 } from '@/db/schema'
+import { signDownload } from '@/modules/files/files.records'
 import { withRollback } from '@/test/db'
 import {
   createBuyer,
@@ -20,7 +21,7 @@ import {
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { type BuyersWorld, buyersWorld, completeKyc, kycUpload } from './buyers.test-world'
-import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
+import { flagKyc, kycFileLink, kycFileName, saveKyc, verifyKyc } from './kyc.service'
 
 // Buyer KYC (Sales slice 2 plan §11 *KYC*), against real Postgres. Grace captures; Ngozi verifies.
 
@@ -394,6 +395,26 @@ describe('flagging KYC', () => {
 })
 
 describe('opening KYC documents', () => {
+  it('links as a download named by the kind and the contact id, never the buyer, and never inline', () =>
+    withRollback(async (tx) => {
+      const w = await buyersWorld(tx)
+      const { chidi, scan } = await pending(tx, w)
+      const ctx = await w.ctx(w.ngozi.user)
+      const link = await kycFileLink(ctx, { contactId: chidi.id, fileId: scan.id })
+      const disposition = new URL(link.url).searchParams.get('response-content-disposition') ?? ''
+      expect(disposition).toMatch(/^attachment; /)
+      expect(kycFileName('id_scan', chidi.id)).toMatch(/^ID scan · buyer [0-9a-f]{12}$/)
+      expect(disposition).toContain(chidi.id.replace(/-/g, '').slice(-12))
+      expect(disposition).not.toContain(chidi.name)
+      await expect(
+        signDownload(ctx, scan.id, {
+          purpose: 'kyc_document',
+          disposition: 'inline',
+          filename: 'x',
+        }),
+      ).rejects.toThrow(/attachments only/)
+    }))
+
   it('signs a 5-minute link for a document on this KYC, replaced ones included, audited', () =>
     withRollback(async (tx) => {
       const w = await buyersWorld(tx)

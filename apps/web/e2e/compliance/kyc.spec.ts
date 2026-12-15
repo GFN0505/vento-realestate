@@ -76,13 +76,13 @@ test('Ngozi opens the scan and verifies; she flags another and clears a flag wit
     .click()
   await expect(ngozi.getByRole('heading', { name: BUYERS.ifeoma, level: 1 })).toBeVisible()
 
-  // The scan opens through a fresh 5-minute link, in a new tab.
+  // The scan downloads through a fresh 5-minute link (attachment only, never inline: files from
+  // outside are not yet malware-scanned), named without the buyer's name.
   const [scan] = await Promise.all([
-    ngozi.waitForEvent('popup'),
-    ngozi.getByRole('button', { name: 'View id scan' }).click(),
+    ngozi.waitForEvent('download'),
+    ngozi.getByRole('button', { name: 'Download id scan' }).click(),
   ])
-  await expect(scan).toHaveURL(/^https?:\/\//)
-  await scan.close()
+  expect(scan.suggestedFilename()).not.toContain(BUYERS.ifeoma)
 
   await ngozi.getByRole('button', { name: 'Verify KYC' }).click()
   const verify = ngozi.getByRole('alertdialog', { name: `Verify ${BUYERS.ifeoma}'s KYC?` })

@@ -68,8 +68,16 @@ describe('seedAllocations', { timeout: 240_000 }, () => {
         grace: w.grace.user,
         storage: w.storage,
       }
-      expect(await seedAllocations(tx, input)).toEqual({ receipts: 2, allocations: 1 })
-      expect(await seedAllocations(tx, input)).toEqual({ receipts: 0, allocations: 0 })
+      expect(await seedAllocations(tx, input)).toEqual({
+        receipts: 2,
+        allocations: 1,
+        contracts: 1,
+      })
+      expect(await seedAllocations(tx, input)).toEqual({
+        receipts: 0,
+        allocations: 0,
+        contracts: 0,
+      })
 
       const sales = await tx
         .select({ id: subscriptions.id, unit: units.number, unitStatus: units.status })
@@ -101,6 +109,16 @@ describe('seedAllocations', { timeout: 240_000 }, () => {
         ['AL-0001', 1, 'issued'],
       ])
       expect(by('B-02').unitStatus).toBe('allocated')
+      expect(chidi).toMatchObject({
+        contract: { current: { versionNo: 1, uploadedByName: 'Grace Umeh' }, versions: 1 },
+        contractOnFile: 1,
+      })
+      const [v1] = await clientAs(tx, w.grace.user, {
+        storage: w.storage,
+      }).client.sales.contracts.list({
+        subscriptionId: by('B-02').id,
+      })
+      expect(v1?.signedOn).toBe(chidi.subscribedOn)
       const [letter] = await tx
         .select({ snapshot: salesDocuments.snapshot })
         .from(salesDocuments)

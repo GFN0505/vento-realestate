@@ -151,8 +151,27 @@ export const salesWhat = {
     const n = text(e, 'number')
     return on(n ? `Allocated the unit · ${n}` : 'Allocated the unit', e)
   },
-  documentUploaded: (e: Event) => on('Uploaded a signed contract', e),
-  contractRemoved: (e: Event) => on('Removed a signed contract version', e),
+  documentUploaded: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Uploaded signed contract v${v}` : 'Uploaded a signed contract',
+      e,
+    )
+  },
+  contractOpened: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Opened signed contract v${v}` : 'Opened a signed contract',
+      e,
+    )
+  },
+  contractRemoved: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Removed signed contract v${v}` : 'Removed a signed contract version',
+      e,
+    )
+  },
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
   applicationSent: (e: Event) =>

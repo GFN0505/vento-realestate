@@ -191,6 +191,11 @@ export const badRequestReason = z.enum([
   // Sales slice 5: the sales register import.
   /** Paid-to-date columns mapped without Finance create, or with Finance not available. */
   'paid_to_date_not_allowed',
+  // Sales slice 6: the signed contract of sale.
+  /** The signed date is after today (Lagos). */
+  'signed_on_future',
+  /** The signed date is before the sale was made. */
+  'signed_on_before_sale',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -636,8 +641,10 @@ export const conflictReason = z.enum([
   'not_allocated',
   /** Reissue on an allocation recorded from the sales register: it has no letter. */
   'import_allocation',
-  /** Reissue past the allocation letter's version cap (20). */
+  /** Reissue past the allocation letter's version cap (20); a 21st signed contract version. */
   'too_many_versions',
+  /** A signed contract on a sale that lapsed, was cancelled or defaulted. */
+  'sale_ended',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
