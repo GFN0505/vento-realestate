@@ -21,6 +21,8 @@ export type EmailTag =
   | 'sales_letter'
   /** A receipt to the buyer, in the developer's branding (no Vento mark, decision 0045). */
   | 'receipt'
+  /** A statement of account to the buyer, in the developer's branding (no Vento mark). */
+  | 'statement'
   /** Sales alerts to staff (an application link locked after refused submits). */
   | 'sales_alert'
 

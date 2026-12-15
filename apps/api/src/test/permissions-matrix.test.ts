@@ -2696,6 +2696,19 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
           result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
         })
       }
+      // The statement of account: Sales view or Finance view (Sales slice 7 plan §6).
+      const seesMoney =
+        defaultRoleAllows(role, 'sales', 'view') || defaultRoleAllows(role, 'finance', 'view')
+      const statements: [string, () => Promise<unknown>][] = [
+        ['statements.pdf', () => client.finance.statements.pdf({ subscriptionId: sub })],
+        ['statements.email', () => client.finance.statements.email({ subscriptionId: sub })],
+      ]
+      for (const [name, call] of statements) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: seesMoney ? 'allowed' : 'denied',
+        })
+      }
     }),
   )
 })

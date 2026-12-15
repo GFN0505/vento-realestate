@@ -32,6 +32,7 @@ import {
   subscriptionReceiptList,
 } from './receipts-read'
 import { requestReversal } from './reversal.service'
+import { emailStatement, statementPdf } from './statement/statement.service'
 
 // Payments slice 1 (plan §5–§6). Plans and schedules ride `member.sales.*`, so the `sales` gate
 // answers NOT_FOUND when Sales isn't available, before any permission. Reads need Sales view;
@@ -98,6 +99,8 @@ const clearCash = requirePermission('compliance', 'edit', 'clear held cash')
 const seeSales = requirePermission('sales', 'view', 'see subscriptions')
 const pickerLimit = userRateLimit('receipt-subscriptions', 60)
 const pdfLimit = userRateLimit('receipt-pdf', 30)
+// Each statement is drawn on request (a full render), and the email reaches a buyer.
+const statementLimit = userRateLimit('finance.statements', 30)
 
 const today = () => lagosTodayIso()
 
@@ -195,6 +198,20 @@ export const financeRouter = {
       })
       return { receipt: out.receipt, noOtherClearer: out.noOtherClearer, emailed }
     }),
+  },
+  // Sales view or Finance view, checked in the service (either reads a sale's money): no
+  // middleware permission here, so a Sales-only member isn't refused before the service asks.
+  statements: {
+    pdf: member.finance.statements.pdf
+      .use(statementLimit)
+      .handler(({ context, input }) =>
+        statementPdf(serviceContext(context), input.subscriptionId, today()),
+      ),
+    email: member.finance.statements.email
+      .use(statementLimit)
+      .handler(({ context, input }) =>
+        emailStatement(serviceContext(context), context.mailer, input.subscriptionId, today()),
+      ),
   },
 }
 

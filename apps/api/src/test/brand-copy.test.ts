@@ -19,12 +19,14 @@ import {
 } from '@/email/templates/platform-notices'
 import { resetPassword } from '@/email/templates/reset-password'
 import * as alerts from '@/email/templates/security-alert'
+import { statementEmail } from '@/email/templates/statement'
 import { trialEndingEmail } from '@/email/templates/trial-ending'
 import {
   existingAccountSignUp,
   existingStaffAccountSignUp,
   verifyEmail,
 } from '@/email/templates/verify-email'
+import { statementFixture } from './letter-snapshots'
 
 // The product is always "Vento Real Estate" (decision 0022, admin-console plan §1b.14). Scans the
 // API and shared code (comments aside), every rendered email, and the help articles. A failure
@@ -244,6 +246,8 @@ const EMAILS: [string, RenderedEmail][] = [
       url: 'http://x/land',
     }),
   ],
+  // A buyer email in the developer's branding: no Vento Real Estate mark at all (decision 0045).
+  ['statementEmail', statementEmail(statementFixture())],
 ]
 
 /** What a reader sees in the HTML: no tags, entities as characters. */
