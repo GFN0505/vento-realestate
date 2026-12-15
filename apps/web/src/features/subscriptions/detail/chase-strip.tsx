@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import type { SubscriptionDetail } from '@vento/shared'
 import { NotebookPenIcon, PhoneIcon, SendIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { contactQuery } from '@/features/contacts/contacts-queries'
 import { preloadLogCall } from '@/features/sales/overdue/log-call-lazy'
 import { telHref } from '@/features/sales/overdue/overdue-row-menu'
 import { preloadSendReminder } from '@/features/sales/overdue/send-reminder-lazy'
 import { useOnline } from '@/lib/connection'
+import { orpc } from '@/lib/orpc'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import type { Chase } from './chase-parts'
 
@@ -29,7 +29,15 @@ export function ChaseStrip({
   const online = useOnline()
   const phone = useMediaQuery(PHONE_QUERY)
   const show = phone && s.overdue && (chase.logCall || chase.remind)
-  const contact = useQuery({ ...contactQuery(s.buyer.id), enabled: show })
+  // The contact page's query (contacts-queries.ts), spelt out so its chunk stays the page's own.
+  const contact = useQuery(
+    orpc.sales.contacts.get.queryOptions({
+      input: { id: s.buyer.id },
+      enabled: show,
+      staleTime: 30_000,
+      retry: 1,
+    }),
+  )
   if (!show) return null
   const number = contact.data?.phone
   return (
