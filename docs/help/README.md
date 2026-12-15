@@ -73,6 +73,7 @@ docs/help/
 | [Import existing sales](sales/import-existing-sales.md) | J-ONB-03 | written |
 | [Issue an allocation letter](sales/issue-an-allocation-letter.md) | J-SAL-07 (step 1) | written |
 | [Upload a signed contract of sale](sales/upload-a-signed-contract.md) | J-SAL-07 (step 1b) | written |
+| [Chase overdue buyers](sales/chase-overdue-buyers.md) | J-SAL-04 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
 | [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
 | [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
