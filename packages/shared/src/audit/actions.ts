@@ -305,6 +305,12 @@ export const AUDIT_ACTIONS = [
    * `unitId`, `percentPaid`, `thresholdPercent`. Never an amount, name or address.
    */
   'sales.allocation.issued',
+  /**
+   * Slice 6 PR 4: an allocation made before Vento Real Estate, recorded by a sales register
+   * import (no letter). Targets the subscription; `metadata.subscriptionId`, `unitId`,
+   * `allocatedOn`, `jobId`, `source: 'import'`. Ids only.
+   */
+  'sales.allocation.recorded',
   /** Slice 6: a signed contract version: `metadata.subscriptionId`, `entityId`, `versionNo`; never the file name. */
   'sales.document.uploaded',
   /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */

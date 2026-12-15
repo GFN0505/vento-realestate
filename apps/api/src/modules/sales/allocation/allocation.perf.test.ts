@@ -48,13 +48,10 @@ describe.skipIf(process.env.PERF !== '1')('Home at 2,000 active sales', () => {
     const rows = Array.from({ length: SALES }, (_, i) =>
       soldRow(i + 1, i < READY ? { paidToDate: '₦45,000,000' } : {}),
     )
-    // Two files of 1,000: one commit of 2,000 sold rows overruns Postgres' bind limit (65,535
-    // parameters) in the import's receipt_allocations insert, a slice 5 limit reported apart.
-    for (const [i, part] of [rows.slice(0, SALES / 2), rows.slice(SALES / 2)].entries()) {
-      const jobId = await stage(c, w.vg.id, part, { sha: String(i).repeat(64) })
-      await c.sales.registerImport.check({ jobId })
-      await c.sales.registerImport.commit({ jobId })
-    }
+    // One file: before slice 6 PR 4 chunked its inserts, 2,000 sold rows overran the bind limit.
+    const jobId = await stage(c, w.vg.id, rows)
+    await c.sales.registerImport.check({ jobId })
+    await c.sales.registerImport.commit({ jobId })
 
     const names = rows.slice(0, READY).map((r) => String(r.buyerName))
     const buyers = await db

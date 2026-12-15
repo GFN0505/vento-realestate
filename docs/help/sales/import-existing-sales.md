@@ -6,6 +6,7 @@ If you sold units before you started using Vento Real Estate, import them from y
 - Have one sheet per project, with one row per unit. Units still for sale need only their number and type. For a unit already sold, fill in the buyer's name and phone, the contract price, the date of sale, the deposit and the number of months.
 - Don't put ID numbers, BVNs or NINs in the file. Vento Real Estate has no column for them, and only the columns you match are sent. Each buyer's KYC starts as *Not collected*, and you collect it in Vento Real Estate afterwards.
 - Every sale must be dated before today. Record a sale made today with **Reserve** or **Start subscription**.
+- If you allocated units before Vento Real Estate, add an *Allocated on* column with the date of each allocation. Leave it empty for sales not allocated yet. The date must be on or after the sale and before today; allocate a unit today or later in Vento Real Estate, which issues the allocation letter.
 - To bring in what each buyer has paid, add a *Paid to date* column and a *Paid as at* date. This needs Finance switched on for your organization and the right to record receipts. Otherwise those columns can't be matched, and the page says why.
 
 **Import the register**
@@ -26,15 +27,16 @@ Nothing is saved until you click **Import**. If you leave before then, or pick a
 - The sale reads **Imported** with its date and "Sold 2 Apr 2025 · imported", and its price says "Imported · no price list": its list price is its contract price in naira. On the Units grid its unit reads Sold, with no price.
 - Its payment plan says "Imported. Instalments follow Vento Real Estate's schedule from the sale date." Instalments that fell due before today show as overdue for anything the paid to date doesn't cover, so an older sale can look overdue straight away. The Import step and the summary say so too.
 - What the buyer had paid shows as one line, "Paid before Vento Real Estate · as at 30 Nov 2026", set against their earliest instalments. It has no receipt number or PDF, and no receipt is emailed. Record new money with **Record receipt** as usual.
+- A sale with an *Allocated on* date comes in allocated, recorded from your sales register, and its unit reads Allocated. There's no allocation letter to download or reissue, and it doesn't appear as ready for allocation. If its paid to date is as at an earlier day than the allocation, the preview reminds you to record the payments made since.
 - Imported balances weren't screened for AML, because they arrived before Vento Real Estate. Cash you record from now on is.
 - Buyers aren't messaged when you import, and automatic reminders stay off until someone in finance turns them on.
 - Vento Real Estate works out each payment schedule itself. Every instalment is rounded up and the last one is shorter, so one instalment can differ from your sheet by up to ₦1. The totals match.
 - While a large import is being saved, other changes on the project may pause for a moment.
 
 **Undo an import**
-For 7 days, an owner or admin can undo an import from the summary (**Undo import**, under the date it lasts until) or from **Import history**. Click **Undo**, check what it removes, then click **Undo import**. Undo removes the units, sales, new buyers and paid to date the import added. Units that were already in Vento Real Estate go back to available, and buyers who were already in Vento Real Estate stay. Unit types it created stay too.
+For 7 days, an owner or admin can undo an import from the summary (**Undo import**, under the date it lasts until) or from **Import history**. Click **Undo**, check what it removes, then click **Undo import**. Undo removes the units, sales, new buyers and paid to date the import added. Allocations it recorded are removed. Units that were already in Vento Real Estate go back to available (or not released, if they were), and buyers who were already in Vento Real Estate stay. Unit types it created stay too.
 
-Undo is refused once something has happened since the import, such as a receipt recorded, KYC saved, a letter sent, a request waiting for approval, or a sale or unit changed. The message names the sale or unit ("SUB-0142 has changed since the import, so this import can no longer be undone."). After 7 days, Undo isn't offered.
+Undo is refused once something has happened since the import, such as a receipt recorded, KYC saved, a letter sent or a signed contract uploaded, an allocated unit handed over, a request waiting for approval, or a sale or unit changed. The message names the sale or unit ("SUB-0142 has changed since the import, so this import can no longer be undone."). After 7 days, Undo isn't offered.
 
 Anyone with access to Sales can read **Import history** while Excel import is switched on for your organization. Paid-to-date totals show only to people who can see Finance.
 

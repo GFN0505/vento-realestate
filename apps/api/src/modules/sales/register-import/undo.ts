@@ -6,7 +6,7 @@ import {
   type SalesDocumentKind,
   subscriptionRef,
 } from '@vento/shared'
-import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { qualified } from '@/db/qualified'
@@ -26,6 +26,7 @@ import {
   scheduleRows,
   subscriptionCharges,
   subscriptions,
+  unitAllocations,
   units,
 } from '@/db/schema'
 import { conflict, forbidden, isForeignKeyViolation, notFound } from '@/lib/errors'
@@ -176,6 +177,16 @@ async function lockAdded(tx: DbOrTx, ctx: Ctx, a: Added) {
       .orderBy(asc(subscriptions.id))
       .for('update')
   }
+}
+
+/** The unit is `allocated` by this import's own current `import` allocation. */
+function ownAllocation(jobId: string) {
+  // qualified(): in a single-table select Drizzle writes the outer columns unqualified.
+  return sql`(${qualified(units.status)} = 'allocated' and exists (select 1 from ${unitAllocations} ua
+    where ua.organization_id = ${qualified(units.organizationId)}
+      and ua.unit_id = ${qualified(units.id)}
+      and ua.source = 'import' and ua.import_job_id = ${jobId}
+      and ua.ended_at is null))`
 }
 
 const USED = 'so this import can no longer be undone.'
@@ -365,7 +376,8 @@ async function assertUnitsUnused(
     .orderBy(asc(units.number))
     .limit(1)
   if (priced) throw used(`Unit ${priced.number} has its own price`)
-  // A unit it sold that moved on (allocated, archived), or a unit it added sold since.
+  // A unit it sold that moved on (allocated in Vento Real Estate, archived), or a unit it added
+  // sold since. Allocated by this import's own current allocation (Allocated on) is unchanged.
   const [moved] = await tx
     .select({ number: units.number })
     .from(units)
@@ -373,7 +385,10 @@ async function assertUnitsUnused(
       and(
         eq(units.organizationId, org),
         inArray(units.id, some(a.soldUnits)),
-        or(ne(units.status, 'subscribed'), isNotNull(units.archivedAt)),
+        or(
+          and(ne(units.status, 'subscribed'), not(ownAllocation(job.id))),
+          isNotNull(units.archivedAt),
+        ),
       ),
     )
     .orderBy(asc(units.number))
@@ -477,9 +492,26 @@ async function assertBuyersUnused(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added)
 }
 
 /** Deletes and restores, in the order each record's references need. */
-async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
+async function removeAdded(
+  tx: DbOrTx,
+  ctx: Ctx,
+  jobId: string,
+  a: Added,
+): Promise<{ allocations: { subscriptionId: string; unitId: string }[] }> {
   const org = ctx.organizationId
   const subIds = a.subs.map((s) => s.id)
+  // Its own allocations first (Allocated on): the guard deletes only an `import` one while its
+  // job is undoing, and a unit leaves `allocated` only once no current allocation names it.
+  const allocations = await tx
+    .delete(unitAllocations)
+    .where(
+      and(
+        eq(unitAllocations.organizationId, org),
+        eq(unitAllocations.importJobId, jobId),
+        eq(unitAllocations.source, 'import'),
+      ),
+    )
+    .returning({ subscriptionId: unitAllocations.subscriptionId, unitId: unitAllocations.unitId })
   // Each matched unit goes back to what it was (code review 1). Not released first, while its
   // imported sale still exists: the status guard allows that move only for an undoing import.
   if (a.unreleasedUnits.length) {
@@ -490,7 +522,7 @@ async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
         and(
           eq(units.organizationId, org),
           inArray(units.id, a.unreleasedUnits),
-          eq(units.status, 'subscribed'),
+          inArray(units.status, ['subscribed', 'allocated']),
         ),
       )
   }
@@ -524,7 +556,7 @@ async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
         and(
           eq(units.organizationId, org),
           inArray(units.id, wereAvailable),
-          eq(units.status, 'subscribed'),
+          inArray(units.status, ['subscribed', 'allocated']),
         ),
       )
   }
@@ -575,6 +607,8 @@ async function removeAdded(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
         ),
       )
   }
+  allocations.sort((x, y) => (x.subscriptionId < y.subscriptionId ? -1 : 1))
+  return { allocations }
 }
 
 /** The job's own checks: undone already, not imported, past its 7 days, project read-only. */
@@ -632,8 +666,9 @@ export async function undoRegisterImport(
         ),
       )
     const openings = await undoOpeningPositions(tx, ctx, job.id)
+    let removed: Awaited<ReturnType<typeof removeAdded>>
     try {
-      await removeAdded(tx, ctx, job.id, a)
+      removed = await removeAdded(tx, ctx, job.id, a)
     } catch (e) {
       // Anything else that came to depend on these records (a key we don't check by name).
       if (isForeignKeyViolation(e)) throw used('Something now depends on a record it added')
@@ -651,6 +686,9 @@ export async function undoRegisterImport(
         // The file's hash, not its name: a name can carry a person's (security L5).
         fileSha256: job.fileSha256,
         sales: a.subs.length,
+        allocationsRemoved: removed.allocations.length,
+        // The import allocations it deleted, as ids (slice 6 PR 4).
+        removedAllocations: removed.allocations,
         unitsRemoved: a.createdUnits.length,
         unitsReleased: a.matchedUnits.length,
         buyersRemoved: a.createdContacts.length,

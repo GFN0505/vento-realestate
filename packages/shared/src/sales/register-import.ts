@@ -33,6 +33,7 @@ export const REGISTER_FIELDS = [
   'deposit',
   'months',
   'firstDueOn',
+  'allocatedOn',
   // Paid to date
   'paidToDate',
   'paidAsAt',
@@ -62,6 +63,7 @@ export const REGISTER_FIELD_GROUP: Readonly<Record<RegisterField, RegisterFieldG
   deposit: 'sale',
   months: 'sale',
   firstDueOn: 'sale',
+  allocatedOn: 'sale',
   paidToDate: 'paid',
   paidAsAt: 'paid',
 }
@@ -93,6 +95,7 @@ export const REGISTER_FIELD_LABELS: Readonly<Record<RegisterField, string>> = {
   deposit: 'Deposit (% or amount)',
   months: 'Months',
   firstDueOn: 'First instalment due',
+  allocatedOn: 'Allocated on',
   paidToDate: 'Paid to date',
   paidAsAt: 'Paid as at',
 }
@@ -171,6 +174,7 @@ export const REGISTER_FIELD_SYNONYMS: Readonly<Record<RegisterField, readonly st
     'first instalment date',
     '1st instalment',
   ],
+  allocatedOn: ['allocated on', 'allocation date', 'date allocated', 'date of allocation'],
   paidToDate: [
     'paid to date',
     'amount paid',
@@ -216,6 +220,7 @@ export const REGISTER_CELL_LIMITS: Readonly<Record<RegisterField, number>> = {
   deposit: 40,
   months: 20,
   firstDueOn: 40,
+  allocatedOn: 40,
   paidToDate: 40,
   paidAsAt: 40,
 }
@@ -259,6 +264,9 @@ export function registerMappingProblem(
   }
   if (paid && !sells) return incomplete('Map the buyer and sale columns to import paid to date.')
   if (mapping.paidAsAt && !mapping.paidToDate) return incomplete('Map a column to Paid to date.')
+  if (mapping.allocatedOn && !sells) {
+    return incomplete('Map the buyer and sale columns to import Allocated on.')
+  }
   return null
 }
 
@@ -375,6 +383,11 @@ export type RegisterRowValues = {
   buyer: RegisterBuyerValues | null
   sale: RegisterSaleValues | null
   opening: { amount: string; currency: Currency; asAt: string } | null
+  /**
+   * An allocation made before Vento Real Estate (slice 6 question 7): Import records it with no
+   * letter and the unit `allocated`. Paper allocations are taken as they are, with no threshold.
+   */
+  allocatedOn: string | null
 }
 
 export type CheckedRegisterRow = {

@@ -6,6 +6,7 @@ import {
   type ScheduleVoidReason,
 } from '@vento/shared'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { eachChunk } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { scheduleRows, subscriptionCharges } from '@/db/schema'
 import { badRequest, conflict } from '@/lib/errors'
@@ -60,28 +61,27 @@ export async function createSchedule(
   plan: { input: ScheduleInputParsed; digest: string; chargeIds: readonly string[] },
 ): Promise<ScheduleResult> {
   const built = planSchedule(plan.input, plan.digest)
-  await tx.insert(scheduleRows).values(
-    built.rows.map((r) => {
-      const chargeId = r.chargeIndex === null ? null : plan.chargeIds[r.chargeIndex]
-      if (r.chargeIndex !== null && !chargeId) {
-        throw new Error('createSchedule: a charge row has no subscription charge')
-      }
-      return {
-        organizationId: ctx.organizationId,
-        entityId: sub.entityId,
-        subscriptionId: sub.id,
-        version: 1,
-        position: r.position,
-        kind: r.kind,
-        instalmentNumber: r.instalmentNumber,
-        subscriptionChargeId: chargeId ?? null,
-        label: r.label,
-        dueOn: r.dueOn,
-        amount: r.amount,
-        currency: r.currency,
-      }
-    }),
-  )
+  const rows = built.rows.map((r) => {
+    const chargeId = r.chargeIndex === null ? null : plan.chargeIds[r.chargeIndex]
+    if (r.chargeIndex !== null && !chargeId) {
+      throw new Error('createSchedule: a charge row has no subscription charge')
+    }
+    return {
+      organizationId: ctx.organizationId,
+      entityId: sub.entityId,
+      subscriptionId: sub.id,
+      version: 1,
+      position: r.position,
+      kind: r.kind,
+      instalmentNumber: r.instalmentNumber,
+      subscriptionChargeId: chargeId ?? null,
+      label: r.label,
+      dueOn: r.dueOn,
+      amount: r.amount,
+      currency: r.currency,
+    }
+  })
+  await eachChunk(rows, (batch) => tx.insert(scheduleRows).values(batch))
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.schedule.created',

@@ -62,6 +62,16 @@ describe('the Import step', () => {
     expect(toasts.success).toHaveBeenCalledWith('Sales register imported · 11 rows')
   })
 
+  it('counts the sales allocated before Vento Real Estate under Sales', () => {
+    renderStep(countsFixture({ allocated: 2 }))
+    expect(screen.getByText('2 allocated before Vento Real Estate')).toBeVisible()
+  })
+
+  it('says nothing about allocation when no row has a date', () => {
+    renderStep()
+    expect(screen.queryByText(/allocated before Vento Real Estate/)).toBeNull()
+  })
+
   it('is off while a row still needs fixing, and says how many', () => {
     renderStep(countsFixture({ needsFix: 2 }))
     const button = screen.getByRole('button', { name: 'Import 11 rows' })

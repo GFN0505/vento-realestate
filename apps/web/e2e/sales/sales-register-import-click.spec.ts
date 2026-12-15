@@ -40,7 +40,7 @@ test('every button on every step, in dark mode', async ({ fixture, signInAt }, t
   await expect(page.getByText(/gardens-register\.csv/)).toBeVisible()
   await step(page, 'Next').click()
   await page.getByLabel('Field for Country').selectOption('')
-  await expect(page.getByText('12 of 13 columns matched.', { exact: false })).toBeVisible()
+  await expect(page.getByText('13 of 14 columns matched.', { exact: false })).toBeVisible()
   await page.getByLabel('Field for Country').selectOption('country')
   await expectAccessible(page)
   await step(page, 'Check rows').click()

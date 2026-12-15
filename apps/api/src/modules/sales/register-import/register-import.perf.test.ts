@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { logger } from '@/lib/logger'
-import { registerWorld, soldRow, stage, tableCounts, unsoldRow } from './register-import.test-world'
+import {
+  AS_AT,
+  dmy,
+  registerWorld,
+  soldRow,
+  stage,
+  tableCounts,
+  unsoldRow,
+} from './register-import.test-world'
 
 // The 2,000-row budget (plan §8 Performance): 1,000 sold on 24 months with paid to date and
 // 1,000 unsold. Check, Import and Undo each in one request, within the plan's limits. Before
@@ -46,5 +54,30 @@ describe.skipIf(process.env.PERF !== '1')('a 2,000-row sales register', () => {
     })
     expect(commitMs).toBeLessThan(15_000)
     expect(undoMs).toBeLessThan(4_000)
+  })
+
+  // Slice 6 PR 4: one file of 2,000 sold rows with paid to date and Allocated on used to fail at
+  // commit, its receipt_allocations insert binding more than Postgres' 65,535 parameters.
+  it('imports and undoes 2,000 sold rows in one file', { timeout: 300_000 }, async () => {
+    const w = await registerWorld(db)
+    const c = w.client()
+    const rows = Array.from({ length: 2 * SOLD }, (_, i) =>
+      soldRow(i + 1, i % 2 === 0 ? { allocatedOn: dmy(AS_AT) } : {}),
+    )
+    const before = await tableCounts(db, w.org.id)
+    const jobId = await stage(c, w.vg.id, rows)
+    await c.sales.registerImport.check({ jobId })
+    let t = performance.now()
+    const out = await c.sales.registerImport.commit({ jobId })
+    const commitMs = performance.now() - t
+    expect(out.summary).toMatchObject({ sales: 2 * SOLD, allocated: SOLD })
+    t = performance.now()
+    await c.sales.registerImport.undo({ jobId })
+    const undoMs = performance.now() - t
+    expect(await tableCounts(db, w.org.id)).toEqual(before)
+    logger.info('sales register import perf ms (2,000 sold rows)', {
+      import: Math.round(commitMs),
+      undo: Math.round(undoMs),
+    })
   })
 })
