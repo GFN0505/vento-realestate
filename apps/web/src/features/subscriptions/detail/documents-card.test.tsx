@@ -60,6 +60,24 @@ describe('the Documents card', () => {
     expect(setTerms).toHaveBeenCalled()
   })
 
+  it('says held AML cash is not counted beside a low %', () => {
+    card(
+      subscriptionFixture({
+        money: { held: '6000000.00', clearedPercentPaid: 30 },
+        allocation: {
+          state: 'not_ready',
+          reason: 'below_threshold',
+          reasonText: '30% paid · allocation from 50%',
+        },
+        can: { allocate: false },
+      }),
+    )
+    expect(screen.getByText('30% paid · allocation from 50%')).toBeVisible()
+    expect(
+      screen.getByText("₦6,000,000.00 is held for AML review and isn't counted."),
+    ).toBeVisible()
+  })
+
   it('lists AL-0031 with Download PDF, Email again and Reissue letter once allocated', async () => {
     const user = userEvent.setup()
     const { allocation, onReissue } = card(allocatedFixture())

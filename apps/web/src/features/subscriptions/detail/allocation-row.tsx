@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { canShareFiles } from '@/lib/pdf-share'
-import { atVersionCap, importedLine, VERSION_CAP_LINE } from './allocation-words'
+import { atVersionCap, heldLine, importedLine, VERSION_CAP_LINE } from './allocation-words'
 import { LetterVersions } from './letter-versions'
 import type { useLetterActions } from './use-letter-actions'
 
@@ -46,11 +46,14 @@ export function AllocationRow({ s, actions, onReissue, onSetTerms }: Props) {
   if (a.state === 'not_applicable') return null
   if (a.state === 'ready') return <Line title="Allocation letter" badge={READY} />
   if (a.state === 'not_ready') {
+    // Held AML cash isn't counted: said beside any reason, so a low % explains itself.
+    const held = a.reason === 'held_cash' ? null : heldLine(s.money)
     return (
       <div className="flex flex-col items-start gap-2">
         <Line title="Allocation letter" badge={NOT_YET}>
           {a.reasonText ?? undefined}
         </Line>
+        {held && <p className="-mt-2 pb-2.5 text-muted-foreground text-xs">{held}</p>}
         {a.reason === 'terms_placeholder' && onSetTerms && (
           <Button size="sm" variant="outline" onClick={onSetTerms} className="max-md:h-11">
             Set letter terms
