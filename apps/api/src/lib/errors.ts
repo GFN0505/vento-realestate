@@ -242,6 +242,10 @@ export type GuardName =
   | 'import_jobs_undone_now'
   | 'import_stamp_born'
   | 'import_stamp_fixed'
+  | 'unit_allocations_flow'
+  | 'unit_allocations_unit_matches'
+  | 'unit_allocations_kept'
+  | 'sales_contract_versions_flow'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

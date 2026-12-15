@@ -318,6 +318,8 @@ export const salesSettings = pgTable(
     holdLimit: smallint().notNull().default(10),
     /** The finish a new unit type starts with (Add units); null = not stated. */
     defaultFinishState: finishState(),
+    /** Slice 6: allocation letters from this whole % of cleared money paid. */
+    allocationThresholdPercent: smallint().notNull().default(50),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,
@@ -332,5 +334,9 @@ export const salesSettings = pgTable(
     check('sales_settings_offer_range', sql`${t.offerDays} between 1 and 30`),
     check('sales_settings_fx_tolerance_range', sql`${t.fxTolerancePercent} between 0 and 100`),
     check('sales_settings_hold_limit_range', sql`${t.holdLimit} between 1 and 200`),
+    check(
+      'sales_settings_allocation_threshold_range',
+      sql`${t.allocationThresholdPercent} between 1 and 100`,
+    ),
   ],
 )

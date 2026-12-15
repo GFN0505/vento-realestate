@@ -9,6 +9,7 @@ export type CounterKind =
   | 'goods_receipt'
   | 'subscription'
   | 'letter_of_offer'
+  | 'allocation_letter'
   | 'receipt'
   | 'application'
 
