@@ -202,8 +202,11 @@ export const badRequestReason = z.enum([
   // Payments slice 5: refunds.
   /** A changed deduction above what was received. */
   'kept_over_received',
-  /** A refund payment dated after today (Lagos) or before the sale. */
+  /** A refund payment dated after today (Lagos) or before the sale ended. */
   'paid_on',
+  // Sales slice 7: ending a sale.
+  /** Takes effect on a day before the sale was made or after today (Lagos). */
+  'effective_on',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -665,6 +668,19 @@ export const conflictReason = z.enum([
   'over_due',
   /** The account isn't the refund company's, live, in the refund's currency. */
   'account_unavailable',
+  // Sales slice 7: ending a sale (decision 0051). Each message names the sale or receipt.
+  /** Not offered or active (cancel), or not active (default). */
+  'not_endable',
+  /** Mark as defaulted with nothing overdue. */
+  'not_overdue',
+  /** Cash held for AML review on the sale: clear or reverse it first. */
+  'cash_held',
+  /** A receipt reversal on the sale waits for approval: decide it first. */
+  'reversal_waiting',
+  /** An ending of the sale already waits for approval. */
+  'end_waiting',
+  /** What the sale received moved while the sheet was open. */
+  'money_received',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -753,6 +769,8 @@ export const errorMap = {
        * `waiting_for_approval`: the BoQ change waiting on this item or import (Cancel request).
        */
       requestId: id.optional(),
+      /** Slice 7 `cash_held` / `reversal_waiting`: the receipt to open. */
+      receiptId: id.optional(),
       /** `name_taken` / `rc_number_taken` on vendors: the live vendor to open instead. */
       vendor: z.object({ id, name: z.string() }).optional(),
       /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */

@@ -78,6 +78,17 @@ export const statementSnapshot = z.object({
   ),
   /** Paid before Vento Real Estate (an imported sale), as at its date. */
   opening: z.object({ amount, asAt: isoDate }).nullable(),
+  /**
+   * Sales slice 7: how the sale ended and what is owed back (decision 0051); null while open.
+   * Never the reason or the note: those are the developer's.
+   */
+  ending: z
+    .object({
+      kind: z.enum(['cancelled', 'defaulted']),
+      endedOn: isoDate,
+      refund: z.object({ due: amount, refunded: amount, outstanding: amount }).nullable(),
+    })
+    .nullable(),
   paymentInstructions: z.object({
     accounts: z.array(
       z.object({ bankName: z.string(), accountName: z.string(), accountNumber: z.string() }),

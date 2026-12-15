@@ -125,7 +125,25 @@ describe('approvals catalog', () => {
       'sales.price_list.approve',
       'sales.discount.approve',
       'finance.receipt.reverse',
+      'sales.subscription.end',
     ])
+  })
+
+  it('never ends a sale with money received on one word: Finance, then Owner (decision 0051)', () => {
+    const meta = APPROVAL_ACTIONS['sales.subscription.end']
+    expect(meta).toMatchObject({
+      module: 'sales',
+      feature: 'sales',
+      hasAmount: true,
+      irreversible: true,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      defaults: [{ minAmount: null, steps: [['finance'], ['owner']] }],
+    })
+    const label = (title: string) =>
+      meta.approveLabel({ title, recordLabel: 'SUB-0098', amountText: null })
+    expect(label('Default SUB-0098 · Tunde Bakare')).toBe('Approve default')
+    expect(label('Cancel SUB-0098 · Tunde Bakare')).toBe('Approve cancellation')
   })
 
   it('sends every price list to Finance, refusing when nobody else can approve (decision 0040)', () => {

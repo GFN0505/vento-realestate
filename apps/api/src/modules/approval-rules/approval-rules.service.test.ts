@@ -45,8 +45,9 @@ describe('approval rules: reading', () => {
         ['sales.price_list.approve', ['Finance']],
         ['sales.discount.approve', ['Owner']],
         ['finance.receipt.reverse', ['Owner or Finance']],
+        ['sales.subscription.end', ['Finance → Owner']],
       ])
-      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], [], [], []])
+      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], [], [], [], []])
       expect(list.items[0]?.rules[0]).toMatchObject({
         whenText: 'Any amount',
         entities: 'all',

@@ -476,6 +476,9 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     salesWhat.subscriptionCompleted,
   ),
   'sales.subscription.lapsed': s('sales', 'An offer lapsed', salesWhat.subscriptionLapsed),
+  'sales.subscription.end_requested': s('sales', 'Asked to end a subscription'),
+  'sales.subscription.cancelled': s('sales', 'Cancelled a subscription'),
+  'sales.subscription.defaulted': s('sales', 'Marked a subscription as defaulted'),
   'sales.discount.requested': s(
     'sales',
     'Asked for a discount above the limit',
@@ -490,6 +493,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Recorded an allocation from the sales register',
     salesWhat.allocationRecorded,
   ),
+  'sales.allocation.ended': s('sales', 'Ended an allocation'),
   'sales.document.uploaded': s('sales', 'Uploaded a signed contract', salesWhat.documentUploaded),
   'sales.contract.removed': s('sales', 'Removed a signed contract', salesWhat.contractRemoved),
   'sales.contract.link_issued': s('sales', 'Opened a signed contract', salesWhat.contractOpened),

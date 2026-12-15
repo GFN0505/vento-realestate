@@ -110,6 +110,8 @@ export function subscriptionFixture(patch: Patch = {}): SubscriptionDetail {
     contract: null,
     contractOnFile: null,
     reservations: [],
+    ending: null,
+    pendingEnd: null,
     version: 4,
     can: {
       extendOffer: false,
@@ -123,6 +125,8 @@ export function subscriptionFixture(patch: Patch = {}): SubscriptionDetail {
       seeContract: true,
       removeContract: false,
       seeRemovedContracts: false,
+      cancel: false,
+      markDefaulted: false,
       ...can,
     },
     warnings: [],
