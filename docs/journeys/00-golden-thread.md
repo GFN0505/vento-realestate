@@ -45,7 +45,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 8. Lekki Realty registers a lead from the partner portal. Adaeze Okonkwo arrives from an Instagram campaign; Chidi Eze from a UK webinar. → J-RLT-01, J-SAL-02
 9. Grace subscribes Adaeze to **Victoria Gardens A-14** for ₦85,000,000 on a 24-month plan: 30% deposit, then 24 monthly instalments. Chidi subscribes to **Parkview B-02** on a plan fixed in GBP (£42,000), with the ₦ equivalent shown. Letters of offer go out on WhatsApp. → J-SAL-03
 10. Grace records Chidi's KYC with his passport, and Ngozi verifies it; source of funds is asked for every buyer until compliance confirms the threshold. → J-SAL-09, J-CMP-01
-11. Adaeze's contract of sale is generated, approved by Ngozi and e-signed. → J-DOC-01
+11. Grace uploads Adaeze's signed contract of sale (R1); generating and e-signing it is R3. → J-SAL-07, J-DOC-01
 
 ### 4. Money (Tunde Ola, Aisha)
 12. Chidi sends his deposit in GBP. Tunde records it at the CBN rate of the day; the NGN equivalent posts to the Parkview SPV's ledger. → J-FIN-04
@@ -63,7 +63,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 20. Kemi runs November payroll for the SPV's staff; Aisha approves; payslips go out. Halima's site workers are paid weekly from attendance. → J-HR-01, J-HR-02
 
 ### 7. Handover and estate (Kunle, Ope)
-21. Adaeze completes payment. Her allocation letter is issued, the handover checklist is walked with her on site, and A-14 moves to `handed_over`. → J-SAL-07
+21. Adaeze completes payment (her allocation letter was issued once she had paid 50% with KYC verified, A-14 `allocated`); the handover checklist is walked with her on site, and A-14 moves to `handed_over`. → J-SAL-07
 22. Victoria Gardens becomes an **estate**. Ope bills the first quarter's service charge and resolves a borehole pump request. → J-FAC-01, J-FAC-02
 
 ### 8. The view from the top (Olumide)
