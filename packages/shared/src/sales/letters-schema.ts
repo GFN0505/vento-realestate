@@ -2,9 +2,9 @@ import { z } from 'zod'
 import { currency, isoDate } from '../common/schemas'
 import { fxRateSource } from './subscriptions-schema'
 
-// The letter of offer's snapshot (Sales plan §2, decision 0037): everything the PDF prints,
-// frozen in the create or extend transaction, so branding, terms or a price list changing later
-// never changes an issued letter. Buyer: name and address only (never phone, email or an ID).
+// The letters' snapshots (Sales plan §2, decision 0037): everything a letter's PDF prints, frozen
+// in the transaction that issues it, so branding, terms or a price list changing later never
+// changes an issued letter. Buyer: name and address only (never phone, email or an ID).
 // `version` is the snapshot's own schema version; a renderer refuses one it doesn't know.
 
 const amount = z.string().regex(/^-?\d{1,14}\.\d{2}$/)
@@ -12,8 +12,11 @@ const hex = z.string().regex(/^#[0-9A-F]{6}$/)
 
 export const LETTER_SNAPSHOT_VERSION = 1
 
-export const letterOfOfferSnapshot = z.object({
-  version: z.literal(LETTER_SNAPSHOT_VERSION),
+/**
+ * What every letter's snapshot shares (the letterhead, the parties, the unit and the terms), so
+ * each letter kind extends it and the shared PDF parts and email headers read the same fields.
+ */
+export const letterHead = z.object({
   number: z.string(),
   letterVersion: z.number().int().min(1),
   subscriptionNumber: z.string(),
@@ -50,6 +53,12 @@ export const letterOfOfferSnapshot = z.object({
   project: z.object({ name: z.string(), location: z.string() }),
   /** "C of O granted", from Land; null when nothing is known. */
   titleStage: z.string().nullable(),
+  terms: z.object({ body: z.string(), isPlaceholder: z.boolean() }),
+})
+export type LetterHead = z.infer<typeof letterHead>
+
+export const letterOfOfferSnapshot = letterHead.extend({
+  version: z.literal(LETTER_SNAPSHOT_VERSION),
   price: z.object({
     currency,
     listPrice: amount,
@@ -80,7 +89,6 @@ export const letterOfOfferSnapshot = z.object({
     /** No account to print yet: "Payment details will follow from our finance team." */
     missing: z.boolean(),
   }),
-  terms: z.object({ body: z.string(), isPlaceholder: z.boolean() }),
 })
 export type LetterOfOfferSnapshot = z.infer<typeof letterOfOfferSnapshot>
 
