@@ -1,4 +1,4 @@
-import type { PermissionModule, SystemRoleKey } from '@vento/shared'
+import type { FeatureKey, PermissionModule, SystemRoleKey } from '@vento/shared'
 import { can } from '@/lib/permissions'
 import type { KpiGlyphName } from './kpi-glyphs'
 import { canViewModule, type NavAccess } from './nav'
@@ -23,12 +23,15 @@ export type LiveKpi =
   | 'sales_sold_month'
   | 'sales_offers'
   | 'sales_booked'
+  | 'sales_overdue'
 
 export type HomeKpi = {
   label: string
   icon: KpiGlyphName
   module: PermissionModule
   live?: LiveKpi
+  /** A feature it needs beside its module's (Overdue: payments' ageing, `finance`). */
+  flag?: FeatureKey
 }
 
 const SALES_BOOKED: HomeKpi = {
@@ -36,6 +39,15 @@ const SALES_BOOKED: HomeKpi = {
   icon: 'key-round',
   module: 'sales',
   live: 'sales_booked',
+}
+
+/** Sales slice 7: overdue in naira, from payments' ageing (Sales and the MD). */
+const OVERDUE: HomeKpi = {
+  label: 'Overdue',
+  icon: 'calendar-clock',
+  module: 'sales',
+  live: 'sales_overdue',
+  flag: 'finance',
 }
 
 const EXECUTIVE: readonly HomeKpi[] = [
@@ -47,7 +59,7 @@ const EXECUTIVE: readonly HomeKpi[] = [
     live: 'projects_completion',
   },
   { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
-  { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
+  OVERDUE,
   // Sales slice 3: value activated this year with units sold of all (the MD's tile).
   SALES_BOOKED,
 ]
@@ -74,8 +86,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
   // The Sales spec's set: *Units available* from slice 1, *Sold this month* and *Offers waiting*
-  // from slice 3, and *Sales booked* in the fourth place until *Overdue* goes live with slice 6:
-  // no "not live yet" tile on a sales Home (PR 6 review).
+  // from slice 3, and *Overdue* (slice 7) fourth; without `finance` *Sales booked* takes its place.
   sales: [
     { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
     {
@@ -85,6 +96,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
       live: 'sales_units_available',
     },
     { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+    OVERDUE,
     SALES_BOOKED,
   ],
   finance: [
@@ -121,6 +133,7 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
   for (const kpi of candidates) {
     if (picked.length === TILES) break
     if (!canViewModule(access, kpi.module)) continue
+    if (kpi.flag && !access.features.has(kpi.flag)) continue
     if (picked.some((p) => p.label === kpi.label)) continue
     picked.push(kpi)
   }

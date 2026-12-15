@@ -12,6 +12,8 @@ import {
   type ApplicationQueueRow,
   allocationQueueRows,
   applicationQueueRows,
+  type PromiseQueueRow,
+  promiseQueueRows,
   type QueueParts,
   queueEmpty,
   SALES_QUEUE_COPY,
@@ -20,12 +22,13 @@ import {
 const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-2'
 
-type Row = ApplicationQueueRow | AllocationQueueRow
+type Row = ApplicationQueueRow | AllocationQueueRow | PromiseQueueRow
 
 /**
- * The Sales queue (spec "Role homes", items 4 and 6): applications waiting for review, oldest
- * first, then sales ready for allocation, oldest activation first (slice 6), five of each at
- * most, in the top bar's company and project. **Review** opens an application; **Issue allocation
+ * The Sales queue (spec "Role homes", items 4, 6 and 7): buyers who promised to pay today and are
+ * still overdue (slice 7, due today, so first), applications waiting for review, oldest first,
+ * then sales ready for allocation, oldest activation first (slice 6), five of each at most, in
+ * the top bar's company and project. **Review** opens an application; **Issue allocation
  * letter** opens the subscription on its confirm (`?allocate=1`). **Show all** goes to the list.
  */
 export function SalesQueue() {
@@ -61,6 +64,7 @@ export function SalesQueue() {
   }
   if (!data) return <HomeQueueSkeleton aside={SALES_QUEUE_COPY.oldestFirst} />
   const rows: Row[] = [
+    ...promiseQueueRows(data.queue.promises),
     ...applicationQueueRows(data.queue.applications),
     ...allocationQueueRows(data.queue.allocations),
   ]
@@ -71,7 +75,15 @@ export function SalesQueue() {
       empty={queueEmpty(parts)}
       aside={<ShowAll queue={data.queue} />}
       renderLink={(row, props) =>
-        'subscriptionId' in row ? (
+        row.key.startsWith('promise-') && 'subscriptionId' in row ? (
+          <Link
+            to="/sales/subscriptions/{-$subscriptionId}"
+            params={{ subscriptionId: row.subscriptionId }}
+            search={(prev) => ({ entity: prev.entity, project: prev.project })}
+            preload="intent"
+            {...props}
+          />
+        ) : 'subscriptionId' in row ? (
           <Link
             to="/sales/subscriptions/{-$subscriptionId}"
             params={{ subscriptionId: row.subscriptionId }}
@@ -98,9 +110,21 @@ function ShowAll({ queue }: { queue: SalesHome['queue'] }) {
   const applications = queue.applications.length + queue.more
   const allocations = queue.allocations.length + queue.allocationsMore
   const both = queue.more > 0 && queue.allocationsMore > 0
-  if (!queue.more && !queue.allocationsMore) return SALES_QUEUE_COPY.oldestFirst
+  if (!queue.more && !queue.allocationsMore && !queue.promisesMore) {
+    return SALES_QUEUE_COPY.oldestFirst
+  }
   return (
     <span className="flex flex-wrap gap-x-3">
+      {queue.promisesMore > 0 && (
+        <Link
+          to="/sales/overdue"
+          search={(prev) => ({ entity: prev.entity, project: prev.project })}
+          preload="intent"
+          className={link}
+        >
+          {SALES_QUEUE_COPY.allPromised(queue.promises.length + queue.promisesMore)}
+        </Link>
+      )}
       {queue.more > 0 && (
         <Link
           to="/sales/applications/{-$applicationId}"

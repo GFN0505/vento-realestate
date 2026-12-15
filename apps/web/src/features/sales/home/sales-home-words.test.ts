@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   allocationQueueRows,
+  amountText,
   applicationQueueRows,
   availabilityLine,
   availableValueLine,
   byProjectLine,
+  overdueTileWords,
+  promiseQueueRows,
   queueEmpty,
 } from './sales-home-words'
 
@@ -108,5 +111,54 @@ describe('the Sales queue’s allocations', () => {
     expect(queueEmpty({ applications: true, allocations: false })).toBe(
       'No applications to review.',
     )
+  })
+})
+
+describe('the Overdue tile and promises (slice 7)', () => {
+  const overdue = {
+    amountNgnApprox: '12600000.00',
+    approximate: false,
+    buyers: 1,
+    sales: 1,
+    byCurrency: [{ currency: 'NGN' as const, amount: '12600000.00', sales: 1 }],
+  }
+
+  it('reads "₦12.6m · 1 buyer", with "≈" when a foreign sale is in it', () => {
+    expect(overdueTileWords(overdue)).toEqual({ value: '₦12.6m', detail: '1 buyer' })
+    expect(overdueTileWords({ ...overdue, approximate: true, buyers: 3 })).toEqual({
+      value: '≈ ₦12.6m',
+      detail: '3 buyers',
+    })
+  })
+
+  it('says everyone is up to date when nobody is behind', () => {
+    expect(overdueTileWords({ ...overdue, amountNgnApprox: '0.00', buyers: 0, sales: 0 })).toEqual({
+      value: '₦0',
+      detail: 'Everyone’s up to date',
+    })
+  })
+
+  it('writes amounts from the string, in their own currency', () => {
+    expect(amountText('12600000.00', 'NGN')).toBe('₦12,600,000.00')
+    expect(amountText('4900.5', 'GBP')).toBe('£4,900.50')
+  })
+
+  it('reads "Tunde Bakare promised to pay today" → Open subscription', () => {
+    const [row] = promiseQueueRows([
+      {
+        subscriptionId: '01900000-0000-7000-8000-000000000098',
+        number: 'SUB-0098',
+        buyerName: 'Tunde Bakare',
+        unitNumber: 'C-09',
+        amount: '12600000.00',
+        currency: 'NGN',
+      },
+    ])
+    expect(row).toMatchObject({
+      title: 'Tunde Bakare promised to pay today',
+      meta: 'C-09 · ₦12,600,000.00 overdue',
+      due: { text: 'Today', tone: 'amber', badge: 'Promised' },
+      action: 'Open subscription',
+    })
   })
 })
