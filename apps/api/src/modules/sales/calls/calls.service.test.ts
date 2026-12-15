@@ -240,7 +240,9 @@ describe('sales.calls.history', { timeout: 30_000 }, () => {
       expect((await contactHistory(ctx, sub, addDays(TODAY, 4))).promiseOn).toBeNull()
       await log(w.grace.user, 'reached')
       const after = await history()
-      expect(after.items.map((i) => [i.outcome, i.loggedBy.id])).toEqual([
+      expect(
+        after.items.map((i) => (i.kind === 'call' ? [i.outcome, i.loggedBy.id] : [i.kind])),
+      ).toEqual([
         ['reached', w.grace.user.id],
         ['promised_to_pay', w.org.owner.id],
         ['promised_to_pay', w.grace.user.id],
@@ -258,7 +260,9 @@ describe('sales.calls.history', { timeout: 30_000 }, () => {
         note: NOTE,
       })
       const noteFor = async (user: typeof w.grace.user) =>
-        (await w.client(user).client.sales.calls.history({ subscriptionId: sub })).items[0]?.note
+        (await w.client(user).client.sales.calls.history({ subscriptionId: sub })).items.flatMap(
+          (i) => (i.kind === 'call' ? [i.note] : []),
+        )[0]
       expect(await noteFor(w.grace.user)).toBe(NOTE)
       expect(await noteFor(w.org.owner)).toBe(NOTE)
       expect(await noteFor(w.viewer.user)).toBeNull()

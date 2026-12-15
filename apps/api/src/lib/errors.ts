@@ -248,6 +248,8 @@ export type GuardName =
   | 'unit_allocations_kept'
   | 'sales_contract_versions_flow'
   | 'sales_calls_flow'
+  | 'payment_reminders_flow'
+  | 'payment_reminder_rows_flow'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

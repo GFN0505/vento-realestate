@@ -80,10 +80,13 @@ function payLine(f: ReminderFacts): string {
   return f.currency === 'NGN' ? `Pay to ${to}` : `Pay by foreign transfer to ${to}`
 }
 
-function dueWords(r: ReminderFactRow, f: ReminderFacts, today: string): string {
-  const when = r.dueOn === today ? `today, ${dueDateText(r.dueOn)}` : `on ${dueDateText(r.dueOn)}`
-  return `${inSentence(r.label)} of ${moneyText(r.owing, f.currency)} is due ${when}`
-}
+/** "instalment 2 of ₦2,479,167.00". */
+const what = (r: ReminderFactRow, f: ReminderFacts) =>
+  `${inSentence(r.label)} of ${moneyText(r.owing, f.currency)}`
+
+/** "is due on 14 Feb 2027" / "is due today, 14 Feb 2027". */
+const when = (r: ReminderFactRow, today: string) =>
+  r.dueOn === today ? `is due today, ${dueDateText(r.dueOn)}` : `is due on ${dueDateText(r.dueOn)}`
 
 /**
  * The reminder's subject and lines, exactly as the buyer reads them, as at `today` (Lagos: the
@@ -99,10 +102,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     lines.push(
       `Hello ${first}, ${moneyText(f.overdue.amount, f.currency)} for ${unit} is overdue since ${dueDateText(f.overdue.since)}.`,
     )
-    for (const r of coming) {
-      const words = dueWords(r, f, today)
-      lines.push(`Also, ${words}.`)
-    }
+    for (const r of coming) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
     lines.push(
       input.replies
@@ -111,14 +111,8 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     )
   } else {
     const [lead, ...rest] = coming
-    if (lead) {
-      const words = dueWords(lead, f, today)
-      lines.push(`Hello ${first}, ${words} for ${unit}.`)
-    }
-    for (const r of rest) {
-      const words = dueWords(r, f, today)
-      lines.push(`Also, ${words}.`)
-    }
+    if (lead) lines.push(`Hello ${first}, ${what(lead, f)} for ${unit} ${when(lead, today)}.`)
+    for (const r of rest) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
   }
   if (input.replies) lines.push('Already paid? Reply with the transfer reference.')

@@ -18,6 +18,7 @@ import {
   contacts,
   importJobRows,
   importJobs,
+  paymentReminders,
   priceListPrices,
   receipts,
   reservations,
@@ -280,6 +281,10 @@ async function assertUnused(
       called: sql<boolean>`exists (select 1 from ${salesCalls} sc
         where sc.organization_id = ${qualified(subscriptions.organizationId)}
           and sc.subscription_id = ${qualified(subscriptions.id)})`,
+      // Slice 7: reminders are kept for good (0081): the buyer was written to about this sale.
+      reminded: sql<boolean>`exists (select 1 from ${paymentReminders} pr
+        where pr.organization_id = ${qualified(subscriptions.organizationId)}
+          and pr.subscription_id = ${qualified(subscriptions.id)})`,
       rescheduled: sql<boolean>`exists (select 1 from ${scheduleRows} r
         where r.organization_id = ${qualified(subscriptions.organizationId)}
           and r.subscription_id = ${qualified(subscriptions.id)} and r.version > 1)`,
@@ -293,6 +298,7 @@ async function assertUnused(
     if (s.letter) throw used(`${ref} has ${letterWords(s.letter)}`)
     if (s.contract) throw used(`${ref} has a signed contract`)
     if (s.called) throw used(`${ref} has a call logged`)
+    if (s.reminded) throw used(`${ref} has a reminder sent`)
     const was = recorded.get(s.id)
     if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {
       throw used(`${ref} has changed`)

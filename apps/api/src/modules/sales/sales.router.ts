@@ -1,3 +1,4 @@
+import { lagosTodayIso } from '@vento/shared'
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
@@ -7,6 +8,7 @@ import {
   schedulesRouter,
   subscriptionReceiptsRouter,
 } from '@/modules/payments/payments.router'
+import { previewManual, sendManual } from '@/modules/payments/seam'
 import { member } from '@/orpc'
 import { allocate } from './allocation/allocate'
 import { reissueAllocation } from './allocation/reissue'
@@ -108,6 +110,10 @@ const logCalls = requirePermission('sales', 'create', 'log calls')
 // Caps per person: logging writes for good; the list reads every buyer's phone (security review).
 const callLogLimit = userRateLimit('sales.calls.log', 30)
 const overdueListLimit = userRateLimit('sales.overdue.list', 120)
+const historyLimit = userRateLimit('sales.calls.history', 120)
+// Send reminder (plan §6): Sales edit; emails reach buyers, so as letters (30 a minute).
+const remind = requirePermission('sales', 'edit', 'send reminders to buyers')
+const reminderPreviewLimit = userRateLimit('sales.reminders.preview', 30)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -406,8 +412,24 @@ export const salesRouter = {
     ),
     history: member.sales.calls.history
       .use(seeCalls)
+      .use(historyLimit)
       .handler(({ context, input }) =>
         contactHistory(serviceContext(context), input.subscriptionId),
+      ),
+  },
+  // Payments' words and record (the seam); `finance` gates both (NOT_FOUND without it).
+  reminders: {
+    preview: member.sales.reminders.preview
+      .use(remind)
+      .use(reminderPreviewLimit)
+      .handler(({ context, input }) =>
+        previewManual(serviceContext(context), input.subscriptionIds, lagosTodayIso()),
+      ),
+    send: member.sales.reminders.send
+      .use(remind)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        sendManual(serviceContext(context), context.mailer, input, lagosTodayIso()),
       ),
   },
 }
