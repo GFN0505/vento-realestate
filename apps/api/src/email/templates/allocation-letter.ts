@@ -19,7 +19,7 @@ export function allocationLetterEmail(s: AllocationLetterSnapshot): RenderedEmai
     `Dear ${first},`,
     `Unit ${s.unit.number} is allocated to you. You've paid ${moneyText(m.cleared, m.currency)} of ${moneyText(m.contractTotal, m.currency)} (${m.clearedPercentPaid}%).`,
     ...(new Decimal(m.held).greaterThan(0)
-      ? [`${moneyText(m.held, m.currency)} more is held for review.`]
+      ? [`${moneyText(m.held, m.currency)} more is received, its receipt to follow.`]
       : []),
     ...(m.nextDue
       ? [

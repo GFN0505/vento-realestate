@@ -79,7 +79,7 @@ function Letter({ s }: { s: AllocationLetterSnapshot }) {
       />
       {new Decimal(m.held).greaterThan(0) ? (
         <Text style={{ color: MUTED, marginBottom: 4 }}>
-          {moneyText(m.held, cur)} more is held for review.
+          {moneyText(m.held, cur)} more is received, its receipt to follow.
         </Text>
       ) : null}
       <Line label="Balance" value={moneyText(m.balance, cur)} />
