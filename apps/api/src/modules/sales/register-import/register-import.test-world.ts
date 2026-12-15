@@ -32,7 +32,7 @@ export const AS_AT = addDays(TODAY, -13)
 /** "15/06/2026": the register's day-first dates. */
 export const dmy = (iso: string) => iso.split('-').reverse().join('/')
 
-/** Every field mapped, columns A to U. */
+/** Every field mapped, columns A to V. */
 export const MAPPING: RegisterMapping = {
   unitNumber: 'A',
   block: 'B',
@@ -55,6 +55,7 @@ export const MAPPING: RegisterMapping = {
   firstDueOn: 'S',
   paidToDate: 'T',
   paidAsAt: 'U',
+  allocatedOn: 'V',
 }
 
 /** Without the paid-to-date columns. */
@@ -159,6 +160,7 @@ export async function tableCounts(tx: DbOrTx, organizationId: string) {
     'schedule_rows',
     'receipts',
     'receipt_allocations',
+    'unit_allocations',
   ] as const
   type Table = (typeof tables)[number]
   const out = {} as Record<Table, number>
