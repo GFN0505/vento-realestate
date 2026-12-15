@@ -56,5 +56,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0048](0048-imported-sales-carry-their-import.md) | Imported sales carry their import; Undo deletes them inside the undoing transaction only | accepted (14 Dec 2026) |
 | [0049](0049-an-allocation-is-a-record-and-the-units-allocated-follows-it.md) | An allocation is a record, and the unit's `allocated` follows it | accepted (15 Dec 2026) |
 | [0050](0050-jit-off-for-the-apps-connections.md) | JIT off for the app's connections | accepted (15 Dec 2026) |
+| [0052](0052-automatic-reminders-are-sent-at-most-once-per-row-and-stage.md) | Automatic reminders are sent at most once per row and stage | accepted (15 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
