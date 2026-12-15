@@ -1,101 +1,32 @@
-import {
-  type emailLetterInput,
-  type LetterOfOfferSnapshot,
-  type letterLinkInput,
-  letterOfOfferSnapshot,
-  letterRef,
-} from '@vento/shared'
-import { and, desc, eq, sql } from 'drizzle-orm'
-import { createElement } from 'react'
+import type { emailLetterInput, letterLinkInput } from '@vento/shared'
+import { and, desc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { contacts, files, salesDocuments, subscriptions } from '@/db/schema'
-import { loadLogo } from '@/documents/pdf/brand'
-import { LetterOfOfferDocument } from '@/documents/pdf/letter-of-offer'
-import { renderPdf } from '@/documents/pdf/render'
+import { contacts, salesDocuments, subscriptions } from '@/db/schema'
 import { type Mailer, withSafeHeaders } from '@/email/mailer'
-import { letterOfOfferEmail } from '@/email/templates/letter-of-offer'
 import { errorSummary } from '@/lib/error-summary'
 import { conflict, notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { signDownload, storeGenerated } from '@/modules/files/files.records'
+import { signDownload } from '@/modules/files/files.records'
+import { fileNameOf, type LetterCtx, type LetterRow, letterBytes, storedFile } from './letter-files'
+import { LETTER_KINDS, type LetterKind } from './letter-kinds'
 import { subscriptionScope } from './subscription-access'
 
-// The letter's PDF and email (slice 3 plan §2, §9, decision 0037): rendered right after the
-// transaction that issued it (the email needs it), stored once per version under
-// `letter_of_offer_pdf`, and signed on each download. A render failure leaves the letter issued
-// without a file (the next download retries); an email failure never undoes the sale. A void
-// letter gets a "VOID" re-render on its first download after voiding; the original stays.
+// A letter to the buyer, for every letter kind (slice 3 plan §2, §9, decision 0037): rendered
+// right after the transaction that issued it (the email needs it) and signed on each download
+// (letter-files.ts). A render failure leaves the letter issued without a file (the next download
+// retries); an email failure never undoes the sale.
 
-type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'user' | 'storage'>
+type Ctx = LetterCtx
 
 export type LetterDelivery = { number: string; emailed: 'sent' | 'failed' | 'skipped' | 'held' }
 
-type LetterRow = {
-  id: string
-  subscriptionId: string
-  number: number
-  version: number
-  status: 'issued' | 'superseded' | 'void'
-  fileId: string | null
-  voidFileId: string | null
-  snapshot: unknown
-}
-
-const letterColumns = {
-  id: salesDocuments.id,
-  subscriptionId: salesDocuments.subscriptionId,
-  number: salesDocuments.number,
-  version: salesDocuments.version,
-  status: salesDocuments.status,
-  fileId: salesDocuments.fileId,
-  voidFileId: salesDocuments.voidFileId,
-  snapshot: salesDocuments.snapshot,
-}
-
-const fileNameOf = (l: Pick<LetterRow, 'number' | 'version' | 'status'>) =>
-  `${letterRef(l.number)}${l.version > 1 ? `-v${l.version}` : ''}${l.status === 'void' ? '-void' : ''}.pdf`
-
-function pdfFailed() {
-  return conflict('pdf_failed', "We couldn't make the PDF. Try again.")
-}
-
-async function render(ctx: Ctx, tx: DbOrTx, s: LetterOfOfferSnapshot, isVoid: boolean) {
-  const logo = await loadLogo(tx, ctx.storage, ctx.organizationId, s.brand.logoFileId)
-  return renderPdf(
-    createElement(LetterOfOfferDocument, {
-      snapshot: s,
-      isVoid,
-      logo: logo
-        ? {
-            data: logo.bytes,
-            format: logo.kind === 'png' ? 'png' : 'jpg',
-            width: logo.width,
-            height: logo.height,
-          }
-        : null,
-    }),
-  )
-}
-
-async function letterRow(db: DbOrTx, ctx: Ctx, letterId: string, lock: boolean) {
-  const query = db
-    .select(letterColumns)
-    .from(salesDocuments)
-    .where(
-      and(eq(salesDocuments.organizationId, ctx.organizationId), eq(salesDocuments.id, letterId)),
-    )
-  const [letter] = lock ? await query.for('update') : await query
-  if (!letter) throw notFound()
-  return letter
-}
-
 /** A letter printed before the project's terms were set (plan §2): never goes to the buyer. */
-export function hasPlaceholderTerms(snapshot: unknown): boolean {
-  const s = letterOfOfferSnapshot.safeParse(snapshot)
-  return !s.success || s.data.terms.isPlaceholder
+export function hasPlaceholderTerms(kind: LetterKind, snapshot: unknown): boolean {
+  const read = LETTER_KINDS[kind].read(snapshot)
+  return !read || read.head.terms.isPlaceholder
 }
 
 function placeholderRefused() {
@@ -103,76 +34,6 @@ function placeholderRefused() {
     'terms_placeholder',
     "This letter has the placeholder terms. Set the project's letter terms, then issue the letter again.",
   )
-}
-
-const fileOf = (letter: LetterRow) => (letter.status === 'void' ? letter.voidFileId : letter.fileId)
-
-/**
- * The letter's stored file (the void re-render for a void letter), made when missing. The PDF is
- * drawn with no lock held (code review: rendering is the slow part); then, under the row's lock,
- * a file that appeared meanwhile wins and ours is dropped, else ours is stored and linked. The
- * upload stays under the lock: stored files are write-once, so a lost race must not leave one.
- * CONFLICT `pdf_failed` when it can't be drawn.
- */
-async function storedFile(
-  ctx: Ctx,
-  letterId: string,
-): Promise<{ fileId: string; letter: LetterRow }> {
-  const seen = await letterRow(ctx.db, ctx, letterId, false)
-  const ready = fileOf(seen)
-  if (ready) return { fileId: ready, letter: seen }
-  const isVoid = seen.status === 'void'
-  let bytes: Uint8Array
-  try {
-    // A snapshot that doesn't read is a failed render: never a 500, never its contents logged.
-    const s = letterOfOfferSnapshot.safeParse(seen.snapshot)
-    if (!s.success) throw new TypeError('Letter snapshot does not match its schema')
-    bytes = await render(ctx, ctx.db, s.data, isVoid)
-  } catch (error) {
-    logger.error('Letter PDF render failed', {
-      organizationId: ctx.organizationId,
-      letterId,
-      error: error instanceof Error ? error.name : 'unknown',
-    })
-    throw pdfFailed()
-  }
-  return ctx.db.transaction(async (tx) => {
-    const letter = await letterRow(tx, ctx, letterId, true)
-    const existing = fileOf(letter)
-    // Someone else stored it first, or the letter was voided while we drew the live one.
-    if (existing) return { fileId: existing, letter }
-    if ((letter.status === 'void') !== isVoid) throw pdfFailed()
-    const file = await storeGenerated(tx, ctx, {
-      purpose: 'letter_of_offer_pdf',
-      bytes,
-      contentType: 'application/pdf',
-      name: fileNameOf(letter),
-    })
-    await tx
-      .update(salesDocuments)
-      .set(
-        isVoid
-          ? { voidFileId: file.id, updatedAt: sql`now()` }
-          : { fileId: file.id, updatedAt: sql`now()` },
-      )
-      .where(
-        and(eq(salesDocuments.organizationId, ctx.organizationId), eq(salesDocuments.id, letterId)),
-      )
-    return { fileId: file.id, letter }
-  })
-}
-
-/** The PDF's bytes for an email: rendered and stored first when missing. */
-async function letterBytes(ctx: Ctx, letterId: string) {
-  const { fileId, letter } = await storedFile(ctx, letterId)
-  const [f] = await ctx.db
-    .select({ objectKey: files.objectKey })
-    .from(files)
-    .where(and(eq(files.organizationId, ctx.organizationId), eq(files.id, fileId)))
-  if (!f) throw pdfFailed()
-  const chunks: Uint8Array[] = []
-  for await (const chunk of await ctx.storage.readStream(f.objectKey)) chunks.push(chunk)
-  return { bytes: Buffer.concat(chunks), letter }
 }
 
 /** The buyer's email, or null. Only the buyer of this subscription: never anyone else. */
@@ -197,15 +58,18 @@ async function buyerEmailOf(db: DbOrTx, organizationId: string, subscriptionId: 
 async function sendLetter(
   ctx: Ctx,
   mailer: Mailer,
+  kind: LetterKind,
   letterId: string,
 ): Promise<LetterDelivery['emailed']> {
   try {
-    const { bytes, letter } = await letterBytes(ctx, letterId)
-    if (hasPlaceholderTerms(letter.snapshot)) return 'held'
+    const { bytes, letter } = await letterBytes(ctx, kind, letterId)
+    const read = LETTER_KINDS[kind].read(letter.snapshot)
+    // As hasPlaceholderTerms: one that doesn't read is held too.
+    if (!read || read.head.terms.isPlaceholder) return 'held'
     const to = await buyerEmailOf(ctx.db, ctx.organizationId, letter.subscriptionId)
     if (!to) return 'skipped'
-    const s = letterOfOfferSnapshot.parse(letter.snapshot)
-    const email = letterOfOfferEmail(s)
+    const s = read.head
+    const email = read.email()
     const replyTo = s.brand.contact?.email
     // Header values are one line here too (the transport also checks): names are user text.
     const result = await mailer.send(
@@ -216,7 +80,9 @@ async function sendLetter(
         fromName: s.company.name,
         // Decision 0045: replies reach the developer, never a Vento box.
         ...(replyTo && { replyTo: { name: s.company.name, email: replyTo } }),
-        attachments: [{ name: fileNameOf(letter), contentType: 'application/pdf', content: bytes }],
+        attachments: [
+          { name: fileNameOf(kind, letter), contentType: 'application/pdf', content: bytes },
+        ],
       }),
     )
     if (result.status !== 'sent') return result.status === 'skipped' ? 'skipped' : 'failed'
@@ -224,7 +90,11 @@ async function sendLetter(
       organizationId: ctx.organizationId,
       action: 'sales.document.emailed',
       actor: actorOf(ctx),
-      target: { type: 'sales_document', id: letter.id, label: letterRef(letter.number) },
+      target: {
+        type: 'sales_document',
+        id: letter.id,
+        label: LETTER_KINDS[kind].ref(letter.number),
+      },
       metadata: { subscriptionId: letter.subscriptionId, version: letter.version },
     })
     return 'sent'
@@ -245,6 +115,7 @@ async function sendLetter(
 export async function deliverLetter(
   ctx: Ctx,
   mailer: Mailer,
+  kind: LetterKind,
   core: { letterId: string; emailLetter: boolean },
 ): Promise<LetterDelivery> {
   const [letter] = await ctx.db
@@ -254,12 +125,13 @@ export async function deliverLetter(
       and(
         eq(salesDocuments.organizationId, ctx.organizationId),
         eq(salesDocuments.id, core.letterId),
+        eq(salesDocuments.kind, kind),
       ),
     )
-  const number = letterRef(letter?.number ?? 0)
+  const number = LETTER_KINDS[kind].ref(letter?.number ?? 0)
   if (!core.emailLetter) {
     try {
-      await storedFile(ctx, core.letterId)
+      await storedFile(ctx, kind, core.letterId)
     } catch (error) {
       // The next download retries.
       logger.warn('Letter PDF not rendered after commit', {
@@ -270,13 +142,14 @@ export async function deliverLetter(
     }
     return { number, emailed: 'skipped' }
   }
-  return { number, emailed: await sendLetter(ctx, mailer, core.letterId) }
+  return { number, emailed: await sendLetter(ctx, mailer, kind, core.letterId) }
 }
 
-/** The subscription's letter: a given version, else the latest. NOT_FOUND outside scope. */
+/** The subscription's letter of `kind`: a given version, else the latest. NOT_FOUND outside scope. */
 async function letterOf(
   db: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
+  kind: LetterKind,
   subscriptionId: string,
   version?: number,
 ): Promise<{ id: string; status: LetterRow['status']; snapshot: unknown }> {
@@ -298,7 +171,7 @@ async function letterOf(
       and(
         subscriptionScope(ctx),
         eq(salesDocuments.subscriptionId, subscriptionId),
-        eq(salesDocuments.kind, 'letter_of_offer'),
+        eq(salesDocuments.kind, kind),
         version ? eq(salesDocuments.version, version) : undefined,
       ),
     )
@@ -314,14 +187,15 @@ async function letterOf(
  */
 export async function letterLink(
   ctx: ServiceContext,
-  input: z.output<typeof letterLinkInput>,
+  input: z.output<typeof letterLinkInput> & { kind: LetterKind },
 ): Promise<{ url: string; expiresAt: string; fileName: string }> {
-  const target = await letterOf(ctx.db, ctx, input.id, input.version)
-  if (input.share && hasPlaceholderTerms(target.snapshot)) throw placeholderRefused()
-  const { fileId, letter } = await storedFile(ctx, target.id)
-  const fileName = fileNameOf(letter)
+  const { kind } = input
+  const target = await letterOf(ctx.db, ctx, kind, input.id, input.version)
+  if (input.share && hasPlaceholderTerms(kind, target.snapshot)) throw placeholderRefused()
+  const { fileId, letter } = await storedFile(ctx, kind, target.id)
+  const fileName = fileNameOf(kind, letter)
   const link = await signDownload(ctx, fileId, {
-    purpose: 'letter_of_offer_pdf',
+    purpose: LETTER_KINDS[kind].filePurpose,
     disposition: input.disposition,
     filename: fileName,
   })
@@ -334,19 +208,15 @@ export async function letterLink(
  */
 export async function emailLetter(
   ctx: ServiceContext,
-  input: z.output<typeof emailLetterInput>,
+  input: z.output<typeof emailLetterInput> & { kind: LetterKind },
   mailer: Mailer,
 ): Promise<{ emailed: boolean }> {
-  const target = await letterOf(ctx.db, ctx, input.id)
-  if (target.status === 'void') {
-    throw conflict(
-      'letter_void',
-      'This letter is void: the offer lapsed. Start a new subscription.',
-    )
-  }
-  if (hasPlaceholderTerms(target.snapshot)) throw placeholderRefused()
+  const { kind } = input
+  const target = await letterOf(ctx.db, ctx, kind, input.id)
+  if (target.status === 'void') throw conflict('letter_void', LETTER_KINDS[kind].voidRefusal)
+  if (hasPlaceholderTerms(kind, target.snapshot)) throw placeholderRefused()
   if (!(await buyerEmailOf(ctx.db, ctx.organizationId, input.id))) {
     throw conflict('no_email', 'The buyer has no email address. Add one, or share the letter.')
   }
-  return { emailed: (await sendLetter(ctx, mailer, target.id)) === 'sent' }
+  return { emailed: (await sendLetter(ctx, mailer, kind, target.id)) === 'sent' }
 }
