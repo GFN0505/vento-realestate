@@ -179,13 +179,16 @@ export function needsLandHome(access: HomeAccess): boolean {
 /**
  * "Application from … to review" (slice 4 plan §7): for whoever can act on one, the review's
  * Accept (Sales create and Compliance edit) or Decline (Sales edit), as the server decides.
+ * "A-14 ready for allocation" (slice 6): Sales edit, with Sales alone.
  */
 export function showsSalesQueue(access: HomeAccess): boolean {
   const p = access.permissions
+  if (!canViewModule(access, 'sales')) return false
+  if (can(p, 'sales', 'edit')) return true
   return (
     access.features.has('sales.applications') &&
-    canViewModule(access, 'sales') &&
-    (can(p, 'sales', 'edit') || (can(p, 'sales', 'create') && can(p, 'compliance', 'edit')))
+    can(p, 'sales', 'create') &&
+    can(p, 'compliance', 'edit')
   )
 }
 

@@ -134,7 +134,6 @@ describe("Home's module sections", () => {
   it("gives Sales the Availability panel, and the owner Sales booked's read", () => {
     expect(showsSalesSection(as('sales'))).toBe(true)
     expect(needsSalesHome(as('sales'))).toBe(true)
-    expect(showsSalesSection(as('owner'))).toBe(false)
     expect(needsSalesHome(as('owner'))).toBe(true)
     expect(needsSalesHome(as('land_legal'))).toBe(false)
   })
@@ -152,7 +151,20 @@ describe("Home's module sections", () => {
     // Sales create without Compliance edit can't accept, and without Sales edit can't decline.
     const createOnly = { ...perms('sales'), sales: ['view', 'create'], compliance: ['view'] }
     expect(showsSalesQueue(on('sales', createOnly as ReturnType<typeof perms>))).toBe(false)
-    expect(showsSalesQueue(as('sales'))).toBe(false)
+  })
+
+  it('gives the allocation queue to Sales edit with Sales alone, and no one without Sales', () => {
+    expect(showsSalesQueue(as('sales'))).toBe(true)
+    expect(showsSalesSection(as('owner'))).toBe(true)
+    expect(showsSalesQueue(as('viewer'))).toBe(false)
+    const createOnly = { ...perms('sales'), sales: ['view', 'create'], compliance: ['view'] }
+    const roleKey = 'sales' as const
+    const created = navAccess(createOnly as ReturnType<typeof perms>)
+    expect(showsSalesQueue({ ...created, roleKey })).toBe(false)
+    const noSales = navAccess(perms('sales'), {
+      features: NAV_FLAGS.filter((f) => f !== 'sales'),
+    })
+    expect(showsSalesQueue({ ...noSales, roleKey })).toBe(false)
   })
 
   it('leaves the Sales chunk out where the organization has no Sales', () => {
