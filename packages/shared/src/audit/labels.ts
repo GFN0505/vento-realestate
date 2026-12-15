@@ -501,6 +501,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   ),
   'sales.call.logged': s('sales', 'Logged a call with a buyer', salesWhat.callLogged),
   'sales.call.note_removed': s('sales', 'Removed a call note', salesWhat.callNoteRemoved),
+  'sales.reminder.sent': s('sales', 'Sent a payment reminder', paymentsWhat.reminderSent),
   'sales.application.sent': s('sales', 'Sent an application form', salesWhat.applicationSent),
   'sales.application.submitted': s(
     'sales',
@@ -590,6 +591,9 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Made a statement of account',
     paymentsWhat.statementIssued,
   ),
+  'finance.reminder.sent': s('finance', 'Sent a payment reminder', paymentsWhat.reminderSent),
+  'finance.reminders.turned_on': s('finance', 'Turned on automatic reminders'),
+  'finance.reminders.turned_off': s('finance', 'Turned off automatic reminders'),
   'finance.opening_position.imported': s(
     'finance',
     'Imported paid to date',

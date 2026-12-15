@@ -6,6 +6,7 @@ import {
   auditEvents,
   contacts,
   importJobs,
+  paymentReminders,
   salesDocuments,
   subscriptions,
   units,
@@ -240,6 +241,33 @@ describe("Undo's refusals for slice 6", () => {
         code: 'CONFLICT',
         data: { reason: 'import_used' },
         message: `${subscriptionRef(sub?.number ?? 0)} has a call logged since the import, so this import can no longer be undone.`,
+      })
+    }))
+
+  it('is refused once a reminder went to one of its buyers (reminders are kept for good)', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      const [s] = await tx
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, sub?.id ?? ''))
+      if (!s) throw new Error('no sale')
+      await tx.insert(paymentReminders).values({
+        organizationId: w.org.id,
+        entityId: s.entityId,
+        subscriptionId: s.id,
+        contactId: s.contactId,
+        kind: 'manual',
+        sentOn: '2026-12-15',
+        sentByUserId: w.olumide.user.id,
+        facts: {} as never,
+      })
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `${subscriptionRef(sub?.number ?? 0)} has a reminder sent since the import, so this import can no longer be undone.`,
       })
     }))
 

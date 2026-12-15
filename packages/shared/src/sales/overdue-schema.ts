@@ -42,9 +42,10 @@ export const overdueTotals = z.object({
 })
 export type OverdueTotals = z.infer<typeof overdueTotals>
 
-/** The newest contact with the buyer about this sale. Reminders join in payments slice 4. */
+/** The newest contact with the buyer about this sale: a call, or a reminder that was sent. */
 export const lastContact = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('call'), at: z.iso.datetime(), outcome: callOutcome }),
+  z.object({ kind: z.literal('reminder'), at: z.iso.datetime() }),
 ])
 
 export const overdueRow = z.object({

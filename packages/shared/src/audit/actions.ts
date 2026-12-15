@@ -332,6 +332,11 @@ export const AUDIT_ACTIONS = [
   'sales.call.logged',
   /** Slice 7: a call's note removed (NDPA). `metadata.callId`, `entityId`, `projectId`; never the text. */
   'sales.call.note_removed',
+  /**
+   * Slice 7: **Send reminder**, once per send (organization target): `metadata.requestKey`,
+   * `count`, `subscriptionIds`, `reminderIds`, `skipped` (ids and reasons). Ids and counts only.
+   */
+  'sales.reminder.sent',
   // Sales slice 4: the buyer application form. Applications target
   // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
   // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any
@@ -388,6 +393,13 @@ export const AUDIT_ACTIONS = [
   // Payments slice 4: a statement of account drawn (never stored). Targets the subscription with
   // `metadata.asAt` and `metadata.delivery` (`download` or `email`); never the buyer's details.
   'finance.statement.issued',
+  // Payments slice 4: reminders. An automatic reminder (actor "System") targets the subscription
+  // with `metadata.reminderId`, `stages`, `rows` (a count), `entityId`, `projectId`; never the
+  // buyer's email or the message. Recorded with the reminder, before the email goes.
+  'finance.reminder.sent',
+  /** The automatic reminders switch (organization target): before → after `remindersOn`. */
+  'finance.reminders.turned_on',
+  'finance.reminders.turned_off',
   // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
   // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
   'finance.opening_position.imported',

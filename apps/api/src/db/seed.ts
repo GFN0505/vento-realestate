@@ -1102,7 +1102,8 @@ async function seedVentoAllocations() {
 }
 
 /**
- * The overdue chase (seed-overdue.ts): Grace's call to Tunde Bakare, who promised to pay today.
+ * The overdue chase (seed-overdue.ts): Grace's reminder to Tunde Bakare, then her call in which he
+ * promised to pay today. Automatic reminders stay off.
  * After the allocations.
  */
 async function seedVentoOverdue() {

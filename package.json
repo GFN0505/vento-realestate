@@ -28,7 +28,8 @@
     "sales": "pnpm --silent --filter @vento/api sales",
     "files": "pnpm --silent --filter @vento/api files",
     "imports": "pnpm --silent --filter @vento/api imports",
-    "pii": "pnpm --silent --filter @vento/api pii"
+    "pii": "pnpm --silent --filter @vento/api pii",
+    "payments": "pnpm --silent --filter @vento/api payments"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

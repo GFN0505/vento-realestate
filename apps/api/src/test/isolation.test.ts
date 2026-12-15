@@ -2603,3 +2603,47 @@ describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
       expect(kept).toEqual([{ id: theirCall.id, note: 'Call back on Monday' }])
     }))
 })
+
+describe('organization isolation: reminders (Sales slice 7 PR 3)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale, sends nothing, and keeps the switch apart", () =>
+    withRollback(async (tx) => {
+      const { remindersWorld } = await import('@/modules/payments/reminders/reminders.test-world')
+      const { paymentReminders } = await import('@/db/schema')
+      const { randomUUID } = await import('node:crypto')
+      const w = await remindersWorld(tx)
+      const theirs = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      await w.turnOn()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client, mailer } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'reminders.preview',
+          () => client.sales.reminders.preview({ subscriptionIds: [theirs.id] }),
+        ],
+        [
+          'reminders.send',
+          () =>
+            client.sales.reminders.send({ subscriptionIds: [theirs.id], requestKey: randomUUID() }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(mailer.messages).toEqual([])
+      expect(
+        await tx
+          .select({ id: paymentReminders.id })
+          .from(paymentReminders)
+          .where(eq(paymentReminders.organizationId, w.org.id)),
+      ).toEqual([])
+      // Their switch is on; mine reads off and counts none of their buyers.
+      expect(await client.finance.settings.get({})).toMatchObject({
+        remindersOn: false,
+        buyersWithoutEmail: 0,
+      })
+      await client.finance.settings.setReminders({ on: true })
+      expect((await w.client(w.aisha.user).client.finance.settings.get({})).changedByName).toBe(
+        'Aisha Bello',
+      )
+    }))
+})

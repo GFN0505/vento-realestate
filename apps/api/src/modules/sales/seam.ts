@@ -1,3 +1,4 @@
+import { PROMISE_PAUSE_MAX_DAYS } from '@vento/shared'
 import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { subscriptions } from '@/db/schema'
@@ -91,4 +92,35 @@ export function promisedUntilSql(s: SQL, today: string): SQL<string | null> {
       where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
       order by c.id desc limit 1) p
     where p.promise_on >= ${today}::date)`
+}
+
+/**
+ * Until when the sale's (the alias `s`) promise pauses **automatic** reminders, while that is
+ * `today` (Lagos) or later; null otherwise. The newest call decides (`promisedUntilSql`), with a
+ * cap (owner, 15 Dec 2026): a run of promises pauses for at most 30 days from its first promise,
+ * so a buyer can't be kept off reminders by promising again and again. The run is the promises
+ * logged since the latest call of another outcome or the latest payment that counts (a receipt
+ * not reversed), whichever came later: a payment in between starts a new run. Manual reminders
+ * are never paused.
+ */
+export function reminderPauseUntilSql(s: SQL, today: string): SQL<string | null> {
+  const sale = (a: string) =>
+    sql`${sql.raw(a)}.organization_id = ${s}.organization_id and ${sql.raw(a)}.subscription_id = ${s}.id`
+  return sql<string | null>`(select p.until::text from (
+      select least(n.promise_on,
+          (coalesce((select min(c2.created_at) from sales_calls c2
+              where ${sale('c2')} and c2.outcome = 'promised_to_pay'
+                and c2.created_at > coalesce(greatest(
+                  (select max(c3.created_at) from sales_calls c3
+                    where ${sale('c3')} and c3.outcome <> 'promised_to_pay'),
+                  (select max(rc.created_at) from receipts rc
+                    where ${sale('rc')} and rc.status <> 'reversed')),
+                  '-infinity'::timestamptz)),
+            n.created_at) at time zone 'Africa/Lagos')::date + ${PROMISE_PAUSE_MAX_DAYS}::int)
+        as until
+      from (select c.promise_on, c.created_at from sales_calls c
+          where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
+          order by c.id desc limit 1) n
+      where n.promise_on is not null) p
+    where p.until >= ${today}::date)`
 }

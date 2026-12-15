@@ -132,9 +132,15 @@ type ItemJson = {
   promise_on: string | null
   call_at_ms: number | null
   call_outcome: CallOutcome | null
+  call_id: string | null
+  reminder_at_ms: number | null
+  reminder_id: string | null
 }
 
-/** The page's rows with their buyer, unit, project, promise and newest call (by its index). */
+/**
+ * The page's rows with their buyer, unit, project, promise, newest call and newest reminder that
+ * was sent (each by its index).
+ */
 function itemsSql(today: string, sort: 'oldest' | 'amount', limit: number, offset: number): SQL {
   return sql`(select coalesce(json_agg(r order by r.ord), '[]'::json) from (
     select row_number() over (order by ${orderSql(sort)}) as ord,
@@ -147,16 +153,42 @@ function itemsSql(today: string, sort: 'oldest' | 'amount', limit: number, offse
       ${bucketSql(sql`od.oldest_due_on`, today)} as bucket,
       ${promisedUntilSql(sql`od`, today)} as promise_on,
       (extract(epoch from lc.created_at) * 1000)::bigint as call_at_ms,
-      lc.outcome as call_outcome
+      lc.outcome as call_outcome, lc.id as call_id,
+      (extract(epoch from lr.created_at) * 1000)::bigint as reminder_at_ms,
+      lr.id as reminder_id
     from od
       join contacts c on c.organization_id = od.organization_id and c.id = od.contact_id
       join units u on u.organization_id = od.organization_id and u.id = od.unit_id
       join projects p on p.organization_id = od.organization_id and p.id = od.project_id
-      left join lateral (select sc.created_at, sc.outcome from sales_calls sc
+      left join lateral (select sc.id, sc.created_at, sc.outcome from sales_calls sc
           where sc.organization_id = od.organization_id and sc.subscription_id = od.id
           order by sc.id desc limit 1) lc on true
+      left join lateral (select pr.id, pr.created_at from payment_reminders pr
+          where pr.organization_id = od.organization_id and pr.subscription_id = od.id
+            and pr.status = 'sent'
+          order by pr.id desc limit 1) lr on true
     order by ${orderSql(sort)}
     limit ${limit} offset ${offset}) r)`
+}
+
+/**
+ * The newer of the newest call and the newest sent reminder, by id: uuidv7 ids carry the clock
+ * time they were made (two writes in one transaction share created_at).
+ */
+function lastContactOf(r: ItemJson): OverdueRow['lastContact'] {
+  const call =
+    r.call_at_ms !== null && r.call_outcome && r.call_id
+      ? { id: r.call_id, at: Number(r.call_at_ms), outcome: r.call_outcome }
+      : null
+  const reminder =
+    r.reminder_at_ms !== null && r.reminder_id
+      ? { id: r.reminder_id, at: Number(r.reminder_at_ms) }
+      : null
+  if (reminder && (!call || reminder.id > call.id)) {
+    return { kind: 'reminder', at: new Date(reminder.at).toISOString() }
+  }
+  if (!call) return null
+  return { kind: 'call', at: new Date(call.at).toISOString(), outcome: call.outcome }
 }
 
 function toRow(r: ItemJson): OverdueRow {
@@ -181,14 +213,7 @@ function toRow(r: ItemJson): OverdueRow {
     days: r.days,
     bucket: r.bucket,
     promiseOn: r.promise_on,
-    lastContact:
-      r.call_at_ms !== null && r.call_outcome
-        ? {
-            kind: 'call',
-            at: new Date(Number(r.call_at_ms)).toISOString(),
-            outcome: r.call_outcome,
-          }
-        : null,
+    lastContact: lastContactOf(r),
     hasEmail: r.has_email,
   }
 }

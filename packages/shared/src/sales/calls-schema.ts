@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { id, isoDate } from '../common/schemas'
 import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '../common/text'
+import { REMINDER_KINDS, REMINDER_STATUSES } from '../payments/catalog'
 import { addDays, lagosTodayIso } from '../projects/days'
 import { CALL_NOTE_MAX, CALL_OUTCOMES, PROMISE_MAX_DAYS } from './catalog'
 
@@ -79,12 +80,28 @@ export const removeCallNoteInput = z.strictObject({ callId: id })
 
 export const contactHistoryInput = z.strictObject({ subscriptionId: id })
 
+/** A reminder emailed to the buyer about this sale (payments slice 4). */
+export const reminderHistoryItem = z.object({
+  kind: z.literal('reminder'),
+  id,
+  subscriptionId: id,
+  reminderKind: z.enum(REMINDER_KINDS),
+  /** `unknown`: the send never reported back; it is never repeated (decision 0052). */
+  status: z.enum(REMINDER_STATUSES),
+  /** The Lagos day it went (or was meant to go). */
+  sentOn: isoDate,
+  /** Who sent a manual reminder; null for automatic ones. */
+  sentBy: z.object({ id, name: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+})
+
 /**
- * The sale's *Calls and reminders* card, newest first (up to 10). Reminders join in payments
- * slice 4 (`kind: 'reminder'`), so the item is a union on `kind`.
+ * The sale's *Calls and reminders* card, newest first (up to 10, calls and reminders merged
+ * before the limit), a union on `kind`.
  */
 export const contactHistoryItem = z.discriminatedUnion('kind', [
   salesCall.extend({ kind: z.literal('call') }),
+  reminderHistoryItem,
 ])
 export const contactHistory = z.object({
   items: z.array(contactHistoryItem),

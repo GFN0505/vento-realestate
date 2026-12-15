@@ -31,6 +31,7 @@ import {
   scopedReceipt,
   subscriptionReceiptList,
 } from './receipts-read'
+import { getPaymentSettings, setReminders } from './reminders/settings.service'
 import { requestReversal } from './reversal.service'
 import { emailStatement, statementPdf } from './statement/statement.service'
 
@@ -102,6 +103,17 @@ const pdfLimit = userRateLimit('receipt-pdf', 30)
 // Each statement is drawn on request (a full render); an email also reaches a buyer, so fewer.
 const statementLimit = userRateLimit('finance.statements', 30)
 const statementEmailLimit = userRateLimit('finance.statements.email', 5)
+// Automatic reminders' switch (Sales slice 7 plan §6): Finance edit with every company changes it.
+const seeSettings = requirePermission('finance', 'view', 'see the reminder settings')
+const changeReminders = requirePermission('finance', 'edit', 'turn automatic reminders on or off')
+const remindersWholeOrganization = requireAllEntities(
+  (owner) =>
+    `Only people with access to every company and project turn automatic reminders on or off. ${
+      owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
+    }`,
+)
+const settingsLimit = userRateLimit('finance.settings', 60)
+const setRemindersLimit = userRateLimit('finance.settings.reminders', 10)
 
 const today = () => lagosTodayIso()
 
@@ -213,6 +225,17 @@ export const financeRouter = {
       .handler(({ context, input }) =>
         emailStatement(serviceContext(context), context.mailer, input.subscriptionId, today()),
       ),
+  },
+  settings: {
+    get: member.finance.settings.get
+      .use(seeSettings)
+      .use(settingsLimit)
+      .handler(({ context }) => getPaymentSettings(serviceContext(context))),
+    setReminders: member.finance.settings.setReminders
+      .use(changeReminders)
+      .use(remindersWholeOrganization)
+      .use(setRemindersLimit)
+      .handler(({ context, input }) => setReminders(serviceContext(context), input.on)),
   },
 }
 

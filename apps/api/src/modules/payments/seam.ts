@@ -3,7 +3,8 @@
 // Sales slice 3 adds the schedule, the money read and payment instructions; Sales slice 5 the
 // imported sale's schedule and its opening position (payments slice 3, decision 0048); Sales slice
 // 6 the cleared % paid and overdue as SQL, for readiness to allocate (decision 0049); Sales slice 7
-// ageing as SQL (overdue facts, buckets and totals) for Overdue buyers and Home.
+// ageing as SQL (overdue facts, buckets and totals) for Overdue buyers and Home, and manual
+// reminders for Send reminder.
 export {
   activeOverdueFactsSql,
   bucketSql,
@@ -35,6 +36,8 @@ export {
 export { type PaymentInstructions, paymentInstructions } from './payment-instructions'
 export { type SaleChoices, saleScheduleInput, templateForSale } from './plan-for-sale'
 export { offeredOnProject, offeredPlansReadOnly } from './plans-read'
+// Sales slice 7: Send reminder, in payments' words and record (payments slice 4).
+export { previewManual, sendManual } from './reminders/manual'
 export {
   checkedSchedule,
   createSchedule,
