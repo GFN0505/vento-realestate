@@ -331,3 +331,6 @@ export type AllocationState = (typeof ALLOCATION_STATES)[number]
 
 /** Signed contract versions one subscription may have (service cap; the DB checks 1–20). */
 export const SALES_CONTRACT_VERSIONS_MAX = 20
+
+/** Versions one allocation letter may have (service cap; the DB checks it too). */
+export const ALLOCATION_LETTER_VERSIONS_MAX = 20

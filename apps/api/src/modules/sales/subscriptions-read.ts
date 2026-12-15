@@ -326,9 +326,11 @@ async function allocationOf(
   sub: SubscriptionRecord,
   money: SubscriptionMoney,
   kyc: KycFact | null,
+  need: Awaited<ReturnType<typeof kycNeed>>,
   current: CurrentAllocation | null,
   today: string,
 ): Promise<SubscriptionAllocation> {
+  // Only the threshold is read here; the KYC and its need come from the page's own reads.
   const { allocationThresholdPercent: threshold } = await salesRules(ctx.db, ctx.organizationId)
   const base = {
     percentPaid: money.percentPaid,
@@ -345,7 +347,10 @@ async function allocationOf(
   if (sub.status !== 'active' && sub.status !== 'completed') {
     return { ...base, state: 'not_applicable', reason: null, reasonText: null }
   }
-  const facts = await allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, { kyc })
+  const facts = await allocationFactsOf(ctx.db, ctx, sub, money, threshold, today, {
+    kyc,
+    kycNeed: need,
+  })
   const verdict = allocationVerdict(facts)
   return verdict
     ? { ...base, state: 'not_ready', reason: verdict.reason, reasonText: allocationReason(verdict) }
@@ -490,11 +495,11 @@ export async function getSubscription(
   const letters = lettersByKind(allLetters)
   const live = letters.letter_of_offer.find((l) => l.status !== 'superseded')
   const liveAllocation = letters.allocation_letter.find((l) => l.status !== 'superseded')
-  const allocation = await allocationOf(ctx, sub, money, kyc, current ?? null, today)
+  const allocation = await allocationOf(ctx, sub, money, kyc, need, current ?? null, today)
   const warnings: string[] = []
   if (current?.percentPaid != null && money.clearedPercentPaid < current.percentPaid) {
     warnings.push(
-      `Allocated at ${current.percentPaid}% paid. A reversal since leaves ${money.clearedPercentPaid}% paid.`,
+      `Allocated at ${current.percentPaid}% paid; now ${money.clearedPercentPaid}% paid.`,
     )
   }
   if (sub.status === 'active' && !money.depositPaid) {

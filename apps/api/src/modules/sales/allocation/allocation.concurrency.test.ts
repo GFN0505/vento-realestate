@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
-import { salesDocuments, subscriptions, unitAllocations, units } from '@/db/schema'
-import type { TestUser } from '@/test/factories'
+import { buyerKyc, salesDocuments, subscriptions, unitAllocations, units } from '@/db/schema'
+import { flagKyc } from '@/modules/sales/kyc.service'
+import { contextFor, type TestUser } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { allocationWorld, TO_FIFTY } from './allocation.test-world'
 
@@ -39,6 +40,28 @@ async function committedWorld() {
   const allocate = (user: TestUser, expectedVersion: number) =>
     client(user).sales.subscriptions.allocate({ id: w.sub, expectedVersion, emailLetter: false })
   return { ...w, late, reversal, client, version, allocate }
+}
+
+/** Until another session waits for a lock on a buyer_kyc row (allocate's FOR SHARE). */
+async function waitForKycWaiter(): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const result = await db.execute<{ waiting: boolean }>(sql`
+      select exists (select 1 from pg_stat_activity
+        where wait_event_type = 'Lock' and state = 'active'
+          and query ilike '%from "buyer_kyc"%for share%'
+          and query not ilike '%pg_stat_activity%') as waiting`)
+    if (result.rows[0]?.waiting) return
+    await new Promise((r) => setTimeout(r, 25))
+  }
+  throw new Error('nobody waited for the KYC row')
+}
+
+async function kycVersion(organizationId: string, contactId: string) {
+  const [k] = await db
+    .select({ v: buyerKyc.version })
+    .from(buyerKyc)
+    .where(and(eq(buyerKyc.organizationId, organizationId), eq(buyerKyc.contactId, contactId)))
+  return k?.v ?? 0
 }
 
 const outcome = (r: PromiseSettledResult<unknown>) =>
@@ -89,12 +112,72 @@ describe('allocation under concurrent requests', RACES, () => {
       expect(current).toEqual([{ percent: 50 }])
       expect(unit?.status).toBe('allocated')
       const detail = await w.client(w.grace.user).sales.subscriptions.get({ id: w.sub })
-      expect(detail.warnings).toContain('Allocated at 50% paid. A reversal since leaves 30% paid.')
+      expect(detail.warnings).toContain('Allocated at 50% paid; now 30% paid.')
     } else {
       // Reversed first: allocate read 30% under the lock (or a stale version) and refused.
       expect(outcome(allocated)).toMatch(/^CONFLICT:(below_threshold|stale)$/)
       expect(current).toEqual([])
       expect(unit?.status).toBe('subscribed')
     }
+  })
+})
+
+describe('allocation racing a KYC flag', RACES, () => {
+  it('a flag holding the KYC row: Allocate waits for it, then reads the flag and refuses', async () => {
+    const w = await committedWorld()
+    const version = await w.version()
+    const ctx = await contextFor(db, w.org.owner, w.org)
+    let release = () => {}
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
+    let flagged = () => {}
+    const flagHeld = new Promise<void>((r) => {
+      flagged = r
+    })
+    const flagging = db.transaction(async (tx) => {
+      await flagKyc(
+        { ...ctx, db: tx },
+        {
+          contactId: w.adaeze.id,
+          expectedVersion: await kycVersion(w.org.id, w.adaeze.id),
+          note: 'Name differs on the ID',
+        },
+      )
+      flagged()
+      await gate
+    })
+    await flagHeld
+    const allocating = w.allocate(w.grace.user, version)
+    await waitForKycWaiter()
+    release()
+    await flagging
+    await expect(allocating).rejects.toMatchObject({ data: { reason: 'kyc_not_satisfied' } })
+    const current = await db
+      .select({ id: unitAllocations.id })
+      .from(unitAllocations)
+      .where(eq(unitAllocations.subscriptionId, w.sub))
+    expect(current).toEqual([])
+  })
+
+  it('Allocate and a flag at once: one order or the other, no deadlock, never allocated after the flag', async () => {
+    const w = await committedWorld()
+    const version = await w.version()
+    const [allocated, flagged] = await Promise.allSettled([
+      w.allocate(w.grace.user, version),
+      w.client(w.org.owner).sales.kyc.flag({
+        contactId: w.adaeze.id,
+        expectedVersion: await kycVersion(w.org.id, w.adaeze.id),
+        note: 'Name differs on the ID',
+      }),
+    ])
+    expect(outcome(flagged)).toBe('ok')
+    // Either allocated first (then flagged), or refused for the flag: nothing else.
+    expect(outcome(allocated)).toMatch(/^(ok|CONFLICT:kyc_not_satisfied)$/)
+    const current = await db
+      .select({ id: unitAllocations.id })
+      .from(unitAllocations)
+      .where(eq(unitAllocations.subscriptionId, w.sub))
+    expect(current).toHaveLength(allocated.status === 'fulfilled' ? 1 : 0)
   })
 })

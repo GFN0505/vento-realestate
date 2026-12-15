@@ -636,6 +636,8 @@ export const conflictReason = z.enum([
   'not_allocated',
   /** Reissue on an allocation recorded from the sales register: it has no letter. */
   'import_allocation',
+  /** Reissue past the allocation letter's version cap (20). */
+  'too_many_versions',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -1,7 +1,11 @@
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { allocationLetterEmail } from '@/email/templates/allocation-letter'
-import { allocationLetterFixture, allocationLetterGbpFixture } from '@/test/letter-snapshots'
+import {
+  allocationLetterFixture,
+  allocationLetterGbpFixture,
+  allocationLetterHeldFixture,
+} from '@/test/letter-snapshots'
 import { pdfText } from '@/test/pdf-text'
 import { AllocationLetterDocument } from './allocation-letter'
 
@@ -43,6 +47,15 @@ describe('allocation letter PDF', () => {
     expect(text).not.toContain('VOID')
   })
 
+  it('prints what cleared, as the allocation was made, and the held cash apart', () => {
+    const text = draw(allocationLetterHeldFixture)
+    expect(text).toContain('Paid to date (55%)₦49,087,500.00')
+    expect(text).toContain('₦5,000,000.00 more is held for review.')
+    expect(text).not.toContain('54,087,500')
+    expect(text).not.toContain('(60%)')
+    expect(draw()).not.toContain('held for review')
+  })
+
   it('prints a GBP sale in pounds with the naira line and its rate', () => {
     const text = draw(allocationLetterGbpFixture)
     expect(text).toContain('£42,000.00')
@@ -81,6 +94,12 @@ describe('allocation letter email', () => {
     expect(email.text).toContain('Your next instalment of ₦2,479,200.00 is due on 14 Jan 2027.')
     expect(email.text).toContain('Your allocation letter (AL-0001) is attached.')
     expect(email.html).not.toContain('Vento')
+  })
+
+  it('says what cleared and the held cash apart', () => {
+    const email = allocationLetterEmail(allocationLetterHeldFixture)
+    expect(email.text).toContain("You've paid ₦49,087,500.00 of ₦89,250,000.00 (55%).")
+    expect(email.text).toContain('₦5,000,000.00 more is held for review.')
   })
 
   it('leaves out the next instalment when there is none, and escapes names', () => {

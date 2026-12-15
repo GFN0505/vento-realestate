@@ -2052,6 +2052,10 @@ export async function createUnits(
   const numbers =
     options.numbers ??
     Array.from({ length: options.count ?? 1 }, (_, i) => `A-${String(i + 1).padStart(2, '0')}`)
+  // 0077 refuses a unit born reserved, allocated or handed over: a test that wants one as a
+  // starting point writes it with triggers off (the tables' checks still hold).
+  const shortcut = ['reserved', 'allocated', 'handed_over'].includes(options.status ?? 'available')
+  if (shortcut) await db.execute(sql`set local session_replication_role = replica`)
   const rows = await db
     .insert(units)
     .values(
@@ -2069,6 +2073,7 @@ export async function createUnits(
       })),
     )
     .returning()
+  if (shortcut) await db.execute(sql`set local session_replication_role = origin`)
   return { type, units: rows }
 }
 

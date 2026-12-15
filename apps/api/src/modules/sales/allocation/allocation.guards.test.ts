@@ -125,7 +125,9 @@ describe('migration 0077: allocations', () => {
     withRollback(async (tx) => {
       const w = await allocationWorld(tx)
       const { a } = await allocated(w)
-      // Slice 7 ends it and frees the unit together; ending alone fails at commit.
+      // Slice 7 ends the sale, then the allocation and frees the unit, together; ending the
+      // allocation alone fails at commit.
+      await w.setSaleStatus('cancelled')
       const e = await refusedAtCommit(tx, (i) =>
         i
           .update(unitAllocations)
@@ -141,6 +143,94 @@ describe('migration 0077: allocations', () => {
         await i.update(units).set({ status: 'available' }).where(eq(units.id, a.unitId))
       })
       expect(both).toBeUndefined()
+    }))
+
+  it('ends an allocation only as its sale ends, with the same reason', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const { a } = await allocated(w)
+      const end = (reason: 'cancelled' | 'defaulted') => (i: DbOrTx) =>
+        i
+          .update(unitAllocations)
+          .set({ endedAt: new Date(), endedReason: reason })
+          .where(eq(unitAllocations.id, a.id))
+      // The sale is still active.
+      expect(isGuardViolation(await refused(tx, end('cancelled')), 'unit_allocations_flow')).toBe(
+        true,
+      )
+      await w.setSaleStatus('defaulted')
+      expect(isGuardViolation(await refused(tx, end('cancelled')), 'unit_allocations_flow')).toBe(
+        true,
+      )
+      const ok = await refusedAtCommit(tx, async (i) => {
+        await end('defaulted')(i)
+        await i.update(units).set({ status: 'available' }).where(eq(units.id, a.unitId))
+      })
+      expect(ok).toBeUndefined()
+    }))
+
+  it('hands over only a unit whose allocation stands', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const { a } = await allocated(w)
+      const handover = (i: DbOrTx) =>
+        i.update(units).set({ status: 'handed_over' }).where(eq(units.id, a.unitId))
+      expect(await refused(tx, handover)).not.toBeInstanceOf(Error)
+      const w2 = await allocationWorld(tx)
+      const { a: b } = await allocated(w2)
+      await w2.setSaleStatus('cancelled')
+      const e = await refused(tx, async (i) => {
+        await i
+          .update(unitAllocations)
+          .set({ endedAt: new Date(), endedReason: 'cancelled' })
+          .where(eq(unitAllocations.id, b.id))
+        await i.update(units).set({ status: 'handed_over' }).where(eq(units.id, b.unitId))
+      })
+      expect(isGuardViolation(e, 'units_status_moves')).toBe(true)
+    }))
+
+  it('never inserts a unit reserved, allocated or handed over', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const [u] = await tx
+        .select()
+        .from(units)
+        .where(eq(units.id, await w.unitId('A-03')))
+      if (!u) throw new Error('no unit')
+      for (const status of ['reserved', 'allocated', 'handed_over'] as const) {
+        const e = await refused(tx, (i) =>
+          i.insert(units).values({ ...u, id: undefined, number: `Z-${status}`, status }),
+        )
+        expect(isGuardViolation(e, 'units_born'), status).toBe(true)
+      }
+      const fine = await refused(tx, (i) =>
+        i.insert(units).values({ ...u, id: undefined, number: 'Z-1', status: 'available' }),
+      )
+      expect(fine).not.toBeInstanceOf(Error)
+    }))
+
+  it("refuses deleting an import's allocation outside that import's Undo", () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      await w.importAllocation()
+      const e = await refused(tx, (i) =>
+        i.delete(unitAllocations).where(eq(unitAllocations.subscriptionId, w.sub)),
+      )
+      expect(isGuardViolation(e, 'unit_allocations_kept')).toBe(true)
+    }))
+
+  it('caps an allocation letter at 20 versions (check)', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const { out } = await allocated(w)
+      // Past the letters' own guards (they freeze a version): the check still holds.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      const e = await refused(tx, (i) =>
+        i.execute(sql`update sales_documents set version = 21 where id = ${out.letter.id}`),
+      )
+      await tx.execute(sql`set local session_replication_role = origin`)
+      expect(isCheckViolation(e, 'sales_documents_allocation_versions')).toBe(true)
     }))
 
   it('refuses an allocated unit moving back to available while its allocation is current', () =>

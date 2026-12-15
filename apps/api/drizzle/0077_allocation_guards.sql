@@ -3,6 +3,19 @@
 -- naming itself in CONSTRAINT (isGuardViolation tells them apart), and every function pins its
 -- search_path. 0076 added file purposes in this same migration run, so enums are compared as text.
 
+-- No unit may be allocated without its record: before slice 6 any write could move a sold unit to
+-- `allocated`, and unit_allocations (0076) starts empty. Stop here rather than guard a lie.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM units u WHERE u.status::text = 'allocated'
+      AND NOT EXISTS (SELECT 1 FROM unit_allocations a
+        WHERE a.organization_id = u.organization_id AND a.unit_id = u.id AND a.ended_at IS NULL))
+  THEN
+    RAISE EXCEPTION 'units are allocated without an allocation record; record them before 0077';
+  END IF;
+END;
+$$;
+--> statement-breakpoint
 -- units_status_moves (0075), with the allocation tied to its record: a sold unit becomes
 -- `allocated` only while a current allocation names it, and leaves `allocated` for `available`
 -- only once none does (slice 7 ends it first, in the same transaction). An undone sales register
@@ -22,7 +35,6 @@ BEGIN
     OR (was = 'not_released' AND now_status = 'available')
     OR (was = 'reserved' AND now_status IN ('available', 'subscribed'))
     OR (was = 'subscribed' AND now_status = 'available')
-    OR (was = 'allocated' AND now_status = 'handed_over')
   THEN
     RETURN NEW;
   END IF;
@@ -30,6 +42,10 @@ BEGIN
     WHERE a.organization_id = NEW.organization_id AND a.unit_id = NEW.id
       AND a.ended_at IS NULL);
   IF was = 'subscribed' AND now_status = 'allocated' AND current_allocation THEN
+    RETURN NEW;
+  END IF;
+  -- Handover (R4) is of an allocated unit whose allocation still stands.
+  IF was = 'allocated' AND now_status = 'handed_over' AND current_allocation THEN
     RETURN NEW;
   END IF;
   IF was = 'allocated' AND now_status = 'available' AND NOT current_allocation THEN
@@ -64,6 +80,24 @@ BEGIN
     USING ERRCODE = 'check_violation', CONSTRAINT = 'units_status_moves';
 END;
 $$;
+--> statement-breakpoint
+-- A unit is born available, not released, or sold by a sales register import (0072); reserved,
+-- allocated and handed over are reached only through their moves above, never inserted.
+CREATE FUNCTION units_born() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF NEW.status::text IN ('reserved', 'allocated', 'handed_over') THEN
+    RAISE EXCEPTION 'a unit starts available, not released or sold, never %', NEW.status
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'units_born';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER units_born BEFORE INSERT ON units
+  FOR EACH ROW EXECUTE FUNCTION units_born();
 --> statement-breakpoint
 -- An allocation is born on a sold sale (active or completed), dated no later than Lagos today, and
 -- a letter allocation names an allocation letter of the same subscription. Afterwards every column
@@ -107,6 +141,15 @@ BEGIN
       OR NEW.ended_reason IS DISTINCT FROM OLD.ended_reason))
   THEN
     RAISE EXCEPTION 'an allocation does not change; only ending it is recorded, once'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'unit_allocations_flow';
+  END IF;
+  -- Ending follows the sale's ending: a cancelled sale ends it `cancelled`, a defaulted one
+  -- `defaulted` (slice 7, in the same transaction, after the sale moves).
+  IF OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM subscriptions s
+      WHERE s.organization_id = NEW.organization_id AND s.id = NEW.subscription_id
+        AND s.status::text = NEW.ended_reason::text)
+  THEN
+    RAISE EXCEPTION 'an allocation ends only as its sale ends, with the same reason'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'unit_allocations_flow';
   END IF;
   RETURN NEW;
@@ -257,3 +300,7 @@ CREATE TRIGGER unit_allocations_no_truncate BEFORE TRUNCATE ON unit_allocations
 --> statement-breakpoint
 CREATE TRIGGER sales_contract_versions_no_truncate BEFORE TRUNCATE ON sales_contract_versions
   FOR EACH STATEMENT EXECUTE FUNCTION sales_no_truncate();
+--> statement-breakpoint
+-- An allocation letter has at most 20 versions (reissues); the service says so first.
+ALTER TABLE sales_documents ADD CONSTRAINT sales_documents_allocation_versions
+  CHECK (kind::text <> 'allocation_letter' OR version <= 20);

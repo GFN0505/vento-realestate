@@ -55,5 +55,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0047](0047-application-files-held-for-review.md) | Application files are held for review where they can be erased; the ID number is re-sealed on Accept; amends 0025 and 0041 | accepted (14 Dec 2026) |
 | [0048](0048-imported-sales-carry-their-import.md) | Imported sales carry their import; Undo deletes them inside the undoing transaction only | accepted (14 Dec 2026) |
 | [0049](0049-an-allocation-is-a-record-and-the-units-allocated-follows-it.md) | An allocation is a record, and the unit's `allocated` follows it | accepted (15 Dec 2026) |
+| [0050](0050-jit-off-for-the-apps-connections.md) | JIT off for the app's connections | accepted (15 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)

@@ -169,6 +169,9 @@ describe('allocationLetterSnapshot', () => {
     contractTotal: '89250000.00',
     received: '46450000.00',
     percentPaid: 52,
+    cleared: '46450000.00',
+    clearedPercentPaid: 52,
+    held: '0.00',
     balance: '42800000.00',
     nextDue: { dueOn: '2027-01-14', amount: '2479200.00' },
     asAt: '2026-12-15',
@@ -176,6 +179,11 @@ describe('allocationLetterSnapshot', () => {
 
   it('reads one with its money', () => {
     expect(allocationLetterSnapshot.safeParse({ ...head, money }).success).toBe(true)
+  })
+
+  it('refuses money without its cleared figures', () => {
+    const { cleared: _c, clearedPercentPaid: _p, ...old } = money
+    expect(allocationLetterSnapshot.safeParse({ ...head, money: old }).success).toBe(false)
   })
 
   it('refuses one without money', () => {

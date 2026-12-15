@@ -1,7 +1,14 @@
 import { addDays } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { buyerKyc, projectLetterTerms, projects, scheduleRows, subscriptions } from '@/db/schema'
+import {
+  buyerKyc,
+  importJobs,
+  projectLetterTerms,
+  projects,
+  scheduleRows,
+  subscriptions,
+} from '@/db/schema'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { createEncumbrance, type TestUser } from '@/test/factories'
@@ -75,6 +82,34 @@ export async function allocationWorld(tx: DbOrTx) {
         .from(subscriptions)
         .where(eq(subscriptions.id, id))
     )[0]?.v ?? 0
+  /** An import allocation of the sale, made the way PR 4's commit will (guards off: a shortcut). */
+  const importAllocation = () =>
+    bypass(async () => {
+      const [job] = await tx
+        .insert(importJobs)
+        .values({
+          organizationId: w.org.id,
+          projectId: w.vg.id,
+          kind: 'sales_register',
+          fileName: 'register.csv',
+          fileBytes: 1024,
+          fileSha256: 'f'.repeat(64),
+          headerRow: 1,
+          mapping: {},
+          rowCount: 1,
+          createdByUserId: w.org.owner.id,
+        })
+        .returning({ id: importJobs.id })
+      await tx.execute(sql`insert into unit_allocations (organization_id, entity_id, project_id,
+          unit_id, subscription_id, source, allocated_on, import_job_id, allocated_by_user_id)
+        select organization_id, entity_id, project_id, unit_id, id, 'import', '2025-03-12',
+          ${job?.id}::uuid, ${w.org.owner.id} from subscriptions where id = ${sub}`)
+      await tx.execute(sql`update units set status = 'allocated'
+        where id = (select unit_id from subscriptions where id = ${sub})`)
+    })
+  /** Sets the sale's status past the flow guards (slice 7 isn't built yet). */
+  const setSaleStatus = (status: 'cancelled' | 'defaulted') =>
+    bypass(() => tx.execute(sql`update subscriptions set status = ${status} where id = ${sub}`))
   const rows = () => tx.select().from(scheduleRows).where(eq(scheduleRows.subscriptionId, sub))
   return {
     ...w,
@@ -93,6 +128,8 @@ export async function allocationWorld(tx: DbOrTx) {
     caveat,
     version,
     rows,
+    importAllocation,
+    setSaleStatus,
   }
 }
 

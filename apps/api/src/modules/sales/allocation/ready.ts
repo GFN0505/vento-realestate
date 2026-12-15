@@ -15,6 +15,7 @@ import { contacts, entities, projects, subscriptions, unitAllocations, units } f
 import { conflict } from '@/lib/errors'
 import { clearedPaidAtLeastSql, overdueSql } from '@/modules/payments/seam'
 import { type KycFact, kycFactOf, kycNeed } from '../activation'
+import { callName } from '../kyc-read'
 import { kycSatisfiedSql, type SourceOfFundsAt } from '../kyc-sql'
 import type { SubscriptionRecord } from '../subscription-access'
 import { projectBlock } from '../unit-blocks'
@@ -47,8 +48,16 @@ export type AllocationFacts = {
   closedName: string | null
 }
 
-const callName = (f: Pick<AllocationFacts, 'buyerName' | 'buyerKind'>) =>
-  f.buyerKind === 'individual' ? (f.buyerName.split(' ')[0] ?? f.buyerName) : f.buyerName
+function kycReason(f: AllocationFacts): AllocationReasonFacts | null {
+  if (!f.kycNeed) return null
+  return {
+    reason: 'kyc',
+    need: f.kycNeed,
+    buyerName: f.buyerName,
+    callName: callName({ name: f.buyerName, kind: f.buyerKind }),
+    idExpiresOn: f.idExpiresOn,
+  }
+}
 
 /** The first condition that fails, in §2's order, with its copy's facts; null when ready. */
 export function allocationVerdict(f: AllocationFacts): AllocationReasonFacts | null {
@@ -66,15 +75,8 @@ export function allocationVerdict(f: AllocationFacts): AllocationReasonFacts | n
           thresholdPercent: f.thresholdPercent,
         }
   }
-  if (f.kycNeed) {
-    return {
-      reason: 'kyc',
-      need: f.kycNeed,
-      buyerName: f.buyerName,
-      callName: callName(f),
-      idExpiresOn: f.idExpiresOn,
-    }
-  }
+  const kyc = kycReason(f)
+  if (kyc) return kyc
   if (f.money.overdue) {
     return {
       reason: 'overdue',
@@ -84,6 +86,19 @@ export function allocationVerdict(f: AllocationFacts): AllocationReasonFacts | n
     }
   }
   if (f.block) return f.block
+  if (f.termsPlaceholder) return { reason: 'terms_placeholder', projectName: f.projectName }
+  if (f.closedName) return { reason: 'closed', name: f.closedName }
+  return null
+}
+
+/**
+ * Reissue's refusal (review L3): a new letter goes to the buyer, so it waits while KYC isn't
+ * satisfied (a flag, an expired ID) or the project or its company is archived. Money, overdue
+ * and land don't matter: the allocation already stands.
+ */
+export function reissueRefusal(f: AllocationFacts): AllocationReasonFacts | null {
+  const kyc = kycReason(f)
+  if (kyc) return kyc
   if (f.termsPlaceholder) return { reason: 'terms_placeholder', projectName: f.projectName }
   if (f.closedName) return { reason: 'closed', name: f.closedName }
   return null
@@ -122,7 +137,7 @@ export async function allocationFactsOf(
   money: AllocationFacts['money'],
   thresholdPercent: number,
   today: string,
-  known: { kyc?: KycFact | null } = {},
+  known: { kyc?: KycFact | null; kycNeed?: AllocationFacts['kycNeed'] } = {},
 ): Promise<AllocationFacts> {
   const [row] = await db
     .select({
@@ -167,7 +182,10 @@ export async function allocationFactsOf(
     hasCurrent: row.hasCurrent,
     money,
     thresholdPercent,
-    kycNeed: await kycNeed(db, kyc, sub.contractPriceNgn, today),
+    kycNeed:
+      known.kycNeed !== undefined
+        ? known.kycNeed
+        : await kycNeed(db, kyc, sub.contractPriceNgn, today),
     buyerName: row.buyerName,
     buyerKind: row.buyerKind,
     idExpiresOn: seesKyc ? (kyc?.idExpiresOn ?? null) : null,

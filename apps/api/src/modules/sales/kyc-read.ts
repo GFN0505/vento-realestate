@@ -45,18 +45,26 @@ type ReadCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
 
 export type KycRow = typeof buyerKyc.$inferSelect
 
-/** The buyer's KYC record, locked for a change when asked; NOT_FOUND without one. */
+/**
+ * The buyer's KYC record, locked for a change when asked (`lock`), or held FOR SHARE while a
+ * decision rests on it (`share`: allocation reads it so a flag lands before or after, never
+ * between the check and the write); NOT_FOUND without one.
+ */
 export async function loadKyc(
   db: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId'>,
   contactId: string,
-  options: { lock?: boolean } = {},
+  options: { lock?: boolean; share?: boolean } = {},
 ): Promise<KycRow> {
   const query = db
     .select()
     .from(buyerKyc)
     .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, contactId)))
-  const [row] = options.lock ? await query.for('update') : await query
+  const [row] = options.lock
+    ? await query.for('update')
+    : options.share
+      ? await query.for('share')
+      : await query
   if (!row) throw notFound()
   return row
 }
@@ -127,8 +135,8 @@ export async function sourceOfFundsNeeded(
   return sourceOfFundsRequired(rule, contractPriceNgn)
 }
 
-/** "Chidi" for a person, the company's name for a company. */
-const callName = (b: Pick<BuyerRecord, 'name' | 'kind'>) =>
+/** "Chidi" for a person, the company's name for a company (KYC and allocation copy). */
+export const callName = (b: Pick<BuyerRecord, 'name' | 'kind'>): string =>
   b.kind === 'individual' ? (b.name.split(' ')[0] ?? b.name) : b.name
 
 export type VerifyCheck =

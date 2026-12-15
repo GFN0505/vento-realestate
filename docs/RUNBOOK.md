@@ -163,6 +163,13 @@ The buyer application form is served by the API at `/apply/<token>` (`/apply/<to
 - **Settings preview and CSP:** Settings → Application form shows the server's page in an `<iframe sandbox="" srcdoc>`. A `srcdoc` document inherits the web app's Content-Security-Policy, so where one is set (host or CDN) its `style-src` must let the preview's inline `<style>` through (the preview's style carries the fixed nonce `preview`, so allow it by hash rather than by that nonce); never add `'unsafe-inline'` for it. Check one preview draws styled in production before release.
 - **Release conditions** (plan §9): the malware scan of uploaded files, and counsel's sign-off of the privacy notice, before the feature is released to any organization. The scan stays a release condition even with attachment-only downloads: a CAC PDF is still opened by staff. It must run before a file can be opened **and before Accept copies it to `kept/`**, where nothing can be deleted.
 
+### 15. JIT off for the app's role (decision 0050)
+The API's pool asks Postgres for `jit = off` at connect (`options: '-c jit=off'`), but a connection pooler such as pgbouncer may drop startup options. Set it on the role too, once, as the migrator or a superuser:
+```sql
+ALTER ROLE vento_app SET jit = off;
+```
+Check: a new session as `vento_app` returns `off` for `SHOW jit;`. The API logs `postgres_jit_on` at startup when its own connection still reads `on`; fix the role (or the pooler) before release. With JIT on, Home's Sales read at 2,000 sales took 0.5 s compiling a 40 ms query.
+
 ## Deploy notes per migration
 Checks to run against production **before** the release step, for migrations that add a constraint existing rows must already meet.
 

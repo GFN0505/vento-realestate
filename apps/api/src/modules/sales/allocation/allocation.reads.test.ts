@@ -1,8 +1,8 @@
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { importJobs, salesDocuments, unitAllocations } from '@/db/schema'
+import { salesDocuments, unitAllocations } from '@/db/schema'
 import { withRollback } from '@/test/db'
-import { allocationWorld, TO_FIFTY } from './allocation.test-world'
+import { type AllocationWorld, allocationWorld, TO_FIFTY } from './allocation.test-world'
 
 // The reads slice 6 changes (plan §5): the detail's allocation block and `can`, the list's chip
 // and "Allocated", the letter procedures by kind, Reissue, and a reversal after allocation.
@@ -128,30 +128,7 @@ describe('sales.subscriptions.reissueAllocation', () => {
         })
       await expect(reissue()).rejects.toMatchObject({ data: { reason: 'not_allocated' } })
       await w.pay(TO_FIFTY)
-      // An import allocation, made the way PR 4's commit will (guards off for the shortcut).
-      await w.bypass(async () => {
-        const [job] = await tx
-          .insert(importJobs)
-          .values({
-            organizationId: w.org.id,
-            projectId: w.vg.id,
-            kind: 'sales_register',
-            fileName: 'register.csv',
-            fileBytes: 1024,
-            fileSha256: 'f'.repeat(64),
-            headerRow: 1,
-            mapping: {},
-            rowCount: 1,
-            createdByUserId: w.org.owner.id,
-          })
-          .returning({ id: importJobs.id })
-        await tx.execute(sql`insert into unit_allocations (organization_id, entity_id, project_id,
-            unit_id, subscription_id, source, allocated_on, import_job_id, allocated_by_user_id)
-          select organization_id, entity_id, project_id, unit_id, id, 'import', '2025-03-12',
-            ${job?.id}::uuid, ${w.org.owner.id} from subscriptions where id = ${w.sub}`)
-        await tx.execute(sql`update units set status = 'allocated'
-          where id = (select unit_id from subscriptions where id = ${w.sub})`)
-      })
+      await w.importAllocation()
       await expect(reissue()).rejects.toMatchObject({
         data: { reason: 'import_allocation' },
         message:
@@ -162,6 +139,47 @@ describe('sales.subscriptions.reissueAllocation', () => {
         source: 'import',
         allocatedOn: '2025-03-12',
         letterId: null,
+      })
+    }))
+})
+
+describe('reissue refusals', () => {
+  const reissue = async (w: AllocationWorld) =>
+    w.as(w.grace.user).client.sales.subscriptions.reissueAllocation({
+      id: w.sub,
+      expectedVersion: await w.version(),
+      reason: 'Address corrected',
+      emailLetter: false,
+    })
+
+  it('waits while KYC is flagged, and while the project is archived', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      await w.allocate({ emailLetter: false })
+      await w.setKyc({ status: 'flagged' })
+      await expect(reissue(w)).rejects.toMatchObject({
+        data: { reason: 'kyc_not_satisfied' },
+        message: "Verify Adaeze Okonkwo's KYC first.",
+      })
+      await w.setKyc({ status: 'verified' })
+      await w.archiveProject()
+      await expect(reissue(w)).rejects.toMatchObject({ data: { reason: 'project_archived' } })
+    }))
+
+  it('stops at 20 versions with plain words', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      const out = await w.allocate({ emailLetter: false })
+      // Straight to v20 (the letters' guards freeze versions): the 21st is refused.
+      await w.bypass(() =>
+        tx.execute(sql`update sales_documents set version = 20 where id = ${out.letter.id}`),
+      )
+      await expect(reissue(w)).rejects.toMatchObject({
+        data: { reason: 'too_many_versions' },
+        message:
+          "This allocation letter has 20 versions, the most it can have, so it can't be reissued again.",
       })
     }))
 })
@@ -184,6 +202,6 @@ describe('a receipt reversed after allocation', () => {
         .client.approvals.decide({ requestId: asked.requestId, decision: 'approve' })
       const d = await w.detail()
       expect(d.allocation.state).toBe('allocated')
-      expect(d.warnings).toContain('Allocated at 50% paid. A reversal since leaves 30% paid.')
+      expect(d.warnings).toContain('Allocated at 50% paid; now 30% paid.')
     }))
 })

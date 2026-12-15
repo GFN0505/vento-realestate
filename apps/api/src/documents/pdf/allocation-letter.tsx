@@ -1,6 +1,7 @@
 import { Document, Text, View } from '@react-pdf/renderer'
 import {
   type AllocationLetterSnapshot,
+  Decimal,
   dueDateText,
   FX_RATE_SOURCE_LABELS,
   moneyText,
@@ -62,7 +63,17 @@ function Letter({ s }: { s: AllocationLetterSnapshot }) {
         />
       ) : null}
       <Line label="Total payable" value={moneyText(m.contractTotal, cur)} />
-      <Line label={`Paid to date (${m.percentPaid}%)`} value={moneyText(m.received, cur)} strong />
+      {/* Cleared figures: the % the allocation was made at (held AML cash doesn't count yet). */}
+      <Line
+        label={`Paid to date (${m.clearedPercentPaid}%)`}
+        value={moneyText(m.cleared, cur)}
+        strong
+      />
+      {new Decimal(m.held).greaterThan(0) ? (
+        <Text style={{ color: MUTED, marginBottom: 4 }}>
+          {moneyText(m.held, cur)} more is held for review.
+        </Text>
+      ) : null}
       <Line label="Balance" value={moneyText(m.balance, cur)} />
       {m.nextDue ? (
         <Line

@@ -1,4 +1,4 @@
-import { type AllocationLetterSnapshot, dueDateText, moneyText } from '@vento/shared'
+import { type AllocationLetterSnapshot, Decimal, dueDateText, moneyText } from '@vento/shared'
 import { escapeHtml } from '../escape'
 import type { RenderedEmail } from './layout'
 
@@ -17,7 +17,10 @@ export function allocationLetterEmail(s: AllocationLetterSnapshot): RenderedEmai
   const first = s.buyer.name.split(' ')[0] ?? s.buyer.name
   const lines = [
     `Dear ${first},`,
-    `Unit ${s.unit.number} is allocated to you. You've paid ${moneyText(m.received, m.currency)} of ${moneyText(m.contractTotal, m.currency)} (${m.percentPaid}%).`,
+    `Unit ${s.unit.number} is allocated to you. You've paid ${moneyText(m.cleared, m.currency)} of ${moneyText(m.contractTotal, m.currency)} (${m.clearedPercentPaid}%).`,
+    ...(new Decimal(m.held).greaterThan(0)
+      ? [`${moneyText(m.held, m.currency)} more is held for review.`]
+      : []),
     ...(m.nextDue
       ? [
           `Your next instalment of ${moneyText(m.nextDue.amount, m.currency)} is due on ${dueDateText(m.nextDue.dueOn)}.`,

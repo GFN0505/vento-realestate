@@ -112,6 +112,12 @@ export const allocationLetterSnapshot = letterHead.extend({
     received: amount,
     /** Of the total, rounded down (100 only when fully paid). */
     percentPaid: z.number().int().min(0).max(100),
+    /** Received less cash held for AML review: what the letter prints as paid. */
+    cleared: amount,
+    /** Cleared of the total, rounded down: the % the allocation was made at. */
+    clearedPercentPaid: z.number().int().min(0).max(100),
+    /** Cash held for AML review ("₦5,000,000.00 more is held for review."). */
+    held: amount,
     balance: amount,
     nextDue: z.object({ dueOn: isoDate, amount }).nullable(),
     /** The Lagos day the figures were read. */

@@ -1,7 +1,7 @@
 import { type AllocationNotReadyReason, Decimal, percentPaid } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { subscriptions } from '@/db/schema'
+import { statutoryRules, subscriptions } from '@/db/schema'
 import { paidAtLeastSql, subscriptionMoney } from '@/modules/payments/seam'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
@@ -30,6 +30,18 @@ async function bothRules(w: AllocationWorld) {
     .where(eq(subscriptions.id, sub.id))
   return { reason: verdict?.reason ?? null, sqlReady: row?.ready }
 }
+
+/**
+ * Compliance confirms the ₦ source-of-funds threshold at `value` (as a data migration would). A
+ * rule keeps its value by guard, so the test moves it with triggers off.
+ */
+const sofRule = (w: AllocationWorld, value: string) =>
+  w.bypass(() =>
+    w.tx
+      .update(statutoryRules)
+      .set({ value, verifiedAt: new Date(), verifiedBy: 'compliance@vento.ng' })
+      .where(eq(statutoryRules.code, 'aml.source_of_funds_threshold')),
+  )
 
 type Case = [string, (w: AllocationWorld) => Promise<unknown>, AllocationNotReadyReason | null]
 
@@ -110,6 +122,55 @@ const grid: Case[] = [
     },
     'closed',
   ],
+  [
+    'no source of funds, the sale below the verified threshold',
+    async (w) => {
+      await w.pay(TO_FIFTY)
+      await w.setKyc({ sourceOfFunds: null })
+      await sofRule(w, '85000000.0100')
+    },
+    null,
+  ],
+  [
+    'no source of funds, the sale at the verified threshold',
+    async (w) => {
+      await w.pay(TO_FIFTY)
+      await w.setKyc({ sourceOfFunds: null })
+      await sofRule(w, '85000000.0000')
+    },
+    'kyc',
+  ],
+  [
+    'a passport expiring today',
+    async (w) => {
+      await w.pay(TO_FIFTY)
+      await w.setKyc({ idType: 'passport', idExpiresOn: TODAY })
+    },
+    null,
+  ],
+  [
+    'archived company',
+    async (w) => {
+      await w.pay(TO_FIFTY)
+      await w.bypass(() =>
+        w.tx.execute(
+          sql`update entities set status = 'archived', archived_at = now() where id = ${w.victoria.id}`,
+        ),
+      )
+    },
+    'closed',
+  ],
+  [
+    'the unit not subscribed, with no allocation',
+    async (w) => {
+      await w.pay(TO_FIFTY)
+      await w.bypass(() =>
+        w.tx.execute(sql`update units set status = 'available'
+          where id = (select unit_id from subscriptions where id = ${w.sub})`),
+      )
+    },
+    'allocated',
+  ],
   ['completed (100%)', (w) => w.pay('59500000.00'), null],
   [
     'already allocated',
@@ -131,6 +192,33 @@ describe('allocation readiness parity', { timeout: 60_000 }, () => {
       expect(out.sqlReady).toBe(reason === null)
     }),
   )
+
+  it('reads a GBP sale at 55% cleared as ready in both, and at 45% as not', () =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      const gbp = await w.offer('A-03', w.chidi.id, { fx: { rate: '1960' } })
+      const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.id, gbp))
+      if (!sub) throw new Error('no sale')
+      const money = (await subscriptionMoney(tx, w.org.id, [sub], TODAY)).get(gbp)
+      if (!money) throw new Error('no money')
+      const part = (p: number) =>
+        new Decimal(money.contractTotal).times(p).div(100).toDecimalPlaces(2, Decimal.ROUND_UP)
+      const gbpPay = (amount: string, reference: string) =>
+        w.record(w.tunde.user, gbp, amount, {
+          currency: 'GBP',
+          account: w.vgGbp,
+          method: 'foreign_transfer',
+          reference,
+          fx: { rate: '1960', source: 'cbn_official', date: TODAY },
+        })
+      await gbpPay(part(45).toFixed(2), 'SW-1')
+      expect(await bothRules({ ...w, sub: gbp })).toEqual({
+        reason: 'below_threshold',
+        sqlReady: false,
+      })
+      await gbpPay(part(55).minus(part(45)).toFixed(2), 'SW-2')
+      expect(await bothRules({ ...w, sub: gbp })).toEqual({ reason: null, sqlReady: true })
+    }))
 
   it('reads an offer as not sold in both', () =>
     withRollback(async (tx) => {

@@ -79,6 +79,9 @@ export const allocationLetterFixture: AllocationLetterSnapshot = {
     contractTotal: '89250000.00',
     received: '46450000.00',
     percentPaid: 52,
+    cleared: '46450000.00',
+    clearedPercentPaid: 52,
+    held: '0.00',
     balance: '42800000.00',
     nextDue: { dueOn: '2027-01-14', amount: '2479200.00' },
     asAt: '2026-12-15',
@@ -97,8 +100,25 @@ export const allocationLetterGbpFixture: AllocationLetterSnapshot = {
     contractTotal: '42000.00',
     received: '27300.00',
     percentPaid: 65,
+    cleared: '27300.00',
+    clearedPercentPaid: 65,
+    held: '0.00',
     balance: '14700.00',
     nextDue: null,
     asAt: '2026-12-15',
+  },
+}
+
+/** Allocated at 55% cleared with ₦5,000,000 more held for AML review (61% counting it). */
+export const allocationLetterHeldFixture: AllocationLetterSnapshot = {
+  ...allocationLetterFixture,
+  money: {
+    ...allocationLetterFixture.money,
+    received: '54087500.00',
+    percentPaid: 60,
+    cleared: '49087500.00',
+    clearedPercentPaid: 55,
+    held: '5000000.00',
+    balance: '35162500.00',
   },
 }
