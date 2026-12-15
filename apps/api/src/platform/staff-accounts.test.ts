@@ -195,6 +195,8 @@ describe('discarding unfinished staff accounts', () => {
           'reservations.ended_by_user_id',
           'reservations.extended_by_user_id',
           'sales_documents.issued_by_user_id',
+          // Endings (Sales slice 7), only through `member` procedures.
+          'subscription_endings.requested_by_user_id',
           'subscriptions.offer_extended_by_user_id',
           'subscriptions.sales_agent_user_id',
           // Receipts and bank accounts (payments slice 2), only through `member` procedures.

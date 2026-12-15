@@ -20,6 +20,7 @@ import {
   registerWorld,
   soldRow,
   stage,
+  TODAY,
   tableCounts,
   unitStatuses,
   unsoldRow,
@@ -260,7 +261,7 @@ describe("Undo's refusals for slice 6", () => {
         subscriptionId: s.id,
         contactId: s.contactId,
         kind: 'manual',
-        sentOn: '2026-12-15',
+        sentOn: TODAY,
         sentByUserId: w.olumide.user.id,
         facts: {} as never,
       })
