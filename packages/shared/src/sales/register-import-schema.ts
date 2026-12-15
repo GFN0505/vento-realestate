@@ -135,6 +135,8 @@ export const registerCounts = z.object({
   skipped: count,
   units: z.object({ new: count, existing: count }),
   sales: count,
+  /** Ready sales with an Allocated on date. */
+  allocated: count,
   buyers: z.object({ new: count, matched: count }),
   paid: z.array(z.object({ currency, amount })),
   blockedRows: count,
@@ -196,6 +198,8 @@ export const registerRows = paginated(registerRow)
 export const registerSummary = z.object({
   units: z.object({ new: count, existing: count }),
   sales: count,
+  /** Sales recorded allocated (Allocated on); imports before slice 6 stored none. */
+  allocated: count.default(0),
   buyers: z.object({ new: count, matched: count }),
   /** Buyers it created, all with KYC "Not collected". */
   kycNotCollected: count,

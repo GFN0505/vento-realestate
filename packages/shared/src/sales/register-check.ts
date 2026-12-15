@@ -753,6 +753,46 @@ function openingOf(
   return { amount: read.value, currency: sale.currency, asAt }
 }
 
+/**
+ * Allocated on (slice 6 question 7): an allocation made on paper before Vento Real Estate, taken
+ * as it is (no threshold: the developer already allocated). Never before the sale, and never
+ * after the day the import started, which records what had happened by then.
+ */
+function allocatedOnOf(
+  p: Problems,
+  cells: RegisterCells,
+  sale: RegisterSaleValues | null,
+  ctx: RegisterCheckContext,
+): string | null {
+  const text = clean(cells.allocatedOn)
+  if (!text) return null
+  const on = dateOf(p, 'allocatedOn', 'the allocation date', text)
+  if (!on) return null
+  if (on > ctx.today) {
+    p.error('allocatedOn', 'date_future', 'Allocated on is after today.')
+    return null
+  }
+  if (on > ctx.importDay) {
+    p.error(
+      'allocatedOn',
+      'allocated_after_import_day',
+      `Allocated on ${dueDateText(on)} is after the day this import started. Allocate it in Vento Real Estate instead.`,
+    )
+    return null
+  }
+  if (!sale) return null
+  if (on < sale.subscribedOn) {
+    p.error(
+      'allocatedOn',
+      'allocated_before_sale',
+      `Allocated on ${dueDateText(on)} is before the subscription date.`,
+    )
+    return null
+  }
+  p.note('allocatedOn', 'allocated_before_vento', 'Allocated before Vento Real Estate · no letter')
+  return on
+}
+
 // ---------------------------------------------------------------------------------------------
 // Rows
 
@@ -763,6 +803,7 @@ const SALE_FIELDS = [
   'months',
   'plan',
   'paidToDate',
+  'allocatedOn',
 ] as const
 
 /**
@@ -781,10 +822,12 @@ export function checkRegisterRow(
   let buyer: RegisterBuyerValues | null = null
   let sale: RegisterSaleValues | null = null
   let opening: RegisterRowValues['opening'] = null
+  let allocatedOn: string | null = null
   if (sold) {
     buyer = buyerOf(p, c, row.fixes, ctx)
     sale = saleOf(p, c, ctx)
     opening = openingOf(p, c, row.fixes, sale, ctx)
+    allocatedOn = allocatedOnOf(p, c, sale, ctx)
     if (ctx.landBlocked) {
       p.note(
         'unitNumber',
@@ -804,7 +847,7 @@ export function checkRegisterRow(
     rowNumber: row.rowNumber,
     status: row.fixes.skip ? 'skipped' : errors ? 'needs_fix' : 'ready',
     sold,
-    values: { unit, buyer, sale, opening },
+    values: { unit, buyer, sale, opening, allocatedOn },
     problems: p.list,
   }
 }
@@ -868,6 +911,8 @@ export type RegisterCounts = {
   skipped: number
   units: { new: number; existing: number }
   sales: number
+  /** Ready sales with an Allocated on date: Import records them allocated. */
+  allocated: number
   buyers: { new: number; matched: number }
   paid: { currency: Currency; amount: string }[]
   /** Ready sales on blocked land (they import with a note). */
@@ -899,6 +944,7 @@ export function countRegisterRows(rows: readonly CheckedRegisterRow[]): Register
   const paid = new Map<Currency, Decimal>()
   const groups = new Map<string, RegisterGroup>()
   let sales = 0
+  let allocated = 0
   let blockedRows = 0
   for (const r of rows) {
     if (r.status === 'skipped') counts.skipped += 1
@@ -920,6 +966,7 @@ export function countRegisterRows(rows: readonly CheckedRegisterRow[]): Register
     const { buyer, sale, opening } = r.values
     if (!r.sold || !buyer || !sale) continue
     sales += 1
+    if (r.values.allocatedOn) allocated += 1
     if (buyer.match) matched.add(buyer.match.contactId)
     else newBuyers.add(buyer.key)
     if (r.problems.some((x) => x.code === 'blocked_land')) blockedRows += 1
@@ -934,6 +981,7 @@ export function countRegisterRows(rows: readonly CheckedRegisterRow[]): Register
     ...counts,
     units,
     sales,
+    allocated,
     buyers: { new: newBuyers.size, matched: matched.size },
     paid: [...paid.entries()].map(([currency, amount]) => ({
       currency,

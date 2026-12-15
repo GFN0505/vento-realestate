@@ -248,6 +248,61 @@ describe('checkRegisterRow: a sold row', () => {
   })
 })
 
+describe('checkRegisterRow: Allocated on', () => {
+  it('records an allocation made before Vento Real Estate, with a note and no threshold', () => {
+    // ₦40m of ₦85m paid (47%): a paper allocation is taken as it is.
+    const row = check({ ...sold, allocatedOn: '15/09/2026' })
+    expect(row.status).toBe('ready')
+    expect(row.values.allocatedOn).toBe('2026-09-15')
+    expect(row.problems).toContainEqual({
+      field: 'allocatedOn',
+      code: 'allocated_before_vento',
+      message: 'Allocated before Vento Real Estate · no letter',
+      severity: 'note',
+    })
+  })
+
+  it('leaves a row without the column unallocated', () => {
+    expect(check(sold).values.allocatedOn).toBeNull()
+  })
+
+  it('refuses an unreadable date, one before the sale, and one after today', () => {
+    expect(codes({ ...sold, allocatedOn: '31/02/2026' })).toContain('date_unreadable')
+    expect(codes({ ...sold, allocatedOn: '31/05/2026' })).toContain('allocated_before_sale')
+    expect(codes({ ...sold, allocatedOn: '15/12/2026' })).toContain('date_future')
+  })
+
+  it('takes the import day itself, and refuses a day after it', () => {
+    const c = ctx({ importDay: '2026-12-10' })
+    expect(check({ ...sold, allocatedOn: '10/12/2026' }, {}, c).status).toBe('ready')
+    const after = check({ ...sold, allocatedOn: '11/12/2026' }, {}, c)
+    expect(after.problems.map((p) => p.code)).toContain('allocated_after_import_day')
+    expect(after.values.allocatedOn).toBeNull()
+  })
+
+  it('refuses it on a row without a buyer', () => {
+    const row = check({ unitNumber: 'B-09', unitType: 'Terrace 3-bed', allocatedOn: '15/09/2026' })
+    expect(row.problems.map((p) => p.code)).toEqual(['buyer_missing'])
+    expect(row.values.allocatedOn).toBeNull()
+  })
+
+  it('counts the ready allocated sales', () => {
+    const rows = checkRegisterRows(
+      [
+        { rowNumber: 2, cells: { ...sold, allocatedOn: '15/09/2026' }, fixes: {} },
+        { rowNumber: 3, cells: { ...sold, unitNumber: 'B-02' }, fixes: {} },
+        {
+          rowNumber: 4,
+          cells: { ...sold, unitNumber: 'B-03', allocatedOn: '15/09/2026' },
+          fixes: { skip: true },
+        },
+      ],
+      ctx(),
+    )
+    expect(countRegisterRows(rows).allocated).toBe(1)
+  })
+})
+
 describe('checkRegisterRow: an unsold row', () => {
   it('adds an available unit with its type’s size, or leaves an existing one', () => {
     const row = check({ unitNumber: 'b-09', unitType: 'Detached 5-bed' })
@@ -295,6 +350,7 @@ describe('checkRegisterRows', () => {
       skipped: 0,
       units: { new: 2, existing: 1 },
       sales: 2,
+      allocated: 0,
       buyers: { new: 1, matched: 0 },
       paid: [{ currency: 'NGN', amount: '80000000.00' }],
       blockedRows: 0,
@@ -349,5 +405,15 @@ describe('mapping and headings', () => {
     expect(
       registerMappingProblem({ unitNumber: 'A', unitType: 'A' }, { paidAllowed: true })?.message,
     ).toBe('Map each column to one field only.')
+  })
+
+  it('maps Allocated on by its headings, and only with the sale columns', () => {
+    for (const h of ['Allocated on', 'Allocated', 'Allocation date', 'Date allocated']) {
+      expect(suggestRegisterField(h)).toBe('allocatedOn')
+    }
+    const unitOnly = { unitNumber: 'A', unitType: 'B', allocatedOn: 'C' }
+    expect(registerMappingProblem(unitOnly, { paidAllowed: true })?.message).toBe(
+      'Map the buyer and sale columns to import Allocated on.',
+    )
   })
 })

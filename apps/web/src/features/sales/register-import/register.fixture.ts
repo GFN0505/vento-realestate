@@ -49,6 +49,7 @@ export function countsFixture(overrides: Partial<RegisterCountsOutput> = {}): Re
     skipped: 1,
     units: { new: 11, existing: 0 },
     sales: 8,
+    allocated: 0,
     buyers: { new: 6, matched: 1 },
     paid: [{ currency: 'NGN', amount: '320000000.00' }],
     blockedRows: 0,
@@ -72,6 +73,7 @@ export function jobFixture(overrides: Partial<RegisterImportJob> = {}): Register
     summary: {
       units: { new: 11, existing: 0 },
       sales: 8,
+      allocated: 0,
       buyers: { new: 6, matched: 1 },
       kycNotCollected: 6,
       paid: [{ currency: 'NGN', amount: '320000000.00' }],
