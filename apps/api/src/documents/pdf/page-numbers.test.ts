@@ -3,7 +3,11 @@ import { createElement, type ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { PoSnapshot } from '@/modules/projects/po-snapshot'
 import { DEFAULT_FORM_OPTIONS, snapshotOf } from '@/modules/sales/applications/form-options.service'
-import { allocationLetterFixture, letterOfOfferFixture as letter } from '@/test/letter-snapshots'
+import {
+  allocationLetterFixture,
+  letterOfOfferFixture as letter,
+  statementFixture,
+} from '@/test/letter-snapshots'
 import { renderAncestors, renderedPageTexts } from '@/test/pdf-text'
 import {
   paletteOf,
@@ -16,6 +20,7 @@ import { ApplicationFormDocument } from './application-form'
 import { LetterOfOfferDocument } from './letter-of-offer'
 import { PoDocument } from './po-document'
 import { CombinedSheetDocument, PriceSheetDocument } from './price-sheet'
+import { StatementDocument } from './statement'
 
 // react-pdf 4.9 drops a `render` text ("Page 1 of 2") when it, or any ancestor up to the Page,
 // sets `lineHeight`. Line spacing belongs on body wrappers, never above the footer. The guard
@@ -138,6 +143,11 @@ const documents = {
     logo: null,
   }),
   'purchase order': createElement(PoDocument, { snapshot: po }),
+  // Sixty schedule rows run the statement of account onto later pages.
+  'statement of account': createElement(StatementDocument, {
+    snapshot: statementFixture(60),
+    logo: null,
+  }),
   'application form': createElement(ApplicationFormDocument, {
     company: { name: 'Victoria Gardens Dev. Ltd', rcNumber: 'RC 1652310' },
     colours,
@@ -173,6 +183,7 @@ describe('page numbers printed', { timeout: 60_000 }, () => {
     ['long allocation letter', 'AL-0001 v1 · '],
     ['price sheet', ''],
     ['purchase order', 'PO-0001 · '],
+    ['statement of account', 'SUB-0098 · statement as at 15 Dec 2026 · '],
     ['combined price sheet', ''],
     ['application form', ''],
   ] satisfies [keyof typeof documents, string][])(

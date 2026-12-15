@@ -1,0 +1,223 @@
+import { Document, Text, View } from '@react-pdf/renderer'
+import {
+  dueDateText,
+  FX_RATE_SOURCE_LABELS,
+  INSTALMENT_STATUS_LABELS,
+  LETTER_PAYMENTS_MISSING,
+  moneyText,
+  RECEIPT_METHOD_LABELS,
+  STATEMENT_WORDS,
+  type StatementSnapshot,
+  SUBSCRIPTION_STATUS_LABELS,
+} from '@vento/shared'
+import { fxRateText } from './format'
+import { Band, Heading, LetterPage, type LetterPdfLogo, Line } from './letter-parts'
+import { INK, MUTED, RULE } from './theme'
+
+// The statement of account (payments slice 4, Sales slice 7 plan §5): one sale's schedule with
+// what was paid on each row, every receipt, the balance and what is overdue, as at one Lagos day.
+// Drawn from its snapshot only, on the letter parts (decision 0037: the developer's band, the
+// footer outside the body, so "Page n of N" is always printed). Held cash reads "receipt to
+// follow" and nothing more (tipping-off): the snapshot carries no reason, so none can print.
+
+export type StatementDocumentProps = { snapshot: StatementSnapshot; logo: LetterPdfLogo | null }
+
+const CLOSED = new Set(['lapsed', 'cancelled', 'defaulted'])
+const cell = { paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: RULE }
+const head = { ...cell, borderBottomColor: INK }
+const right = { textAlign: 'right' as const }
+const bold = { fontWeight: 600 }
+
+/** "SUB-0098 · statement as at 15 Dec 2026": the footer's label before the page number. */
+export const statementLabel = (s: StatementSnapshot) =>
+  `${s.subscriptionNumber} · statement as at ${dueDateText(s.asAt)}`
+
+function Top({ s }: { s: StatementSnapshot }) {
+  return (
+    <>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
+        <View>
+          <Text style={{ fontSize: 17, lineHeight: 1.25, fontWeight: 600 }}>
+            {STATEMENT_WORDS.title}
+          </Text>
+          <Text style={{ color: MUTED }}>
+            {`${s.subscriptionNumber} · as at ${dueDateText(s.asAt)}`}
+          </Text>
+        </View>
+        <Text style={{ color: MUTED }}>{dueDateText(s.asAt)}</Text>
+      </View>
+      <Text style={bold}>{s.buyer.name}</Text>
+      {s.buyer.address ? <Text style={{ color: MUTED }}>{s.buyer.address}</Text> : null}
+    </>
+  )
+}
+
+function Sale({ s }: { s: StatementSnapshot }) {
+  return (
+    <>
+      <Heading accent={s.brand.accent}>The sale</Heading>
+      <Line label="Unit" value={`${s.unit.number} · ${s.project.name}, ${s.project.location}`} />
+      <Line label="Payment plan" value={s.plan.name} />
+      {CLOSED.has(s.saleStatus) ? (
+        <Line label="Status" value={SUBSCRIPTION_STATUS_LABELS[s.saleStatus]} />
+      ) : null}
+      {s.fx ? (
+        <Line
+          label="Currency"
+          value={`${s.currency}, fixed at ₦${fxRateText(s.fx.rate)}/${s.currency} (${FX_RATE_SOURCE_LABELS[s.fx.source]}, ${dueDateText(s.fx.date)})`}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function Summary({ s }: { s: StatementSnapshot }) {
+  const m = (v: string) => moneyText(v, s.currency)
+  const { summary: t } = s
+  return (
+    <>
+      <Heading accent={s.brand.accent}>Summary</Heading>
+      <Line label="Contract total" value={m(t.contractTotal)} />
+      <Line label="Received" value={m(t.received)} />
+      <Line label="Balance" value={m(t.balance)} strong />
+      {t.overdue ? (
+        <Line
+          label="Overdue"
+          value={`${m(t.overdue.amount)} · since ${dueDateText(t.overdue.since)} (${t.overdue.days === 1 ? '1 day' : `${t.overdue.days} days`})`}
+          strong
+        />
+      ) : null}
+      {t.credit !== '0.00' ? <Line label="Credit" value={m(t.credit)} /> : null}
+      {t.nextDue ? (
+        <Line
+          label="Next due"
+          value={`${m(t.nextDue.amount)} on ${dueDateText(t.nextDue.dueOn)}`}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function Schedule({ s }: { s: StatementSnapshot }) {
+  const m = (v: string) => moneyText(v, s.currency)
+  return (
+    <>
+      <Heading accent={s.brand.accent}>Payment schedule</Heading>
+      <View>
+        {/* Repeats at the top of each page the table runs onto (a static row, no page number). */}
+        <View fixed style={{ flexDirection: 'row', ...head }}>
+          <Text style={{ flex: 2, ...bold }}>Payment</Text>
+          <Text style={{ flex: 1.3, ...bold }}>Due</Text>
+          <Text style={{ flex: 1.6, ...bold, ...right }}>Amount</Text>
+          <Text style={{ flex: 1.6, ...bold, ...right }}>Paid</Text>
+          <Text style={{ flex: 1.1, ...bold, ...right }}>Status</Text>
+        </View>
+        {s.schedule.map((r) => (
+          <View
+            key={`${r.label}-${r.dueOn}`}
+            style={{ flexDirection: 'row', ...cell }}
+            wrap={false}
+          >
+            <Text style={{ flex: 2 }}>{r.label}</Text>
+            <Text style={{ flex: 1.3 }}>{dueDateText(r.dueOn)}</Text>
+            <Text style={{ flex: 1.6, ...right }}>{m(r.amount)}</Text>
+            <Text style={{ flex: 1.6, ...right }}>{m(r.paid)}</Text>
+            <Text
+              style={{
+                flex: 1.1,
+                ...right,
+                ...(r.status === 'overdue' ? bold : {}),
+                color: r.status === 'void' ? MUTED : INK,
+              }}
+            >
+              {INSTALMENT_STATUS_LABELS[r.status]}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </>
+  )
+}
+
+function receiptWords(r: StatementSnapshot['receipts'][number]): string {
+  if (r.state === 'to_follow') return STATEMENT_WORDS.toFollow
+  const number = r.number ?? 'Payment'
+  return r.state === 'reversed' && r.reversedOn
+    ? `${number} · ${STATEMENT_WORDS.reversed(dueDateText(r.reversedOn))}`
+    : number
+}
+
+function Received({ s }: { s: StatementSnapshot }) {
+  const m = (v: string) => moneyText(v, s.currency)
+  const none = s.receipts.length === 0 && !s.opening
+  return (
+    <>
+      <Heading accent={s.brand.accent}>Payments received</Heading>
+      {none ? <Text style={{ color: MUTED }}>{STATEMENT_WORDS.noReceipts}</Text> : null}
+      {s.opening ? (
+        <Line
+          label={STATEMENT_WORDS.opening(dueDateText(s.opening.asAt))}
+          value={m(s.opening.amount)}
+        />
+      ) : null}
+      {s.receipts.map((r, i) => {
+        const struck = r.state === 'reversed'
+        const strike = struck ? { textDecoration: 'line-through' as const, color: MUTED } : {}
+        return (
+          // Receipts have no stable key beyond their order on the statement (held ones no number).
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered
+          <View key={i} style={{ flexDirection: 'row', ...cell }} wrap={false}>
+            <Text style={{ flex: 1.3, ...strike }}>{dueDateText(r.receivedOn)}</Text>
+            <Text style={{ flex: 3, color: struck ? MUTED : INK }}>{receiptWords(r)}</Text>
+            <Text style={{ flex: 1.4, ...strike }}>
+              {r.method ? RECEIPT_METHOD_LABELS[r.method] : ''}
+            </Text>
+            <Text style={{ flex: 1.6, ...right, ...strike }}>{m(r.amount)}</Text>
+          </View>
+        )
+      })}
+    </>
+  )
+}
+
+function HowToPay({ s }: { s: StatementSnapshot }) {
+  const p = s.paymentInstructions
+  return (
+    <>
+      <Heading accent={s.brand.accent}>How to pay</Heading>
+      {p.missing ? <Text>{LETTER_PAYMENTS_MISSING}</Text> : null}
+      {p.accounts.map((a) => (
+        <Line
+          key={`${a.bankName}-${a.accountNumber}`}
+          label={a.bankName}
+          value={`${a.accountName} · ${a.accountNumber}`}
+        />
+      ))}
+      {p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
+    </>
+  )
+}
+
+export function StatementDocument({ snapshot: s, logo }: StatementDocumentProps) {
+  const open = s.saleStatus === 'offered' || s.saleStatus === 'active'
+  return (
+    <Document
+      title={`${s.subscriptionNumber} statement of account`}
+      author={s.company.name}
+      creator={s.company.name}
+    >
+      <LetterPage s={s} label={statementLabel(s)} isVoid={false}>
+        <Band s={s} logo={logo} />
+        <Top s={s} />
+        <Sale s={s} />
+        <Summary s={s} />
+        <Schedule s={s} />
+        <Received s={s} />
+        {open && s.summary.balance !== '0.00' ? <HowToPay s={s} /> : null}
+        <Text style={{ marginTop: 16, color: MUTED }}>
+          {`If anything here doesn’t match your records, contact ${s.company.name}.`}
+        </Text>
+      </LetterPage>
+    </Document>
+  )
+}

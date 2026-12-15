@@ -7,7 +7,15 @@ import {
   moneyText,
 } from '@vento/shared'
 import { fxRateText } from './format'
-import { Band, Heading, type LetterDocumentProps, LetterPage, Line, Terms } from './letter-parts'
+import {
+  Band,
+  Heading,
+  type LetterDocumentProps,
+  LetterPage,
+  Line,
+  letterLabel,
+  Terms,
+} from './letter-parts'
 import { MUTED } from './theme'
 
 // The allocation letter (slice 6 plan §5, board DocAllocation with the departures in §6): one A4
@@ -115,7 +123,7 @@ export function AllocationLetterDocument({
       author={s.company.name}
       creator={s.company.name}
     >
-      <LetterPage s={s} isVoid={isVoid}>
+      <LetterPage s={s} label={letterLabel(s)} isVoid={isVoid}>
         <Band s={s} logo={logo} />
         <Letter s={s} />
         <Terms s={s} />

@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import { DOCUMENT_FONT } from './render'
 import { BODY_LINE, INK, MUTED, RULE } from './theme'
 
-// The parts every buyer letter shares (letter of offer, allocation letter; decision 0037): the
-// developer's colour band, the footer with its page number, the VOID mark, the label/value line,
-// the section heading and the terms. All drawn from the snapshot's letterhead only, in the
+// The parts every buyer letter shares (letter of offer, allocation letter; decision 0037; the
+// statement of account too): the developer's colour band, the footer with its page number, the
+// VOID mark, the label/value line, the section heading and the terms. All drawn from the snapshot's letterhead only, in the
 // developer's branding (decision 0045: their logo or name, their colours, no Vento mark).
 
 export type LetterPdfLogo = { data: Buffer; format: 'png' | 'jpg'; width: number; height: number }
@@ -19,6 +19,13 @@ export type LetterDocumentProps<S extends LetterHead> = {
 }
 
 const SIDE = 44
+
+/** What the band and the footer read: the developer's brand and company, nothing about the sale. */
+export type PageHead = Pick<LetterHead, 'brand' | 'company'>
+
+/** A letter's footer label: "LO-0031 v1". */
+export const letterLabel = (s: Pick<LetterHead, 'number' | 'letterVersion'>) =>
+  `${s.number} v${s.letterVersion}`
 
 /** The Page style. No lineHeight here: it would reach the footer's page number (BODY_LINE). */
 const letterPage = {
@@ -38,7 +45,7 @@ function logoBox(logo: LetterPdfLogo): { width: number; height: number } {
   return { width: logo.width * scale, height: logo.height * scale }
 }
 
-export function Band({ s, logo }: { s: LetterHead; logo: LetterPdfLogo | null }) {
+export function Band({ s, logo }: { s: PageHead; logo: LetterPdfLogo | null }) {
   const ids = [s.company.rcNumber, s.company.tin ? `TIN ${s.company.tin}` : null].filter(Boolean)
   return (
     <View
@@ -79,11 +86,11 @@ export function Band({ s, logo }: { s: LetterHead; logo: LetterPdfLogo | null })
 }
 
 /**
- * The contact line and "LO-0031 v1 · Page 1 of 2". A direct child of the Page, a sibling of the
+ * The contact line and "LO-0031 v1 · Page 1 of 2" (`label` · Page n of N). A direct child of the Page, a sibling of the
  * body view, and the `render` text a direct child of this `fixed` view: nothing above the page
  * number may carry a lineHeight (BODY_LINE), or react-pdf draws it off the page.
  */
-function Footer({ s }: { s: LetterHead }) {
+function Footer({ s, label }: { s: PageHead; label: string }) {
   const c = s.brand.contact
   const contact = [c?.phone, c?.email, c?.website].filter(Boolean).join(' · ')
   return (
@@ -105,9 +112,7 @@ function Footer({ s }: { s: LetterHead }) {
     >
       <Text>{contact || s.company.name}</Text>
       <Text
-        render={({ pageNumber, totalPages }) =>
-          `${s.number} v${s.letterVersion} · Page ${pageNumber} of ${totalPages}`
-        }
+        render={({ pageNumber, totalPages }) => `${label} · Page ${pageNumber} of ${totalPages}`}
       />
     </View>
   )
@@ -189,14 +194,16 @@ export function Terms({ s }: { s: LetterHead }) {
 
 /**
  * One A4 page of a letter: the body (with BODY_LINE), then VOID and the footer as its siblings,
- * so every letter kind gets the page-number fix by construction.
+ * so every letter kind gets the page-number fix by construction. `label` leads the page number.
  */
 export function LetterPage({
   s,
+  label,
   isVoid,
   children,
 }: {
-  s: LetterHead
+  s: PageHead
+  label: string
   isVoid: boolean
   children: ReactNode
 }) {
@@ -204,7 +211,7 @@ export function LetterPage({
     <Page size="A4" style={letterPage}>
       <View style={letterBody}>{children}</View>
       {isVoid ? <Void /> : null}
-      <Footer s={s} />
+      <Footer s={s} label={label} />
     </Page>
   )
 }
