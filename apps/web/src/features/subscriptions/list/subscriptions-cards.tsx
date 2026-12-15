@@ -9,7 +9,7 @@ export function SubscriptionsCards({ rows }: { rows: readonly SubscriptionRow[] 
   return (
     <ul aria-label="Subscriptions" className="flex flex-col gap-2">
       {rows.map((s) => {
-        const badge = statusBadge(s.status)
+        const badge = statusBadge(s.status, s.allocated)
         return (
           <li key={s.id}>
             <Link

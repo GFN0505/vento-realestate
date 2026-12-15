@@ -29,7 +29,7 @@ export function BuyerSales({ contactId, firstName }: { contactId: string; firstN
   return (
     <ul className="mt-1 flex w-full flex-col divide-y">
       {items.map((s) => {
-        const badge = statusBadge(s.status)
+        const badge = statusBadge(s.status, s.allocated)
         return (
           <li key={s.id} className="flex items-center justify-between gap-3 py-1.5 text-xs">
             <span className="flex min-w-0 items-baseline gap-2">
