@@ -1,8 +1,7 @@
 import type { SubscriptionDetail } from '@vento/shared'
 import { CircleAlertIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/orpc'
 import {
   allocatedToast,
@@ -11,6 +10,7 @@ import {
   confirmTitle,
   heldLine,
 } from './allocation-words'
+import { EmailSwitch } from './email-switch'
 import { useAllocate } from './use-allocate'
 import { useOpenerFocus } from './use-opener-focus'
 
@@ -23,12 +23,12 @@ export type AllocateDialogProps = {
 
 /**
  * Issue allocation letter's confirm (board SubscriptionDetail, plan §6): who gets which unit, what
- * they've paid, and that there's no undo. "Email the letter" is on; Cancel ("Not now") has focus,
+ * they've paid, and that there's no undo. "Email the letter to a•••@example.com" is on (off with no email on file); Cancel ("Not now") has focus,
  * so Enter never allocates by accident. Opened from the header or Home (`?allocate=1`).
  */
 export function AllocateDialog({ s, onClose, onShare }: AllocateDialogProps) {
-  const id = useId()
-  const [email, setEmail] = useState(true)
+  // On unless the buyer has no email on file (then Share is the way, from the toast).
+  const [email, setEmail] = useState(s.buyer.emailMasked !== null)
   useOpenerFocus()
   const allocation = useAllocate(s, (out) => allocatedToast(s, out.letter, email), onShare)
   const held = heldLine(s.money)
@@ -64,18 +64,13 @@ export function AllocateDialog({ s, onClose, onShare }: AllocateDialogProps) {
               {held}
             </p>
           )}
-          <label
-            htmlFor={`${id}-email`}
-            className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13px]"
-          >
-            Email the letter to {s.buyer.name}
-            <Switch
-              id={`${id}-email`}
-              checked={email}
-              onCheckedChange={setEmail}
-              disabled={allocation.pending}
-            />
-          </label>
+          <EmailSwitch
+            label="Email the letter"
+            emailMasked={s.buyer.emailMasked}
+            checked={email}
+            onCheckedChange={setEmail}
+            disabled={allocation.pending}
+          />
           <p role="alert" className="text-[13px] text-destructive empty:hidden">
             {allocation.problem}
           </p>

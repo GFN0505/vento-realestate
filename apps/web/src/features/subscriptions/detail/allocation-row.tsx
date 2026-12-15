@@ -4,13 +4,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { canShareFiles } from '@/lib/pdf-share'
 import { preloadAllocate } from './allocate-dialog-lazy'
-import {
-  atVersionCap,
-  heldLine,
-  importedLine,
-  latestVersion,
-  VERSION_CAP_LINE,
-} from './allocation-words'
+import { heldLine, importedLine } from './allocation-words'
 import { LetterVersions } from './letter-versions'
 import type { useLetterActions } from './use-letter-actions'
 
@@ -18,7 +12,7 @@ type Props = {
   s: SubscriptionDetail
   actions: ReturnType<typeof useLetterActions>
   onReissue: () => void
-  /** Issue allocation letter (Sales edit, ready): the header's confirm; null hides it. */
+  /** Issue allocation letter (Sales edit, ready): the header's confirm; null without Sales edit. */
   onAllocate: (() => void) | null
   /** Set letter terms, for the placeholder reason; null without Documents edit. */
   onSetTerms: (() => void) | null
@@ -95,8 +89,9 @@ export function AllocationRow({ s, actions, onReissue, onAllocate, onSetTerms }:
       </Line>
     )
   }
-  const latest = latestVersion(s.allocationLetters)
-  const capped = atVersionCap(latest)
+  // Why Reissue isn't offered (the 20-version cap, KYC, terms…), in the server's words, for
+  // the people who could otherwise reissue.
+  const refusal = onAllocate ? a.reissueReasonText : null
   return (
     <div className="flex flex-col">
       <LetterVersions
@@ -106,10 +101,10 @@ export function AllocationRow({ s, actions, onReissue, onAllocate, onSetTerms }:
         share={s.can.shareAllocationLetter && canShareFiles()}
         email={s.can.emailAllocationLetter}
         buyerName={s.buyer.name}
-        more={s.can.reissueAllocation && !capped && <ReissueButton onReissue={onReissue} />}
+        more={s.can.reissueAllocation && <ReissueButton onReissue={onReissue} />}
       />
-      {s.can.reissueAllocation && capped && (
-        <p className="pb-2 text-muted-foreground text-xs">{VERSION_CAP_LINE}</p>
+      {!s.can.reissueAllocation && refusal && (
+        <p className="pb-2 text-muted-foreground text-xs">{refusal}</p>
       )}
     </div>
   )

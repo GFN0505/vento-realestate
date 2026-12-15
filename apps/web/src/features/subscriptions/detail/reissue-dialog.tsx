@@ -2,10 +2,10 @@ import { reissueAllocationInput, type SubscriptionDetail } from '@vento/shared'
 import { useId, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { client } from '@/lib/orpc'
 import { latestVersion, reissueBody, reissuedToast } from './allocation-words'
+import { EmailSwitch } from './email-switch'
 import { useAllocate } from './use-allocate'
 import { useOpenerFocus } from './use-opener-focus'
 
@@ -24,7 +24,7 @@ export function ReissueDialog({ s, onClose, onShare }: ReissueDialogProps) {
   const id = useId()
   const reasonRef = useRef<HTMLTextAreaElement>(null)
   const [reason, setReason] = useState('')
-  const [email, setEmail] = useState(true)
+  const [email, setEmail] = useState(s.buyer.emailMasked !== null)
   const [reasonProblem, setReasonProblem] = useState<string | null>(null)
   useOpenerFocus()
   const reissue = useAllocate(s, (out) => reissuedToast(out.letter, s.buyer.name, email), onShare)
@@ -80,18 +80,13 @@ export function ReissueDialog({ s, onClose, onShare }: ReissueDialogProps) {
               {reasonProblem}
             </FieldError>
           </Field>
-          <label
-            htmlFor={`${id}-email`}
-            className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[13px]"
-          >
-            Email the new letter to {s.buyer.name}
-            <Switch
-              id={`${id}-email`}
-              checked={email}
-              onCheckedChange={setEmail}
-              disabled={reissue.pending}
-            />
-          </label>
+          <EmailSwitch
+            label="Email the new letter"
+            emailMasked={s.buyer.emailMasked}
+            checked={email}
+            onCheckedChange={setEmail}
+            disabled={reissue.pending}
+          />
           <p role="alert" className="text-[13px] text-destructive empty:hidden">
             {reissue.problem}
           </p>

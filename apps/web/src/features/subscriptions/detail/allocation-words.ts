@@ -108,12 +108,6 @@ export function latestVersion(letters: readonly { version: number }[]): number {
   return letters.reduce((top, l) => Math.max(top, l.version), 0)
 }
 
-/** Reissue is refused at the cap; the card says so instead of offering it. */
-export const atVersionCap = (latestVersion: number) =>
-  latestVersion >= ALLOCATION_LETTER_VERSIONS_MAX
-
-export const VERSION_CAP_LINE = `This letter has ${ALLOCATION_LETTER_VERSIONS_MAX} versions, the most it can have, so it can't be reissued again.`
-
 /** The reissue confirm's explanation, with how many versions a letter may have. */
 export function reissueBody(projectName: string, current: number): string {
   const next = current + 1
