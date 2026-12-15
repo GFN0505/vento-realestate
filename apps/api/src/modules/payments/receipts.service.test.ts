@@ -119,6 +119,7 @@ describe('recording a receipt', () => {
         credit: '500000.00',
         percentPaid: 100,
         fullyPaid: true,
+        refund: null,
       })
     }))
 

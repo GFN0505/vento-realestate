@@ -61,6 +61,7 @@ describe('subscriptionMoney', () => {
         nextDue: { dueOn: sub.offerValidUntil, amount: '25500000.00' },
         overdue: null,
         fullyPaid: false,
+        refund: null,
       })
     }))
 

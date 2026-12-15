@@ -74,6 +74,7 @@ export function subscriptionFixture(patch: Patch = {}): SubscriptionDetail {
       nextDue: { dueOn: '2027-01-14', amount: '2479200.00' },
       overdue: null,
       fullyPaid: false,
+      refund: null,
       ...money,
     },
     schedule: [],

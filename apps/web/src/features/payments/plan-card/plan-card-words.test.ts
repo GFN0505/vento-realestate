@@ -18,6 +18,7 @@ const money: SubscriptionMoney = {
   nextDue: { dueOn: '2027-01-14', amount: '2450.00' },
   overdue: { amount: '2450.00', oldestDueOn: '2026-11-20', days: 23, bucket: '1-30' },
   fullyPaid: false,
+  refund: null,
 }
 
 describe('plan card words', () => {

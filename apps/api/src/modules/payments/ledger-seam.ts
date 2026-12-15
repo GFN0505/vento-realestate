@@ -7,12 +7,19 @@ import type { DbOrTx } from '@/db/client'
 // append-only row, so the ledger brick posts every one without an entry once, keyed uniquely by
 // `(source, id)` on its own table, and later calls post as they happen. Opening positions
 // (slice 3) are never posted.
+//
+// Slice 7 (payments slice 5) adds refunds. `refund_due` moves what isn't kept from the buyer's
+// money held to a refund owed (the refund row: company, sale, currency, received, kept, due, the
+// sale's rate, kept and due in naira). `refund_payment` settles part of it from a collection
+// account (the payment row: account, paid on, amount, its own rate, source and date, NGN); the
+// difference between its naira figure and its share of the refund's `due_ngn` is the FX gain or
+// loss. Both balance per company (the refund's), as every posting must.
 
-export type LedgerSource = 'receipt' | 'receipt_reversal'
+export type LedgerSource = 'receipt' | 'receipt_reversal' | 'refund_due' | 'refund_payment'
 
 export type LedgerPosting = {
   source: LedgerSource
-  /** The receipt's id, or the reversal row's id. */
+  /** The receipt's, reversal row's, refund's or refund payment's id. */
   id: string
   organizationId: string
 }

@@ -3,6 +3,7 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { notFound } from '@/lib/errors'
+import { financeHome } from '@/modules/finance/home.service'
 import { member } from '@/orpc'
 import {
   archiveCollectionAccount,
@@ -31,6 +32,8 @@ import {
   scopedReceipt,
   subscriptionReceiptList,
 } from './receipts-read'
+import { recordRefundPayment } from './refunds/refund-payments.service'
+import { refundForSubscription } from './refunds/refunds-read'
 import { getPaymentSettings, setReminders } from './reminders/settings.service'
 import { requestReversal } from './reversal.service'
 import { emailStatement, statementPdf } from './statement/statement.service'
@@ -115,9 +118,39 @@ const remindersWholeOrganization = requireAllEntities(
 const settingsLimit = userRateLimit('finance.settings', 60)
 const setRemindersLimit = userRateLimit('finance.settings.reminders', 10)
 
+// Refunds (payments slice 5): reading one needs Sales view or Finance view (in the service);
+// recording a payment Finance create in the refund's company. Finance home: Finance view.
+const recordRefund = requirePermission('finance', 'create', 'record refund payments')
+const refundReadLimit = userRateLimit('finance.refunds.get', 60)
+const refundRecordLimit = userRateLimit('finance.refunds.record', 20)
+const seeFinanceHome = requirePermission('finance', 'view', 'see the finance home')
+const homeLimit = userRateLimit('finance.home', 60)
+
 const today = () => lagosTodayIso()
 
 export const financeRouter = {
+  home: member.finance.home
+    .use(seeFinanceHome)
+    .use(homeLimit)
+    .handler(({ context, input }) => financeHome(serviceContext(context), input, today())),
+  refunds: {
+    get: member.finance.refunds.get
+      .use(refundReadLimit)
+      .handler(({ context, input }) =>
+        refundForSubscription(serviceContext(context), input.subscriptionId),
+      ),
+    recordPayment: member.finance.refunds.recordPayment
+      .use(recordRefund)
+      .use(refundRecordLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        const done = await recordRefundPayment(ctx, input, today())
+        const refund = await refundForSubscription(ctx, done.subscriptionId)
+        const payment = refund?.payments.find((p) => p.id === done.paymentId)
+        if (!refund || !payment) throw notFound()
+        return { payment, refund }
+      }),
+  },
   collectionAccounts: {
     list: member.finance.collectionAccounts.list
       .use(seeMoney)
