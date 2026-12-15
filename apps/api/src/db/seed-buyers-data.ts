@@ -91,6 +91,8 @@ export const BUYER_SEEDS: readonly BuyerSeed[] = [
     kind: 'individual',
     name: 'Tunde Bakare',
     phone: '+2348051182290',
+    // Slice 7: Send reminder emails him in J-SAL-04 (fictional, as every seeded address).
+    email: 'tunde.bakare@example.com',
     country: 'NG',
     city: 'Ikeja',
     address: '22 Allen Avenue, Ikeja, Lagos',

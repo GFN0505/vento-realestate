@@ -1,4 +1,5 @@
 import { lagosTodayIso } from '@vento/shared'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { ensureStarterTemplates } from '@/modules/payments/plans.service'
@@ -7,6 +8,7 @@ import { withRollback } from '@/test/db'
 import { createEntity, createMember, createOrganization } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import type { DbOrTx } from './client'
+import { paymentSettings } from './schema'
 import { seedAllocations } from './seed-allocations'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
@@ -20,7 +22,7 @@ import { seedSubscriptions } from './seed-subscriptions'
 
 // The golden thread's overdue chase (Sales slice 7 plan §7): Overdue buyers reads "₦12,600,000
 // overdue · 1 buyer" with Tunde Bakare 61–90 days behind, and Home "Tunde Bakare promised to pay
-// today", from Grace's call. Once only.
+// today", from Grace's call, after her reminder. Once only.
 
 async function world(tx: DbOrTx) {
   const org = await createOrganization(tx)
@@ -64,8 +66,8 @@ describe('seedOverdue', { timeout: 240_000 }, () => {
     withRollback(async (tx) => {
       const w = await world(tx)
       const input = { organizationId: w.org.id, grace: w.grace.user, storage: w.storage }
-      expect(await seedOverdue(tx, input)).toEqual({ calls: 1 })
-      expect(await seedOverdue(tx, input)).toEqual({ calls: 0 })
+      expect(await seedOverdue(tx, input)).toEqual({ calls: 1, reminders: 1 })
+      expect(await seedOverdue(tx, input)).toEqual({ calls: 0, reminders: 0 })
 
       const { client } = clientAs(tx, w.grace.user)
       const list = await client.sales.overdue.list({})
@@ -80,6 +82,16 @@ describe('seedOverdue', { timeout: 240_000 }, () => {
         promiseOn: today,
         lastContact: { kind: 'call', outcome: 'promised_to_pay' },
       })
+      // Grace's reminder came first, then the call: both are on the sale's card.
+      const history = await client.sales.calls.history({
+        subscriptionId: list.items[0]?.subscriptionId ?? '',
+      })
+      expect(history.items.map((i) => i.kind)).toEqual(['call', 'reminder'])
+      expect(history.items[1]).toMatchObject({ reminderKind: 'manual', status: 'sent' })
+      // Automatic reminders stay off, as for a new customer.
+      expect(
+        await tx.select().from(paymentSettings).where(eq(paymentSettings.organizationId, w.org.id)),
+      ).toEqual([])
       const home = await client.sales.home({})
       expect(home.overdue).toEqual(list.totals)
       expect(home.queue.promises).toEqual([
