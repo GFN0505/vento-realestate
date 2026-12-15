@@ -138,6 +138,8 @@ describe('seedAllocations', { timeout: 240_000 }, () => {
       // reason is the % paid (the held-cash reason is for a sale only held cash keeps back).
       expect((await detail('C-04')).allocation).toMatchObject({
         reason: 'below_threshold',
+        // Beside the payment plan's 38% (held cash counted), the cleared % says so.
+        reasonText: '30% cleared · allocation from 50%',
         percentPaid: 38,
         clearedPercentPaid: 30,
       })

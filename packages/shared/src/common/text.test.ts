@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { personName } from '../access/schema'
 import { entityName, organizationName } from '../organization/schema'
-import { joinNames } from './text'
+import { joinNames, possessive } from './text'
 
 describe('joinNames', () => {
   it('returns an empty string for no names', () => {
@@ -50,4 +50,12 @@ describe('names with hidden characters', () => {
       expect(schema.safeParse('Adébáyọ̀ & Sons Ltd').success).toBe(true)
     },
   )
+})
+
+describe('possessive', () => {
+  it("adds 's, or only ' after a final s", () => {
+    expect(possessive('Adaeze Okonkwo')).toBe("Adaeze Okonkwo's")
+    expect(possessive('Parkview Residences')).toBe("Parkview Residences'")
+    expect(possessive('Victoria Gardens Phase 2')).toBe("Victoria Gardens Phase 2's")
+  })
 })

@@ -73,6 +73,7 @@ export function allocationVerdict(f: AllocationFacts): AllocationReasonFacts | n
           reason: 'below_threshold',
           clearedPercentPaid: f.money.clearedPercentPaid,
           thresholdPercent: f.thresholdPercent,
+          held: f.money.held !== '0.00',
         }
   }
   const kyc = kycReason(f)

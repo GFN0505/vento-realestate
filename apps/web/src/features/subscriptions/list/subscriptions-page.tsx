@@ -94,6 +94,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
         ) : data.items.length === 0 ? (
           <SubscriptionsEmpty
             filtered={filtered}
+            ready={search.status === 'ready_to_allocate' && !search.q}
             onClear={() => address.filter({ q: undefined, status: undefined })}
             onNew={canCreate ? () => address.openNew({}) : null}
           />

@@ -144,7 +144,7 @@ test('J-SAL-11: from Home, Review then Accept makes Adaeze a buyer with her appl
 
   // Home is clear again.
   await grace.goto('/')
-  await expect(grace.getByText('No applications to review.')).toBeVisible()
+  await expect(grace.getByText('Nothing to review or allocate.')).toBeVisible()
 })
 
 test('Use {name} on a phone match makes the existing contact the buyer', async ({

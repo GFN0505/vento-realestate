@@ -1,6 +1,9 @@
-import { FileSignatureIcon, PlusIcon, SearchXIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { FileSignatureIcon, KeyRoundIcon, PlusIcon, SearchXIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { salesSettingsQuery } from '@/features/sales/units/units-queries'
 import { cn } from '@/lib/utils'
 import { preloadNewSubscription } from '../new/new-subscription-lazy'
 import { SUBSCRIPTIONS_COPY } from '../subscription-words'
@@ -25,16 +28,48 @@ export function NewSubscriptionButton({
   )
 }
 
+/**
+ * The Ready to allocate chip with nothing in it: what makes a sale ready, at the organization's
+ * threshold (Settings → Sales); its line waits as a skeleton until the threshold is known.
+ */
+function ReadyEmpty({ onClear }: { onClear: () => void }) {
+  const settings = useQuery(salesSettingsQuery())
+  const percent = settings.data?.allocationThresholdPercent
+  return (
+    <EmptyState
+      icon={KeyRoundIcon}
+      action={
+        <Button variant="outline" onClick={onClear} className="max-md:h-11">
+          Show all subscriptions
+        </Button>
+      }
+    >
+      {percent === undefined ? (
+        <span className="flex flex-col items-center gap-2" aria-busy>
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+          <Skeleton className="h-3.5 w-48 max-w-full" />
+        </span>
+      ) : (
+        SUBSCRIPTIONS_COPY.readyEmpty(percent)
+      )}
+    </EmptyState>
+  )
+}
+
 /** No rows: the filters matched nothing, or nothing has been sold yet. */
 export function SubscriptionsEmpty({
   filtered,
+  ready = false,
   onClear,
   onNew,
 }: {
   filtered: boolean
+  /** Only the Ready to allocate chip is on (no search). */
+  ready?: boolean
   onClear: () => void
   onNew: (() => void) | null
 }) {
+  if (ready) return <ReadyEmpty onClear={onClear} />
   if (filtered) {
     return (
       <EmptyState

@@ -96,7 +96,7 @@ export function SubscriptionsTable({
         </thead>
         <tbody className="divide-y">
           {rows.map((s) => {
-            const badge = statusBadge(s.status)
+            const badge = statusBadge(s.status, s.allocated)
             const ngn = ngnBeside(s.currency, s.contractPriceNgn)
             return (
               <tr key={s.id} className="relative transition-colors hover:bg-muted/50">

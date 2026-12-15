@@ -50,6 +50,7 @@
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
+ *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
@@ -1814,6 +1815,38 @@ async function createReceiptsFixture() {
   return fixture
 }
 
+/**
+ * Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt, Adaeze's
+ * included, then the golden thread's allocations through the real services: Adaeze at 52% and
+ * ready, Chidi allocated with AL-0001 and his signed contract, Kelechi's held cash and Tunde
+ * Bakare overdue, each with its reason.
+ */
+async function createAllocationsFixture() {
+  const fixture = await createSubscriptionsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedReceipts } = await import('@/db/seed-receipts')
+  const { seedAllocations } = await import('@/db/seed-allocations')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The allocations fixture is missing ${email}`)
+    return u
+  }
+  const storage = createStorage(env)
+  const aisha = await person(people.finance?.email)
+  const grace = await person(people.sales?.email)
+  await seedReceipts(db, { organizationId: fixture.organizationId, aisha, grace, storage })
+  await seedAllocations(db, { organizationId: fixture.organizationId, aisha, grace, storage })
+  return fixture
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -2152,6 +2185,7 @@ async function main() {
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,
     receipts: createReceiptsFixture,
+    allocations: createAllocationsFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

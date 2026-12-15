@@ -14,35 +14,34 @@ import { can } from '@/lib/permissions'
 import { subscriptionQuery } from '../subscriptions-queries'
 import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
+import { LazyAllocateDialog, LazyReissueDialog } from './allocate-dialog-lazy'
 import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
+import { DocumentsCard } from './documents-card'
 import { ExtendOfferSheet } from './extend-offer-sheet'
-import { LettersCard } from './letters-card'
 import { SubscriptionLoadError } from './load-error'
 import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
 import { SubscriptionHeader } from './subscription-header'
+import { useAllocateAddress } from './use-allocate-address'
 import { useLetterActions } from './use-letter-actions'
 
 const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
 
 /**
  * A subscription (board SubscriptionDetail, detail archetype): the header, what it waits for,
- * the payment plan and its payments, and beside them the price and the letters. **Record receipt**
+ * the payment plan and its payments, and beside them the price and the documents. **Record receipt**
  * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
- * (`?sheet=extend`), so Back closes it.
+ * (`?sheet=extend`), so Back closes it, as are Issue allocation letter's confirm (`?allocate=1`, Home's
+ * link) and Reissue letter (`?sheet=reissue-allocation`).
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
   'Imported. Instalments follow Vento Real Estate’s schedule from the sale date.'
 
-export function SubscriptionPage({
-  id,
-  sheet,
-}: {
-  id: string
-  sheet: SubscriptionsSearch['sheet']
-}) {
+type Overlays = Pick<SubscriptionsSearch, 'sheet' | 'allocate'>
+
+export function SubscriptionPage({ id, sheet, allocate }: { id: string } & Overlays) {
   const query = useQuery(subscriptionQuery(id))
   const s = query.data
   usePageTitle(s ? `${s.number} · ${s.buyer.name}` : 'Subscription', {
@@ -69,20 +68,29 @@ export function SubscriptionPage({
       ) : !s ? (
         <DetailSkeleton />
       ) : (
-        <Loaded s={s} sheet={sheet} />
+        <Loaded s={s} sheet={sheet} allocate={allocate} />
       )}
     </div>
   )
 }
 
-function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearch['sheet'] }) {
+function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const address = useSubscriptionsAddress()
   const letters = useLetterActions(s.id, `Letter of offer · ${s.unit.number} · ${s.buyer.name}`)
+  const allocationLetters = useLetterActions(
+    s.id,
+    `Allocation letter · ${s.unit.number} · ${s.buyer.name}`,
+    'allocation_letter',
+  )
   const current = s.letters.find((l) => l.status === 'issued')
   const canExtend = s.status === 'offered' && s.can.extendOffer
   // Money lands on offered, active and completed sales (spec *Receipt*); Finance create records it.
   const money = useFeature('finance')
   const perms = useEffectiveAccess().permissions
+  const allocates = can(perms, 'sales', 'edit')
+  const editsTerms = can(perms, 'documents', 'edit')
+  const shareAllocation = (version: number) => void allocationLetters.share(version)
+  const confirm = useAllocateAddress(s, allocate)
   const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
@@ -94,27 +102,54 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
         onExtend={canExtend ? address.openExtend : null}
         onShare={onShare}
         sharing={letters.busy !== null}
+        onAllocate={allocates ? address.openAllocate : null}
       />
+      {/*
+       * Phones stack one column with Documents above Payments (UI review): the columns dissolve
+       * into the grid below lg and each card takes its place by order.
+       */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {(s.status === 'offered' || s.warnings.length > 0) && <ChecklistCard s={s} />}
-          <PlanCard
-            money={s.money}
-            schedule={s.schedule}
-            planLine={planLine(s)}
-            rate={s.lines.fx?.rate ?? null}
-            note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
-            action={
-              canRecord && (
-                <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
-              )
-            }
-          />
-          {money && <PaymentsCard s={s} />}
+        <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          {(s.status === 'offered' || s.warnings.length > 0) && (
+            <div className="max-lg:order-1">
+              <ChecklistCard s={s} />
+            </div>
+          )}
+          <div className="min-w-0 max-lg:order-2">
+            <PlanCard
+              money={s.money}
+              schedule={s.schedule}
+              planLine={planLine(s)}
+              rate={s.lines.fx?.rate ?? null}
+              note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
+              action={
+                canRecord && (
+                  <RecordButton onClick={address.openRecordReceipt} className="max-md:w-full" />
+                )
+              }
+            />
+          </div>
+          {money && (
+            <div className="min-w-0 max-lg:order-4">
+              <PaymentsCard s={s} />
+            </div>
+          )}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <PriceCard s={s} />
-          <LettersCard s={s} onSetTerms={address.openLetterTerms} />
+        <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          <div className="min-w-0 max-lg:order-5">
+            <PriceCard s={s} />
+          </div>
+          <div className="min-w-0 max-lg:order-3">
+            <DocumentsCard
+              s={s}
+              offerActions={letters}
+              allocationActions={allocationLetters}
+              onSetTerms={address.openLetterTerms}
+              onSetTermsForAllocation={editsTerms ? address.openLetterTerms : null}
+              onReissue={address.openReissue}
+              onAllocate={allocates ? address.openAllocate : null}
+            />
+          </div>
         </div>
       </div>
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
@@ -122,6 +157,18 @@ function Loaded({ s, sheet }: { s: SubscriptionDetail; sheet: SubscriptionsSearc
         open={canRecord && sheet === 'record-receipt'}
         subscriptionId={s.id}
         onClose={address.closeSheet}
+      />
+      <LazyAllocateDialog
+        open={confirm}
+        s={s}
+        onClose={address.closeAllocate}
+        onShare={shareAllocation}
+      />
+      <LazyReissueDialog
+        open={sheet === 'reissue-allocation' && s.can.reissueAllocation}
+        s={s}
+        onClose={address.closeSheet}
+        onShare={shareAllocation}
       />
       <LazyLetterTermsSheet
         open={sheet === 'letter-terms'}

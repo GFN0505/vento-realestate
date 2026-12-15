@@ -38,11 +38,17 @@ const FIELDS: Record<SettingsKey, FieldSpec> = {
     hint: 'The deposit is due by the end of it. After that an unpaid offer lapses.',
     suffix: 'days',
   },
+  allocationThresholdPercent: {
+    label: 'Allocation threshold',
+    hint: "Allocation letters can be issued once a buyer has paid this much of the total and their KYC is verified. New allocations use it. Letters already issued don't change.",
+    suffix: '%',
+  },
 }
 
 export const GROUPS: { title: string; keys: SettingsKey[] }[] = [
   { title: 'What needs approval', keys: ['discountLimitPercent', 'fxTolerancePercent'] },
   { title: 'Holds and offers', keys: ['holdHours', 'holdLimit', 'offerDays'] },
+  { title: 'Allocation', keys: ['allocationThresholdPercent'] },
 ]
 
 /** "3 days", "2 days 4 h": what a number of hours means, shown inside the field (no shift). */

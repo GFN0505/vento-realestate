@@ -42,4 +42,5 @@ export {
   hasHiddenCharacters,
   hasHiddenCharactersInText,
   joinNames,
+  possessive,
 } from './text'

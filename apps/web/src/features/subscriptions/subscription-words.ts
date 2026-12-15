@@ -24,6 +24,9 @@ export const SUBSCRIPTIONS_COPY = {
   loadError: "Subscriptions couldn't load. Check your connection and try again.",
   detailError: "This subscription couldn't load. Check your connection and try again.",
   notFound: "This subscription doesn't exist, or you can't see it.",
+  /** The Ready to allocate chip with nothing in it (plan §6). */
+  readyEmpty: (thresholdPercent: number) =>
+    `No sales are ready for allocation. They appear here once a buyer has paid ${thresholdPercent}% and their KYC is verified.`,
 } as const
 
 export const CHIPS: readonly { value: 'all' | SubscriptionsChip; label: string }[] = [
@@ -33,11 +36,19 @@ export const CHIPS: readonly { value: 'all' | SubscriptionsChip; label: string }
   { value: 'overdue', label: 'Overdue' },
   { value: 'completed', label: 'Completed' },
   { value: 'ended', label: 'Ended' },
+  { value: 'ready_to_allocate', label: 'Ready to allocate' },
 ]
 
-/** Offered amber, Active blue, Completed emerald, Lapsed slate, Cancelled and Defaulted rose. */
-export function statusBadge(status: SubscriptionStatus) {
-  return { tone: SUBSCRIPTION_STATUS_TONES[status], label: SUBSCRIPTION_STATUS_LABELS[status] }
+/**
+ * Offered amber, Active blue, Completed emerald, Lapsed slate, Cancelled and Defaulted rose; a
+ * sale with a current allocation reads "Active · Allocated" (slice 6).
+ */
+export function statusBadge(status: SubscriptionStatus, allocated = false) {
+  const label = SUBSCRIPTION_STATUS_LABELS[status]
+  return {
+    tone: SUBSCRIPTION_STATUS_TONES[status],
+    label: allocated ? `${label} · Allocated` : label,
+  }
 }
 
 /** "1 subscription", "12 subscriptions". */

@@ -13,7 +13,7 @@ import { client } from '@/lib/orpc'
 import { useSaveShortcut, useUnsavedGuard } from '@/lib/use-unsaved-guard'
 import { focusFirst } from '../form-parts'
 import { SALES_TOAST } from '../sales-toast'
-import { salesSettingsQuery } from '../units/units-queries'
+import { invalidateSales, salesSettingsQuery } from '../units/units-queries'
 import {
   FinishField,
   SETTINGS_FORM_ID as FORM,
@@ -62,6 +62,8 @@ export function SalesSettingsForm({ settings }: { settings: SalesSettings }) {
     try {
       const next = await client.sales.settings.update(parsed.input)
       queryClient.setQueryData(salesSettingsQuery().queryKey, next)
+      // The threshold changes who is ready for allocation: Home, the list chip and the sales.
+      invalidateSales(queryClient)
       const fresh = valuesFrom(next)
       setSaved(fresh)
       setValues(fresh)

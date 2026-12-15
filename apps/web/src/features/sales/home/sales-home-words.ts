@@ -73,10 +73,42 @@ export function applicationQueueRows(
   }))
 }
 
+// Ready for allocation (slice 6 plan §6) ---------------------------------------------------------
+
+type QueuedAllocation = SalesHome['queue']['allocations'][number]
+export type AllocationQueueRow = HomeQueueItem & { subscriptionId: string }
+
+/**
+ * "A-14 ready for allocation · 52% paid" · "Adaeze Okonkwo · Victoria Gardens Phase 2" →
+ * Issue allocation letter. Nothing is late about it, so it reads in the queue's quiet tone.
+ */
+export function allocationQueueRows(items: readonly QueuedAllocation[]): AllocationQueueRow[] {
+  return items.map((a) => ({
+    key: `allocation-${a.subscriptionId}`,
+    subscriptionId: a.subscriptionId,
+    title: `${a.unitNumber} ready for allocation`,
+    meta: `${a.buyerName} · ${a.projectName}`,
+    due: { text: `${a.percentPaid}% paid`, tone: 'slate', badge: 'Ready' },
+    action: 'Issue allocation letter',
+  }))
+}
+
+/** Which parts of the queue this person gets: applications to review, sales to allocate. */
+export type QueueParts = { applications: boolean; allocations: boolean }
+
+/** What an empty queue says, for the parts this person has. */
+export function queueEmpty(parts: QueueParts): string {
+  if (parts.applications && parts.allocations) return 'Nothing to review or allocate.'
+  if (parts.allocations) return 'No sales are ready for allocation.'
+  return 'No applications to review.'
+}
+
 export const SALES_QUEUE_COPY = {
   title: 'Your queue',
   oldestFirst: 'Oldest first',
   showAll: (n: number) => `Show all ${n.toLocaleString('en-NG')}`,
-  empty: 'No applications to review.',
+  /** Both parts have more than five: each says which. */
+  showAllApplications: (n: number) => `All ${n.toLocaleString('en-NG')} applications`,
+  showAllReady: (n: number) => `All ${n.toLocaleString('en-NG')} ready to allocate`,
   loadError: "Your queue couldn't load. Check your connection and try again.",
 } as const

@@ -19,7 +19,12 @@ export function SubscriptionsPages() {
   return (
     <>
       {subscriptionId ? (
-        <SubscriptionPage key={subscriptionId} id={subscriptionId} sheet={search.sheet} />
+        <SubscriptionPage
+          key={subscriptionId}
+          id={subscriptionId}
+          sheet={search.sheet}
+          allocate={search.allocate}
+        />
       ) : (
         <SubscriptionsPage search={search} />
       )}

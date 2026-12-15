@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allocationQueueRows,
   applicationQueueRows,
   availabilityLine,
   availableValueLine,
   byProjectLine,
+  queueEmpty,
 } from './sales-home-words'
 
 const units = {
@@ -72,5 +74,39 @@ describe('the Sales queue', () => {
     })
     expect(waiting?.due).toEqual({ text: '3 days ago', tone: 'amber', badge: 'Waiting' })
     expect(late?.due).toEqual({ text: '14 days ago', tone: 'rose', badge: 'Late' })
+  })
+})
+
+describe('the Sales queue’s allocations', () => {
+  it('reads "A-14 ready for allocation · 52% paid" with the buyer and project', () => {
+    const [row] = allocationQueueRows([
+      {
+        subscriptionId: 's1',
+        number: 'SUB-0142',
+        unitNumber: 'A-14',
+        projectName: 'Victoria Gardens Phase 2',
+        buyerName: 'Adaeze Okonkwo',
+        percentPaid: 52,
+      },
+    ])
+    expect(row).toMatchObject({
+      subscriptionId: 's1',
+      title: 'A-14 ready for allocation',
+      meta: 'Adaeze Okonkwo · Victoria Gardens Phase 2',
+      due: { text: '52% paid', tone: 'slate', badge: 'Ready' },
+      action: 'Issue allocation letter',
+    })
+  })
+
+  it('says what an empty queue means for the parts someone has', () => {
+    expect(queueEmpty({ applications: true, allocations: true })).toBe(
+      'Nothing to review or allocate.',
+    )
+    expect(queueEmpty({ applications: false, allocations: true })).toBe(
+      'No sales are ready for allocation.',
+    )
+    expect(queueEmpty({ applications: true, allocations: false })).toBe(
+      'No applications to review.',
+    )
   })
 })
