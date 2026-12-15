@@ -19,6 +19,8 @@ import { contactHistory } from './calls/calls-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
 import { addContract, contractLink, removeContract } from './contracts/contracts.service'
 import { listContracts } from './contracts/contracts-read'
+import { endSubscriptionAndRead } from './ending/end'
+import { endQuote } from './ending/quote'
 import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
 import { kycDetail } from './kyc-read'
 import { emailLetter, letterLink } from './letter-delivery'
@@ -113,6 +115,12 @@ const historyLimit = userRateLimit('sales.calls.history', 120)
 // Send reminder (plan §6): Sales edit; emails reach buyers, so as letters (30 a minute).
 const remind = requirePermission('sales', 'edit', 'send reminders to buyers')
 const reminderPreviewLimit = userRateLimit('sales.reminders.preview', 30)
+// Ending a sale (plan §6): the quote is Sales view; asking (or ending at once) is Sales edit.
+// Caps per person: the quote reads money; ending writes for good and emails approvers.
+const seeEndQuote = requirePermission('sales', 'view', 'see what ending a sale would do')
+const endSales = requirePermission('sales', 'edit', 'cancel or default subscriptions')
+const endQuoteLimit = userRateLimit('sales.subscriptions.endQuote', 60)
+const endLimit = userRateLimit('sales.subscriptions.end', 20)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -360,6 +368,19 @@ export const salesRouter = {
       .handler(({ context, input }) =>
         reissueAllocation(serviceContext(context), input, { mailer: context.mailer }),
       ),
+    // Slice 7: ending a sale. Approvers' emails go after the transaction commits.
+    endQuote: member.sales.subscriptions.endQuote
+      .use(seeEndQuote)
+      .use(endQuoteLimit)
+      .handler(({ context, input }) => endQuote(serviceContext(context), input)),
+    end: member.sales.subscriptions.end
+      .use(endSales)
+      .use(endLimit)
+      .handler(async ({ context, input }) => {
+        const { result, emails } = await endSubscriptionAndRead(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return result
+      }),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,
   },

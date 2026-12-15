@@ -1,7 +1,7 @@
-import { PROMISE_PAUSE_MAX_DAYS } from '@vento/shared'
+import { type EndKind, PROMISE_PAUSE_MAX_DAYS } from '@vento/shared'
 import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { subscriptions } from '@/db/schema'
+import { subscriptionEndings, subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
 import { activateReady } from './activation'
 import { otherVerifierExists } from './kyc-verifiers'
@@ -123,4 +123,25 @@ export function reminderPauseUntilSql(s: SQL, today: string): SQL<string | null>
           order by c.id desc limit 1) n
       where n.promise_on is not null) p
     where p.until >= ${today}::date)`
+}
+
+/**
+ * How a sale ended, or null while it hasn't (Sales slice 7): Payments refuses a receipt reversal
+ * on an ended sale with these words, since the refund was worked out from its receipts.
+ */
+export async function endingOf(
+  db: DbOrTx,
+  ctx: Pick<SeamCtx, 'organizationId'>,
+  subscriptionId: string,
+): Promise<{ kind: EndKind; endedOn: string } | null> {
+  const [row] = await db
+    .select({ kind: subscriptionEndings.kind, endedOn: subscriptionEndings.endedOn })
+    .from(subscriptionEndings)
+    .where(
+      and(
+        eq(subscriptionEndings.organizationId, ctx.organizationId),
+        eq(subscriptionEndings.subscriptionId, subscriptionId),
+      ),
+    )
+  return row ?? null
 }

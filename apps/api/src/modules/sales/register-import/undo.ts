@@ -295,6 +295,9 @@ async function assertUnused(
   const recorded = new Map(a.subs.map((s) => [s.id, s]))
   for (const s of current) {
     const ref = subscriptionRef(s.number)
+    // Slice 7: an ending is kept for good (0085), with its refund; name it rather than "changed".
+    if (s.status === 'cancelled') throw used(`${ref} was cancelled`)
+    if (s.status === 'defaulted') throw used(`${ref} was marked as defaulted`)
     if (s.letter) throw used(`${ref} has ${letterWords(s.letter)}`)
     if (s.contract) throw used(`${ref} has a signed contract`)
     if (s.called) throw used(`${ref} has a call logged`)

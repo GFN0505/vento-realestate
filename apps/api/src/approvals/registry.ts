@@ -7,6 +7,7 @@ import { boqChangePlugin } from '@/modules/projects/boq-change.approvals'
 import { poApprovePlugin } from '@/modules/projects/po.approvals'
 import { roleUpdatePlugin } from '@/modules/roles/approvals'
 import { discountApprovePlugin } from '@/modules/sales/discount.approvals'
+import { endPlugin } from '@/modules/sales/ending/end.approvals'
 import { priceListApprovePlugin } from '@/modules/sales/price-list.approvals'
 import { type RegisteredPlugin, registerPlugin } from './plugin'
 
@@ -25,5 +26,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'sales.price_list.approve': registerPlugin(priceListApprovePlugin),
     'sales.discount.approve': registerPlugin(discountApprovePlugin),
     'finance.receipt.reverse': registerPlugin(receiptReversePlugin),
+    'sales.subscription.end': registerPlugin(endPlugin),
   }
 }

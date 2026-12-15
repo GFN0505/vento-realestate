@@ -94,6 +94,17 @@ function Summary({ s }: { s: StatementSnapshot }) {
         />
       ) : null}
       {t.credit !== '0.00' ? <Line label="Credit" value={m(t.credit)} /> : null}
+      {s.ending ? (
+        <Line
+          label="Ended"
+          value={`${SUBSCRIPTION_STATUS_LABELS[s.ending.kind]} on ${dueDateText(s.ending.endedOn)}`}
+          strong
+        />
+      ) : null}
+      {s.ending?.refund ? <Line label="Refund due" value={m(s.ending.refund.due)} /> : null}
+      {s.ending?.refund && s.ending.refund.refunded !== '0.00' ? (
+        <Line label="Refunded" value={m(s.ending.refund.refunded)} />
+      ) : null}
       {t.nextDue ? (
         <Line
           label="Next due"

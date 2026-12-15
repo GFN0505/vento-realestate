@@ -46,6 +46,7 @@ export {
   checkedSchedule,
   createSchedule,
   moveDepositDate,
+  onSubscriptionEnded,
   planSchedule,
   type ScheduleSubscription,
   type SeamCtx,
