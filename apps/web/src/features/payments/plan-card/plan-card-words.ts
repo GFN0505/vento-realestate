@@ -1,8 +1,13 @@
 import { type Currency, Decimal, moneyText, type SubscriptionMoney } from '@vento/shared'
+import { formatDate } from '@/lib/format'
 
-/** "Received ₦29,750,000.00 of ₦89,250,000.00 · 33%". */
-export function moneyLine(money: SubscriptionMoney): string {
+/**
+ * "Received ₦29,750,000.00 of ₦89,250,000.00 · 33%"; on an ended sale, whose rows are void and
+ * total nothing, "Received ₦28,000,000.00 · sale ended 20 Dec 2026".
+ */
+export function moneyLine(money: SubscriptionMoney, endedOn: string | null = null): string {
   const c = money.currency as Currency
+  if (endedOn) return `Received ${moneyText(money.received, c)} · sale ended ${formatDate(endedOn)}`
   return `Received ${moneyText(money.received, c)} of ${moneyText(money.contractTotal, c)} · ${money.percentPaid}%`
 }
 

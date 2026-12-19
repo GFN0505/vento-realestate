@@ -24,6 +24,8 @@ const money: SubscriptionMoney = {
 describe('plan card words', () => {
   it('says what was received of the total in the plan currency, with the percentage', () => {
     expect(moneyLine(money)).toBe('Received £22,400.00 of £42,000.00 · 53%')
+    // An ended sale's rows are void: what was received and when it ended, never "of £0.00 · 0%".
+    expect(moneyLine(money, '2026-12-20')).toBe('Received £22,400.00 · sale ended 20 Dec 2026')
   })
 
   it('says how much is overdue and for how long, or nothing', () => {

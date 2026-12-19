@@ -108,6 +108,14 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const hasRefund = money && s.money.refund !== null
   const refund = useQuery({ ...refundQuery(s.id), enabled: hasRefund }).data ?? null
   const canRecordRefund = refund?.can.recordPayment === true && refund.status !== 'paid'
+  // A refund still to pay is the work on an ended sale: it leads the page (above the plan's void
+  // rows on a phone). Once paid it sits after the plan.
+  const refundFirst = hasRefund && refund !== null && refund.status !== 'paid'
+  const refundCard = hasRefund && (
+    <div className={refundFirst ? 'min-w-0 max-lg:order-0' : 'min-w-0 max-lg:order-2'}>
+      <RefundCard subscriptionId={s.id} onRecord={address.openRecordRefund} />
+    </div>
+  )
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
   const onShare = share ? () => void letters.share(current.version) : null
@@ -132,6 +140,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
        */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          {refundFirst && refundCard}
           {(s.status === 'offered' || s.warnings.length > 0) && (
             <div className="max-lg:order-1">
               <ChecklistCard s={s} />
@@ -144,6 +153,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               planLine={planLine(s)}
               rate={s.lines.fx?.rate ?? null}
               note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
+              endedOn={s.ending?.endedOn ?? null}
               action={
                 (canRecord || chase.statement) && (
                   <div className="flex gap-2 max-md:w-full">
@@ -156,11 +166,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               }
             />
           </div>
-          {hasRefund && (
-            <div className="min-w-0 max-lg:order-2">
-              <RefundCard subscriptionId={s.id} onRecord={address.openRecordRefund} />
-            </div>
-          )}
+          {!refundFirst && refundCard}
           {money && (
             <div className="min-w-0 max-lg:order-4">
               <PaymentsCard s={s} />
