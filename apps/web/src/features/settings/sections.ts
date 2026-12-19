@@ -136,14 +136,17 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     // Payments slice 1: the plans a sale picks from. Read with Sales view, changed by owners and
-    // admins with every company; rides the `sales` flag like the section above.
+    // admins with every company; rides the `sales` flag like the section above. Payments slice 4
+    // adds its Automatic reminders switch, so Finance view (with `finance`) opens it without
+    // Settings, as Sales keeps the application form. The route's guard checks the same.
     key: 'payment-plans',
     label: 'Payment plans',
     group: 'organization',
     to: '/settings/payment-plans',
     can: (access) =>
       access.features?.has('sales') === true &&
-      canViewSettings(access) &&
+      (canViewSettings(access) ||
+        (access.features.has('finance') && can(access.permissions, 'finance', 'view'))) &&
       can(access.permissions, 'sales', 'view'),
   },
   {
