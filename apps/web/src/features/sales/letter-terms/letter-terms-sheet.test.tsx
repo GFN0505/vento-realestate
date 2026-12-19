@@ -92,6 +92,15 @@ describe('Letter terms: refund terms', () => {
     expect(api.save).not.toHaveBeenCalled()
   })
 
+  it('says what is wrong when a share is left blank, and sends nothing', async () => {
+    const user = userEvent.setup()
+    open(terms)
+    await user.clear(screen.getByLabelText('On default, keep'))
+    await user.click(screen.getByRole('button', { name: 'Save terms' }))
+    expect(await screen.findByText(/Enter a percent/)).toBeVisible()
+    expect(api.save).not.toHaveBeenCalled()
+  })
+
   it('leaves refund terms out without payments (the server keeps them)', async () => {
     const user = userEvent.setup()
     api.save.mockResolvedValue(terms)

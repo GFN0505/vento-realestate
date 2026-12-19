@@ -125,3 +125,13 @@ describe('refund inputs', () => {
     ).toBe(false)
   })
 })
+
+describe('refund terms: a blank share', () => {
+  it('is refused with a message, never thrown', () => {
+    const blank = { percent: '', clause: null }
+    const ok = { percent: '10', clause: null }
+    expect(() => refundTerms.safeParse({ onCancel: blank, onDefault: ok })).not.toThrow()
+    expect(refundTerms.safeParse({ onCancel: ok, onDefault: blank }).success).toBe(false)
+    expect(keepPercent.safeParse('   ').success).toBe(false)
+  })
+})
