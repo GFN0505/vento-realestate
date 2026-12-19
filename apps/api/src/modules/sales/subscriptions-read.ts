@@ -166,10 +166,20 @@ async function chipCondition(
       const { allocationThresholdPercent } = await salesRules(db, organizationId)
       return allocationReadySql(today, allocationThresholdPercent, await sourceOfFundsAt(db, today))
     }
+    case 'refund_due':
+      return refundDueSql
     default:
       return undefined
   }
 }
+
+/** An ended sale whose refund has something left to pay (the refund row's own sale and company). */
+const refundDueSql = sql`exists (
+  select 1 from refunds rf
+  where rf.organization_id = ${subscriptions.organizationId}
+    and rf.subscription_id = ${subscriptions.id}
+    and rf.due > coalesce((select sum(p.amount) from refund_payments p
+      where p.organization_id = rf.organization_id and p.refund_id = rf.id), 0))`
 
 /** "SUB-0142", "142", a buyer's name or a unit number. */
 function searchCondition(q: string | undefined): SQL | undefined {
