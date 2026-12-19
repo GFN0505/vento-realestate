@@ -82,7 +82,7 @@ test('Buyers: the headers sort by name and by since on desktop', async ({ signIn
   const first = () => grace.getByRole('table').getByRole('link').first()
   await expect(first()).toHaveText(BUYERS.adaeze)
   await grace.getByRole('button', { name: 'Buyer', exact: true }).click()
-  await expect(first()).toHaveText(BUYERS.tunde)
+  await expect(first()).toHaveText(BUYERS.yusuf)
   await expect(grace).toHaveURL(/dir=desc/)
   await grace.getByRole('button', { name: 'Buyer', exact: true }).click()
   await expect(first()).toHaveText(BUYERS.adaeze)
