@@ -13,6 +13,7 @@ import type { DbOrTx } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
 import { contacts, entities, projects, receipts, units } from '@/db/schema'
 import { brandFor } from '@/modules/branding/brand-for'
+import { endingOf } from '@/modules/sales/seam'
 import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
 import { type MoneySubscription, subscriptionInScope } from '../receipt-access'
@@ -132,6 +133,7 @@ async function build(
   if (!read) throw new Error('statement: no money read for the subscription')
   const { money: m, lines } = read
   const received = await receiptLines(db, ctx.organizationId, s.id)
+  const ended = await endingOf(db, ctx, s.id)
   const brand = await brandFor(db, ctx.organizationId, s.entityId)
   const instructions = await paymentInstructions(db, ctx, {
     ...s,
@@ -198,6 +200,15 @@ async function build(
       status: l.status,
     })),
     ...received,
+    ending: ended
+      ? {
+          kind: ended.kind,
+          endedOn: ended.endedOn,
+          refund: m.refund
+            ? { due: m.refund.due, refunded: m.refund.refunded, outstanding: m.refund.outstanding }
+            : null,
+        }
+      : null,
     paymentInstructions: instructions,
   }
 }

@@ -143,9 +143,27 @@ async function backDate(db: DbOrTx, organizationId: string, subId: string, today
   const sixth = rows.filter((r) => r.kind === 'instalment')[5]
   if (!sixth) throw new Error('Tunde Bakare’s sale has fewer than six instalments')
   const target = addDays(today, -TUNDE_SIXTH_DUE_DAYS_AGO)
-  const days = sql.raw(
-    String(Math.round((Date.parse(sixth.dueOn) - Date.parse(target)) / 86_400_000)),
+  await moveSaleBack(
+    db,
+    organizationId,
+    subId,
+    Math.round((Date.parse(sixth.dueOn) - Date.parse(target)) / 86_400_000),
   )
+}
+
+/**
+ * Every date on a new sale, `days` earlier (seed-only, before any money lands on it). It bypasses
+ * the guards, so it refuses itself anywhere but a local or CI database, whoever calls it.
+ */
+export async function moveSaleBack(
+  db: DbOrTx,
+  organizationId: string,
+  subId: string,
+  by: number,
+  where: Parameters<typeof assertLocalOnly>[0] = { ...env, CI: process.env.CI },
+): Promise<void> {
+  assertLocalOnly(where)
+  const days = sql.raw(String(Math.trunc(by)))
   await db.transaction(async (tx) => {
     await tx.execute(sql`set local session_replication_role = replica`)
     await tx.execute(sql`update subscriptions set
@@ -176,7 +194,12 @@ async function counted(db: DbOrTx, organizationId: string, subId: string) {
     )
 }
 
-async function accountId(db: DbOrTx, organizationId: string, entity: string, number: string) {
+export async function accountId(
+  db: DbOrTx,
+  organizationId: string,
+  entity: string,
+  number: string,
+) {
   const [a] = await db
     .select({ id: collectionAccounts.id })
     .from(collectionAccounts)

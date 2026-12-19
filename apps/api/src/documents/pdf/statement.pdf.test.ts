@@ -1,3 +1,4 @@
+import { END_REASON_LABELS } from '@vento/shared'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { statementFixture } from '@/test/letter-snapshots'
@@ -168,5 +169,34 @@ describe('statement of account PDF', () => {
     const withHeader = pages.filter((t) => t.includes('Received\nReceipt\nMethod\nAmount'))
     expect(pages.length).toBeGreaterThanOrEqual(2)
     expect(withHeader.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('statement of account PDF: an ended sale (Sales slice 7 PR 5)', () => {
+  const ended = () => {
+    const base = statementFixture()
+    return doc({
+      ...base,
+      saleStatus: 'defaulted',
+      schedule: base.schedule.map((r) => ({ ...r, status: 'void' as const })),
+      summary: { ...base.summary, overdue: null, nextDue: null },
+      ending: {
+        kind: 'defaulted',
+        endedOn: '2026-12-10',
+        refund: { due: '23800000.00', refunded: '10000000.00', outstanding: '13800000.00' },
+      },
+    })
+  }
+
+  it('shows the ending and its refund beside held cash, with no AML word or ending reason', async () => {
+    const drawn = pdfText(ended())
+    expect(drawn).toContain('Payment received · receipt to follow')
+    const { text, metadata } = pdfBytesText(await renderPdf(ended()))
+    expect(text).toContain('Refund due')
+    expect(text).toContain('₦23,800,000.00')
+    for (const t of [drawn, text, metadata]) {
+      expect(tippingOffIn(t)).toEqual([])
+      for (const label of Object.values(END_REASON_LABELS)) expect(t).not.toContain(label)
+    }
   })
 })

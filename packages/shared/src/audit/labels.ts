@@ -476,6 +476,9 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     salesWhat.subscriptionCompleted,
   ),
   'sales.subscription.lapsed': s('sales', 'An offer lapsed', salesWhat.subscriptionLapsed),
+  'sales.subscription.end_requested': s('sales', 'Asked to end a subscription'),
+  'sales.subscription.cancelled': s('sales', 'Cancelled a subscription'),
+  'sales.subscription.defaulted': s('sales', 'Marked a subscription as defaulted'),
   'sales.discount.requested': s(
     'sales',
     'Asked for a discount above the limit',
@@ -490,6 +493,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Recorded an allocation from the sales register',
     salesWhat.allocationRecorded,
   ),
+  'sales.allocation.ended': s('sales', 'Ended an allocation'),
   'sales.document.uploaded': s('sales', 'Uploaded a signed contract', salesWhat.documentUploaded),
   'sales.contract.removed': s('sales', 'Removed a signed contract', salesWhat.contractRemoved),
   'sales.contract.link_issued': s('sales', 'Opened a signed contract', salesWhat.contractOpened),
@@ -594,6 +598,8 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'finance.reminder.sent': s('finance', 'Sent a payment reminder', paymentsWhat.reminderSent),
   'finance.reminders.turned_on': s('finance', 'Turned on automatic reminders'),
   'finance.reminders.turned_off': s('finance', 'Turned off automatic reminders'),
+  'finance.refund.due_recorded': s('finance', 'Recorded a refund due'),
+  'finance.refund.payment_recorded': s('finance', 'Recorded a refund payment'),
   'finance.opening_position.imported': s(
     'finance',
     'Imported paid to date',

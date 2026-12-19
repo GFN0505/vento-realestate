@@ -201,6 +201,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
       },
     ],
     opening: null,
+    ending: null,
     paymentInstructions: {
       accounts: [
         {

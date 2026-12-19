@@ -194,3 +194,16 @@ export async function voidSchedule(
   })
   return voided.length
 }
+
+/**
+ * A sale ended (cancelled or defaulted, Sales slice 7): every live row is voided, paid ones too,
+ * with what was paid kept on them (decision 0051). The sale already reads ended, so the balance
+ * guard allows no live rows at commit.
+ */
+export function onSubscriptionEnded(
+  tx: DbOrTx,
+  ctx: SeamCtx,
+  sub: ScheduleSubscription,
+): Promise<number> {
+  return voidSchedule(tx, ctx, sub, 'ended')
+}

@@ -75,13 +75,33 @@ export function depositPaidSql(s: SQL): SQL<boolean> {
  * refunded). Only this organization's subscriptions come back, so another's id is simply absent.
  */
 function receivedSql(organizationId: string, ids: readonly string[]): SQL {
+  // Slice 7: an ended sale's refund (due, kept, refunded) rides the same query, so reading money
+  // costs no extra round trip.
   return sql`
     select s.id as subscription_id, s.currency, ${receivedOnSql(sql`s`)} as received,
       coalesce((select sum(rc.amount) from receipts rc
         where rc.organization_id = s.organization_id and rc.subscription_id = s.id
-          and rc.status = 'held'), 0)::numeric(14, 2) as held
+          and rc.status = 'held'), 0)::numeric(14, 2) as held,
+      rf.due as refund_due, rf.kept as refund_kept,
+      case when rf.id is not null then coalesce((select sum(p.amount) from refund_payments p
+        where p.organization_id = rf.organization_id and p.refund_id = rf.id), 0)::numeric(14, 2)
+      end as refunded
     from subscriptions s
+    left join refunds rf on rf.organization_id = s.organization_id and rf.subscription_id = s.id
     where s.organization_id = ${organizationId} and s.id in (${idList(ids)})`
+}
+
+type RefundTotals = { due: string; kept: string; refunded: string }
+
+/** The money read's `refund`: null without one; what is left never below 0. */
+function refundOf(r: RefundTotals | null): SubscriptionMoney['refund'] {
+  if (!r) return null
+  return {
+    due: toMoneyString(r.due),
+    kept: toMoneyString(r.kept),
+    refunded: toMoneyString(r.refunded),
+    outstanding: toMoneyString(Decimal.max(0, new Decimal(r.due).minus(r.refunded))),
+  }
 }
 
 /**
@@ -146,6 +166,7 @@ function emptyMoney(
   currency: Currency,
   received: Decimal,
   held: string,
+  refund: RefundTotals | null,
 ): SubscriptionMoney {
   return {
     subscriptionId,
@@ -153,7 +174,8 @@ function emptyMoney(
     contractTotal: '0.00',
     received: toMoneyString(received),
     balance: '0.00',
-    credit: toMoneyString(received),
+    // With a refund, what isn't kept is owed back as the refund: no credit is left.
+    credit: refund ? '0.00' : toMoneyString(received),
     held: toMoneyString(held),
     percentPaid: 0,
     clearedPercentPaid: 0,
@@ -163,19 +185,22 @@ function emptyMoney(
     nextDue: null,
     overdue: null,
     fullyPaid: false,
+    refund: refundOf(refund),
   }
 }
 
 function moneyOf(
   subscriptionId: string,
   currency: Currency,
-  totals: { received: string; held: string },
+  totals: { received: string; held: string; refund: RefundTotals | null },
   rows: readonly PaidRow[],
   today: string,
 ): SubscriptionMoney {
   const received = new Decimal(totals.received)
   const live = rows.filter((r) => !r.voided)
-  if (live.length === 0) return emptyMoney(subscriptionId, currency, received, totals.held)
+  if (live.length === 0) {
+    return emptyMoney(subscriptionId, currency, received, totals.held, totals.refund)
+  }
   const total = live.reduce((s, r) => s.plus(r.amount), new Decimal(0))
   const allocated = live.reduce((s, r) => s.plus(r.paid), new Decimal(0))
   // Received but on no live row (overpaid, or awaiting allocation).
@@ -196,7 +221,7 @@ function moneyOf(
     contractTotal: toMoneyString(total),
     received: toMoneyString(received),
     balance: toMoneyString(Decimal.max(0, total.minus(received))),
-    credit: toMoneyString(credit),
+    credit: totals.refund ? '0.00' : toMoneyString(credit),
     held: toMoneyString(totals.held),
     percentPaid: percentPaid(received.toFixed(2), total.toFixed(2)),
     // Held AML cash counts on the balance, never towards allocation (Sales slice 6, question 1).
@@ -213,6 +238,7 @@ function moneyOf(
         }
       : null,
     fullyPaid,
+    refund: refundOf(totals.refund),
   }
 }
 
@@ -240,7 +266,7 @@ export async function subscriptionMoney(
       moneyOf(
         s.subscription_id,
         s.currency,
-        { received: s.received, held: s.held },
+        { received: s.received, held: s.held, refund: refundTotals(s) },
         bySub.get(s.subscription_id) ?? [],
         today,
       ),
@@ -248,7 +274,20 @@ export async function subscriptionMoney(
   )
 }
 
-type ReceivedRow = { subscription_id: string; currency: Currency; received: string; held: string }
+type ReceivedRow = {
+  subscription_id: string
+  currency: Currency
+  received: string
+  held: string
+  refund_due: string | null
+  refund_kept: string | null
+  refunded: string | null
+}
+
+const refundTotals = (r: ReceivedRow): RefundTotals | null =>
+  r.refund_due !== null && r.refund_kept !== null
+    ? { due: r.refund_due, kept: r.refund_kept, refunded: r.refunded ?? '0' }
+    : null
 
 async function receivedTotals(
   db: DbOrTx,
@@ -256,7 +295,8 @@ async function receivedTotals(
   ids: readonly string[],
 ): Promise<ReceivedRow[]> {
   const { rows } = await db.execute<ReceivedRow>(
-    sql`select subscription_id, currency, received::text as received, held::text as held
+    sql`select subscription_id, currency, received::text as received, held::text as held,
+        refund_due::text as refund_due, refund_kept::text as refund_kept, refunded::text as refunded
       from (${receivedSql(organizationId, ids)}) x`,
   )
   return rows
@@ -277,7 +317,7 @@ export async function moneyAndSchedule(
   const [t] = await receivedTotals(db, organizationId, [subscriptionId])
   if (!t) return null
   return {
-    money: moneyOf(t.subscription_id, t.currency, t, rows, today),
+    money: moneyOf(t.subscription_id, t.currency, { ...t, refund: refundTotals(t) }, rows, today),
     lines: rows.map(lineOf),
   }
 }

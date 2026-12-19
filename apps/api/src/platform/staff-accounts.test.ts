@@ -150,6 +150,8 @@ describe('discarding unfinished staff accounts', () => {
           'payment_reminder_requests.user_id',
           'payment_reminders.sent_by_user_id',
           'payment_settings.reminders_changed_by_user_id',
+          // Refund payments (payments slice 5), only through `member` procedures.
+          'refund_payments.recorded_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',
@@ -193,6 +195,8 @@ describe('discarding unfinished staff accounts', () => {
           'reservations.ended_by_user_id',
           'reservations.extended_by_user_id',
           'sales_documents.issued_by_user_id',
+          // Endings (Sales slice 7), only through `member` procedures.
+          'subscription_endings.requested_by_user_id',
           'subscriptions.offer_extended_by_user_id',
           'subscriptions.sales_agent_user_id',
           // Receipts and bank accounts (payments slice 2), only through `member` procedures.

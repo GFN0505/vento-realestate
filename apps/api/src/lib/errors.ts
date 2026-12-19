@@ -251,6 +251,11 @@ export type GuardName =
   | 'payment_reminders_flow'
   | 'payment_reminder_rows_flow'
   | 'payment_reminder_requests_kept'
+  | 'refunds_flow'
+  | 'refund_payments_fit'
+  | 'subscription_endings_flow'
+  | 'subscriptions_ended_has_ending'
+  | 'receipts_sale_not_ended'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

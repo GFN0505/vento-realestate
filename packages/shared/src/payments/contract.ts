@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
+import { financeHome, financeHomeInput } from '../finance/home-schema'
 import {
   collectionAccountById,
   collectionAccountList,
@@ -41,6 +42,12 @@ import {
   subscriptionReceipts,
   subscriptionReceiptsInput,
 } from './receipts-schema'
+import {
+  recordRefundPaymentInput,
+  recordRefundPaymentOutput,
+  refundBySubscription,
+  refundSummary,
+} from './refunds-schema'
 import { scheduleInput, scheduleResult } from './schedule-schema'
 import { paymentSettings, setRemindersInput } from './settings-schema'
 import { emailStatementInput, emailStatementOutput, statementInput } from './statement-schema'
@@ -167,7 +174,30 @@ export const paymentSettingsContract = {
   setReminders: finance.input(setRemindersInput).output(paymentSettings),
 }
 
+// Payments slice 5: refunds after a sale ends with money received. The refund due is recorded by
+// the ending (Sales); Finance records each payment once the bank has paid it. Reversing a refund
+// payment and refunding credit on a live sale are follow-ups.
+export const refundsContract = {
+  /**
+   * sales.view or finance.view (checked in the service), within the sale's company and project.
+   * Null when the sale has no refund. NOT_FOUND outside scope.
+   */
+  get: finance.input(refundBySubscription).output(refundSummary.nullable()),
+  /**
+   * finance.create in the refund's company. One transaction under the refund row's lock; audited;
+   * ledger seam. Idempotent on `requestKey`. CONFLICT `over_due`, `account_unavailable`,
+   * `request_key_reused`; BAD_REQUEST `paid_on`, `fx_needed`, `fx_date_invalid`.
+   */
+  recordPayment: finance.input(recordRefundPaymentInput).output(recordRefundPaymentOutput),
+}
+
 export const financeContract = {
+  /**
+   * finance.view (the refund queue: finance.create). Overdue, collected this month and refunds
+   * due, over the member's scope; outside scope gives empty parts.
+   */
+  home: finance.input(financeHomeInput).output(financeHome),
+  refunds: refundsContract,
   collectionAccounts: collectionAccountsContract,
   receipts: receiptsContract,
   heldCash: heldCashContract,

@@ -52,6 +52,7 @@ import {
   seesContracts,
 } from './contracts/contracts-read'
 import { discountApprovePlugin, UNIT_SUBJECT } from './discount.approvals'
+import { endingState } from './ending/ending-read'
 import { sourceOfFundsAt } from './kyc-sql'
 import { LETTER_KINDS } from './letter-kinds'
 import { maskEmail } from './mask-email'
@@ -537,6 +538,7 @@ export async function getSubscription(
   const [row] = await toRows(ctx.db, ctx.organizationId, [base], today)
   const money = (await subscriptionMoney(ctx.db, ctx.organizationId, [sub], today)).get(sub.id)
   if (!row || !money) throw notFound()
+  const { ending, pendingEnd } = await endingState(ctx.db, ctx, sub.id)
   const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
   const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
   const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
@@ -638,6 +640,8 @@ export async function getSubscription(
       heldUntil: h.heldUntil.toISOString(),
       createdByName: h.createdByName,
     })),
+    ending,
+    pendingEnd,
     version: sub.version,
     can: {
       extendOffer: edit && sub.status === 'offered',
@@ -660,6 +664,9 @@ export async function getSubscription(
       removeContract: managesContracts(ctx.member) && contract.versions > 0,
       // Owners and admins see removed versions, even when every version is removed.
       seeRemovedContracts: seesContract && managesContracts(ctx.member),
+      // Blockers (held cash, a waiting reversal) show in the sheet with their sentence.
+      cancel: edit && (sub.status === 'offered' || sub.status === 'active') && !pendingEnd,
+      markDefaulted: edit && sub.status === 'active' && money.overdue !== null && !pendingEnd,
     },
     warnings,
   }

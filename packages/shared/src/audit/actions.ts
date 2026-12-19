@@ -293,6 +293,19 @@ export const AUDIT_ACTIONS = [
   'sales.subscription.completed',
   /** System: the offer ended with nothing received. */
   'sales.subscription.lapsed',
+  /**
+   * Slice 7: an ending with money received sent for approval. Targets the subscription;
+   * `metadata.requestId`, `kind`, `reason`, `received`, `currency`, `receivedNgn`, `entityId`,
+   * `projectId`. Never the note's text beyond the request itself.
+   */
+  'sales.subscription.end_requested',
+  /**
+   * Slice 7: a sale cancelled or defaulted (decision 0051). `before`/`after` status; metadata
+   * `endingId`, `reason`, `endedOn`, `received`, `currency`, `unitId`, the approvers and request
+   * (`approvalMetadata`), or none when it ran at once.
+   */
+  'sales.subscription.cancelled',
+  'sales.subscription.defaulted',
   /** A discount above the limit sent for approval: `metadata.requestId`, amount in naira. */
   'sales.discount.requested',
   /** A letter of offer: `metadata.number`, `version`. */
@@ -311,6 +324,8 @@ export const AUDIT_ACTIONS = [
    * `allocatedOn`, `jobId`, `source: 'import'`. Ids only.
    */
   'sales.allocation.recorded',
+  /** Slice 7: the allocation ended with its sale: `metadata.reason` (the kind), `unitId`. */
+  'sales.allocation.ended',
   /** Slice 6: a signed contract version: `metadata.subscriptionId`, `entityId`, `versionNo`; never the file name. */
   'sales.document.uploaded',
   /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */
@@ -400,6 +415,12 @@ export const AUDIT_ACTIONS = [
   /** The automatic reminders switch (organization target): before → after `remindersOn`. */
   'finance.reminders.turned_on',
   'finance.reminders.turned_off',
+  // Payments slice 5: refunds. Target the subscription; `metadata` holds ids, amounts, currency,
+  // NGN figures and the account id only, never the buyer's details.
+  /** The refund due recorded as a sale ended: received, kept, due, the terms and any change. */
+  'finance.refund.due_recorded',
+  /** A refund payment recorded after the bank paid: amount, currency, NGN, account id. */
+  'finance.refund.payment_recorded',
   // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
   // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
   'finance.opening_position.imported',

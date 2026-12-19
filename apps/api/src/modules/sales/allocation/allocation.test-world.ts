@@ -108,8 +108,22 @@ export async function allocationWorld(tx: DbOrTx) {
         where id = (select unit_id from subscriptions where id = ${sub})`)
     })
   /** Sets the sale's status past the flow guards (slice 7 isn't built yet). */
-  const setSaleStatus = (status: 'cancelled' | 'defaulted') =>
-    bypass(() => tx.execute(sql`update subscriptions set status = ${status} where id = ${sub}`))
+  /**
+   * Test-only: the sale ended without its ending row (0085 checks that at commit). The checks
+   * queued by earlier status moves (activation) run now, while they still hold, so the rolled-back
+   * test can check 0077's guards on their own.
+   */
+  const setSaleStatus = async (status: 'cancelled' | 'defaulted') => {
+    await tx.execute(
+      sql`set constraints subscriptions_ended_has_ending, subscriptions_ended_has_ending_insert immediate`,
+    )
+    await tx.execute(
+      sql`set constraints subscriptions_ended_has_ending, subscriptions_ended_has_ending_insert deferred`,
+    )
+    await bypass(() =>
+      tx.execute(sql`update subscriptions set status = ${status} where id = ${sub}`),
+    )
+  }
   const rows = () => tx.select().from(scheduleRows).where(eq(scheduleRows.subscriptionId, sub))
   return {
     ...w,

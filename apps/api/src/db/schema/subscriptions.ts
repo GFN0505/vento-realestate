@@ -498,6 +498,13 @@ export const projectLetterTerms = pgTable(
     organizationId: org(),
     projectId: uuid().notNull(),
     body: text().notNull(),
+    // Slice 7 (payments): refund terms, contract terms per project and not statutory. What the
+    // developer keeps of everything received when a sale is cancelled or defaulted, and the
+    // clause it comes from. 0% with no clause until someone sets them.
+    cancelKeepPercent: numeric({ precision: 5, scale: 2 }).notNull().default('0'),
+    cancelClause: text(),
+    defaultKeepPercent: numeric({ precision: 5, scale: 2 }).notNull().default('0'),
+    defaultClause: text(),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,
@@ -513,5 +520,14 @@ export const projectLetterTerms = pgTable(
     index('project_letter_terms_updated_by_idx').on(t.updatedByUserId),
     check('project_letter_terms_body_length', sql`char_length(${t.body}) between 1 and 20000`),
     check('project_letter_terms_version_positive', sql`${t.version} >= 1`),
+    check(
+      'project_letter_terms_keep_percent',
+      sql`${t.cancelKeepPercent} between 0 and 100 and ${t.defaultKeepPercent} between 0 and 100`,
+    ),
+    check(
+      'project_letter_terms_clause_length',
+      sql`(${t.cancelClause} is null or char_length(${t.cancelClause}) between 1 and 20)
+        and (${t.defaultClause} is null or char_length(${t.defaultClause}) between 1 and 20)`,
+    ),
   ],
 )

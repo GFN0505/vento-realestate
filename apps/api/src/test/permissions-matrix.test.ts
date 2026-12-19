@@ -3263,3 +3263,69 @@ describe('permissions matrix: reminders', MATRIX, () => {
     }),
   )
 })
+
+/**
+ * Refunds and Finance home (Sales slice 7 plan §6): a refund is read with Sales view or Finance
+ * view; a refund payment recorded with Finance create; Finance home read with Finance view.
+ */
+describe('permissions matrix: refunds and Finance home', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const w = await refundsWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const either =
+        defaultRoleAllows(role, 'sales', 'view') || defaultRoleAllows(role, 'finance', 'view')
+      const cases: [string, boolean, () => Promise<unknown>][] = [
+        ['refunds.get', either, () => client.finance.refunds.get({ subscriptionId: sub })],
+        [
+          'refunds.recordPayment',
+          defaultRoleAllows(role, 'finance', 'create'),
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1.00')),
+        ],
+        ['home', defaultRoleAllows(role, 'finance', 'view'), () => client.finance.home({})],
+      ]
+      for (const [name, allowed, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Ending a sale (Sales slice 7 plan §8): the quote is read with Sales view; ending (at once, or
+ * asking for approval) needs Sales edit.
+ */
+describe('permissions matrix: ending a sale', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const sub = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, 'sales', 'view' | 'edit', () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          'sales',
+          'view',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: sub, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', 'sales', 'edit', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, module, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})

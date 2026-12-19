@@ -75,6 +75,7 @@ export const APPROVAL_ACTION_KEYS = [
   'sales.price_list.approve',
   'sales.discount.approve',
   'finance.receipt.reverse',
+  'sales.subscription.end',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -234,6 +235,26 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     approveLabel: (s) =>
       s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
     defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Sales slice 7 (plan §4, decision 0051): ending a sale with money received works out a refund
+  // and gives the unit back, so it never runs on one person's word (even with the rule deleted)
+  // and never with nobody else to approve. Finance then Owner by default. Nothing received ends at
+  // once, without a request.
+  'sales.subscription.end': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Cancel or default a subscription',
+    doing: 'Cancelling or defaulting a subscription',
+    chip: 'Endings',
+    hasAmount: true,
+    irreversible: true,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.title.startsWith('Default') ? 'Approve default' : 'Approve cancellation',
+    defaults: [{ minAmount: null, steps: [['finance'], ['owner']] }],
   },
 }
 

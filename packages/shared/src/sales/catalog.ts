@@ -303,6 +303,38 @@ export type AllocationSource = (typeof ALLOCATION_SOURCES)[number]
 export const ALLOCATION_END_REASONS = ['cancelled', 'defaulted'] as const
 export type AllocationEndReason = (typeof ALLOCATION_END_REASONS)[number]
 
+// Slice 7 (plan §2, decision 0051): ending a sale. Cancel from offered or active; mark as
+// defaulted only from active while something is overdue. One ending per sale, never changed.
+
+/** How a sale ends; also the subscription status it ends in. */
+export const END_KINDS = ['cancelled', 'defaulted'] as const
+export type EndKind = (typeof END_KINDS)[number]
+
+export const END_REASONS = ['buyer_asked', 'offer_withdrawn', 'missed_payments', 'other'] as const
+export type EndReason = (typeof END_REASONS)[number]
+
+/** The reasons each kind offers, in the sheet's order. */
+export const END_REASONS_BY_KIND: Readonly<Record<EndKind, readonly EndReason[]>> = {
+  cancelled: ['buyer_asked', 'offer_withdrawn', 'other'],
+  defaulted: ['missed_payments', 'other'],
+}
+
+export const END_REASON_LABELS: Readonly<Record<EndReason, string>> = {
+  buyer_asked: 'Buyer asked to cancel',
+  offer_withdrawn: 'Offer withdrawn',
+  missed_payments: 'Missed payments',
+  other: 'Other',
+}
+
+export const END_KIND_LABELS: Readonly<Record<EndKind, string>> = {
+  cancelled: 'Cancelled',
+  defaulted: 'Defaulted',
+}
+
+/** The ending's **Why?**: 3–500 characters, shown to approvers and kept for good. */
+export const END_NOTE_MIN = 3
+export const END_NOTE_MAX = 500
+
 /** Settings → Sales: allocation letters from this whole % of cleared money paid. */
 export const DEFAULT_ALLOCATION_THRESHOLD_PERCENT = 50
 export const MIN_ALLOCATION_THRESHOLD_PERCENT = 1

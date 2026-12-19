@@ -1,6 +1,6 @@
 # Plan: Sales & CRM, slice 7 (overdue buyers and ending a sale), with payments slices 4 and 5
 
-- **Status:** approved 15 Dec 2026: the owner answered every question as recommended. Next: PR 1.
+- **Status:** approved 15 Dec 2026: the owner answered every question as recommended. PR 5 (ending) built 16 Dec 2026; see *PR 5 as built* in §9.
 - **Spec:** [sales-and-crm.md](../specs/sales-and-crm.md): the slice 7 row; *Ending a sale*; *Overdue buyers*; *Hand-off to payments* (`refunds.quote`, `schedules.onSubscriptionEnded`, promise-to-pay); *Permissions* (log calls `sales.create`; send reminders, cancel with nothing received, request cancel or default `sales.edit`); *Approvals* (`sales.subscription.end`); *User flows* (J-SAL-06, 3 clicks); *Overdue and ending (slice 7)* acceptance; *Role homes* (Sales tile 4, queue item 7, the *Overdue buyers* panel); *UI copy* (Overdue buyers, Cancel, toasts); *Behind the scenes* (`sales_calls`, audit `sales.subscription.cancelled`, `.defaulted`, `sales.reminder.sent`, `sales.call.logged`).
 - **Payments:** [payments-and-collections.md](../specs/payments-and-collections.md) slices 4 (*Overdue, ageing and reminders*: ageing on the read model, automatic reminders off by default, promise-to-pay pause, manual reminders' wording, statement of account, MD and Finance numbers) and 5 (*Refund quote and refunds*: refund terms per project, `refunds.quote`, the refund due recorded on the last approval, **Record refund payment**, the ledger seam). Both ride `finance` and release with this slice (payments question 1). The payments PRs are the **payments** builder's (§9).
 - **Journeys:** J-SAL-04 and J-SAL-06 (`docs/journeys/04-sales.md`, both `draft`), the money side of both, and J-FIN-09 (the reminders switch). Tests: `apps/web/e2e/sales/delinquency.spec.ts`, `apps/web/e2e/sales/cancel-and-refund.spec.ts`, plus click-through files (owner's rule).
@@ -459,6 +459,15 @@ Server-side in middleware (`requirePermission`); the "or" pairs and the every-co
 | 8 | Ending web, e2e, docs (`feat/sales-ending-web`) | frontend | PR 5, PR 7 | ~3 days | reviewer, **ui-designer**, tester click-through |
 
 - **Order:** one session at a time, so 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8, each stacked on the last still open. With two people: PR 4 can run beside PRs 2–3 (it needs only PR 1), and PR 6 starts once PR 3's contract is merged.
+- **PR 5 as built (16 Dec 2026), where it differs from this plan:**
+  - **Lock order:** project → buyer (FOR KEY SHARE) → subscription → then the unit and the rest, not project → unit → subscription. Receipts, activation and KYC verify lock the subscription and then the unit (activation moves a reserved unit to subscribed), so locking the unit first would deadlock with a receipt on an offer. Decision 0051 says so.
+  - **`refunds.ending_id`** has the composite FK `(org, ending_id, subscription_id) → subscription_endings`, so a refund can't name another sale's ending. 0084 refuses to run while any refund has no ending (PR 4's local test data), with a clear message.
+  - **`expectedReceived`** is on the end input. If a payment landed while the sheet was open, the service answers CONFLICT `money_received` instead of ending or asking on a figure nobody saw.
+  - **`receipts_sale_not_ended`** guards `receipt_reversals` inserts and `receipts.status → reversed`, not reversals alone. `refund_payments_fit` and the refund payment service compare `paid_on` with the ending's date.
+  - **Rate limits:** `endQuote` 60 a minute, `end` 20 a minute per person.
+  - **Statement of account** gains an `ending` block (kind, date, refund due, refunded, outstanding).
+  - **Seed:** `seed-endings.ts` runs after `seed-overdue.ts`. The two new buyers bring the buyers list to 9 (e2e counts updated).
+  - **Tests** are in `modules/sales/ending/` (service, approvals, guards, concurrency, blockers), not in `sales.migration.test.ts`.
 - **Release:** `sales` and `finance` stay `internal`. Before either leaves `internal`: the security review of the reminder job, the lawyers' check of the refund clauses (question 4), and finance confirming imported balances before turning reminders on (spec).
 
 ## 10. Docs (implementer commits)

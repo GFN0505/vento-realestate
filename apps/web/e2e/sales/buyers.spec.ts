@@ -23,7 +23,7 @@ test('Grace adds a buyer in the UK: the segment shows, and the buyer is saved an
   const grace = await signIn('sales')
   await grace.goto('/sales/buyers')
   await expect(grace.getByRole('heading', { name: 'Buyers', level: 1 })).toBeVisible()
-  await expect(grace.getByText(/7 buyers · 1 pending verification · 1 flagged/)).toBeVisible()
+  await expect(grace.getByText(/9 buyers · 1 pending verification · 1 flagged/)).toBeVisible()
 
   // Add buyer (1).
   await visibleButton(grace, 'Add buyer').click()

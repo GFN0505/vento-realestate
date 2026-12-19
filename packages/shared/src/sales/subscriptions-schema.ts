@@ -7,6 +7,7 @@ import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '..
 import { MAX_PLAN_MONTHS } from '../payments/catalog'
 import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
 import { offeredPlanTemplate } from '../payments/plans-schema'
+import { refundTerms, refundTermsView } from '../payments/refunds-schema'
 import { depositInput, fxRate } from '../payments/schedule-schema'
 import { subscriptionAllocation, subscriptionContract } from './allocation-schema'
 import { kycStatus } from './buyers-schema'
@@ -24,6 +25,7 @@ import {
   SUBSCRIPTION_SORTS,
   SUBSCRIPTION_STATUSES,
 } from './catalog'
+import { pendingEnd, subscriptionEnding } from './ending-schema'
 import { reservationView, salesReason } from './reservations-schema'
 
 // Subscriptions (Sales slice 3 plan §2, §5): the New subscription flow's draft and create, the
@@ -171,6 +173,8 @@ export const saveLetterTermsInput = z.strictObject({
       message: `Use ${LETTER_TERMS_MAX.toLocaleString('en-NG')} characters or fewer`,
     })
     .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
+  /** Slice 7: refund terms (payments). Left out means unchanged. */
+  refund: refundTerms.optional(),
 })
 export const letterTerms = z.object({
   projectId: id,
@@ -178,6 +182,8 @@ export const letterTerms = z.object({
   isPlaceholder: z.boolean(),
   version: z.number().int().min(0),
   updatedByName: z.string().nullable(),
+  /** Slice 7: 0% with no clause until someone sets them. */
+  refund: refundTermsView,
   can: z.object({ edit: z.boolean() }),
 })
 export type LetterTerms = z.infer<typeof letterTerms>
@@ -380,6 +386,10 @@ export const subscriptionDetail = subscriptionRow.extend({
   reservations: z.array(
     reservationView.pick({ id: true, status: true, heldUntil: true, createdByName: true }),
   ),
+  /** Slice 7: how and why it ended; null while it hasn't. */
+  ending: subscriptionEnding.nullable(),
+  /** Slice 7: an ending waiting for approval; null otherwise. */
+  pendingEnd: pendingEnd.nullable(),
   version: z.number().int().min(1),
   can: z.object({
     extendOffer: z.boolean(),
@@ -404,6 +414,10 @@ export const subscriptionDetail = subscriptionRow.extend({
     removeContract: z.boolean(),
     /** Sales delete with Compliance view: removed versions are listed, struck through. */
     seeRemovedContracts: z.boolean(),
+    /** Slice 7: Sales edit, offered or active, no ending waiting. Blockers show in the sheet. */
+    cancel: z.boolean(),
+    /** Slice 7: as cancel, active and overdue only. */
+    markDefaulted: z.boolean(),
   }),
   warnings: z.array(z.string()),
 })
@@ -422,3 +436,14 @@ export const allocateOutput = z.object({
   }),
 })
 export type AllocateOutput = z.infer<typeof allocateOutput>
+
+/** Slice 7: **Cancel subscription** / **Mark as defaulted**: ended at once, or sent for approval. */
+export const endSubscriptionOutput = z.object({
+  subscription: subscriptionDetail,
+  outcome: z.enum(['ended', 'sent_for_approval']),
+  /** "SUB-0044 cancelled. B-07 is available again." or "Sent to Aisha Bello for approval". */
+  notice: z.string(),
+  /** The request, when sent for approval. */
+  requestId: id.nullable(),
+})
+export type EndSubscriptionOutput = z.infer<typeof endSubscriptionOutput>

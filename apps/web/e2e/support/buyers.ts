@@ -34,6 +34,9 @@ export const BUYERS = {
   ebube: 'Ebube Holdings Ltd',
   // Payments slice 2: the Lekki Pearl buyer whose cash is held for AML review.
   kelechi: 'Kelechi Nwosu',
+  // Sales slice 7 PR 5: Femi Adebayo's sale was defaulted; Yusuf Bello holds an offer.
+  femi: 'Femi Adebayo',
+  yusuf: 'Yusuf Bello',
 } as const
 
 /** A photo with the camera's GPS in it: the KYC sheet re-encodes it without. */

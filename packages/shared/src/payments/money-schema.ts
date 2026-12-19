@@ -40,6 +40,11 @@ export const subscriptionMoney = z.object({
     })
     .nullable(),
   fullyPaid: z.boolean(),
+  /**
+   * Slice 7: an ended sale's refund (null otherwise). `kept` + `due` = received; `credit` then
+   * reads 0 (what isn't kept is owed back as the refund).
+   */
+  refund: z.object({ due: amount, kept: amount, refunded: amount, outstanding: amount }).nullable(),
 })
 export type SubscriptionMoney = z.infer<typeof subscriptionMoney>
 
