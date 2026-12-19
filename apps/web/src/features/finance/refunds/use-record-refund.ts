@@ -2,14 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { RefundSummary } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
+import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { moneyKeys } from '../receipts/receipts-queries'
 import { rememberAccount } from '../record/account-memory'
 import { refundQuery } from './refund-queries'
-import { parseRefund, type RefundValues } from './refund-values'
+import { parseRefund, REASON_FIELDS, type RefundValues } from './refund-values'
 import { REFUND_COPY } from './refund-words'
 
 /**
@@ -47,10 +47,14 @@ export function useRecordRefund(
       toast.success(REFUND_COPY.recorded(out.payment.amount, out.payment.currency))
       o.onDone()
     } catch (caught) {
-      setError(caught)
-      if (errorReason(caught) === 'over_due') {
+      const reason = errorReason(caught)
+      if (reason === 'over_due') {
         void queryClient.invalidateQueries({ queryKey: refundQuery(subscriptionId).queryKey })
       }
+      // A refusal about one field is said at that field; anything else goes in the footer.
+      const field = reason ? REASON_FIELDS[reason] : undefined
+      if (field) return { [field]: apiErrorMessage(caught) }
+      setError(caught)
     } finally {
       setPending(false)
     }

@@ -116,9 +116,13 @@ describe('Record refund payment', () => {
     open()
     await user.clear(screen.getByLabelText('Amount'))
     await user.type(screen.getByLabelText('Amount'), '13800000.01')
-    await user.click(screen.getByRole('button', { name: 'Record ₦13,800,000.01 refund' }))
+    // Said as the field is left, and the button never names an amount it can't record.
+    await user.tab()
     expect(screen.getByText('Only ₦13,800,000.00 is still due.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Record refund' }))
     expect(api.recordPayment).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Pay all ₦13,800,000.00' }))
+    expect(screen.getByRole('button', { name: 'Record ₦13,800,000.00 refund' })).toBeEnabled()
   })
 
   it('refuses a day before the sale ended', async () => {
@@ -144,6 +148,21 @@ describe('Record refund payment', () => {
     await user.click(screen.getByRole('button', { name: 'Record ₦13,800,000.00 refund' }))
     expect(await screen.findByText('Only ₦3,800,000.00 is still due.')).toBeVisible()
     expect(screen.getByLabelText('Amount')).toHaveValue('13,800,000.00')
+  })
+
+  it('puts a refusal about the date at Paid on, not in the footer', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    api.recordPayment.mockRejectedValue(
+      new ORPCError('BAD_REQUEST', {
+        message: 'Pick a day on or after the sale ended.',
+        data: { reason: 'paid_on' },
+      }),
+    )
+    open()
+    await user.click(screen.getByRole('button', { name: 'Record ₦13,800,000.00 refund' }))
+    expect(await screen.findByText('Pick a day on or after the sale ended.')).toBeVisible()
+    expect(screen.getByLabelText('Paid on')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('alert', { name: /couldn/ })).toBeNull()
   })
 
   it('asks for the rate on a foreign refund, and shows the naira beside the amount', async () => {

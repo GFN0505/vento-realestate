@@ -36,7 +36,7 @@ test('Aisha pays the rest of Femi Adebayo’s refund from her Home queue', async
 
   // More than is still due is refused before anything is sent.
   await sheet.getByLabel('Amount').fill('13800000.01')
-  await sheet.getByRole('button', { name: 'Record ₦13,800,000.01 refund' }).click()
+  await sheet.getByRole('button', { name: 'Record refund', exact: true }).click()
   await expect(sheet.getByText('Only ₦13,800,000.00 is still due.')).toBeVisible()
   await sheet.getByLabel('Amount').fill('13800000')
   await sheet.getByLabel('Reference (optional)').fill('TRF-0102')

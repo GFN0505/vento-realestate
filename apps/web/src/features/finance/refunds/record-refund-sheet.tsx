@@ -17,7 +17,7 @@ import { useDiscard } from '@/features/projects/detail/use-discard'
 import { focusFirst } from '@/features/sales/form-parts'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { useOnline } from '@/lib/connection'
-import { todayInLagos } from '@/lib/format'
+import { formatDate, todayInLagos } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import { rememberedAccount } from '../record/account-memory'
@@ -25,7 +25,13 @@ import { common, Field, RECORD_FORM_ID } from '../record/field-bits'
 import { FxFields } from '../record/fx-fields'
 import type { RecordRefundProps } from './record-refund-lazy'
 import { refundAccountsQuery } from './refund-queries'
-import { REFUND_FIELDS, type RefundValues, startValues, touched } from './refund-values'
+import {
+  amountProblem,
+  REFUND_FIELDS,
+  type RefundValues,
+  startValues,
+  touched,
+} from './refund-values'
 import { REFUND_COPY } from './refund-words'
 import { useRecordRefund } from './use-record-refund'
 
@@ -206,6 +212,10 @@ function RefundForm({
                 return problem ? { ...p, amount: problem } : rest
               })
             }
+            onBlur={() => {
+              const problem = amountProblem(refund, v.amount)
+              if (problem) setProblems((p) => ({ ...p, amount: problem }))
+            }}
             className="h-11 font-semibold text-base"
           />
           {ngn && (
@@ -213,10 +223,24 @@ function RefundForm({
               ≈ {moneyText(ngn, 'NGN')}
             </p>
           )}
+          {v.amount !== refund.outstanding && (
+            <button
+              type="button"
+              onClick={() => change({ amount: refund.outstanding })}
+              className="-ml-1 inline-flex min-h-11 w-fit items-center rounded-sm px-1 font-semibold text-[13px] text-primary tabular-nums outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:min-h-8"
+            >
+              Pay all {moneyText(refund.outstanding, currency)}
+            </button>
+          )}
         </Field>
-        <Field id="paidOn" label="Paid on" error={problems.paidOn}>
+        <Field
+          id="paidOn"
+          label="Paid on"
+          hint={/^\d{4}-\d{2}-\d{2}$/.test(v.paidOn) ? formatDate(v.paidOn) : undefined}
+          error={problems.paidOn}
+        >
           <Input
-            {...common('paidOn', problems.paidOn)}
+            {...common('paidOn', problems.paidOn, /^\d{4}-\d{2}-\d{2}$/.test(v.paidOn))}
             type="date"
             min={sale.endedOn ?? undefined}
             max={today}
@@ -309,7 +333,10 @@ function RefundForm({
             className="max-md:h-auto max-md:min-h-12 max-md:min-w-0 max-md:flex-1 max-md:whitespace-normal max-md:py-2"
           >
             {rec.pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-            {REFUND_COPY.confirm(v.amount, currency)}
+            {/* An amount that can't be recorded is never named on the button. */}
+            {amountProblem(refund, v.amount)
+              ? 'Record refund'
+              : REFUND_COPY.confirm(v.amount, currency)}
           </Button>
         </div>
       </SheetFooter>

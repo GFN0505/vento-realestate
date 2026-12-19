@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { keptByTerms, refundQuote, refundStatus } from './refunds'
 import { keepPercent, keptOverride, recordRefundPaymentInput, refundTerms } from './refunds-schema'
+import { fxRate } from './schedule-schema'
 
 // The refund quote (Sales slice 7 plan §8): the spec's example, the half-up edge at the kobo, and
 // 10,000 seeded cases checked again in integer kobo (BigInt), independently of decimal.js, the
@@ -133,5 +134,13 @@ describe('refund terms: a blank share', () => {
     expect(() => refundTerms.safeParse({ onCancel: blank, onDefault: ok })).not.toThrow()
     expect(refundTerms.safeParse({ onCancel: ok, onDefault: blank }).success).toBe(false)
     expect(keepPercent.safeParse('   ').success).toBe(false)
+  })
+})
+
+describe('an FX rate left blank', () => {
+  it('is refused with the rate message, never thrown', () => {
+    const r = fxRate.safeParse('')
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0]?.message).toBe('Enter the rate, like 1960 or 1960.25')
   })
 })

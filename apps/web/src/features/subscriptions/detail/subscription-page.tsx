@@ -7,6 +7,7 @@ import { RecordButton } from '@/features/finance/record/record-button'
 import { LazyRecordReceipt } from '@/features/finance/record/record-receipt-lazy'
 import { LazyRecordRefund } from '@/features/finance/refunds/record-refund-lazy'
 import { RefundCard } from '@/features/finance/refunds/refund-card'
+import { refundFrom } from '@/features/finance/refunds/refund-from'
 import { refundQuery } from '@/features/finance/refunds/refund-queries'
 import { PaymentsCard } from '@/features/finance/subscription/payments-card'
 import { PlanCard } from '@/features/payments/plan-card/plan-card'
@@ -202,7 +203,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
             line: `${s.buyer.name} · ${s.number} · ${s.project.name} ${s.unit.number}`,
             entityId: s.entityId,
             entityName: s.entityName,
-            endedOn: s.ending?.endedOn ?? null,
+            endedOn: s.ending ? refundFrom(s.ending.endedOn, s.ending.endedAt) : null,
           }}
           onClose={address.closeSheet}
         />

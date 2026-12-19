@@ -89,9 +89,26 @@ export function parseRefund(
   if (found['fx.date']) found['fx.date'] = 'Pick the rate date'
   const amount = /^\d+(\.\d{1,2})?$/.test(v.amount.trim()) ? new Decimal(v.amount.trim()) : null
   if (amount?.gt(r.outstanding)) found.amount = REFUND_COPY.overDue(r.outstanding, r.currency)
+  if (v.fx?.date && v.fx.date > extra.today) found['fx.date'] = 'Pick today or an earlier date.'
   if (v.paidOn > extra.today) found.paidOn = 'Pick today or an earlier date.'
   else if (extra.endedOn && v.paidOn && v.paidOn < extra.endedOn)
     found.paidOn = 'Pick a day on or after the sale ended.'
   if (result.success && Object.keys(found).length === 0) return { ok: true, input: result.data }
   return { ok: false, problems: found }
+}
+
+/** The amount's own problem, checked as the field loses focus; null when it reads fine. */
+export function amountProblem(r: RefundSummary, amount: string): string | null {
+  const a = amount.trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(a) || new Decimal(a).lte(0)) return 'Enter the amount paid back'
+  if (new Decimal(a).gt(r.outstanding)) return REFUND_COPY.overDue(r.outstanding, r.currency)
+  return null
+}
+
+/** Server refusals that belong to one field, shown there rather than in the footer. */
+export const REASON_FIELDS: Readonly<Record<string, string>> = {
+  paid_on: 'paidOn',
+  fx_needed: 'fx.rate',
+  fx_date_invalid: 'fx.date',
+  over_due: 'amount',
 }
