@@ -1,0 +1,61 @@
+import { useQueryClient } from '@tanstack/react-query'
+import type { RefundSummary } from '@vento/shared'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
+import { connection } from '@/lib/connection'
+import { errorReason } from '@/lib/error-data'
+import { client } from '@/lib/orpc'
+import { moneyKeys } from '../receipts/receipts-queries'
+import { rememberAccount } from '../record/account-memory'
+import { refundQuery } from './refund-queries'
+import { parseRefund, type RefundValues } from './refund-values'
+import { REFUND_COPY } from './refund-words'
+
+/**
+ * Recording a refund payment, once per sheet: the `requestKey` is made when the sheet opens, so a
+ * double tap or a retry after a dropped connection records the payment once. A refusal keeps
+ * everything typed; `over_due` (someone else paid part of it meanwhile) reloads the refund so the
+ * sheet shows what is left now.
+ */
+export function useRecordRefund(
+  r: RefundSummary,
+  subscriptionId: string,
+  o: { today: string; endedOn: string | null; onDone: () => void },
+) {
+  const queryClient = useQueryClient()
+  const [requestKey] = useState(() => crypto.randomUUID())
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  async function record(values: RefundValues): Promise<Record<string, string> | null> {
+    if (pending) return null
+    const parsed = parseRefund(r, values, { requestKey, today: o.today, endedOn: o.endedOn })
+    if (!parsed.ok) return parsed.problems
+    if (!connection.isOnline()) {
+      setError(new Error(OFFLINE_SAVE_ERROR))
+      return null
+    }
+    setError(null)
+    setPending(true)
+    try {
+      const out = await client.finance.refunds.recordPayment(parsed.input)
+      rememberAccount(values.collectionAccountId)
+      queryClient.setQueryData(refundQuery(subscriptionId).queryKey, out.refund)
+      // Not awaited: the sheet closes on the answer; the sale and lists catch up behind it.
+      for (const queryKey of moneyKeys()) void queryClient.invalidateQueries({ queryKey })
+      toast.success(REFUND_COPY.recorded(out.payment.amount, out.payment.currency))
+      o.onDone()
+    } catch (caught) {
+      setError(caught)
+      if (errorReason(caught) === 'over_due') {
+        void queryClient.invalidateQueries({ queryKey: refundQuery(subscriptionId).queryKey })
+      }
+    } finally {
+      setPending(false)
+    }
+    return null
+  }
+
+  return { pending, error, record }
+}

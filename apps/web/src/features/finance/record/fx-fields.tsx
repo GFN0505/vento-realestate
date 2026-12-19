@@ -18,7 +18,8 @@ const SYMBOLS = { NGN: '₦', USD: '$', GBP: '£', EUR: '€' } as const
 type Fx = NonNullable<RecordValues['fx']>
 
 type Props = {
-  d: ReceiptDraft
+  /** The plan's currency and the last rate used for it (Record receipt's draft, or a refund's). */
+  d: Pick<ReceiptDraft, 'currency' | 'lastRate'>
   today: string
   fx: Fx
   problems: Record<string, string>

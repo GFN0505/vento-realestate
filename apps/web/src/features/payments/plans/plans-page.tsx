@@ -43,8 +43,8 @@ export function PlansPage() {
   const list = useQuery(plansQuery(status))
   const actions = usePlanActions()
   // Payments slice 4: the reminders switch, for Finance view with `finance` (Finance edit changes it).
-  const reminders =
-    useFeature('finance') && can(useEffectiveAccess().permissions, 'finance', 'view')
+  const perms = useEffectiveAccess().permissions
+  const reminders = useFeature('finance') && can(perms, 'finance', 'view')
   const data = list.data
   const canEdit = data?.can.edit === true
   const go = (patch: Partial<PlansSearch>, replace = false) =>
