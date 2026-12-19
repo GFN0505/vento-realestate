@@ -3,6 +3,7 @@ import { canSeeChecklist, checklistQuery } from '@/features/checklist/checklist-
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 import { type HomeDoor, loadHomeChunk } from '@/features/shell/home-doors'
 import {
+  needsFinanceHome,
   needsLandHome,
   needsProjectsHome,
   needsSalesHome,
@@ -51,6 +52,13 @@ export const Route = createFileRoute('/_app/_shell/')({
       start('sales', () =>
         import('@/features/sales/home/sales-home-prefetch').then((m) =>
           m.prefetchSalesHome(queryClient, deps),
+        ),
+      )
+    }
+    if (needsFinanceHome(access)) {
+      start('finance', () =>
+        import('@/features/finance/home/finance-home-prefetch').then((m) =>
+          m.prefetchFinanceHome(queryClient, deps),
         ),
       )
     }

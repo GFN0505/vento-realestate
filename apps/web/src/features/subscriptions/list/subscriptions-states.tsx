@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileSignatureIcon, KeyRoundIcon, PlusIcon, SearchXIcon } from 'lucide-react'
+import { BanknoteIcon, FileSignatureIcon, KeyRoundIcon, PlusIcon, SearchXIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { salesSettingsQuery } from '@/features/sales/units/units-queries'
 import { cn } from '@/lib/utils'
 import { preloadNewSubscription } from '../new/new-subscription-lazy'
-import { SUBSCRIPTIONS_COPY } from '../subscription-words'
+import { REFUND_DUE_EMPTY, SUBSCRIPTIONS_COPY } from '../subscription-words'
 
 export function NewSubscriptionButton({
   onClick,
@@ -60,16 +60,33 @@ function ReadyEmpty({ onClear }: { onClear: () => void }) {
 export function SubscriptionsEmpty({
   filtered,
   ready = false,
+  refundDue = false,
   onClear,
   onNew,
 }: {
   filtered: boolean
   /** Only the Ready to allocate chip is on (no search). */
   ready?: boolean
+  /** Only the Refund due chip is on (no search): nothing left to pay back. */
+  refundDue?: boolean
   onClear: () => void
   onNew: (() => void) | null
 }) {
   if (ready) return <ReadyEmpty onClear={onClear} />
+  if (refundDue) {
+    return (
+      <EmptyState
+        icon={BanknoteIcon}
+        action={
+          <Button variant="outline" onClick={onClear} className="max-md:h-11">
+            Show all subscriptions
+          </Button>
+        }
+      >
+        {REFUND_DUE_EMPTY}
+      </EmptyState>
+    )
+  }
   if (filtered) {
     return (
       <EmptyState

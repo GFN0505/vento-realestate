@@ -39,6 +39,12 @@ export const CHIPS: readonly { value: 'all' | SubscriptionsChip; label: string }
   { value: 'ready_to_allocate', label: 'Ready to allocate' },
 ]
 
+/** Slice 7: Finance's chip (Finance view, with `finance`): ended sales with refund still to pay. */
+export const REFUND_DUE_CHIP = { value: 'refund_due', label: 'Refund due' } as const
+
+export const REFUND_DUE_EMPTY =
+  'No refunds to pay. A refund appears here when a sale ends with money received.'
+
 /**
  * Offered amber, Active blue, Completed emerald, Lapsed slate, Cancelled and Defaulted rose; a
  * sale with a current allocation reads "Active · Allocated" (slice 6).

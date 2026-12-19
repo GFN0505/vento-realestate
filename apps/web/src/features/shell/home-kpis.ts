@@ -24,6 +24,8 @@ export type LiveKpi =
   | 'sales_offers'
   | 'sales_booked'
   | 'sales_overdue'
+  | 'finance_overdue'
+  | 'finance_collected'
 
 export type HomeKpi = {
   label: string
@@ -58,7 +60,13 @@ const EXECUTIVE: readonly HomeKpi[] = [
     module: 'projects',
     live: 'projects_completion',
   },
-  { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
+  // Sales slice 7 (question 12): counted receipts this Lagos month, with "% of what fell due".
+  {
+    label: 'Collected this month',
+    icon: 'hand-coins',
+    module: 'finance',
+    live: 'finance_collected',
+  },
   OVERDUE,
   // Sales slice 3: value activated this year with units sold of all (the MD's tile).
   SALES_BOOKED,
@@ -101,7 +109,8 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
   ],
   finance: [
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },
-    { label: 'Bank lines to match', icon: 'arrow-left-right', module: 'finance' },
+    // Sales slice 7: *Overdue* (payments' ageing) holds *Bank lines to match*'s place until slice 8.
+    { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     { label: 'Receipts held for AML', icon: 'shield-alert', module: 'compliance' },
     { label: 'Month-end close', icon: 'calendar-check', module: 'finance' },
   ],
@@ -217,6 +226,23 @@ export function showsSalesSection(access: HomeAccess): boolean {
 /** Whether Home needs the Sales chunk and its reads: the *Units available* tile, or the panel. */
 export function needsSalesHome(access: HomeAccess): boolean {
   return showsSalesSection(access) || hasLive(access, 'sales')
+}
+
+/**
+ * Finance's part of Home (Sales slice 7, question 12): the Finance role's queue of refunds to pay,
+ * for whoever records them (Finance create), as the server decides.
+ */
+export function showsFinanceSection(access: HomeAccess): boolean {
+  return (
+    access.roleKey === 'finance' &&
+    canViewModule(access, 'finance') &&
+    can(access.permissions, 'finance', 'create')
+  )
+}
+
+/** Whether Home needs the Finance chunk and its read: a live tile, or the queue. */
+export function needsFinanceHome(access: HomeAccess): boolean {
+  return showsFinanceSection(access) || hasLive(access, 'finance')
 }
 
 /** Whether Home needs the Projects chunk and its reads: a live tile, or the PM's section. */
