@@ -168,7 +168,12 @@ async function femi(
   const [paid] = await people.aisha.db
     .select({ id: refundPayments.id })
     .from(refundPayments)
-    .where(eq(refundPayments.requestKey, p.requestKey))
+    .where(
+      and(
+        eq(refundPayments.organizationId, people.aisha.organizationId),
+        eq(refundPayments.requestKey, p.requestKey),
+      ),
+    )
   if (paid) return out
   await recordRefundPayment(
     people.aisha,
