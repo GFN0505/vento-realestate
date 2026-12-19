@@ -20,7 +20,12 @@ beforeEach(() => {
   toast.success.mockReset()
 })
 
-const sale = {
+const sale: {
+  subscriptionId: string
+  number: string
+  buyerName: string
+  emailMasked: string | null
+} = {
   subscriptionId: '01900000-0000-7000-8000-000000000001',
   number: 'SUB-0098',
   buyerName: 'Tunde Bakare',
