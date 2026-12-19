@@ -8,9 +8,12 @@ import { FilterChips } from '@/components/filter-chips'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useFeature } from '@/features/availability/use-available-features'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { useOverlayHistory } from '@/lib/overlay-history'
+import { can } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { PlanMenu } from './plan-menu'
@@ -19,6 +22,7 @@ import { plansQuery } from './plans-queries'
 import type { PlansSearch } from './plans-search'
 import { PlansCards, PlansTable } from './plans-table'
 import { PLANS_COPY } from './plans-words'
+import { RemindersSwitch } from './reminders-switch'
 import { usePlanActions } from './use-plan-actions'
 
 const route = getRouteApi('/_app/_shell/settings/payment-plans')
@@ -26,7 +30,7 @@ const route = getRouteApi('/_app/_shell/settings/payment-plans')
 /**
  * Settings → Payment plans (board PlanTemplates, payments spec slice 1): the plans a sale picks
  * from, Live and Retired. Owners and admins with every company change them; everyone else with
- * Sales view reads them.
+ * Sales view reads them. Above them, **Automatic reminders** (payments slice 4) for Finance view.
  */
 export function PlansPage() {
   usePageTitle(PLANS_COPY.title, { module: 'settings' })
@@ -38,6 +42,9 @@ export function PlansPage() {
   const status = search.status ?? 'live'
   const list = useQuery(plansQuery(status))
   const actions = usePlanActions()
+  // Payments slice 4: the reminders switch, for Finance view with `finance` (Finance edit changes it).
+  const reminders =
+    useFeature('finance') && can(useEffectiveAccess().permissions, 'finance', 'view')
   const data = list.data
   const canEdit = data?.can.edit === true
   const go = (patch: Partial<PlansSearch>, replace = false) =>
@@ -62,6 +69,7 @@ export function PlansPage() {
         description={PLANS_COPY.description}
         actions={canEdit && <NewPlanButton onClick={() => open('new')} className="max-md:hidden" />}
       />
+      {reminders && <RemindersSwitch />}
       {data && !canEdit && <ReadOnlyNote>{PLANS_COPY.readOnly}</ReadOnlyNote>}
       <FilterChips
         label="Status"
