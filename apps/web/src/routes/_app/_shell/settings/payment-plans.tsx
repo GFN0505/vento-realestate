@@ -11,7 +11,8 @@ import { can } from '@/lib/permissions'
 // section also needs Sales view, like Settings → Sales. Payments slice 4: Finance view (with
 // `finance`) opens it without Settings, for its Automatic reminders switch (sections.ts).
 export const Route = createFileRoute('/_app/_shell/settings/payment-plans')({
-  staticData: { module: 'settings', orgWide: true },
+  // Its live re-check is Sales view (as Application form's): Finance reaches it without Settings.
+  staticData: { module: 'sales', orgWide: true },
   codeSplitGroupings: [['loader', 'component']],
   beforeLoad: (context) => {
     const access = effectiveAccessFrom(context.context.queryClient)
