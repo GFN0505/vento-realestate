@@ -23,6 +23,7 @@ import {
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
+import { notMovedSql } from './allocations-sql'
 import { ledgerPost } from './ledger-seam'
 import { moneyScope, RECEIPT_TARGET } from './receipt-access'
 
@@ -68,7 +69,8 @@ async function facts(
       paid: sql<string>`coalesce((select string_agg(sr.label, ', ' order by sr.due_on, sr.position)
         from receipt_allocations a join schedule_rows sr
           on sr.organization_id = a.organization_id and sr.id = a.schedule_row_id
-        where a.organization_id = ${receipts.organizationId} and a.receipt_id = ${receipts.id}), '')`,
+        where a.organization_id = ${receipts.organizationId} and a.receipt_id = ${receipts.id}
+          and ${notMovedSql(sql`a`)}), '')`,
     })
     .from(receipts)
     .innerJoin(

@@ -603,6 +603,20 @@
       "when": 1797374377276,
       "tag": "0085_subscription_endings_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797783385932,
+      "tag": "0086_schedule_reschedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797783387544,
+      "tag": "0087_schedule_reschedules_guards",
+      "breakpoints": true
     }
   ]
 }

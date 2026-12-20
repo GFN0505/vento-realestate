@@ -537,6 +537,31 @@ Server-side in middleware (`requirePermission`); the "or" pairs in the services.
     - `firstOnPlanDayAfter` was added to `payments/dates.ts` for the default next due date.
     - Default day: it is anchored on the lowest-position instalment, so after an earlier reschedule that moved the day, the default lands on the original plan's day. It's only a starting value and the person can edit it.
     - Deferred to PR 3: `rescheduleHistory`, `rescheduleRequestView`, `pendingReschedule` and the `request` output (it needs the extended `subscriptionDetail`).
+  - **PR 2 as built** (`feat/reschedule-money-integrity`). Departures from §3, §5 and §8:
+    - **Fit trigger sum.** `receipt_allocations_fit` sums allocations with `moved_from_allocation_id is null` (the originals), not `not exists (… moved_from_allocation_id = a.id)`. With `not exists`, the 2,000-sold-row import went from 16.5 s to 106 s: the trigger's cached plan uses statistics that go stale inside the import's own transaction. The two sums are equal for three reasons. `receipt_allocations_moved` forces a moved allocation to have the same receipt and amount as its source. Each allocation moves at most once (unique index). Allocations are append-only. The readers still use `notMovedSql` / `allocationNotMoved` as planned.
+    - **The flow guard ties more of the record.** `schedule_reschedules_flow` also refuses a record unless all of these hold:
+      - its `currency` and `fx_rate` are the sale's;
+      - `amount_ngn = round(balance × coalesce(rate, 1), 2)`;
+      - the payload's `money.balance` equals `balance` (shape-checked, so a malformed value is refused by name).
+
+      PR 3's payload must carry `money.balance` as a `\d+\.\d{2}` string. `nextDueOn` is compared via `to_char(…, 'YYYY-MM-DD')`, so it does not depend on DateStyle.
+    - **Charge rule.** In `schedule_rows_balance`, a charge's live rows must add up to its amount, and at most one of them may have no `reschedule_id`. Ordinary writers therefore keep 0074's "exactly one row for exactly the amount".
+    - **Extra tightenings:**
+      - `schedule_rows_split_from_unique` is a unique partial index: a row is split once.
+      - A moved allocation's part row, and a part row's voided source, must have been written in this transaction (`created_at = now()` / `voided_at = now()`, which fails closed; the header comment explains why that is enough).
+      - The deferred `schedule_reschedules_rows` check also requires each part row to equal the allocations moved onto it, and refuses any counted, unmoved allocation left on a row voided `rescheduled`.
+    - **`rescheduleFacts` returns more for PR 3:** `voidIds`, `moves`, `received`, `receiptSet` (sha256 over counted receipts' id and status), and a status per line. `paidOnRowSql` is exported. `applyRescheduleRows` also refuses a duplicate row id and throws if fewer rows were voided than asked.
+    - **Allocation-readers test.** It has a fourth category, `names`, for files that only name the table (schema, helpers). It scans `.tsx` as well as `.ts`. A per-receipt file must contain at least as many helper calls as allocation reads (text-based, so it catches a second unfiltered read).
+    - **Tests drive the writer directly.** PR 3's request and decide don't exist yet, so `reschedule.test-world.ts` builds an approved request in SQL that satisfies the flow guard, then calls `applyRescheduleRows`. Its `pay()` and `reverse()` run the deferred checks immediately, as each receipt's own commit would. The property DB test runs 40 cases by default; `RESCHEDULE_CASES=200` runs the plan's 200 (all passed once, 42.6 s).
+    - **Default rule** inserted as 0085 did: every organization with an active owner, one Finance step (every organization has the system `finance` role via `syncSystemRoles`).
+    - **Tests outside the plan's list:**
+      - `subscriptions.guards.test.ts`: the 0057 test now voids as `lapsed`, because 0087 refuses a `rescheduled` void without a reschedule.
+      - `staff-accounts.test.ts`: lists the new user FK.
+      - `record-values.test.ts`: web fixture gains `part` and `voidReason`.
+    - **Not changed:** 0086's new FKs, CHECK and indexes are added plainly (validated, not `CONCURRENTLY`), as §3 accepts for pilot-sized tables.
+    - **Perf** (2,000-sale import perf test):
+      - budgeted test: import 9.9 s of 15 s, undo 2.9 s of 4 s;
+      - 2,000-sold-row test (unbudgeted): import 18.0 s, up from 16.5 s.
 - **Release:** `finance` and `sales` stay `internal`. Before `finance` leaves `internal`: the security review of the money guards and the system send, and an approval rule check per organization (the migration's default rule).
 
 ## 10. Docs (implementer commits, in the PR named)

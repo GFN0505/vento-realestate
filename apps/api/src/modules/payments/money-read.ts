@@ -6,6 +6,7 @@ import {
   overdueBucket,
   percentPaid,
   type ScheduleLine,
+  type ScheduleVoidReason,
   type SubscriptionMoney,
   toMoneyString,
 } from '@vento/shared'
@@ -23,7 +24,7 @@ const idList = (ids: readonly string[]) =>
   )
 
 /** What a row has been paid: its counted allocations (receipts not reversed, held cash counts). */
-function paidOnRowSql(row: SQL): SQL<string> {
+export function paidOnRowSql(row: SQL): SQL<string> {
   return sql<string>`coalesce((select sum(a.amount) from receipt_allocations a
       join receipts rc on rc.organization_id = a.organization_id and rc.id = a.receipt_id
       where a.organization_id = ${row}.organization_id and a.schedule_row_id = ${row}.id
@@ -38,7 +39,8 @@ function rowsWithPaidSql(which: SQL): SQL {
   return sql`
     select r.id, r.organization_id, r.subscription_id, r.position, r.kind::text as kind,
       r.instalment_number, r.label, r.due_on, r.amount, r.currency,
-      r.voided_at is not null as voided, ${paidOnRowSql(sql`r`)} as paid
+      r.voided_at is not null as voided, r.void_reason::text as void_reason,
+      r.split_from_row_id is not null as part, ${paidOnRowSql(sql`r`)} as paid
     from schedule_rows r
     where ${which}
       and r.version = (select max(v.version) from schedule_rows v
@@ -132,6 +134,8 @@ type PaidRow = {
   amount: string
   currency: Currency
   voided: boolean
+  void_reason: ScheduleVoidReason | null
+  part: boolean
   paid: string
   status: InstalmentStatus
 }
@@ -151,8 +155,8 @@ async function paidRows(
   const { rows } = await db.execute<PaidRow>(sql`
     with p as (${rowsWithPaidSql(which)})
     select p.id, p.subscription_id, p.position, p.kind, p.instalment_number, p.label,
-      p.due_on::text as due_on, p.amount::text as amount, p.currency, p.voided,
-      p.paid::text as paid, ${status} as status
+      p.due_on::text as due_on, p.amount::text as amount, p.currency, p.voided, p.void_reason,
+      p.part, p.paid::text as paid, ${status} as status
     from p order by p.subscription_id, p.position`)
   return rows
 }
@@ -333,6 +337,8 @@ const lineOf = (r: PaidRow): ScheduleLine => ({
   currency: r.currency,
   paid: r.paid,
   status: r.status,
+  part: r.part,
+  voidReason: r.void_reason,
 })
 
 /** The Payment plan card: every row of the newest version, with what was paid and its status. */

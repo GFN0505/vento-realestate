@@ -339,10 +339,24 @@ export const receiptAllocations = pgTable(
     scheduleRowId: uuid().notNull(),
     amount: money().notNull(),
     currency: char({ length: 3 }).notNull(),
+    /**
+     * Sales slice 8 (decision 0054): the allocation this one replaces, when a reschedule split a
+     * part-paid row and moved its money to the part row. Insert-only; each allocation moves once.
+     * Per-receipt reads skip the allocation moved away (`allocations-sql.ts`).
+     */
+    movedFromAllocationId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('receipt_allocations_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'receipt_allocations_moved_from_fk',
+      columns: [t.organizationId, t.movedFromAllocationId],
+      foreignColumns: [t.organizationId, t.id],
+    }),
+    uniqueIndex('receipt_allocations_moved_from_unique')
+      .on(t.movedFromAllocationId)
+      .where(sql`${t.movedFromAllocationId} is not null`),
     foreignKey({
       name: 'receipt_allocations_receipt_fk',
       columns: [t.organizationId, t.receiptId, t.subscriptionId, t.currency],

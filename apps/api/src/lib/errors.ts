@@ -256,6 +256,11 @@ export type GuardName =
   | 'subscription_endings_flow'
   | 'subscriptions_ended_has_ending'
   | 'receipts_sale_not_ended'
+  // Sales slice 8 (0087): reschedules, their rows and moved allocations.
+  | 'receipt_allocations_moved'
+  | 'schedule_rows_rescheduled'
+  | 'schedule_reschedules_flow'
+  | 'schedule_reschedules_rows'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
