@@ -56,8 +56,8 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 17. Month end: Aisha closes the period and prints the SPV's trial balance and P&L. → J-FIN-08
 
 ### 5. Trouble (Grace, Aisha)
-18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. The delinquency queue ages him to 61–90 days; reminders go out on WhatsApp. → J-SAL-04
-19. His plan is rescheduled once (approved by Aisha). He defaults again; the subscription is cancelled with a refund calculated from the contract clauses, approved and paid. C-09 returns to `available`. → J-SAL-05, J-SAL-06
+18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. *Overdue buyers* ages him to 61–90 days; reminders go out by email (WhatsApp with `platform.whatsapp`), and Grace logs his promise to pay. → J-SAL-04 (built, slice 7)
+19. His plan is rescheduled once (approved by Aisha; payments slice 6, next). He defaults again; Grace marks the subscription defaulted with a refund worked out from Lekki Pearl's clause 9.2 (15% kept), Aisha then Olumide approve, and Aisha records the refund payments as the bank pays them. C-09 returns to `available`. → J-SAL-05 (draft), J-SAL-06 (built, slice 7)
 
 ### 6. People (Kemi)
 20. Kemi runs November payroll for the SPV's staff; Aisha approves; payslips go out. Halima's site workers are paid weekly from attendance. → J-HR-01, J-HR-02
