@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { EndQuote, SubscriptionDetail } from '@vento/shared'
+import type { EndQuote, PreviewApprovalOutput, SubscriptionDetail } from '@vento/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { orpc } from '@/lib/orpc'
 import { holdNetwork } from '@/test/hold-network'
@@ -80,6 +80,15 @@ const defaultQuote: EndQuote = {
   ],
 }
 
+const chain: PreviewApprovalOutput = {
+  needed: true,
+  chain: 'Needs approval by Finance, then Owner.',
+  policy: '',
+  blocked: null,
+  proceedsWithoutApprover: false,
+  pendingRequestId: null,
+}
+
 function open(
   q: EndQuote = defaultQuote,
   s: SubscriptionDetail = tunde,
@@ -101,14 +110,7 @@ function open(
             ngnAmount: q.receivedNgn,
           },
         }).queryKey,
-        {
-          needed: true,
-          chain: 'Needs approval by Finance, then Owner.',
-          policy: '',
-          blocked: null,
-          proceedsWithoutApprover: false,
-          pendingRequestId: null,
-        },
+        chain,
       )
     },
   )
@@ -132,10 +134,7 @@ describe('Mark as defaulted with money received', () => {
     expect(card).toHaveTextContent('− ₦6,390,000.00')
     expect(card).toHaveTextContent('Refund due₦36,210,000.00')
     expect(screen.getByText('Needs approval by Finance, then Owner. Nothing changes until then.'))
-    expect(screen.getByRole('button', { name: 'Missed payments' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: 'Missed payments' })).toBeChecked()
     await user().type(screen.getByLabelText('Why?'), 'Unreachable since October')
     await user().click(screen.getByRole('button', { name: 'Send for approval' }))
     expect(api.end).toHaveBeenCalledWith({
@@ -269,7 +268,7 @@ describe('Cancel subscription with nothing received', () => {
     )
     expect(screen.queryByRole('region', { name: 'Refund' })).toBeNull()
     expect(screen.getByText('Nothing has been received, so this takes effect at once.'))
-    await user().click(screen.getByRole('button', { name: 'Offer withdrawn' }))
+    await user().click(screen.getByRole('radio', { name: 'Offer withdrawn' }))
     await user().type(screen.getByLabelText('Why?'), 'Unit withdrawn by the MD')
     await user().click(screen.getByRole('button', { name: 'Cancel subscription' }))
     const confirm = screen.getByRole('alertdialog', { name: 'Cancel SUB-0044?' })

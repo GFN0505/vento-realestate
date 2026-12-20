@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   END_NOTE_MAX,
-  END_REASON_LABELS,
-  END_REASONS_BY_KIND,
   type EndKind,
   type EndQuote as EndQuoteData,
   type SubscriptionDetail,
@@ -16,7 +14,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { describedBy, focusFirst, LabeledField } from '@/features/sales/form-parts'
-import { ChoiceChips } from '@/features/site-diary/form/choice-chips'
 import { useOnline } from '@/lib/connection'
 import { formatDate, todayInLagos } from '@/lib/format'
 import { orpc } from '@/lib/orpc'
@@ -24,6 +21,7 @@ import { CANT_END, EndBlockerNote } from './end-blocker'
 import { EndConfirmDialog } from './end-confirm-dialog'
 import { EndEffects } from './end-effects'
 import { EndQuote } from './end-quote'
+import { EndReasonField } from './end-reason'
 import {
   draftProblems,
   END_FIELDS,
@@ -120,18 +118,13 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
       }}
       className="flex flex-1 flex-col gap-5"
     >
-      <div id={`${id}-reason`} tabIndex={-1} className="outline-hidden">
-        <ChoiceChips
-          legend="Reason"
-          choices={END_REASONS_BY_KIND[kind].map((r) => ({
-            value: r,
-            label: END_REASON_LABELS[r],
-          }))}
-          value={d.reason}
-          onChange={(reason) => change({ reason })}
-          invalid={Boolean(problems.reason)}
-        />
-      </div>
+      <EndReasonField
+        id={id}
+        kind={kind}
+        value={d.reason}
+        problem={problems.reason}
+        onChange={(reason) => change({ reason })}
+      />
       <LabeledField
         id={`${id}-effectiveOn`}
         label="Takes effect on"
