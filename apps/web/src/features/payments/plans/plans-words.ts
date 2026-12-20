@@ -18,7 +18,7 @@ export const PLANS_COPY = {
   empty: 'No payment plans yet. A plan sets the deposit and how many months a buyer has to pay.',
   emptyRetired: 'No retired plans. A plan you retire stays on the subscriptions that used it.',
   loadFailed: "Payment plans couldn't load. Check your connection and try again.",
-  readOnly: 'Only owners and admins change payment plans.',
+  readOnly: 'Only owners and admins change the plans below.',
   // The sheet.
   name: 'Name',
   deposit: 'Deposit at least',

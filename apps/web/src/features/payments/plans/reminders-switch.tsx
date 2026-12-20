@@ -12,6 +12,7 @@ import { OFFLINE_SAVE_ERROR, toastApiErrorAt } from '@/lib/api-errors'
 import { connection } from '@/lib/connection'
 import { formatDate } from '@/lib/format'
 import { client, orpc } from '@/lib/orpc'
+import { cn } from '@/lib/utils'
 
 const settingsQuery = () =>
   orpc.finance.settings.get.queryOptions({ input: {}, staleTime: 60_000, retry: 1 })
@@ -55,7 +56,7 @@ export function RemindersSwitch() {
   return (
     <section
       aria-labelledby={`${id}-label`}
-      className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:p-5"
+      className="flex flex-col gap-3 rounded-[10px] border bg-card px-4 pt-4 pb-3 sm:p-5"
     >
       {!s ? (
         query.isError ? (
@@ -87,43 +88,53 @@ export function RemindersSwitch() {
         )
       ) : (
         <>
-          <div className="flex items-start gap-4">
+          {/*
+           * The whole row toggles the switch (a label around it): at least 44 px to tap on a
+           * phone. Clicking the switch itself doesn't toggle twice: it is the label's own control.
+           */}
+          <label
+            htmlFor={`${id}-switch`}
+            className={cn(
+              'flex min-h-11 items-start gap-4',
+              s.canChange && !pending && 'cursor-pointer',
+            )}
+          >
             <span
               aria-hidden
               className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-selected text-selected-foreground max-sm:hidden"
             >
               <BellRingIcon className="size-[18px]" strokeWidth={1.8} />
             </span>
-            <div className="min-w-0 flex-1">
-              {/* The label toggles the switch too: a large touch area on phones. */}
-              <label
-                id={`${id}-label`}
-                htmlFor={`${id}-switch`}
-                className="cursor-pointer font-semibold text-sm max-md:block max-md:py-1"
-              >
+            <span className="min-w-0 flex-1">
+              <span id={`${id}-label`} className="block font-semibold text-sm">
                 {WORDS.title}
-              </label>
-              <p
+              </span>
+              <span
                 id={`${id}-hint`}
-                className="mt-1 text-[13px] text-muted-foreground leading-relaxed"
+                className="mt-1 block text-[13px] text-muted-foreground leading-relaxed"
               >
                 {WORDS.description}
-              </p>
-            </div>
-            <Switch
-              id={`${id}-switch`}
-              checked={s.remindersOn}
-              disabled={!s.canChange || pending}
-              aria-labelledby={`${id}-label`}
-              aria-describedby={`${id}-hint`}
-              onCheckedChange={(next) => {
-                if (!connection.isOnline()) return void toast.error(OFFLINE_SAVE_ERROR)
-                if (next) setAsking(true)
-                else void save(false)
-              }}
-              className="mt-0.5"
-            />
-          </div>
+              </span>
+            </span>
+            <span className="mt-0.5 flex shrink-0 items-center gap-2">
+              {/* The state in a word too; the switch announces it, so this is for the eye. */}
+              <span aria-hidden className="font-medium text-[13px] tabular-nums">
+                {s.remindersOn ? 'On' : 'Off'}
+              </span>
+              <Switch
+                id={`${id}-switch`}
+                checked={s.remindersOn}
+                disabled={!s.canChange || pending}
+                aria-labelledby={`${id}-label`}
+                aria-describedby={`${id}-hint`}
+                onCheckedChange={(next) => {
+                  if (!connection.isOnline()) return void toast.error(OFFLINE_SAVE_ERROR)
+                  if (next) setAsking(true)
+                  else void save(false)
+                }}
+              />
+            </span>
+          </label>
           <div className="flex flex-col gap-1 text-[13px] sm:pl-[3.25rem]">
             {changedLine(s) && <p className="text-muted-foreground">{changedLine(s)}</p>}
             {s.buyersWithoutEmail > 0 && <p>{WORDS.noEmail(s.buyersWithoutEmail)}</p>}

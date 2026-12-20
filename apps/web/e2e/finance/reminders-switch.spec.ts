@@ -11,7 +11,7 @@ test('Aisha turns automatic reminders on after the confirm, and off again', asyn
   const aisha = await signIn('finance')
   await aisha.goto('/settings/payment-plans')
   await expect(aisha.getByRole('heading', { name: 'Payment plans', level: 1 })).toBeVisible()
-  await expect(aisha.getByText('Only owners and admins change payment plans.')).toBeVisible()
+  await expect(aisha.getByText('Only owners and admins change the plans below.')).toBeVisible()
   const toggle = aisha.getByRole('switch', { name: 'Automatic reminders' })
   await expect(toggle).not.toBeChecked()
   await expectNoSidewaysScroll(aisha)
@@ -50,4 +50,8 @@ test('the owner can turn reminders on too; Grace (Sales) never sees the switch',
   await expect(grace.getByRole('switch', { name: 'Automatic reminders' })).toHaveCount(0)
   await grace.goto('/settings/payment-plans')
   await expect(grace.getByRole('heading', { name: 'Payment plans', level: 1 })).toHaveCount(0)
+  // The denied page names Settings, the guard that refused, not the page's Sales check.
+  await expect(
+    grace.getByRole('heading', { name: 'You don't have access to Settings', level: 1 }),
+  ).toBeVisible()
 })

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type ErrorComponentProps, useMatches, useRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
 import { meQuery } from '@/features/account/api'
+import { ModuleForbiddenError } from '@/features/shell/module-forbidden-error'
 import { routeModule } from '@/features/shell/route-module'
 import { chunkFailureAction, lastChunkReloadAt, reloadForNewVersion } from '@/lib/chunk-errors'
 import { connection } from '@/lib/connection'
@@ -52,7 +53,10 @@ export function ShellRouteError({ error, reset }: ErrorComponentProps) {
 
   switch (kind) {
     case 'forbidden':
-      return <LazyForbiddenPage module={module} />
+      // The guard's own module first: a page may need two (Payment plans: Settings, then Sales).
+      return (
+        <LazyForbiddenPage module={error instanceof ModuleForbiddenError ? error.module : module} />
+      )
     case 'not_found':
       return <LazyNotFoundPage />
     case 'offline':
