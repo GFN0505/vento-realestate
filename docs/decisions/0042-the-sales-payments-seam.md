@@ -1,7 +1,7 @@
 # 0042 · The Sales–payments seam: stored schedules, money worked out on read, one transaction across two modules
 
 - **Date:** 2026-12-08
-- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1); built for Sales slice 3 PR 3 (schedule rows, the money read with nothing paid yet, activation on KYC verify, the seams and the boundary test `apps/api/src/test/module-boundaries.test.ts`); receipts, clearing and reversal call `lockForMoney` then `onMoneyChanged` (built in Sales slice 3 PR 4)
+- **Status:** accepted (owner, 8 Dec 2026; Sales slice 3 and payments slices 1–2 plans, question 1); built for Sales slice 3 PR 3 (schedule rows, the money read with nothing paid yet, activation on KYC verify, the seams and the boundary test `apps/api/src/test/module-boundaries.test.ts`); receipts, clearing and reversal call `lockForMoney` then `onMoneyChanged` (built in Sales slice 3 PR 4). Amended by [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) (20 Dec 2026): a reschedule is a record and its rows sit beside the paid ones in one version. Amended by [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) (20 Dec 2026): a reschedule is a record and its rows sit beside the paid ones in one version.
 
 ## Context
 Sales records a sale; payments owns its schedule and every naira or pound paid against it
