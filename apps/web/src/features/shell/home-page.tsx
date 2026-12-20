@@ -32,7 +32,11 @@ import { WorkspaceGrid } from './workspace-grid'
 // failed download (offline) keeps the line, empty, rather than breaking Home or moving it.
 const KpiNote = lazy(() =>
   import('./kpi-note').then(
-    (m): { default: ComponentType<{ modules: readonly PermissionModule[] }> } => ({
+    (
+      m,
+    ): {
+      default: ComponentType<{ modules: readonly PermissionModule[]; someLive?: boolean }>
+    } => ({
       default: m.KpiNote,
     }),
     () => ({ default: () => <p aria-hidden className="h-4" /> }),
@@ -136,7 +140,7 @@ export function HomePage() {
           </div>
           {waiting.length > 0 && (
             <Suspense fallback={<p aria-hidden className="h-4" />}>
-              <KpiNote modules={waiting} />
+              <KpiNote modules={waiting} someLive={kpis.some((k) => k.live)} />
             </Suspense>
           )}
         </section>

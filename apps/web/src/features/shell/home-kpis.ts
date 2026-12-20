@@ -44,6 +44,14 @@ const SALES_BOOKED: HomeKpi = {
 }
 
 /** Sales slice 7: overdue in naira, from payments' ageing (Sales and the MD). */
+// Sales slice 7 (question 12): counted receipts this Lagos month, with "% of what fell due".
+const COLLECTED: HomeKpi = {
+  label: 'Collected this month',
+  icon: 'hand-coins',
+  module: 'finance',
+  live: 'finance_collected',
+}
+
 const OVERDUE: HomeKpi = {
   label: 'Overdue',
   icon: 'calendar-clock',
@@ -60,13 +68,7 @@ const EXECUTIVE: readonly HomeKpi[] = [
     module: 'projects',
     live: 'projects_completion',
   },
-  // Sales slice 7 (question 12): counted receipts this Lagos month, with "% of what fell due".
-  {
-    label: 'Collected this month',
-    icon: 'hand-coins',
-    module: 'finance',
-    live: 'finance_collected',
-  },
+  COLLECTED,
   OVERDUE,
   // Sales slice 3: value activated this year with units sold of all (the MD's tile).
   SALES_BOOKED,
@@ -112,7 +114,8 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     // Sales slice 7: *Overdue* (payments' ageing) holds *Bank lines to match*'s place until slice 8.
     { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     { label: 'Receipts held for AML', icon: 'shield-alert', module: 'compliance' },
-    { label: 'Month-end close', icon: 'calendar-check', module: 'finance' },
+    // PR 7 review: Collected this month takes Month-end close's place until close ships.
+    COLLECTED,
   ],
   hr: [
     { label: 'Payroll this month', icon: 'banknote', module: 'hr' },
@@ -150,13 +153,12 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
 }
 
 /**
- * The modules Home's numbers still wait for, in tile order. A module with a live tile is live:
- * its other tiles arrive with its next slice, unannounced. The note's words (kpi-note.tsx) load
- * lazily; this test stays here so Home keeps the note's line from the first paint.
+ * The modules Home's numbers still wait for, in tile order: any module with a tile that isn't live
+ * yet (Finance's *Cash* while its *Overdue* is live). The note's words (kpi-note.tsx) load lazily;
+ * this test stays here so Home keeps the note's line from the first paint.
  */
 export function waitingModules(kpis: readonly HomeKpi[]): PermissionModule[] {
-  const live = new Set(kpis.filter((k) => k.live).map((k) => k.module))
-  return [...new Set(kpis.filter((k) => !live.has(k.module)).map((k) => k.module))]
+  return [...new Set(kpis.filter((k) => !k.live).map((k) => k.module))]
 }
 
 export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }

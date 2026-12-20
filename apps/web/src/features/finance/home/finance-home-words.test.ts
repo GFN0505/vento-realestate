@@ -48,8 +48,8 @@ describe('Finance home words', () => {
     expect(row).toMatchObject({
       subscriptionId: femi.subscriptionId,
       title: 'Refund due · SUB-0098',
-      meta: 'Femi Adebayo · Lekki Pearl C-12 · ₦13,800,000.00 left of ₦23,800,000.00',
-      due: { text: 'Since 20 Nov', tone: 'rose', badge: 'Part paid' },
+      meta: '₦13,800,000.00 left of ₦23,800,000.00 · Femi Adebayo · Lekki Pearl C-12',
+      due: { text: 'Ended 20 Nov', tone: 'rose' },
       action: 'Record refund payment',
     })
   })
@@ -62,7 +62,12 @@ describe('Finance home words', () => {
       recordedOn: '2026-12-15',
     }
     const [row] = refundQueueRows([fresh], new Date('2026-12-20T10:00:00Z'))
-    expect(row?.meta).toBe('Femi Adebayo · Lekki Pearl C-12 · £23,800,000.00')
-    expect(row?.due).toEqual({ text: 'Since 15 Dec', tone: 'amber', badge: 'Refund due' })
+    expect(row?.meta).toBe('£23,800,000.00 to refund · Femi Adebayo · Lekki Pearl C-12')
+    expect(row?.due).toEqual({ text: 'Ended 15 Dec', tone: 'amber' })
+  })
+
+  it('compares amounts as decimals, not as text', () => {
+    const [row] = refundQueueRows([{ ...femi, due: '23800000.00', outstanding: '23800000.0' }])
+    expect(row?.meta).toBe('₦23,800,000.00 to refund · Femi Adebayo · Lekki Pearl C-12')
   })
 })

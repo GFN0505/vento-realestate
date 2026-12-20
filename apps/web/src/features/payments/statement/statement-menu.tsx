@@ -1,3 +1,4 @@
+import { STATEMENT_EMAILS_PER_DAY } from '@vento/shared'
 import {
   ChevronDownIcon,
   DownloadIcon,
@@ -104,7 +105,7 @@ export function StatementMenu({ sale, canEmail, className }: Props) {
           setConfirming(false)
         }}
       >
-        {`${sale.buyerName} gets today’s statement of account for ${sale.number}. One statement email a day.`}
+        {`${sale.buyerName} gets today’s statement of account for ${sale.number}. Up to ${STATEMENT_EMAILS_PER_DAY} statement emails a day.`}
       </ConfirmDialog>
     </>
   )

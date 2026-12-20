@@ -87,8 +87,11 @@ describe('home numbers', () => {
   it('names the modules the numbers wait for', () => {
     // Every executive number is live (Collected this month since slice 7).
     expect(waitingModules(HOME_KPIS.owner)).toEqual([])
-    // Finance's Overdue is live, so only Compliance's number still waits.
-    expect(waitingModules(HOME_KPIS.finance)).toEqual(['compliance'])
+    // Finance's Overdue is live; its Cash and Month-end close still wait, as does Compliance's.
+    expect(waitingModules(HOME_KPIS.finance)).toEqual(['finance', 'compliance'])
+    expect(kpiNote(['Finance', 'Compliance'], true)).toBe(
+      'More numbers appear as Finance and Compliance go live.',
+    )
     expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
     expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
@@ -147,12 +150,12 @@ describe('home numbers', () => {
     ])
   })
 
-  it('puts Finance’s Overdue in Bank lines to match’s slot, and drops it without finance', () => {
+  it('puts Finance’s Overdue and Collected in placeholders’ slots, and drops them without finance', () => {
     expect(homeKpis(all('finance'), 'finance').map((k) => k.live ?? k.label)).toEqual([
       'Cash, all companies',
       'finance_overdue',
       'Receipts held for AML',
-      'Month-end close',
+      'finance_collected',
     ])
     const noFinance = navAccess(perms('finance'), {
       features: NAV_FLAGS.filter((f) => f !== 'finance'),

@@ -1,4 +1,4 @@
-import { type FinanceHome, REFUND_STATUS_LABELS, type RefundDueRow } from '@vento/shared'
+import { Decimal, type FinanceHome, type RefundDueRow } from '@vento/shared'
 import { compactNaira } from '@/features/projects/costs/money-words'
 import { amountText } from '@/features/sales/home/sales-home-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
@@ -39,28 +39,26 @@ const LATE_DAYS = 30
 export type RefundQueueRow = HomeQueueItem & { subscriptionId: string }
 
 /**
- * "Refund due · SUB-0098" · "Femi Adebayo · Lekki Pearl C-12 · ₦13,800,000.00 left of
- * ₦23,800,000.00" · "Since 20 Nov" → **Record refund payment**. Oldest first (the server's order).
+ * "Refund due · SUB-0098" · "₦13,800,000.00 left of ₦23,800,000.00 · Femi Adebayo · Lekki Pearl
+ * C-12" · "Ended 20 Nov" → **Record refund payment**. What's left leads; "left of" says it is part
+ * paid, so the row carries no badge at either width. Oldest first (the server's order).
  */
 export function refundQueueRows(
   rows: readonly RefundDueRow[],
   now: Date = new Date(),
 ): RefundQueueRow[] {
   return rows.map((r) => {
-    const left = amountText(r.outstanding, r.currency)
-    const money =
-      r.outstanding === r.due ? left : `${left} left of ${amountText(r.due, r.currency)}`
+    const left = `${amountText(r.outstanding, r.currency)} left`
+    const money = new Decimal(r.outstanding).eq(r.due)
+      ? `${amountText(r.outstanding, r.currency)} to refund`
+      : `${left} of ${amountText(r.due, r.currency)}`
     const late = daysAgoInLagos(`${r.recordedOn}T12:00:00Z`, now) >= LATE_DAYS
     return {
       key: `refund-${r.refundId}`,
       subscriptionId: r.subscriptionId,
       title: `Refund due · ${r.subscriptionNumber}`,
-      meta: `${r.buyerName} · ${r.projectName} ${r.unitNumber} · ${money}`,
-      due: {
-        text: `Since ${formatDayMonth(r.recordedOn)}`,
-        tone: late ? 'rose' : 'amber',
-        badge: REFUND_STATUS_LABELS[r.outstanding === r.due ? 'due' : 'part_paid'],
-      },
+      meta: `${money} · ${r.buyerName} · ${r.projectName} ${r.unitNumber}`,
+      due: { text: `Ended ${formatDayMonth(r.recordedOn)}`, tone: late ? 'rose' : 'amber' },
       action: FINANCE_QUEUE_COPY.action,
     }
   })

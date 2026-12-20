@@ -46,7 +46,7 @@ describe('Statement menu', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Email to buyer' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Email statement to t•••@example.com?' })
     expect(dialog).toHaveTextContent(
-      'Tunde Bakare gets today’s statement of account for SUB-0098. One statement email a day.',
+      'Tunde Bakare gets today’s statement of account for SUB-0098. Up to 3 statement emails a day.',
     )
     await user.click(screen.getByRole('button', { name: 'Email statement' }))
     expect(api.email).toHaveBeenCalledWith({ subscriptionId: sale.subscriptionId })

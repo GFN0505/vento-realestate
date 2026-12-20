@@ -104,6 +104,9 @@ export const emailStatementInput = z.strictObject({ subscriptionId: id })
 /** `skipped`: not allowed to send here (the staging allow-list), as letters report it. */
 export const emailStatementOutput = z.object({ emailed: z.enum(['sent', 'failed', 'skipped']) })
 
+/** Statement emails to one sale per Lagos day, whoever sends them (a buyer isn't flooded). */
+export const STATEMENT_EMAILS_PER_DAY = 3
+
 /** The statement's words, shared by the PDF and the email. */
 export const STATEMENT_WORDS = {
   title: 'Statement of account',
@@ -114,5 +117,5 @@ export const STATEMENT_WORDS = {
   opening: (asAt: string) => `Paid to date as at ${asAt}`,
   noReceipts: 'No payments received yet.',
   noEmail: 'The buyer has no email address. Add one, or download the statement and share it.',
-  recentlySent: 'A statement already went to this buyer today.',
+  recentlySent: `${STATEMENT_EMAILS_PER_DAY} statements already went to this buyer today.`,
 } as const

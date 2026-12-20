@@ -1,4 +1,4 @@
-import { addDays } from '@vento/shared'
+import { addDays, STATEMENT_EMAILS_PER_DAY } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -16,7 +16,6 @@ import { scheduleOf } from '../money-read'
 import { importOpeningPositions } from '../opening-positions'
 import { AS_AT, TODAY as IMPORT_TODAY, importedWorld } from '../opening-positions.test-world'
 import { DEPOSIT, receiptsWorld } from '../receipts.test-world'
-import { STATEMENT_EMAILS_PER_DAY } from './statement.service'
 import { loadStatement } from './statement-snapshot'
 
 // The statement of account (Sales slice 7 plan §8): drawn when asked for Sales view or Finance
@@ -357,7 +356,7 @@ describe('statement of account', () => {
       ).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'recently_sent' },
-        message: 'A statement already went to this buyer today.',
+        message: '3 statements already went to this buyer today.',
       })
       expect(finance.mailer.messages).toEqual([])
       // Another sale has its own count; downloads never count.

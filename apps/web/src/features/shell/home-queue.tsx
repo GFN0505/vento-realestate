@@ -15,7 +15,8 @@ export type HomeQueueItem = {
   /** "Governor's consent, Plot 22" */
   meta: string
   /** "Queried 3 Nov", in the tone of how urgent it is. */
-  due: { text: string; tone: QueueTone; badge: string }
+  /** `badge` is left out where the row's own words already say it (a refund's "left of"). */
+  due: { text: string; tone: QueueTone; badge?: string }
   /** The button's verb: "Update stage". */
   action: string
 }
@@ -110,16 +111,20 @@ export function HomeQueue<T extends HomeQueueItem>({
                   <span className="min-w-0 text-pretty text-[12px] text-muted-foreground tabular-nums md:truncate">
                     {item.meta}
                   </span>
-                  <StatusBadge tone={item.due.tone} className="md:hidden">
-                    {item.due.badge}
-                  </StatusBadge>
+                  {item.due.badge && (
+                    <StatusBadge tone={item.due.tone} className="md:hidden">
+                      {item.due.badge}
+                    </StatusBadge>
+                  )}
                 </span>
               </div>
               <DueText item={item} className="max-md:hidden" />
               {renderLink(item, {
                 className: actionAlways ? alwaysClass : linkClass,
                 // Starts with the visible words; says everything the row shows, urgency included.
-                'aria-label': `${item.action}: ${item.title}, ${item.meta}, ${item.due.text}, ${item.due.badge}`,
+                'aria-label': [item.action, ': ', item.title, ', ', item.meta, ', ', item.due.text]
+                  .concat(item.due.badge ? [', ', item.due.badge] : [])
+                  .join(''),
                 children: item.action,
               })}
             </li>
