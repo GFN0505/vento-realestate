@@ -58,5 +58,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0050](0050-jit-off-for-the-apps-connections.md) | JIT off for the app's connections | accepted (15 Dec 2026) |
 | [0051](0051-ending-a-sale-is-a-record-and-its-refund-is-worked-out-once.md) | Ending a sale is a record, and its refund is worked out once | accepted (15 Dec 2026) |
 | [0052](0052-automatic-reminders-are-sent-at-most-once-per-row-and-stage.md) | Automatic reminders are sent at most once per row and stage | accepted (15 Dec 2026) |
+| [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) | A reschedule is a record, and schedule rows stay in one version | accepted (20 Dec 2026) |
+| [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
