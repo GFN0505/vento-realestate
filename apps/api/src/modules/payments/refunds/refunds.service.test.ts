@@ -6,7 +6,7 @@ import { auditEvents, collectionAccounts, refundPayments, refunds } from '@/db/s
 import { isGuardViolation } from '@/lib/errors'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
-import { createEntity, createMember, createOrganization } from '@/test/factories'
+import { createEntity, createMember, createOrganization, setOverride } from '@/test/factories'
 import { tippingOffIn } from '@/test/tipping-off'
 import { subscriptionMoney } from '../money-read'
 import { DEPOSIT } from '../receipts.test-world'
@@ -449,6 +449,19 @@ describe('the Refund due chip on Subscriptions', () => {
       expect(seen.total).toBe(1)
       // Funmi works on Parkview only: Victoria Gardens' refund isn't hers to see.
       expect((await list(w.funmi.user)).total).toBe(0)
+    }))
+
+  it('lists nothing when the organization doesn’t have Finance, whatever is asked', () =>
+    withRollback(async (tx) => {
+      const w = await refundsWorld(tx)
+      const sub = await w.paidSale('A-02')
+      await w.endWithRefund(sub, 'cancelled')
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance', enabled: false })
+      const seen = await w
+        .client(w.grace.user)
+        .client.sales.subscriptions.list({ chip: 'refund_due', page: 1, pageSize: 50 })
+      expect(seen.total).toBe(0)
+      expect(seen.items).toEqual([])
     }))
 })
 

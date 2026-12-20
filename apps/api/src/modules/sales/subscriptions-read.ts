@@ -142,11 +142,11 @@ async function toRows(db: DbOrTx, organizationId: string, rows: RawRow[], today:
 }
 
 async function chipCondition(
-  db: DbOrTx,
-  organizationId: string,
+  ctx: ReadCtx,
   chip: z.output<typeof listSubscriptionsInput>['chip'],
   today: string,
 ) {
+  const { db, organizationId } = ctx
   switch (chip) {
     case 'offered':
       return eq(subscriptions.status, 'offered')
@@ -167,7 +167,8 @@ async function chipCondition(
       return allocationReadySql(today, allocationThresholdPercent, await sourceOfFundsAt(db, today))
     }
     case 'refund_due':
-      return refundDueSql
+      // Refunds are payments' (`finance`): without it the chip lists nothing, whatever is asked.
+      return ctx.features.has('finance') ? refundDueSql : sql`false`
     default:
       return undefined
   }
@@ -203,7 +204,7 @@ export async function listSubscriptions(
     input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
     input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
     input.contactId ? eq(subscriptions.contactId, input.contactId) : undefined,
-    await chipCondition(ctx.db, ctx.organizationId, input.chip, today),
+    await chipCondition(ctx, input.chip, today),
     searchCondition(input.q),
   )
   const dir = input.dir === 'asc' ? asc : desc
