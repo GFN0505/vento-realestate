@@ -37,6 +37,8 @@ export function useSubscriptionsAddress() {
             true,
           ),
       ),
+    /** A `?sheet=` that can't open here (the sale ended, or no right): out of the address. */
+    dropSheet: () => void go((prev) => ({ ...prev, sheet: undefined }), true),
     /** Inside the flow: the unit or buyer picked so far, kept in the address. */
     pick: (patch: { unit?: string; buyer?: string }) =>
       void go((prev) => ({ ...prev, ...patch }), true),

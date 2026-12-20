@@ -32,16 +32,35 @@ type Props = {
 /** An instant's day in Lagos ("2026-12-14T23:30:00Z" is 15 Dec there). */
 const dayOf = (iso: string) => dueDateText(lagosDay.format(new Date(iso)))
 
+/** "9 Dec – 15 Dec 2026"; across years "9 Dec 2025 – 15 Jan 2026". */
+function spanText(from: string, to: string): string {
+  const end = dueDateText(to)
+  const start = dueDateText(from)
+  return from.slice(0, 4) === to.slice(0, 4)
+    ? `${start.replace(/ \d{4}$/, '')} – ${end}`
+    : `${start} – ${end}`
+}
+
 /**
  * "Offer until 14 Dec 2026 · extended", "Active since 9 Dec 2026", "Lapsed on 15 Dec 2026"; an
- * imported sale: "Sold 2 Apr 2025 · imported" (it became active on the import day, not then).
+ * imported sale: "Sold 2 Apr 2025 · imported" (it became active on the import day, not then). An
+ * ended sale gives its span ("Active 9 Dec – 15 Dec 2026", "Offered 3 Dec – 5 Dec 2026"): the chip
+ * and banner say how it ended.
  */
 export function stateLine(
   s: Pick<
     SubscriptionDetail,
-    'status' | 'offer' | 'importedOn' | 'activatedAt' | 'lapsedAt' | 'subscribedOn'
+    'status' | 'offer' | 'importedOn' | 'activatedAt' | 'lapsedAt' | 'subscribedOn' | 'ending'
   >,
 ): string {
+  if (s.ending) {
+    const endedOn = s.ending.endedOn
+    if (s.activatedAt) {
+      const from = s.importedOn ? s.subscribedOn : lagosDay.format(new Date(s.activatedAt))
+      return `Active ${spanText(from, endedOn)}`
+    }
+    return `Offered ${spanText(s.subscribedOn, endedOn)}`
+  }
   if (s.status === 'offered') {
     const extended = s.offer.extension ? ' · extended' : ''
     return `Offer until ${dueDateText(s.offer.validUntil)}${extended}`

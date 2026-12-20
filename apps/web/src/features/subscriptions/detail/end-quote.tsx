@@ -84,11 +84,38 @@ export function EndQuote({ id, data, projectName, draft, problems, onChange }: P
         {noTerms(q) && !changing && (
           <p className="text-[13px] text-muted-foreground">{noTermsLine(projectName)}</p>
         )}
-        {changing ? (
-          <>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={changing}
+            aria-controls={changing ? `${id}-change` : undefined}
+            onClick={() => {
+              if (!changing) onChange({ changing: true, keptAmount: q.termsKept })
+              requestAnimationFrame(() => document.getElementById(`${id}-keptAmount`)?.focus())
+            }}
+            className="w-fit max-md:h-11"
+          >
+            {END_COPY.changeDeduction}
+          </Button>
+          {changing && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange({ changing: false, keptAmount: '', keptReason: '' })}
+              className="w-fit max-md:h-11"
+            >
+              {END_COPY.useTerms}
+            </Button>
+          )}
+        </div>
+        {changing && (
+          <div id={`${id}-change`} className="flex flex-col gap-3">
             <LabeledField
               id={`${id}-keptAmount`}
-              label={`Keep instead (${c})`}
+              label="Amount to keep"
               hint={`The terms keep ${moneyText(q.termsKept, c)} (${percentText(q.termsPercent)}%).`}
               error={problems.keptAmount}
             >
@@ -104,7 +131,8 @@ export function EndQuote({ id, data, projectName, draft, problems, onChange }: P
             </LabeledField>
             <LabeledField
               id={`${id}-keptReason`}
-              label="Why change it?"
+              label="Note for approvers"
+              hint="Why you're keeping a different amount. Needed once the amount changes."
               error={problems.keptReason}
             >
               <Textarea
@@ -115,32 +143,10 @@ export function EndQuote({ id, data, projectName, draft, problems, onChange }: P
                 value={draft.keptReason}
                 placeholder="e.g. The buyer's contract was signed before clause 9.2"
                 onChange={(e) => onChange({ keptReason: e.target.value })}
-                {...describedBy(`${id}-keptReason`, problems.keptReason)}
+                {...describedBy(`${id}-keptReason`, problems.keptReason, true)}
               />
             </LabeledField>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onChange({ changing: false, keptAmount: '', keptReason: '' })}
-              className="w-fit max-md:h-11"
-            >
-              {END_COPY.useTerms}
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onChange({ changing: true, keptAmount: q.termsKept })
-              requestAnimationFrame(() => document.getElementById(`${id}-keptAmount`)?.focus())
-            }}
-            className="w-fit max-md:h-11"
-          >
-            {END_COPY.changeDeduction}
-          </Button>
+          </div>
         )}
       </div>
     </section>

@@ -146,7 +146,10 @@ export function MoneyInput({
           }
           onRefuse?.(null)
           const clean = cleanMoneyText(input.value)
-          pendingCaret.current = significantBefore(input.value, input.selectionStart ?? 0)
+          const before = significantBefore(input.value, input.selectionStart ?? 0)
+          // A leading point gains a "0" in front ("." → "0."), so the caret moves one further.
+          const gained = /^[^\d.]*\./.test(input.value) && before > 0 ? 1 : 0
+          pendingCaret.current = before + gained
           onChange(clean)
         }}
         className={cn('pl-7 tabular-nums', className)}

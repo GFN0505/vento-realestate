@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -72,27 +72,37 @@ describe('ending from the subscription header', () => {
     expect(screen.getByText('Defaulted 15 Dec 2026')).toBeVisible()
     renderWithMe(<EndingBanner s={s} />, testMe('sales'))
     const banner = screen.getByRole('region', { name: 'Sale ended' })
+    expect(banner).toHaveTextContent('Defaulted 15 Dec 2026 · Missed payments')
     expect(banner).toHaveTextContent(
-      'Ended by Grace Umeh · approved by Aisha Bello, Olumide Bankole · Missed payments',
+      'Ended by Grace Umeh, approved by Aisha Bello, Olumide Bankole',
     )
     expect(banner).toHaveTextContent('Unreachable since October')
   })
 
-  it('says an ending waits for approval while its request can’t be read yet', () => {
-    renderWithMe(
-      <EndingBanner
-        s={{
-          ending: null,
-          pendingEnd: {
-            requestId: '01900000-0000-7000-8000-0000000000f1',
-            kind: 'defaulted',
-            waitingFor: 'Finance',
-            isOwn: true,
-          },
-        }}
-      />,
-      testMe('sales'),
-    )
-    expect(screen.getByText('Default waiting for approval by Finance')).toBeVisible()
+  it('says an ending waits for approval, with Cancel request for whoever asked', () => {
+    renderWithMe(<EndingBanner s={waiting(true)} />, testMe('sales'))
+    const approval = screen.getByRole('region', { name: 'Approval' })
+    expect(approval).toHaveTextContent('Default waiting for approval by Finance')
+    expect(within(approval).getByRole('button', { name: 'Cancel request' })).toBeVisible()
+  })
+
+  it('hides Cancel request from someone who didn’t ask, without reading the request', () => {
+    renderWithMe(<EndingBanner s={waiting(false)} />, testMe('sales'))
+    const approval = screen.getByRole('region', { name: 'Approval' })
+    expect(approval).toHaveTextContent('Default waiting for approval by Finance')
+    expect(within(approval).queryByRole('button', { name: 'Cancel request' })).toBeNull()
   })
 })
+
+function waiting(isOwn: boolean) {
+  return {
+    ending: null,
+    pendingEnd: {
+      requestId: '01900000-0000-7000-8000-0000000000f1',
+      kind: 'defaulted' as const,
+      waitingFor: 'Finance',
+      isOwn,
+      requestedAt: '2026-12-18T09:00:00.000Z',
+    },
+  }
+}

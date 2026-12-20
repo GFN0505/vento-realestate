@@ -6,7 +6,6 @@ import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { SheetFrame } from '@/features/team/sheet-frame'
-import { focusOnOpen } from '@/features/vendors/open-focus'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import { EndForm } from './end-form'
 import type { EndSheetProps } from './end-lazy'
@@ -38,13 +37,34 @@ export function EndSubscriptionSheet({ open, s, kind, onClose }: EndSheetProps) 
           title={endTitle(kind)}
           description={endSubtitle(s)}
           lead={<CircleSlashIcon aria-hidden className="size-5 text-status-rose-fg" />}
-          onOpenAutoFocus={focusOnOpen('textarea[name="note"]')}
+          onOpenAutoFocus={startFocus}
+          onCloseAutoFocus={(e) => {
+            // Back to ⋯ when it's still there (opened from the menu, or by address).
+            const more = document.querySelector<HTMLElement>(
+              `[aria-label="More actions for ${s.number}"]`,
+            )
+            if (!more) return
+            e.preventDefault()
+            more.focus()
+          }}
         >
           <Body s={s} kind={kind} guard={guard} onClose={onClose} />
         </SheetFrame>
       )}
     </Sheet>
   )
+}
+
+/** The picked reason when it's there; the title while what ending would do loads. */
+const REASON = '[role="radio"][data-state="checked"]'
+
+function startFocus(event: Event) {
+  event.preventDefault()
+  const sheet = event.currentTarget as HTMLElement | null
+  ;(
+    sheet?.querySelector<HTMLElement>(REASON) ??
+    sheet?.querySelector<HTMLElement>('[data-slot="sheet-title"]')
+  )?.focus()
 }
 
 function Body({ s, kind, guard, onClose }: Omit<EndSheetProps, 'open'> & { guard: Guard }) {

@@ -60,6 +60,7 @@ async function pendingOf(
     kind,
     waitingFor: waiting.waitingFor,
     isOwn: waiting.isOwn,
+    requestedAt: waiting.requestedAt,
   }
 }
 

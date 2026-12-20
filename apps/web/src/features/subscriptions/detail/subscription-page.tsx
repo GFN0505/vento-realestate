@@ -26,7 +26,7 @@ import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
 import { DocumentsCard } from './documents-card'
 import { LazyEndSheet } from './end-lazy'
-import { endMenuFor, endSheetOpen } from './end-menu'
+import { endMenuFor, endSheetOpen, useStaleEndSheet } from './end-menu'
 import { EndingBanner } from './ending-banner'
 import { kindOfSheet } from './ending-words'
 import { ExtendOfferSheet } from './extend-offer-sheet'
@@ -127,6 +127,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const onShare = share ? () => void letters.share(current.version) : null
   // Slice 7: Cancel subscription / Mark as defaulted at `?sheet=cancel|default`.
   const ending = endSheetOpen(s, sheet)
+  useStaleEndSheet(sheet, ending !== null, address.dropSheet)
   const lastEnd = useRef(ending ?? 'cancel')
   if (ending) lastEnd.current = ending
   return (

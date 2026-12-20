@@ -1,7 +1,16 @@
-import { END_REASON_LABELS, END_REASONS_BY_KIND, type EndKind, type EndReason } from '@vento/shared'
+import {
+  END_NOTE_MAX,
+  END_REASON_LABELS,
+  END_REASONS_BY_KIND,
+  type EndKind,
+  type EndReason,
+} from '@vento/shared'
 import { Field, FieldError, FieldTitle } from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Textarea } from '@/components/ui/textarea'
+import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { cn } from '@/lib/utils'
+import { END_COPY } from './ending-words'
 
 const choice =
   'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] border px-3.5 font-medium text-[13px] transition-colors'
@@ -50,5 +59,58 @@ export function EndReasonField({
       </RadioGroup>
       <FieldError id={`${id}-reason-error`}>{problem}</FieldError>
     </Field>
+  )
+}
+
+/** **Why?** (required): kept with the sale for approvers; ⌘↵ sends from the box. */
+export function EndWhyField({
+  id,
+  kind,
+  value,
+  problem,
+  onChange,
+  onSend,
+}: {
+  id: string
+  kind: EndKind
+  value: string
+  problem: string | undefined
+  onChange: (note: string) => void
+  onSend: () => void
+}) {
+  return (
+    <LabeledField
+      id={`${id}-note`}
+      label={
+        <>
+          Why?{' '}
+          <span aria-hidden className="font-normal text-muted-foreground">
+            (required)
+          </span>
+        </>
+      }
+      hint={END_COPY.whyHint}
+      error={problem}
+    >
+      <Textarea
+        id={`${id}-note`}
+        name="note"
+        rows={3}
+        required
+        maxLength={END_NOTE_MAX}
+        value={value}
+        placeholder={
+          kind === 'defaulted'
+            ? 'e.g. Unreachable since October; three instalments unpaid'
+            : 'e.g. The buyer is relocating and asked to cancel'
+        }
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          // A plain Enter is a new line.
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onSend()
+        }}
+        {...describedBy(`${id}-note`, problem, true)}
+      />
+    </LabeledField>
   )
 }

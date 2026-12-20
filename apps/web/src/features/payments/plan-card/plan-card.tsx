@@ -51,7 +51,7 @@ export function PlanCard({ money, schedule, planLine, rate, action, note, endedO
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-[13px]">
-          <span className="font-semibold tabular-nums">{moneyLine(money, endedOn)}</span>
+          <span className="font-semibold tabular-nums">{moneyLine(money, endedOn !== null)}</span>
           {held && <span className="text-muted-foreground tabular-nums">, {held}</span>}
         </p>
         {!endedOn && (

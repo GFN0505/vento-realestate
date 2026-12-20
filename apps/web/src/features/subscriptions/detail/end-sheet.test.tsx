@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { EndQuote, PreviewApprovalOutput, SubscriptionDetail } from '@vento/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -92,7 +92,8 @@ const chain: PreviewApprovalOutput = {
 function open(
   q: EndQuote = defaultQuote,
   s: SubscriptionDetail = tunde,
-  role: 'sales' | 'finance' = 'sales',
+  role: 'sales' | 'finance' | 'owner' = 'sales',
+  preview: PreviewApprovalOutput = chain,
 ) {
   const onClose = vi.fn()
   renderWithMe(
@@ -110,7 +111,7 @@ function open(
             ngnAmount: q.receivedNgn,
           },
         }).queryKey,
-        chain,
+        preview,
       )
     },
   )
@@ -135,7 +136,7 @@ describe('Mark as defaulted with money received', () => {
     expect(card).toHaveTextContent('Refund due₦36,210,000.00')
     expect(screen.getByText('Needs approval by Finance, then Owner. Nothing changes until then.'))
     expect(screen.getByRole('radio', { name: 'Missed payments' })).toBeChecked()
-    await user().type(screen.getByLabelText('Why?'), 'Unreachable since October')
+    await user().type(screen.getByLabelText(/^Why\?/), 'Unreachable since October')
     await user().click(screen.getByRole('button', { name: 'Send for approval' }))
     expect(api.end).toHaveBeenCalledWith({
       subscriptionId: tunde.id,
@@ -167,14 +168,14 @@ describe('Mark as defaulted with money received', () => {
     })
     open()
     await user().click(screen.getByRole('button', { name: 'Change deduction' }))
-    const amount = screen.getByLabelText('Keep instead (NGN)')
+    const amount = screen.getByLabelText('Amount to keep')
     await user().clear(amount)
     await user().type(amount, '5000000')
     const card = screen.getByRole('region', { name: 'Refund' })
     expect(card).toHaveTextContent('Refund due₦37,600,000.00')
     expect(card).toHaveTextContent('Changed · terms: clause 9.2 · 15%, ₦6,390,000.00')
-    await user().type(screen.getByLabelText('Why change it?'), 'Signed before clause 9.2')
-    await user().type(screen.getByLabelText('Why?'), 'Unreachable since October')
+    await user().type(screen.getByLabelText('Note for approvers'), 'Signed before clause 9.2')
+    await user().type(screen.getByLabelText(/^Why\?/), 'Unreachable since October')
     await user().click(screen.getByRole('button', { name: 'Send for approval' }))
     expect(api.end.mock.calls[0]?.[0].keptOverride).toEqual({
       amount: '5000000.00',
@@ -182,10 +183,9 @@ describe('Mark as defaulted with money received', () => {
     })
   })
 
-  // Click-through, Sales slice 7 PR 8: "What happens" keeps the terms' refund line while Change
-  // deduction moves the card, so the sheet states two refunds. Remove `.fails` once the line
-  // follows the changed deduction (or goes).
-  it.fails('keeps What happens in step with a changed deduction', async () => {
+  // Click-through, Sales slice 7 PR 8: "What happens" once kept the terms' refund line while
+  // Change deduction moved the card, so the sheet stated two refunds.
+  it('keeps What happens in step with a changed deduction', async () => {
     const withRefundLine: EndQuote = {
       ...defaultQuote,
       effects: [
@@ -195,7 +195,7 @@ describe('Mark as defaulted with money received', () => {
     }
     open(withRefundLine)
     await user().click(screen.getByRole('button', { name: 'Change deduction' }))
-    const amount = screen.getByLabelText('Keep instead (NGN)')
+    const amount = screen.getByLabelText('Amount to keep')
     await user().clear(amount)
     await user().type(amount, '5000000')
     expect(screen.getByRole('region', { name: 'Refund' })).toHaveTextContent(
@@ -215,12 +215,12 @@ describe('Mark as defaulted with money received', () => {
       }),
     )
     open()
-    await user().type(screen.getByLabelText('Why?'), 'Unreachable since October')
+    await user().type(screen.getByLabelText(/^Why\?/), 'Unreachable since October')
     await user().click(screen.getByRole('button', { name: 'Send for approval' }))
     expect(
       await screen.findByText(/A payment landed on SUB-0098 while you were here/),
     ).toBeVisible()
-    expect(screen.getByLabelText('Why?')).toHaveValue('Unreachable since October')
+    expect(screen.getByLabelText(/^Why\?/)).toHaveValue('Unreachable since October')
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeEnabled()
   })
 
@@ -237,7 +237,42 @@ describe('Mark as defaulted with money received', () => {
   })
 })
 
+describe('opening Change deduction alone', () => {
+  it('changes nothing: no "Changed", no note asked, no override sent', async () => {
+    api.end.mockResolvedValue({
+      subscription: tunde,
+      outcome: 'sent_for_approval',
+      notice: 'Sent to Aisha Bello for approval',
+      requestId: '01900000-0000-7000-8000-0000000000f1',
+    })
+    open()
+    await user().type(screen.getByLabelText(/^Why\?/), 'Unreachable since October')
+    await user().click(screen.getByRole('button', { name: 'Change deduction' }))
+    await waitFor(() => expect(screen.getByLabelText('Amount to keep')).toHaveFocus())
+    expect(screen.getByRole('region', { name: 'Refund' })).toHaveTextContent(
+      'Clause 9.2 · 15% kept',
+    )
+    expect(screen.getByRole('button', { name: 'Use the terms' })).toBeVisible()
+    await user().click(screen.getByRole('button', { name: 'Send for approval' }))
+    expect(api.end).toHaveBeenCalledWith(expect.objectContaining({ keptOverride: null }))
+  })
+})
+
 describe('what blocks ending', () => {
+  it('says plainly when the rule leaves nobody to approve, with the button off', () => {
+    open(defaultQuote, tunde, 'owner', {
+      ...chain,
+      blocked: 'Nobody else can approve this in Lekki Partners. Add a Finance member first.',
+    })
+    expect(
+      screen.getByText(
+        'Nobody else can approve this in Lekki Partners. Add a Finance member first.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByText(/Something went wrong/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled()
+  })
+
   it('replaces the button with the sentence and the receipt to open', () => {
     open(
       {
@@ -260,6 +295,9 @@ describe('what blocks ending', () => {
     expect(screen.getByRole('link', { name: 'Open receipt' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Keep sale' })).toBeEnabled()
+    // Read-only below the sentence: the form is there for reference.
+    expect(screen.getByRole('radio', { name: 'Missed payments' })).toBeDisabled()
+    expect(screen.getByLabelText(/^Why\?/)).toBeDisabled()
   })
 })
 
@@ -293,7 +331,7 @@ describe('Cancel subscription with nothing received', () => {
     expect(screen.queryByRole('region', { name: 'Refund' })).toBeNull()
     expect(screen.getByText('Nothing has been received, so this takes effect at once.'))
     await user().click(screen.getByRole('radio', { name: 'Offer withdrawn' }))
-    await user().type(screen.getByLabelText('Why?'), 'Unit withdrawn by the MD')
+    await user().type(screen.getByLabelText(/^Why\?/), 'Unit withdrawn by the MD')
     await user().click(screen.getByRole('button', { name: 'Cancel subscription' }))
     const confirm = screen.getByRole('alertdialog', { name: 'Cancel SUB-0044?' })
     expect(confirm).toHaveTextContent(

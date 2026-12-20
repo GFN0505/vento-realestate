@@ -55,6 +55,16 @@ function keptOk(amount: string, received: string): boolean {
   return MONEY.test(amount) && !new Decimal(amount).gt(received)
 }
 
+/**
+ * The deduction was really changed: **Change deduction** is open with an amount other than the
+ * terms'. Opening it alone changes nothing, so it asks no reason and sends no override.
+ */
+export function deductionChanged(q: RefundQuoteView, d: EndDraft): boolean {
+  if (!d.changing) return false
+  if (!keptOk(d.keptAmount, q.received)) return true
+  return !new Decimal(d.keptAmount).eq(q.termsKept)
+}
+
 export function draftProblems(
   d: EndDraft,
   o: { kind: EndKind; today: string; subscribedOn: string; quote: RefundQuoteView | null },
@@ -69,7 +79,7 @@ export function draftProblems(
   const note = d.note.trim()
   if (note.length < END_NOTE_MIN) p.note = 'Say why, in a few words'
   else if (note.length > END_NOTE_MAX) p.note = `Keep it under ${END_NOTE_MAX} characters`
-  if (o.quote && d.changing) {
+  if (o.quote && deductionChanged(o.quote, d)) {
     if (!keptOk(d.keptAmount, o.quote.received)) {
       p.keptAmount = `Enter an amount from ${moneyText('0', o.quote.currency as Currency)} to ${moneyText(o.quote.received, o.quote.currency as Currency)}`
     }
@@ -86,7 +96,7 @@ export function draftProblems(
  * reads as money from 0 to what was received.
  */
 export function quoteNow(q: RefundQuoteView, d: EndDraft): RefundQuoteView & { changed: boolean } {
-  if (!d.changing || !keptOk(d.keptAmount, q.received)) return { ...q, changed: false }
+  if (!deductionChanged(q, d) || !keptOk(d.keptAmount, q.received)) return { ...q, changed: false }
   const next = refundQuote({
     received: q.received,
     termsPercent: q.termsPercent,
@@ -102,7 +112,7 @@ export function endInput(
   quote: EndQuote,
   d: EndDraft,
 ): EndSubscriptionInput {
-  const changed = quote.quote !== null && d.changing
+  const changed = quote.quote !== null && deductionChanged(quote.quote, d)
   return {
     subscriptionId,
     expectedVersion: quote.version,

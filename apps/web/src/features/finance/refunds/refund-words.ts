@@ -26,23 +26,22 @@ export function refundHeadline(r: Pick<RefundSummary, 'due' | 'refunded' | 'curr
 }
 
 /**
- * "Received ₦28,000,000.00 · clause 9.2 · 15% kept ₦4,200,000.00", and when the deduction was
- * changed: "… · ₦2,000,000.00 kept instead of ₦4,200,000.00 (15%)" with the reason under it.
+ * Where the kept amount came from, under *Kept* in the card's breakdown: "Clause 9.2 · 15%",
+ * "No refund terms", and when the deduction was changed "Terms: clause 9.2 · 15%,
+ * ₦4,200,000.00" with "Deduction changed: Hardship agreed by the MD" under it.
  */
-export function quoteLines(r: RefundSummary): { line: string; changed: string | null } {
+export function keptBasis(r: RefundSummary): { basis: string; changed: string | null } {
   const c = cur(r.currency)
-  const received = `Received ${moneyText(r.received, c)}`
-  const clause = r.clause ? ` · clause ${r.clause}` : ''
-  const percent = percentText(r.termsPercent)
+  const percent = `${percentText(r.termsPercent)}%`
+  const noTerms = new Decimal(r.termsPercent).isZero() && r.clause === null
   if (r.changeReason === null) {
-    const kept = new Decimal(r.kept).isZero()
-      ? ' · nothing kept'
-      : ` · ${percent}% kept ${moneyText(r.kept, c)}`
-    return { line: `${received}${clause}${kept}`, changed: null }
+    if (noTerms) return { basis: 'No refund terms', changed: null }
+    return { basis: r.clause ? `Clause ${r.clause} · ${percent}` : percent, changed: null }
   }
+  const clause = r.clause ? `clause ${r.clause} · ` : ''
   const terms = keptByTerms(r.received, r.termsPercent)
   return {
-    line: `${received}${clause} · ${moneyText(r.kept, c)} kept instead of ${moneyText(terms, c)} (${percent}%)`,
+    basis: `Terms: ${clause}${percent}, ${moneyText(terms, c)}`,
     changed: `Deduction changed: ${r.changeReason}`,
   }
 }

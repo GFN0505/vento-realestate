@@ -1,35 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  END_NOTE_MAX,
-  type EndKind,
-  type EndQuote as EndQuoteData,
-  type SubscriptionDetail,
-} from '@vento/shared'
-import { LoaderCircleIcon, ShieldIcon } from 'lucide-react'
-import { useId, useState } from 'react'
-import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
+import type { EndKind, EndQuote as EndQuoteData, SubscriptionDetail } from '@vento/shared'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
+import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { describedBy, focusFirst, LabeledField } from '@/features/sales/form-parts'
-import { useOnline } from '@/lib/connection'
 import { formatDate, todayInLagos } from '@/lib/format'
 import { orpc } from '@/lib/orpc'
-import { CANT_END, EndBlockerNote } from './end-blocker'
+import { EndBlockerNote } from './end-blocker'
 import { EndConfirmDialog } from './end-confirm-dialog'
 import { EndEffects } from './end-effects'
+import { EndFooter } from './end-footer'
 import { EndQuote } from './end-quote'
-import { EndReasonField } from './end-reason'
+import { EndReasonField, EndWhyField } from './end-reason'
 import {
   draftProblems,
   END_FIELDS,
   type EndDraft,
   type EndProblems,
+  quoteNow,
   startDraft,
 } from './end-values'
-import { END_COPY, endTitle } from './ending-words'
 import { useEnd } from './use-end'
 
 type Props = {
@@ -46,7 +37,7 @@ type Props = {
  */
 export function EndForm({ s, kind, data, guard, onClose }: Props) {
   const id = useId()
-  const online = useOnline()
+  const formRef = useRef<HTMLFormElement>(null)
   const [today] = useState(todayInLagos)
   const [start] = useState(() => startDraft(kind, today))
   const [d, setDraft] = useState<EndDraft>(start)
@@ -77,7 +68,11 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
   const chain = preview?.needed ? preview.chain : null
   const refusedByRule = preview?.needed ? preview.blocked : null
   const blocker = data.blockers[0] ?? null
-  const canAct = blocker === null && (data.can.atOnce || data.can.needsApproval)
+  const canAct = data.can.atOnce || data.can.needsApproval
+  const refund = data.quote ? quoteNow(data.quote, d) : null
+
+  // The sheet opened on its title while this loaded: move on to the picked reason.
+  useEffect(() => focusReasonOnLoad(formRef.current), [])
 
   const change = (patch: Partial<EndDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }))
@@ -96,7 +91,7 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
   }
 
   function submit() {
-    if (ending.pending || !canAct || refusedByRule) return
+    if (ending.pending || !canAct || blocker || refusedByRule) return
     const found = draftProblems(d, {
       kind,
       today,
@@ -111,6 +106,7 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
@@ -118,99 +114,67 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
       }}
       className="flex flex-1 flex-col gap-5"
     >
-      <EndReasonField
-        id={id}
-        kind={kind}
-        value={d.reason}
-        problem={problems.reason}
-        onChange={(reason) => change({ reason })}
-      />
-      <LabeledField
-        id={`${id}-effectiveOn`}
-        label="Takes effect on"
-        hint={/^\d{4}-\d{2}-\d{2}$/.test(d.effectiveOn) ? formatDate(d.effectiveOn) : undefined}
-        error={problems.effectiveOn}
+      {blocker && <EndBlockerNote blocker={blocker} />}
+      {/* With something in the way the form is shown for reference only. */}
+      <fieldset
+        disabled={blocker !== null}
+        className="flex min-w-0 flex-col gap-5 disabled:opacity-60"
       >
-        <Input
+        <EndReasonField
+          id={id}
+          kind={kind}
+          value={d.reason}
+          problem={problems.reason}
+          onChange={(reason) => change({ reason })}
+        />
+        <LabeledField
           id={`${id}-effectiveOn`}
-          type="date"
-          name="effectiveOn"
-          min={s.subscribedOn}
-          max={today}
-          value={d.effectiveOn}
-          onChange={(e) => change({ effectiveOn: e.target.value })}
-          className="tabular-nums sm:w-48"
-          {...describedBy(`${id}-effectiveOn`, problems.effectiveOn, true)}
+          label="Takes effect on"
+          hint={/^\d{4}-\d{2}-\d{2}$/.test(d.effectiveOn) ? formatDate(d.effectiveOn) : undefined}
+          error={problems.effectiveOn}
+        >
+          <Input
+            id={`${id}-effectiveOn`}
+            type="date"
+            name="effectiveOn"
+            min={s.subscribedOn}
+            max={today}
+            value={d.effectiveOn}
+            onChange={(e) => change({ effectiveOn: e.target.value })}
+            className="tabular-nums sm:w-48"
+            {...describedBy(`${id}-effectiveOn`, problems.effectiveOn, true)}
+          />
+        </LabeledField>
+        <EndQuote
+          id={id}
+          data={data}
+          projectName={s.project.name}
+          draft={d}
+          problems={problems}
+          onChange={change}
         />
-      </LabeledField>
-      <EndQuote
-        id={id}
-        data={data}
-        projectName={s.project.name}
-        draft={d}
-        problems={problems}
-        onChange={change}
-      />
-      <EndEffects id={id} effects={data.effects} />
-      <LabeledField id={`${id}-note`} label="Why?" hint={END_COPY.whyHint} error={problems.note}>
-        <Textarea
-          id={`${id}-note`}
-          name="note"
-          rows={3}
-          maxLength={END_NOTE_MAX}
+        <EndEffects id={id} effects={data.effects} refund={refund} />
+        <EndWhyField
+          id={id}
+          kind={kind}
           value={d.note}
-          placeholder={
-            kind === 'defaulted'
-              ? 'e.g. Unreachable since October; three instalments unpaid'
-              : 'e.g. The buyer is relocating and asked to cancel'
-          }
-          onChange={(e) => change({ note: e.target.value })}
-          onKeyDown={(e) => {
-            // ⌘↵ sends from the box; a plain Enter is a new line.
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit()
-          }}
-          {...describedBy(`${id}-note`, problems.note, true)}
+          problem={problems.note}
+          onChange={(note) => change({ note })}
+          onSend={submit}
         />
-      </LabeledField>
-      <SheetFooter>
-        {blocker ? (
-          <EndBlockerNote blocker={blocker} />
-        ) : (
-          <SaveErrorAlert error={refusedByRule ? new Error(refusedByRule) : ending.error} />
-        )}
-        {canAct && chain && !refusedByRule && (
-          <p className="flex items-start gap-2 text-[13px]">
-            <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            {chain} Nothing changes until then.
-          </p>
-        )}
-        {!canAct && !blocker && <p className="text-[13px] text-muted-foreground">{CANT_END}</p>}
-        {canAct && data.can.atOnce && (
-          <p className="text-[13px] text-muted-foreground">
-            Nothing has been received, so this takes effect at once.
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={discard.cancel} className="max-md:h-11">
-            {END_COPY.keep}
-          </Button>
-          {canAct && (
-            <Button
-              type="submit"
-              variant={data.can.atOnce ? 'destructive' : 'default'}
-              disabled={ending.pending || !online || Boolean(refusedByRule)}
-              aria-busy={ending.pending || undefined}
-              title={online ? undefined : "You're offline. Try again when you're back online."}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              {ending.pending && !confirming && (
-                <LoaderCircleIcon aria-hidden className="animate-spin" />
-              )}
-              {data.can.atOnce ? endTitle(kind) : 'Send for approval'}
-            </Button>
-          )}
-        </div>
-      </SheetFooter>
+      </fieldset>
+      <EndFooter
+        kind={kind}
+        blocked={blocker !== null}
+        canAct={canAct}
+        atOnce={data.can.atOnce}
+        chain={chain}
+        refusedByRule={refusedByRule}
+        error={ending.error}
+        pending={ending.pending}
+        confirming={confirming}
+        onKeep={discard.cancel}
+      />
       <EndConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -222,4 +186,13 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
       {discard.dialog}
     </form>
   )
+}
+
+/** Once the form arrives, focus moves on from the title to the picked reason (never from a field). */
+function focusReasonOnLoad(form: HTMLElement | null) {
+  const sheet = form?.closest<HTMLElement>('[data-slot="sheet-content"]')
+  const at = document.activeElement
+  const onTitle = !at || at === document.body || at.getAttribute('data-slot') === 'sheet-title'
+  if (!sheet || !onTitle) return
+  sheet.querySelector<HTMLElement>('[role="radio"][data-state="checked"]')?.focus()
 }

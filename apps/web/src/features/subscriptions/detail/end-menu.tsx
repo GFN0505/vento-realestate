@@ -1,9 +1,11 @@
 import type { SubscriptionDetail } from '@vento/shared'
 import { BanIcon, CircleSlashIcon, EllipsisIcon } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
@@ -18,12 +20,19 @@ export type EndMenuActions = {
 }
 
 /**
- * The header's ⋯ (board SubscriptionDetail, plan §6): **Cancel subscription** and, on an active
- * sale, **Mark as defaulted** (off with "Only overdue subscriptions can be marked as defaulted."
- * while nothing is overdue). The sheet's code starts loading on the way to the menu.
+ * The header's ⋯ (board SubscriptionDetail, plan §6): on an active sale, **Mark as defaulted**
+ * (off with "Only overdue subscriptions can be marked as defaulted." while nothing is overdue),
+ * then, alone in rose under a separator, **Cancel subscription**. The sheet's code starts loading
+ * on the way to the menu.
  */
 export function EndMenu({ number, actions }: { number: string; actions: EndMenuActions }) {
   const { cancel, markDefaulted, defaultOff } = actions
+  // A chosen item opens the sheet, which takes focus; the menu mustn't pull it back to ⋯.
+  const chose = useRef(false)
+  const choose = (go: () => void) => () => {
+    chose.current = true
+    go()
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -34,17 +43,17 @@ export function EndMenu({ number, actions }: { number: string; actions: EndMenuA
       >
         <EllipsisIcon aria-hidden className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
-        {cancel && (
-          <DropdownMenuItem variant="destructive" onSelect={cancel} className="max-md:min-h-11">
-            <BanIcon aria-hidden />
-            {END_COPY.cancel}
-          </DropdownMenuItem>
-        )}
+      <DropdownMenuContent
+        align="end"
+        className="min-w-56"
+        onCloseAutoFocus={(e) => {
+          if (chose.current) e.preventDefault()
+          chose.current = false
+        }}
+      >
         {(markDefaulted || defaultOff) && (
           <DropdownMenuItem
-            variant="destructive"
-            onSelect={markDefaulted ?? undefined}
+            onSelect={markDefaulted ? choose(markDefaulted) : undefined}
             disabled={markDefaulted === null}
             className="max-md:min-h-11"
           >
@@ -56,6 +65,19 @@ export function EndMenu({ number, actions }: { number: string; actions: EndMenuA
               )}
             </span>
           </DropdownMenuItem>
+        )}
+        {cancel && (
+          <>
+            {(markDefaulted || defaultOff) && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={choose(cancel)}
+              className="max-md:min-h-11"
+            >
+              <BanIcon aria-hidden />
+              {END_COPY.cancel}
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -85,4 +107,17 @@ export function endSheetOpen(
   if (sheet === 'cancel' && s.can.cancel) return 'cancel'
   if (sheet === 'default' && s.can.markDefaulted) return 'default'
   return null
+}
+
+/**
+ * `?sheet=cancel|default` that won't open (the sale ended, or the viewer can't end it) leaves the
+ * address, as the Overdue page does. Checked when the address changes, not when the sale does:
+ * ending it from the sheet closes the sheet itself.
+ */
+export function useStaleEndSheet(sheet: string | undefined, open: boolean, drop: () => void) {
+  const stale = (sheet === 'cancel' || sheet === 'default') && !open
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new address is checked
+  useEffect(() => {
+    if (stale) drop()
+  }, [sheet])
 }

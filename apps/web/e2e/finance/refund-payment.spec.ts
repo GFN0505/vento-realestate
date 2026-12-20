@@ -48,7 +48,7 @@ test('Aisha pays the rest of Femi Adebayo’s refund from her Home queue', async
 
   const card = aisha.getByRole('region', { name: 'Refund', exact: true })
   await expect(card).toContainText('Refund paid ₦23,800,000.00')
-  await expect(card).toContainText('Received ₦28,000,000.00 · clause 9.2 · 15% kept ₦4,200,000.00')
+  await expect(card).toContainText(/Kept\s*Clause 9\.2 · 15%\s*− ₦4,200,000\.00/)
   await expect(card.getByRole('list', { name: 'Refund payments' })).toContainText('Ref TRF-0102')
   await expect(card.getByRole('button', { name: 'Record refund payment' })).toHaveCount(0)
   await expectNoSidewaysScroll(aisha)
@@ -74,7 +74,7 @@ test('Cancel closes Record refund payment without recording; the chip lists refu
     .first()
     .click()
   const card = aisha.getByRole('region', { name: 'Refund', exact: true })
-  await expect(card).toContainText('Refund due ₦23,800,000.00 · ₦10,000,000.00 paid')
+  await expect(card).toContainText('₦10,000,000.00 paid so far')
   await card.getByRole('button', { name: 'Record refund payment' }).click()
   const sheet = sheetOf(aisha, 'Record refund payment')
   await expect(sheet.getByLabel('From account')).toBeVisible()
@@ -92,7 +92,7 @@ test('Grace reads the refund but can’t record it, and has no Refund due chip',
   await expect(grace.getByRole('button', { name: 'Refund due' })).toHaveCount(0)
   await openSale(grace, 'Femi Adebayo')
   const card = grace.getByRole('region', { name: 'Refund', exact: true })
-  await expect(card).toContainText('Refund due ₦23,800,000.00 · ₦10,000,000.00 paid')
+  await expect(card).toContainText('₦10,000,000.00 paid so far')
   await expect(card.getByRole('button', { name: 'Record refund payment' })).toHaveCount(0)
 })
 

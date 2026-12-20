@@ -1,5 +1,6 @@
 import {
   type Currency,
+  Decimal,
   dueDateText,
   END_KIND_LABELS,
   END_REASON_LABELS,
@@ -67,7 +68,8 @@ export function deductionBasis(q: RefundQuoteView, changed: boolean): string {
 }
 
 /** True when the project has no refund terms for this kind: 0% and no clause. */
-export const noTerms = (q: RefundQuoteView) => Number(q.termsPercent) === 0 && q.clause === null
+export const noTerms = (q: RefundQuoteView) =>
+  new Decimal(q.termsPercent).isZero() && q.clause === null
 
 /** "No refund terms for Lekki Pearl. The full amount received would be refunded." */
 export const noTermsLine = (projectName: string) =>
@@ -77,13 +79,17 @@ export const noTermsLine = (projectName: string) =>
 export const endedChip = (e: Pick<SubscriptionEnding, 'kind' | 'endedOn'>) =>
   `${END_KIND_LABELS[e.kind]} ${dueDateText(e.endedOn)}`
 
+/** The banner's first line: "Defaulted 20 Nov 2026 · Missed payments". */
+export const endedTitle = (e: Pick<SubscriptionEnding, 'kind' | 'endedOn' | 'reason'>) =>
+  `${endedChip(e)} · ${END_REASON_LABELS[e.reason]}`
+
 /**
- * The banner: "Ended by Grace Umeh · approved by Aisha Bello, Olumide Bankole · Missed payments";
- * at once (nothing received) there are no approvers.
+ * The banner's second line: "Ended by Grace Umeh, approved by Aisha Bello, Olumide Bankole"; at
+ * once (nothing received) there are no approvers.
  */
-export function endedByLine(e: Pick<SubscriptionEnding, 'byName' | 'approvers' | 'reason'>) {
-  const approved = e.approvers.length > 0 ? ` · approved by ${e.approvers.join(', ')}` : ''
-  return `Ended by ${e.byName}${approved} · ${END_REASON_LABELS[e.reason]}`
+export function endedByLine(e: Pick<SubscriptionEnding, 'byName' | 'approvers'>) {
+  const approved = e.approvers.length > 0 ? `, approved by ${e.approvers.join(', ')}` : ''
+  return `Ended by ${e.byName}${approved}`
 }
 
 /** What waits: "Default waiting for approval by Finance". */

@@ -4,6 +4,7 @@ import {
   deductionBasis,
   endedByLine,
   endedChip,
+  endedTitle,
   endSubtitle,
   noTerms,
   paymentsText,
@@ -59,12 +60,11 @@ describe('ending a sale’s words', () => {
       approvers: ['Aisha Bello', 'Olumide Bankole'],
     }
     expect(endedChip(ending)).toBe('Defaulted 15 Dec 2026')
+    expect(endedTitle(ending)).toBe('Defaulted 15 Dec 2026 · Missed payments')
     expect(endedByLine(ending)).toBe(
-      'Ended by Grace Umeh · approved by Aisha Bello, Olumide Bankole · Missed payments',
+      'Ended by Grace Umeh, approved by Aisha Bello, Olumide Bankole',
     )
-    expect(endedByLine({ ...ending, approvers: [], reason: 'buyer_asked' })).toBe(
-      'Ended by Grace Umeh · Buyer asked to cancel',
-    )
+    expect(endedByLine({ ...ending, approvers: [] })).toBe('Ended by Grace Umeh')
   })
 
   it('confirms a cancellation with nothing received, saying it can’t be undone', () => {

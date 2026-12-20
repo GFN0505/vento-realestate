@@ -93,10 +93,9 @@ describe('MoneyInput', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1.5')
   })
 
-  // Click-through, Sales slice 7 PR 8: typing "." then "5" reads "5." (₦5), not "0.5" (50 kobo),
-  // because the "0" added in front of a leading point leaves the caret before the point. Remove
-  // `.fails` when the caret lands after the point.
-  it.fails('types a leading point then 5 as fifty kobo, not five naira', async () => {
+  // Click-through, Sales slice 7 PR 8: the "0" added in front of a leading point once left the
+  // caret before the point, so ".5" read as ₦5.
+  it('types a leading point then 5 as fifty kobo, not five naira', async () => {
     render(<Harness />)
     const box = screen.getByLabelText('Acquisition cost')
 

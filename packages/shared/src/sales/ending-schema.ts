@@ -135,5 +135,7 @@ export const pendingEnd = z.object({
   waitingFor: z.string(),
   /** The viewer asked for it, so **Cancel request** shows. */
   isOwn: z.boolean(),
+  /** When it was asked for ("Asked 18 Dec 2026"), so the banner needs no approvals read. */
+  requestedAt: z.iso.datetime(),
 })
 export type PendingEnd = z.infer<typeof pendingEnd>

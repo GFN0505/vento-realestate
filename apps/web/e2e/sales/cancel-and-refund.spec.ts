@@ -59,9 +59,10 @@ test('Grace cancels Yusuf Bello’s offer at once, after the confirm', async ({ 
 
   const header = grace.locator('main header').first()
   await expect(header).toContainText(/Cancelled \d{1,2} \w{3} \d{4}/)
-  await expect(grace.getByRole('region', { name: 'Sale ended' })).toContainText(
-    'Ended by Grace Umeh · Buyer asked to cancel',
-  )
+  const ended = grace.getByRole('region', { name: 'Sale ended' })
+  await expect(ended).toContainText(/Cancelled \d{1,2} \w{3} \d{4} · Buyer asked to cancel/)
+  await expect(ended).toContainText('Ended by Grace Umeh')
+  await expect(header).toContainText(/Offered .+ – .+ \d{4}/)
   await expect(moreOf(grace)).toHaveCount(0)
   await expectAccessible(grace)
 
@@ -107,11 +108,12 @@ test('Tunde Bakare is defaulted with a refund, on Finance’s and the Owner’s 
   await grace.reload()
   const header = grace.locator('main header').first()
   await expect(header).toContainText(/Defaulted \d{1,2} \w{3} \d{4}/)
-  await expect(grace.getByRole('region', { name: 'Sale ended' })).toContainText(
-    'Ended by Grace Umeh · approved by Aisha Bello, Olumide Bankole · Missed payments',
-  )
+  const ended = grace.getByRole('region', { name: 'Sale ended' })
+  await expect(ended).toContainText(/Defaulted \d{1,2} \w{3} \d{4} · Missed payments/)
+  await expect(ended).toContainText('Ended by Grace Umeh, approved by Aisha Bello, Olumide Bankole')
+  await expect(header).toContainText(/Active .+ – .+ \d{4}/)
   await expect(grace.getByRole('region', { name: 'Refund', exact: true })).toContainText(
-    'Refund due ₦36,210,000.00',
+    /Refund due\s*₦36,210,000\.00/,
   )
   await expect(documentsOf(grace)).toContainText('Void')
   await expectAccessible(grace)
@@ -142,7 +144,17 @@ test('Kelechi’s held cash blocks ending, and Adaeze can’t be marked defaulte
   await expect(sheet).toContainText('Clear it or reverse it before ending the sale.')
   await expect(sheet.getByRole('button', { name: 'Send for approval' })).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: 'Cancel subscription' })).toHaveCount(0)
+  // The form stays for reference only; Keep sale is the one way on.
+  await expect(sheet.getByRole('radio', { name: 'Buyer asked to cancel' })).toBeDisabled()
   await expectAccessible(grace)
   await sheet.getByRole('button', { name: 'Keep sale' }).click()
   await expect(sheet).toBeHidden()
+
+  // An ended sale's ?sheet=cancel can't open, so it leaves the address.
+  await openSale(grace, 'Femi Adebayo')
+  const url = new URL(grace.url())
+  url.searchParams.set('sheet', 'cancel')
+  await grace.goto(url.toString())
+  await expect(grace.getByRole('region', { name: 'Sale ended' })).toBeVisible()
+  await expect(grace).not.toHaveURL(/sheet=/)
 })

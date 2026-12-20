@@ -33,15 +33,20 @@ test('the end sheet: Change deduction, Use the terms, reasons, the date, Keep sa
   const sheet = await openEnd(grace, 'Tunde Bakare', 'Mark as defaulted')
   const refund = sheet.getByRole('region', { name: 'Refund' })
   await expect(refund).toContainText(/Refund due\s*₦36,210,000\.00/)
+  // Opened from ⋯, focus lands in the sheet on the picked reason (the menu doesn't take it back).
+  await expect(sheet.getByRole('radio', { name: 'Missed payments' })).toBeFocused()
 
   // Change deduction: starts at the terms' figure; the refund moves as it's typed.
   await sheet.getByRole('button', { name: 'Change deduction' }).click()
-  const kept = sheet.getByLabel('Keep instead (NGN)')
+  const kept = sheet.getByLabel('Amount to keep')
   await expect(kept).toBeFocused()
   await expect(kept).toHaveValue('6,390,000.00')
   await kept.fill('5000000')
   await expect(refund).toContainText(/Refund due\s*₦37,600,000\.00/)
   await expect(refund).toContainText('Changed · terms: clause 9.2 · 15%, ₦6,390,000.00')
+  // What happens follows the changed deduction, never the terms' refund.
+  await expect(sheet).toContainText('A refund of ₦37,600,000.00 is recorded for Finance to pay.')
+  await expect(sheet).not.toContainText('A refund of ₦36,210,000.00')
   await kept.fill('50000000')
   await sheet.getByRole('button', { name: 'Send for approval' }).click()
   await expect(sheet.getByText('Enter an amount from ₦0.00 to ₦42,600,000.00')).toBeVisible()
@@ -49,7 +54,7 @@ test('the end sheet: Change deduction, Use the terms, reasons, the date, Keep sa
   await expectAccessible(grace)
   await sheet.getByRole('button', { name: 'Use the terms' }).click()
   await expect(refund).toContainText(/Refund due\s*₦36,210,000\.00/)
-  await expect(sheet.getByLabel('Keep instead (NGN)')).toHaveCount(0)
+  await expect(sheet.getByLabel('Amount to keep')).toHaveCount(0)
 
   // Both reasons, and the date (today is the latest it can take effect).
   await sheet.getByRole('radio', { name: 'Other' }).click()
@@ -70,6 +75,13 @@ test('the end sheet: Change deduction, Use the terms, reasons, the date, Keep sa
   await expect(grace).not.toHaveURL(/sheet=/)
 
   // Back closes an untouched sheet.
+  await moreOf(grace).click()
+  await grace.getByRole('menuitem', { name: 'Mark as defaulted' }).click()
+  await expect(sheetOf(grace, 'Mark as defaulted')).toBeVisible()
+  // Escape closes an untouched sheet and gives focus back to ⋯.
+  await grace.keyboard.press('Escape')
+  await expect(sheetOf(grace, 'Mark as defaulted')).toBeHidden()
+  await expect(moreOf(grace)).toBeFocused()
   await moreOf(grace).click()
   await grace.getByRole('menuitem', { name: 'Mark as defaulted' }).click()
   await expect(sheetOf(grace, 'Mark as defaulted')).toBeVisible()

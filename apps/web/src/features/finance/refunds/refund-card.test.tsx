@@ -26,9 +26,11 @@ describe('Refund card', () => {
     const onRecord = show(femiRefund)
     const card = screen.getByRole('region', { name: 'Refund' })
     expect(card).toHaveTextContent('Part paid')
-    expect(card).toHaveTextContent('Refund due ₦23,800,000.00 · ₦10,000,000.00 paid')
-    expect(card).toHaveTextContent('Received ₦28,000,000.00 · clause 9.2 · 15% kept ₦4,200,000.00')
     expect(card).toHaveTextContent('₦13,800,000.00 still to pay')
+    expect(card).toHaveTextContent('₦10,000,000.00 paid so far')
+    expect(card).toHaveTextContent('Received₦28,000,000.00')
+    expect(card).toHaveTextContent('KeptClause 9.2 · 15%− ₦4,200,000.00')
+    expect(card).toHaveTextContent('Refund due₦23,800,000.00')
     const payments = within(card).getByRole('list', { name: 'Refund payments' })
     expect(payments).toHaveTextContent(
       '25 Nov 2026 · Zenith Bank ··1234 · Ref TRF-0091 · Aisha Bello',
