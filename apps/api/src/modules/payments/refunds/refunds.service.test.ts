@@ -447,6 +447,12 @@ describe('the Refund due chip on Subscriptions', () => {
       const seen = await list(w.grace.user)
       expect(seen.items.map((r) => r.id)).toEqual([part])
       expect(seen.total).toBe(1)
+      // Grace has no Finance view: no count. Tunde (Finance) gets it on any chip's answer.
+      expect(seen.refundDue).toBeNull()
+      const all = await w
+        .client(w.tunde.user)
+        .client.sales.subscriptions.list({ page: 1, pageSize: 50 })
+      expect(all.refundDue).toBe(1)
       // Funmi works on Parkview only: Victoria Gardens' refund isn't hers to see.
       expect((await list(w.funmi.user)).total).toBe(0)
     }))
@@ -462,6 +468,7 @@ describe('the Refund due chip on Subscriptions', () => {
         .client.sales.subscriptions.list({ chip: 'refund_due', page: 1, pageSize: 50 })
       expect(seen.total).toBe(0)
       expect(seen.items).toEqual([])
+      expect(seen.refundDue).toBeNull()
     }))
 })
 

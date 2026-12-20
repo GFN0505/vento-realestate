@@ -63,7 +63,8 @@ test('Cancel closes Record refund payment without recording; the chip lists refu
   const aisha = await signIn('finance')
   await aisha.goto('/sales/subscriptions')
   const filtered = aisha.waitForResponse(/\/rpc\/sales\/subscriptions\/list/)
-  await aisha.getByRole('button', { name: 'Refund due' }).click()
+  // The chip carries its count for Finance view, so owners find refunds without the Home queue.
+  await aisha.getByRole('button', { name: 'Refund due · 1' }).click()
   await filtered
   await expect(aisha).toHaveURL(/status=refund_due/)
   await expect(aisha.getByRole('link', { name: /Femi Adebayo/ }).first()).toBeVisible()

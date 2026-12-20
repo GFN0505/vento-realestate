@@ -40,7 +40,10 @@ export const CHIPS: readonly { value: 'all' | SubscriptionsChip; label: string }
 ]
 
 /** Slice 7: Finance's chip (Finance view, with `finance`): ended sales with refund still to pay. */
-export const REFUND_DUE_CHIP = { value: 'refund_due', label: 'Refund due' } as const
+/** "Refund due · 2"; just "Refund due" while the count loads or when none are due. */
+export function refundDueChip(count: number | null) {
+  return { value: 'refund_due', label: count ? `Refund due · ${count}` : 'Refund due' } as const
+}
 
 export const REFUND_DUE_EMPTY =
   'No refunds to pay. A refund appears here when a sale ends with money received.'

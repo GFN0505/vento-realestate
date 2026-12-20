@@ -215,7 +215,7 @@ export async function listSubscriptions(
         ? dir(subscriptions.contractPriceNgn)
         : dir(subscriptions.subscribedOn)
   const { limit, offset } = pageOffset(input)
-  const [rows, [count], [waiting]] = await runQueries(ctx.db, [
+  const [rows, [count], [waiting], [refunds]] = await runQueries(ctx.db, [
     () =>
       from(ctx.db)
         .where(where)
@@ -242,6 +242,7 @@ export async function listSubscriptions(
         )
         .where(where),
     () => waitingApproval(ctx, input),
+    () => refundDueCount(ctx, input),
   ])
   return {
     items: await toRows(ctx.db, ctx.organizationId, rows, today),
@@ -249,7 +250,33 @@ export async function listSubscriptions(
     pageSize: input.pageSize,
     total: count?.n ?? 0,
     waitingApproval: waiting?.n ?? 0,
+    refundDue: refunds?.n ?? null,
   }
+}
+
+/**
+ * The *Refund due* chip's count, in the list's company and project filter: only for Finance view
+ * with payments' `finance` (an empty answer otherwise, so the count is null).
+ */
+async function refundDueCount(
+  ctx: ReadCtx,
+  input: z.output<typeof listSubscriptionsInput>,
+): Promise<{ n: number }[]> {
+  if (!ctx.features.has('finance') || !hasPermission(ctx.member.permissions, 'finance', 'view')) {
+    return []
+  }
+  return ctx.db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(subscriptions)
+    .where(
+      and(
+        subscriptionScope(ctx),
+        input.projectId ? eq(subscriptions.projectId, input.projectId) : undefined,
+        input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
+        input.contactId ? eq(subscriptions.contactId, input.contactId) : undefined,
+        refundDueSql,
+      ),
+    )
 }
 
 /** Pending discount approvals on units the member can see, in the list's company and project. */

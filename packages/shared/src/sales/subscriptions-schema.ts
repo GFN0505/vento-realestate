@@ -281,6 +281,8 @@ export const subscriptionList = paginated(subscriptionRow).extend({
    * same company and project filter: "2 waiting for approval" above the list (PR 6 review).
    */
   waitingApproval: z.number().int().min(0),
+  /** Slice 7: the *Refund due* chip's count; null without Finance view or payments' `finance`. */
+  refundDue: z.number().int().min(0).nullable(),
 })
 
 export const createSubscriptionOutput = z.discriminatedUnion('status', [

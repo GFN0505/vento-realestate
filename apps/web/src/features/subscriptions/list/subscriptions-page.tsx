@@ -13,12 +13,7 @@ import { TeamPagination } from '@/features/team/team-pagination'
 import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import {
-  CHIPS,
-  REFUND_DUE_CHIP,
-  SUBSCRIPTIONS_COPY,
-  subscriptionsCount,
-} from '../subscription-words'
+import { CHIPS, refundDueChip, SUBSCRIPTIONS_COPY, subscriptionsCount } from '../subscription-words'
 import {
   SUBSCRIPTIONS_PAGE_SIZE,
   subscriptionsListInput,
@@ -42,12 +37,14 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
   const canCreate = can(perms, 'sales', 'create')
   // Slice 7: Finance's *Refund due* chip, with Finance view and payments' `finance`.
   const refunds = useFeature('finance') && can(perms, 'finance', 'view')
-  const chips = refunds ? [...CHIPS, REFUND_DUE_CHIP] : CHIPS
   const phone = useMediaQuery(PHONE_QUERY)
   const address = useSubscriptionsAddress()
   const project = useCurrentProject().project
   const input = subscriptionsListInput(search)
   const list = useQuery(subscriptionsListQuery(input))
+  // The count rides on every list answer (whatever chip is on), in the same company and project.
+  const refundDue = list.data?.refundDue ?? null
+  const chips = refunds ? [...CHIPS, refundDueChip(refundDue)] : CHIPS
   const data = list.data
   const filtered = Boolean(search.q || search.status)
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
