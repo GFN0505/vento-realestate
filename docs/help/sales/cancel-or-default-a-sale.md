@@ -10,22 +10,25 @@ End a subscription when the buyer asks to cancel, when you withdraw an offer, or
 - **Reason** is already picked (*Buyer asked to cancel* or *Missed payments*); change it if another fits.
 - **Takes effect on** starts at today. It can be any day from the sale date to today.
 - **Refund** shows what was received, what the contract lets you keep (for example "Clause 9.2 · 15% kept") and the refund due, in the plan's currency. If the project has no refund terms, the sheet says the full amount would be refunded.
-- **Change deduction** lets you keep a different amount, from nothing to everything received. Say why: the approvers see your figure beside the terms' figure. **Use the terms** puts it back.
-- *What happens* lists what ending does: the unit becomes available at today's list price, any allocation and its letter are withdrawn, letters are marked void and unpaid instalments stop.
+- **Change deduction** lets you keep a different amount, from nothing to everything received. Once the amount differs, add a **Note for approvers**: they see your figure beside the terms' figure. **Use the terms**, beside it, puts it back.
+- *What happens* lists what ending does: the unit becomes available at today's list price, any allocation and its letter are withdrawn, letters are marked void, unpaid instalments stop and the refund (as you've set it) is recorded for Finance to pay.
 - **Why?** is kept with the sale and shown to the approvers. The buyer isn't emailed.
 
 **Send it**
 - **Money received:** click **Send for approval**. The sale shows "Default waiting for approval by Finance" and nothing changes until the last approver says yes. You can't approve your own request; **Cancel request** withdraws it.
 - **Nothing received:** click **Cancel subscription** (or **Mark as defaulted**). You're asked once, because it can't be undone. **Keep sale** leaves it as it was.
 
-Once ended, the subscription reads "Cancelled" or "Defaulted" with the date, a banner says who ended it, who approved it and why, the instalments and letters read Void, and the *Refund* card shows what Finance still has to pay.
+Once ended, the subscription reads "Cancelled" or "Defaulted" with the date, a card under the header says why, who ended it and who approved it, the instalments and letters read Void, and the *Refund* card shows what's still to pay with how it was worked out (received, kept and refund due).
 
 **If something is in the way**
-The button is replaced by what to do first:
+The sheet says what to do first at the top, and only **Keep sale** stays:
 - Cash held for review on the sale: clear it or reverse it first (**Open receipt**).
-- A receipt reversal waiting for approval: decide it first (**Open Approvals**).
-- A sale paid in full can't be cancelled or defaulted.
-- If a payment lands while the sheet is open, the sheet says so, shows the new figures and keeps what you typed. Send it again.
+- A receipt reversal waiting for approval: decide it first (**Open Approvals**, for people who can decide it).
+- An ending already waiting for approval: decide or cancel that request first.
+
+A sale paid in full can't be cancelled or defaulted, so ⋯ doesn't offer it.
+
+If a payment lands while the sheet is open, the sheet says so, shows the new figures and keeps what you typed. Send it again.
 
 **Who can do it**
 People whose role can edit in Sales. Finance and the Owner approve endings with money received (you can change who approves in *Approval rules*).
