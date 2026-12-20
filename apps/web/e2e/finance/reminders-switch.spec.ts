@@ -52,6 +52,6 @@ test('the owner can turn reminders on too; Grace (Sales) never sees the switch',
   await expect(grace.getByRole('heading', { name: 'Payment plans', level: 1 })).toHaveCount(0)
   // The denied page names Settings, the guard that refused, not the page's Sales check.
   await expect(
-    grace.getByRole('heading', { name: 'You don't have access to Settings', level: 1 }),
+    grace.getByRole('heading', { name: "You don't have access to Settings", level: 1 }),
   ).toBeVisible()
 })
