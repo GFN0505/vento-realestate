@@ -35,7 +35,7 @@ export function EndReasonField({
         aria-describedby={problem ? `${id}-reason-error` : undefined}
         value={value}
         onValueChange={(v) => onChange(v as EndReason)}
-        className="grid-cols-1 gap-2 sm:grid-cols-3"
+        className="grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]"
       >
         {END_REASONS_BY_KIND[kind].map((r) => (
           <label
