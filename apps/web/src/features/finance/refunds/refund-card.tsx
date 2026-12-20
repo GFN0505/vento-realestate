@@ -71,17 +71,19 @@ function Loaded({ r, onRecord }: { r: RefundSummary; onRecord: () => void }) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <p className="font-semibold text-[15px] tabular-nums">{refundHeadline(r)}</p>
+        {/* What's still to pay leads while anything is; due and paid are its caption. */}
+        {left ? (
+          <>
+            <p className="font-semibold text-[15px] tabular-nums">
+              {moneyText(r.outstanding, r.currency as Currency)} still to pay
+            </p>
+            <p className="text-[13px] tabular-nums">{refundHeadline(r)}</p>
+          </>
+        ) : (
+          <p className="font-semibold text-[15px] tabular-nums">{refundHeadline(r)}</p>
+        )}
         <p className="text-[13px] text-muted-foreground tabular-nums">{quote.line}</p>
         {quote.changed && <p className="text-[13px] text-muted-foreground">{quote.changed}</p>}
-        {left && r.status === 'part_paid' && (
-          <p className="text-[13px] tabular-nums">
-            <span className="font-semibold">
-              {moneyText(r.outstanding, r.currency as Currency)}
-            </span>{' '}
-            still to pay
-          </p>
-        )}
       </div>
       {r.payments.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">{REFUND_COPY.noPayments}</p>
@@ -90,19 +92,25 @@ function Loaded({ r, onRecord }: { r: RefundSummary; onRecord: () => void }) {
           {r.payments.map((p) => {
             const words = paymentWords(p)
             return (
-              <li key={p.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 text-[13px]">
-                <span className="flex flex-wrap items-baseline gap-x-2">
+              <li
+                key={p.id}
+                className="flex flex-col gap-0.5 px-3.5 py-2.5 text-[13px] md:flex-row-reverse md:items-start md:justify-between md:gap-4"
+              >
+                {/* The amount reads first on a phone and sits right-aligned in a column from md. */}
+                <span className="flex flex-wrap items-baseline gap-x-2 md:shrink-0 md:flex-col md:items-end">
                   <span className="font-semibold tabular-nums">{words.amount}</span>
                   {words.ngn && (
                     <span className="text-muted-foreground text-xs tabular-nums">{words.ngn}</span>
                   )}
                 </span>
-                <span className="text-muted-foreground text-xs tabular-nums">{words.meta}</span>
-                {p.fxRateOff && (
-                  <span className="text-status-amber-fg text-xs">
-                    This rate is further from the sale’s rate than your FX tolerance.
-                  </span>
-                )}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-muted-foreground text-xs tabular-nums">{words.meta}</span>
+                  {p.fxRateOff && (
+                    <span className="text-status-amber-fg text-xs">
+                      This rate is further from the sale’s rate than your FX tolerance.
+                    </span>
+                  )}
+                </span>
               </li>
             )
           })}

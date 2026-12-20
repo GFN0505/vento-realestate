@@ -80,7 +80,8 @@ export function RefundTermsFields({ formId, draft, problems, onChange }: Props) 
     const percent = `${kind}Percent` as const
     const clause = `${kind}Clause` as const
     return (
-      <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-start gap-3">
+      // Wide enough for "On cancellation, keep" on one line, so both labels sit on one baseline.
+      <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-start gap-3">
         <LabeledField id={fid(percent)} label={label} error={problems[percent]}>
           <div className="relative">
             <Input
@@ -88,6 +89,7 @@ export function RefundTermsFields({ formId, draft, problems, onChange }: Props) 
               name={percent}
               inputMode="decimal"
               autoComplete="off"
+              placeholder="e.g. 10"
               value={draft[percent]}
               onChange={(e) => onChange({ [percent]: e.target.value.replace(/[^\d.]/g, '') })}
               className="h-11 pr-7 tabular-nums"
@@ -107,7 +109,7 @@ export function RefundTermsFields({ formId, draft, problems, onChange }: Props) 
             name={clause}
             autoComplete="off"
             maxLength={REFUND_CLAUSE_MAX}
-            placeholder="e.g. 9.1"
+            placeholder="e.g. 9.2"
             value={draft[clause]}
             onChange={(e) => onChange({ [clause]: e.target.value })}
             className="h-11"
