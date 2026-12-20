@@ -157,6 +157,7 @@ function RefundForm({
   const rec = useRecordRefund(refund, sale.subscriptionId, {
     today,
     endedOn: sale.endedOn,
+    number: sale.number,
     onDone: () => {
       discard.saved()
       onClose()

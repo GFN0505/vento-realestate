@@ -66,6 +66,7 @@ function open(r: RefundSummary = femiRefund, accounts = [zenith], onClose = vi.f
         line: 'Femi Adebayo · SUB-0098 · Lekki Pearl C-12',
         entityId: ENTITY,
         entityName: 'Lekki Pearl Estates Ltd',
+        number: 'SUB-0098',
         endedOn: '2026-11-20',
       }}
       onClose={onClose}
@@ -132,7 +133,7 @@ describe('Record refund payment', () => {
     await user.clear(day)
     await user.type(day, '2026-11-19')
     await user.click(screen.getByRole('button', { name: /Record .* refund/ }))
-    expect(screen.getByText('Pick a day on or after the sale ended.')).toBeVisible()
+    expect(screen.getByText('Pick 20 Nov 2026 or later: SUB-0098 ended then.')).toBeVisible()
     expect(api.recordPayment).not.toHaveBeenCalled()
   })
 
@@ -154,13 +155,13 @@ describe('Record refund payment', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     api.recordPayment.mockRejectedValue(
       new ORPCError('BAD_REQUEST', {
-        message: 'Pick a day on or after the sale ended.',
+        message: 'Pick 20 Nov 2026 or later: SUB-0098 ended then.',
         data: { reason: 'paid_on' },
       }),
     )
     open()
     await user.click(screen.getByRole('button', { name: 'Record ₦13,800,000.00 refund' }))
-    expect(await screen.findByText('Pick a day on or after the sale ended.')).toBeVisible()
+    expect(await screen.findByText('Pick 20 Nov 2026 or later: SUB-0098 ended then.')).toBeVisible()
     expect(screen.getByLabelText('Paid on')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByRole('alert', { name: /couldn/ })).toBeNull()
   })

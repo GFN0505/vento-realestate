@@ -21,8 +21,8 @@ test('Aisha pays the rest of Femi Adebayo’s refund from her Home queue', async
   const queue = aisha.getByRole('list', { name: 'Your queue' })
   const item = queue.getByRole('listitem').filter({ hasText: 'Femi Adebayo' })
   await expect(item).toContainText(/Refund due · SUB-\d{4}/)
-  await expect(item).toContainText('Lekki Pearl C-12 · ₦13,800,000.00 left of ₦23,800,000.00')
-  await expect(item).toContainText('Part paid')
+  await expect(item).toContainText('₦13,800,000.00 left of ₦23,800,000.00 · Femi Adebayo')
+  await expect(item).toContainText(/Ended \d{1,2} \w{3}/)
   await expectNoSidewaysScroll(aisha)
   await expectAccessible(aisha)
 

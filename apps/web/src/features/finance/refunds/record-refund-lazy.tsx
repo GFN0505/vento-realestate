@@ -25,7 +25,9 @@ export type RecordRefundProps = {
     line: string
     entityId: string
     entityName: string
-    /** The day the sale ended: a payment can't be dated before it. */
+    /** "SUB-0098", for "Pick 20 Dec 2026 or later: SUB-0098 ended then." */
+    number: string
+    /** The first day a payment may be dated (refund-from.ts); null on a live sale. */
     endedOn: string | null
   }
   onClose: () => void

@@ -21,7 +21,7 @@ import { REFUND_COPY } from './refund-words'
 export function useRecordRefund(
   r: RefundSummary,
   subscriptionId: string,
-  o: { today: string; endedOn: string | null; onDone: () => void },
+  o: { today: string; endedOn: string | null; number: string; onDone: () => void },
 ) {
   const queryClient = useQueryClient()
   const [requestKey] = useState(() => crypto.randomUUID())
@@ -30,7 +30,12 @@ export function useRecordRefund(
 
   async function record(values: RefundValues): Promise<Record<string, string> | null> {
     if (pending) return null
-    const parsed = parseRefund(r, values, { requestKey, today: o.today, endedOn: o.endedOn })
+    const parsed = parseRefund(r, values, {
+      requestKey,
+      today: o.today,
+      endedOn: o.endedOn,
+      number: o.number,
+    })
     if (!parsed.ok) return parsed.problems
     if (!connection.isOnline()) {
       setError(new Error(OFFLINE_SAVE_ERROR))

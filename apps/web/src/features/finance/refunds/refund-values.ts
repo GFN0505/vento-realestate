@@ -6,6 +6,7 @@ import {
   recordRefundPaymentInput,
 } from '@vento/shared'
 import { problemsOf } from '@/features/sales/form-parts'
+import { formatDate } from '@/lib/format'
 import { REFUND_COPY } from './refund-words'
 
 /* Record refund payment's values and checks, before the server checks them all again. */
@@ -64,7 +65,7 @@ type Parsed =
 export function parseRefund(
   r: RefundSummary,
   v: RefundValues,
-  extra: { requestKey: string; today: string; endedOn: string | null },
+  extra: { requestKey: string; today: string; endedOn: string | null; number: string },
 ): Parsed {
   // The shared rate check works the rate out as a number: give it one it can read, and say what's
   // wrong with the typed text ourselves.
@@ -92,7 +93,8 @@ export function parseRefund(
   if (v.fx?.date && v.fx.date > extra.today) found['fx.date'] = 'Pick today or an earlier date.'
   if (v.paidOn > extra.today) found.paidOn = 'Pick today or an earlier date.'
   else if (extra.endedOn && v.paidOn && v.paidOn < extra.endedOn)
-    found.paidOn = 'Pick a day on or after the sale ended.'
+    // The server's words, so the sheet and a refusal from it read the same.
+    found.paidOn = `Pick ${formatDate(extra.endedOn)} or later: ${extra.number} ended then.`
   if (result.success && Object.keys(found).length === 0) return { ok: true, input: result.data }
   return { ok: false, problems: found }
 }

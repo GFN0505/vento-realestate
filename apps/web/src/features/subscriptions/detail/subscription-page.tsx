@@ -209,6 +209,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
             line: `${s.buyer.name} · ${s.number} · ${s.project.name} ${s.unit.number}`,
             entityId: s.entityId,
             entityName: s.entityName,
+            number: s.number,
             endedOn: s.ending ? refundFrom(s.ending.endedOn, s.ending.endedAt) : null,
           }}
           onClose={address.closeSheet}
