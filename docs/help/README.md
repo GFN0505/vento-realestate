@@ -81,5 +81,7 @@ docs/help/
 | [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
 | [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
+| [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |
+| [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
 
 Status: `todo` · `written` · `published`

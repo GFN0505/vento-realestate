@@ -8,6 +8,7 @@ const base = {
   activatedAt: null,
   lapsedAt: null,
   subscribedOn: '2026-12-01',
+  ending: null,
 }
 
 describe('the subscription header’s date line', () => {
@@ -32,5 +33,22 @@ describe('the subscription header’s date line', () => {
         activatedAt: '2026-12-14T23:30:00.000Z',
       }),
     ).toBe('Sold 2 Apr 2025 · imported')
+  })
+  it('gives an ended sale its span, since the chip and banner say how it ended', () => {
+    const ending = {
+      kind: 'defaulted' as const,
+      reason: 'missed_payments' as const,
+      note: 'Unreachable',
+      endedOn: '2026-12-15',
+      endedAt: '2026-12-15T09:00:00.000Z',
+      byName: 'Grace Umeh',
+      approvers: [],
+    }
+    expect(
+      stateLine({ ...base, status: 'defaulted', activatedAt: '2026-12-08T23:30:00.000Z', ending }),
+    ).toBe('Active 9 Dec – 15 Dec 2026')
+    expect(stateLine({ ...base, status: 'cancelled', subscribedOn: '2025-12-30', ending })).toBe(
+      'Offered 30 Dec 2025 – 15 Dec 2026',
+    )
   })
 })

@@ -39,3 +39,5 @@ On a phone with one buyer picked, **Share** sends the same message through Whats
 - [Create a subscription](create-a-subscription.md)
 - [Record a receipt](../finance/record-a-receipt.md)
 - [Issue an allocation letter](issue-an-allocation-letter.md)
+- [Send a statement of account](../finance/statement-of-account.md)
+- [Cancel or default a sale](cancel-or-default-a-sale.md)

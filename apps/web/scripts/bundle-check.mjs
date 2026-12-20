@@ -390,6 +390,12 @@ const CHUNK_BUDGETS = [
     kb: 25,
   },
   { name: 'Finance home', roots: ['src/features/finance/home/finance-home.ts'], kb: 12 },
+  // Sales slice 7 PR 8: Cancel subscription / Mark as defaulted, lazy from the sale's ⋯.
+  {
+    name: 'Cancel or default sheet',
+    roots: ['src/features/subscriptions/detail/end-sheet.tsx'],
+    kb: 15,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's

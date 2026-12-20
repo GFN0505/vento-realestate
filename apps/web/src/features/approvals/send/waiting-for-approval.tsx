@@ -26,6 +26,7 @@ export function WaitingForApproval({
   canOpen = true,
   landmark = true,
   inline = false,
+  actionKey,
   className,
 }: {
   pending: PendingApproval
@@ -42,10 +43,12 @@ export function WaitingForApproval({
   landmark?: boolean
   /** No box of its own: a row inside a banner that already has the waiting tone. */
   inline?: boolean
+  /** The request's action, so **Cancel request** refreshes the records it touches. */
+  actionKey?: string
   className?: string
 }) {
   const online = useOnline()
-  const cancel = useCancelRequest()
+  const cancel = useCancelRequest(undefined, actionKey)
   const Wrapper = landmark ? 'section' : 'div'
   return (
     <Wrapper

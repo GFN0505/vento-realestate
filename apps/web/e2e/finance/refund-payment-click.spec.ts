@@ -25,7 +25,7 @@ test('a double click on Record records one part payment and the refund stays ope
   await sheet.getByRole('button', { name: 'Record ₦1,000,000.00 refund' }).dblclick()
   await expect(toastOf(aisha, 'Refund of ₦1,000,000.00 recorded')).toBeVisible()
   await expect(sheet).toBeHidden()
-  await expect(card).toContainText('Refund due ₦23,800,000.00 · ₦11,000,000.00 paid')
+  await expect(card).toContainText('₦11,000,000.00 paid so far')
   await expect(card).toContainText('₦12,800,000.00 still to pay')
   await expect(
     card.getByRole('list', { name: 'Refund payments' }).getByRole('listitem'),

@@ -8,7 +8,7 @@ import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { cn } from '@/lib/utils'
 import { preloadRecordRefund } from './record-refund-lazy'
 import { refundQuery } from './refund-queries'
-import { paymentWords, quoteLines, REFUND_COPY, refundHeadline } from './refund-words'
+import { keptBasis, paymentWords, REFUND_COPY, refundHeadline } from './refund-words'
 
 type Props = {
   subscriptionId: string
@@ -17,9 +17,9 @@ type Props = {
 }
 
 /**
- * The *Refund* card on an ended sale with money received (Sales slice 7 plan §6): the refund due
- * with what's been paid, the terms and clause it came from (and any changed deduction with its
- * reason), each payment oldest first, and **Record refund payment** for Finance create while
+ * The *Refund* card on an ended sale with money received (Sales slice 7 plan §6): what's still to
+ * pay, then how the refund was worked out (Received, Kept with its clause or changed deduction and
+ * why, Refund due), each payment oldest first, and **Record refund payment** for Finance create while
  * something is left. Read by Sales view or Finance view.
  */
 export function RefundCard({ subscriptionId, onRecord }: Props) {
@@ -65,26 +65,50 @@ export function RefundCard({ subscriptionId, onRecord }: Props) {
   )
 }
 
+const row = 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2 text-[13px]'
+
 function Loaded({ r, onRecord }: { r: RefundSummary; onRecord: () => void }) {
-  const quote = quoteLines(r)
+  const c = r.currency as Currency
+  const kept = keptBasis(r)
   const left = r.status !== 'paid'
   return (
     <>
-      <div className="flex flex-col gap-1">
-        {/* What's still to pay leads while anything is; due and paid are its caption. */}
-        {left ? (
-          <>
-            <p className="font-semibold text-[15px] tabular-nums">
-              {moneyText(r.outstanding, r.currency as Currency)} still to pay
-            </p>
-            <p className="text-[13px] tabular-nums">{refundHeadline(r)}</p>
-          </>
-        ) : (
-          <p className="font-semibold text-[15px] tabular-nums">{refundHeadline(r)}</p>
+      {/* What's still to pay leads while anything is; once paid, that it was. */}
+      <div className="flex flex-col gap-0.5">
+        <p className="font-semibold text-[15px] tabular-nums">
+          {left ? `${moneyText(r.outstanding, c)} still to pay` : refundHeadline(r)}
+        </p>
+        {r.status === 'part_paid' && (
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {moneyText(r.refunded, c)} paid so far
+          </p>
         )}
-        <p className="text-[13px] text-muted-foreground tabular-nums">{quote.line}</p>
-        {quote.changed && <p className="text-[13px] text-muted-foreground">{quote.changed}</p>}
       </div>
+      <dl
+        aria-label="How the refund was worked out"
+        className="flex flex-col divide-y tabular-nums"
+      >
+        <div className={row}>
+          <dt>Received</dt>
+          <dd className="text-right font-medium">{moneyText(r.received, c)}</dd>
+        </div>
+        <div className={row}>
+          <dt>
+            Kept
+            <span className="block text-muted-foreground text-xs">{kept.basis}</span>
+            {kept.changed && (
+              <span className="block text-pretty text-muted-foreground text-xs">
+                {kept.changed}
+              </span>
+            )}
+          </dt>
+          <dd className="text-right font-medium">− {moneyText(r.kept, c)}</dd>
+        </div>
+        <div className={cn(row, 'font-semibold')}>
+          <dt>Refund due</dt>
+          <dd className="text-right">{moneyText(r.due, c)}</dd>
+        </div>
+      </dl>
       {r.payments.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">{REFUND_COPY.noPayments}</p>
       ) : (

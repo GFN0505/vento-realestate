@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { femiRefund, zenithPayment } from './refund.fixture'
-import { paymentWords, quoteLines, REFUND_COPY, refundHeadline } from './refund-words'
+import { keptBasis, paymentWords, REFUND_COPY, refundHeadline } from './refund-words'
 
 describe('refund words', () => {
   it('heads the card with what is due and what has been paid', () => {
@@ -9,20 +9,17 @@ describe('refund words', () => {
     expect(refundHeadline({ ...femiRefund, status: 'paid' })).toBe('Refund paid ₦23,800,000.00')
   })
 
-  it('shows the terms’ share and clause, or the changed deduction and why', () => {
-    expect(quoteLines(femiRefund)).toEqual({
-      line: 'Received ₦28,000,000.00 · clause 9.2 · 15% kept ₦4,200,000.00',
-      changed: null,
-    })
+  it('says where the kept amount came from: the clause and share, or the changed deduction and why', () => {
+    expect(keptBasis(femiRefund)).toEqual({ basis: 'Clause 9.2 · 15%', changed: null })
     expect(
-      quoteLines({ ...femiRefund, kept: '2000000.00', changeReason: 'Hardship agreed by the MD' }),
+      keptBasis({ ...femiRefund, kept: '2000000.00', changeReason: 'Hardship agreed by the MD' }),
     ).toEqual({
-      line: 'Received ₦28,000,000.00 · clause 9.2 · ₦2,000,000.00 kept instead of ₦4,200,000.00 (15%)',
+      basis: 'Terms: clause 9.2 · 15%, ₦4,200,000.00',
       changed: 'Deduction changed: Hardship agreed by the MD',
     })
     expect(
-      quoteLines({ ...femiRefund, termsPercent: '0.00', clause: null, kept: '0.00' }).line,
-    ).toBe('Received ₦28,000,000.00 · nothing kept')
+      keptBasis({ ...femiRefund, termsPercent: '0.00', clause: null, kept: '0.00' }).basis,
+    ).toBe('No refund terms')
   })
 
   it('reads a payment with its account, reference and who recorded it; foreign with its naira', () => {
@@ -58,7 +55,7 @@ describe('refund words', () => {
     const all = [
       ...Object.values(REFUND_COPY).filter((v) => typeof v === 'string'),
       refundHeadline(femiRefund),
-      quoteLines(femiRefund).line,
+      keptBasis(femiRefund).basis,
     ]
     for (const words of all) {
       expect(words).not.toMatch(/\bAML\b|\bheld\b|review|compliance|flag|suspicious/i)
