@@ -7,7 +7,7 @@ import { endedByLine, endedTitle, waitingWhat } from './ending-words'
 
 /**
  * Under the header (Sales slice 7 plan §6): an ended sale says what ended it, who and why in a
- * quiet card ("Defaulted 20 Nov 2026 · Missed payments", then "Ended by Grace Umeh, approved by
+ * quiet slate card, AA in both themes ("Defaulted 20 Nov 2026 · Missed payments", then "Ended by Grace Umeh, approved by
  * Aisha Bello, Olumide Bankole" and the **Why?**); an ending waiting for approval says so
  * ("Default waiting for approval by Finance"), with **Cancel request** for whoever asked. All of
  * it comes with the sale (review, PR 8): not everyone who sees the sale can open the request.
@@ -17,14 +17,14 @@ export function EndingBanner({ s }: { s: Pick<SubscriptionDetail, 'ending' | 'pe
     return (
       <section
         aria-label="Sale ended"
-        className="flex items-start gap-2.5 rounded-[12px] border bg-muted px-3.5 py-3"
+        className="flex items-start gap-2.5 rounded-[12px] border border-status-slate-border bg-status-slate-bg px-3.5 py-3"
       >
         <CircleSlashIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-slate-fg" />
         <div className="min-w-0 text-[13px] leading-snug">
           <p>{endedTitle(s.ending)}</p>
-          <p className="text-pretty text-muted-foreground text-xs">{endedByLine(s.ending)}</p>
+          <p className="text-pretty text-status-slate-fg text-xs">{endedByLine(s.ending)}</p>
           {s.ending.note ? (
-            <p className="mt-1 text-pretty text-muted-foreground text-xs">{s.ending.note}</p>
+            <p className="mt-1 text-pretty text-status-slate-fg text-xs">{s.ending.note}</p>
           ) : null}
         </div>
       </section>
