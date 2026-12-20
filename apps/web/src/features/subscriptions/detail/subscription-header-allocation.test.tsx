@@ -17,6 +17,7 @@ const header = (s = subscriptionFixture(), onAllocate: (() => void) | null = vi.
       onShare={vi.fn()}
       sharing={false}
       onAllocate={onAllocate}
+      end={null}
     />,
   )
 

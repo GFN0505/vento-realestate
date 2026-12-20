@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { SubscriptionDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
+import { useRef } from 'react'
 import { useFeature } from '@/features/availability/use-available-features'
 import { RecordButton } from '@/features/finance/record/record-button'
 import { LazyRecordReceipt } from '@/features/finance/record/record-receipt-lazy'
@@ -24,6 +25,10 @@ import { ChaseStrip } from './chase-strip'
 import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
 import { DocumentsCard } from './documents-card'
+import { LazyEndSheet } from './end-lazy'
+import { endMenuFor, endSheetOpen } from './end-menu'
+import { EndingBanner } from './ending-banner'
+import { kindOfSheet } from './ending-words'
 import { ExtendOfferSheet } from './extend-offer-sheet'
 import { SubscriptionLoadError } from './load-error'
 import { planLine } from './plan-line'
@@ -42,7 +47,8 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
  * (`?sheet=extend`), so Back closes it, as are Issue allocation letter's confirm (`?allocate=1`, Home's
  * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`). An ended
- * sale with money received shows its *Refund* card, with Record refund payment at `?sheet=record-refund`.
+ * sale with money received shows its *Refund* card, with Record refund payment at `?sheet=record-refund`;
+ * ⋯ Cancel subscription and Mark as defaulted open at `?sheet=cancel|default` (slice 7).
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
@@ -119,6 +125,10 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
   const onShare = share ? () => void letters.share(current.version) : null
+  // Slice 7: Cancel subscription / Mark as defaulted at `?sheet=cancel|default`.
+  const ending = endSheetOpen(s, sheet)
+  const lastEnd = useRef(ending ?? 'cancel')
+  if (ending) lastEnd.current = ending
   return (
     <>
       <SubscriptionHeader
@@ -127,7 +137,9 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         onShare={onShare}
         sharing={letters.busy !== null}
         onAllocate={allocates ? address.openAllocate : null}
+        end={endMenuFor(s, address.openEnd)}
       />
+      <EndingBanner s={s} />
       <ChaseStrip
         s={s}
         chase={chase}
@@ -194,6 +206,12 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
           </div>
         </div>
       </div>
+      <LazyEndSheet
+        open={ending !== null}
+        s={s}
+        kind={kindOfSheet(ending ?? lastEnd.current)}
+        onClose={address.closeSheet}
+      />
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
       <LazyRecordReceipt
         open={canRecord && sheet === 'record-receipt'}
