@@ -182,6 +182,30 @@ describe('Mark as defaulted with money received', () => {
     })
   })
 
+  // Click-through, Sales slice 7 PR 8: "What happens" keeps the terms' refund line while Change
+  // deduction moves the card, so the sheet states two refunds. Remove `.fails` once the line
+  // follows the changed deduction (or goes).
+  it.fails('keeps What happens in step with a changed deduction', async () => {
+    const withRefundLine: EndQuote = {
+      ...defaultQuote,
+      effects: [
+        ...defaultQuote.effects,
+        'A refund of ₦36,210,000.00 is recorded for Finance to pay.',
+      ],
+    }
+    open(withRefundLine)
+    await user().click(screen.getByRole('button', { name: 'Change deduction' }))
+    const amount = screen.getByLabelText('Keep instead (NGN)')
+    await user().clear(amount)
+    await user().type(amount, '5000000')
+    expect(screen.getByRole('region', { name: 'Refund' })).toHaveTextContent(
+      'Refund due₦37,600,000.00',
+    )
+    expect(
+      screen.queryByText('A refund of ₦36,210,000.00 is recorded for Finance to pay.'),
+    ).not.toBeInTheDocument()
+  })
+
   it('says a payment landed, keeps what was typed and asks again on the new figure', async () => {
     api.end.mockRejectedValue(
       new ORPCError('CONFLICT', {
