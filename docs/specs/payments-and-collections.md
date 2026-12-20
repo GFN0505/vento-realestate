@@ -171,7 +171,7 @@ Sales' sales register import passes **paid to date** and its **as-at date** per 
 - **Record refund payment** (Finance create): amount (up to what's still due), paid on, from account, reference. Part payments over time; "₦23,800,000.00 refund due · ₦10,000,000.00 paid". The refund is in the plan's currency. Ledger seam. Credit on a live subscription is refunded the same way.
 
 ### Reschedule (slice 6, question 16)
-Detailed in its own spec, [Reschedule a payment plan](reschedule-a-payment-plan.md) (draft, 20 Dec 2026), which corrects this section's figures and, pending the owner, the part-paid rule.
+Detailed in its own spec, [Reschedule a payment plan](reschedule-a-payment-plan.md) (approved 20 Dec 2026), which corrects this section's figures and replaces its part-paid rule (the part-paid row is split, not left void) and its no-rule setting (refused).
 
 From an `active` subscription: **Reschedule plan** (Sales edit) → the **unpaid balance** (including any part-paid row's remainder) over **new months** (1–60) from a **next due date** (today or later), with the same rounding rule. Old on the left, new on the right; the balance is the same on both ("Balance stays ₦59,500,000.00"). Reason and **Why?** → **Send for approval**: *Reschedule a payment plan* (default Finance; maker excluded). On approval: unpaid and part-paid rows become `void` (their paid parts stay as they were), the new rows are version 2, the old version is kept in history, the buyer is emailed the new schedule, `sales.onMoneyChanged` runs. A subscription with a pending reschedule can't take another. Paid rows never change. No penalties or waivers in Release 1.
 
@@ -227,7 +227,7 @@ Registered with the engine (0024, 0026):
 | Key | Label | Amount | Nobody else can approve | No rule matches | Default rule | Slice |
 |---|---|---|---|---|---|---|
 | `finance.receipt.reverse` | Reverse a receipt | The receipt in ₦ (NGN equivalent) | `refuse` | `refuse` (money changes) | Any: **Finance** | 2 |
-| `sales.schedule.reschedule` | Reschedule a payment plan | The balance rescheduled, in ₦ | `refuse` | `run` | Any: **Finance** | 6 |
+| `sales.schedule.reschedule` | Reschedule a payment plan | The balance rescheduled, in ₦ | `refuse` | `refuse` (changed 20 Dec 2026, reschedule spec question 3) | Any: **Finance** | 6 |
 - `describe` for a reversal: receipt number, buyer, unit, amount (both currencies), what it paid, the reason. Button **Approve reversal of ₦3,000,000.00**. `excluded`: the recorder ("You recorded this receipt, so someone else approves its reversal."). `execute` re-checks the receipt isn't already reversed.
 - For a reschedule: buyer, unit, balance, old and new schedule side by side. Button **Approve new schedule**. `execute` re-checks no receipt landed since the request (else it expires: "A payment landed after this was asked. Ask again.").
 - Recording a receipt and clearing held cash are **not** approvals (question 9): speed matters, the bank is the evidence, and a reversal always needs two people.
