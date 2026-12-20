@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { FilterChips } from '@/components/filter-chips'
 import { PageHeader } from '@/components/page-header'
 import { SearchField } from '@/components/search-field'
+import { useFeature } from '@/features/availability/use-available-features'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { CHIP_ROW } from '@/features/projects/costs/chip-row'
@@ -12,7 +13,7 @@ import { TeamPagination } from '@/features/team/team-pagination'
 import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import { CHIPS, SUBSCRIPTIONS_COPY, subscriptionsCount } from '../subscription-words'
+import { CHIPS, refundDueChip, SUBSCRIPTIONS_COPY, subscriptionsCount } from '../subscription-words'
 import {
   SUBSCRIPTIONS_PAGE_SIZE,
   subscriptionsListInput,
@@ -32,12 +33,18 @@ import { WaitingApproval } from './waiting-approval'
  */
 export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Shell }) {
   usePageTitle(SUBSCRIPTIONS_COPY.title, { module: 'sales' })
-  const canCreate = can(useEffectiveAccess().permissions, 'sales', 'create')
+  const perms = useEffectiveAccess().permissions
+  const canCreate = can(perms, 'sales', 'create')
+  // Slice 7: Finance's *Refund due* chip, with Finance view and payments' `finance`.
+  const refunds = useFeature('finance') && can(perms, 'finance', 'view')
   const phone = useMediaQuery(PHONE_QUERY)
   const address = useSubscriptionsAddress()
   const project = useCurrentProject().project
   const input = subscriptionsListInput(search)
   const list = useQuery(subscriptionsListQuery(input))
+  // The count rides on every list answer (whatever chip is on), in the same company and project.
+  const refundDue = list.data?.refundDue ?? null
+  const chips = refunds ? [...CHIPS, refundDueChip(refundDue)] : CHIPS
   const data = list.data
   const filtered = Boolean(search.q || search.status)
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
@@ -69,7 +76,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
         />
         <FilterChips
           label="Status"
-          chips={CHIPS}
+          chips={chips}
           value={search.status ?? 'all'}
           onChange={(chip) => address.filter({ status: chip === 'all' ? undefined : chip })}
           className={CHIP_ROW}
@@ -95,6 +102,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
           <SubscriptionsEmpty
             filtered={filtered}
             ready={search.status === 'ready_to_allocate' && !search.q}
+            refundDue={search.status === 'refund_due' && !search.q}
             onClear={() => address.filter({ q: undefined, status: undefined })}
             onNew={canCreate ? () => address.openNew({}) : null}
           />

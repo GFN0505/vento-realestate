@@ -22,6 +22,7 @@ export function useSubscriptionsAddress() {
     openUploadContract: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'upload-contract' }))),
     openLogCall: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'log-call' }))),
     openRemind: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'remind' }))),
+    openRecordRefund: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-refund' }))),
     openAllocate: () => overlay.opened(go((prev) => ({ ...prev, allocate: 1 }))),
     closeAllocate: () =>
       overlay.close(() => void go((prev) => ({ ...prev, allocate: undefined }), true)),

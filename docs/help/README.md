@@ -79,5 +79,7 @@ docs/help/
 | [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
 | [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |
 | [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
+| [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
+| [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
 
 Status: `todo` · `written` · `published`

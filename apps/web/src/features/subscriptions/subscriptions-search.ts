@@ -3,7 +3,7 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 /*
  * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
- * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind` or `?allocate=1` on a subscription. The company and project are the shell's
+ * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind`, `?sheet=record-refund` or `?allocate=1` on a subscription. The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
  * route takes the address as typed, so none of this reaches Home's first load. The API checks
  * them again.
@@ -17,6 +17,8 @@ export const SUBSCRIPTION_CHIP_VALUES = [
   'ended',
   // Slice 6: worked out on read, the same rule as Home's queue.
   'ready_to_allocate',
+  // Slice 7: ended sales with refund still to pay (shown with Finance view and `finance`).
+  'refund_due',
 ] as const
 export type SubscriptionsChip = (typeof SUBSCRIPTION_CHIP_VALUES)[number]
 
@@ -41,6 +43,7 @@ export type SubscriptionsSearch = {
     | 'upload-contract'
     | 'log-call'
     | 'remind'
+    | 'record-refund'
   /** Issue allocation letter's confirm (Home's queue links here with `?allocate=1`). */
   allocate?: 1
   /** The unit and buyer the flow starts with. */
@@ -61,6 +64,8 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     // Slice 7: the sale's Log call and Send reminder.
     'log-call',
     'remind',
+    // Slice 7: Record refund payment (Finance home's queue links here).
+    'record-refund',
   ] as const)
   return {
     status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),

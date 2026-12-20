@@ -16,6 +16,7 @@ const LOADERS = {
   land: () => import('@/features/land/home/land-home'),
   projects: () => import('@/features/projects/home/projects-home'),
   sales: () => import('@/features/sales/home/sales-home'),
+  finance: () => import('@/features/finance/home/finance-home'),
   attention: () => import('@/features/shell/attention/needs-attention'),
 } satisfies Record<string, () => Promise<HomeChunk>>
 
@@ -92,21 +93,21 @@ export function LazyHomeTile({ module, ...props }: TileProps & { module: HomeDoo
 
 /**
  * A module's queue and panels. Their space is held while the chunk arrives, so nothing jumps:
- * *Needs attention* and Sales' *Availability* alone are one card; the others (and Sales with its
- * queue, `split`) a queue beside a panel.
+ * Land & title and Projects (and Sales with its queue, `split`) are a queue beside a panel; the
+ * others (*Needs attention*, Sales' panels alone, Finance's queue) one card.
  */
 export function LazyHomeSection({ module, split }: { module: HomeDoor; split?: boolean }) {
   const Section = useState(() => part(module, 'HomeSection'))[0] as unknown as ComponentType
   return (
     <Suspense
       fallback={
-        module === 'attention' || (module === 'sales' && !split) ? (
-          <div aria-hidden className="h-[244px] rounded-xl border bg-card" />
-        ) : (
+        split || module === 'land' || module === 'projects' ? (
           <div aria-hidden className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
             <div className="h-[244px] rounded-xl border bg-card" />
             <div className="h-[212px] rounded-xl border bg-card max-lg:hidden" />
           </div>
+        ) : (
+          <div aria-hidden className="h-[244px] rounded-xl border bg-card" />
         )
       }
     >

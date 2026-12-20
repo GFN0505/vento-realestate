@@ -83,7 +83,7 @@ test('an Auditor reads Payment plans: no New plan, no menus, no sheet', async ({
   const page = await signIn('auditor')
   await page.goto('/settings/payment-plans')
   await expect(page.getByRole('heading', { name: 'Payment plans', level: 1 })).toBeVisible()
-  await expect(page.getByText('Only owners and admins change payment plans.')).toBeVisible()
+  await expect(page.getByText('Only owners and admins change the plans below.')).toBeVisible()
   await expect(page.getByText('Outright', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'New plan' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0)

@@ -33,7 +33,7 @@ On a phone with one buyer picked, **Share** sends the same message through Whats
 **Send a statement.** On the sale's *Payment plan* card, click **Statement**:
 - **Download PDF** saves a copy.
 - **Share** (on a phone) sends it through another app.
-- **Email to buyer** asks first ("Email statement to t•••@example.com?"), then sends it when you click **Email statement**. A buyer can be emailed one statement a day.
+- **Email to buyer** asks first ("Email statement to t•••@example.com?"), then sends it when you click **Email statement**. A buyer can be emailed up to 3 statements a day.
 
 **Related**
 - [Create a subscription](create-a-subscription.md)

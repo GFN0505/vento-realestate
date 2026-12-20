@@ -1,4 +1,9 @@
-import { hasPermission, STATEMENT_WORDS, type StatementSnapshot } from '@vento/shared'
+import {
+  hasPermission,
+  STATEMENT_EMAILS_PER_DAY,
+  STATEMENT_WORDS,
+  type StatementSnapshot,
+} from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { assertModulePermission } from '@/access/assert-permission'
@@ -27,9 +32,6 @@ export type StatementServiceCtx = Pick<
 >
 
 const PDF = 'application/pdf'
-
-/** Statement emails to one sale per Lagos day, whoever sends them (a buyer isn't flooded). */
-export const STATEMENT_EMAILS_PER_DAY = 3
 
 const pdfFailed = () => conflict('pdf_failed', "We couldn't make the statement. Try again.")
 

@@ -32,11 +32,14 @@ export const depositMinPercent = planPercent.refine(
 )
 
 /** An FX rate as numeric(18,6) text: NGN per unit of the foreign currency, above 0. */
+const FX_RATE = /^\d{1,12}(\.\d{1,6})?$/
+
+// The refine checks the shape too: zod runs it after a failed regex, and `new Decimal('')` throws.
 export const fxRate = z
   .string()
   .trim()
-  .regex(/^\d{1,12}(\.\d{1,6})?$/, { message: 'Enter the rate, like 1960 or 1960.25' })
-  .refine((v) => new Decimal(v).gt(0), { message: 'Enter a rate above 0' })
+  .regex(FX_RATE, { message: 'Enter the rate, like 1960 or 1960.25' })
+  .refine((v) => !FX_RATE.test(v) || new Decimal(v).gt(0), { message: 'Enter a rate above 0' })
   .transform((v) => new Decimal(v).toFixed(6))
 
 /** How far from today (Lagos) a schedule's deposit date may be, either way. */

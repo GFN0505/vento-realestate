@@ -5,6 +5,10 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { useFeature } from '@/features/availability/use-available-features'
 import { RecordButton } from '@/features/finance/record/record-button'
 import { LazyRecordReceipt } from '@/features/finance/record/record-receipt-lazy'
+import { LazyRecordRefund } from '@/features/finance/refunds/record-refund-lazy'
+import { RefundCard } from '@/features/finance/refunds/refund-card'
+import { refundFrom } from '@/features/finance/refunds/refund-from'
+import { refundQuery } from '@/features/finance/refunds/refund-queries'
 import { PaymentsCard } from '@/features/finance/subscription/payments-card'
 import { PlanCard } from '@/features/payments/plan-card/plan-card'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -37,7 +41,8 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * the payment plan and its payments, and beside them the price and the documents. **Record receipt**
  * (Finance create) opens over it from the address (`?sheet=record-receipt`). Extend offer is in the address
  * (`?sheet=extend`), so Back closes it, as are Issue allocation letter's confirm (`?allocate=1`, Home's
- * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`).
+ * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`). An ended
+ * sale with money received shows its *Refund* card, with Record refund payment at `?sheet=record-refund`.
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
@@ -99,6 +104,18 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   const reissueOpen = useHeldOpen(sheet === 'reissue-allocation', s.can.reissueAllocation)
   const uploadOpen = useHeldOpen(sheet === 'upload-contract', s.can.uploadContract)
   const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
+  // Slice 7: an ended sale with money received has a refund (payments' `finance`).
+  const hasRefund = money && s.money.refund !== null
+  const refund = useQuery({ ...refundQuery(s.id), enabled: hasRefund }).data ?? null
+  const canRecordRefund = refund?.can.recordPayment === true && refund.status !== 'paid'
+  // A refund still to pay is the work on an ended sale: it leads the page (above the plan's void
+  // rows on a phone). Once paid it sits after the plan.
+  const refundFirst = hasRefund && refund !== null && refund.status !== 'paid'
+  const refundCard = hasRefund && (
+    <div className={refundFirst ? 'min-w-0 max-lg:order-0' : 'min-w-0 max-lg:order-2'}>
+      <RefundCard subscriptionId={s.id} onRecord={address.openRecordRefund} />
+    </div>
+  )
   // Only a letter that can go to the buyer: never one with the placeholder terms.
   const share = current && s.can.shareLetter && !current.placeholderTerms
   const onShare = share ? () => void letters.share(current.version) : null
@@ -123,6 +140,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
        */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          {refundFirst && refundCard}
           {(s.status === 'offered' || s.warnings.length > 0) && (
             <div className="max-lg:order-1">
               <ChecklistCard s={s} />
@@ -135,6 +153,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               planLine={planLine(s)}
               rate={s.lines.fx?.rate ?? null}
               note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
+              endedOn={s.ending?.endedOn ?? null}
               action={
                 (canRecord || chase.statement) && (
                   <div className="flex gap-2 max-md:w-full">
@@ -147,6 +166,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               }
             />
           </div>
+          {!refundFirst && refundCard}
           {money && (
             <div className="min-w-0 max-lg:order-4">
               <PaymentsCard s={s} />
@@ -180,6 +200,21 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         subscriptionId={s.id}
         onClose={address.closeSheet}
       />
+      {refund && (
+        <LazyRecordRefund
+          open={canRecordRefund && sheet === 'record-refund'}
+          refund={refund}
+          sale={{
+            subscriptionId: s.id,
+            line: `${s.buyer.name} · ${s.number} · ${s.project.name} ${s.unit.number}`,
+            entityId: s.entityId,
+            entityName: s.entityName,
+            number: s.number,
+            endedOn: s.ending ? refundFrom(s.ending.endedOn, s.ending.endedAt) : null,
+          }}
+          onClose={address.closeSheet}
+        />
+      )}
       <LazyAllocateDialog
         open={confirm}
         s={s}

@@ -50,7 +50,7 @@
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
- *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise
+ *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
@@ -1823,12 +1823,13 @@ async function createReceiptsFixture() {
  * view), who sees only that a signed contract is on file. `blocked` adds an active caveat on Victoria Gardens Phase
  * 2's land after the sales, so Adaeze's allocation is refused for blocked land. `overdue` adds
  * the golden thread's chase (Sales slice 7): yesterday's reminder to Tunde Bakare and Grace's
- * call today, in which he promised to pay today. (Abuja Heights
+ * call today, in which he promised to pay today; `endings` adds the golden thread's endings on top
+ * (seed-endings.ts: Femi Adebayo's part-paid refund, Yusuf Bello's offer). (Abuja Heights
  * can't carry a sale: its caveat predates every sale and Subscribe refuses blocked land.)
  */
 async function createAllocationsFixture(option?: string) {
-  if (option !== undefined && !['blocked', 'facility', 'overdue'].includes(option)) {
-    throw new Error('Use: allocations [blocked | facility | overdue]')
+  if (option !== undefined && !['blocked', 'facility', 'overdue', 'endings'].includes(option)) {
+    throw new Error('Use: allocations [blocked | facility | overdue | endings]')
   }
   const fixture = await createSubscriptionsFixture()
   const { db } = await import('@/db/client')
@@ -1852,10 +1853,23 @@ async function createAllocationsFixture(option?: string) {
   const grace = await person(people.sales?.email)
   await seedReceipts(db, { organizationId: fixture.organizationId, aisha, grace, storage })
   await seedAllocations(db, { organizationId: fixture.organizationId, aisha, grace, storage })
-  if (option === 'overdue') {
+  if (option === 'overdue' || option === 'endings') {
     // Sales slice 7: yesterday's reminder to Tunde Bakare and today's call, promised today.
     const { seedOverdue } = await import('@/db/seed-overdue')
     await seedOverdue(db, { organizationId: fixture.organizationId, grace, storage })
+    if (option === 'endings') {
+      // Lekki Pearl's refund terms, Femi Adebayo defaulted with ₦13,800,000.00 of his refund
+      // still to pay, and Yusuf Bello's offer with nothing received.
+      const { seedEndings } = await import('@/db/seed-endings')
+      const owner = await person(people.owner?.email)
+      await seedEndings(db, {
+        organizationId: fixture.organizationId,
+        grace,
+        aisha,
+        owner,
+        storage,
+      })
+    }
     return fixture
   }
   const { syncSystemRoles } = await import('@/access/system-roles')

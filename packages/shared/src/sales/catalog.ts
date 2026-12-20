@@ -225,6 +225,9 @@ export const SUBSCRIPTION_CHIPS = [
   'ended',
   // Slice 6: worked out on read (decision 0049), the same rule as Home's queue.
   'ready_to_allocate',
+  // Slice 7 (payments slice 5): ended sales with part of their refund still to pay, Finance's
+  // queue as a list (the web shows it with Finance view and `finance`).
+  'refund_due',
 ] as const
 export type SubscriptionChip = (typeof SUBSCRIPTION_CHIPS)[number]
 export const SUBSCRIPTION_SORTS = ['subscribed', 'buyer', 'price'] as const

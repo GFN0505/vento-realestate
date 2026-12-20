@@ -130,7 +130,12 @@ export function SubscriptionsTable({
                   )}
                 </td>
                 <td className={td}>
-                  <PaidMeter percent={s.percentPaid} />
+                  {/* An ended sale's rows are void: its % of nothing would read 0%. */}
+                  {ENDED.has(s.status) ? (
+                    <span className="text-muted-foreground text-xs">Ended</span>
+                  ) : (
+                    <PaidMeter percent={s.percentPaid} />
+                  )}
                 </td>
                 <td className={td}>
                   <span className="flex flex-col items-start gap-1">
@@ -146,3 +151,5 @@ export function SubscriptionsTable({
     </div>
   )
 }
+
+const ENDED: ReadonlySet<string> = new Set(['cancelled', 'defaulted'])

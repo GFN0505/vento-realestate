@@ -5,10 +5,12 @@ import {
   HOME_KPIS,
   homeHasProjectParts,
   homeKpis,
+  needsFinanceHome,
   needsLandHome,
   needsProjectsHome,
   needsSalesHome,
   showsAttention,
+  showsFinanceSection,
   showsLandSection,
   showsProjectsSection,
   showsSalesQueue,
@@ -83,8 +85,13 @@ describe('home numbers', () => {
   })
 
   it('names the modules the numbers wait for', () => {
-    // Sales booked and Overdue are live; Collected this month waits for Finance.
-    expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance'])
+    // Every executive number is live (Collected this month since slice 7).
+    expect(waitingModules(HOME_KPIS.owner)).toEqual([])
+    // Finance's Overdue is live; its Cash and Month-end close still wait, as does Compliance's.
+    expect(waitingModules(HOME_KPIS.finance)).toEqual(['finance', 'compliance'])
+    expect(kpiNote(['Finance', 'Compliance'], true)).toBe(
+      'More numbers appear as Finance and Compliance go live.',
+    )
     expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
     expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
@@ -92,7 +99,7 @@ describe('home numbers', () => {
     expect(kpiNote([])).toBeNull()
   })
 
-  it('fills the live numbers from Land & title, Projects and Sales', () => {
+  it('fills the live numbers from Land & title, Projects, Sales and Finance', () => {
     const live = [...new Set(Object.values(HOME_KPIS).flat())].filter((k) => k.live)
     expect(live).toEqual([
       {
@@ -100,6 +107,12 @@ describe('home numbers', () => {
         icon: 'gauge',
         module: 'projects',
         live: 'projects_completion',
+      },
+      {
+        label: 'Collected this month',
+        icon: 'hand-coins',
+        module: 'finance',
+        live: 'finance_collected',
       },
       {
         label: 'Overdue',
@@ -133,7 +146,21 @@ describe('home numbers', () => {
         live: 'sales_units_available',
       },
       { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+      { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     ])
+  })
+
+  it('puts Finance’s Overdue and Collected in placeholders’ slots, and drops them without finance', () => {
+    expect(homeKpis(all('finance'), 'finance').map((k) => k.live ?? k.label)).toEqual([
+      'Cash, all companies',
+      'finance_overdue',
+      'Receipts held for AML',
+      'finance_collected',
+    ])
+    const noFinance = navAccess(perms('finance'), {
+      features: NAV_FLAGS.filter((f) => f !== 'finance'),
+    })
+    expect(homeKpis(noFinance, 'finance').some((k) => k.module === 'finance')).toBe(false)
   })
 
   it("puts the site diary's tiles in the project manager's slots 2 and 4, purchasing's in 3", () => {
@@ -161,6 +188,22 @@ describe('home numbers', () => {
 
 describe("Home's module sections", () => {
   const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
+
+  it('gives Finance create the refund queue, and the owner Collected this month’s read', () => {
+    expect(showsFinanceSection(as('finance'))).toBe(true)
+    expect(needsFinanceHome(as('finance'))).toBe(true)
+    expect(showsFinanceSection(as('owner'))).toBe(false)
+    expect(needsFinanceHome(as('owner'))).toBe(true)
+    expect(needsFinanceHome(as('sales'))).toBe(false)
+    const viewOnly = { ...perms('finance'), finance: ['view'] }
+    const reader = {
+      ...navAccess(viewOnly as ReturnType<typeof perms>),
+      roleKey: 'finance' as const,
+    }
+    expect(showsFinanceSection(reader)).toBe(false)
+    const off = navAccess(perms('finance'), { features: NAV_FLAGS.filter((f) => f !== 'finance') })
+    expect(needsFinanceHome({ ...off, roleKey: 'finance' })).toBe(false)
+  })
 
   it("gives Sales the Availability panel, and the owner Sales booked's read", () => {
     expect(showsSalesSection(as('sales'))).toBe(true)

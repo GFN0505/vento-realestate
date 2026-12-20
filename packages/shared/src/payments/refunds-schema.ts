@@ -31,11 +31,17 @@ const optionalText = (max: number, words: string) =>
     .transform((v) => (v === '' ? null : v))
 
 /** 0–100 with up to two decimals: "15", "12.5", "9.75". */
+const KEEP_PERCENT = /^\d{1,3}(\.\d{1,2})?$/
+
+// zod runs a refine even after the regex fails, so the refine checks the shape itself: a blank or
+// malformed share is the regex's message, never a DecimalError (a 500 on the server).
 export const keepPercent = z
   .string()
   .trim()
-  .regex(/^\d{1,3}(\.\d{1,2})?$/, { message: 'Enter a percent like 10 or 12.5' })
-  .refine((v) => new Decimal(v).lte(100), { message: 'Enter a percent from 0 to 100' })
+  .regex(KEEP_PERCENT, { message: 'Enter a percent like 10 or 12.5' })
+  .refine((v) => !KEEP_PERCENT.test(v) || new Decimal(v).lte(100), {
+    message: 'Enter a percent from 0 to 100',
+  })
   .transform((v) => new Decimal(v).toFixed(2))
 
 /** "9.1": up to 20 characters; empty means no clause. */

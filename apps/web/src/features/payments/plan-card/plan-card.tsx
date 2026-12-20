@@ -21,13 +21,15 @@ type Props = {
   action?: ReactNode
   /** A muted line under the plan, e.g. an imported sale's schedule note. */
   note?: string
+  /** The day an ended sale ended: its rows are void, so no total, bar, balance or next due. */
+  endedOn?: string | null
 }
 
 /**
  * The Payment plan card (payments plan §8, board SubscriptionDetail): received of the total with
  * its %, balance, next due and anything overdue, then the rows with their derived badges.
  */
-export function PlanCard({ money, schedule, planLine, rate, action, note }: Props) {
+export function PlanCard({ money, schedule, planLine, rate, action, note, endedOn = null }: Props) {
   const currency = money.currency as Currency
   const overdue = overdueLine(money)
   const held = heldLine(money)
@@ -49,55 +51,12 @@ export function PlanCard({ money, schedule, planLine, rate, action, note }: Prop
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-[13px]">
-          <span className="font-semibold tabular-nums">{moneyLine(money)}</span>
+          <span className="font-semibold tabular-nums">{moneyLine(money, endedOn)}</span>
           {held && <span className="text-muted-foreground tabular-nums">, {held}</span>}
         </p>
-        <div
-          role="progressbar"
-          aria-label="Paid"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={money.percentPaid}
-          className="h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className="h-full rounded-full bg-brand"
-            style={{ width: `${money.percentPaid}%` }}
-          />
-        </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-3">
-          <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Balance</dt>
-            <dd className="font-medium tabular-nums">{moneyText(money.balance, currency)}</dd>
-          </div>
-          <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Next due</dt>
-            <dd className="flex flex-col font-medium tabular-nums">
-              {money.nextDue ? (
-                <>
-                  <span>{moneyText(money.nextDue.amount, currency)}</span>
-                  <span className="font-normal text-muted-foreground text-xs">
-                    {dueDateText(money.nextDue.dueOn)}
-                  </span>
-                </>
-              ) : (
-                'Nothing due'
-              )}
-            </dd>
-          </div>
-          {credit && (
-            <div className="flex flex-col">
-              <dt className="text-muted-foreground text-xs">Credit</dt>
-              <dd className="font-medium tabular-nums">{credit.replace(/^Credit /, '')}</dd>
-            </div>
-          )}
-          {overdue && (
-            <div className="col-span-2 flex flex-col sm:col-span-1">
-              <dt className="text-muted-foreground text-xs">Overdue</dt>
-              <dd className="font-medium text-destructive tabular-nums">{overdue}</dd>
-            </div>
-          )}
-        </dl>
+        {!endedOn && (
+          <Progress money={money} currency={currency} credit={credit} overdue={overdue} />
+        )}
       </div>
       <ScheduleTable
         caption="Payment schedule"
@@ -112,5 +71,66 @@ export function PlanCard({ money, schedule, planLine, rate, action, note }: Prop
         }))}
       />
     </section>
+  )
+}
+
+/** The bar and the figures under it: balance, next due, credit and anything overdue. */
+function Progress({
+  money,
+  currency,
+  credit,
+  overdue,
+}: {
+  money: SubscriptionMoney
+  currency: Currency
+  credit: string | null
+  overdue: string | null
+}) {
+  return (
+    <>
+      <div
+        role="progressbar"
+        aria-label="Paid"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={money.percentPaid}
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
+      >
+        <div className="h-full rounded-full bg-brand" style={{ width: `${money.percentPaid}%` }} />
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-3">
+        <div className="flex flex-col">
+          <dt className="text-muted-foreground text-xs">Balance</dt>
+          <dd className="font-medium tabular-nums">{moneyText(money.balance, currency)}</dd>
+        </div>
+        <div className="flex flex-col">
+          <dt className="text-muted-foreground text-xs">Next due</dt>
+          <dd className="flex flex-col font-medium tabular-nums">
+            {money.nextDue ? (
+              <>
+                <span>{moneyText(money.nextDue.amount, currency)}</span>
+                <span className="font-normal text-muted-foreground text-xs">
+                  {dueDateText(money.nextDue.dueOn)}
+                </span>
+              </>
+            ) : (
+              'Nothing due'
+            )}
+          </dd>
+        </div>
+        {credit && (
+          <div className="flex flex-col">
+            <dt className="text-muted-foreground text-xs">Credit</dt>
+            <dd className="font-medium tabular-nums">{credit.replace(/^Credit /, '')}</dd>
+          </div>
+        )}
+        {overdue && (
+          <div className="col-span-2 flex flex-col sm:col-span-1">
+            <dt className="text-muted-foreground text-xs">Overdue</dt>
+            <dd className="font-medium text-destructive tabular-nums">{overdue}</dd>
+          </div>
+        )}
+      </dl>
+    </>
   )
 }

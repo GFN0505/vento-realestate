@@ -382,6 +382,14 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/sales/overdue/send-reminder-sheet.tsx'],
     kb: 12,
   },
+  // Sales slice 7 plan §6 (PR 7): Record refund payment (Record receipt's layout) in its own chunk,
+  // and Finance's part of Home behind its door.
+  {
+    name: 'Record refund payment sheet',
+    roots: ['src/features/finance/refunds/record-refund-sheet.tsx'],
+    kb: 25,
+  },
+  { name: 'Finance home', roots: ['src/features/finance/home/finance-home.ts'], kb: 12 },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
