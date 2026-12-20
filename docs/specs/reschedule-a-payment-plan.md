@@ -1,6 +1,6 @@
 # Reschedule a payment plan
 
-- **Status:** approved by the owner, 20 Dec 2026: all eight [owner questions](#owner-questions-decided) answered as recommended. The architect checked it against the code on main on 20 Dec 2026; its findings are folded in (rows stay in one version, the part-paid split, lazy expiry, the statement email as a system send). Decision records [0053](../decisions/0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) and [0054](../decisions/0054-a-part-paid-row-is-split-by-moving-its-allocation.md) are written. Next: the architect's plan.
+- **Status:** approved by the owner, 20 Dec 2026: all eight [owner questions](#owner-questions-decided) answered as recommended. The architect checked it against the code on main on 20 Dec 2026; its findings are folded in (rows stay in one version, the part-paid split, lazy expiry, the statement email as a system send). Decision records [0053](../decisions/0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) and [0054](../decisions/0054-a-part-paid-row-is-split-by-moving-its-allocation.md) are written. The architect's [build plan](../plans/sales-and-crm-slice-8.md) was approved on 20 Dec 2026, with its three [plan questions](#plan-questions-decided) decided as recommended.
 - **Module:** Sales & CRM (the schedule, the request, the approval in `sales`) on Payments' seam (the schedule function, the money read, the statement and email). Rides the `finance` flag, as payments slice 6 does.
 - **Journeys:** J-SAL-05 (changed: one sheet with **Why?** on it, worked numbers, blockers, what the sale shows after); J-SAL-06 (changed: a waiting reschedule blocks an ending); J-SAL-04 (note: a rescheduled sale leaves *Overdue buyers*).
 - **Screens:** see [Screens](#screens-this-spec-adds-or-changes).
@@ -57,6 +57,7 @@ A reschedule spreads the **unpaid balance** over **new months** from a **next du
 In this order, each said at the top of the sheet, with the form read-only and only **Keep schedule**:
 1. **Not active**: the ⋯ item shows only on active sales. Offered sales use **Extend offer**; completed and ended sales have nothing to reschedule.
 2. **Nothing left to pay**: "Nothing is left to pay on SUB-0142."
+   - **Only fees left to pay** (every instalment paid, only a fee or its rest unpaid; plan question 1, 20 Dec 2026): "Only fees are left to pay on SUB-0142. There's nothing to spread over months."
 3. **Deposit not fully paid** (possible after a reversal on an active sale): "The deposit isn't fully paid on SUB-0142. Record the deposit before rescheduling."
 4. **Cash held for AML review** on the sale: "₦6,000,000.00 is held for AML review on this sale (RCT-0040). Clear it or reverse it before rescheduling." with **Open receipt** for those who see receipts. (Matches the ending's blocker; the sheet never says more than this to Sales.)
 5. **A receipt reversal waiting**: "RCT-0040 has a reversal waiting for approval. Decide it first." with **Open Approvals**.
@@ -76,7 +77,7 @@ Checked when someone next decides it (Approve), in the same transaction, as the 
 - **The sale isn't active any more** (fully paid by a receipt, which also expires it first).
 - **The schedule version changed** (can't happen with one pending request, but checked).
 
-Cancelled by the maker (**Cancel request**) or rejected by the approver (with a comment), the sale is unchanged. **Ask again**, on the expired request in the inbox and on the sale's Activity item, opens the sheet filled with the expired request's months, date, reason and **Why?**. The engine today only audits an expiry; emailing the maker about it is new engine work, left out of v1 (question 8).
+Cancelled by the maker (**Cancel request**) or rejected by the approver (with a comment), the sale is unchanged. **Ask again**, on the expired request in the inbox and on the sale's Activity item, is offered to anyone with Sales edit and access to the sale, not only whoever asked first (plan question 3, 20 Dec 2026); it opens the sheet filled with the expired request's months, date, reason and **Why?**. The engine today only audits an expiry; emailing the maker about it is new engine work, left out of v1 (question 8).
 
 ### On approval (one transaction)
 In the lock order of 0042 (the subscription before its rows and receipts):
@@ -208,7 +209,7 @@ The new rows are in the plan's currency, rounded up to the whole pound, dollar o
 | What stays and moves (each line only when it applies) | "Paid rows stay as they are · ₦42,600,000.00 paid" · "₦12,600,000.00 overdue since 1 Oct 2026 moves into the new schedule." · part-paid (Adaeze): "Instalment 3: ₦1,000,000.00 paid stays; ₦1,479,167.00 joins the balance." · an unpaid fee due with the last instalment: "Survey fee ₦250,000.00 moves to 1 Jan 2028, with the last instalment." |
 | Columns | "Now" / "New" · "Show all 12 rows" · phones: **Show the current schedule** |
 | Routing | "Needs approval by Finance. The current schedule stays until then." · **Send for approval** · **Keep schedule** |
-| Blockers | "Nothing is left to pay on SUB-0098." · "The deposit isn't fully paid on SUB-0098. Record the deposit before rescheduling." · "₦6,000,000.00 is held for AML review on this sale (RCT-0040). Clear it or reverse it before rescheduling." **Open receipt** · "RCT-0040 has a reversal waiting for approval. Decide it first." **Open Approvals** · "A default is waiting for approval on SUB-0098. Decide it first." |
+| Blockers | "Nothing is left to pay on SUB-0098." · "Only fees are left to pay on SUB-0098. There's nothing to spread over months." · "The deposit isn't fully paid on SUB-0098. Record the deposit before rescheduling." · "₦6,000,000.00 is held for AML review on this sale (RCT-0040). Clear it or reverse it before rescheduling." **Open receipt** · "RCT-0040 has a reversal waiting for approval. Decide it first." **Open Approvals** · "A default is waiting for approval on SUB-0098. Decide it first." |
 | Field errors | "Pick 1 to 60 months." · "Pick today or a later date." · "Pick a date by 20 Dec 2027." · "40 instalments are too small to round. Use fewer months." · "Say why, for the approvers." |
 | Refusals | "A payment landed on SUB-0098 while you were here. Check the new schedule and send for approval." · "Rescheduling a payment plan needs an approval rule for Lekki Pearl Estates Ltd. Ask an owner to add one in Approval rules." · "Nobody else can approve a new schedule for Lekki Pearl Estates Ltd. Ask an owner to add an approver in Approval rules." · "Only people who edit sales can ask to reschedule a plan." |
 | Waiting banner (sale) | "New schedule waiting for approval by Finance" · "Asked by Grace Umeh on 20 Dec 2026. The current schedule stays until it's approved." · **See the request** · **Cancel request** |
@@ -270,6 +271,13 @@ All eight answered as recommended by the owner on 20 Dec 2026; the spec above re
 6. **How many reschedules per sale.** *Owner's decision, 20 Dec 2026 (as recommended):* no limit; the sheet and the approval show "Rescheduled once before, on …". *Why:* the approver is the control, and they see the history before deciding.
 7. **Rescheduled arrears leave Overdue.** *Owner's decision, 20 Dec 2026 (as recommended):* yes: once approved, the voided rows no longer count anywhere as overdue or as "fell due" (Overdue buyers, tiles, MD arrears, "% of what fell due"); the history stays on the sale and in the audit, and a rescheduled-arrears figure comes with Reports in R2. *Why:* the buyer isn't late on the new schedule, and chasing old dates would contradict what Finance just approved.
 8. **Telling the maker a request expired.** The approvals engine only audits an expiry today, and it only expires a request when someone next tries to approve it or after 7 days. *Owner's decision, 20 Dec 2026 (as recommended):* nothing new in v1: the expired request shows in the inbox and on the sale's Activity with **Ask again**. *Why:* the approver who triggered the expiry is the one who'd tell Sales anyway; a maker email on expiry belongs in the engine for every action, not just this one, and can come later.
+
+## Plan questions (decided)
+Raised by the architect's [build plan](../plans/sales-and-crm-slice-8.md); all three answered as recommended by the owner on 20 Dec 2026.
+
+1. **Only fees left to pay.** *Owner's decision:* refuse with "Only fees are left to pay on SUB-0098. There's nothing to spread over months.", a blocker after *Nothing left to pay*. *Why:* re-dating one fee is the "move one row" this spec leaves out.
+2. **Who sees the sale's Activity card** (where reschedule history shows). *Owner's decision:* everyone with Sales view on the sale, as a unit's Activity. *Why:* they already see the sale, and nothing AML-sensitive is recorded against it.
+3. **Who can Ask again.** *Owner's decision:* anyone with Sales edit and access to the sale, not only whoever asked first. *Why:* that person may be away.
 
 ## Corrections to earlier docs (for the caller)
 - (Applied 20 Dec 2026.) The payments spec's reschedule example ("₦29,750,000 unpaid", "Balance stays ₦29,750,000.00") uses Adaeze's *paid* figure; her balance after the deposit and legal fee is ₦59,500,000.00. This spec's numbers replace it.
