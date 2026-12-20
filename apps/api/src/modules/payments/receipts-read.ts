@@ -38,6 +38,7 @@ import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { fxTolerancePercent } from '@/modules/sales/seam'
+import { allocationNotMoved } from './allocations-sql'
 import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
@@ -314,6 +315,8 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
       and(
         eq(receiptAllocations.organizationId, ctx.organizationId),
         eq(receiptAllocations.receiptId, id),
+        // A reschedule's split moved some to a part row of the same label: count it once (0054).
+        allocationNotMoved(),
       ),
     )
     .orderBy(asc(scheduleRows.dueOn), asc(scheduleRows.position))

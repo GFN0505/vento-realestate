@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { receiptAllocations, receipts, subscriptions } from '@/db/schema'
 import { conflict } from '@/lib/errors'
+import { allocationNotMoved } from './allocations-sql'
 
 // Record receipt is idempotent on the sheet's `requestKey` (a retry after a dropped connection
 // must never record the money twice). Looked up after the subscription lock, so a retry that
@@ -50,7 +51,7 @@ export async function repeatOf(
       allocated: sql<string>`(select coalesce(sum(${receiptAllocations.amount}), 0)::text
         from ${receiptAllocations}
         where ${receiptAllocations.organizationId} = ${receipts.organizationId}
-          and ${receiptAllocations.receiptId} = ${receipts.id})`,
+          and ${receiptAllocations.receiptId} = ${receipts.id} and ${allocationNotMoved()})`,
     })
     .from(receipts)
     .innerJoin(

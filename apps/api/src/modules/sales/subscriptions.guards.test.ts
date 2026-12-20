@@ -151,9 +151,11 @@ describe('0057 subscription guards', () => {
           'schedule_rows_balance',
           async (i) => {
             await i.execute(sql`set constraints all immediate`)
+            // One row voided alone (`rescheduled` needs its reschedule since 0087: see
+            // reschedule.guards.test.ts), so the live rows fall short of the contract.
             await i
               .update(scheduleRows)
-              .set({ voidedAt: sql`now()`, voidReason: 'rescheduled' })
+              .set({ voidedAt: sql`now()`, voidReason: 'lapsed' })
               .where(eq(scheduleRows.id, instalment.id))
           },
         ],

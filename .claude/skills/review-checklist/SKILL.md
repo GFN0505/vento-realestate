@@ -31,6 +31,8 @@ Staff accounts: a staff account gets NOT_FOUND from every customer (`member`) pr
 - Ledger entries balance (debits = credits per entry and entity), are append-only, and corrections are reversing entries.
 - Instalment status is derived from receipts and allocations, never set by hand.
 - Partial payments, overpayment and allocation oldest due first have tests.
+- Moved allocations (decision 0054): anything that sums or lists a **receipt's** allocations skips the ones moved to a part row, with `notMovedSql` / `allocationNotMoved` (`modules/payments/allocations-sql.ts`); per-row reads don't need it. A new file that names the table must be classified in `src/test/allocation-readers.test.ts`, which fails until it is. Check each hit:
+  `rg -n "receipt_allocations|receiptAllocations" apps/api/src --glob '!*.test.ts' --glob '!*.test-world.ts'`
 
 ## 4. Security (OWASP Top 10)
 - All input is validated by a zod contract. No raw `sql` with interpolated user input (use `sql` placeholders).

@@ -8,6 +8,7 @@ import {
   importJobs,
   paymentReminders,
   salesDocuments,
+  scheduleReschedules,
   subscriptions,
   units,
 } from '@/db/schema'
@@ -189,6 +190,68 @@ describe('undoing a sales register import', () => {
         .from(units)
         .where(eq(units.importJobId, jobId))
       expect(still?.n).toBe(2)
+    }))
+
+  // Slice 8 (decision 0053): a reschedule keeps its rows at version 1 and bumps nothing Undo
+  // compares, so the check is the reschedule record itself.
+  it('is refused once a sale was rescheduled, with nothing else about it changed', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const [sale] = await tx
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, subs[0]?.id ?? ''))
+      if (!sale) throw new Error('no sale')
+      const [request] = await tx
+        .insert(approvalRequests)
+        .values({
+          organizationId: w.org.id,
+          actionKey: 'sales.schedule.reschedule',
+          module: 'sales',
+          subjectType: 'subscription',
+          subjectId: sale.id,
+          payload: {},
+          summary: {},
+          reason: 'Buyer asked for more time',
+          makerMemberId: w.org.ownerMemberId,
+          makerUserId: w.olumide.user.id,
+          makerName: 'Olumide',
+          stepCount: 1,
+          status: 'approved',
+          decidedAt: new Date(),
+          policy: 'test',
+          expiresAt: new Date(Date.now() + DAY),
+        })
+        .returning({ id: approvalRequests.id })
+      // Test-only: the record alone (0087's guards are covered by the reschedule tests).
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.insert(scheduleReschedules).values({
+        organizationId: w.org.id,
+        entityId: sale.entityId,
+        subscriptionId: sale.id,
+        fromVersion: 1,
+        toVersion: 2,
+        months: 12,
+        nextDueOn: TODAY,
+        reason: 'more_time',
+        note: 'Buyer asked for more time',
+        currency: sale.currency,
+        received: '0.00',
+        balance: sale.contractPrice,
+        amountNgn: sale.contractPrice,
+        replacedMonths: 12,
+        rowsBefore: [],
+        rowsAfter: [],
+        requestedByUserId: w.olumide.user.id,
+        approvalRequestId: request?.id ?? '',
+        approvedBy: [],
+      })
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        data: { reason: 'import_used' },
+        message: expect.stringMatching(new RegExp(`^${subscriptionRef(sale.number)} has changed`)),
+      })
     }))
 
   it('is refused after 7 days, and to Sales; the project must be writable', () =>

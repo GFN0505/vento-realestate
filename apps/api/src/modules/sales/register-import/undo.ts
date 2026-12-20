@@ -25,6 +25,7 @@ import {
   salesCalls,
   salesContractVersions,
   salesDocuments,
+  scheduleReschedules,
   scheduleRows,
   subscriptionCharges,
   subscriptions,
@@ -285,9 +286,10 @@ async function assertUnused(
       reminded: sql<boolean>`exists (select 1 from ${paymentReminders} pr
         where pr.organization_id = ${qualified(subscriptions.organizationId)}
           and pr.subscription_id = ${qualified(subscriptions.id)})`,
-      rescheduled: sql<boolean>`exists (select 1 from ${scheduleRows} r
-        where r.organization_id = ${qualified(subscriptions.organizationId)}
-          and r.subscription_id = ${qualified(subscriptions.id)} and r.version > 1)`,
+      // Slice 8: a reschedule is a record and its rows keep version 1 (decision 0053).
+      rescheduled: sql<boolean>`exists (select 1 from ${scheduleReschedules} rs
+        where rs.organization_id = ${qualified(subscriptions.organizationId)}
+          and rs.subscription_id = ${qualified(subscriptions.id)})`,
     })
     .from(subscriptions)
     .where(and(eq(subscriptions.organizationId, org), inArray(subscriptions.id, subIds)))
