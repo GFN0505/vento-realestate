@@ -528,6 +528,15 @@ Server-side in middleware (`requirePermission`); the "or" pairs in the services.
 - **Order:** one session at a time (owner), stacked: 1 → 2 → 3 → 4 → 5 → 6 → 7. With overlap (approved): PR 5 builds in its own worktree once PR 3's contract is merged, beside PR 4's review. PR 2 is the only one that changes money guards; it carries the trigger and every reader together, so main is never half-migrated.
 - **PR 2 gate:** the register-import perf test (2,000 sales) and the allocation-readers test pass; `EXPLAIN` of the receipt detail and fit trigger with the `not exists` pasted in the PR.
 - **PR N as built:** (to be filled in as each PR lands, as slice 7 did.)
+  - **PR 1 as built** (`feat/reschedule-shared`). Departures from §4:
+    - `rescheduleResult.refusal` (`nothing_left` | `only_charges_left` | `deposit_unpaid` | null) and an exported `rescheduleRefusal(lines)`: a sale with nothing to spread is reported, not a field error, and PR 3's blockers call the same rule (question 1).
+    - The function also refuses `deposit_unpaid`. Without that it would split the deposit into a part row, which `schedule_rows_one_deposit` refuses. The server blocker stays as well.
+    - `rescheduleTotals.balanceNgn`: ≈ NGN of the balance, half up to the kobo, for display only. The stored approval amount (PR 3) must use `amountNgn`, which refuses an overflow.
+    - `rescheduleDefaults` returns `{ months, nextDueOn }` only. The default reason is `RESCHEDULE_DEFAULT_REASON` in `sales/reschedule-schema.ts`.
+    - `RESCHEDULE_WORDS` lives in `sales/reschedule-words.ts`, not in `reschedule-schema.ts`.
+    - `firstOnPlanDayAfter` was added to `payments/dates.ts` for the default next due date.
+    - Default day: it is anchored on the lowest-position instalment, so after an earlier reschedule that moved the day, the default lands on the original plan's day. It's only a starting value and the person can edit it.
+    - Deferred to PR 3: `rescheduleHistory`, `rescheduleRequestView`, `pendingReschedule` and the `request` output (it needs the extended `subscriptionDetail`).
 - **Release:** `finance` and `sales` stay `internal`. Before `finance` leaves `internal`: the security review of the money guards and the system send, and an approval rule check per organization (the migration's default rule).
 
 ## 10. Docs (implementer commits, in the PR named)
