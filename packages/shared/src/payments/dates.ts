@@ -38,3 +38,17 @@ export function isCalendarDay(isoDay: string): boolean {
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
   return mo >= 1 && mo <= 12 && d >= 1 && d <= daysInMonth(y, mo)
 }
+
+/**
+ * The first date strictly after `after` that falls on `anchor`'s day, counted from `anchor` (so a
+ * plan on the 31st lands on 28 Feb, then 31 Mar): Tunde's plan day 1, after 20 Dec 2026 → 1 Jan
+ * 2027. `anchor` may be before or after `after`.
+ */
+export function firstOnPlanDayAfter(anchor: string, after: string): string {
+  const [ay, am] = parts(anchor)
+  const [y, m] = parts(after)
+  // One month before `after`'s month is never after it; at most two steps on from there.
+  let k = y * 12 + m - (ay * 12 + am) - 1
+  while (addMonthsKeepDay(anchor, k) <= after) k++
+  return addMonthsKeepDay(anchor, k)
+}
