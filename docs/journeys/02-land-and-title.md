@@ -83,10 +83,10 @@ Spec: [land-and-title](../specs/land-and-title.md). Slice 1 (parcels, title stag
 - No clearing rule (an owner deleted it): the sheet says "Clearing an encumbrance needs an approval rule for {company}. Ask an owner to add one in Approval rules." and **Send for approval** is off. Nobody who can take a step (e.g. only Ngozi and one owner): the request is refused with who's missing.
 - Archive is off in the ⋯ menu with "Clear the caveat first" ("Clear the mortgage first") while any claim is active; titling carries on.
 - Sales, PM and Viewer see the banner, the type, reference, dates and the block, with "Claimant, lawyer and files are shown to Land & legal and approvers.", and no **Add**, **Edit** or **Clear**. A member limited to one company never sees another company's claims.
-- Offline: **Record**, **Save changes** and **Send for approval** are off with the slice-1 line; what was typed stays.
+- Offline: **Record** and **Save changes** are off with the slice-1 line, and **Send for approval** with "You're offline. What you typed is kept; send when you're back online."; what was typed stays.
 - An archived parcel or company is read-only: no Add or Clear.
 
-**Target:** record in 3 clicks plus typing, under a minute with the evidence; clear in 3 clicks plus the evidence; each approval 2 clicks. **Test:** `apps/web/e2e/land/encumbrance.spec.ts`, `apps/web/e2e/home/land-home.spec.ts` (not covered by e2e yet: offline disabling **Record** and **Send for approval**, and the *Blocking sales* chip) **Status:** built (slice 2)
+**Target:** record in 3 clicks plus typing, under a minute with the evidence; clear in 3 clicks plus the evidence; each approval 2 clicks. **Test:** `apps/web/e2e/land/encumbrance.spec.ts`, `apps/web/e2e/home/land-home.spec.ts`, `apps/web/e2e/land/encumbrance-offline.spec.ts` (not covered by e2e yet: the *Blocking sales* chip) **Status:** built (slice 2)
 
 ## J-LND-04 · Add or correct a boundary and see parcels on the map
 **Who / how often:** Land & legal officer (Ngozi Adeyemi) when a survey plan arrives or is corrected; the owner (Olumide Bankole) and Sales look at the map any time.

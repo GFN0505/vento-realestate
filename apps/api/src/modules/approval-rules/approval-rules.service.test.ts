@@ -5,6 +5,7 @@ import { roles } from '@/db/schema'
 import { createOrganization as onboard } from '@/modules/onboarding/onboarding.service'
 import { withRollback } from '@/test/db'
 import {
+  createApprovalRule,
   createCustomRole,
   createEntity,
   createMember,
@@ -31,6 +32,22 @@ async function world(tx: DbOrTx) {
 }
 
 describe('approval rules: reading', () => {
+  it("lists a step's specific roles first, custom ones next, then Owner, and Admin last", () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const siteLead = await createCustomRole(tx, org, {
+        name: 'Site lead',
+        permissions: { settings: ['view', 'approve'] },
+      })
+      const role = (key: string) => org.roleIds.get(key) ?? ''
+      await createApprovalRule(tx, org, {
+        steps: [[role('admin'), siteLead.id, role('owner'), role('finance')]],
+      })
+      const list = await clientAs(tx, org.owner).client.approvalRules.list()
+      const chains = list.items.flatMap((g) => g.rules.map((r) => r.chain))
+      expect(chains).toEqual(['Finance, Site lead, Owner or Admin'])
+    }))
+
   it('lists every rule-bearing action with its default rule, read-only for an admin', () =>
     withRollback(async (tx) => {
       const { ope } = await world(tx)
@@ -39,12 +56,12 @@ describe('approval rules: reading', () => {
       expect(list.items.map((g) => [g.actionKey, g.rules.map((r) => r.chain)])).toEqual([
         ['access.role.update', ['Owner or Admin']],
         ['access.member.make_owner', ['Owner']],
-        ['land.encumbrance.clear', ['Admin, Land & legal or Finance → Owner']],
+        ['land.encumbrance.clear', ['Land & legal, Finance or Admin → Owner']],
         ['projects.boq.change', ['Owner or Admin']],
         ['projects.po.approve', ['Finance', 'Finance → Owner']],
         ['sales.price_list.approve', ['Finance']],
         ['sales.discount.approve', ['Owner']],
-        ['finance.receipt.reverse', ['Owner or Finance']],
+        ['finance.receipt.reverse', ['Finance or Owner']],
         ['sales.subscription.end', ['Finance → Owner']],
       ])
       expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], [], [], [], []])

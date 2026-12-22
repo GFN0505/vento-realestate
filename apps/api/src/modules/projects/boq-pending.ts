@@ -14,7 +14,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { CAN_DECIDE } from '@/approvals/eligibility'
 import { expireOnRead, pendingRequestId } from '@/approvals/engine'
-import { SYSTEM_ORDER } from '@/approvals/rules'
+import { APPROVER_ORDER } from '@/approvals/rules'
 import type { DbOrTx } from '@/db/client'
 import { approvalRequests } from '@/db/schema'
 import { conflict } from '@/lib/errors'
@@ -106,7 +106,7 @@ export async function pendingChanges(
         where m.organization_id = r.organization_id and ${CAN_DECIDE}
         order by lower(u.name), m.id
         limit 3) x) as people,
-      (select array_agg(ro.name order by array_position(${SYSTEM_ORDER}, ro.key) nulls last,
+      (select array_agg(ro.name order by array_position(${APPROVER_ORDER}, ro.key),
           lower(ro.name))
         from approval_request_step_roles sr
         join roles ro on ro.id = sr.role_id and ro.organization_id = sr.organization_id

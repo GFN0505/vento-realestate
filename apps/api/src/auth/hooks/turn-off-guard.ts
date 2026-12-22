@@ -1,10 +1,13 @@
 import { AUTH_ERROR_CODES, AUTH_ERROR_MESSAGES, twoStepRefusal } from '@vento/shared'
+import type { SymmetricDecryptOptions } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import { accounts } from '@/db/schema'
 import {
   clearWrongCodes,
   isWrongCode,
   onWrongCode,
+  recordTotpStep,
+  totpStepOf,
   twoStepLockedUntil,
   verifyCodeInPlace,
 } from '../second-factor'
@@ -65,7 +68,14 @@ export async function assertPassword(
 /** Everything /two-factor/disable needs beyond the plugin's password check. */
 export async function guardTurnOff(
   deps: AuthDeps,
-  input: { user: IdentityUser; body: unknown; headers: Headers; verify: Verify },
+  input: {
+    user: IdentityUser
+    body: unknown
+    headers: Headers
+    verify: Verify
+    /** Better Auth's key for the stored authenticator secret, to refuse a replayed code (L4). */
+    totpKey: SymmetricDecryptOptions['key'] | undefined
+  },
 ): Promise<void> {
   const { user } = input
   await assertTwoStepNotRequired(deps, user.id)
@@ -82,13 +92,20 @@ export async function guardTurnOff(
   const locked = await twoStepLockedUntil(deps.db, user.id)
   if (locked) throw lockedError(locked)
 
-  const failure = await verifyCodeInPlace(
-    deps.api(),
-    input.headers,
-    code ? { code } : { backupCode: backupCode ?? '' },
-  )
+  // A code already used (say, to sign in a minute ago) counts as a wrong one (audit L4), as on
+  // the sign-in page and the console's "Confirm it's you".
+  const step = code ? await totpStepOf(deps.db, user.id, code, input.totpKey) : null
+  const failure = step?.replayed
+    ? AUTH_ERROR_CODES.INVALID_CODE
+    : await verifyCodeInPlace(
+        deps.api(),
+        input.headers,
+        code ? { code } : { backupCode: backupCode ?? '' },
+      )
   if (!failure) {
     await clearWrongCodes(deps.db, user.id)
+    // Spent even if turning off then fails, so the same code can't be tried again.
+    if (step) await recordTotpStep(deps.db, user.id, step.step)
     return
   }
   if (!isWrongCode(failure)) {

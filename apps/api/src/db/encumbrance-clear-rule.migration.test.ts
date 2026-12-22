@@ -116,6 +116,7 @@ describe('migration 0024 at deploy', () => {
         after: {
           action: 'Clear an encumbrance',
           when: 'Any amount',
+          // Written by 0024 in the engine's order at the time; audit rows are never rewritten.
           approvedBy: 'Admin, Land & legal or Finance → Owner',
           companies: 'All companies',
         },
@@ -149,14 +150,14 @@ describe('migration 0024 at deploy', () => {
       expect(again).toHaveLength(2)
     }))
 
-  it('reads in the audit log with the words the rule sheet uses', () =>
+  it('reads on the rule sheet in the spec order, Admin last', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
       await beforeSlice2(tx, org)
       await run(tx)
       const [rule] = await loadRules(tx, org.id, 'land.encumbrance.clear')
       const approvedBy = rule?.steps.map((s) => stepText(s.map((r) => r.name))).join(' → ')
-      expect(approvedBy).toBe('Admin, Land & legal or Finance → Owner')
+      expect(approvedBy).toBe('Land & legal, Finance or Admin → Owner')
     }))
 
   it('is safe to run again: no second rule, no second version bump', () =>

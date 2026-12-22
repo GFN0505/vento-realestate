@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { SYSTEM_ROLE_KEYS } from '../access/default-roles'
 import {
+  APPROVER_ROLE_ORDER,
+  byApproverOrder,
   cannotApproveInModuleText,
   chainText,
   companiesText,
@@ -42,9 +45,30 @@ describe('formatAmount', () => {
 describe('chain text', () => {
   it('joins roles in a step with "or" and steps with arrows', () => {
     expect(stepText(['Owner', 'Admin'])).toBe('Owner or Admin')
-    expect(stepText(['Owner', 'Admin', 'Finance'])).toBe('Owner, Admin or Finance')
+    expect(stepText(['Land & legal', 'Finance', 'Admin'])).toBe('Land & legal, Finance or Admin')
     expect(chainText([[OWNER, ADMIN]], names)).toBe('Owner or Admin')
     expect(chainText([[FINANCE], [OWNER]], names)).toBe('Finance → Owner')
+  })
+
+  it('places every built-in role exactly once, and custom roles once', () => {
+    const keys = APPROVER_ROLE_ORDER.filter((k) => k !== null)
+    expect(new Set(keys)).toEqual(new Set(SYSTEM_ROLE_KEYS))
+    expect(keys).toHaveLength(SYSTEM_ROLE_KEYS.length)
+    expect(APPROVER_ROLE_ORDER.filter((k) => k === null)).toHaveLength(1)
+  })
+
+  it('lists the specific roles first, custom ones A–Z, then Owner, and Admin last', () => {
+    const roles = [
+      { key: 'admin' as const, name: 'Admin' },
+      { key: 'owner' as const, name: 'Owner' },
+      { key: null, name: 'Site lead' },
+      { key: 'finance' as const, name: 'Finance' },
+      { key: null, name: 'MD' },
+      { key: 'land_legal' as const, name: 'Land & legal' },
+    ]
+    expect(stepText([...roles].sort(byApproverOrder).map((r) => r.name))).toBe(
+      'Land & legal, Finance, MD, Site lead, Owner or Admin',
+    )
   })
 
   it('never shows an id for a role it cannot name', () => {

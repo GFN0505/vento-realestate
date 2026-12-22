@@ -74,6 +74,23 @@ describe('turning two-step off', () => {
     expect(await failures(user.id)).toHaveLength(1)
   })
 
+  it('refuses a code already used to sign in, counts it as wrong, and takes the next one', async () => {
+    const { app, email, user, totpURI } = await salesPersonWithTwoStep()
+    const code = totpFromUri(totpURI)
+    const phone = browser(app)
+    await signIn(phone, email)
+    expect((await phone.auth('/two-factor/verify-totp', { code })).status).toBe(200)
+
+    const replayed = await turnOff(phone, { code })
+    expect(replayed.status).toBe(400)
+    expect(replayed.json.code).toBe('INVALID_CODE')
+    expect(await failures(user.id)).toHaveLength(1)
+    // The authenticator's next code (the plugin accepts one step ahead) is a new one.
+    expect((await turnOff(phone, { code: totpFromUri(totpURI, Date.now() + 30_000) })).status).toBe(
+      200,
+    )
+  })
+
   it('locks sign-in, signs out everywhere and emails after 5 wrong codes', async () => {
     const { app, b, mailer, email, user } = await salesPersonWithTwoStep()
     await signIn(browser(app), email) // another device

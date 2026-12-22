@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { Entity, EntityArchivePreview } from '@vento/shared'
+import { type Entity, type EntityArchivePreview, entityEncumberedMessage } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
@@ -16,8 +16,11 @@ const UNDO_MS = 8000
 /** Asks first when people would lose their only company, or for the holding company. */
 export type ArchiveConfirm = { company: Entity; members: EntityArchivePreview['members'] }
 
-/** Someone else got there first: say so and show the latest list. */
-const STALE = new Set(['not_archivable', 'not_restorable', 'entity_archived'])
+/**
+ * Someone else got there first: say so and show the latest list. `entity_encumbered`: an
+ * encumbrance was recorded after the preview.
+ */
+const STALE = new Set(['not_archivable', 'not_restorable', 'entity_archived', 'entity_encumbered'])
 
 /**
  * Archive at once with Undo when nobody depends on the company alone; otherwise a confirm that
@@ -94,6 +97,11 @@ export function useArchiveCompany() {
       const preview = await client.entities.archivePreview({ id: company.id })
       if (preview.isLastActive) {
         toast(`${me.organization?.name ?? 'Your organization'} needs at least one active company.`)
+        return false
+      }
+      if (preview.encumberedParcels > 0) {
+        // The server refuses too (entity_encumbered); saying so here skips the confirm.
+        toast(entityEncumberedMessage(company.name, preview.encumberedParcels))
         return false
       }
       if (preview.members.count > 0 || company.type === 'holding') {

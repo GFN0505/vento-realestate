@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { base } from '../common/errors'
-import { paginated } from '../common/schemas'
+import { paginated, paginationInput } from '../common/schemas'
 import {
   accountActivity,
   activityPage,
@@ -46,7 +46,7 @@ import {
   staffJoinStartInput,
   staffJoinStartOutput,
   startTrial,
-  superAdminRow,
+  superAdminPage,
   withdrawStaffInvitation,
 } from './schema'
 
@@ -128,7 +128,8 @@ export const consoleContract = {
     publish: changeProcedures(publishPlan),
   },
   superAdmins: {
-    list: staff.output(z.array(superAdminRow)),
+    /** Oldest grant first (then by person), so pages don't shift between requests. */
+    list: staff.input(paginationInput).output(superAdminPage),
     remove: changeProcedures(removeSuperAdmin),
     /** Open staff invitations (at most 5), plus expired ones from the last 30 days. */
     invitations: staff.output(z.array(staffInvitationRow)),

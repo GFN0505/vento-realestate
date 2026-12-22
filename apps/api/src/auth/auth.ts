@@ -511,6 +511,7 @@ export function createAuth(options: CreateAuthOptions) {
               body: ctx.body,
               headers: ctx.headers ?? new Headers(),
               verify: ctx.context.password.verify,
+              totpKey: ctx.context.secretConfig,
             })
             return
           }

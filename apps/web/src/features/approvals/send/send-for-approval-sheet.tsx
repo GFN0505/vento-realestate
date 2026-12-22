@@ -95,6 +95,11 @@ function SendBody({
               <AlertDescription>{blocked ?? problem}</AlertDescription>
             </Alert>
           )}
+          {!online && (
+            <p role="status" className="text-[13px] text-status-amber-fg">
+              {APPROVAL_COPY.sendOffline}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onCancel} disabled={pending} className="max-md:h-11">
               Cancel
@@ -103,7 +108,6 @@ function SendBody({
               onClick={send}
               disabled={pending || blocked !== null || !online}
               aria-busy={pending || undefined}
-              title={online ? undefined : "You're offline. Send when you're back online."}
               className="max-md:h-11 max-md:flex-1"
             >
               {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}

@@ -255,7 +255,9 @@ export const consoleRouter = {
     },
   },
   superAdmins: {
-    list: sa.list.handler(({ context }) => superAdmins.list(context.db, context.user.id)),
+    list: sa.list.handler(({ context, input }) =>
+      superAdmins.list(context.db, context.user.id, input),
+    ),
     invitations: sa.invitations.handler(({ context }) => superAdmins.invitations(context.db)),
     invite: {
       preview: sa.invite.preview.handler(({ input, context }) => previewInvite(context.db, input)),

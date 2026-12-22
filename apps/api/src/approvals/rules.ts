@@ -1,8 +1,8 @@
 import {
+  APPROVER_ROLE_ORDER,
   type ApprovalActionKey,
   isApprovalActionKey,
   type MatchableRule,
-  SYSTEM_ROLE_KEYS,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
@@ -15,16 +15,20 @@ export type RuleEntity = { id: string; name: string; archived: boolean }
 export type LoadedRule = MatchableRule & {
   id: string
   version: number
-  /** Step 1 first; each step's roles, built-ins in the default order, then A–Z. */
+  /** Step 1 first; each step's roles in `APPROVER_ORDER`. */
   steps: RuleRole[][]
   /** 'all', or the named companies A–Z (archived ones kept). */
   entities: 'all' | RuleEntity[]
   updatedAt: Date
 }
 
-/** Built-in roles in the default order ("Owner or Admin"), then custom ones. */
-export const SYSTEM_ORDER = sql.raw(
-  `array[${SYSTEM_ROLE_KEYS.map((k) => `'${k}'`).join(',')}]::text[]`,
+/**
+ * A step's roles as the spec lists them (`APPROVER_ROLE_ORDER`): "Land & legal, Finance or
+ * Admin". Custom roles have no key; array_position compares with IS NOT DISTINCT FROM, so they
+ * take the NULL's place. Ties (custom roles) then go A–Z.
+ */
+export const APPROVER_ORDER = sql.raw(
+  `array[${APPROVER_ROLE_ORDER.map((k) => (k === null ? 'null' : `'${k}'`)).join(',')}]::text[]`,
 )
 
 type RuleRow = {
@@ -65,7 +69,7 @@ export async function loadRules(
         where re.organization_id = ar.organization_id and re.rule_id = ar.id) as entities,
       (select json_agg(json_build_object('position', s.position, 'roles',
           (select json_agg(json_build_object('id', ro.id, 'name', ro.name)
-              order by array_position(${SYSTEM_ORDER}, ro.key) nulls last, lower(ro.name), ro.id)
+              order by array_position(${APPROVER_ORDER}, ro.key), lower(ro.name), ro.id)
             from approval_rule_step_roles sr
             join roles ro on ro.id = sr.role_id and ro.organization_id = sr.organization_id
             where sr.organization_id = s.organization_id and sr.step_id = s.id))
