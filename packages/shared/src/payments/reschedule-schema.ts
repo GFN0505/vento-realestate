@@ -126,7 +126,13 @@ export const rescheduleTotals = z.object({
 export type RescheduleTotals = z.infer<typeof rescheduleTotals>
 
 export const RESCHEDULE_FIELDS = ['months', 'nextDueOn'] as const
-export const rescheduleError = z.object({ field: z.enum(RESCHEDULE_FIELDS), message: z.string() })
+/** Which rule refused: the server maps it to its BAD_REQUEST reason, never by the words. */
+export const RESCHEDULE_ERROR_CODES = ['months', 'too_small', 'next_due_on'] as const
+export const rescheduleError = z.object({
+  field: z.enum(RESCHEDULE_FIELDS),
+  code: z.enum(RESCHEDULE_ERROR_CODES),
+  message: z.string(),
+})
 export type RescheduleError = z.infer<typeof rescheduleError>
 
 export const rescheduleResult = z.object({

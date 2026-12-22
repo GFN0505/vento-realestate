@@ -3329,3 +3329,57 @@ describe('permissions matrix: ending a sale', MATRIX, () => {
     }),
   )
 })
+
+/**
+ * Rescheduling a payment plan (Sales slice 8 plan §5, §8): the sheet and the request need Sales
+ * edit (with Finance switched on); earlier schedules and a request's rows need Sales view or
+ * Finance view; the sale's Activity needs Sales view.
+ */
+describe('permissions matrix: rescheduling a plan', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { salesRescheduleWorld } = await import(
+        '@/modules/sales/reschedule/reschedule.test-world'
+      )
+      const { INSTALMENT } = await import('@/modules/payments/reschedule/reschedule.test-world')
+      const w = await salesRescheduleWorld(tx)
+      await w.rule()
+      const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      const next = addDays(lagosTodayIso(), 30)
+      const waiting = await w.ask(sub, { months: 12, nextDueOn: next })
+      // A second sale to ask about, so a role's own request isn't refused as already waiting.
+      const { sub: other } = await w.partPaid('A-03', [INSTALMENT])
+      const sent = await w.askInput(other, { months: 12, nextDueOn: next })
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const edit = defaultRoleAllows(role, 'sales', 'edit')
+      const either =
+        defaultRoleAllows(role, 'sales', 'view') || defaultRoleAllows(role, 'finance', 'view')
+      const cases: [string, boolean, () => Promise<unknown>][] = [
+        ['reschedules.start', edit, () => client.sales.reschedules.start({ subscriptionId: sub })],
+        ['reschedules.request', edit, () => client.sales.reschedules.request(sent)],
+        [
+          'reschedules.history',
+          either,
+          () => client.sales.reschedules.history({ subscriptionId: sub }),
+        ],
+        [
+          'reschedules.requestView',
+          either,
+          () => client.sales.reschedules.requestView({ requestId: waiting.requestId }),
+        ],
+        [
+          'subscriptions.activity',
+          defaultRoleAllows(role, 'sales', 'view'),
+          () => client.sales.subscriptions.activity({ id: sub, page: 1, pageSize: 10 }),
+        ],
+      ]
+      for (const [name, allowed, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})

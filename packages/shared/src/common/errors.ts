@@ -207,6 +207,13 @@ export const badRequestReason = z.enum([
   // Sales slice 7: ending a sale.
   /** Takes effect on a day before the sale was made or after today (Lagos). */
   'effective_on',
+  // Sales slice 8: reschedule a payment plan (the schedule function's own words).
+  /** New months outside 1 to 60. */
+  'months',
+  /** Next due before today or more than 12 months after it (Lagos). */
+  'next_due_on',
+  /** The months make instalments too small to round ("Use fewer months."). */
+  'too_small',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -682,6 +689,21 @@ export const conflictReason = z.enum([
   'end_waiting',
   /** What the sale received moved while the sheet was open. */
   'money_received',
+  // Sales slice 8: reschedule a payment plan. Each message names the sale or receipt.
+  /** The sale isn't active (offered, completed or ended). */
+  'not_active',
+  /** Nothing is unpaid on the sale. */
+  'nothing_left',
+  /** Only fees (charges) are unpaid: nothing to spread over months (plan question 1). */
+  'only_charges_left',
+  /** The deposit isn't fully paid (possible after a reversal on an active sale). */
+  'deposit_unpaid',
+  /** A new schedule waits for approval on the sale (the ending sheet's blocker). */
+  'reschedule_waiting',
+  /** The schedule the server works out differs from the sheet's (a payment landed). */
+  'schedule_changed',
+  /** The sale's rows don't add up to its money read, or it holds credit beside a balance. */
+  'money_mismatch',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

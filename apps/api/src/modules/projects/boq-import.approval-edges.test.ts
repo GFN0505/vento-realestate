@@ -91,7 +91,8 @@ describe('a waiting import, before the decision', () => {
         jobId,
         projectId: w.vg.id,
       })
-      const ref = detail.summary.subjectRef?.jobId ?? ''
+      const subjectRef = detail.summary.subjectRef
+      const ref = subjectRef?.kind === 'import_job' ? subjectRef.jobId : ''
       expect((await w.owner.projects.boqImport.rows({ jobId: ref })).total).toBe(2)
       await expect(w.as(w.halima.user).projects.boqImport.rows({ jobId })).rejects.toMatchObject({
         code: 'NOT_FOUND',

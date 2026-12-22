@@ -11,6 +11,7 @@ import {
 import { and, count, eq, ne } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
+import { expireOnRead } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { receipts, salesDocuments, subscriptions, unitAllocations, units } from '@/db/schema'
@@ -96,6 +97,8 @@ export async function endQuote(
   input: z.output<typeof endQuoteInput>,
   today: string = lagosTodayIso(),
 ): Promise<EndQuote> {
+  // A reschedule past its 7 days, not yet swept, isn't listed as waiting (slice 8).
+  await expireOnRead(ctx.db, ctx.organizationId)
   const [sub] = await ctx.db
     .select()
     .from(subscriptions)

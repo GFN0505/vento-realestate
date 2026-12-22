@@ -1,5 +1,7 @@
 import {
   allocationReason,
+  currentScheduleLines,
+  Decimal,
   hasPermission,
   lagosTodayIso,
   type listSubscriptionsInput,
@@ -56,6 +58,7 @@ import { endingState } from './ending/ending-read'
 import { sourceOfFundsAt } from './kyc-sql'
 import { LETTER_KINDS } from './letter-kinds'
 import { maskEmail } from './mask-email'
+import { rescheduleStateOf } from './reschedule/reschedule-read'
 import { salesRules } from './sales-settings.service'
 import { type SubscriptionRecord, subscriptionScope } from './subscription-access'
 
@@ -576,7 +579,12 @@ export async function getSubscription(
   const [row] = await toRows(ctx.db, ctx.organizationId, [base], today)
   const money = (await subscriptionMoney(ctx.db, ctx.organizationId, [sub], today)).get(sub.id)
   if (!row || !money) throw notFound()
-  const { ending, pendingEnd } = await endingState(ctx.db, ctx, sub.id)
+  const [{ ending, pendingEnd }, reschedules] = await runQueries(ctx.db, [
+    () => endingState(ctx.db, ctx, sub.id),
+    () => rescheduleStateOf(ctx.db, ctx, sub.id),
+  ])
+  // Once the sale ended nothing waits on it (the request expires when next decided).
+  const pendingReschedule = ending ? null : reschedules.pendingReschedule
   const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
   const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
   const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
@@ -666,7 +674,8 @@ export async function getSubscription(
       kycNeed: seesKyc && need ? KYC_NEED_WORDS[need] : null,
     },
     money,
-    schedule,
+    // Rows a reschedule replaced show under *Earlier schedules*, not here (decision 0053).
+    schedule: currentScheduleLines(schedule),
     letters: letters.letter_of_offer,
     allocationLetters: letters.allocation_letter,
     allocation,
@@ -680,6 +689,8 @@ export async function getSubscription(
     })),
     ending,
     pendingEnd,
+    pendingReschedule,
+    rescheduled: reschedules.rescheduled,
     version: sub.version,
     can: {
       extendOffer: edit && sub.status === 'offered',
@@ -705,6 +716,14 @@ export async function getSubscription(
       // Blockers (held cash, a waiting reversal) show in the sheet with their sentence.
       cancel: edit && (sub.status === 'offered' || sub.status === 'active') && !pendingEnd,
       markDefaulted: edit && sub.status === 'active' && money.overdue !== null && !pendingEnd,
+      // Held cash, a waiting reversal, nothing but fees left: the sheet says so (spec *Blockers*).
+      reschedule:
+        edit &&
+        ctx.features.has('finance') &&
+        sub.status === 'active' &&
+        !pendingEnd &&
+        !pendingReschedule &&
+        new Decimal(money.balance).gt(0),
     },
     warnings,
   }

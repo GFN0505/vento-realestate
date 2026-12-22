@@ -34,6 +34,8 @@ export const END_BLOCKERS = [
   'cash_held',
   'reversal_waiting',
   'end_waiting',
+  /** Sales slice 8: a new schedule waits for approval on the sale. */
+  'reschedule_waiting',
 ] as const
 export type EndBlockerReason = (typeof END_BLOCKERS)[number]
 
@@ -42,7 +44,7 @@ export const endBlocker = z.object({
   message: z.string(),
   /** The receipt to open (held cash, a waiting reversal); null otherwise. */
   receiptId: id.nullable(),
-  /** The waiting request to open (a reversal or an ending); null otherwise. */
+  /** The waiting request to open (a reversal, an ending or a reschedule); null otherwise. */
   requestId: id.nullable(),
 })
 export type EndBlocker = z.infer<typeof endBlocker>

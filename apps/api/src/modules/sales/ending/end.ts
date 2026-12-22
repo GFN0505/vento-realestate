@@ -6,7 +6,7 @@ import {
   subscriptionRef,
 } from '@vento/shared'
 import type { ServiceContext } from '@/access/context'
-import { requestOrRun } from '@/approvals/engine'
+import { expireOnRead, requestOrRun } from '@/approvals/engine'
 import { StaleError } from '@/approvals/errors'
 import { RAN_AT_ONCE } from '@/approvals/plugin'
 import type { EmailMessage } from '@/email/mailer'
@@ -48,6 +48,8 @@ async function run(
   today: string,
 ): Promise<EndOutcome> {
   return ctx.db.transaction(async (tx) => {
+    // An unswept request past its 7 days (a reschedule, or an ending) doesn't block (slice 8).
+    await expireOnRead(tx, ctx.organizationId)
     const sub = await lockForEnding(tx, ctx, input.subscriptionId)
     const ref = subscriptionRef(sub.number)
     if (sub.version !== input.expectedVersion) throw staleConflict()

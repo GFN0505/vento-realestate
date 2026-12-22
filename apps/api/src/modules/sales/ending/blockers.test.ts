@@ -32,6 +32,7 @@ const facts = (o: Partial<EndFacts> = {}): EndFacts => ({
   heldReceipt: null,
   waitingReversal: null,
   waitingEnd: null,
+  waitingReschedule: null,
   ...o,
 })
 
@@ -91,6 +92,17 @@ describe('blockersFrom', () => {
     ])
     expect(b[0]?.message).toBe(
       '₦6,000,000.00 is held for AML review on this sale (RCT-0012). Clear it or reverse it before ending the sale.',
+    )
+  })
+
+  it('lists a waiting reschedule last, in its own words (slice 8)', () => {
+    const b = blockersFrom(facts({ waitingEnd: 'q2', waitingReschedule: 'q3' }))
+    expect(b.map((x) => [x.reason, x.requestId])).toEqual([
+      ['end_waiting', 'q2'],
+      ['reschedule_waiting', 'q3'],
+    ])
+    expect(b[1]?.message).toBe(
+      'A new schedule is waiting for approval on SUB-0007. Decide it first.',
     )
   })
 })

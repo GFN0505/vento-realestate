@@ -188,21 +188,23 @@ describe('rescheduleDefaults', () => {
 describe('buildReschedule: rules', () => {
   it.each([0, 61, 2.5])('refuses %s months', (months) => {
     expect(ngn(tunde(), months, '2027-02-01').errors).toEqual([
-      { field: 'months', message: 'Pick 1 to 60 months.' },
+      { field: 'months', code: 'months', message: 'Pick 1 to 60 months.' },
     ])
   })
 
   it('takes a next due date from today to 12 months on', () => {
     const on = (d: string) => ngn(tunde(), 12, d).errors
     expect(on('2026-12-19')).toEqual([
-      { field: 'nextDueOn', message: 'Pick today or a later date.' },
+      { field: 'nextDueOn', code: 'next_due_on', message: 'Pick today or a later date.' },
     ])
     expect(on('2026-12-20')).toEqual([])
     expect(on('2027-12-20')).toEqual([])
     expect(on('2027-12-21')).toEqual([
-      { field: 'nextDueOn', message: 'Pick a date by 20 Dec 2027.' },
+      { field: 'nextDueOn', code: 'next_due_on', message: 'Pick a date by 20 Dec 2027.' },
     ])
-    expect(on('2027-02-30')).toEqual([{ field: 'nextDueOn', message: 'Enter a valid date' }])
+    expect(on('2027-02-30')).toEqual([
+      { field: 'nextDueOn', code: 'next_due_on', message: 'Enter a valid date' },
+    ])
   })
 
   it('reports both field errors at once, with no rows', () => {
@@ -227,7 +229,11 @@ describe('buildReschedule: rules', () => {
       ...instalments(1, '2027-01-01', '10.00', 0),
     ])
     expect(ngn(tiny, 40, '2027-01-01').errors).toEqual([
-      { field: 'months', message: '40 instalments are too small to round. Use fewer months.' },
+      {
+        field: 'months',
+        code: 'too_small',
+        message: '40 instalments are too small to round. Use fewer months.',
+      },
     ])
     expect(ngn(tiny, 10, '2027-01-01').errors).toEqual([])
   })

@@ -76,6 +76,7 @@ export const APPROVAL_ACTION_KEYS = [
   'sales.discount.approve',
   'finance.receipt.reverse',
   'sales.subscription.end',
+  'sales.schedule.reschedule',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -255,6 +256,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     approveLabel: (s) =>
       s.title.startsWith('Default') ? 'Approve default' : 'Approve cancellation',
     defaults: [{ minAmount: null, steps: [['finance'], ['owner']] }],
+  },
+  // Sales slice 8 (plan §4, decisions 0053 and 0054): a reschedule wipes arrears off Overdue
+  // buyers and stops the chase, so it never runs on one person's word (owner question 3: refused
+  // with no rule) and never with nobody else to approve. Finance by default; the maker never.
+  // Not irreversible: a plan can be rescheduled again.
+  'sales.schedule.reschedule': {
+    module: 'sales',
+    feature: 'finance',
+    label: 'Reschedule a payment plan',
+    doing: 'Rescheduling a payment plan',
+    chip: 'Reschedules',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: () => 'Approve new schedule',
+    defaults: [{ minAmount: null, steps: [['finance']] }],
   },
 }
 

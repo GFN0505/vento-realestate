@@ -2710,3 +2710,85 @@ describe('organization isolation: ending a sale (Sales slice 7 PR 5)', { timeout
       expect(await w.endingRow(theirs)).toBeNull()
     }))
 })
+
+describe('organization isolation: rescheduling a plan (Sales slice 8 PR 3)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's sale and request, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { addDays } = await import('@vento/shared')
+      const { salesRescheduleWorld } = await import(
+        '@/modules/sales/reschedule/reschedule.test-world'
+      )
+      const { INSTALMENT } = await import('@/modules/payments/reschedule/reschedule.test-world')
+      const { TODAY } = await import('@/modules/sales/sales.test-world')
+      const w = await salesRescheduleWorld(tx)
+      await w.rule()
+      const { sub: theirs } = await w.partPaid('A-02', [INSTALMENT])
+      const sent = await w.askInput(theirs, { months: 12, nextDueOn: addDays(TODAY, 30) })
+      const asked = await w.ask(theirs, { months: 12, nextDueOn: addDays(TODAY, 30) })
+      const rows = await w.rows(theirs)
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        ['reschedules.start', () => client.sales.reschedules.start({ subscriptionId: theirs })],
+        [
+          'reschedules.start again',
+          () => client.sales.reschedules.start({ subscriptionId: theirs, again: asked.requestId }),
+        ],
+        ['reschedules.request', () => client.sales.reschedules.request(sent)],
+        ['reschedules.history', () => client.sales.reschedules.history({ subscriptionId: theirs })],
+        [
+          'reschedules.requestView',
+          () => client.sales.reschedules.requestView({ requestId: asked.requestId }),
+        ],
+        [
+          'subscriptions.activity',
+          () => client.sales.subscriptions.activity({ id: theirs, page: 1, pageSize: 10 }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await w.rows(theirs)).toEqual(rows)
+      expect(await w.records(theirs)).toEqual([])
+    }))
+
+  it('answers not found outside a member’s company, and without finance', () =>
+    withRollback(async (tx) => {
+      const { addDays } = await import('@vento/shared')
+      const { salesRescheduleWorld } = await import(
+        '@/modules/sales/reschedule/reschedule.test-world'
+      )
+      const { INSTALMENT } = await import('@/modules/payments/reschedule/reschedule.test-world')
+      const { TODAY } = await import('@/modules/sales/sales.test-world')
+      const w = await salesRescheduleWorld(tx)
+      await w.rule()
+      const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      const asked = await w.ask(sub, { months: 12, nextDueOn: addDays(TODAY, 30) })
+      // Sales for Parkview only: Victoria Gardens' sale isn't theirs.
+      const kemi = await createMember(tx, w.org, { role: 'sales', entityIds: [w.parkview.id] })
+      const limited = w.client(kemi.user).client
+      await expect(limited.sales.reschedules.start({ subscriptionId: sub })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      await expect(
+        limited.sales.reschedules.requestView({ requestId: asked.requestId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        limited.sales.subscriptions.activity({ id: sub, page: 1, pageSize: 10 }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance', enabled: false })
+      const grace = w.client(w.grace.user).client
+      for (const call of [
+        () => grace.sales.reschedules.start({ subscriptionId: sub }),
+        () => grace.sales.reschedules.history({ subscriptionId: sub }),
+        () => grace.sales.reschedules.requestView({ requestId: asked.requestId }),
+      ]) {
+        await expect(call()).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const waiting = await w.client(w.aisha.user).client.approvals.list({ tab: 'waiting' })
+      expect(waiting.items.map((i) => i.id)).not.toContain(asked.requestId)
+      expect((await grace.sales.subscriptions.get({ id: sub })).can.reschedule).toBe(false)
+    }))
+})

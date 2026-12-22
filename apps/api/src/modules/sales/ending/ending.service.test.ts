@@ -1,3 +1,4 @@
+import { addDays } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { approvalRequests, subscriptions, unitAllocations } from '@/db/schema'
@@ -470,5 +471,51 @@ describe('who may end a sale', T, () => {
       await expect(client.sales.subscriptions.end(input)).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
       })
+    }))
+})
+
+describe('while a reschedule waits (Sales slice 8)', T, () => {
+  it('lists reschedule_waiting last, refuses to end, and expires an ending asked before', () =>
+    withRollback(async (tx) => {
+      const { salesRescheduleWorld } = await import('../reschedule/reschedule.test-world')
+      const { INSTALMENT } = await import('@/modules/payments/reschedule/reschedule.test-world')
+      const w = await salesRescheduleWorld(tx)
+      await w.rule()
+      const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      const asked = await w.ask(sub, { months: 12, nextDueOn: addDays(TODAY, 30) })
+      const grace = w.client(w.grace.user).client
+      const q = await grace.sales.subscriptions.endQuote({ subscriptionId: sub, kind: 'cancelled' })
+      expect(q.blockers.at(-1)).toMatchObject({
+        reason: 'reschedule_waiting',
+        requestId: asked.requestId,
+        message: expect.stringMatching(
+          /^A new schedule is waiting for approval on SUB-\d{4}\. Decide it first\.$/,
+        ),
+      })
+      await expect(w.askEnd(sub, 'cancelled')).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'reschedule_waiting', requestId: asked.requestId },
+      })
+      // An ending asked before the reschedule (forced: the services refuse both ways) expires on
+      // its last approval's re-check.
+      await grace.approvals.cancel({ id: asked.requestId })
+      const ending = await w.askEnd(sub, 'cancelled')
+      await w.approvedRequest(
+        sub,
+        {
+          fromVersion: 1,
+          months: 12,
+          nextDueOn: addDays(TODAY, 30),
+          received: '0.00',
+          balance: '1.00',
+        },
+        w.grace,
+        { decided: false },
+      )
+      await w.approve(w.aisha.user, ending)
+      await expect(w.approve(w.org.owner, ending)).rejects.toMatchObject({
+        data: { reason: 'approval_stale' },
+      })
+      expect(await w.status(sub)).toBe('active')
     }))
 })
