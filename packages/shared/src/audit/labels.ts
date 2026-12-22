@@ -556,6 +556,12 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'sales.schedule.created': s('sales', 'Made the payment schedule', paymentsWhat.scheduleCreated),
   'sales.schedule.voided': s('sales', 'Voided the payment schedule', paymentsWhat.scheduleVoided),
   'sales.schedule.deposit_moved': s('sales', 'Moved the deposit date', paymentsWhat.depositMoved),
+  'sales.schedule.reschedule_requested': s(
+    'sales',
+    'Asked to reschedule a payment plan',
+    paymentsWhat.rescheduleRequested,
+  ),
+  'sales.schedule.rescheduled': s('sales', 'Rescheduled a payment plan', paymentsWhat.rescheduled),
   'finance.collection_account.created': s(
     'finance',
     'Added a bank account',

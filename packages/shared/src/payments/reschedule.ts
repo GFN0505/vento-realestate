@@ -77,16 +77,28 @@ function fieldErrors(args: RescheduleArgs): RescheduleError[] {
   const errors: RescheduleError[] = []
   const m = args.months
   if (!Number.isInteger(m) || m < RESCHEDULE_MIN_MONTHS || m > RESCHEDULE_MAX_MONTHS) {
-    errors.push({ field: 'months', message: RESCHEDULE_FIELD_ERRORS.months })
+    errors.push({ field: 'months', code: 'months', message: RESCHEDULE_FIELD_ERRORS.months })
   }
   const latest = addMonthsKeepDay(args.today, RESCHEDULE_START_WITHIN_MONTHS)
   const on = args.nextDueOn
   if (!isCalendarDay(on)) {
-    errors.push({ field: 'nextDueOn', message: RESCHEDULE_FIELD_ERRORS.notADate })
+    errors.push({
+      field: 'nextDueOn',
+      code: 'next_due_on',
+      message: RESCHEDULE_FIELD_ERRORS.notADate,
+    })
   } else if (on < args.today) {
-    errors.push({ field: 'nextDueOn', message: RESCHEDULE_FIELD_ERRORS.beforeToday })
+    errors.push({
+      field: 'nextDueOn',
+      code: 'next_due_on',
+      message: RESCHEDULE_FIELD_ERRORS.beforeToday,
+    })
   } else if (on > latest) {
-    errors.push({ field: 'nextDueOn', message: RESCHEDULE_FIELD_ERRORS.after(dueDateText(latest)) })
+    errors.push({
+      field: 'nextDueOn',
+      code: 'next_due_on',
+      message: RESCHEDULE_FIELD_ERRORS.after(dueDateText(latest)),
+    })
   }
   return errors
 }
@@ -135,7 +147,9 @@ function spreadOf(args: RescheduleArgs): Spread | { error: RescheduleError } {
   const regular = n === 1 ? spread : spread.div(n).toDecimalPlaces(0, Decimal.ROUND_CEIL)
   const last = spread.minus(regular.times(n - 1))
   if (last.lte(0)) {
-    return { error: { field: 'months', message: RESCHEDULE_FIELD_ERRORS.tooSmall(n) } }
+    return {
+      error: { field: 'months', code: 'too_small', message: RESCHEDULE_FIELD_ERRORS.tooSmall(n) },
+    }
   }
   return {
     balance,

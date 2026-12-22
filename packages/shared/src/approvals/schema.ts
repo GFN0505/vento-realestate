@@ -220,6 +220,8 @@ export const approvalSubjectRef = z.discriminatedUnion('kind', [
     jobId: id,
     projectId: id,
   }),
+  /** Sales slice 8: the approval detail mounts the schedules side by side (`requestView`). */
+  z.object({ kind: z.literal('reschedule'), subscriptionId: id }),
 ])
 export type ApprovalSubjectRef = z.infer<typeof approvalSubjectRef>
 

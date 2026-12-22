@@ -26,6 +26,7 @@ import {
   SUBSCRIPTION_STATUSES,
 } from './catalog'
 import { pendingEnd, subscriptionEnding } from './ending-schema'
+import { pendingReschedule, requestRescheduleResult } from './reschedule-schema'
 import { reservationView, salesReason } from './reservations-schema'
 
 // Subscriptions (Sales slice 3 plan §2, §5): the New subscription flow's draft and create, the
@@ -392,6 +393,10 @@ export const subscriptionDetail = subscriptionRow.extend({
   ending: subscriptionEnding.nullable(),
   /** Slice 7: an ending waiting for approval; null otherwise. */
   pendingEnd: pendingEnd.nullable(),
+  /** Slice 8: a new schedule waiting for approval; null otherwise (and once the sale ended). */
+  pendingReschedule: pendingReschedule.nullable(),
+  /** Slice 8: "rescheduled 20 Dec 2026" and **Earlier schedules (1)**; null when never. */
+  rescheduled: z.object({ count: z.number().int().min(1), lastOn: isoDate }).nullable(),
   version: z.number().int().min(1),
   can: z.object({
     extendOffer: z.boolean(),
@@ -420,6 +425,11 @@ export const subscriptionDetail = subscriptionRow.extend({
     cancel: z.boolean(),
     /** Slice 7: as cancel, active and overdue only. */
     markDefaulted: z.boolean(),
+    /**
+     * Slice 8: Sales edit, `finance` available, active, something left to pay, nothing waiting
+     * (an ending or a reschedule). Other blockers show in the sheet.
+     */
+    reschedule: z.boolean(),
   }),
   warnings: z.array(z.string()),
 })
@@ -449,3 +459,9 @@ export const endSubscriptionOutput = z.object({
   requestId: id.nullable(),
 })
 export type EndSubscriptionOutput = z.infer<typeof endSubscriptionOutput>
+
+/** Slice 8: **Send for approval** on the reschedule sheet: the request and the sale as it reads. */
+export const requestRescheduleOutput = requestRescheduleResult.extend({
+  subscription: subscriptionDetail,
+})
+export type RequestRescheduleOutput = z.infer<typeof requestRescheduleOutput>

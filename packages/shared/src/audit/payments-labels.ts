@@ -1,3 +1,5 @@
+import { dueDateText } from '../payments/words'
+
 // Payments audit events in plain words (plan §6). Plan template events target the template
 // (`{ type: 'plan_template', label: '24 months' }`). Without a label (Activity) the sentence stops.
 
@@ -16,6 +18,27 @@ function openingWords(words: string, e: Event): string {
   return `${words} for ${n === 1 ? '1 sale' : `${n.toLocaleString('en-NG')} sales`}`
 }
 
+/** "… · 12 months from 1 Feb 2027" from `months` and `nextDueOn` (or `firstDueOn`). */
+function rescheduleWords(words: string, e: Event): string {
+  const m = e.metadata
+  const months = m?.months
+  const from = typeof m?.nextDueOn === 'string' ? m.nextDueOn : m?.firstDueOn
+  if (typeof months !== 'number' || typeof from !== 'string') return words
+  return `${words} · ${months} ${months === 1 ? 'month' : 'months'} from ${dueDateText(from)}`
+}
+
+/** "Aisha Bello, Olumide Bankole" from the approvals metadata, in step order. */
+function approverNames(value: unknown): string | null {
+  if (!Array.isArray(value)) return null
+  const names = value
+    .filter((a): a is { name: string; position: number } =>
+      Boolean(a && typeof a === 'object' && typeof (a as { name?: unknown }).name === 'string'),
+    )
+    .sort((a, b) => a.position - b.position)
+    .map((a) => a.name)
+  return names.length ? names.join(', ') : null
+}
+
 export const paymentsWhat = {
   templateCreated: (e: Event) => on('Added a payment plan', e),
   templateUpdated: (e: Event) => on('Changed a payment plan', e),
@@ -25,7 +48,21 @@ export const paymentsWhat = {
   templateDefaultSet: (e: Event) => on('Made a payment plan the default', e),
   templateDefaultCleared: (e: Event) => on('Another payment plan became the default', e),
   scheduleCreated: (e: Event) => on('Made the payment schedule', e),
-  scheduleVoided: (e: Event) => on('Voided the payment schedule', e),
+  scheduleVoided: (e: Event) =>
+    on(
+      e.metadata?.reason === 'rescheduled'
+        ? 'Replaced the unpaid rows with a new schedule'
+        : 'Voided the payment schedule',
+      e,
+    ),
+  /** "Asked to reschedule · 12 months from 1 Feb 2027". */
+  rescheduleRequested: (e: Event) => on(rescheduleWords('Asked to reschedule', e), e),
+  /** "Payment plan rescheduled · 12 months from 1 Feb 2027 · approved by Aisha Bello". */
+  rescheduled: (e: Event) => {
+    const words = rescheduleWords('Payment plan rescheduled', e)
+    const names = approverNames(e.metadata?.approvedBy)
+    return on(names ? `${words} · approved by ${names}` : words, e)
+  },
   depositMoved: (e: Event) => on('Moved the deposit date', e),
   accountCreated: (e: Event) => on('Added a bank account', e),
   accountUpdated: (e: Event) => on('Changed a bank account', e),

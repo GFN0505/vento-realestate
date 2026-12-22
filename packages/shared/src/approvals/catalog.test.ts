@@ -126,7 +126,31 @@ describe('approvals catalog', () => {
       'sales.discount.approve',
       'finance.receipt.reverse',
       'sales.subscription.end',
+      'sales.schedule.reschedule',
     ])
+  })
+
+  it('sends a reschedule to Finance, never anyone else and never the maker (Sales slice 8)', () => {
+    const meta = APPROVAL_ACTIONS['sales.schedule.reschedule']
+    expect(meta).toMatchObject({
+      module: 'sales',
+      feature: 'finance',
+      label: 'Reschedule a payment plan',
+      chip: 'Reschedules',
+      hasAmount: true,
+      irreversible: false,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['finance']] }],
+    })
+    expect(
+      meta.approveLabel({
+        title: 'Reschedule SUB-0098',
+        recordLabel: 'SUB-0098',
+        amountText: null,
+      }),
+    ).toBe('Approve new schedule')
   })
 
   it('never ends a sale with money received on one word: Finance, then Owner (decision 0051)', () => {

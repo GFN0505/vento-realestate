@@ -1,3 +1,4 @@
+export * from './activity-schema'
 export * from './allocation-schema'
 export * from './allocation-words'
 export * from './application-checks'

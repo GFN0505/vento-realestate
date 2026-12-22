@@ -1,7 +1,14 @@
 import { z } from 'zod'
+import { approvalStatus } from '../approvals/schema'
 import { currency, id, isoDate } from '../common/schemas'
 import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '../common/text'
-import { rescheduleLine, rescheduleMonths } from '../payments/reschedule-schema'
+import { INSTALMENT_STATUSES } from '../payments/catalog'
+import {
+  rescheduleLine,
+  rescheduleMonths,
+  rescheduleRow,
+  rescheduleTotals,
+} from '../payments/reschedule-schema'
 import { FX_RATE_SOURCES } from './catalog'
 
 // Reschedule a payment plan (Sales slice 8 plan §4, spec reschedule-a-payment-plan.md): the
@@ -125,3 +132,76 @@ export const requestRescheduleInput = z.strictObject({
   digest: z.string().min(1).max(RESCHEDULE_DIGEST_MAX),
 })
 export type RequestRescheduleInput = z.output<typeof requestRescheduleInput>
+
+/** **Send for approval**: the request id and the engine's words ("Sent to Aisha Bello…"). */
+export const requestRescheduleResult = z.object({ requestId: id, notice: z.string() })
+
+/**
+ * A reschedule waiting for approval ("New schedule waiting for approval by Finance"), with who
+ * asked and when, so the banner needs no approvals read.
+ */
+export const pendingReschedule = z.object({
+  requestId: id,
+  waitingFor: z.string(),
+  /** The viewer asked for it, so **Cancel request** shows. */
+  isOwn: z.boolean(),
+  requestedAt: z.iso.datetime(),
+  /** "Asked by Grace Umeh on 20 Dec 2026." */
+  askedBy: z.string(),
+})
+export type PendingReschedule = z.infer<typeof pendingReschedule>
+
+/** A row as a replaced or current schedule showed it, with what was paid on it. */
+export const rescheduleShownRow = z.object({
+  label: z.string(),
+  dueOn: isoDate,
+  amount,
+  paid: amount,
+  /** The paid part of a split row ("Instalment 3 · part"). */
+  part: z.boolean(),
+  status: z.enum(INSTALMENT_STATUSES),
+})
+export type RescheduleShownRow = z.infer<typeof rescheduleShownRow>
+
+export const rescheduleHistoryInput = z.strictObject({ subscriptionId: id })
+
+/** *Earlier schedules*: each replaced version, newest first. */
+export const rescheduleHistory = z.object({
+  items: z.array(
+    z.object({
+      /** The version this reschedule replaced: "Version 1". */
+      version: z.number().int().min(1),
+      /** "24 monthly instalments from 14 Jan 2027". */
+      months: z.number().int().min(0),
+      firstDueOn: isoDate.nullable(),
+      /** Lagos day it was approved: "replaced 22 Mar 2027". */
+      replacedOn: isoDate,
+      askedBy: z.string(),
+      /** In step order. */
+      approvedBy: z.array(z.string()),
+      reason: rescheduleReason,
+      note: z.string(),
+      currency,
+      /** The rows as they stood when it was approved, struck through with what was paid. */
+      rows: z.array(rescheduleShownRow),
+    }),
+  ),
+})
+export type RescheduleHistory = z.infer<typeof rescheduleHistory>
+
+export const rescheduleRequestViewInput = z.strictObject({ requestId: id })
+
+/** The approval detail's *Now* and *New* side by side, from the frozen request. */
+export const rescheduleRequestView = z.object({
+  status: approvalStatus,
+  subscriptionId: id,
+  inputs: z.object({ months: z.number().int(), nextDueOn: isoDate }),
+  reason: rescheduleReason,
+  note: z.string(),
+  now: z.array(rescheduleShownRow),
+  new: z.array(rescheduleRow),
+  totals: rescheduleTotals,
+  currency,
+  rate: z.object({ rate: z.string(), source: z.enum(FX_RATE_SOURCES), date: isoDate }).nullable(),
+})
+export type RescheduleRequestView = z.infer<typeof rescheduleRequestView>

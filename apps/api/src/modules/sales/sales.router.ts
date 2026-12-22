@@ -42,9 +42,13 @@ import {
 } from './price-sheet.service'
 import { createLink, restoreLink, turnOffLink } from './price-sheet-links'
 import { registerImportRouter } from './register-import.router'
+import { requestRescheduleAndRead } from './reschedule/request'
+import { rescheduleHistory, rescheduleRequestView } from './reschedule/reschedule-read'
+import { startReschedule } from './reschedule/start'
 import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
 import { salesHome } from './sales-home.service'
 import { getSalesSettings, updateSalesSettings } from './sales-settings.service'
+import { subscriptionActivity } from './subscription-activity.service'
 import { createSubscription } from './subscription-create'
 import { subscriptionDraft } from './subscription-draft'
 import { extendOffer } from './subscription-offer'
@@ -121,6 +125,16 @@ const seeEndQuote = requirePermission('sales', 'view', 'see what ending a sale w
 const endSales = requirePermission('sales', 'edit', 'cancel or default subscriptions')
 const endQuoteLimit = userRateLimit('sales.subscriptions.endQuote', 60)
 const endLimit = userRateLimit('sales.subscriptions.end', 20)
+// Reschedule a payment plan (slice 8 plan §6): asking (and Ask again) is Sales edit; history and
+// a request's schedules are Sales view or Finance view, checked in the service (either will do).
+// Caps per person as the ending's: the sheet reads money; the request emails approvers.
+const reschedulePlans = requirePermission('sales', 'edit', 'ask to reschedule a plan')
+const rescheduleStartLimit = userRateLimit('sales.reschedules.start', 60)
+const rescheduleRequestLimit = userRateLimit('sales.reschedules.request', 20)
+// Reads, as the other reads (security L3).
+const rescheduleHistoryLimit = userRateLimit('sales.reschedules.history', 120)
+const rescheduleRequestViewLimit = userRateLimit('sales.reschedules.requestView', 120)
+const subscriptionActivityLimit = userRateLimit('sales.subscriptions.activity', 120)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -381,8 +395,35 @@ export const salesRouter = {
         await sendAll(context.mailer, emails)
         return result
       }),
+    // Slice 8: the sale's audit events (question 2: Sales view, like a unit's Activity).
+    activity: member.sales.subscriptions.activity
+      .use(seeSubscriptions)
+      .use(subscriptionActivityLimit)
+      .handler(({ context, input }) => subscriptionActivity(serviceContext(context), input)),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,
+  },
+  // Slice 8: reschedule a payment plan. Approvers' emails go after the transaction commits.
+  reschedules: {
+    start: member.sales.reschedules.start
+      .use(reschedulePlans)
+      .use(rescheduleStartLimit)
+      .handler(({ context, input }) => startReschedule(serviceContext(context), input)),
+    request: member.sales.reschedules.request
+      .use(reschedulePlans)
+      .use(rescheduleRequestLimit)
+      .handler(async ({ context, input }) => {
+        const { result, emails } = await requestRescheduleAndRead(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return result
+      }),
+    // Sales view or Finance view, checked in the service.
+    history: member.sales.reschedules.history
+      .use(rescheduleHistoryLimit)
+      .handler(({ context, input }) => rescheduleHistory(serviceContext(context), input)),
+    requestView: member.sales.reschedules.requestView
+      .use(rescheduleRequestViewLimit)
+      .handler(({ context, input }) => rescheduleRequestView(serviceContext(context), input)),
   },
   letterTerms: {
     get: member.sales.letterTerms.get

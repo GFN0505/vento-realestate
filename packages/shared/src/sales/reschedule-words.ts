@@ -172,6 +172,11 @@ export const RESCHEDULE_WORDS = {
   expired: {
     paymentLanded: 'A payment landed after this was asked. Ask again.',
     versionChanged: 'The schedule changed after this was asked. Ask again.',
+    /**
+     * Held cash or a reversal: Finance-level facts, so the note (shown in the sale's Activity to
+     * every Sales viewer) never names a receipt, a reversal or AML (security L1).
+     */
+    somethingChanged: 'Something changed on this sale after it was asked. Ask again.',
     startPassed: (on: string) =>
       `The new schedule starts on ${d(on)}, which has passed. Ask again with a later date.`,
   },

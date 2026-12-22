@@ -386,6 +386,19 @@ export const AUDIT_ACTIONS = [
   'sales.schedule.voided',
   /** Extend offer: `before`/`after` deposit due date. */
   'sales.schedule.deposit_moved',
+  /**
+   * Sales slice 8: a reschedule sent for approval. Targets the subscription; metadata
+   * `requestId`, `fromVersion`, `balance`, `currency`, `amountNgn`, `fxRate`, `months`,
+   * `nextDueOn`, `reason`, `entityId`, `projectId`. The **Why?** stays on the request.
+   */
+  'sales.schedule.reschedule_requested',
+  /**
+   * Sales slice 8: a reschedule approved and applied (decisions 0053 and 0054). `before`/`after`
+   * version, regular instalment and end date; metadata `rescheduleId`, `months`, `firstDueOn`, `rowsVoided`,
+   * `rowsAdded`, `partRows`, `carriedCharges`, `balanceBefore`, `balanceAfter`, `currency`, the
+   * approvers and request (`approvalMetadata`).
+   */
+  'sales.schedule.rescheduled',
   // Payments slice 2: collection accounts (target the account, labelled "Wema Bank ··6789").
   'finance.collection_account.created',
   /** `before`/`after` per field; the account number only as its last four digits. */

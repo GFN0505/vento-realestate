@@ -3,6 +3,7 @@ import {
   type EndBlocker,
   type EndKind,
   moneyText,
+  RESCHEDULE_WORDS,
   receiptRef,
   type SubscriptionMoney,
   type SubscriptionStatus,
@@ -14,11 +15,12 @@ import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { approvalRequests, receipts } from '@/db/schema'
 import { conflict } from '@/lib/errors'
+import { RESCHEDULE_ACTION } from '../reschedule/action'
 import { SUBSCRIPTION_TARGET } from '../subscription-access'
 
 // What's in the way of ending a sale (Sales slice 7 plan §5, question 3), in the order checked:
 // the status, overdue for a default, cash held for AML review, a receipt reversal waiting for
-// approval, and an ending already waiting. A refund worked out on suspect or disputed money would
+// approval, an ending already waiting, and (slice 8) a new schedule waiting. A refund worked out on suspect or disputed money would
 // be wrong, so both block until decided. Staff words only: the buyer never sees these.
 
 export const END_ACTION = 'sales.subscription.end' as const
@@ -31,6 +33,8 @@ export type EndFacts = {
   heldReceipt: { id: string; number: number | null } | null
   waitingReversal: { receiptId: string; number: number | null; requestId: string } | null
   waitingEnd: string | null
+  /** Sales slice 8: a reschedule waiting for approval on the sale. */
+  waitingReschedule: string | null
 }
 
 const block = (
@@ -98,6 +102,13 @@ export function blockersFrom(f: EndFacts): EndBlocker[] {
       }),
     )
   }
+  if (f.waitingReschedule) {
+    out.push(
+      block('reschedule_waiting', RESCHEDULE_WORDS.endingBlocked(ref), {
+        requestId: f.waitingReschedule,
+      }),
+    )
+  }
   return out
 }
 
@@ -113,7 +124,8 @@ export async function endFacts(
   money: SubscriptionMoney,
   ownRequestId: string | null = null,
 ): Promise<EndFacts> {
-  const [[held], [reversal], waiting] = await runQueries(db, [
+  const subject = { type: SUBSCRIPTION_TARGET, id: sub.id }
+  const [[held], [reversal], waiting, reschedule] = await runQueries(db, [
     () =>
       db
         .select({ id: receipts.id, number: receipts.number })
@@ -149,8 +161,8 @@ export async function endFacts(
         )
         .orderBy(asc(approvalRequests.id))
         .limit(1),
-    () =>
-      pendingRequestId(db, organizationId, END_ACTION, { type: SUBSCRIPTION_TARGET, id: sub.id }),
+    () => pendingRequestId(db, organizationId, END_ACTION, subject),
+    () => pendingRequestId(db, organizationId, RESCHEDULE_ACTION, subject),
   ])
   return {
     number: sub.number,
@@ -160,6 +172,7 @@ export async function endFacts(
     heldReceipt: held ?? null,
     waitingReversal: reversal ?? null,
     waitingEnd: waiting !== null && waiting !== ownRequestId ? waiting : null,
+    waitingReschedule: reschedule,
   }
 }
 

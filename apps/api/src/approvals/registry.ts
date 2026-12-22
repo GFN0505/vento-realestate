@@ -9,6 +9,7 @@ import { roleUpdatePlugin } from '@/modules/roles/approvals'
 import { discountApprovePlugin } from '@/modules/sales/discount.approvals'
 import { endPlugin } from '@/modules/sales/ending/end.approvals'
 import { priceListApprovePlugin } from '@/modules/sales/price-list.approvals'
+import { reschedulePlugin } from '@/modules/sales/reschedule/reschedule.approvals'
 import { type RegisteredPlugin, registerPlugin } from './plugin'
 
 /**
@@ -27,5 +28,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'sales.discount.approve': registerPlugin(discountApprovePlugin),
     'finance.receipt.reverse': registerPlugin(receiptReversePlugin),
     'sales.subscription.end': registerPlugin(endPlugin),
+    'sales.schedule.reschedule': registerPlugin(reschedulePlugin),
   }
 }

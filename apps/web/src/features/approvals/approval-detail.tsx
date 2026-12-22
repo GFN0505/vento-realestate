@@ -60,7 +60,10 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
       </header>
       <ChangesTable
         changes={detail.summary.changes}
-        adds={detail.summary.subjectRef?.change === 'import'}
+        adds={
+          detail.summary.subjectRef?.kind === 'import_job' &&
+          detail.summary.subjectRef.change === 'import'
+        }
       />
       {rows && <SeeImportRows {...rows} requestId={detail.id} />}
       <div className="flex items-start gap-3 rounded-[10px] bg-muted/40 px-3.5 py-3">

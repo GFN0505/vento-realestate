@@ -279,6 +279,12 @@ Raised by the architect's [build plan](../plans/sales-and-crm-slice-8.md); all t
 2. **Who sees the sale's Activity card** (where reschedule history shows). *Owner's decision:* everyone with Sales view on the sale, as a unit's Activity. *Why:* they already see the sale, and nothing AML-sensitive is recorded against it.
 3. **Who can Ask again.** *Owner's decision:* anyone with Sales edit and access to the sale, not only whoever asked first. *Why:* that person may be away.
 
+## Build questions (decided)
+Raised when the API was built (Sales slice 8 PR 3); both answered as recommended by the owner on 22 Dec 2026.
+
+1. **Held cash for AML review.** *Owner's decision, 22 Dec 2026 (as recommended):* held cash on the sale blocks both asking for a reschedule and approving one, as this spec lists. *Why:* the money position isn't settled while cash is held, so neither step should go ahead on it.
+2. **Ledger entry on approval.** *Owner's decision, 22 Dec 2026 (as recommended):* an approved reschedule makes no ledger entry; the audit trail covers it. *Why:* no money moves; only the schedule rows change.
+
 ## Corrections to earlier docs (for the caller)
 - (Applied 20 Dec 2026.) The payments spec's reschedule example ("₦29,750,000 unpaid", "Balance stays ₦29,750,000.00") uses Adaeze's *paid* figure; her balance after the deposit and legal fee is ₦59,500,000.00. This spec's numbers replace it.
 - Golden thread step 19 reschedules **Tunde Bakare** (C-09), not Adaeze. If the seed rescheduled him, he would no longer be overdue and the J-SAL-04 and J-SAL-06 demos would break; the reschedule should stay a live step (the e2e test does it), with the seed unchanged.

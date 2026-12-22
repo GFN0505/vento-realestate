@@ -6,6 +6,7 @@ import {
   schedulesContract,
   subscriptionReceiptsContract,
 } from '../payments/contract'
+import { subscriptionActivityEvent, subscriptionActivityInput } from './activity-schema'
 import {
   addContractInput,
   allocateInput,
@@ -92,6 +93,15 @@ import {
   sendRemindersOutput,
 } from './reminders-schema'
 import {
+  requestRescheduleInput,
+  rescheduleHistory,
+  rescheduleHistoryInput,
+  rescheduleRequestView,
+  rescheduleRequestViewInput,
+  rescheduleStart,
+  startRescheduleInput,
+} from './reschedule-schema'
+import {
   createReservationInput,
   extendReservationInput,
   reservationById,
@@ -142,6 +152,7 @@ import {
   letterTerms,
   letterTermsInput,
   listSubscriptionsInput,
+  requestRescheduleOutput,
   saveLetterTermsInput,
   subscriptionDetail,
   subscriptionDraft,
@@ -409,6 +420,11 @@ export const salesSubscriptionsContract = {
    * `no_approver`; BAD_REQUEST `effective_on`, `kept_over_received`.
    */
   end: sales.input(endSubscriptionInput).output(endSubscriptionOutput),
+  /**
+   * Slice 8, sales.view. The sale's audit events, newest first (requests asked and approved for an
+   * ending or a reschedule fold into the module's own lines). NOT_FOUND outside scope.
+   */
+  activity: sales.input(subscriptionActivityInput).output(paginated(subscriptionActivityEvent)),
   /** Payments slice 2: the subscription's receipts and a link to each PDF (sales.view). */
   ...subscriptionReceiptsContract,
 }
@@ -569,6 +585,35 @@ export const salesRemindersContract = {
   send: finance.input(sendRemindersInput).output(sendRemindersOutput),
 }
 
+/**
+ * Slice 8: **Reschedule plan** (J-SAL-05, decisions 0053 and 0054). Rides `finance`, as the
+ * schedule and its money do: NOT_FOUND without it. Every id goes through the sale's company and
+ * project limits (NOT_FOUND outside them).
+ */
+export const salesReschedulesContract = {
+  /**
+   * sales.edit, 60 a minute. The sheet: the live rows with what's paid, defaults, blockers
+   * (`not_active`, `nothing_left`, `only_charges_left`, `deposit_unpaid`, `cash_held`,
+   * `reversal_waiting`, `end_waiting`, `reschedule_waiting`), and with `again` an ended request's
+   * inputs (NOT_FOUND when it isn't this sale's, or is still waiting).
+   */
+  start: finance.input(startRescheduleInput).output(rescheduleStart),
+  /**
+   * sales.edit, 20 a minute. Rebuilds the schedule from the stored rows and sends it for approval
+   * (`sales.schedule.reschedule`); nothing changes until the last approval. CONFLICT `stale`, each
+   * blocker's reason, `approval_pending`, `schedule_changed`, `money_mismatch`, `no_rule`,
+   * `no_approver`; BAD_REQUEST `months`, `next_due_on`, `too_small`, `reason_required`.
+   */
+  request: finance.input(requestRescheduleInput).output(requestRescheduleOutput),
+  /** Sales view or Finance view. *Earlier schedules*, newest first. */
+  history: finance.input(rescheduleHistoryInput).output(rescheduleHistory),
+  /**
+   * Sales view or Finance view. A reschedule request's frozen *Now* and *New* rows. NOT_FOUND for
+   * another action's request or a sale outside scope.
+   */
+  requestView: finance.input(rescheduleRequestViewInput).output(rescheduleRequestView),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -598,6 +643,8 @@ export const salesContract = {
   overdue: salesOverdueContract,
   calls: salesCallsContract,
   reminders: salesRemindersContract,
+  /** Slice 8: reschedule a payment plan. */
+  reschedules: salesReschedulesContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }
