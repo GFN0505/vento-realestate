@@ -2765,6 +2765,16 @@ describe('organization isolation: rescheduling a plan (Sales slice 8 PR 3)', {
       const w = await salesRescheduleWorld(tx)
       await w.rule()
       const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      // A reschedule approved and one cancelled before Finance goes: a count and a request link.
+      await w.approved((await w.ask(sub, { months: 18, nextDueOn: addDays(TODAY, 30) })).requestId)
+      const cancelled = await w.ask(sub, { months: 6, nextDueOn: addDays(TODAY, 30) })
+      await w.client(w.grace.user).client.approvals.cancel({ id: cancelled.requestId })
+      const before = await w.client(w.grace.user).client.sales.subscriptions.activity({
+        id: sub,
+        page: 1,
+        pageSize: 50,
+      })
+      expect(before.items.filter((i) => i.approval !== null).length).toBeGreaterThan(0)
       const asked = await w.ask(sub, { months: 12, nextDueOn: addDays(TODAY, 30) })
       // Sales for Parkview only: Victoria Gardens' sale isn't theirs.
       const kemi = await createMember(tx, w.org, { role: 'sales', entityIds: [w.parkview.id] })
@@ -2789,6 +2799,14 @@ describe('organization isolation: rescheduling a plan (Sales slice 8 PR 3)', {
       }
       const waiting = await w.client(w.aisha.user).client.approvals.list({ tab: 'waiting' })
       expect(waiting.items.map((i) => i.id)).not.toContain(asked.requestId)
-      expect((await grace.sales.subscriptions.get({ id: sub })).can.reschedule).toBe(false)
+      // The sale itself shows nothing of reschedules, and Activity links no request (L2).
+      const detail = await grace.sales.subscriptions.get({ id: sub })
+      expect(detail).toMatchObject({
+        pendingReschedule: null,
+        rescheduled: null,
+        can: { reschedule: false },
+      })
+      const activity = await grace.sales.subscriptions.activity({ id: sub, page: 1, pageSize: 50 })
+      expect(activity.items.filter((i) => i.approval !== null)).toEqual([])
     }))
 })

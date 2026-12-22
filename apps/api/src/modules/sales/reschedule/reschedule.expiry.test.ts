@@ -5,6 +5,7 @@ import { expireDue } from '@/approvals/engine'
 import { approvalRequests, auditEvents } from '@/db/schema'
 import { INSTALMENT } from '@/modules/payments/reschedule/reschedule.test-world'
 import { withRollback } from '@/test/db'
+import { createMember } from '@/test/factories'
 import { TODAY } from '../sales.test-world'
 import { type SalesRescheduleWorld, salesRescheduleWorld } from './reschedule.test-world'
 
@@ -147,6 +148,34 @@ describe('a waiting reschedule expires when approved after', T, () => {
       const again = await w.start(w.grace.user, t.sub, t.requestId)
       expect(again.again).toMatchObject({ months: 12, nextDueOn: NEXT })
       expect(again.blockers).toEqual([])
+    }))
+})
+
+describe('what Activity shows of an expiry (security L1)', T, () => {
+  it('a reversal waiting expires it in neutral words: no receipt, reversal or AML for a Viewer', () =>
+    withRollback(async (tx) => {
+      const w = await salesRescheduleWorld(tx)
+      const t = await waiting(w)
+      const reversal = await w.client(w.org.owner).client.finance.receipts.reverse({
+        id: t.receiptIds[0] ?? '',
+        reason: 'wrong_amount',
+        note: 'Typed the wrong amount',
+      })
+      if (reversal.status !== 'pending') throw new Error('expected a reversal request')
+      await expectExpired(w, t, W.somethingChanged)
+      const viewer = await createMember(tx, w.org, { role: 'viewer', name: 'Vera Viewer' })
+      const page = await w.client(viewer.user).client.sales.subscriptions.activity({
+        id: t.sub,
+        page: 1,
+        pageSize: 50,
+      })
+      const expired = page.items.find((i) => i.action === 'approval.expired')
+      expect(expired?.approval?.note).toBe(
+        'Something changed on this sale after it was asked. Ask again.',
+      )
+      const shown = JSON.stringify(page.items)
+      expect(shown).not.toMatch(/RCT-\d+/)
+      expect(shown).not.toMatch(/reversal|AML/i)
     }))
 })
 

@@ -3,6 +3,7 @@ import {
   type Currency,
   lagosTodayIso,
   RESCHEDULE_WORDS,
+  rescheduleRow,
   subscriptionRef,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
@@ -36,8 +37,15 @@ export type AppliedReschedule = ExecuteResult & { subscriptionId: string; resche
 
 const W = RESCHEDULE_WORDS.expired
 
+/** Blockers whose own words name a receipt, a reversal or AML review. */
+const FINANCE_BLOCKERS: ReadonlySet<string> = new Set(['cash_held', 'reversal_waiting'])
+
 type Move = ReschedulePayload['moves'][number]
 const moveKey = (m: Move) => [m.allocationId, m.receiptId, m.amount, m.sourceRowId].join('|')
+
+/** Rows in one canonical form (the schema's own key order), to compare exactly. */
+const rowsText = (rows: readonly unknown[]) =>
+  JSON.stringify(rows.map((r) => rescheduleRow.parse(r)))
 
 /** Same items in the same order. */
 const sameList = (a: readonly string[], b: readonly string[]) =>
@@ -67,7 +75,12 @@ async function recheck(
   }
   if (moneyMoved) throw new StaleError('Money moved after the request', { note: W.paymentLanded })
   const [first] = state.blockers
-  if (first) throw new StaleError(first.reason, { note: first.message })
+  if (first) {
+    // The asker saw the detailed words as a CONFLICT; the stored note is read in Activity by
+    // every Sales viewer, so receipt- and Finance-level blockers get neutral words (security L1).
+    const note = FINANCE_BLOCKERS.has(first.reason) ? W.somethingChanged : first.message
+    throw new StaleError(first.reason, { note })
+  }
   if (p.inputs.nextDueOn < today) {
     throw new StaleError('The next due date has passed', {
       note: W.startPassed(p.inputs.nextDueOn),
@@ -85,6 +98,8 @@ async function recheck(
   })
   if (
     rebuilt.digest !== p.digest ||
+    // What gets inserted is the frozen `after`: it must be exactly the rebuilt rows (I3).
+    rowsText(rebuilt.rows) !== rowsText(p.after) ||
     !sameList(facts.voidIds, p.voidIds) ||
     !sameList(facts.moves.map(moveKey), p.moves.map(moveKey))
   ) {

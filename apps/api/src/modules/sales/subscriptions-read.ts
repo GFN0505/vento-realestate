@@ -583,8 +583,10 @@ export async function getSubscription(
     () => endingState(ctx.db, ctx, sub.id),
     () => rescheduleStateOf(ctx.db, ctx, sub.id),
   ])
-  // Once the sale ended nothing waits on it (the request expires when next decided).
-  const pendingReschedule = ending ? null : reschedules.pendingReschedule
+  // Once the sale ended nothing waits on it (the request expires when next decided). Reschedules
+  // are a Finance feature: without it neither the request nor the count shows (security L2).
+  const finance = ctx.features.has('finance')
+  const pendingReschedule = ending || !finance ? null : reschedules.pendingReschedule
   const seesKyc = hasPermission(ctx.member.permissions, 'compliance', 'view')
   const need = await kycNeed(ctx.db, kyc, sub.contractPriceNgn, today)
   const edit = hasPermission(ctx.member.permissions, 'sales', 'edit')
@@ -690,7 +692,7 @@ export async function getSubscription(
     ending,
     pendingEnd,
     pendingReschedule,
-    rescheduled: reschedules.rescheduled,
+    rescheduled: finance ? reschedules.rescheduled : null,
     version: sub.version,
     can: {
       extendOffer: edit && sub.status === 'offered',

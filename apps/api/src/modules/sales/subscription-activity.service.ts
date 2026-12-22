@@ -7,6 +7,7 @@ import {
 } from '@vento/shared'
 import { and, desc, eq, type SQL, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
+import { actionAvailable } from '@/approvals/availability'
 import { runQueries } from '@/db/run-queries'
 import { auditEvents, subscriptions } from '@/db/schema'
 import { notFound } from '@/lib/errors'
@@ -24,6 +25,7 @@ import { SUBSCRIPTION_TARGET, subscriptionScope } from './subscription-access'
 // again**. Device and IP are never returned.
 
 type Json = Record<string, unknown>
+type Features = Pick<ServiceContext['features'], 'has'>
 
 const asJson = (v: unknown): Json | null =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null
@@ -33,12 +35,18 @@ const FOLDED: SQL = sql`not (${auditEvents.action} in ('approval.requested', 'ap
   and coalesce(${auditEvents.metadata}->>'actionKey', '') in (${END_ACTION}, ${RESCHEDULE_ACTION}))`
 
 /** The request an `approval.*` event is about, with its action and expiry note. */
-function approvalOf(action: string, metadata: Json | null): SubscriptionActivityEvent['approval'] {
+function approvalOf(
+  features: Features,
+  action: string,
+  metadata: Json | null,
+): SubscriptionActivityEvent['approval'] {
   if (!action.startsWith('approval.') || !metadata) return null
   const requestId = metadata.approvalRequestId
   const actionKey = metadata.actionKey
   if (typeof requestId !== 'string' || typeof actionKey !== 'string') return null
   if (!isApprovalActionKey(actionKey)) return null
+  // A request of a feature the organization lacks can't be opened (security L2).
+  if (!actionAvailable(features, actionKey)) return null
   return {
     requestId,
     actionKey,
@@ -47,7 +55,7 @@ function approvalOf(action: string, metadata: Json | null): SubscriptionActivity
 }
 
 export async function subscriptionActivity(
-  ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member'>,
+  ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>,
   input: { id: string; page: number; pageSize: number },
 ) {
   // Scope first: a sale outside it is NOT_FOUND, whatever its trail.
@@ -96,7 +104,7 @@ export async function subscriptionActivity(
       changes: auditFieldChanges(asJson(r.before), asJson(r.after)).filter(
         (c) => c.label === OTHER_DETAILS_CHANGED || c.before !== c.after,
       ),
-      approval: approvalOf(r.action, metadata),
+      approval: approvalOf(ctx.features, r.action, metadata),
     }
   })
   return toPage(items, input, count?.n ?? 0)

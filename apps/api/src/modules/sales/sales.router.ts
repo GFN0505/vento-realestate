@@ -131,6 +131,10 @@ const endLimit = userRateLimit('sales.subscriptions.end', 20)
 const reschedulePlans = requirePermission('sales', 'edit', 'ask to reschedule a plan')
 const rescheduleStartLimit = userRateLimit('sales.reschedules.start', 60)
 const rescheduleRequestLimit = userRateLimit('sales.reschedules.request', 20)
+// Reads, as the other reads (security L3).
+const rescheduleHistoryLimit = userRateLimit('sales.reschedules.history', 120)
+const rescheduleRequestViewLimit = userRateLimit('sales.reschedules.requestView', 120)
+const subscriptionActivityLimit = userRateLimit('sales.subscriptions.activity', 120)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -394,6 +398,7 @@ export const salesRouter = {
     // Slice 8: the sale's audit events (question 2: Sales view, like a unit's Activity).
     activity: member.sales.subscriptions.activity
       .use(seeSubscriptions)
+      .use(subscriptionActivityLimit)
       .handler(({ context, input }) => subscriptionActivity(serviceContext(context), input)),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,
@@ -412,12 +417,13 @@ export const salesRouter = {
         await sendAll(context.mailer, emails)
         return result
       }),
-    history: member.sales.reschedules.history.handler(({ context, input }) =>
-      rescheduleHistory(serviceContext(context), input),
-    ),
-    requestView: member.sales.reschedules.requestView.handler(({ context, input }) =>
-      rescheduleRequestView(serviceContext(context), input),
-    ),
+    // Sales view or Finance view, checked in the service.
+    history: member.sales.reschedules.history
+      .use(rescheduleHistoryLimit)
+      .handler(({ context, input }) => rescheduleHistory(serviceContext(context), input)),
+    requestView: member.sales.reschedules.requestView
+      .use(rescheduleRequestViewLimit)
+      .handler(({ context, input }) => rescheduleRequestView(serviceContext(context), input)),
   },
   letterTerms: {
     get: member.sales.letterTerms.get
