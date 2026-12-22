@@ -1606,6 +1606,36 @@ export async function createImportJob(
 }
 
 /**
+ * A staged sales register import on `project` (Sales slice 5), its rows left out: what an
+ * import's records are stamped with while it is being imported.
+ */
+export async function createSalesRegisterJob(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id' | 'owner'>,
+  project: { id: string },
+  options: { by?: Pick<TestUser, 'id'> } = {},
+) {
+  const [job] = await db
+    .insert(importJobs)
+    .values({
+      organizationId: org.id,
+      kind: 'sales_register',
+      projectId: project.id,
+      fileName: 'parkview-register.xlsx',
+      fileBytes: 21_400,
+      fileSha256: 'e'.repeat(64),
+      sheetName: 'Register',
+      headerRow: 1,
+      mapping: { unitNumber: 'A', unitType: 'B' },
+      rowCount: 2,
+      createdByUserId: (options.by ?? org.owner).id,
+    })
+    .returning()
+  if (!job) throw new Error('sales register job insert failed')
+  return job
+}
+
+/**
  * A vendor (decision 0036): a contact with the vendor role and its profile, written straight to
  * the tables (no audit). BUA Distributors Ltd, VAT registered, cement and blocks, unless given.
  */
@@ -2014,12 +2044,18 @@ export async function createUnits(
     status?: UnitStatus
     areaId?: string | null
     archived?: boolean
+    /** Units a sales register import created. */
+    importJobId?: string
   } = {},
 ) {
   const type = options.type ?? (await createUnitType(db, org, project))
   const numbers =
     options.numbers ??
     Array.from({ length: options.count ?? 1 }, (_, i) => `A-${String(i + 1).padStart(2, '0')}`)
+  // 0077 refuses a unit born reserved, allocated or handed over: a test that wants one as a
+  // starting point writes it with triggers off (the tables' checks still hold).
+  const shortcut = ['reserved', 'allocated', 'handed_over'].includes(options.status ?? 'available')
+  if (shortcut) await db.execute(sql`set local session_replication_role = replica`)
   const rows = await db
     .insert(units)
     .values(
@@ -2032,10 +2068,12 @@ export async function createUnits(
         sizeSqm: type.sizeSqm,
         status: options.status ?? ('available' as const),
         createdByUserId: org.owner.id,
+        importJobId: options.importJobId ?? null,
         ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
       })),
     )
     .returning()
+  if (shortcut) await db.execute(sql`set local session_replication_role = origin`)
   return { type, units: rows }
 }
 
@@ -2133,6 +2171,8 @@ export async function createBuyer(
     address?: string | null
     rcNumber?: string | null
     archived?: boolean
+    /** A buyer a sales register import created (stamps the contact and profile). */
+    importJobId?: string
   } = {},
 ) {
   const [contact] = await db
@@ -2150,6 +2190,7 @@ export async function createBuyer(
       rcNumber: options.rcNumber ?? null,
       roles: ['buyer'],
       createdByUserId: org.owner.id,
+      importJobId: options.importJobId ?? null,
     })
     .returning()
   if (!contact) throw new Error('contact insert failed')
@@ -2157,6 +2198,7 @@ export async function createBuyer(
     organizationId: org.id,
     contactId: contact.id,
     createdByUserId: org.owner.id,
+    importJobId: options.importJobId ?? null,
     ...(options.archived && { archivedAt: new Date(), archivedByUserId: org.owner.id }),
   })
   await db.insert(buyerKyc).values({ organizationId: org.id, contactId: contact.id })

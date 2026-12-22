@@ -59,6 +59,7 @@ import {
   roles,
   salesApplications,
   sessions,
+  subscriptions,
   titleDocuments,
   titleDocumentVersions,
   titleStages,
@@ -2295,7 +2296,7 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
       const held = await w.record(w.tunde.user, sub, '6000000.00', { method: 'cash' })
       const mine = await createOrganization(tx)
       const myEntity = await createEntity(tx, mine, { name: 'Mine Ltd' })
-      const { client } = clientAs(tx, mine.owner)
+      const { client, mailer } = clientAs(tx, mine.owner)
       const before = await receiptRowsOf(tx, w.org.id)
       const fields = {
         entityId: w.victoria.id,
@@ -2340,6 +2341,8 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
         ['account archive', () => client.finance.collectionAccounts.archive({ id: w.access })],
         ['account restore', () => client.finance.collectionAccounts.restore({ id: w.access })],
         ['sales receipts', () => client.sales.subscriptions.receipts({ subscriptionId: sub })],
+        ['statement pdf', () => client.finance.statements.pdf({ subscriptionId: sub })],
+        ['statement email', () => client.finance.statements.email({ subscriptionId: sub })],
         [
           'sales receiptLink',
           () =>
@@ -2353,6 +2356,7 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
         await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
       expect(await receiptRowsOf(tx, w.org.id)).toEqual(before)
+      expect(mailer.messages).toEqual([])
       expect((await client.finance.receipts.list({})).total).toBe(0)
       expect((await client.finance.heldCash.list({})).items).toEqual([])
       expect((await client.finance.collectionAccounts.list({})).total).toBe(0)
@@ -2370,3 +2374,339 @@ async function receiptRowsOf(tx: Parameters<typeof createParcel>[0], organizatio
       .where(eq(collectionAccounts.organizationId, organizationId)),
   }
 }
+
+describe('organization isolation: sales register imports (Sales slice 5)', () => {
+  it("answers not found for another organization's register jobs, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      const staged = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId: staged })
+      const done = await stage(w.client(), w.vg.id, [soldRow(2)], { sha: 'd'.repeat(64) })
+      await w.client().sales.registerImport.check({ jobId: done })
+      await w.client().sales.registerImport.commit({ jobId: done })
+      const before = {
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const r = client.sales.registerImport
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'start',
+          () =>
+            r.start({
+              projectId: w.vg.id,
+              fileName: 'x.xlsx',
+              fileBytes: 1,
+              fileSha256: 'a'.repeat(64),
+              headerRow: 1,
+              mapping: { unitNumber: 'A', unitType: 'B' },
+              rowCount: 1,
+            }),
+        ],
+        ['addRows', () => r.addRows({ jobId: staged, rows: [{ rowNumber: 2, cells: {} }] })],
+        ['check', () => r.check({ jobId: staged })],
+        ['rows', () => r.rows({ jobId: staged, page: 1, pageSize: 10 })],
+        [
+          'fixRow',
+          () => r.fixRow({ jobId: staged, rowNumber: 2, version: 1, fix: { kind: 'skip' } }),
+        ],
+        [
+          'fixGroup',
+          () =>
+            r.fixGroup({
+              jobId: staged,
+              kind: 'asAt',
+              key: 'missing',
+              fix: { date: lagosTodayIso() },
+            }),
+        ],
+        ['commit', () => r.commit({ jobId: staged })],
+        ['discard', () => r.discard({ jobId: staged })],
+        ['list', () => r.list({ projectId: w.vg.id, page: 1, pageSize: 10 })],
+        ['undo', () => r.undo({ jobId: done })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect({
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }).toEqual(before)
+    }))
+
+  it('hides a project outside an admin’s companies', () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      // Funmi is an admin of Parkview only: Victoria Gardens is not hers to import into.
+      await expect(stage(w.client(w.funmi.user), w.vg.id, [soldRow(1)])).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      const jobId = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId })
+      await w.client().sales.registerImport.commit({ jobId })
+      await expect(
+        w.client(w.funmi.user).sales.registerImport.undo({ jobId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        w
+          .client(w.funmi.user)
+          .sales.registerImport.list({ projectId: w.vg.id, page: 1, pageSize: 10 }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+})
+
+describe('organization isolation: allocation (Sales slice 6)', () => {
+  it("answers not found for another organization's allocation and its letters, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { allocationWorld, TO_FIFTY } = await import(
+        '@/modules/sales/allocation/allocation.test-world'
+      )
+      const { unitAllocations } = await import('@/db/schema')
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      await w.allocate({ emailLetter: false })
+      const before = await tx
+        .select()
+        .from(unitAllocations)
+        .where(eq(unitAllocations.organizationId, w.org.id))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const subs = clientAs(tx, mine.owner).client.sales.subscriptions
+      const version = await w.version()
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'allocate',
+          () => subs.allocate({ id: w.sub, expectedVersion: version, emailLetter: false }),
+        ],
+        [
+          'reissueAllocation',
+          () =>
+            subs.reissueAllocation({
+              id: w.sub,
+              expectedVersion: version,
+              reason: 'Not ours',
+              emailLetter: false,
+            }),
+        ],
+        ['letterLink', () => subs.letterLink({ id: w.sub, kind: 'allocation_letter' })],
+        ['emailLetter', () => subs.emailLetter({ id: w.sub, kind: 'allocation_letter' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx.select().from(unitAllocations).where(eq(unitAllocations.organizationId, w.org.id)),
+      ).toEqual(before)
+      expect((await subs.list({ chip: 'ready_to_allocate' })).total).toBe(0)
+    }))
+})
+
+describe('organization isolation: signed contracts (Sales slice 6)', () => {
+  it("answers not found for another organization's sale and contract versions, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')
+      const { salesContractVersions } = await import('@/db/schema')
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const contracts = clientAs(tx, mine.owner, { storage: w.storage }).client.sales.contracts
+      const theirFile = await createReadyFile(tx, mine, {
+        uploadedBy: mine.owner,
+        storage: w.storage,
+        purpose: 'sales_contract',
+      })
+      const calls: [string, () => Promise<unknown>][] = [
+        ['list', () => contracts.list({ subscriptionId: w.sub })],
+        ['add', () => contracts.add({ subscriptionId: w.sub, fileId: theirFile.id })],
+        ['link', () => contracts.link({ id: v.id })],
+        ['remove', () => contracts.remove({ id: v.id, reason: 'Not ours' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Another organization's file id on our own sale is only ever "unavailable".
+      await expect(
+        w.contracts().add({ subscriptionId: w.sub, fileId: theirFile.id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      const kept = await tx
+        .select({ id: salesContractVersions.id })
+        .from(salesContractVersions)
+        .where(eq(salesContractVersions.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: v.id }])
+    }))
+})
+
+describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's sale, lists none of it, and writes nothing", () =>
+    withRollback(async (tx) => {
+      const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
+      const { salesCalls } = await import('@/db/schema')
+      const w = await overdueWorld(tx)
+      const theirCall = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'reached',
+        note: 'Call back on Monday',
+      })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'calls.log',
+          () => client.sales.calls.log({ subscriptionId: w.sales.adaVg, outcome: 'reached' }),
+        ],
+        ['calls.history', () => client.sales.calls.history({ subscriptionId: w.sales.adaVg })],
+        ['calls.removeNote', () => client.sales.calls.removeNote({ callId: theirCall.id })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their company or project named in the filters: empty, never an error.
+      for (const input of [
+        {},
+        { entityId: w.victoria.id },
+        { projectId: w.vg.id },
+        { q: 'Adaeze' },
+      ]) {
+        expect(await client.sales.overdue.list(input)).toMatchObject({ items: [], total: 0 })
+      }
+      const home = await client.sales.home({ entityId: w.victoria.id })
+      expect(home.overdue).toMatchObject({ sales: 0, buyers: 0 })
+      expect(home.overduePanel).toEqual([])
+      expect(home.queue.promises).toEqual([])
+      const kept = await tx
+        .select({ id: salesCalls.id, note: salesCalls.note })
+        .from(salesCalls)
+        .where(eq(salesCalls.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: theirCall.id, note: 'Call back on Monday' }])
+    }))
+})
+
+describe('organization isolation: reminders (Sales slice 7 PR 3)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale, sends nothing, and keeps the switch apart", () =>
+    withRollback(async (tx) => {
+      const { remindersWorld } = await import('@/modules/payments/reminders/reminders.test-world')
+      const { paymentReminders } = await import('@/db/schema')
+      const { randomUUID } = await import('node:crypto')
+      const w = await remindersWorld(tx)
+      const theirs = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      await w.turnOn()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client, mailer } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'reminders.preview',
+          () => client.sales.reminders.preview({ subscriptionIds: [theirs.id] }),
+        ],
+        [
+          'reminders.send',
+          () =>
+            client.sales.reminders.send({ subscriptionIds: [theirs.id], requestKey: randomUUID() }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(mailer.messages).toEqual([])
+      expect(
+        await tx
+          .select({ id: paymentReminders.id })
+          .from(paymentReminders)
+          .where(eq(paymentReminders.organizationId, w.org.id)),
+      ).toEqual([])
+      // Their switch is on; mine reads off and counts none of their buyers.
+      expect(await client.finance.settings.get({})).toMatchObject({
+        remindersOn: false,
+        buyersWithoutEmail: 0,
+      })
+      await client.finance.settings.setReminders({ on: true })
+      expect((await w.client(w.aisha.user).client.finance.settings.get({})).changedByName).toBe(
+        'Aisha Bello',
+      )
+    }))
+})
+
+describe('organization isolation: refunds and Finance home (Sales slice 7 PR 4)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's refund, records nothing, and keeps Home apart", () =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const { refundPayments } = await import('@/db/schema')
+      const w = await refundsWorld(tx)
+      const theirs = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        ['refunds.get', () => client.finance.refunds.get({ subscriptionId: theirs })],
+        [
+          'refunds.recordPayment',
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1000.00')),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx
+          .select({ id: refundPayments.id })
+          .from(refundPayments)
+          .where(eq(refundPayments.organizationId, w.org.id)),
+      ).toEqual([])
+      expect(await client.finance.home({})).toMatchObject({
+        overdue: { sales: 0, buyers: 0 },
+        collected: { amountNgn: '0.00', count: 0, dueThisMonthNgn: '0.00' },
+        refundsDue: [],
+        refundsDueMore: 0,
+      })
+      // Their own Home still sees it.
+      expect((await w.client(w.tunde.user).client.finance.home({})).refundsDue).toHaveLength(1)
+    }))
+})
+
+describe('organization isolation: ending a sale (Sales slice 7 PR 5)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale and ends nothing", () =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const theirs = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: theirs, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await w.status(theirs)).toBe('offered')
+      expect(await w.endingRow(theirs)).toBeNull()
+    }))
+})

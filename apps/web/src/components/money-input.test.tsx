@@ -93,6 +93,17 @@ describe('MoneyInput', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1.5')
   })
 
+  // Click-through, Sales slice 7 PR 8: the "0" added in front of a leading point once left the
+  // caret before the point, so ".5" read as ₦5.
+  it('types a leading point then 5 as fifty kobo, not five naira', async () => {
+    render(<Harness />)
+    const box = screen.getByLabelText('Acquisition cost')
+
+    await userEvent.type(box, '.5')
+
+    expect(screen.getByRole('status')).toHaveTextContent('0.5')
+  })
+
   it('tells screen readers the amount is in naira', () => {
     render(<Harness />)
 

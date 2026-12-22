@@ -86,6 +86,9 @@ export function useProjectAddress() {
     /** Units: the project's price sheet over the grid. */
     openPriceSheet: () =>
       overlay.opened(go((prev) => ({ ...prev, tab: 'units', units: 'price-sheet' }))),
+    /** Units: the project's sales register imports over the grid. */
+    openUnitsImports: () =>
+      overlay.opened(go((prev) => ({ ...prev, tab: 'units', units: 'imports' }))),
     /** Edit from the unit sheet takes its place; closing it shows the unit again. */
     editUnit: (unit: string) =>
       overlay.replaced(go((prev) => ({ ...prev, tab: 'units', unit, units: 'edit' }), true)),

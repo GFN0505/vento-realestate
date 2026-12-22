@@ -207,6 +207,13 @@ export async function storeGenerated(
 
 export type DownloadLink = { url: string; expiresAt: string }
 
+/** Purposes whose files came from outside the organization and aren't malware-scanned yet. */
+const ATTACHMENT_ONLY: ReadonlySet<FilePurpose> = new Set([
+  'application_document',
+  'sales_contract',
+  'kyc_document',
+])
+
 /**
  * A 5-minute link to a file a record of this organization holds, for the purpose the caller
  * holds it under, served with the sniffed type, a forced Content-Disposition and no caching.
@@ -219,10 +226,11 @@ export async function signDownload(
   fileId: string,
   options: { purpose: FilePurpose; disposition: 'inline' | 'attachment'; filename: string },
 ): Promise<DownloadLink> {
-  // A file a stranger sent (an applicant's ID photo or CAC PDF, not yet scanned for malware) is
-  // never opened in the browser: always a download (security review, decision 0047).
-  if (options.purpose === 'application_document' && options.disposition !== 'attachment') {
-    throw new Error('application documents are downloaded as attachments only')
+  // A file from outside (an applicant's ID photo or CAC PDF; a buyer's KYC document or signed
+  // contract staff scanned or received), not yet scanned for malware, is never opened in the browser: always a download
+  // (security review, decisions 0025 and 0047).
+  if (ATTACHMENT_ONLY.has(options.purpose) && options.disposition !== 'attachment') {
+    throw new Error(`${options.purpose} files are downloaded as attachments only`)
   }
   const [file] = await ctx.db
     .select({

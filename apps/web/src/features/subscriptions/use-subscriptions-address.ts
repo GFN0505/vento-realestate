@@ -18,6 +18,17 @@ export function useSubscriptionsAddress() {
     openExtend: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'extend' }))),
     openLetterTerms: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'letter-terms' }))),
     openRecordReceipt: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-receipt' }))),
+    openReissue: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'reissue-allocation' }))),
+    openUploadContract: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'upload-contract' }))),
+    openLogCall: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'log-call' }))),
+    openRemind: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'remind' }))),
+    openRecordRefund: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-refund' }))),
+    /** Cancel subscription or Mark as defaulted (`?sheet=cancel|default`). */
+    openEnd: (kind: 'cancel' | 'default') =>
+      overlay.opened(go((prev) => ({ ...prev, sheet: kind }))),
+    openAllocate: () => overlay.opened(go((prev) => ({ ...prev, allocate: 1 }))),
+    closeAllocate: () =>
+      overlay.close(() => void go((prev) => ({ ...prev, allocate: undefined }), true)),
     closeSheet: () =>
       overlay.close(
         () =>
@@ -26,6 +37,8 @@ export function useSubscriptionsAddress() {
             true,
           ),
       ),
+    /** A `?sheet=` that can't open here (the sale ended, or no right): out of the address. */
+    dropSheet: () => void go((prev) => ({ ...prev, sheet: undefined }), true),
     /** Inside the flow: the unit or buyer picked so far, kept in the address. */
     pick: (patch: { unit?: string; buyer?: string }) =>
       void go((prev) => ({ ...prev, ...patch }), true),

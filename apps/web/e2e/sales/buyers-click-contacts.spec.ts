@@ -106,11 +106,11 @@ test('Contacts: 51 more contacts page by fifty, Previous and Next, and a page pa
     for (let i = 0; i < 50; i++) await make(i)
   })
   await grace.goto('/contacts')
-  await expect(grace.getByText(/^1–50 of 5\d$/)).toBeVisible()
+  await expect(grace.getByText(/^1–50 of (5[1-9]|[6-9]\d)$/)).toBeVisible()
   await expect(grace.getByRole('button', { name: 'Previous' })).toBeDisabled()
   await grace.getByRole('button', { name: 'Next' }).click()
   await expect(grace).toHaveURL(/page=2/)
-  await expect(grace.getByText(/^51–5\d of 5\d$/)).toBeVisible()
+  await expect(grace.getByText(/^51–(5[1-9]|[6-9]\d) of (5[1-9]|[6-9]\d)$/)).toBeVisible()
   await expect(grace.getByRole('button', { name: 'Next' })).toBeDisabled()
   await grace.getByRole('button', { name: 'Previous' }).click()
   await expect(grace.getByText(/^1–50 of /)).toBeVisible()
@@ -186,7 +186,7 @@ test('Profile KYC card in every status shows the right badge, words and buttons 
   await expect(card.getByRole('button', { name: 'Verify KYC' })).toBeEnabled()
   await expect(card.getByRole('button', { name: 'Flag' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Edit KYC' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'View id scan' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Download id scan' })).toBeVisible()
 
   // Verified.
   await ngozi.goto(`/contacts/${chidi}`)

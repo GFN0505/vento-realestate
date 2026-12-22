@@ -15,6 +15,7 @@ const LABELS: Record<Key, string> = {
   holdHours: 'Reservation hold',
   holdLimit: 'Holds per agent',
   offerDays: 'Offer stands for',
+  allocationThresholdPercent: 'Allocation threshold',
   defaultFinishState: 'Default finish',
 }
 
@@ -25,7 +26,12 @@ function valueWords(key: Key, values: SettingsValues): string {
     return v === '' ? 'Not stated' : FINISH_STATE_LABELS[v]
   }
   const v = values[key].trim()
-  if (key === 'discountLimitPercent' || key === 'fxTolerancePercent') return `${v}%`
+  if (
+    key === 'discountLimitPercent' ||
+    key === 'fxTolerancePercent' ||
+    key === 'allocationThresholdPercent'
+  )
+    return `${v}%`
   if (key === 'holdHours') return `${v} hours`
   if (key === 'offerDays') return `${v} days`
   return v

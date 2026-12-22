@@ -386,7 +386,7 @@ export async function saveKycCore(
     hasCacCertificate: docs.some((d) => d.kind === 'cac_certificate'),
   })
   const status = nextStatus(k.status, kycMissing(facts).length === 0, true)
-  await tx
+  const saved = await tx
     .update(buyerKyc)
     .set({
       ...next,
@@ -404,6 +404,10 @@ export async function saveKycCore(
       version: sql`${buyerKyc.version} + 1`,
     })
     .where(and(eq(buyerKyc.organizationId, ctx.organizationId), eq(buyerKyc.contactId, b.id)))
+    .returning({ id: buyerKyc.id })
+  // The record went while this save waited (an import's Undo removes a buyer it added, under the
+  // same buyer → KYC lock order): nothing was saved, and the buyer no longer exists.
+  if (saved.length === 0) throw notFound()
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.kyc.saved',
@@ -524,6 +528,14 @@ async function decide(
   return kycDetail(tx, ctx, b.id)
 }
 
+/** "ID scan · buyer 7c1e9a04b2d3": the random tail of the contact's id (UUID v7 starts with time). */
+export function kycFileName(
+  kind: keyof typeof KYC_DOCUMENT_KIND_LABELS,
+  contactId: string,
+): string {
+  return `${KYC_DOCUMENT_KIND_LABELS[kind]} · buyer ${contactId.replace(/-/g, '').slice(-12)}`
+}
+
 /**
  * A 5-minute link to one of the buyer's KYC documents, replaced ones included (owner answer 2:
  * compliance.edit). Audited in the same transaction. NOT_FOUND for a file not on this KYC.
@@ -552,10 +564,12 @@ export async function kycFileLink(
       target: buyerTarget(b),
       metadata: { fileId: input.fileId, kind: doc.kind },
     })
+    // A download, never opened inline (security review M2: files from outside, not yet scanned,
+    // decision 0025), named by the kind and the contact's id, never the buyer's name.
     return signDownload({ ...ctx, db: tx }, input.fileId, {
       purpose: 'kyc_document',
-      disposition: 'inline',
-      filename: `${b.name} · ${KYC_DOCUMENT_KIND_LABELS[doc.kind]}`,
+      disposition: 'attachment',
+      filename: kycFileName(doc.kind, b.id),
     })
   })
 }

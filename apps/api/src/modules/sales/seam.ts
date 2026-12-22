@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { type EndKind, PROMISE_PAUSE_MAX_DAYS } from '@vento/shared'
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { subscriptions } from '@/db/schema'
+import { subscriptionEndings, subscriptions } from '@/db/schema'
 import type { SeamCtx } from '@/modules/payments/seam'
 import { activateReady } from './activation'
 import { otherVerifierExists } from './kyc-verifiers'
@@ -76,4 +77,71 @@ export async function fxTolerancePercent(
   ctx: Pick<SeamCtx, 'organizationId'>,
 ): Promise<string> {
   return (await salesRules(db, ctx.organizationId)).fxTolerancePercent
+}
+
+/**
+ * The sale's (the alias `s`) promise to pay (slice 7 plan §2, question 10): `promise_on` of its
+ * newest call, of any outcome, while that date is `today` (Lagos) or later; null otherwise. Any
+ * later call (Reached, No answer, Disputes) ends a promise, so a mistaken one is corrected by
+ * logging another call. Newest is by id (uuidv7). Payments' reminder job skips a sale through
+ * this date.
+ */
+export function promisedUntilSql(s: SQL, today: string): SQL<string | null> {
+  return sql<string | null>`(select p.promise_on::text from (select c.promise_on
+      from sales_calls c
+      where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
+      order by c.id desc limit 1) p
+    where p.promise_on >= ${today}::date)`
+}
+
+/**
+ * Until when the sale's (the alias `s`) promise pauses **automatic** reminders, while that is
+ * `today` (Lagos) or later; null otherwise. The newest call decides (`promisedUntilSql`), with a
+ * cap (owner, 15 Dec 2026): a run of promises pauses for at most 30 days from its first promise,
+ * so a buyer can't be kept off reminders by promising again and again. The run is the promises
+ * logged since the latest call of another outcome or the latest payment that counts (a receipt
+ * not reversed), whichever came later: a payment in between starts a new run. Manual reminders
+ * are never paused.
+ */
+export function reminderPauseUntilSql(s: SQL, today: string): SQL<string | null> {
+  const sale = (a: string) =>
+    sql`${sql.raw(a)}.organization_id = ${s}.organization_id and ${sql.raw(a)}.subscription_id = ${s}.id`
+  return sql<string | null>`(select p.until::text from (
+      select least(n.promise_on,
+          (coalesce((select min(c2.created_at) from sales_calls c2
+              where ${sale('c2')} and c2.outcome = 'promised_to_pay'
+                and c2.created_at > coalesce(greatest(
+                  (select max(c3.created_at) from sales_calls c3
+                    where ${sale('c3')} and c3.outcome <> 'promised_to_pay'),
+                  (select max(rc.created_at) from receipts rc
+                    where ${sale('rc')} and rc.status <> 'reversed')),
+                  '-infinity'::timestamptz)),
+            n.created_at) at time zone 'Africa/Lagos')::date + ${PROMISE_PAUSE_MAX_DAYS}::int)
+        as until
+      from (select c.promise_on, c.created_at from sales_calls c
+          where c.organization_id = ${s}.organization_id and c.subscription_id = ${s}.id
+          order by c.id desc limit 1) n
+      where n.promise_on is not null) p
+    where p.until >= ${today}::date)`
+}
+
+/**
+ * How a sale ended, or null while it hasn't (Sales slice 7): Payments refuses a receipt reversal
+ * on an ended sale with these words, since the refund was worked out from its receipts.
+ */
+export async function endingOf(
+  db: DbOrTx,
+  ctx: Pick<SeamCtx, 'organizationId'>,
+  subscriptionId: string,
+): Promise<{ kind: EndKind; endedOn: string } | null> {
+  const [row] = await db
+    .select({ kind: subscriptionEndings.kind, endedOn: subscriptionEndings.endedOn })
+    .from(subscriptionEndings)
+    .where(
+      and(
+        eq(subscriptionEndings.organizationId, ctx.organizationId),
+        eq(subscriptionEndings.subscriptionId, subscriptionId),
+      ),
+    )
+  return row ?? null
 }

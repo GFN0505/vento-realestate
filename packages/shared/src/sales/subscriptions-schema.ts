@@ -7,7 +7,9 @@ import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '..
 import { MAX_PLAN_MONTHS } from '../payments/catalog'
 import { scheduleLine, subscriptionMoney } from '../payments/money-schema'
 import { offeredPlanTemplate } from '../payments/plans-schema'
+import { refundTerms, refundTermsView } from '../payments/refunds-schema'
 import { depositInput, fxRate } from '../payments/schedule-schema'
+import { subscriptionAllocation, subscriptionContract } from './allocation-schema'
 import { kycStatus } from './buyers-schema'
 import {
   DISCOUNT_BASES,
@@ -17,11 +19,13 @@ import {
   LETTER_TERMS_MAX,
   PRICE_CHARGE_BASES,
   PRICE_CHARGE_DUES,
+  SALES_DOCUMENT_KINDS,
   SALES_DOCUMENT_STATUSES,
   SUBSCRIPTION_CHIPS,
   SUBSCRIPTION_SORTS,
   SUBSCRIPTION_STATUSES,
 } from './catalog'
+import { pendingEnd, subscriptionEnding } from './ending-schema'
 import { reservationView, salesReason } from './reservations-schema'
 
 // Subscriptions (Sales slice 3 plan §2, §5): the New subscription flow's draft and create, the
@@ -133,8 +137,12 @@ export const extendOfferInput = z.strictObject({
   emailLetter: z.boolean(),
 })
 
+/** Which of the sale's letters: the letter of offer unless asked (slice 6). */
+export const salesDocumentKind = z.enum(SALES_DOCUMENT_KINDS)
+
 export const letterLinkInput = z.strictObject({
   id,
+  kind: salesDocumentKind.default('letter_of_offer'),
   version: z.number().int().min(1).optional(),
   disposition: z.enum(['inline', 'attachment']).default('attachment'),
   /** For the buyer (Share): refused while the letter has the placeholder terms. */
@@ -146,7 +154,10 @@ export const letterLinkOutput = z.object({
   fileName: z.string(),
 })
 
-export const emailLetterInput = z.strictObject({ id })
+export const emailLetterInput = z.strictObject({
+  id,
+  kind: salesDocumentKind.default('letter_of_offer'),
+})
 export const emailLetterOutput = z.object({ emailed: z.boolean() })
 
 export const letterTermsInput = z.strictObject({ projectId: id })
@@ -162,6 +173,8 @@ export const saveLetterTermsInput = z.strictObject({
       message: `Use ${LETTER_TERMS_MAX.toLocaleString('en-NG')} characters or fewer`,
     })
     .refine((v) => !hasHiddenCharactersInText(v), { message: HIDDEN_CHARACTERS_IN_TEXT_MESSAGE }),
+  /** Slice 7: refund terms (payments). Left out means unchanged. */
+  refund: refundTerms.optional(),
 })
 export const letterTerms = z.object({
   projectId: id,
@@ -169,6 +182,8 @@ export const letterTerms = z.object({
   isPlaceholder: z.boolean(),
   version: z.number().int().min(0),
   updatedByName: z.string().nullable(),
+  /** Slice 7: 0% with no clause until someone sets them. */
+  refund: refundTermsView,
   can: z.object({ edit: z.boolean() }),
 })
 export type LetterTerms = z.infer<typeof letterTerms>
@@ -254,6 +269,10 @@ export const subscriptionRow = z.object({
   overdue: z.boolean(),
   subscribedOn: isoDate,
   offerValidUntil: isoDate,
+  /** Brought in by a sales register import (Sales slice 5): the "Imported" chip. */
+  imported: z.boolean(),
+  /** Slice 6: a current allocation ("Active · Allocated"). */
+  allocated: z.boolean(),
 })
 export type SubscriptionRow = z.infer<typeof subscriptionRow>
 export const subscriptionList = paginated(subscriptionRow).extend({
@@ -262,6 +281,8 @@ export const subscriptionList = paginated(subscriptionRow).extend({
    * same company and project filter: "2 waiting for approval" above the list (PR 6 review).
    */
   waitingApproval: z.number().int().min(0),
+  /** Slice 7: the *Refund due* chip's count; null without Finance view or payments' `finance`. */
+  refundDue: z.number().int().min(0).nullable(),
 })
 
 export const createSubscriptionOutput = z.discriminatedUnion('status', [
@@ -288,6 +309,7 @@ export type CreateSubscriptionOutput = z.infer<typeof createSubscriptionOutput>
 
 export const subscriptionLetter = z.object({
   id,
+  kind: salesDocumentKind,
   number: z.string(),
   version: z.number().int().min(1),
   status: z.enum(SALES_DOCUMENT_STATUSES),
@@ -302,8 +324,17 @@ export const subscriptionDetail = subscriptionRow.extend({
   entityName: z.string(),
   unitTypeName: z.string(),
   salesAgentName: z.string(),
+  /** The day a sales register import brought it in (Lagos); null for a sale made in Vento. */
+  importedOn: isoDate.nullable(),
+  buyer: z.object({
+    id,
+    name: z.string(),
+    /** "a•••@example.com", or null with no email on file (the email switch turns off). */
+    emailMasked: z.string().nullable(),
+  }),
   lines: z.object({
-    priceListName: z.string(),
+    /** Null for an imported sale: it has no price list ("Imported · no price list"). */
+    priceListName: z.string().nullable(),
     listPrice: amount,
     discountAmount: amount,
     discountPercentEntered: z.string().nullable(),
@@ -342,12 +373,79 @@ export const subscriptionDetail = subscriptionRow.extend({
   }),
   money: subscriptionMoney,
   schedule: z.array(scheduleLine),
+  /** The letter of offer's versions, newest first. */
   letters: z.array(subscriptionLetter),
+  /** Slice 6: the allocation letter's versions, newest first. */
+  allocationLetters: z.array(subscriptionLetter),
+  allocation: subscriptionAllocation,
+  /** Slice 6: the signed contract; null without Compliance view (question 8). */
+  contract: subscriptionContract.nullable(),
+  /**
+   * The current signed contract's version number for everyone who sees the sale ("Signed
+   * contract on file · v2", no link); null when there's none.
+   */
+  contractOnFile: z.number().int().min(1).nullable(),
   reservations: z.array(
     reservationView.pick({ id: true, status: true, heldUntil: true, createdByName: true }),
   ),
+  /** Slice 7: how and why it ended; null while it hasn't. */
+  ending: subscriptionEnding.nullable(),
+  /** Slice 7: an ending waiting for approval; null otherwise. */
+  pendingEnd: pendingEnd.nullable(),
   version: z.number().int().min(1),
-  can: z.object({ extendOffer: z.boolean(), shareLetter: z.boolean(), emailLetter: z.boolean() }),
+  can: z.object({
+    extendOffer: z.boolean(),
+    /** The letter of offer. */
+    shareLetter: z.boolean(),
+    emailLetter: z.boolean(),
+    /** Slice 6: the allocation letter, worked out the same way for its own versions. */
+    shareAllocationLetter: z.boolean(),
+    emailAllocationLetter: z.boolean(),
+    /** Sales edit and ready. */
+    allocate: z.boolean(),
+    /**
+     * Sales edit, allocated by letter, the letter issued, under the version cap and nothing
+     * refusing it (`allocation.reissueReasonText` is null): exactly when Reissue would run.
+     */
+    reissueAllocation: z.boolean(),
+    /** Sales edit, the sale not ended, under the version cap. */
+    uploadContract: z.boolean(),
+    /** Compliance view as well as Sales view: list and open the versions. */
+    seeContract: z.boolean(),
+    /** Sales delete (Owner, Admin) with Compliance view: hide a wrong upload. */
+    removeContract: z.boolean(),
+    /** Sales delete with Compliance view: removed versions are listed, struck through. */
+    seeRemovedContracts: z.boolean(),
+    /** Slice 7: Sales edit, offered or active, no ending waiting. Blockers show in the sheet. */
+    cancel: z.boolean(),
+    /** Slice 7: as cancel, active and overdue only. */
+    markDefaulted: z.boolean(),
+  }),
   warnings: z.array(z.string()),
 })
 export type SubscriptionDetail = z.infer<typeof subscriptionDetail>
+
+/** Issue allocation letter and Reissue letter (slice 6): the sale as it now reads, and the letter. */
+export const allocateOutput = z.object({
+  subscription: subscriptionDetail,
+  letter: z.object({
+    id,
+    /** "AL-0031". */
+    number: z.string(),
+    version: z.number().int().min(1),
+    /** After commit: a failed send keeps the allocation ("The letter wasn't emailed…"). */
+    emailed: z.enum(['sent', 'failed', 'skipped']),
+  }),
+})
+export type AllocateOutput = z.infer<typeof allocateOutput>
+
+/** Slice 7: **Cancel subscription** / **Mark as defaulted**: ended at once, or sent for approval. */
+export const endSubscriptionOutput = z.object({
+  subscription: subscriptionDetail,
+  outcome: z.enum(['ended', 'sent_for_approval']),
+  /** "SUB-0044 cancelled. B-07 is available again." or "Sent to Aisha Bello for approval". */
+  notice: z.string(),
+  /** The request, when sent for approval. */
+  requestId: id.nullable(),
+})
+export type EndSubscriptionOutput = z.infer<typeof endSubscriptionOutput>

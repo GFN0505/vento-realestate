@@ -46,7 +46,9 @@ export function PriceCard({ s }: { s: SubscriptionDetail }) {
         Price
       </h2>
       <dl className="flex flex-col divide-y">
-        <Line label="List price" hint={l.priceListName}>
+        {/* An imported sale has no price list (decision 0048): its list price is its contract price
+            in naira (at the sale's rate for a foreign one). */}
+        <Line label="List price" hint={l.priceListName ?? 'Imported · no price list'}>
           {moneyText(l.listPrice, 'NGN')}
         </Line>
         {l.discountAmount !== '0.00' && (

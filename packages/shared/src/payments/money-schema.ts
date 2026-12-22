@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
-import { INSTALMENT_STATUSES, OVERDUE_BUCKETS } from './catalog'
+import { INSTALMENT_STATUSES, OVERDUE_BUCKETS, SCHEDULE_VOID_REASONS } from './catalog'
 
 // The money read model (decision 0042, payments plan §2): `subscriptionMoney`, the only way
 // anyone reads what a subscription has been paid. Amounts in the plan's currency.
@@ -21,6 +21,11 @@ export const subscriptionMoney = z.object({
   held: amount,
   /** Rounded down; 100 only when fully paid. */
   percentPaid: z.number().int().min(0).max(100),
+  /**
+   * `percentPaid` with held AML cash left out, rounded down the same way: what Sales' allocation
+   * threshold is compared with (slice 6, question 1).
+   */
+  clearedPercentPaid: z.number().int().min(0).max(100),
   depositAmount: amount,
   depositReceived: amount,
   /** The deposit row alone; charges due with it don't count. */
@@ -35,6 +40,11 @@ export const subscriptionMoney = z.object({
     })
     .nullable(),
   fullyPaid: z.boolean(),
+  /**
+   * Slice 7: an ended sale's refund (null otherwise). `kept` + `due` = received; `credit` then
+   * reads 0 (what isn't kept is owed back as the refund).
+   */
+  refund: z.object({ due: amount, kept: amount, refunded: amount, outstanding: amount }).nullable(),
 })
 export type SubscriptionMoney = z.infer<typeof subscriptionMoney>
 
@@ -49,5 +59,19 @@ export const scheduleLine = z.object({
   currency,
   paid: amount,
   status: z.enum(INSTALMENT_STATUSES),
+  /** The paid part of a row a reschedule split ("Instalment 3 · part", decision 0054). */
+  part: z.boolean(),
+  /** Why a void row is void; null while live. */
+  voidReason: z.enum(SCHEDULE_VOID_REASONS).nullable(),
 })
 export type ScheduleLine = z.infer<typeof scheduleLine>
+
+/**
+ * The current schedule: every row but those a reschedule replaced (decision 0053). Rows voided
+ * because the sale lapsed or ended still show, as the schedule the sale ended on.
+ */
+export function currentScheduleLines<T extends Pick<ScheduleLine, 'voidReason'>>(
+  lines: readonly T[],
+): T[] {
+  return lines.filter((l) => l.voidReason !== 'rescheduled')
+}

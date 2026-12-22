@@ -37,6 +37,9 @@ const apiEnv = {
   MAP_TILES_LIGHT_URL: 'https://tiles.e2e.invalid/light/{z}/{x}/{y}.png',
   MAP_TILES_DARK_URL: 'https://tiles.e2e.invalid/dark/{z}/{x}/{y}.png',
   MAP_TILES_ATTRIBUTION: '© E2E test tiles © OpenStreetMap contributors',
+  // Specs may set a request's clock with x-vento-test-now (reminders' quiet hours in Lagos); the
+  // API refuses this flag in production and against a database that isn't local.
+  TEST_CLOCK_HEADER: 'on',
 }
 
 export default defineConfig({

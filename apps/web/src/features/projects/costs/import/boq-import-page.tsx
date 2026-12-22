@@ -2,31 +2,33 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { PageHeader } from '@/components/page-header'
+import { JobGone, RecheckDialog } from '@/features/import/flow-notices'
 import { ImportSteps } from '@/features/import/import-steps'
+import { LeaveGuard } from '@/features/import/leave-guard'
+import { MapStep } from '@/features/import/map-step'
+import { StepFooter } from '@/features/import/step-footer'
+import { backFrom, nextOff } from '@/features/import/step-rules'
+import { UploadStep } from '@/features/import/upload-step'
+import { useJobState } from '@/features/import/use-job-state'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { can } from '@/lib/permissions'
 import { ProjectLoadError, ProjectSkeleton } from '../../detail/project-states'
 import { projectQuery } from '../../projects-queries'
+import { BOQ_FIELDS } from './boq-fields'
+import { LazyImportHistory } from './boq-history'
 import { discardImport } from './import-actions'
 import type { Draft } from './import-draft'
-import { LazyImportHistory } from './import-history-lazy'
-import { importCountsQuery, importsQuery } from './import-queries'
+import { importCountsQuery, importsQuery, jobQueries } from './import-queries'
 import { ImportReview } from './import-review'
-import type { ImportSearch, ImportStep as Step } from './import-search'
+import { type ImportSearch, type ImportStep as Step, validateImportSearch } from './import-search'
 import { ImportStep } from './import-step'
 import { IMPORT_COPY, steps } from './import-words'
-import { LeaveGuard } from './leave-guard'
-import { MapStep } from './map-step'
-import { BackToProject, CantImport, JobGone, RecheckDialog } from './page-notices'
+import { BackToProject, CantImport } from './page-notices'
 import { PreviewStep } from './preview-step'
 import { StartProblem } from './start-problem'
-import { StepFooter } from './step-footer'
-import { backFrom, nextOff } from './step-rules'
 import { SummaryStep } from './summary-step'
-import { UploadStep } from './upload-step'
 import { fixedJobs } from './use-fixes'
-import { useJobState } from './use-job-state'
 import { useStartImport } from './use-start-import'
 
 const route = getRouteApi('/_app/_shell/projects/$projectId_/import-boq')
@@ -39,7 +41,7 @@ const route = getRouteApi('/_app/_shell/projects/$projectId_/import-boq')
  */
 export function BoqImportPage() {
   const { projectId } = route.useParams()
-  const search = route.useSearch()
+  const search = validateImportSearch(route.useSearch() as Record<string, unknown>)
   const navigate = route.useNavigate()
   const queryClient = useQueryClient()
   const access = useEffectiveAccess()
@@ -57,7 +59,12 @@ export function BoqImportPage() {
   const sender = useRef<AbortController | null>(null)
   const step: Step = search.step ?? 'upload'
   const job = search.job
-  const state = useJobState(projectId, job, step === 'preview' || step === 'import')
+  const state = useJobState(
+    jobQueries(projectId, job),
+    projectId,
+    job,
+    step === 'preview' || step === 'import',
+  )
   // A summary whose job is staged again (rejected, expired or cancelled): Import isn't done, so
   // the steps don't tick it. The summary's own read (shared cache).
   const history = useQuery({ ...importsQuery(projectId), enabled: step === 'summary' && !!job })
@@ -146,12 +153,16 @@ export function BoqImportPage() {
           {step === 'upload' && (
             <UploadStep
               projectName={p.name}
+              fields={BOQ_FIELDS}
+              words={IMPORT_COPY}
               draft={draft}
               onDraft={setDraft}
               notice={notice ?? (job && !draft ? IMPORT_COPY.pickAgain : null)}
             />
           )}
-          {step === 'map' && draft && <MapStep draft={draft} onDraft={setDraft} />}
+          {step === 'map' && draft && (
+            <MapStep fields={BOQ_FIELDS} words={IMPORT_COPY} draft={draft} onDraft={setDraft} />
+          )}
           {step === 'map' && <StartProblem error={starting.error} projectId={projectId} />}
           {gone && (
             <JobGone onChoose={() => void go({ step: undefined, job: undefined }, true)}>
@@ -186,6 +197,7 @@ export function BoqImportPage() {
               backOff={sending}
               nextOff={nextOff({
                 step,
+                fields: BOQ_FIELDS,
                 draft,
                 sending,
                 staged: state.kind === 'staged',

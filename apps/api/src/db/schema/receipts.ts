@@ -29,6 +29,7 @@ import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { buyerProfiles } from './buyers'
 import { files } from './files'
+import { importJobs } from './imports'
 import { entities, organizations } from './organization'
 import { scheduleRows } from './schedules'
 import { statutoryRules } from './statutory'
@@ -147,7 +148,8 @@ export const receipts = pgTable(
     fxRateDate: date({ mode: 'string' }),
     /** amount for NGN; round(amount × fx_rate, 2) otherwise, pinned by a check. */
     amountNgn: money().notNull(),
-    method: receiptMethod().notNull(),
+    /** Null only for an opening position (paid before Vento Real Estate: the method isn't known). */
+    method: receiptMethod(),
     collectionAccountId: uuid(),
     bankReference: text(),
     note: text(),
@@ -175,10 +177,25 @@ export const receipts = pgTable(
     reversedPdfFileId: uuid(),
     emailedAt: timestamptz(),
     reversedAt: timestamptz(),
+    /** The sales register import an opening position came with (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('receipts_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    foreignKey({
+      name: 'receipts_import_job_fk',
+      columns: [t.organizationId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.id],
+    }),
+    index('receipts_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
+    // One opening position per subscription (payments slice 3).
+    uniqueIndex('receipts_one_opening_per_subscription')
+      .on(t.organizationId, t.subscriptionId)
+      .where(sql`${t.kind} = 'opening'`),
     // Allocations point here with the subscription and currency (they can't differ).
     unique('receipts_org_id_subscription_currency_unique').on(
       t.organizationId,
@@ -268,9 +285,15 @@ export const receipts = pgTable(
       'receipts_amount_ngn',
       sql`${t.amountNgn} = case when ${t.currency} = 'NGN' then ${t.amount} else round(${t.amount} * ${t.fxRate}, 2) end`,
     ),
+    // A receipt has a number, a method and an account; an opening (paid before Vento Real Estate)
+    // has its import and none of them, no bank reference and is never held (decision 0048).
     check(
       'receipts_kind_fields',
-      sql`(${t.kind} = 'receipt') = (${t.number} is not null) and (${t.kind} <> 'receipt' or ${t.collectionAccountId} is not null)`,
+      sql`(${t.kind} = 'receipt') = (${t.number} is not null)
+        and (${t.kind} = 'receipt') = (${t.method} is not null)
+        and (${t.kind} <> 'receipt' or ${t.collectionAccountId} is not null)
+        and (${t.kind} = 'opening') = (${t.importJobId} is not null)
+        and (${t.kind} <> 'opening' or (${t.collectionAccountId} is null and ${t.bankReference} is null and ${t.heldAt} is null))`,
     ),
     check('receipts_held_is_cash', sql`${t.heldAt} is null or ${t.method} = 'cash'`),
     check(
@@ -316,10 +339,24 @@ export const receiptAllocations = pgTable(
     scheduleRowId: uuid().notNull(),
     amount: money().notNull(),
     currency: char({ length: 3 }).notNull(),
+    /**
+     * Sales slice 8 (decision 0054): the allocation this one replaces, when a reschedule split a
+     * part-paid row and moved its money to the part row. Insert-only; each allocation moves once.
+     * Per-receipt reads skip the allocation moved away (`allocations-sql.ts`).
+     */
+    movedFromAllocationId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('receipt_allocations_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'receipt_allocations_moved_from_fk',
+      columns: [t.organizationId, t.movedFromAllocationId],
+      foreignColumns: [t.organizationId, t.id],
+    }),
+    uniqueIndex('receipt_allocations_moved_from_unique')
+      .on(t.movedFromAllocationId)
+      .where(sql`${t.movedFromAllocationId} is not null`),
     foreignKey({
       name: 'receipt_allocations_receipt_fk',
       columns: [t.organizationId, t.receiptId, t.subscriptionId, t.currency],

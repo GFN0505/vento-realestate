@@ -15,6 +15,7 @@ import {
   CHARGE_NAME_MAX,
   FINISH_STATES,
   GRID_PAGE_SIZE,
+  MAX_ALLOCATION_THRESHOLD_PERCENT,
   MAX_BEDROOMS,
   MAX_CHARGES,
   MAX_HOLD_HOURS,
@@ -25,6 +26,7 @@ import {
   MAX_TYPES,
   MAX_UNIT_PRICES,
   MAX_UNITS_PER_RUN,
+  MIN_ALLOCATION_THRESHOLD_PERCENT,
   MIN_HOLD_HOURS,
   MIN_HOLD_LIMIT,
   MIN_OFFER_DAYS,
@@ -48,6 +50,7 @@ import {
   UNIT_NUMBER_PATTERN,
   UNIT_STATUSES,
 } from './catalog'
+import { overduePanelRow, overdueTotals, promiseDueRow } from './overdue-schema'
 import { reservationView } from './reservations-schema'
 
 // Sales slice 1 (plan §4). Inputs are strict and their messages are the forms'. Money is 2-dp
@@ -348,6 +351,13 @@ export const listPriceListsInput = z.strictObject({
 
 // Settings and Home ---------------------------------------------------------------------------
 
+const thresholdMessage = `Enter a whole number from ${MIN_ALLOCATION_THRESHOLD_PERCENT} to ${MAX_ALLOCATION_THRESHOLD_PERCENT}`
+export const allocationThresholdPercent = z
+  .number({ message: thresholdMessage })
+  .int({ message: thresholdMessage })
+  .min(MIN_ALLOCATION_THRESHOLD_PERCENT, { message: thresholdMessage })
+  .max(MAX_ALLOCATION_THRESHOLD_PERCENT, { message: thresholdMessage })
+
 export const updateSalesSettingsInput = z.strictObject({
   expectedVersion: z.number().int().min(0),
   discountLimitPercent,
@@ -376,6 +386,8 @@ export const updateSalesSettingsInput = z.strictObject({
     .optional(),
   /** The finish a new unit type starts with; null = "Not stated"; left out = unchanged. */
   defaultFinishState: finishState.nullable().optional(),
+  /** Slice 6: allocation letters from this whole % of cleared money paid; left out = unchanged. */
+  allocationThresholdPercent: allocationThresholdPercent.optional(),
 })
 
 export const salesHomeInput = z.strictObject({
@@ -692,6 +704,8 @@ export const salesSettings = z.object({
   holdLimit: z.number().int(),
   /** The finish a new unit type starts with; null = "Not stated". */
   defaultFinishState: finishState.nullable(),
+  /** Slice 6: compared with cleared % paid (held cash left out). */
+  allocationThresholdPercent: z.number().int().min(1).max(100),
   /** 0 until the first save (the defaults). */
   version: z.number().int().min(0),
   /** Settings edit with every company: Owner and Admin by default. */
@@ -745,6 +759,36 @@ export const salesHome = z.object({
       }),
     ),
     more: count,
+    /**
+     * Slice 6: sales ready for allocation in scope, oldest activation first (up to 5), and how many
+     * more; only for Sales edit.
+     */
+    allocations: z.array(
+      z.object({
+        subscriptionId: id,
+        /** "SUB-0142". */
+        number: z.string(),
+        unitNumber: z.string(),
+        projectName: z.string(),
+        buyerName: z.string(),
+        /** Cleared % paid (held cash left out), as the rule compares it. */
+        percentPaid: z.number().int().min(0).max(100),
+      }),
+    ),
+    allocationsMore: count,
+    /**
+     * Slice 7: active sales still overdue whose promise to pay is today (Lagos), oldest overdue
+     * first (up to 5); only for someone who can log a call (Sales create or edit).
+     */
+    promises: z.array(promiseDueRow),
+    promisesMore: count,
   }),
+  /**
+   * Slice 7: the *Overdue* tile (Sales and MD), the same figures as the Overdue buyers header over
+   * the same filters.
+   */
+  overdue: overdueTotals,
+  /** Slice 7: the *Overdue buyers* panel, oldest first (up to 5); `overdue.sales` counts all. */
+  overduePanel: z.array(overduePanelRow),
 })
 export type SalesHome = z.infer<typeof salesHome>

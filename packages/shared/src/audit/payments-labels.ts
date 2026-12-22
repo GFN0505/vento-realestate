@@ -9,6 +9,13 @@ type Event = {
 const on = (words: string, e: Event): string =>
   e.targetLabel ? `${words} · ${e.targetLabel}` : words
 
+/** "Imported paid to date for 186 sales" (counts only). */
+function openingWords(words: string, e: Event): string {
+  const n = e.metadata?.count
+  if (typeof n !== 'number') return words
+  return `${words} for ${n === 1 ? '1 sale' : `${n.toLocaleString('en-NG')} sales`}`
+}
+
 export const paymentsWhat = {
   templateCreated: (e: Event) => on('Added a payment plan', e),
   templateUpdated: (e: Event) => on('Changed a payment plan', e),
@@ -36,4 +43,16 @@ export const paymentsWhat = {
   receiptDuplicate: (e: Event) => on('Recorded a receipt with the same reference anyway', e),
   receiptReversed: (e: Event) => on('Reversed a receipt', e),
   receiptEmailed: (e: Event) => on('Emailed a receipt', e),
+  /** "Emailed a statement of account · SUB-0098" or "Downloaded …". */
+  statementIssued: (e: Event) =>
+    on(
+      e.metadata?.delivery === 'email'
+        ? 'Emailed a statement of account'
+        : 'Downloaded a statement of account',
+      e,
+    ),
+  /** "Sent a payment reminder · SUB-0098" (automatic). */
+  reminderSent: (e: Event) => on('Sent a payment reminder', e),
+  openingImported: (e: Event) => on(openingWords('Imported paid to date', e), e),
+  openingUndone: (e: Event) => on(openingWords('Removed imported paid to date', e), e),
 }

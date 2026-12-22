@@ -20,6 +20,8 @@ import {
 } from '@/db/schema'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import { inLagosAt, remindersWorld } from '@/modules/payments/reminders/reminders.test-world'
+import { allocationWorld, TO_FIFTY } from '@/modules/sales/allocation/allocation.test-world'
 import {
   applicationsWorld,
   submitForTest,
@@ -60,6 +62,7 @@ import {
   createRate,
   createReadyFile,
   createRegistration,
+  createSalesRegisterJob,
   createTitleDocument,
   createUnits,
   createUnitType,
@@ -2694,6 +2697,30 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
           result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
         })
       }
+      // The statement of account (Sales slice 7 plan §6): download with Sales view or Finance
+      // view; email the buyer with Sales create or Finance edit (as emailing a letter).
+      const either = (
+        a: [PermissionModule, PermissionAction],
+        b: [PermissionModule, PermissionAction],
+      ) => defaultRoleAllows(role, ...a) || defaultRoleAllows(role, ...b)
+      const statements: [string, boolean, () => Promise<unknown>][] = [
+        [
+          'statements.pdf',
+          either(['sales', 'view'], ['finance', 'view']),
+          () => client.finance.statements.pdf({ subscriptionId: sub }),
+        ],
+        [
+          'statements.email',
+          either(['sales', 'create'], ['finance', 'edit']),
+          () => client.finance.statements.email({ subscriptionId: sub }),
+        ],
+      ]
+      for (const [name, allowed, call] of statements) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'denied',
+        })
+      }
     }),
   )
 })
@@ -2949,6 +2976,354 @@ describe('permissions matrix: reviewing applications', MATRIX, () => {
         expect({ procedure: c.name, result: reason }).toEqual({
           procedure: c.name,
           result: c.allows ? 'allowed' : expect.stringMatching(/^(permission|compliance_needed)$/),
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Importing existing sales (Sales slice 5; owner decision 14 Dec 2026): every step of an import
+ * and its Undo need an Owner or Admin role on top of Sales create (Undo: Sales edit), checked in
+ * middleware; the history is open to Sales view. Only the gate is checked here: past it, a call
+ * may still be refused for its own reasons (a job that isn't the caller's, rows not arrived).
+ */
+async function gateOf(call: () => Promise<unknown>): Promise<string> {
+  try {
+    await call()
+    return 'allowed'
+  } catch (error) {
+    const e = error as { code?: string; data?: { reason?: string } }
+    if (e.code === 'FORBIDDEN') return e.data?.reason ?? 'forbidden'
+    return 'allowed'
+  }
+}
+
+describe('permissions matrix: importing existing sales', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { org, parkview, actor } = await projectsActor(tx, role)
+      const project = await createProject(tx, org, { entityId: parkview.id })
+      const job = await createSalesRegisterJob(tx, org, project, { by: actor })
+      const r = clientAs(tx, actor).client.sales.registerImport
+      const jobId = job.id
+      const cases: {
+        name: string
+        action: 'view' | 'create' | 'edit'
+        call: () => Promise<unknown>
+      }[] = [
+        {
+          name: 'list',
+          action: 'view',
+          call: () => r.list({ projectId: project.id, page: 1, pageSize: 10 }),
+        },
+        {
+          name: 'start',
+          action: 'create',
+          call: () =>
+            r.start({
+              projectId: project.id,
+              fileName: 'register.xlsx',
+              fileBytes: 1,
+              fileSha256: 'a'.repeat(64),
+              headerRow: 1,
+              mapping: { unitNumber: 'A', unitType: 'B' },
+              rowCount: 1,
+            }),
+        },
+        {
+          name: 'addRows',
+          action: 'create',
+          call: () => r.addRows({ jobId, rows: [{ rowNumber: 2, cells: {} }] }),
+        },
+        { name: 'check', action: 'create', call: () => r.check({ jobId }) },
+        { name: 'rows', action: 'create', call: () => r.rows({ jobId, page: 1, pageSize: 10 }) },
+        {
+          name: 'fixRow',
+          action: 'create',
+          call: () => r.fixRow({ jobId, rowNumber: 2, version: 1, fix: { kind: 'skip' } }),
+        },
+        {
+          name: 'fixGroup',
+          action: 'create',
+          call: () => r.fixGroup({ jobId, kind: 'block', key: 'Block Z', fix: { areaId: null } }),
+        },
+        { name: 'commit', action: 'create', call: () => r.commit({ jobId }) },
+        { name: 'undo', action: 'edit', call: () => r.undo({ jobId }) },
+        { name: 'discard', action: 'create', call: () => r.discard({ jobId }) },
+      ]
+      const ownerOrAdmin = role === 'owner' || role === 'admin'
+      for (const c of cases) {
+        const expected = !defaultRoleAllows(role, 'sales', c.action)
+          ? 'permission'
+          : c.action === 'view' || ownerOrAdmin
+            ? 'allowed'
+            : 'owner_or_admin_only'
+        expect({ procedure: c.name, result: await gateOf(c.call) }).toEqual({
+          procedure: c.name,
+          result: expected,
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Allocation (Sales slice 6, plan §5): issuing and reissuing the allocation letter need Sales
+ * edit; reading its link needs Sales view, emailing it Sales create, as the letter of offer.
+ */
+describe('permissions matrix: allocation', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = clientAs(tx, actor)
+      const subs = client.sales.subscriptions
+      const allocated = await outcome(async () =>
+        subs.allocate({ id: w.sub, expectedVersion: await w.version(), emailLetter: false }),
+      )
+      expect({ procedure: 'allocate', result: allocated }).toEqual({
+        procedure: 'allocate',
+        result: defaultRoleAllows(role, 'sales', 'edit') ? 'allowed' : 'denied',
+      })
+      if (allocated === 'denied') await w.allocate({ user: w.org.owner, emailLetter: false })
+      const cases: [string, PermissionAction, () => Promise<unknown>][] = [
+        ['letterLink', 'view', () => subs.letterLink({ id: w.sub, kind: 'allocation_letter' })],
+        ['emailLetter', 'create', () => subs.emailLetter({ id: w.sub, kind: 'allocation_letter' })],
+        [
+          'reissueAllocation',
+          'edit',
+          async () =>
+            subs.reissueAllocation({
+              id: w.sub,
+              expectedVersion: await w.version(),
+              reason: 'Address corrected',
+              emailLetter: false,
+            }),
+        ],
+      ]
+      for (const [name, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'sales', action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Signed contracts (Sales slice 6, question 8): uploading needs Sales edit; listing and opening
+ * need Sales view (FORBIDDEN without it) and Compliance view (NOT_FOUND without it, so Facility
+ * reaches neither); removing needs Sales delete (Owner, Admin).
+ */
+describe('permissions matrix: signed contracts', MATRIX, () => {
+  it("lets only Owner and Admin remove a signed contract (the owner's question 8)", () => {
+    expect(SYSTEM_ROLE_KEYS.filter((r) => defaultRoleAllows(r, 'sales', 'delete'))).toEqual([
+      'owner',
+      'admin',
+    ])
+  })
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')
+      const w = await contractsWorld(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const contracts = w.client(actor).client.sales.contracts
+      const fileId = await w.upload(actor)
+      expect({
+        procedure: 'add',
+        result: await outcome(() => contracts.add({ subscriptionId: w.sub, fileId })),
+      }).toEqual({
+        procedure: 'add',
+        result: defaultRoleAllows(role, 'sales', 'edit') ? 'allowed' : 'denied',
+      })
+      const v = await w.add({ user: w.org.owner })
+      const sees = defaultRoleAllows(role, 'sales', 'view')
+      const reads = !sees
+        ? 'denied'
+        : defaultRoleAllows(role, 'compliance', 'view')
+          ? 'allowed'
+          : 'hidden'
+      const cases: [string, string, () => Promise<unknown>][] = [
+        ['list', reads, () => contracts.list({ subscriptionId: w.sub })],
+        ['link', reads, () => contracts.link({ id: v.id })],
+        [
+          'remove',
+          defaultRoleAllows(role, 'sales', 'delete') ? 'allowed' : 'denied',
+          () => contracts.remove({ id: v.id, reason: 'Wrong buyer' }),
+        ],
+      ]
+      for (const [name, expected, call] of cases) {
+        expect({ procedure: name, result: await visibility(call) }).toEqual({
+          procedure: name,
+          result: expected,
+        })
+      }
+    }),
+  )
+})
+
+/** outcome(), with NOT_FOUND read as 'hidden' (a second permission checked in the service). */
+async function visibility(call: () => Promise<unknown>): Promise<'allowed' | 'denied' | 'hidden'> {
+  try {
+    return await outcome(call)
+  } catch (error) {
+    if ((error as { code?: string }).code === 'NOT_FOUND') return 'hidden'
+    throw error
+  }
+}
+
+/**
+ * Overdue buyers and calls (Sales slice 7 plan §6): the list and a sale's calls with Sales view;
+ * logging a call with Sales create (Facility sees the list but can't log; Viewer reads only).
+ */
+describe('permissions matrix: overdue buyers and calls', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
+      const w = await overdueWorld(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const sub = w.sales.adaVg
+      const cases: [string, PermissionAction, () => Promise<unknown>][] = [
+        ['overdue.list', 'view', () => client.sales.overdue.list({})],
+        ['calls.history', 'view', () => client.sales.calls.history({ subscriptionId: sub })],
+        [
+          'calls.log',
+          'create',
+          () => client.sales.calls.log({ subscriptionId: sub, outcome: 'reached' }),
+        ],
+      ]
+      for (const [name, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'sales', action) ? 'allowed' : 'denied',
+        })
+      }
+      // Removing a note (NDPA): Sales edit or Compliance edit.
+      const logged = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: sub,
+        outcome: 'reached',
+        note: 'Asked to call back after the holidays',
+      })
+      const removes =
+        defaultRoleAllows(role, 'sales', 'edit') || defaultRoleAllows(role, 'compliance', 'edit')
+      expect({
+        procedure: 'calls.removeNote',
+        result: await outcome(() => client.sales.calls.removeNote({ callId: logged.id })),
+      }).toEqual({ procedure: 'calls.removeNote', result: removes ? 'allowed' : 'denied' })
+    }),
+  )
+})
+
+/**
+ * Reminders (Sales slice 7 plan §6): Send reminder with Sales edit; the switch read with Finance
+ * view and changed with Finance edit (every company: built-in roles have no limits here).
+ */
+describe('permissions matrix: reminders', MATRIX, () => {
+  // Send reminder refuses from 20:00 to 08:00 Lagos: the app's clock is a Lagos morning here.
+  inLagosAt()
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { randomUUID } = await import('node:crypto')
+      const w = await remindersWorld(tx)
+      const sub = (await w.activeSale('A-02', { dueOn: w.day(-10) })).id
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, PermissionModule, PermissionAction, () => Promise<unknown>][] = [
+        [
+          'reminders.preview',
+          'sales',
+          'edit',
+          () => client.sales.reminders.preview({ subscriptionIds: [sub] }),
+        ],
+        [
+          'reminders.send',
+          'sales',
+          'edit',
+          () => client.sales.reminders.send({ subscriptionIds: [sub], requestKey: randomUUID() }),
+        ],
+        ['settings.get', 'finance', 'view', () => client.finance.settings.get({})],
+        [
+          'settings.setReminders',
+          'finance',
+          'edit',
+          () => client.finance.settings.setReminders({ on: true }),
+        ],
+      ]
+      for (const [name, module, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Refunds and Finance home (Sales slice 7 plan §6): a refund is read with Sales view or Finance
+ * view; a refund payment recorded with Finance create; Finance home read with Finance view.
+ */
+describe('permissions matrix: refunds and Finance home', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const w = await refundsWorld(tx)
+      const sub = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const either =
+        defaultRoleAllows(role, 'sales', 'view') || defaultRoleAllows(role, 'finance', 'view')
+      const cases: [string, boolean, () => Promise<unknown>][] = [
+        ['refunds.get', either, () => client.finance.refunds.get({ subscriptionId: sub })],
+        [
+          'refunds.recordPayment',
+          defaultRoleAllows(role, 'finance', 'create'),
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1.00')),
+        ],
+        ['home', defaultRoleAllows(role, 'finance', 'view'), () => client.finance.home({})],
+      ]
+      for (const [name, allowed, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
+
+/**
+ * Ending a sale (Sales slice 7 plan §8): the quote is read with Sales view; ending (at once, or
+ * asking for approval) needs Sales edit.
+ */
+describe('permissions matrix: ending a sale', MATRIX, () => {
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const sub = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(sub, 'cancelled')
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, 'sales', 'view' | 'edit', () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          'sales',
+          'view',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: sub, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', 'sales', 'edit', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, module, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, module, action) ? 'allowed' : 'denied',
         })
       }
     }),

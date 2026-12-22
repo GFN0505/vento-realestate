@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   auditEvents,
+  files,
   reservations,
   salesDocuments,
   scheduleRows,
@@ -96,5 +97,45 @@ describe('sales sweep', () => {
           ),
         )
       expect(lapses).toHaveLength(1)
+    }))
+
+  it('serves a lapsed letter as its VOID re-render and refuses to email it', () =>
+    withRollback(async (tx) => {
+      const w = await subscribeWorld(tx)
+      const { client } = w.client(w.grace.user)
+      const out = await client.sales.subscriptions.create(
+        saleInput({
+          unitId: await w.unitId('A-02'),
+          contactId: w.adaeze.id,
+          priceListId: w.list.id,
+          listPrice: '85000000.00',
+          plan: w.plan24,
+          emailLetter: false,
+        }),
+      )
+      if (out.status !== 'created') throw new Error('expected created')
+      const id = out.subscription.id
+      const docOf = async () =>
+        (await tx.select().from(salesDocuments).where(eq(salesDocuments.subscriptionId, id)))[0]
+      const live = await docOf()
+      const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.id, id))
+      await sweepSales(tx, new Date(`${sub?.offerValidUntil}T23:30:00Z`))
+
+      const link = await client.sales.subscriptions.letterLink({ id })
+      expect(link.fileName).toBe('LO-0001-void.pdf')
+      const dead = await docOf()
+      expect(dead).toMatchObject({ status: 'void', fileId: live?.fileId })
+      expect(dead?.voidFileId).not.toBeNull()
+      const [pdf] = await tx
+        .select({ purpose: files.purpose })
+        .from(files)
+        .where(eq(files.id, dead?.voidFileId ?? ''))
+      expect(pdf?.purpose).toBe('letter_of_offer_pdf')
+
+      await expect(client.sales.subscriptions.emailLetter({ id })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'letter_void' },
+        message: 'This letter is void: the offer lapsed. Start a new subscription.',
+      })
     }))
 })

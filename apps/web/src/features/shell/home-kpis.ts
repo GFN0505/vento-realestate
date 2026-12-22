@@ -1,4 +1,4 @@
-import type { PermissionModule, SystemRoleKey } from '@vento/shared'
+import type { FeatureKey, PermissionModule, SystemRoleKey } from '@vento/shared'
 import { can } from '@/lib/permissions'
 import type { KpiGlyphName } from './kpi-glyphs'
 import { canViewModule, type NavAccess } from './nav'
@@ -23,12 +23,17 @@ export type LiveKpi =
   | 'sales_sold_month'
   | 'sales_offers'
   | 'sales_booked'
+  | 'sales_overdue'
+  | 'finance_overdue'
+  | 'finance_collected'
 
 export type HomeKpi = {
   label: string
   icon: KpiGlyphName
   module: PermissionModule
   live?: LiveKpi
+  /** A feature it needs beside its module's (Overdue: payments' ageing, `finance`). */
+  flag?: FeatureKey
 }
 
 const SALES_BOOKED: HomeKpi = {
@@ -36,6 +41,23 @@ const SALES_BOOKED: HomeKpi = {
   icon: 'key-round',
   module: 'sales',
   live: 'sales_booked',
+}
+
+/** Sales slice 7: overdue in naira, from payments' ageing (Sales and the MD). */
+// Sales slice 7 (question 12): counted receipts this Lagos month, with "% of what fell due".
+const COLLECTED: HomeKpi = {
+  label: 'Collected this month',
+  icon: 'hand-coins',
+  module: 'finance',
+  live: 'finance_collected',
+}
+
+const OVERDUE: HomeKpi = {
+  label: 'Overdue',
+  icon: 'calendar-clock',
+  module: 'sales',
+  live: 'sales_overdue',
+  flag: 'finance',
 }
 
 const EXECUTIVE: readonly HomeKpi[] = [
@@ -46,8 +68,8 @@ const EXECUTIVE: readonly HomeKpi[] = [
     module: 'projects',
     live: 'projects_completion',
   },
-  { label: 'Collected this month', icon: 'hand-coins', module: 'finance' },
-  { label: 'Overdue', icon: 'calendar-clock', module: 'sales' },
+  COLLECTED,
+  OVERDUE,
   // Sales slice 3: value activated this year with units sold of all (the MD's tile).
   SALES_BOOKED,
 ]
@@ -74,8 +96,7 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     { label: 'Open issues', icon: 'triangle-alert', module: 'projects', live: 'projects_issues' },
   ],
   // The Sales spec's set: *Units available* from slice 1, *Sold this month* and *Offers waiting*
-  // from slice 3, and *Sales booked* in the fourth place until *Overdue* goes live with slice 6:
-  // no "not live yet" tile on a sales Home (PR 6 review).
+  // from slice 3, and *Overdue* (slice 7) fourth; without `finance` *Sales booked* takes its place.
   sales: [
     { label: 'Sold this month', icon: 'trending-up', module: 'sales', live: 'sales_sold_month' },
     {
@@ -85,13 +106,16 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
       live: 'sales_units_available',
     },
     { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+    OVERDUE,
     SALES_BOOKED,
   ],
   finance: [
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },
-    { label: 'Bank lines to match', icon: 'arrow-left-right', module: 'finance' },
+    // Sales slice 7: *Overdue* (payments' ageing) holds *Bank lines to match*'s place until slice 8.
+    { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     { label: 'Receipts held for AML', icon: 'shield-alert', module: 'compliance' },
-    { label: 'Month-end close', icon: 'calendar-check', module: 'finance' },
+    // PR 7 review: Collected this month takes Month-end close's place until close ships.
+    COLLECTED,
   ],
   hr: [
     { label: 'Payroll this month', icon: 'banknote', module: 'hr' },
@@ -121,6 +145,7 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
   for (const kpi of candidates) {
     if (picked.length === TILES) break
     if (!canViewModule(access, kpi.module)) continue
+    if (kpi.flag && !access.features.has(kpi.flag)) continue
     if (picked.some((p) => p.label === kpi.label)) continue
     picked.push(kpi)
   }
@@ -128,13 +153,12 @@ export function homeKpis(access: NavAccess, roleKey: SystemRoleKey | null): Home
 }
 
 /**
- * The modules Home's numbers still wait for, in tile order. A module with a live tile is live:
- * its other tiles arrive with its next slice, unannounced. The note's words (kpi-note.tsx) load
- * lazily; this test stays here so Home keeps the note's line from the first paint.
+ * The modules Home's numbers still wait for, in tile order: any module with a tile that isn't live
+ * yet (Finance's *Cash* while its *Overdue* is live). The note's words (kpi-note.tsx) load lazily;
+ * this test stays here so Home keeps the note's line from the first paint.
  */
 export function waitingModules(kpis: readonly HomeKpi[]): PermissionModule[] {
-  const live = new Set(kpis.filter((k) => k.live).map((k) => k.module))
-  return [...new Set(kpis.filter((k) => !live.has(k.module)).map((k) => k.module))]
+  return [...new Set(kpis.filter((k) => !k.live).map((k) => k.module))]
 }
 
 export type HomeAccess = NavAccess & { roleKey: SystemRoleKey | null }
@@ -179,13 +203,16 @@ export function needsLandHome(access: HomeAccess): boolean {
 /**
  * "Application from … to review" (slice 4 plan §7): for whoever can act on one, the review's
  * Accept (Sales create and Compliance edit) or Decline (Sales edit), as the server decides.
+ * "A-14 ready for allocation" (slice 6): Sales edit, with Sales alone.
  */
 export function showsSalesQueue(access: HomeAccess): boolean {
   const p = access.permissions
+  if (!canViewModule(access, 'sales')) return false
+  if (can(p, 'sales', 'edit')) return true
   return (
     access.features.has('sales.applications') &&
-    canViewModule(access, 'sales') &&
-    (can(p, 'sales', 'edit') || (can(p, 'sales', 'create') && can(p, 'compliance', 'edit')))
+    can(p, 'sales', 'create') &&
+    can(p, 'compliance', 'edit')
   )
 }
 
@@ -201,6 +228,23 @@ export function showsSalesSection(access: HomeAccess): boolean {
 /** Whether Home needs the Sales chunk and its reads: the *Units available* tile, or the panel. */
 export function needsSalesHome(access: HomeAccess): boolean {
   return showsSalesSection(access) || hasLive(access, 'sales')
+}
+
+/**
+ * Finance's part of Home (Sales slice 7, question 12): the Finance role's queue of refunds to pay,
+ * for whoever records them (Finance create), as the server decides.
+ */
+export function showsFinanceSection(access: HomeAccess): boolean {
+  return (
+    access.roleKey === 'finance' &&
+    canViewModule(access, 'finance') &&
+    can(access.permissions, 'finance', 'create')
+  )
+}
+
+/** Whether Home needs the Finance chunk and its read: a live tile, or the queue. */
+export function needsFinanceHome(access: HomeAccess): boolean {
+  return showsFinanceSection(access) || hasLive(access, 'finance')
 }
 
 /** Whether Home needs the Projects chunk and its reads: a live tile, or the PM's section. */

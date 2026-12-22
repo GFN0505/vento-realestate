@@ -154,7 +154,14 @@ export async function extendOffer(
       { ...next, issuedOn: at.today, issuedByName: ctx.user.name },
       await liveRows(tx, ctx.organizationId, updated),
     )
-    const issued = await issueLetter(tx, { ...seam, userId: ctx.user.id }, updated, snapshot, next)
+    const issued = await issueLetter(
+      tx,
+      { ...seam, userId: ctx.user.id },
+      updated,
+      'letter_of_offer',
+      snapshot,
+      next,
+    )
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       action: 'sales.subscription.offer_extended',
@@ -171,6 +178,9 @@ export async function extendOffer(
     })
     return issued
   })
-  await deliverLetter(ctx, deps.mailer, { letterId: letter.id, emailLetter: input.emailLetter })
+  await deliverLetter(ctx, deps.mailer, 'letter_of_offer', {
+    letterId: letter.id,
+    emailLetter: input.emailLetter,
+  })
   return getSubscription(ctx, input.id, at.today)
 }

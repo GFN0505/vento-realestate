@@ -94,7 +94,7 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
  * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
  * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
  * rules, 0043 requests and purchase orders, 0045 goods received, 0047 sales, 0050 buyers and KYC,
- * 0053 payment plan templates, 0055 branding and price sheet links, 0057 sales, 0062 receipts), named in
+ * 0053 payment plan templates, 0055 branding and price sheet links, 0057 sales, 0062 receipts, 0072 imported sales), named in
  * CONSTRAINT.
  */
 export type GuardName =
@@ -238,6 +238,29 @@ export type GuardName =
   | 'files_copy_source'
   | 'application_form_options_kept'
   | 'application_form_options_fixed'
+  | 'import_jobs_born_staged'
+  | 'import_jobs_undone_now'
+  | 'import_stamp_born'
+  | 'import_stamp_fixed'
+  | 'units_born'
+  | 'unit_allocations_flow'
+  | 'unit_allocations_unit_matches'
+  | 'unit_allocations_kept'
+  | 'sales_contract_versions_flow'
+  | 'sales_calls_flow'
+  | 'payment_reminders_flow'
+  | 'payment_reminder_rows_flow'
+  | 'payment_reminder_requests_kept'
+  | 'refunds_flow'
+  | 'refund_payments_fit'
+  | 'subscription_endings_flow'
+  | 'subscriptions_ended_has_ending'
+  | 'receipts_sale_not_ended'
+  // Sales slice 8 (0087): reschedules, their rows and moved allocations.
+  | 'receipt_allocations_moved'
+  | 'schedule_rows_rescheduled'
+  | 'schedule_reschedules_flow'
+  | 'schedule_reschedules_rows'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -246,6 +269,11 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
+export function isDeadlock(error: unknown): boolean {
+  return findPgError(error)?.code === '40P01'
 }
 
 /** A CHECK constraint (not a guard trigger) refused the write: check_violation naming it. */

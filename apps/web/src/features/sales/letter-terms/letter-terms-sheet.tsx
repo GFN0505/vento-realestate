@@ -8,6 +8,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { useFeature } from '@/features/availability/use-available-features'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { SheetFrame } from '@/features/team/sheet-frame'
@@ -19,11 +20,21 @@ import { client, orpc } from '@/lib/orpc'
 import { SALES_TOAST } from '../sales-toast'
 import type { LetterTermsProps } from './letter-terms-lazy'
 import { letterTermsQuery } from './letter-terms-queries'
+import {
+  keepWords,
+  parseRefund,
+  REFUND_FIELDS,
+  type RefundDraft,
+  RefundTermsFields,
+  refundDraftOf,
+  sameRefund,
+} from './refund-terms-fields'
 
 /**
  * Letter terms (plan §8, pattern: side sheet): the project's terms printed on every letter of
  * offer, written by the developer's lawyers. Until they're saved the letter carries the
  * placeholder and can't go to a buyer. **Save terms** for those who edit documents; others read.
+ * With payments (`finance`), the project's refund terms sit under them (Sales slice 7).
  */
 export function LetterTermsSheet({ open, project, onClose }: LetterTermsProps) {
   const guard: Guard = useRef(null)
@@ -77,11 +88,17 @@ function TermsForm({
   const id = useId()
   const online = useOnline()
   const queryClient = useQueryClient()
+  const refunds = useFeature('finance')
   const start = terms.isPlaceholder ? '' : terms.body
   const [body, setBody] = useState(start)
+  const [refundStart] = useState(() => refundDraftOf(terms.refund))
+  const [refund, setRefund] = useState<RefundDraft>(refundStart)
+  const [refundProblems, setRefundProblems] = useState<Partial<Record<keyof RefundDraft, string>>>(
+    {},
+  )
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const discard = useDiscard(body !== start, guard, onClose)
+  const discard = useDiscard(body !== start || !sameRefund(refund, refundStart), guard, onClose)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -89,6 +106,13 @@ function TermsForm({
     if (body.trim() === '') {
       setProblem('Write the terms')
       document.getElementById(`${id}-body`)?.focus()
+      return
+    }
+    const parsed = refunds ? parseRefund(refund) : null
+    if (parsed && !parsed.ok) {
+      setRefundProblems(parsed.problems)
+      const first = REFUND_FIELDS.find((k) => parsed.problems[k])
+      if (first) document.getElementById(`${id}-${first}`)?.focus()
       return
     }
     if (!online) return setProblem(OFFLINE_SAVE_ERROR)
@@ -99,6 +123,8 @@ function TermsForm({
         projectId: terms.projectId,
         expectedVersion: terms.version,
         body: body.trim(),
+        // Left out without payments: the server keeps what's there.
+        ...(parsed?.ok && { refund: parsed.value }),
       })
       await queryClient.invalidateQueries({ queryKey: orpc.sales.key() })
       discard.saved()
@@ -123,6 +149,17 @@ function TermsForm({
         </p>
         {!terms.isPlaceholder && (
           <p className="whitespace-pre-line rounded-[10px] border p-3.5">{terms.body}</p>
+        )}
+        {refunds && (
+          <dl className="flex flex-col gap-1.5 rounded-[10px] border p-3.5">
+            <dt className="font-medium">Refund terms</dt>
+            <dd className="text-muted-foreground">
+              On cancellation: {keepWords(terms.refund.onCancel)}
+            </dd>
+            <dd className="text-muted-foreground">
+              On default: {keepWords(terms.refund.onDefault)}
+            </dd>
+          </dl>
         )}
       </div>
     )
@@ -162,6 +199,21 @@ function TermsForm({
         </FieldDescription>
         <FieldError>{problem}</FieldError>
       </Field>
+      {refunds && (
+        <RefundTermsFields
+          formId={id}
+          draft={refund}
+          problems={refundProblems}
+          onChange={(patch) => {
+            setRefund((r) => ({ ...r, ...patch }))
+            setRefundProblems((p) => {
+              const next = { ...p }
+              for (const k of Object.keys(patch)) delete next[k as keyof RefundDraft]
+              return next
+            })
+          }}
+        />
+      )}
       <SheetFooter>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={discard.cancel} className="max-md:h-11">

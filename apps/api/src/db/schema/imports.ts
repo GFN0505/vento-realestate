@@ -48,7 +48,7 @@ export const importJobs = pgTable(
     id: id(),
     organizationId: org(),
     kind: importKind().notNull(),
-    /** A BoQ import's project. */
+    /** A BoQ or sales register import's project. */
     projectId: uuid(),
     status: importStatus().notNull().default('staged'),
     fileName: text().notNull(),
@@ -123,7 +123,11 @@ export const importJobs = pgTable(
     index('import_jobs_created_by_idx').on(t.createdByUserId),
     index('import_jobs_imported_by_idx').on(t.importedByUserId),
     index('import_jobs_undone_by_idx').on(t.undoneByUserId),
-    check('import_jobs_boq_project', sql`${t.kind} <> 'boq' or ${t.projectId} is not null`),
+    // `::text`: 0071 adds 'sales_register' to the enum in the same transaction.
+    check(
+      'import_jobs_project_needed',
+      sql`${t.kind}::text not in ('boq', 'sales_register') or ${t.projectId} is not null`,
+    ),
     check('import_jobs_file_name_length', sql`char_length(${t.fileName}) between 1 and 200`),
     check(
       'import_jobs_file_bytes',

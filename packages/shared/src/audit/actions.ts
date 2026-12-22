@@ -293,6 +293,19 @@ export const AUDIT_ACTIONS = [
   'sales.subscription.completed',
   /** System: the offer ended with nothing received. */
   'sales.subscription.lapsed',
+  /**
+   * Slice 7: an ending with money received sent for approval. Targets the subscription;
+   * `metadata.requestId`, `kind`, `reason`, `received`, `currency`, `receivedNgn`, `entityId`,
+   * `projectId`. Never the note's text beyond the request itself.
+   */
+  'sales.subscription.end_requested',
+  /**
+   * Slice 7: a sale cancelled or defaulted (decision 0051). `before`/`after` status; metadata
+   * `endingId`, `reason`, `endedOn`, `received`, `currency`, `unitId`, the approvers and request
+   * (`approvalMetadata`), or none when it ran at once.
+   */
+  'sales.subscription.cancelled',
+  'sales.subscription.defaulted',
   /** A discount above the limit sent for approval: `metadata.requestId`, amount in naira. */
   'sales.discount.requested',
   /** A letter of offer: `metadata.number`, `version`. */
@@ -300,10 +313,45 @@ export const AUDIT_ACTIONS = [
   'sales.document.emailed',
   /** `metadata.reason` (`lapsed`, `ended`). */
   'sales.document.voided',
+  /**
+   * Slice 6: a unit allocated by letter. Targets the subscription; `metadata.number` (AL),
+   * `unitId`, `percentPaid`, `thresholdPercent`. Never an amount, name or address.
+   */
+  'sales.allocation.issued',
+  /**
+   * Slice 6 PR 4: an allocation made before Vento Real Estate, recorded by a sales register
+   * import (no letter). Targets the subscription; `metadata.subscriptionId`, `unitId`,
+   * `allocatedOn`, `jobId`, `source: 'import'`. Ids only.
+   */
+  'sales.allocation.recorded',
+  /** Slice 7: the allocation ended with its sale: `metadata.reason` (the kind), `unitId`. */
+  'sales.allocation.ended',
+  /** Slice 6: a signed contract version: `metadata.subscriptionId`, `entityId`, `versionNo`; never the file name. */
+  'sales.document.uploaded',
+  /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */
+  'sales.contract.removed',
+  /**
+   * Slice 6: a 5-minute download link to a signed contract version: `metadata.entityId`,
+   * `projectId`, `versionNo` (`removed` when it was hidden). Seen with Compliance view only.
+   */
+  'sales.contract.link_issued',
   /** A sale found the buyer's ID expired: KYC back to pending, `metadata.reason = 'id_expired'`. */
   'sales.kyc.reopened',
   /** A project's letter terms: body length before → after, never the text. */
   'sales.letter_terms.updated',
+  /**
+   * Slice 7: a call with the buyer logged on a sale. Targets the subscription;
+   * `metadata.outcome`, `promiseOn` (with a promise), `entityId`, `projectId`. Never the note:
+   * it can hold anything the buyer said.
+   */
+  'sales.call.logged',
+  /** Slice 7: a call's note removed (NDPA). `metadata.callId`, `entityId`, `projectId`; never the text. */
+  'sales.call.note_removed',
+  /**
+   * Slice 7: **Send reminder**, once per send (organization target): `metadata.requestKey`,
+   * `count`, `subscriptionIds`, `reminderIds`, `skipped` (ids and reasons). Ids and counts only.
+   */
+  'sales.reminder.sent',
   // Sales slice 4: the buyer application form. Applications target
   // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
   // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any
@@ -326,6 +374,11 @@ export const AUDIT_ACTIONS = [
   'sales.application.link_locked',
   /** A company's form options: markers only ("Next of kin on", "Declaration changed"), never text. */
   'sales.application_form.updated',
+  // Sales slice 5: the sales register import. Targets the project ("Parkview Residences") with
+  // `metadata.jobId`, `projectId`, `entityId`, `fileName` and counts only (units, sales, buyers,
+  // typesCreated): never a buyer's name, phone or email.
+  'sales.import.imported',
+  'sales.import.undone',
   // Payments (Sales slice 3 PR 3): schedules. They target the subscription.
   /** `metadata.version`, `rows`, `total`, `currency`. */
   'sales.schedule.created',
@@ -352,6 +405,26 @@ export const AUDIT_ACTIONS = [
   /** The last approval: `metadata.reason`, approvers. */
   'finance.receipt.reversed',
   'finance.receipt.emailed',
+  // Payments slice 4: a statement of account drawn (never stored). Targets the subscription with
+  // `metadata.asAt` and `metadata.delivery` (`download` or `email`); never the buyer's details.
+  'finance.statement.issued',
+  // Payments slice 4: reminders. An automatic reminder (actor "System") targets the subscription
+  // with `metadata.reminderId`, `stages`, `rows` (a count), `entityId`, `projectId`; never the
+  // buyer's email or the message. Recorded with the reminder, before the email goes.
+  'finance.reminder.sent',
+  /** The automatic reminders switch (organization target): before → after `remindersOn`. */
+  'finance.reminders.turned_on',
+  'finance.reminders.turned_off',
+  // Payments slice 5: refunds. Target the subscription; `metadata` holds ids, amounts, currency,
+  // NGN figures and the account id only, never the buyer's details.
+  /** The refund due recorded as a sale ended: received, kept, due, the terms and any change. */
+  'finance.refund.due_recorded',
+  /** A refund payment recorded after the bank paid: amount, currency, NGN, account id. */
+  'finance.refund.payment_recorded',
+  // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
+  // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
+  'finance.opening_position.imported',
+  'finance.opening_position.undone',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

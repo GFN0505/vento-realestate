@@ -217,7 +217,18 @@ export const OPEN_SUBSCRIPTION_STATUSES = [
 ] as const satisfies readonly SubscriptionStatus[]
 
 /** The list's chips: `overdue` is worked out from money; `ended` is lapsed, cancelled, defaulted. */
-export const SUBSCRIPTION_CHIPS = ['offered', 'active', 'overdue', 'completed', 'ended'] as const
+export const SUBSCRIPTION_CHIPS = [
+  'offered',
+  'active',
+  'overdue',
+  'completed',
+  'ended',
+  // Slice 6: worked out on read (decision 0049), the same rule as Home's queue.
+  'ready_to_allocate',
+  // Slice 7 (payments slice 5): ended sales with part of their refund still to pay, Finance's
+  // queue as a list (the web shows it with Finance view and `finance`).
+  'refund_due',
+] as const
 export type SubscriptionChip = (typeof SUBSCRIPTION_CHIPS)[number]
 export const SUBSCRIPTION_SORTS = ['subscribed', 'buyer', 'price'] as const
 
@@ -278,3 +289,101 @@ export function subscriptionRef(n: number): string {
 export function letterRef(n: number): string {
   return `LO-${String(n).padStart(4, '0')}`
 }
+
+// Slice 6 (plan §2, decision 0049): allocation. An allocation is a record that a sold unit is this
+// buyer's; the unit's `allocated` status follows it. Readiness is worked out on read.
+
+/** "AL-0031": an allocation letter's number, the same across its versions. */
+export function allocationRef(n: number): string {
+  return `AL-${String(n).padStart(4, '0')}`
+}
+
+/** `letter`: issued in Vento with its AL letter; `import`: recorded from a sales register. */
+export const ALLOCATION_SOURCES = ['letter', 'import'] as const
+export type AllocationSource = (typeof ALLOCATION_SOURCES)[number]
+
+/** How slice 7 ends an allocation (cancel or default); unused before then. */
+export const ALLOCATION_END_REASONS = ['cancelled', 'defaulted'] as const
+export type AllocationEndReason = (typeof ALLOCATION_END_REASONS)[number]
+
+// Slice 7 (plan §2, decision 0051): ending a sale. Cancel from offered or active; mark as
+// defaulted only from active while something is overdue. One ending per sale, never changed.
+
+/** How a sale ends; also the subscription status it ends in. */
+export const END_KINDS = ['cancelled', 'defaulted'] as const
+export type EndKind = (typeof END_KINDS)[number]
+
+export const END_REASONS = ['buyer_asked', 'offer_withdrawn', 'missed_payments', 'other'] as const
+export type EndReason = (typeof END_REASONS)[number]
+
+/** The reasons each kind offers, in the sheet's order. */
+export const END_REASONS_BY_KIND: Readonly<Record<EndKind, readonly EndReason[]>> = {
+  cancelled: ['buyer_asked', 'offer_withdrawn', 'other'],
+  defaulted: ['missed_payments', 'other'],
+}
+
+export const END_REASON_LABELS: Readonly<Record<EndReason, string>> = {
+  buyer_asked: 'Buyer asked to cancel',
+  offer_withdrawn: 'Offer withdrawn',
+  missed_payments: 'Missed payments',
+  other: 'Other',
+}
+
+export const END_KIND_LABELS: Readonly<Record<EndKind, string>> = {
+  cancelled: 'Cancelled',
+  defaulted: 'Defaulted',
+}
+
+/** The ending's **Why?**: 3–500 characters, shown to approvers and kept for good. */
+export const END_NOTE_MIN = 3
+export const END_NOTE_MAX = 500
+
+/** Settings → Sales: allocation letters from this whole % of cleared money paid. */
+export const DEFAULT_ALLOCATION_THRESHOLD_PERCENT = 50
+export const MIN_ALLOCATION_THRESHOLD_PERCENT = 1
+export const MAX_ALLOCATION_THRESHOLD_PERCENT = 100
+
+/**
+ * Why a sale isn't ready for allocation, in the order they're checked and shown (plan §2): the
+ * first that holds is the one reason given.
+ */
+export const ALLOCATION_NOT_READY_REASONS = [
+  'not_sold',
+  'allocated',
+  'below_threshold',
+  'held_cash',
+  'kyc',
+  'overdue',
+  'blocked',
+  'terms_placeholder',
+  'closed',
+] as const
+export type AllocationNotReadyReason = (typeof ALLOCATION_NOT_READY_REASONS)[number]
+
+/** Where a sale stands on allocation (the detail's header and Documents card). */
+export const ALLOCATION_STATES = ['allocated', 'ready', 'not_ready', 'not_applicable'] as const
+export type AllocationState = (typeof ALLOCATION_STATES)[number]
+
+/** Signed contract versions one subscription may have (service cap; the DB checks 1–20). */
+export const SALES_CONTRACT_VERSIONS_MAX = 20
+
+/** Versions one allocation letter may have (service cap; the DB checks it too). */
+export const ALLOCATION_LETTER_VERSIONS_MAX = 20
+
+/** Slice 7: what came of a call with the buyer (plan §2). */
+export const CALL_OUTCOMES = ['reached', 'no_answer', 'promised_to_pay', 'disputes'] as const
+export type CallOutcome = (typeof CALL_OUTCOMES)[number]
+
+/** The Log call sheet's four choices and the history's words. */
+export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
+  reached: 'Reached',
+  no_answer: 'No answer',
+  promised_to_pay: 'Promised to pay',
+  disputes: 'Disputes the amount',
+}
+
+/** A promise is at most this many days ahead (question 10): it can't silence reminders for months. */
+export const PROMISE_MAX_DAYS = 30
+export const CALL_NOTE_MAX = 500
+/** The *Calls and reminders* card shows the newest this many. */
+export const CONTACT_HISTORY_MAX = 10

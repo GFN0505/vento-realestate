@@ -2,6 +2,7 @@ import { FINISH_STATE_LABELS, FINISH_STATES, type FinishState } from '@vento/sha
 import { type ReactNode, useId } from 'react'
 import { NativeSelect } from '@/components/native-select'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { describedBy, LabeledField } from '../form-parts'
 import type { SettingsKey } from './sales-settings-values'
 
@@ -38,11 +39,17 @@ const FIELDS: Record<SettingsKey, FieldSpec> = {
     hint: 'The deposit is due by the end of it. After that an unpaid offer lapses.',
     suffix: 'days',
   },
+  allocationThresholdPercent: {
+    label: 'Allocation threshold',
+    hint: "Allocation letters can be issued once a buyer has paid this much of the total and their KYC is verified. New allocations use it. Letters already issued don't change.",
+    suffix: '%',
+  },
 }
 
 export const GROUPS: { title: string; keys: SettingsKey[] }[] = [
   { title: 'What needs approval', keys: ['discountLimitPercent', 'fxTolerancePercent'] },
   { title: 'Holds and offers', keys: ['holdHours', 'holdLimit', 'offerDays'] },
+  { title: 'Allocation', keys: ['allocationThresholdPercent'] },
 ]
 
 /** "3 days", "2 days 4 h": what a number of hours means, shown inside the field (no shift). */
@@ -91,9 +98,14 @@ export function NumberField({ k, value, error, readOnly, onChange }: FieldProps)
           inputMode={spec.decimal ? 'decimal' : 'numeric'}
           autoComplete="off"
           value={value}
-          disabled={readOnly}
+          // Read-only, not disabled: the value stays readable at full contrast and can be copied.
+          readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
-          className={k === 'holdHours' ? 'pr-32 tabular-nums' : 'pr-16 tabular-nums'}
+          // Plain, not the shaded read-only field: the suffix keeps its contrast on it.
+          className={cn(
+            'read-only:bg-transparent tabular-nums',
+            k === 'holdHours' ? 'pr-32' : 'pr-16',
+          )}
           {...describedBy(id, error, true)}
         />
         <span
@@ -129,6 +141,8 @@ export function FinishField({ value, readOnly, onChange }: FinishProps) {
         name="defaultFinishState"
         value={value}
         disabled={readOnly}
+        // Shown as a value to read, not a faded control.
+        className="disabled:cursor-default disabled:text-foreground disabled:opacity-100"
         onChange={(e) => onChange(e.target.value as FinishState | '')}
         {...describedBy(id, undefined, true)}
       >

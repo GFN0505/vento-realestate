@@ -20,7 +20,7 @@ Once saved, the number shows only as •••••3921. Click **Replace number
 
 **Verify a buyer's KYC**
 1. Open **Sales → Buyers** and click the **Pending verification** chip: these are the buyers waiting for you.
-2. Open a buyer. On the KYC card, click **View** to see the ID scan. It opens for five minutes, and opening it is recorded.
+2. Open a buyer. On the KYC card, click **Download** to save the ID scan. The link works for five minutes, and every download is recorded.
 3. Check the details against the scan, then click **Verify KYC**. The dialog lists what you checked. Add a note if you like; it's needed when the KYC was flagged or the buyer holds public office.
 4. Click **Verify KYC**. The card reads "Verified by Ngozi Adeyemi, 12 Nov 2026".
 

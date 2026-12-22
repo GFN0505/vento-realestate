@@ -13,6 +13,10 @@ export const pool = new Pool({
   connectionTimeoutMillis: 5_000,
   statement_timeout: 30_000,
   idle_in_transaction_session_timeout: 30_000,
+  // No JIT: our reads are short OLTP queries whose correlated subqueries (money, overdue,
+  // readiness) carry large cost estimates, so Postgres compiled them on every call. At 2,000
+  // sales, compiling took 0.5 s of a 0.52 s Home read (slice 6 perf test).
+  options: '-c jit=off',
 })
 
 // An idle client dropped by Postgres (restart, failover) emits here; without a listener it crashes the process.

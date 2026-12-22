@@ -7,6 +7,15 @@ import {
   subscriptionReceiptsContract,
 } from '../payments/contract'
 import {
+  addContractInput,
+  allocateInput,
+  contractLinkInput,
+  contractVersion,
+  listContractsInput,
+  reissueAllocationInput,
+  removeContractInput,
+} from './allocation-schema'
+import {
   applicationForm,
   applicationFormInput,
   applicationFormPdfInput,
@@ -48,6 +57,14 @@ import {
   updateBuyerInput,
 } from './buyers-schema'
 import {
+  contactHistory,
+  contactHistoryInput,
+  logCallInput,
+  removeCallNoteInput,
+  salesCall,
+} from './calls-schema'
+import { endQuote, endQuoteInput, endSubscriptionInput } from './ending-schema'
+import {
   flagKycInput,
   kycByContact,
   kycDetail,
@@ -56,6 +73,7 @@ import {
   saveKycInput,
   verifyKycInput,
 } from './kyc-schema'
+import { listOverdueInput, overdueList } from './overdue-schema'
 import {
   combinedSheetInput,
   combinedSheetView,
@@ -66,6 +84,13 @@ import {
   priceSheetView,
   restorePriceSheetLinkInput,
 } from './price-sheet-schema'
+import { salesRegisterImportContract } from './register-import-contract'
+import {
+  previewRemindersInput,
+  reminderPreview,
+  sendRemindersInput,
+  sendRemindersOutput,
+} from './reminders-schema'
 import {
   createReservationInput,
   extendReservationInput,
@@ -105,10 +130,12 @@ import {
   updateUnitTypeInput,
 } from './schema'
 import {
+  allocateOutput,
   createSubscriptionInput,
   createSubscriptionOutput,
   emailLetterInput,
   emailLetterOutput,
+  endSubscriptionOutput,
   extendOfferInput,
   letterLinkInput,
   letterLinkOutput,
@@ -346,10 +373,42 @@ export const salesSubscriptionsContract = {
    * `extend_too_far`, `date_in_past`.
    */
   extendOffer: sales.input(extendOfferInput).output(subscriptionDetail),
-  /** sales.view. A 5-minute link to the letter (the current version unless asked). CONFLICT `pdf_failed`. */
+  /**
+   * sales.view. A 5-minute link to the letter of `kind` (the current version unless asked).
+   * NOT_FOUND for a kind the sale doesn't have; CONFLICT `pdf_failed`, `terms_placeholder` (share).
+   */
   letterLink: sales.input(letterLinkInput).output(letterLinkOutput),
-  /** sales.create. Emails the current letter to the buyer only. CONFLICT `no_email`, `letter_void`. */
+  /**
+   * sales.create. Emails the current letter of `kind` to the buyer only. CONFLICT `no_email`,
+   * `letter_void`, `terms_placeholder`.
+   */
   emailLetter: sales.input(emailLetterInput).output(emailLetterOutput),
+  /**
+   * Slice 6, sales.edit. One transaction: allocation letter AL-0001 v1, the allocation and the
+   * unit `allocated`; emailed after commit. CONFLICT `stale`, `not_sold`, `already_allocated`,
+   * `below_threshold`, `held_cash`, `kyc_not_satisfied`, `overdue`, `sales_blocked`,
+   * `terms_placeholder`, `project_archived`.
+   */
+  allocate: sales.input(allocateInput).output(allocateOutput),
+  /**
+   * Slice 6, sales.edit. The allocation letter's next version (same AL number, today's figures);
+   * the allocation is unchanged. CONFLICT `stale`, `not_allocated`, `import_allocation`,
+   * `terms_placeholder`, `letter_void`.
+   */
+  reissueAllocation: sales.input(reissueAllocationInput).output(allocateOutput),
+  /**
+   * Slice 7, sales.view. What ending as `kind` would do: received, the refund quote, blockers
+   * (`not_endable`, `fully_paid`, `not_overdue`, `cash_held`, `reversal_waiting`, `end_waiting`) and the
+   * effects. BAD_REQUEST `effective_on`.
+   */
+  endQuote: sales.input(endQuoteInput).output(endQuote),
+  /**
+   * Slice 7, sales.edit. Nothing received: ends at once. Money received: through
+   * `sales.subscription.end` (Finance, then Owner). CONFLICT `stale`, `not_endable`, `fully_paid`,
+   * `not_overdue`, `cash_held`, `reversal_waiting`, `end_waiting`, `money_received`, `no_rule`,
+   * `no_approver`; BAD_REQUEST `effective_on`, `kept_over_received`.
+   */
+  end: sales.input(endSubscriptionInput).output(endSubscriptionOutput),
   /** Payments slice 2: the subscription's receipts and a link to each PDF (sales.view). */
   ...subscriptionReceiptsContract,
 }
@@ -437,6 +496,79 @@ export const salesApplicationFormContract = {
   pdf: applications.input(applicationFormPdfInput).output(z.file()),
 }
 
+/**
+ * Slice 6: the signed contract of sale, one per subscription with versions (question 8). Every
+ * procedure is NOT_FOUND outside the sale's company and project limits.
+ */
+export const salesContractsContract = {
+  /**
+   * sales.view and compliance.view (NOT_FOUND without it). Newest first; removed versions only
+   * for sales.delete, marked.
+   */
+  list: sales.input(listContractsInput).output(z.array(contractVersion)),
+  /**
+   * sales.edit. The caller's finished `sales_contract` upload becomes the next version. CONFLICT
+   * `sale_ended`, `too_many_versions`; BAD_REQUEST `file_unavailable`, `signed_on_future`,
+   * `signed_on_before_sale`.
+   */
+  add: sales.input(addContractInput).output(contractVersion),
+  /**
+   * sales.view and compliance.view. A 5-minute download link, never inline (audited). NOT_FOUND
+   * without Compliance view, or for a removed version unless sales.delete.
+   */
+  link: sales.input(contractLinkInput).output(letterLinkOutput),
+  /** sales.delete. Hides a wrong upload with a reason (kept, never deleted). CONFLICT `already_removed`. */
+  remove: sales.input(removeContractInput).output(contractVersion),
+}
+
+/**
+ * Slice 7: Overdue buyers, from payments' ageing (decision 0042). Only active sales age; company
+ * and project limits apply, and `entityId` / `projectId` narrow within them (outside: empty).
+ */
+export const salesOverdueContract = {
+  /** sales.view, 120 a minute. Paginated rows with the filtered set's totals; empty without `finance`. */
+  list: sales.input(listOverdueInput).output(overdueList),
+}
+
+/**
+ * Slice 7: calls with the buyer about one sale, append-only. NOT_FOUND outside the sale's company
+ * and project limits.
+ */
+export const salesCallsContract = {
+  /**
+   * sales.create, 30 a minute. CONFLICT `sale_ended` (cancelled, defaulted or lapsed),
+   * `sale_not_live` (paid in full); BAD_REQUEST `promise_date` (the date moved out of the window,
+   * e.g. past midnight).
+   */
+  log: sales.input(logCallInput).output(salesCall),
+  /**
+   * sales.view, 120 a minute. The newest 10 calls and reminders, merged, and the promise; notes
+   * only for Sales create or edit.
+   */
+  history: sales.input(contactHistoryInput).output(contactHistory),
+  /**
+   * Sales edit or Compliance edit. Erases a call's note for good (NDPA); the call stays.
+   * Idempotent. NOT_FOUND outside the sale's company and project limits.
+   */
+  removeNote: sales.input(removeCallNoteInput).output(salesCall),
+}
+
+/**
+ * Slice 7: **Send reminder** (payments' words and record, so it rides `finance`). Sales edit,
+ * within the sales' company and project limits: any id outside them is NOT_FOUND for the whole
+ * call. Up to 50 sales (BAD_REQUEST beyond).
+ */
+const finance = forFeature('finance')
+export const salesRemindersContract = {
+  /** sales.edit, 30 a minute. Each buyer's email exactly as it would go, or why it's skipped. */
+  preview: finance.input(previewRemindersInput).output(reminderPreview),
+  /**
+   * sales.edit, 30 a minute. Records each reminder, then emails after commit. Idempotent on
+   * `requestKey`. Skips `no_email`, `reminded_today`, `not_overdue_or_due`.
+   */
+  send: finance.input(sendRemindersInput).output(sendRemindersOutput),
+}
+
 export const salesContract = {
   contacts: salesContactsContract,
   buyers: salesBuyersContract,
@@ -458,6 +590,14 @@ export const salesContract = {
   /** Slice 4: the buyer application form and each company's form options. */
   applications: salesApplicationsContract,
   applicationForm: salesApplicationFormContract,
+  /** Slice 5: import existing sales from a sales register (decision 0048). */
+  registerImport: salesRegisterImportContract,
+  /** Slice 6: signed contracts of sale. */
+  contracts: salesContractsContract,
+  /** Slice 7: Overdue buyers and calls. */
+  overdue: salesOverdueContract,
+  calls: salesCallsContract,
+  reminders: salesRemindersContract,
   /** sales.view. The *Units available* tile and *Availability* panel; scope-limited. */
   home: sales.input(salesHomeInput).output(salesHome),
 }

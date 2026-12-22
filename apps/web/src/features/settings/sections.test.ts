@@ -1,4 +1,4 @@
-import { defaultPermissions, defaultRole } from '@vento/shared'
+import { defaultPermissions, defaultRole, type FeatureKey } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import {
   type SettingsSection,
@@ -46,6 +46,21 @@ describe('settings sections', () => {
     const sections = visibleSections(access('sales'))
     expect(sections.map((s) => s.label)).toEqual(['My security'])
     expect(showsSettingsNav(sections)).toBe(false)
+  })
+
+  it('opens Payment plans to Finance (no Settings) for Automatic reminders, only with finance', () => {
+    const finance = { permissions: defaultPermissions(defaultRole('finance')), allEntities: true }
+    const flags = (...keys: FeatureKey[]) =>
+      new Map(keys.map((k) => [k, { earlyAccess: false }] as const))
+    const on = flags('sales', 'finance')
+    expect(visibleSections({ ...finance, features: on }).map((s) => s.label)).toEqual([
+      'Payment plans',
+      'My security',
+    ])
+    const off = flags('sales')
+    expect(visibleSections({ ...finance, features: off }).map((s) => s.label)).toEqual([
+      'My security',
+    ])
   })
 
   it('sends /settings to My security for a role without settings view, on any screen', () => {

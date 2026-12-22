@@ -23,3 +23,8 @@ export function hasHiddenCharactersInText(value: string): boolean {
 }
 
 export const HIDDEN_CHARACTERS_IN_TEXT_MESSAGE = 'Remove hidden characters, like tabs'
+
+/** "Adaeze's", "Parkview Residences'": a name's possessive in the product's English. */
+export function possessive(name: string): string {
+  return /s$/i.test(name) ? `${name}'` : `${name}'s`
+}

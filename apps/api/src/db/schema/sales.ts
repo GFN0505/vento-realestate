@@ -28,6 +28,7 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { projectAreas, projects } from './projects'
 
@@ -107,10 +108,22 @@ export const units = pgTable(
     createdByUserId: byUser().notNull(),
     archivedAt: timestamptz(),
     archivedByUserId: byUser(),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('units_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    // The import that created it, on the same project (decision 0048).
+    foreignKey({
+      name: 'units_import_job_fk',
+      columns: [t.organizationId, t.projectId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.projectId, importJobs.id],
+    }),
+    index('units_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
     // Prices now, reservations and subscriptions later: (organization_id, project_id, unit_id).
     unique('units_org_project_id_unique').on(t.organizationId, t.projectId, t.id),
     foreignKey({
@@ -305,6 +318,8 @@ export const salesSettings = pgTable(
     holdLimit: smallint().notNull().default(10),
     /** The finish a new unit type starts with (Add units); null = not stated. */
     defaultFinishState: finishState(),
+    /** Slice 6: allocation letters from this whole % of cleared money paid. */
+    allocationThresholdPercent: smallint().notNull().default(50),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,
@@ -319,5 +334,9 @@ export const salesSettings = pgTable(
     check('sales_settings_offer_range', sql`${t.offerDays} between 1 and 30`),
     check('sales_settings_fx_tolerance_range', sql`${t.fxTolerancePercent} between 0 and 100`),
     check('sales_settings_hold_limit_range', sql`${t.holdLimit} between 1 and 200`),
+    check(
+      'sales_settings_allocation_threshold_range',
+      sql`${t.allocationThresholdPercent} between 1 and 100`,
+    ),
   ],
 )

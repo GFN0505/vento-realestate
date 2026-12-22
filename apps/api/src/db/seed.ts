@@ -54,11 +54,14 @@ import {
   staffInvitations,
   users,
 } from './schema'
+import { seedAllocations } from './seed-allocations'
 import { seedApplications } from './seed-applications'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
+import { seedEndings } from './seed-endings'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedOverdue } from './seed-overdue'
 import { seedPaymentPlans } from './seed-payments'
 import { seedProcurement } from './seed-procurement'
 import { seedProjects } from './seed-projects'
@@ -580,6 +583,9 @@ async function seed() {
   const branding = await seedVentoBranding()
   const sold = await seedVentoSubscriptions()
   const money = await seedVentoReceipts()
+  const allocated = await seedVentoAllocations()
+  const chased = await seedVentoOverdue()
+  const ended = await seedVentoEndings()
   const applied = await seedVentoApplications()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
@@ -612,7 +618,11 @@ async function seed() {
     discountsWaiting: sold.pending,
     reservations: sold.reserved,
     bankAccounts: money.accounts,
-    receipts: money.receipts,
+    receipts: money.receipts + allocated.receipts,
+    allocations: allocated.allocations,
+    calls: chased.calls,
+    salesEnded: ended.ended,
+    refundPayments: ended.refundPayments,
     applicationLinks: applied.sent + applied.expired + applied.submitted,
     applicationsToReview: applied.submitted,
   })
@@ -1065,6 +1075,78 @@ async function seedVentoReceipts() {
     organizationId: org.id,
     aisha: await person('aisha@ventohomes.ng'),
     grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Allocations (seed-allocations.ts): Adaeze at 52% and ready, Chidi at 65% with AL-0001 and B-02
+ * allocated. After the receipts.
+ */
+async function seedVentoAllocations() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedAllocations(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * The overdue chase (seed-overdue.ts): Grace's reminder to Tunde Bakare, then her call in which he
+ * promised to pay today. Automatic reminders stay off.
+ * After the allocations.
+ */
+async function seedVentoOverdue() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedOverdue(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * Endings (seed-endings.ts): Lekki Pearl's refund terms, Femi Adebayo's sale defaulted with part of
+ * its refund paid, and Yusuf Bello's offer for the e2e to cancel. After the overdue chase.
+ */
+async function seedVentoEndings() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedEndings(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    owner: await person('olumide@ventohomes.ng'),
     storage: seedStorage,
   })
 }

@@ -1,3 +1,4 @@
+import type { SalesDocumentKind } from '@vento/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SALES_TOAST } from '@/features/sales/sales-toast'
@@ -10,14 +11,24 @@ import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
 type Busy = { kind: 'download' | 'share' | 'email'; version: number } | null
 
 /** "The letter wasn't emailed. Share it or try again." and friends (spec *UI copy*). */
-const EMAIL_FAILED = "The letter wasn't emailed. Share it or try again."
+export const EMAIL_FAILED = "The letter wasn't emailed. Share it or try again."
+
+const EMAILED: Record<SalesDocumentKind, string> = {
+  letter_of_offer: 'Letter',
+  allocation_letter: 'Allocation letter',
+}
 
 /**
- * The letter of offer off the server (decision 0037): **Download PDF** follows a 5-minute link,
- * **Share** hands the file to the phone's share sheet, **Email again** sends the current letter to
- * the buyer only. Each shows its own pending state; a failure says what to do.
+ * A sale's letter off the server (decision 0037), the letter of offer unless `kind` says the
+ * allocation letter (slice 6): **Download PDF** follows a 5-minute link, **Share** hands the file
+ * to the phone's share sheet, **Email again** sends the current letter to the buyer only. Each
+ * shows its own pending state; a failure says what to do.
  */
-export function useLetterActions(subscriptionId: string, title: string) {
+export function useLetterActions(
+  subscriptionId: string,
+  title: string,
+  kind: SalesDocumentKind = 'letter_of_offer',
+) {
   const [busy, setBusy] = useState<Busy>(null)
   const run = async (next: NonNullable<Busy>, job: () => Promise<void>) => {
     if (busy) return
@@ -38,7 +49,11 @@ export function useLetterActions(subscriptionId: string, title: string) {
     busy,
     download: (version: number) =>
       run({ kind: 'download', version }, async () => {
-        const link = await client.sales.subscriptions.letterLink({ id: subscriptionId, version })
+        const link = await client.sales.subscriptions.letterLink({
+          id: subscriptionId,
+          kind,
+          version,
+        })
         followLink(link.url)
       }),
     /**
@@ -50,6 +65,7 @@ export function useLetterActions(subscriptionId: string, title: string) {
       run({ kind: 'share', version }, async () => {
         const link = await client.sales.subscriptions.letterLink({
           id: subscriptionId,
+          kind,
           version,
           share: true,
         })
@@ -66,8 +82,8 @@ export function useLetterActions(subscriptionId: string, title: string) {
     email: (version: number, to: string) =>
       run({ kind: 'email', version }, async () => {
         try {
-          const out = await client.sales.subscriptions.emailLetter({ id: subscriptionId })
-          if (out.emailed) toast.success(`Letter emailed to ${to}`, SALES_TOAST)
+          const out = await client.sales.subscriptions.emailLetter({ id: subscriptionId, kind })
+          if (out.emailed) toast.success(`${EMAILED[kind]} emailed to ${to}`, SALES_TOAST)
           else toast.error(EMAIL_FAILED, SALES_TOAST)
         } catch (error) {
           if (errorReason(error) === 'no_email') {

@@ -1,23 +1,45 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import type { SalesHome } from '@vento/shared'
 import { Button } from '@/components/ui/button'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
+import { can } from '@/lib/permissions'
 import { salesHomeQuery } from '../units/units-queries'
-import { applicationQueueRows, SALES_QUEUE_COPY } from './sales-home-words'
+import {
+  type AllocationQueueRow,
+  type ApplicationQueueRow,
+  allocationQueueRows,
+  applicationQueueRows,
+  type PromiseQueueRow,
+  promiseQueueRows,
+  type QueueParts,
+  queueEmpty,
+  SALES_QUEUE_COPY,
+} from './sales-home-words'
 
 const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-2'
 
+type Row = ApplicationQueueRow | AllocationQueueRow | PromiseQueueRow
+
 /**
- * The Sales queue (spec "Role homes", item 4; slice 4 plan §7): applications waiting for review
- * in the top bar's company and project, oldest first, five at most, with **Show all** to the To
- * review list. Each row's **Review** opens it. Later slices add their own items here.
+ * The Sales queue (spec "Role homes", items 4, 6 and 7): buyers who promised to pay today and are
+ * still overdue (slice 7, due today, so first), applications waiting for review, oldest first,
+ * then sales ready for allocation, oldest activation first (slice 6), five of each at most, in
+ * the top bar's company and project. **Review** opens an application; **Issue allocation
+ * letter** opens the subscription on its confirm (`?allocate=1`). **Show all** goes to the list.
  */
 export function SalesQueue() {
   const { entityId, projectId } = useHomeFilter()
+  const access = useEffectiveAccess()
   const home = useQuery(salesHomeQuery(entityId, projectId))
   const data = home.data
+  const parts: QueueParts = {
+    applications: access.features.has('sales.applications'),
+    allocations: can(access.permissions, 'sales', 'edit'),
+  }
   if (home.isError && !data) {
     return (
       <section
@@ -41,36 +63,98 @@ export function SalesQueue() {
     )
   }
   if (!data) return <HomeQueueSkeleton aside={SALES_QUEUE_COPY.oldestFirst} />
-  const queued = data.queue.applications
-  const total = queued.length + data.queue.more
+  const rows: Row[] = [
+    ...promiseQueueRows(data.queue.promises),
+    ...applicationQueueRows(data.queue.applications),
+    ...allocationQueueRows(data.queue.allocations),
+  ]
   return (
     <HomeQueue
-      items={applicationQueueRows(queued)}
-      empty={SALES_QUEUE_COPY.empty}
-      aside={
-        data.queue.more > 0 ? (
+      items={rows}
+      actionAlways
+      empty={queueEmpty(parts)}
+      aside={<ShowAll queue={data.queue} />}
+      renderLink={(row, props) =>
+        row.key.startsWith('promise-') && 'subscriptionId' in row ? (
+          <Link
+            to="/sales/subscriptions/{-$subscriptionId}"
+            params={{ subscriptionId: row.subscriptionId }}
+            search={(prev) => ({ entity: prev.entity, project: prev.project })}
+            preload="intent"
+            {...props}
+          />
+        ) : 'subscriptionId' in row ? (
+          <Link
+            to="/sales/subscriptions/{-$subscriptionId}"
+            params={{ subscriptionId: row.subscriptionId }}
+            search={(prev) => ({ entity: prev.entity, project: prev.project, allocate: 1 })}
+            preload="intent"
+            {...props}
+          />
+        ) : (
           <Link
             to="/sales/applications/{-$applicationId}"
-            params={{ applicationId: undefined }}
-            search={(prev) => ({ entity: prev.entity, project: prev.project, chip: 'to_review' })}
+            params={{ applicationId: row.id }}
+            search={(prev) => ({ entity: prev.entity, project: prev.project })}
             preload="intent"
-            className={link}
-          >
-            {SALES_QUEUE_COPY.showAll(total)}
-          </Link>
-        ) : (
-          SALES_QUEUE_COPY.oldestFirst
+            {...props}
+          />
         )
       }
-      renderLink={(row, props) => (
+    />
+  )
+}
+
+/** "Show all 8" to the list beyond five; both lists named when both have more. */
+function ShowAll({ queue }: { queue: SalesHome['queue'] }) {
+  const applications = queue.applications.length + queue.more
+  const allocations = queue.allocations.length + queue.allocationsMore
+  const both = queue.more > 0 && queue.allocationsMore > 0
+  if (!queue.more && !queue.allocationsMore && !queue.promisesMore) {
+    return SALES_QUEUE_COPY.oldestFirst
+  }
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {queue.promisesMore > 0 && (
         <Link
-          to="/sales/applications/{-$applicationId}"
-          params={{ applicationId: row.id }}
+          to="/sales/overdue"
           search={(prev) => ({ entity: prev.entity, project: prev.project })}
           preload="intent"
-          {...props}
-        />
+          className={link}
+        >
+          {SALES_QUEUE_COPY.allPromised(queue.promises.length + queue.promisesMore)}
+        </Link>
       )}
-    />
+      {queue.more > 0 && (
+        <Link
+          to="/sales/applications/{-$applicationId}"
+          params={{ applicationId: undefined }}
+          search={(prev) => ({ entity: prev.entity, project: prev.project, chip: 'to_review' })}
+          preload="intent"
+          className={link}
+        >
+          {both
+            ? SALES_QUEUE_COPY.showAllApplications(applications)
+            : SALES_QUEUE_COPY.showAll(applications)}
+        </Link>
+      )}
+      {queue.allocationsMore > 0 && (
+        <Link
+          to="/sales/subscriptions/{-$subscriptionId}"
+          params={{ subscriptionId: undefined }}
+          search={(prev) => ({
+            entity: prev.entity,
+            project: prev.project,
+            status: 'ready_to_allocate',
+          })}
+          preload="intent"
+          className={link}
+        >
+          {both
+            ? SALES_QUEUE_COPY.showAllReady(allocations)
+            : SALES_QUEUE_COPY.showAll(allocations)}
+        </Link>
+      )}
+    </span>
   )
 }

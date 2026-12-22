@@ -132,7 +132,6 @@ const ALLOWED = [
   'features/projects/detail/project-search.ts',
   'features/site-diary/feed/diary-search.ts',
   'features/material-rates/rates-search.ts',
-  'features/projects/costs/import/import-search.ts',
   'features/vendors/vendors-search.ts',
   'features/procurement/po-search.ts',
   'features/sales/prices/price-lists-search.ts',
@@ -351,6 +350,51 @@ const CHUNK_BUDGETS = [
     name: 'From their application card',
     roots: ['src/features/contacts/application-card.tsx'],
     kb: 4,
+  },
+  // Sales slice 5 plan §6 (PR 4): Import sales register (the route's door and the page) ≤ 80 KB,
+  // the spreadsheet reader loading only after a file is chosen; its import history sheet ≤ 15 KB.
+  {
+    name: 'Import sales register',
+    roots: [
+      'src/routes/_app/_shell/sales_.import.tsx?tsr-split=component',
+      'src/features/sales/register-import/register-import-page.tsx',
+    ],
+    kb: 80,
+  },
+  {
+    name: 'Sales register import history',
+    roots: ['src/features/sales/register-import/register-history-sheet.tsx'],
+    kb: 15,
+  },
+  // Sales slice 7 plan §6 (PR 6): Overdue buyers (the route's door and loader, and the page) ≤ 25
+  // KB, the Log call and Send reminder sheets ≤ 12 KB each, in their own chunks.
+  {
+    name: 'Overdue buyers',
+    roots: [
+      'src/routes/_app/_shell/sales/overdue.tsx?tsr-split=component---loader',
+      'src/features/sales/overdue/overdue-page.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Log call sheet', roots: ['src/features/sales/overdue/log-call-sheet.tsx'], kb: 12 },
+  {
+    name: 'Send reminder sheet',
+    roots: ['src/features/sales/overdue/send-reminder-sheet.tsx'],
+    kb: 12,
+  },
+  // Sales slice 7 plan §6 (PR 7): Record refund payment (Record receipt's layout) in its own chunk,
+  // and Finance's part of Home behind its door.
+  {
+    name: 'Record refund payment sheet',
+    roots: ['src/features/finance/refunds/record-refund-sheet.tsx'],
+    kb: 25,
+  },
+  { name: 'Finance home', roots: ['src/features/finance/home/finance-home.ts'], kb: 12 },
+  // Sales slice 7 PR 8: Cancel subscription / Mark as defaulted, lazy from the sale's ⋯.
+  {
+    name: 'Cancel or default sheet',
+    roots: ['src/features/subscriptions/detail/end-sheet.tsx'],
+    kb: 15,
   },
 ]
 

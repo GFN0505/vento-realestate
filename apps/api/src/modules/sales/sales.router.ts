@@ -7,15 +7,25 @@ import {
   schedulesRouter,
   subscriptionReceiptsRouter,
 } from '@/modules/payments/payments.router'
+import { previewManual, sendManual } from '@/modules/payments/seam'
 import { member } from '@/orpc'
+import { allocate } from './allocation/allocate'
+import { reissueAllocation } from './allocation/reissue'
 import { applicationFormRouter, applicationsRouter } from './applications/applications.router'
 import { archiveBuyer, createBuyer, restoreBuyer, updateBuyer } from './buyers.service'
 import { listBuyers } from './buyers-read'
+import { logCall, removeCallNote } from './calls/calls.service'
+import { contactHistory } from './calls/calls-read'
 import { contactActivity, contactDetail, listContacts } from './contacts-read'
+import { addContract, contractLink, removeContract } from './contracts/contracts.service'
+import { listContracts } from './contracts/contracts-read'
+import { endSubscriptionAndRead } from './ending/end'
+import { endQuote } from './ending/quote'
 import { flagKyc, kycFileLink, saveKyc, verifyKyc } from './kyc.service'
 import { kycDetail } from './kyc-read'
 import { emailLetter, letterLink } from './letter-delivery'
 import { getLetterTerms, saveLetterTerms } from './letter-terms.service'
+import { listOverdue } from './overdue/overdue-read'
 import {
   createPriceList,
   removePriceList,
@@ -31,6 +41,7 @@ import {
   priceSheetPreview,
 } from './price-sheet.service'
 import { createLink, restoreLink, turnOffLink } from './price-sheet-links'
+import { registerImportRouter } from './register-import.router'
 import { extendReservation, releaseReservation, reserve, undoRelease } from './reservations.service'
 import { salesHome } from './sales-home.service'
 import { getSalesSettings, updateSalesSettings } from './sales-settings.service'
@@ -79,10 +90,37 @@ const seeSubscriptions = requirePermission('sales', 'view', 'see subscriptions')
 const extendOffers = requirePermission('sales', 'edit', 'extend offers')
 const sendLetters = requirePermission('sales', 'create', 'send letters')
 const editLetterTerms = requirePermission('documents', 'edit', 'edit letter terms')
+// Slice 6: allocation (spec Permissions: "issue allocation" is sales.edit). No approval (question 13).
+const allocateUnits = requirePermission('sales', 'edit', 'issue allocation letters')
+const reissueAllocations = requirePermission('sales', 'edit', 'reissue allocation letters')
+// Slice 6, question 8: signed contracts. Opening one also needs Compliance view, checked in the
+// contract services (NOT_FOUND without it), since signDownload checks only purpose and organization.
+const seeContracts = requirePermission('sales', 'view', 'see signed contracts')
+const uploadContracts = requirePermission('sales', 'edit', 'upload signed contracts')
+const removeContracts = requirePermission('sales', 'delete', 'remove signed contracts')
+// Links to a buyer's signed contract: a cap per person against bulk downloading (as land's).
+const contractLinkLimit = userRateLimit('sales.contracts.link', 60)
 // Rendering and emailing a letter: a cap per person, as the price sheet's.
 const letterLimit = userRateLimit('sales.letters', 30)
 // Owner decision B: holds are capped per agent; this stops a script from cycling them.
 const reserveLimit = userRateLimit('sales.reservations.create', 30)
+// Slice 7: Overdue buyers and calls (plan §6). Logging a call is Sales create.
+const seeOverdue = requirePermission('sales', 'view', 'see overdue buyers')
+const seeCalls = requirePermission('sales', 'view', 'see calls with buyers')
+const logCalls = requirePermission('sales', 'create', 'log calls')
+// Caps per person: logging writes for good; the list reads every buyer's phone (security review).
+const callLogLimit = userRateLimit('sales.calls.log', 30)
+const overdueListLimit = userRateLimit('sales.overdue.list', 120)
+const historyLimit = userRateLimit('sales.calls.history', 120)
+// Send reminder (plan §6): Sales edit; emails reach buyers, so as letters (30 a minute).
+const remind = requirePermission('sales', 'edit', 'send reminders to buyers')
+const reminderPreviewLimit = userRateLimit('sales.reminders.preview', 30)
+// Ending a sale (plan §6): the quote is Sales view; asking (or ending at once) is Sales edit.
+// Caps per person: the quote reads money; ending writes for good and emails approvers.
+const seeEndQuote = requirePermission('sales', 'view', 'see what ending a sale would do')
+const endSales = requirePermission('sales', 'edit', 'cancel or default subscriptions')
+const endQuoteLimit = userRateLimit('sales.subscriptions.endQuote', 60)
+const endLimit = userRateLimit('sales.subscriptions.end', 20)
 const wholeOrganization = requireAllEntities(
   (owner) =>
     `Only people with access to every company and project can change the sales settings. ${
@@ -317,6 +355,32 @@ export const salesRouter = {
       .use(sendLetters)
       .use(letterLimit)
       .handler(({ context, input }) => emailLetter(serviceContext(context), input, context.mailer)),
+    // Slice 6: one transaction, then the letter is rendered and emailed after commit.
+    allocate: member.sales.subscriptions.allocate
+      .use(allocateUnits)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        allocate(serviceContext(context), input, { mailer: context.mailer }),
+      ),
+    reissueAllocation: member.sales.subscriptions.reissueAllocation
+      .use(reissueAllocations)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        reissueAllocation(serviceContext(context), input, { mailer: context.mailer }),
+      ),
+    // Slice 7: ending a sale. Approvers' emails go after the transaction commits.
+    endQuote: member.sales.subscriptions.endQuote
+      .use(seeEndQuote)
+      .use(endQuoteLimit)
+      .handler(({ context, input }) => endQuote(serviceContext(context), input)),
+    end: member.sales.subscriptions.end
+      .use(endSales)
+      .use(endLimit)
+      .handler(async ({ context, input }) => {
+        const { result, emails } = await endSubscriptionAndRead(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return result
+      }),
     // Payments slice 2: the subscription's receipts, built in modules/payments (decision 0042).
     ...subscriptionReceiptsRouter,
   },
@@ -332,4 +396,60 @@ export const salesRouter = {
   // Slice 4: the buyer application form (decisions 0046, 0047).
   applications: applicationsRouter,
   applicationForm: applicationFormRouter,
+  // Slice 5: import existing sales from a sales register (decision 0048).
+  registerImport: registerImportRouter,
+  // Slice 6: the signed contract of sale, with versions.
+  contracts: {
+    list: member.sales.contracts.list
+      .use(seeContracts)
+      .handler(({ context, input }) => listContracts(serviceContext(context), input)),
+    add: member.sales.contracts.add
+      .use(uploadContracts)
+      .handler(({ context, input }) => addContract(serviceContext(context), input)),
+    link: member.sales.contracts.link
+      .use(seeContracts)
+      .use(contractLinkLimit)
+      .handler(({ context, input }) => contractLink(serviceContext(context), input)),
+    remove: member.sales.contracts.remove
+      .use(removeContracts)
+      .handler(({ context, input }) => removeContract(serviceContext(context), input)),
+  },
+  // Slice 7: Overdue buyers and calls.
+  overdue: {
+    list: member.sales.overdue.list
+      .use(seeOverdue)
+      .use(overdueListLimit)
+      .handler(({ context, input }) => listOverdue(serviceContext(context), input)),
+  },
+  calls: {
+    log: member.sales.calls.log
+      .use(logCalls)
+      .use(callLogLimit)
+      .handler(({ context, input }) => logCall(serviceContext(context), input)),
+    // Sales edit or Compliance edit (NDPA erasure): no single middleware permission fits the pair.
+    removeNote: member.sales.calls.removeNote.handler(({ context, input }) =>
+      removeCallNote(serviceContext(context), input),
+    ),
+    history: member.sales.calls.history
+      .use(seeCalls)
+      .use(historyLimit)
+      .handler(({ context, input }) =>
+        contactHistory(serviceContext(context), input.subscriptionId),
+      ),
+  },
+  // Payments' words and record (the seam); `finance` gates both (NOT_FOUND without it).
+  reminders: {
+    preview: member.sales.reminders.preview
+      .use(remind)
+      .use(reminderPreviewLimit)
+      .handler(({ context, input }) =>
+        previewManual(serviceContext(context), input.subscriptionIds, context.now()),
+      ),
+    send: member.sales.reminders.send
+      .use(remind)
+      .use(letterLimit)
+      .handler(({ context, input }) =>
+        sendManual(serviceContext(context), context.mailer, input, context.now()),
+      ),
+  },
 }

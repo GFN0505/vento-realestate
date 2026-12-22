@@ -264,6 +264,7 @@ Better Auth 1.7 ([decision 0010](decisions/0010-better-auth-identity-own-access.
 
 ## Resilience
 - Database pool: 5s connection timeout, 30s statement timeout, and an error listener so a Postgres restart doesn't crash the API.
+- JIT is off for the app's connections ([decision 0050](decisions/0050-jit-off-for-the-apps-connections.md)): the pool connects with `-c jit=off`, production also sets it on the app role (RUNBOOK §15), and startup logs `postgres_jit_on` if a connection still has it. Readiness, money and overdue fragments are correlated subqueries with large cost estimates; JIT compiled them on every call for far longer than they ran.
 - Request bodies on `/rpc` are capped at 1 MB.
 - Shutdown stops new requests, waits for in-flight ones (up to 10s), then closes the pool.
 - Approximate places (decision 0020): the DB-IP file at `GEOIP_DB_PATH` is read once at startup in the background (`preloadPlaces` in `lib/place.ts`); startup never waits for it, sign-ins before it's ready show no place, and a missing or bad file logs `place_lookup_unavailable` once and leaves places off until restart. Sign-in never reads a file.

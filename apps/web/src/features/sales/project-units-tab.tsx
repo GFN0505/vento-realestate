@@ -5,6 +5,9 @@ import { can } from '@/lib/permissions'
 import { LazyAddUnits } from './bulk/add-units-lazy'
 import { LazyPriceSheet } from './price-sheet/price-sheet-lazy'
 import type { ProjectUnitsTabProps } from './project-units-tab-lazy'
+import { canImportSales, seesImportHistory } from './register-import/register-access'
+import { ImportFromExcel, UnitsImportMenu } from './register-import/register-entry'
+import { LazyRegisterHistory } from './register-import/register-history'
 import { LazyEditUnitSheet, LazyUnitSheet } from './unit/unit-sheet-lazy'
 import { AddUnitsButton } from './units/add-units-button'
 import { PriceSheetButton } from './units/price-sheet-button'
@@ -16,13 +19,22 @@ const link =
 /**
  * Units on a project (pattern, Sales slice 1): the same grid as Sales → Units for this project,
  * **Price sheet** (slice 3), **Add units**, a link to its price lists, and Land's banner when the
- * land blocks sales.
+ * land blocks sales. Slice 5: ⋯ **Import sales register** and **Import history**, and **Import
+ * from Excel** beside Add units while the project has no units.
  */
 export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabProps) {
   const access = useEffectiveAccess()
   const canAdd = can(access.permissions, 'sales', 'create') && project.readOnly === null
   const [page, setPage] = useState(1)
-  const add = canAdd ? <AddUnitsButton onClick={address.openAddUnits} /> : null
+  const canImport = canImportSales(access) && project.readOnly === null
+  const history = seesImportHistory(access)
+  const add =
+    canAdd || canImport ? (
+      <div className="flex flex-wrap justify-center gap-2">
+        {canAdd && <AddUnitsButton onClick={address.openAddUnits} />}
+        {canImport && <ImportFromExcel projectId={project.id} />}
+      </div>
+    ) : null
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -49,6 +61,11 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
           {project.units && canAdd && (
             <AddUnitsButton onClick={address.openAddUnits} className="max-md:hidden" />
           )}
+          <UnitsImportMenu
+            projectId={project.id}
+            canImport={canImport}
+            onHistory={history ? address.openUnitsImports : null}
+          />
         </div>
       </div>
       <ProjectGrid
@@ -80,6 +97,14 @@ export function ProjectUnitsTab({ project, search, address }: ProjectUnitsTabPro
         projectId={project.id}
         onClose={address.closeUnitsSheet}
       />
+      {history && (
+        <LazyRegisterHistory
+          projectId={project.id}
+          open={search.units === 'imports'}
+          onClose={address.closeUnitsSheet}
+          canUndo={canImportSales(access)}
+        />
+      )}
     </div>
   )
 }

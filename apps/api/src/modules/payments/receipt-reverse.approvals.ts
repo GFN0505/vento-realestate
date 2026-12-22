@@ -22,7 +22,8 @@ import {
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
+import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
+import { notMovedSql } from './allocations-sql'
 import { ledgerPost } from './ledger-seam'
 import { moneyScope, RECEIPT_TARGET } from './receipt-access'
 
@@ -68,7 +69,8 @@ async function facts(
       paid: sql<string>`coalesce((select string_agg(sr.label, ', ' order by sr.due_on, sr.position)
         from receipt_allocations a join schedule_rows sr
           on sr.organization_id = a.organization_id and sr.id = a.schedule_row_id
-        where a.organization_id = ${receipts.organizationId} and a.receipt_id = ${receipts.id}), '')`,
+        where a.organization_id = ${receipts.organizationId} and a.receipt_id = ${receipts.id}
+          and ${notMovedSql(sql`a`)}), '')`,
     })
     .from(receipts)
     .innerJoin(
@@ -166,6 +168,12 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
     const number = receiptRef(seen.number ?? 0)
     if (!now || now.status === 'reversed') {
       throw new StaleError('Already reversed', { note: `${number} was already reversed.` })
+    }
+    // Sales slice 7: the sale ended while the request waited; its refund counted this receipt.
+    if (await endingOf(tx, seam, seen.subscriptionId)) {
+      throw new StaleError('The sale has ended', {
+        note: `${subscriptionRef(seen.subscriptionNo)} has ended, so ${number} can't be reversed.`,
+      })
     }
     if (!meta.approvalRequestId) throw new Error('A reversal always runs through a request')
     const [reversal] = await tx

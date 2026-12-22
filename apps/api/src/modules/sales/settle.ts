@@ -1,7 +1,8 @@
-import { Decimal, lagosTodayIso, letterRef } from '@vento/shared'
+import { Decimal, lagosTodayIso } from '@vento/shared'
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { reservations, salesDocuments, subscriptions, units } from '@/db/schema'
+import { qualified } from '@/db/qualified'
+import { reservations, subscriptions, units } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/modules/payments/seam'
 import { eraseDueApplications } from './applications/erase'
 import { expireDueApplications } from './applications/expire'
+import { voidLetters } from './letters-void'
 import {
   RESERVATION_TARGET,
   SYSTEM_ACTOR,
@@ -113,31 +115,8 @@ export async function lapse(
       and(eq(subscriptions.organizationId, ctx.organizationId), eq(subscriptions.id, offer.id)),
     )
   await voidSchedule(tx, ctx, scheduleSubOf(offer), 'lapsed')
-  const voided = await tx
-    .update(salesDocuments)
-    .set({ status: 'void', voidedAt: sql`now()`, voidReason: 'lapsed', updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(salesDocuments.organizationId, ctx.organizationId),
-        eq(salesDocuments.subscriptionId, offer.id),
-        eq(salesDocuments.status, 'issued'),
-      ),
-    )
-    .returning({
-      id: salesDocuments.id,
-      number: salesDocuments.number,
-      version: salesDocuments.version,
-    })
+  await voidLetters(tx, ctx, offer, 'lapsed')
   const meta = { projectId: offer.projectId, entityId: offer.entityId, unitId: offer.unitId }
-  for (const d of voided) {
-    await recordAudit(tx, {
-      organizationId: ctx.organizationId,
-      action: 'sales.document.voided',
-      actor: ctx.actor,
-      target: { type: 'sales_document', id: d.id, label: letterRef(d.number) },
-      metadata: { ...meta, subscriptionId: offer.id, version: d.version, reason: 'lapsed' },
-    })
-  }
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.subscription.lapsed',
@@ -237,7 +216,7 @@ export async function sweepSales(
             projectId: units.projectId,
             number: units.number,
             entityId: sql<string>`(select p.entity_id from projects p
-              where p.organization_id = ${units.organizationId} and p.id = ${units.projectId})`,
+              where p.organization_id = ${qualified(units.organizationId)} and p.id = ${qualified(units.projectId)})`,
           })
           .from(units)
           .where(and(eq(units.organizationId, d.organization_id), eq(units.id, d.unit_id)))

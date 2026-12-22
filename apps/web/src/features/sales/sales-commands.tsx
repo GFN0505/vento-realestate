@@ -3,6 +3,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router'
 import {
   Building2Icon,
   FileCheckIcon,
+  FileSpreadsheetIcon,
   FileTextIcon,
   FileUserIcon,
   LayoutGridIcon,
@@ -22,6 +23,7 @@ import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { useOpenSend } from './applications/use-open-send'
+import { canImportSales } from './register-import/register-access'
 import { SubscriptionCommandItems, SubscriptionsFound } from './subscription-commands'
 
 const MIN_SEARCH = 2
@@ -88,6 +90,8 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
   const viewable = canViewModule(access, 'sales')
   const canCreate = viewable && can(access.permissions, 'sales', 'create')
   const canEdit = viewable && can(access.permissions, 'sales', 'edit')
+  // Slice 5: Owners and Admins only, with Excel import.
+  const canImport = viewable && canImportSales(access)
   const projectId = useProjectPageId()
   // Slice 4: the application form has its own flag.
   const applications = viewable && access.features.has('sales.applications')
@@ -199,7 +203,11 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
             Send application form
           </CommandItem>
         )}
-        <SubscriptionCommandItems go={go} canCreate={canCreate} />
+        <SubscriptionCommandItems
+          go={go}
+          canCreate={canCreate}
+          overdue={access.features.has('finance')}
+        />
         <CommandItem
           value="sales:price-sheet"
           keywords={['Share price sheet', 'availability prices pdf whatsapp link what is left']}
@@ -256,6 +264,28 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
           >
             <PlusIcon aria-hidden />
             Add units
+          </CommandItem>
+        )}
+        {canImport && (
+          <CommandItem
+            value="sales:import-register"
+            keywords={[
+              'Import sales register',
+              'excel spreadsheet upload existing sales buyers paid to date go live migrate',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/sales/import',
+                // The project page's project, else the top bar's: the import is for one project.
+                search: (prev) => ({
+                  entity: (prev as { entity?: string }).entity,
+                  project: projectId ?? (prev as { project?: string }).project,
+                }),
+              }),
+            )}
+          >
+            <FileSpreadsheetIcon aria-hidden />
+            Import sales register
           </CommandItem>
         )}
         {canEdit && (

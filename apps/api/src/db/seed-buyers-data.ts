@@ -91,6 +91,8 @@ export const BUYER_SEEDS: readonly BuyerSeed[] = [
     kind: 'individual',
     name: 'Tunde Bakare',
     phone: '+2348051182290',
+    // Slice 7: Send reminder emails him in J-SAL-04 (fictional, as every seeded address).
+    email: 'tunde.bakare@example.com',
     country: 'NG',
     city: 'Ikeja',
     address: '22 Allen Avenue, Ikeja, Lagos',
@@ -122,6 +124,26 @@ export const BUYER_SEEDS: readonly BuyerSeed[] = [
     },
   },
   { kind: 'individual', name: 'Bola Ade', phone: '+2348097710042', country: 'NG' },
+  // Sales slice 7: Femi Adebayo's Lekki Pearl sale was defaulted, his refund part paid.
+  {
+    kind: 'individual',
+    name: 'Femi Adebayo',
+    phone: '+2348031207745',
+    email: 'femi.adebayo@example.com',
+    country: 'NG',
+    city: 'Lagos',
+    address: '14 Bourdillon Road, Ikoyi, Lagos',
+    kyc: {
+      idType: 'nin',
+      idNumber: '00031207745',
+      occupation: 'Engineer',
+      sourceOfFunds: 'employment',
+      pep: false,
+      review: { outcome: 'verified' },
+    },
+  },
+  // Sales slice 7: Yusuf Bello's offer, nothing received, is the one the e2e cancels at once.
+  { kind: 'individual', name: 'Yusuf Bello', phone: '+2348065521184', country: 'NG' },
   {
     kind: 'company',
     name: 'Ebube Holdings Ltd',

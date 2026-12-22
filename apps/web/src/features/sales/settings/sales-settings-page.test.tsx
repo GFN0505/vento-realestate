@@ -26,6 +26,7 @@ function renderPage(canEdit: boolean) {
       fxTolerancePercent: '5.00',
       holdLimit: 10,
       defaultFinishState: 'semi_finished',
+      allocationThresholdPercent: 50,
       version: 0,
       can: { edit: canEdit },
     }),
@@ -35,7 +36,7 @@ function renderPage(canEdit: boolean) {
 describe('Settings → Sales', () => {
   it('reads only, in plain words, for someone without every company', () => {
     renderPage(false)
-    expect(screen.getByLabelText('Discount limit')).toBeDisabled()
+    expect(screen.getByLabelText('Discount limit')).toHaveAttribute('readonly')
     expect(screen.getByLabelText('Discount limit')).toHaveValue('5')
     expect(screen.getByText('Discounts up to this need no approval.')).toBeVisible()
     expect(
@@ -61,6 +62,26 @@ describe('Settings → Sales', () => {
     expect(screen.getByText(/hours · 3 days/)).toBeVisible()
     expect(screen.getByRole('heading', { name: 'What needs approval' })).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Holds and offers' })).toBeVisible()
+  })
+
+  it('shows the allocation threshold in %, and refuses one outside 1 to 100 beside it', async () => {
+    const user = userEvent.setup()
+    renderPage(true)
+    const threshold = screen.getByLabelText('Allocation threshold')
+    expect(threshold).toHaveValue('50')
+    expect(screen.getByRole('heading', { name: 'Allocation' })).toBeVisible()
+    expect(screen.getByText(/once a buyer has paid this much of the total/)).toBeVisible()
+    await user.clear(threshold)
+    await user.type(threshold, '120')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter a whole number from 1 to 100')).toBeVisible()
+    expect(threshold).toHaveValue('120')
+    expect(threshold).toHaveFocus()
+  })
+
+  it('reads the allocation threshold only, for someone without every company', () => {
+    renderPage(false)
+    expect(screen.getByLabelText('Allocation threshold')).toHaveAttribute('readonly')
   })
 
   it('says what is wrong next to the field and keeps what was typed', async () => {

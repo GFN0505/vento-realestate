@@ -73,10 +73,105 @@ export function applicationQueueRows(
   }))
 }
 
+// Ready for allocation (slice 6 plan §6) ---------------------------------------------------------
+
+type QueuedAllocation = SalesHome['queue']['allocations'][number]
+export type AllocationQueueRow = HomeQueueItem & { subscriptionId: string }
+
+/**
+ * "A-14 ready for allocation · 52% paid" · "Adaeze Okonkwo · Victoria Gardens Phase 2" →
+ * Issue allocation letter. Nothing is late about it, so it reads in the queue's quiet tone.
+ */
+export function allocationQueueRows(items: readonly QueuedAllocation[]): AllocationQueueRow[] {
+  return items.map((a) => ({
+    key: `allocation-${a.subscriptionId}`,
+    subscriptionId: a.subscriptionId,
+    title: `${a.unitNumber} ready for allocation`,
+    meta: `${a.buyerName} · ${a.projectName}`,
+    due: { text: `${a.percentPaid}% paid`, tone: 'slate', badge: 'Ready' },
+    action: 'Issue allocation letter',
+  }))
+}
+
+/** Which parts of the queue this person gets: applications to review, sales to allocate. */
+export type QueueParts = { applications: boolean; allocations: boolean }
+
+/** What an empty queue says, for the parts this person has. */
+export function queueEmpty(parts: QueueParts): string {
+  if (parts.applications && parts.allocations) return 'Nothing to review or allocate.'
+  if (parts.allocations) return 'No sales are ready for allocation.'
+  return 'No applications to review.'
+}
+
 export const SALES_QUEUE_COPY = {
   title: 'Your queue',
   oldestFirst: 'Oldest first',
   showAll: (n: number) => `Show all ${n.toLocaleString('en-NG')}`,
-  empty: 'No applications to review.',
+  /** Both parts have more than five: each says which. */
+  showAllApplications: (n: number) => `All ${n.toLocaleString('en-NG')} applications`,
+  showAllReady: (n: number) => `All ${n.toLocaleString('en-NG')} ready to allocate`,
+  /** More than five promised today: the Overdue buyers list. */
+  allPromised: (n: number) => `${n.toLocaleString('en-NG')} promised today`,
   loadError: "Your queue couldn't load. Check your connection and try again.",
+} as const
+
+// Overdue (slice 7 plan §6) ------------------------------------------------------------------------
+
+const SYMBOLS: Readonly<Record<string, string>> = { NGN: '₦', USD: '$', GBP: '£', EUR: '€' }
+
+/**
+ * "12600000.00" in NGN → "₦12,600,000.00", read from the string: Home's Sales chunk stays clear
+ * of the decimal library (the API's amounts always carry two decimals).
+ */
+export function amountText(amount: string, currency: string): string {
+  const [whole = '0', minor = ''] = amount.split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${SYMBOLS[currency] ?? `${currency} `}${grouped}.${`${minor}00`.slice(0, 2)}`
+}
+
+const plural = (n: number, one: string) =>
+  `${n.toLocaleString('en-NG')} ${n === 1 ? one : `${one}s`}`
+
+/** The *Overdue* tile: "₦12.6m" · "1 buyer", "≈" when a foreign sale is in it. */
+export function overdueTileWords(overdue: SalesHome['overdue']): { value: string; detail: string } {
+  if (overdue.buyers === 0) return { value: '₦0', detail: 'Everyone’s up to date' }
+  const approx = overdue.approximate ? '≈ ' : ''
+  return {
+    value: `${approx}${compactNaira(overdue.amountNgnApprox)}`,
+    detail: plural(overdue.buyers, 'buyer'),
+  }
+}
+
+type PromiseDue = SalesHome['queue']['promises'][number]
+export type PromiseQueueRow = HomeQueueItem & { subscriptionId: string }
+
+/**
+ * "Tunde Bakare promised to pay today" · "C-09 · ₦12,600,000.00 overdue" → Open subscription.
+ * Due today, so it reads amber and comes first.
+ */
+export function promiseQueueRows(items: readonly PromiseDue[]): PromiseQueueRow[] {
+  return items.map((p) => ({
+    key: `promise-${p.subscriptionId}`,
+    subscriptionId: p.subscriptionId,
+    title: `${p.buyerName} promised to pay today`,
+    meta: `${p.unitNumber} · ${amountText(p.amount, p.currency)} overdue`,
+    due: { text: 'Today', tone: 'amber', badge: 'Promised' },
+    action: 'Open subscription',
+  }))
+}
+
+type PanelRow = SalesHome['overduePanel'][number]
+
+/** The panel's line under a buyer: "C-09 · Lekki Pearl · 75 days". */
+export function overduePanelMeta(row: PanelRow): string {
+  return `${row.unitNumber} · ${row.projectName} · ${plural(row.days, 'day')}`
+}
+
+export const OVERDUE_PANEL_COPY = {
+  title: 'Overdue buyers',
+  seeAll: (n: number) => `See all ${n.toLocaleString('en-NG')}`,
+  /** The name starts with the words on screen (WCAG 2.5.3): "See all 3 overdue buyers". */
+  open: (n: number) => `See all ${n.toLocaleString('en-NG')} overdue buyers`,
+  empty: 'No overdue buyers. Everyone’s up to date.',
+  loadError: 'Overdue buyers couldn’t load. Check your connection and try again.',
 } as const

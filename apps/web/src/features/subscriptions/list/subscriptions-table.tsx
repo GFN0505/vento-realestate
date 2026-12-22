@@ -96,7 +96,7 @@ export function SubscriptionsTable({
         </thead>
         <tbody className="divide-y">
           {rows.map((s) => {
-            const badge = statusBadge(s.status)
+            const badge = statusBadge(s.status, s.allocated)
             const ngn = ngnBeside(s.currency, s.contractPriceNgn)
             return (
               <tr key={s.id} className="relative transition-colors hover:bg-muted/50">
@@ -112,6 +112,7 @@ export function SubscriptionsTable({
                   </Link>
                   <span className="block truncate text-muted-foreground text-xs tabular-nums">
                     {s.number}
+                    {s.imported && ' · Imported'}
                   </span>
                 </td>
                 <td className={cn(td, 'font-medium tabular-nums')}>{s.unit.number}</td>
@@ -129,7 +130,12 @@ export function SubscriptionsTable({
                   )}
                 </td>
                 <td className={td}>
-                  <PaidMeter percent={s.percentPaid} />
+                  {/* An ended sale's rows are void: its % of nothing would read 0%. */}
+                  {ENDED.has(s.status) ? (
+                    <span className="text-muted-foreground text-xs">Ended</span>
+                  ) : (
+                    <PaidMeter percent={s.percentPaid} />
+                  )}
                 </td>
                 <td className={td}>
                   <span className="flex flex-col items-start gap-1">
@@ -145,3 +151,5 @@ export function SubscriptionsTable({
     </div>
   )
 }
+
+const ENDED: ReadonlySet<string> = new Set(['cancelled', 'defaulted'])

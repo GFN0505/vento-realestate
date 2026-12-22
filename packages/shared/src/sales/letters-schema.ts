@@ -2,9 +2,9 @@ import { z } from 'zod'
 import { currency, isoDate } from '../common/schemas'
 import { fxRateSource } from './subscriptions-schema'
 
-// The letter of offer's snapshot (Sales plan §2, decision 0037): everything the PDF prints,
-// frozen in the create or extend transaction, so branding, terms or a price list changing later
-// never changes an issued letter. Buyer: name and address only (never phone, email or an ID).
+// The letters' snapshots (Sales plan §2, decision 0037): everything a letter's PDF prints, frozen
+// in the transaction that issues it, so branding, terms or a price list changing later never
+// changes an issued letter. Buyer: name and address only (never phone, email or an ID).
 // `version` is the snapshot's own schema version; a renderer refuses one it doesn't know.
 
 const amount = z.string().regex(/^-?\d{1,14}\.\d{2}$/)
@@ -12,8 +12,11 @@ const hex = z.string().regex(/^#[0-9A-F]{6}$/)
 
 export const LETTER_SNAPSHOT_VERSION = 1
 
-export const letterOfOfferSnapshot = z.object({
-  version: z.literal(LETTER_SNAPSHOT_VERSION),
+/**
+ * What every letter's snapshot shares (the letterhead, the parties, the unit and the terms), so
+ * each letter kind extends it and the shared PDF parts and email headers read the same fields.
+ */
+export const letterHead = z.object({
   number: z.string(),
   letterVersion: z.number().int().min(1),
   subscriptionNumber: z.string(),
@@ -50,6 +53,12 @@ export const letterOfOfferSnapshot = z.object({
   project: z.object({ name: z.string(), location: z.string() }),
   /** "C of O granted", from Land; null when nothing is known. */
   titleStage: z.string().nullable(),
+  terms: z.object({ body: z.string(), isPlaceholder: z.boolean() }),
+})
+export type LetterHead = z.infer<typeof letterHead>
+
+export const letterOfOfferSnapshot = letterHead.extend({
+  version: z.literal(LETTER_SNAPSHOT_VERSION),
   price: z.object({
     currency,
     listPrice: amount,
@@ -80,9 +89,39 @@ export const letterOfOfferSnapshot = z.object({
     /** No account to print yet: "Payment details will follow from our finance team." */
     missing: z.boolean(),
   }),
-  terms: z.object({ body: z.string(), isPlaceholder: z.boolean() }),
 })
 export type LetterOfOfferSnapshot = z.infer<typeof letterOfOfferSnapshot>
 
 /** The letter's first paragraph and the email's first line say the same thing. */
 export const LETTER_PAYMENTS_MISSING = 'Payment details will follow from our finance team.'
+
+/**
+ * The allocation letter's snapshot (slice 6 plan §4): the letterhead, then what was paid when it
+ * was issued, in the plan's currency (the NGN line and rate beside a foreign one).
+ */
+export const allocationLetterSnapshot = letterHead.extend({
+  version: z.literal(LETTER_SNAPSHOT_VERSION),
+  money: z.object({
+    currency,
+    contractPrice: amount,
+    contractPriceNgn: amount,
+    fx: z.object({ rate: z.string(), source: fxRateSource, date: isoDate }).nullable(),
+    /** Contract price plus charges. */
+    contractTotal: amount,
+    /** As payments reads it (subscriptionMoney): held AML cash counts on the balance. */
+    received: amount,
+    /** Of the total, rounded down (100 only when fully paid). */
+    percentPaid: z.number().int().min(0).max(100),
+    /** Received less cash held for AML review: what the letter prints as paid. */
+    cleared: amount,
+    /** Cleared of the total, rounded down: the % the allocation was made at. */
+    clearedPercentPaid: z.number().int().min(0).max(100),
+    /** Cash held for AML review ("₦5,000,000.00 more is held for review."). */
+    held: amount,
+    balance: amount,
+    nextDue: z.object({ dueOn: isoDate, amount }).nullable(),
+    /** The Lagos day the figures were read. */
+    asAt: isoDate,
+  }),
+})
+export type AllocationLetterSnapshot = z.infer<typeof allocationLetterSnapshot>

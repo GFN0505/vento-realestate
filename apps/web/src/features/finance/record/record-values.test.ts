@@ -30,6 +30,8 @@ function row(
     currency: 'NGN' as const,
     paid,
     status: 'upcoming' as const,
+    part: false,
+    voidReason: null,
   }
 }
 

@@ -9,7 +9,7 @@ export function SubscriptionsCards({ rows }: { rows: readonly SubscriptionRow[] 
   return (
     <ul aria-label="Subscriptions" className="flex flex-col gap-2">
       {rows.map((s) => {
-        const badge = statusBadge(s.status)
+        const badge = statusBadge(s.status, s.allocated)
         return (
           <li key={s.id}>
             <Link
@@ -28,10 +28,15 @@ export function SubscriptionsCards({ rows }: { rows: readonly SubscriptionRow[] 
                 </span>
                 <span className="text-muted-foreground text-xs tabular-nums">
                   {s.number} · {s.unit.number} · {s.project.name}
+                  {s.imported && ' · Imported'}
                 </span>
                 <span className="text-xs tabular-nums">
                   <span className="font-medium">{moneyText(s.contractPrice, s.currency)}</span>
-                  <span className="text-muted-foreground"> · {s.percentPaid}% paid</span>
+                  <span className="text-muted-foreground">
+                    {s.status === 'cancelled' || s.status === 'defaulted'
+                      ? ' · Ended'
+                      : ` · ${s.percentPaid}% paid`}
+                  </span>
                 </span>
               </span>
               <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

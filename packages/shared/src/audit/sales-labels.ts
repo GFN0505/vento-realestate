@@ -2,6 +2,9 @@
 // Activity); unit events the unit ("A-14 · Victoria Gardens Phase 2"); price-list events the list
 // ("Phase 3 prices · Victoria Gardens Phase 2"). Without a label (Activity) the sentence stops.
 
+import { dueDateText } from '../payments/words'
+import { CALL_OUTCOME_LABELS, type CallOutcome } from '../sales/catalog'
+
 type Event = {
   targetLabel: string | null
   metadata: Readonly<Record<string, unknown>> | null
@@ -20,6 +23,16 @@ const named = (verb: string, fallback: string, key: string) => (e: Event) => {
   return on(name ? `${verb} ${name}` : fallback, e)
 }
 
+/** Which letter a document event is about: `metadata.kind`, else its number's prefix. */
+function letterWords(e: Event): 'allocation letter' | 'letter of offer' {
+  const kind = text(e, 'kind')
+  if (kind) return kind === 'allocation_letter' ? 'allocation letter' : 'letter of offer'
+  const n = text(e, 'number') ?? e.targetLabel ?? ''
+  return n.startsWith('AL-') ? 'allocation letter' : 'letter of offer'
+}
+
+const a = (words: string) => `${/^[aeiou]/.test(words) ? 'an' : 'a'} ${words}`
+
 /** "Added 60 units, A-01 to C-20". */
 function unitsCreated(e: Event): string {
   const n = e.metadata?.count
@@ -31,7 +44,25 @@ function unitsCreated(e: Event): string {
   return on(`Added ${what}${range}`, e)
 }
 
+/** "Imported 186 sales from parkview-register.xlsx" (counts only, never names). */
+function importWords(verb: 'Imported' | 'Undid the import of', e: Event): string {
+  const n = e.metadata?.sales
+  const file = text(e, 'fileName')
+  const sales =
+    typeof n === 'number' ? (n === 1 ? '1 sale' : `${n.toLocaleString('en-NG')} sales`) : null
+  if (verb === 'Imported') {
+    const what = sales ?? 'a sales register'
+    return on(file ? `Imported ${what} from ${file}` : `Imported ${what}`, e)
+  }
+  return on(
+    file ? `Undid the sales register import of ${file}` : 'Undid a sales register import',
+    e,
+  )
+}
+
 export const salesWhat = {
+  registerImported: (e: Event) => importWords('Imported', e),
+  registerImportUndone: (e: Event) => importWords('Undid the import of', e),
   typeCreated: named('Added unit type', 'Added a unit type', 'typeName'),
   typeUpdated: named('Changed unit type', 'Changed a unit type', 'typeName'),
   typeRemoved: named('Removed unit type', 'Removed a unit type', 'typeName'),
@@ -113,12 +144,59 @@ export const salesWhat = {
   discountRequested: (e: Event) => on('Asked for a discount above the limit', e),
   documentIssued: (e: Event) => {
     const n = text(e, 'number')
-    return on(n ? `Issued letter of offer ${n}` : 'Issued a letter of offer', e)
+    const kind = letterWords(e)
+    return on(n ? `Issued ${kind} ${n}` : `Issued ${a(kind)}`, e)
   },
-  documentEmailed: (e: Event) => on('Emailed a letter of offer', e),
-  documentVoided: (e: Event) => on('Voided a letter of offer', e),
+  documentEmailed: (e: Event) => on(`Emailed ${a(letterWords(e))}`, e),
+  documentVoided: (e: Event) => on(`Voided ${a(letterWords(e))}`, e),
+  // Slice 6: the subscription is the target; the AL number and % in metadata.
+  allocationIssued: (e: Event) => {
+    const n = text(e, 'number')
+    return on(n ? `Allocated the unit · ${n}` : 'Allocated the unit', e)
+  },
+  // Slice 6 PR 4: made before Vento Real Estate, so no letter; the date is the register's.
+  allocationRecorded: (e: Event) => {
+    const day = text(e, 'allocatedOn')
+    return on(
+      day ? `Recorded the allocation of ${dueDateText(day)} · no letter` : 'Recorded an allocation',
+      e,
+    )
+  },
+  documentUploaded: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Uploaded signed contract v${v}` : 'Uploaded a signed contract',
+      e,
+    )
+  },
+  contractOpened: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Opened signed contract v${v}` : 'Opened a signed contract',
+      e,
+    )
+  },
+  contractRemoved: (e: Event) => {
+    const v = e.metadata?.versionNo
+    return on(
+      typeof v === 'number' ? `Removed signed contract v${v}` : 'Removed a signed contract version',
+      e,
+    )
+  },
   kycReopened: (e: Event) => on('Reopened KYC (ID expired)', e),
   letterTermsUpdated: (e: Event) => on('Changed the letter terms', e),
+  callNoteRemoved: (e: Event) => on('Removed the note on a call', e),
+  // Slice 7: the outcome in words, and the promised date; never the note.
+  callLogged: (e: Event) => {
+    const outcome = text(e, 'outcome')
+    const label =
+      outcome && outcome in CALL_OUTCOME_LABELS ? CALL_OUTCOME_LABELS[outcome as CallOutcome] : null
+    const promiseOn = text(e, 'promiseOn')
+    const words = label
+      ? `Logged a call · ${label}${promiseOn ? ` on ${dueDateText(promiseOn)}` : ''}`
+      : 'Logged a call'
+    return on(words, e)
+  },
   applicationSent: (e: Event) =>
     on(text(e, 'replacesId') ? 'Sent an application form again' : 'Sent an application form', e),
   applicationSubmitted: (e: Event) => on('An application was submitted', e),

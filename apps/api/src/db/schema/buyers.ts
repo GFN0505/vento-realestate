@@ -26,6 +26,7 @@ import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
 import { contacts } from './contacts'
 import { files } from './files'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { bytea, organizationDataKeys } from './pii'
 
@@ -57,10 +58,21 @@ export const buyerProfiles = pgTable(
     createdByUserId: user().notNull(),
     archivedAt: timestamptz(),
     archivedByUserId: user(),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('buyer_profiles_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    foreignKey({
+      name: 'buyer_profiles_import_job_fk',
+      columns: [t.organizationId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.id],
+    }),
+    index('buyer_profiles_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
     // KYC and, from slice 3, reservations and subscriptions point here.
     unique('buyer_profiles_org_contact_unique').on(t.organizationId, t.contactId),
     foreignKey({

@@ -3,6 +3,7 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { notFound } from '@/lib/errors'
+import { financeHome } from '@/modules/finance/home.service'
 import { member } from '@/orpc'
 import {
   archiveCollectionAccount,
@@ -31,7 +32,11 @@ import {
   scopedReceipt,
   subscriptionReceiptList,
 } from './receipts-read'
+import { recordRefundPayment } from './refunds/refund-payments.service'
+import { refundForSubscription } from './refunds/refunds-read'
+import { getPaymentSettings, setReminders } from './reminders/settings.service'
 import { requestReversal } from './reversal.service'
+import { emailStatement, statementPdf } from './statement/statement.service'
 
 // Payments slice 1 (plan §5–§6). Plans and schedules ride `member.sales.*`, so the `sales` gate
 // answers NOT_FOUND when Sales isn't available, before any permission. Reads need Sales view;
@@ -98,10 +103,54 @@ const clearCash = requirePermission('compliance', 'edit', 'clear held cash')
 const seeSales = requirePermission('sales', 'view', 'see subscriptions')
 const pickerLimit = userRateLimit('receipt-subscriptions', 60)
 const pdfLimit = userRateLimit('receipt-pdf', 30)
+// Each statement is drawn on request (a full render); an email also reaches a buyer, so fewer.
+const statementLimit = userRateLimit('finance.statements', 30)
+const statementEmailLimit = userRateLimit('finance.statements.email', 5)
+// Automatic reminders' switch (Sales slice 7 plan §6): Finance edit with every company changes it.
+const seeSettings = requirePermission('finance', 'view', 'see the reminder settings')
+const changeReminders = requirePermission('finance', 'edit', 'turn automatic reminders on or off')
+const remindersWholeOrganization = requireAllEntities(
+  (owner) =>
+    `Only people with access to every company and project turn automatic reminders on or off. ${
+      owner ? `Ask ${owner} (owner).` : 'Ask an owner.'
+    }`,
+)
+const settingsLimit = userRateLimit('finance.settings', 60)
+const setRemindersLimit = userRateLimit('finance.settings.reminders', 10)
+
+// Refunds (payments slice 5): reading one needs Sales view or Finance view (in the service);
+// recording a payment Finance create in the refund's company. Finance home: Finance view.
+const recordRefund = requirePermission('finance', 'create', 'record refund payments')
+const refundReadLimit = userRateLimit('finance.refunds.get', 60)
+const refundRecordLimit = userRateLimit('finance.refunds.record', 20)
+const seeFinanceHome = requirePermission('finance', 'view', 'see the finance home')
+const homeLimit = userRateLimit('finance.home', 60)
 
 const today = () => lagosTodayIso()
 
 export const financeRouter = {
+  home: member.finance.home
+    .use(seeFinanceHome)
+    .use(homeLimit)
+    .handler(({ context, input }) => financeHome(serviceContext(context), input, today())),
+  refunds: {
+    get: member.finance.refunds.get
+      .use(refundReadLimit)
+      .handler(({ context, input }) =>
+        refundForSubscription(serviceContext(context), input.subscriptionId),
+      ),
+    recordPayment: member.finance.refunds.recordPayment
+      .use(recordRefund)
+      .use(refundRecordLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        const done = await recordRefundPayment(ctx, input, today())
+        const refund = await refundForSubscription(ctx, done.subscriptionId)
+        const payment = refund?.payments.find((p) => p.id === done.paymentId)
+        if (!refund || !payment) throw notFound()
+        return { payment, refund }
+      }),
+  },
   collectionAccounts: {
     list: member.finance.collectionAccounts.list
       .use(seeMoney)
@@ -195,6 +244,31 @@ export const financeRouter = {
       })
       return { receipt: out.receipt, noOtherClearer: out.noOtherClearer, emailed }
     }),
+  },
+  // "Either of two" permissions, checked in the service: download needs Sales view or Finance
+  // view, email Sales create or Finance edit. No single middleware permission fits either pair.
+  statements: {
+    pdf: member.finance.statements.pdf
+      .use(statementLimit)
+      .handler(({ context, input }) =>
+        statementPdf(serviceContext(context), input.subscriptionId, today()),
+      ),
+    email: member.finance.statements.email
+      .use(statementEmailLimit)
+      .handler(({ context, input }) =>
+        emailStatement(serviceContext(context), context.mailer, input.subscriptionId, today()),
+      ),
+  },
+  settings: {
+    get: member.finance.settings.get
+      .use(seeSettings)
+      .use(settingsLimit)
+      .handler(({ context }) => getPaymentSettings(serviceContext(context))),
+    setReminders: member.finance.settings.setReminders
+      .use(changeReminders)
+      .use(remindersWholeOrganization)
+      .use(setRemindersLimit)
+      .handler(({ context, input }) => setReminders(serviceContext(context), input.on)),
   },
 }
 

@@ -8,6 +8,7 @@ const base: SettingsValues = {
   holdHours: '72',
   holdLimit: '10',
   offerDays: '7',
+  allocationThresholdPercent: '50',
   defaultFinishState: '',
 }
 
@@ -17,6 +18,9 @@ describe('Settings → Sales words', () => {
       'Discount limit set to 7.5%',
     )
     expect(savedToast(base, { ...base, holdHours: '48' })).toBe('Reservation hold set to 48 hours')
+    expect(savedToast(base, { ...base, allocationThresholdPercent: '60' })).toBe(
+      'Allocation threshold set to 60%',
+    )
     expect(savedToast(base, { ...base, defaultFinishState: 'semi_finished' })).toBe(
       'Default finish set to Semi finished',
     )

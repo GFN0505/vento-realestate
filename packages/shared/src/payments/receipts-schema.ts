@@ -302,7 +302,14 @@ export const subscriptionReceipt = z.object({
 })
 export type SubscriptionReceipt = z.infer<typeof subscriptionReceipt>
 
-export const subscriptionReceipts = z.object({ items: z.array(subscriptionReceipt) })
+export const subscriptionReceipts = z.object({
+  items: z.array(subscriptionReceipt),
+  /**
+   * Paid before Vento Real Estate (payments slice 3): an imported sale's opening position, shown
+   * first on the Payments card; null for every other sale. Never a numbered receipt.
+   */
+  opening: z.object({ amount, currency, asAt: isoDate }).nullable(),
+})
 
 export const subscriptionReceiptLinkInput = z.strictObject({
   subscriptionId: id,

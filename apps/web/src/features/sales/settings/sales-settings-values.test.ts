@@ -9,6 +9,7 @@ const settings: SalesSettings = {
   holdLimit: 10,
   offerDays: 7,
   defaultFinishState: 'semi_finished',
+  allocationThresholdPercent: 50,
   version: 2,
   can: { edit: true },
 }
@@ -21,6 +22,7 @@ describe('Settings → Sales values', () => {
       holdHours: '72',
       holdLimit: '10',
       offerDays: '7',
+      allocationThresholdPercent: '50',
       defaultFinishState: 'semi_finished',
     })
   })
@@ -46,6 +48,19 @@ describe('Settings → Sales values', () => {
     expect(parsed.problems.holdHours).toBe('Enter whole hours')
     expect(parsed.problems.holdLimit).toBe('Enter 1 or more')
     expect(parsed.problems.fxTolerancePercent).toBe('Enter 100% or less')
+  })
+
+  it('takes the allocation threshold as a whole % from 1 to 100', () => {
+    const at = (allocationThresholdPercent: string) =>
+      parseSettings({ ...valuesFrom(settings), allocationThresholdPercent }, 2)
+    expect(at(' 60 ')).toMatchObject({ ok: true, input: { allocationThresholdPercent: 60 } })
+    expect(at('100')).toMatchObject({ ok: true })
+    for (const wrong of ['0', '101', '52.5', 'half', '']) {
+      expect(at(wrong)).toMatchObject({
+        ok: false,
+        problems: { allocationThresholdPercent: 'Enter a whole number from 1 to 100' },
+      })
+    }
   })
 
   it('ignores spaces when deciding whether anything changed', () => {

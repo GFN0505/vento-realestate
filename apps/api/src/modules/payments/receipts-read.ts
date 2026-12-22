@@ -2,6 +2,7 @@ import {
   accountTail,
   allocate,
   allocationDigest,
+  type Currency,
   Decimal,
   defaultMethodFor,
   hasPermission,
@@ -37,6 +38,7 @@ import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { fxTolerancePercent } from '@/modules/sales/seam'
+import { allocationNotMoved } from './allocations-sql'
 import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
@@ -72,6 +74,9 @@ const rowColumns = {
 type RowSelected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
 
 function toRow(r: RowSelected): ReceiptRow {
+  // Every read here filters `numbered`: only an opening position (paid before Vento Real Estate)
+  // has no method, and openings never reach these rows (receipts_kind_fields pins the pair).
+  if (r.method === null) throw new Error('receipts-read: a numbered receipt has no method')
   return {
     id: r.id,
     number: receiptRef(r.number ?? 0),
@@ -310,6 +315,8 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
       and(
         eq(receiptAllocations.organizationId, ctx.organizationId),
         eq(receiptAllocations.receiptId, id),
+        // A reschedule's split moved some to a part row of the same label: count it once (0054).
+        allocationNotMoved(),
       ),
     )
     .orderBy(asc(scheduleRows.dueOn), asc(scheduleRows.position))
@@ -601,13 +608,32 @@ export async function receiptSubscriptions(
   }
 }
 
-/** Sales' view: the subscription's receipts, newest first (sales.view, subscription scope). */
+/**
+ * Sales' view: the subscription's receipts, newest first (sales.view, subscription scope), and its
+ * opening position when it was imported ("Paid before Vento Real Estate", payments slice 3).
+ */
 export async function subscriptionReceiptList(ctx: Ctx, subscriptionId: string) {
   await subscriptionInScope(ctx.db, ctx, subscriptionId)
-  const rows = await joined(ctx.db)
-    .where(and(moneyScope(ctx), numbered, eq(receipts.subscriptionId, subscriptionId)))
-    .orderBy(desc(receipts.receivedOn), desc(receipts.number))
+  const [rows, [opening]] = await Promise.all([
+    joined(ctx.db)
+      .where(and(moneyScope(ctx), numbered, eq(receipts.subscriptionId, subscriptionId)))
+      .orderBy(desc(receipts.receivedOn), desc(receipts.number)),
+    // One at most (receipts_one_opening_per_subscription); the scope was checked above.
+    ctx.db
+      .select({ amount: receipts.amount, currency: receipts.currency, asAt: receipts.receivedOn })
+      .from(receipts)
+      .where(
+        and(
+          eq(receipts.organizationId, ctx.organizationId),
+          eq(receipts.subscriptionId, subscriptionId),
+          eq(receipts.kind, 'opening'),
+        ),
+      ),
+  ])
   return {
+    opening: opening
+      ? { amount: opening.amount, currency: opening.currency as Currency, asAt: opening.asAt }
+      : null,
     items: rows.map(toRow).map((r) => ({
       id: r.id,
       number: r.number,

@@ -33,6 +33,7 @@ import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { buyerProfiles } from './buyers'
 import { files } from './files'
+import { importJobs } from './imports'
 import { organizations } from './organization'
 import { paymentPlanTemplates } from './payments'
 import { projects } from './projects'
@@ -182,7 +183,8 @@ export const subscriptions = pgTable(
     offerExtendedAt: timestamptz(),
     offerExtendedByUserId: byUser(),
     offerExtensionReason: text(),
-    priceListId: uuid().notNull(),
+    /** Null only for an imported sale (decision 0048): its list price is its contract price. */
+    priceListId: uuid(),
     listPrice: numeric({ precision: 14, scale: 2 }).notNull(),
     discountAmount: numeric({ precision: 14, scale: 2 }).notNull().default('0.00'),
     /** Null when the discount was typed in naira. */
@@ -191,7 +193,8 @@ export const subscriptions = pgTable(
     discountNote: text(),
     discountBasis: discountBasis().notNull().default('none'),
     discountApprovalRequestId: uuid(),
-    planTemplateId: uuid().notNull(),
+    /** Null only for an imported sale that fits no template (decision 0048). */
+    planTemplateId: uuid(),
     planName: text().notNull(),
     planPriceChangePercent: numeric({ precision: 5, scale: 2 }).notNull(),
     /** Signed, whole naira. */
@@ -216,12 +219,35 @@ export const subscriptions = pgTable(
     completedAt: timestamptz(),
     lapsedAt: timestamptz(),
     version: integer().notNull().default(1),
+    /** The sales register import that created it (decision 0048); null otherwise. */
+    importJobId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('subscriptions_org_id_unique').on(t.organizationId, t.id),
+    // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
+    // The import that created it, on the same project (decision 0048).
+    foreignKey({
+      name: 'subscriptions_import_job_fk',
+      columns: [t.organizationId, t.projectId, t.importJobId],
+      foreignColumns: [importJobs.organizationId, importJobs.projectId, importJobs.id],
+    }),
+    index('subscriptions_import_job_idx')
+      .on(t.organizationId, t.importJobId)
+      .where(sql`${t.importJobId} is not null`),
+    // Only an import may leave out the price list or the plan template (decision 0048).
+    check(
+      'subscriptions_price_list_or_import',
+      sql`${t.priceListId} is not null or ${t.importJobId} is not null`,
+    ),
+    check(
+      'subscriptions_template_or_import',
+      sql`${t.planTemplateId} is not null or ${t.importJobId} is not null`,
+    ),
     // Schedule rows (and receipts) name the company through the subscription: it can't differ.
     unique('subscriptions_org_id_entity_unique').on(t.organizationId, t.id, t.entityId),
+    // Slice 6: an allocation names its subscription's own unit through this key.
+    unique('subscriptions_org_id_unit_unique').on(t.organizationId, t.id, t.unitId),
     // Charges copy the currency through this key, so a naira charge equals its naira amount.
     unique('subscriptions_org_id_currency_unique').on(t.organizationId, t.id, t.currency),
     unique('subscriptions_org_number_unique').on(t.organizationId, t.number),
@@ -472,6 +498,13 @@ export const projectLetterTerms = pgTable(
     organizationId: org(),
     projectId: uuid().notNull(),
     body: text().notNull(),
+    // Slice 7 (payments): refund terms, contract terms per project and not statutory. What the
+    // developer keeps of everything received when a sale is cancelled or defaulted, and the
+    // clause it comes from. 0% with no clause until someone sets them.
+    cancelKeepPercent: numeric({ precision: 5, scale: 2 }).notNull().default('0'),
+    cancelClause: text(),
+    defaultKeepPercent: numeric({ precision: 5, scale: 2 }).notNull().default('0'),
+    defaultClause: text(),
     version: integer().notNull().default(1),
     updatedByUserId: byUser().notNull(),
     ...timestamps,
@@ -487,5 +520,14 @@ export const projectLetterTerms = pgTable(
     index('project_letter_terms_updated_by_idx').on(t.updatedByUserId),
     check('project_letter_terms_body_length', sql`char_length(${t.body}) between 1 and 20000`),
     check('project_letter_terms_version_positive', sql`${t.version} >= 1`),
+    check(
+      'project_letter_terms_keep_percent',
+      sql`${t.cancelKeepPercent} between 0 and 100 and ${t.defaultKeepPercent} between 0 and 100`,
+    ),
+    check(
+      'project_letter_terms_clause_length',
+      sql`(${t.cancelClause} is null or char_length(${t.cancelClause}) between 1 and 20)
+        and (${t.defaultClause} is null or char_length(${t.defaultClause}) between 1 and 20)`,
+    ),
   ],
 )

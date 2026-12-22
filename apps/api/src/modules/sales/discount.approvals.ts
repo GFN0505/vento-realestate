@@ -233,6 +233,7 @@ export const discountApprovePlugin: ApprovalPlugin<DiscountPayload, DiscountResu
         await deliverLetter(
           { db: deps.db, organizationId: ctx.organizationId, user: ctx.user, storage: ctx.storage },
           deps.mailer,
+          'letter_of_offer',
           core,
         )
       },

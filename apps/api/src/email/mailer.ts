@@ -21,6 +21,10 @@ export type EmailTag =
   | 'sales_letter'
   /** A receipt to the buyer, in the developer's branding (no Vento mark, decision 0045). */
   | 'receipt'
+  /** A statement of account to the buyer, in the developer's branding (no Vento mark). */
+  | 'statement'
+  /** A payment reminder to the buyer, in the developer's branding (no Vento mark). */
+  | 'reminder'
   /** Sales alerts to staff (an application link locked after refused submits). */
   | 'sales_alert'
 
@@ -89,6 +93,7 @@ export function headerSafe(value: string): string {
 export function withSafeHeaders(message: EmailMessage): EmailMessage {
   return {
     ...message,
+    to: headerSafe(message.to),
     subject: headerSafe(message.subject),
     ...(message.fromName !== undefined && { fromName: headerSafe(message.fromName) }),
     ...(message.replyTo && {

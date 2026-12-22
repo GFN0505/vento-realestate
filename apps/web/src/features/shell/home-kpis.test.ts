@@ -5,10 +5,12 @@ import {
   HOME_KPIS,
   homeHasProjectParts,
   homeKpis,
+  needsFinanceHome,
   needsLandHome,
   needsProjectsHome,
   needsSalesHome,
   showsAttention,
+  showsFinanceSection,
   showsLandSection,
   showsProjectsSection,
   showsSalesQueue,
@@ -23,8 +25,32 @@ const all = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => navAccess(perms(key))
 
 describe('home numbers', () => {
   it.each(SYSTEM_ROLE_KEYS)('gives %s four numbers it can view', (key) => {
-    expect(homeKpis(all(key), key)).toEqual(HOME_KPIS[key])
+    expect(homeKpis(all(key), key)).toEqual(HOME_KPIS[key].slice(0, 4))
     expect(homeKpis(all(key), key)).toHaveLength(4)
+  })
+
+  it('gives Sales the Overdue tile fourth, and Sales booked there without finance', () => {
+    expect(homeKpis(all('sales'), 'sales').map((k) => k.live)).toEqual([
+      'sales_sold_month',
+      'sales_units_available',
+      'sales_offers',
+      'sales_overdue',
+    ])
+    const noAgeing = navAccess(perms('sales'), {
+      features: NAV_FLAGS.filter((f) => f !== 'finance'),
+    })
+    expect(homeKpis(noAgeing, 'sales').map((k) => k.label)).toEqual([
+      'Sold this month',
+      'Units available',
+      'Offers waiting',
+      'Sales booked',
+    ])
+  })
+
+  it('makes the executives’ Overdue tile live', () => {
+    expect(homeKpis(all('owner'), 'owner').find((k) => k.label === 'Overdue')?.live).toBe(
+      'sales_overdue',
+    )
   })
 
   it('never shows a number from a module the role cannot view, and still shows four', () => {
@@ -59,8 +85,13 @@ describe('home numbers', () => {
   })
 
   it('names the modules the numbers wait for', () => {
-    // Sales booked is live, so the owner's Overdue arrives unannounced.
-    expect(waitingModules(HOME_KPIS.owner)).toEqual(['finance'])
+    // Every executive number is live (Collected this month since slice 7).
+    expect(waitingModules(HOME_KPIS.owner)).toEqual([])
+    // Finance's Overdue is live; its Cash and Month-end close still wait, as does Compliance's.
+    expect(waitingModules(HOME_KPIS.finance)).toEqual(['finance', 'compliance'])
+    expect(kpiNote(['Finance', 'Compliance'], true)).toBe(
+      'More numbers appear as Finance and Compliance go live.',
+    )
     expect(waitingModules(HOME_KPIS.sales)).toEqual([])
     expect(waitingModules([])).toEqual([])
     expect(kpiNote(['Finance', 'Sales'])).toBe('Numbers appear as Finance and Sales go live.')
@@ -68,7 +99,7 @@ describe('home numbers', () => {
     expect(kpiNote([])).toBeNull()
   })
 
-  it('fills the live numbers from Land & title, Projects and Sales', () => {
+  it('fills the live numbers from Land & title, Projects, Sales and Finance', () => {
     const live = [...new Set(Object.values(HOME_KPIS).flat())].filter((k) => k.live)
     expect(live).toEqual([
       {
@@ -76,6 +107,19 @@ describe('home numbers', () => {
         icon: 'gauge',
         module: 'projects',
         live: 'projects_completion',
+      },
+      {
+        label: 'Collected this month',
+        icon: 'hand-coins',
+        module: 'finance',
+        live: 'finance_collected',
+      },
+      {
+        label: 'Overdue',
+        icon: 'calendar-clock',
+        module: 'sales',
+        live: 'sales_overdue',
+        flag: 'finance',
       },
       { label: 'Sales booked', icon: 'key-round', module: 'sales', live: 'sales_booked' },
       { label: 'Titles in progress', icon: 'scroll-text', module: 'land', live: 'land_titles' },
@@ -102,7 +146,21 @@ describe('home numbers', () => {
         live: 'sales_units_available',
       },
       { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+      { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     ])
+  })
+
+  it('puts Finance’s Overdue and Collected in placeholders’ slots, and drops them without finance', () => {
+    expect(homeKpis(all('finance'), 'finance').map((k) => k.live ?? k.label)).toEqual([
+      'Cash, all companies',
+      'finance_overdue',
+      'Receipts held for AML',
+      'finance_collected',
+    ])
+    const noFinance = navAccess(perms('finance'), {
+      features: NAV_FLAGS.filter((f) => f !== 'finance'),
+    })
+    expect(homeKpis(noFinance, 'finance').some((k) => k.module === 'finance')).toBe(false)
   })
 
   it("puts the site diary's tiles in the project manager's slots 2 and 4, purchasing's in 3", () => {
@@ -131,10 +189,25 @@ describe('home numbers', () => {
 describe("Home's module sections", () => {
   const as = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => ({ ...all(key), roleKey: key })
 
+  it('gives Finance create the refund queue, and the owner Collected this month’s read', () => {
+    expect(showsFinanceSection(as('finance'))).toBe(true)
+    expect(needsFinanceHome(as('finance'))).toBe(true)
+    expect(showsFinanceSection(as('owner'))).toBe(false)
+    expect(needsFinanceHome(as('owner'))).toBe(true)
+    expect(needsFinanceHome(as('sales'))).toBe(false)
+    const viewOnly = { ...perms('finance'), finance: ['view'] }
+    const reader = {
+      ...navAccess(viewOnly as ReturnType<typeof perms>),
+      roleKey: 'finance' as const,
+    }
+    expect(showsFinanceSection(reader)).toBe(false)
+    const off = navAccess(perms('finance'), { features: NAV_FLAGS.filter((f) => f !== 'finance') })
+    expect(needsFinanceHome({ ...off, roleKey: 'finance' })).toBe(false)
+  })
+
   it("gives Sales the Availability panel, and the owner Sales booked's read", () => {
     expect(showsSalesSection(as('sales'))).toBe(true)
     expect(needsSalesHome(as('sales'))).toBe(true)
-    expect(showsSalesSection(as('owner'))).toBe(false)
     expect(needsSalesHome(as('owner'))).toBe(true)
     expect(needsSalesHome(as('land_legal'))).toBe(false)
   })
@@ -152,7 +225,20 @@ describe("Home's module sections", () => {
     // Sales create without Compliance edit can't accept, and without Sales edit can't decline.
     const createOnly = { ...perms('sales'), sales: ['view', 'create'], compliance: ['view'] }
     expect(showsSalesQueue(on('sales', createOnly as ReturnType<typeof perms>))).toBe(false)
-    expect(showsSalesQueue(as('sales'))).toBe(false)
+  })
+
+  it('gives the allocation queue to Sales edit with Sales alone, and no one without Sales', () => {
+    expect(showsSalesQueue(as('sales'))).toBe(true)
+    expect(showsSalesSection(as('owner'))).toBe(true)
+    expect(showsSalesQueue(as('viewer'))).toBe(false)
+    const createOnly = { ...perms('sales'), sales: ['view', 'create'], compliance: ['view'] }
+    const roleKey = 'sales' as const
+    const created = navAccess(createOnly as ReturnType<typeof perms>)
+    expect(showsSalesQueue({ ...created, roleKey })).toBe(false)
+    const noSales = navAccess(perms('sales'), {
+      features: NAV_FLAGS.filter((f) => f !== 'sales'),
+    })
+    expect(showsSalesQueue({ ...noSales, roleKey })).toBe(false)
   })
 
   it('leaves the Sales chunk out where the organization has no Sales', () => {

@@ -372,10 +372,14 @@ export async function createSubscriptionCore(
     { number: letterNumber, version: 1, issuedOn: at.today, issuedByName: ctx.user.name },
     { rows: sale.schedule.rows, total: totals.total, totalNgn: totals.totalNgn },
   )
-  const letter = await issueLetter(tx, { ...seam, userId: ctx.user.id }, sub, snapshot, {
-    number: letterNumber,
-    version: 1,
-  })
+  const letter = await issueLetter(
+    tx,
+    { ...seam, userId: ctx.user.id },
+    sub,
+    'letter_of_offer',
+    snapshot,
+    { number: letterNumber, version: 1 },
+  )
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'sales.subscription.created',
@@ -567,7 +571,12 @@ export async function createSubscription(
       waitingOn: outcome.result.waitingOn,
     }
   }
-  const delivery: LetterDelivery = await deliverLetter(ctx, deps.mailer, outcome.core)
+  const delivery: LetterDelivery = await deliverLetter(
+    ctx,
+    deps.mailer,
+    'letter_of_offer',
+    outcome.core,
+  )
   return {
     status: 'created',
     subscription: await subscriptionRowOf(ctx, outcome.core.subscriptionId, at.today),

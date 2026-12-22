@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
+import { financeHome, financeHomeInput } from '../finance/home-schema'
 import {
   collectionAccountById,
   collectionAccountList,
@@ -41,7 +42,15 @@ import {
   subscriptionReceipts,
   subscriptionReceiptsInput,
 } from './receipts-schema'
+import {
+  recordRefundPaymentInput,
+  recordRefundPaymentOutput,
+  refundBySubscription,
+  refundSummary,
+} from './refunds-schema'
 import { scheduleInput, scheduleResult } from './schedule-schema'
+import { paymentSettings, setRemindersInput } from './settings-schema'
+import { emailStatementInput, emailStatementOutput, statementInput } from './statement-schema'
 
 // Payments slice 1 (plan §5). Plans and schedules ride the `sales` flag under `sales.*`: the plan
 // step is part of selling. Reads need Sales view; writes need Settings edit with every company
@@ -142,10 +151,58 @@ export const heldCashContract = {
   clear: finance.input(clearHeldCashInput).output(clearHeldCashOutput),
 }
 
+// Payments slice 4 (Sales slice 7 plan §4): the statement of account, drawn when asked and never
+// stored. Sales view or Finance view (checked in the service), within the sale's company and
+// project; another organization's sale is NOT_FOUND.
+export const statementsContract = {
+  /** sales.view or finance.view. The PDF, drawn now; audited. CONFLICT `pdf_failed`. */
+  pdf: finance.input(statementInput).output(z.file()),
+  /**
+   * sales.create or finance.edit (as emailing a letter). Emails the PDF to the sale's buyer only;
+   * audited when sent. At most 3 a sale per Lagos day. CONFLICT `no_email`, `pdf_failed`,
+   * `recently_sent`. Rate-limited (5 a minute).
+   */
+  email: finance.input(emailStatementInput).output(emailStatementOutput),
+}
+
+// Payments slice 4: automatic reminders' one switch (Settings → Payment plans), off until Finance
+// turns it on. Unavailable without `finance` (NOT_FOUND), like every reminder.
+export const paymentSettingsContract = {
+  /** finance.view, 60 a minute. The switch, who last changed it, and buyers without an email. */
+  get: finance.input(z.strictObject({})).output(paymentSettings),
+  /** finance.edit with every company, 10 a minute. Audited; the same state again is a no-op. */
+  setReminders: finance.input(setRemindersInput).output(paymentSettings),
+}
+
+// Payments slice 5: refunds after a sale ends with money received. The refund due is recorded by
+// the ending (Sales); Finance records each payment once the bank has paid it. Reversing a refund
+// payment and refunding credit on a live sale are follow-ups.
+export const refundsContract = {
+  /**
+   * sales.view or finance.view (checked in the service), within the sale's company and project.
+   * Null when the sale has no refund. NOT_FOUND outside scope.
+   */
+  get: finance.input(refundBySubscription).output(refundSummary.nullable()),
+  /**
+   * finance.create in the refund's company. One transaction under the refund row's lock; audited;
+   * ledger seam. Idempotent on `requestKey`. CONFLICT `over_due`, `account_unavailable`,
+   * `request_key_reused`; BAD_REQUEST `paid_on`, `fx_needed`, `fx_date_invalid`.
+   */
+  recordPayment: finance.input(recordRefundPaymentInput).output(recordRefundPaymentOutput),
+}
+
 export const financeContract = {
+  /**
+   * finance.view (the refund queue: finance.create). Overdue, collected this month and refunds
+   * due, over the member's scope; outside scope gives empty parts.
+   */
+  home: finance.input(financeHomeInput).output(financeHome),
+  refunds: refundsContract,
   collectionAccounts: collectionAccountsContract,
   receipts: receiptsContract,
   heldCash: heldCashContract,
+  statements: statementsContract,
+  settings: paymentSettingsContract,
 }
 
 /** Sales' view of a subscription's receipts (sales.view, subscription scope). */

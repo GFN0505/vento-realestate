@@ -53,6 +53,13 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0045](0045-buyer-facing-outputs-carry-only-the-developers-brand.md) | Buyer-facing outputs carry only the developer's brand; amends 0022 | accepted (8 Dec 2026) |
 | [0046](0046-the-application-form-is-an-api-page-improved-by-one-script.md) | The application form is an API page that works without JavaScript, improved by one small script; amends 0044 | accepted (14 Dec 2026) |
 | [0047](0047-application-files-held-for-review.md) | Application files are held for review where they can be erased; the ID number is re-sealed on Accept; amends 0025 and 0041 | accepted (14 Dec 2026) |
-| [0049](0049-finance-opens-on-an-overview-accounting-one-level-down.md) | Finance opens on an overview (this month, cash, owed to you, you owe, taxes); accounting is a sub-menu one level down | accepted (14 Dec 2026) |
+| [0048](0048-imported-sales-carry-their-import.md) | Imported sales carry their import; Undo deletes them inside the undoing transaction only | accepted (14 Dec 2026) |
+| [0049](0049-an-allocation-is-a-record-and-the-units-allocated-follows-it.md) | An allocation is a record, and the unit's `allocated` follows it | accepted (15 Dec 2026) |
+| [0050](0050-jit-off-for-the-apps-connections.md) | JIT off for the app's connections | accepted (15 Dec 2026) |
+| [0051](0051-ending-a-sale-is-a-record-and-its-refund-is-worked-out-once.md) | Ending a sale is a record, and its refund is worked out once | accepted (15 Dec 2026) |
+| [0052](0052-automatic-reminders-are-sent-at-most-once-per-row-and-stage.md) | Automatic reminders are sent at most once per row and stage | accepted (15 Dec 2026) |
+| [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) | A reschedule is a record, and schedule rows stay in one version | accepted (20 Dec 2026) |
+| [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
+| [0055](0055-finance-opens-on-an-overview-accounting-one-level-down.md) | Finance opens on an overview (this month, cash, owed to you, you owe, taxes); accounting is a sub-menu one level down | accepted (14 Dec 2026; numbered 0055 on 22 Dec) |
 
 Template: [0000-template.md](0000-template.md)

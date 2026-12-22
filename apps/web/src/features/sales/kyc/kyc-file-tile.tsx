@@ -8,7 +8,7 @@ type KycFile = NonNullable<KycDetail['idScan']>
 
 /**
  * A KYC document as a tile (the vendors' certificate pattern): its kind, type, size and when it
- * was added, with **View** for people who may open it (Compliance edit, owner answer 2).
+ * was added, with **Download** for people who may open it (Compliance edit, owner answer 2).
  */
 export function KycFileTile({
   file,
@@ -42,11 +42,11 @@ export function KycFileTile({
           size="sm"
           onClick={onView}
           disabled={opening}
-          aria-label={`View ${file.name.toLowerCase()}`}
+          aria-label={`Download ${file.name.toLowerCase()}`}
           className="max-md:h-11"
         >
           {opening && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-          View
+          Download
         </Button>
       )}
       {extra}

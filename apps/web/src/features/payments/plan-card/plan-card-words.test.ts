@@ -11,17 +11,21 @@ const money: SubscriptionMoney = {
   credit: '0.00',
   held: '0.00',
   percentPaid: 53,
+  clearedPercentPaid: 53,
   depositAmount: '12600.00',
   depositReceived: '12600.00',
   depositPaid: true,
   nextDue: { dueOn: '2027-01-14', amount: '2450.00' },
   overdue: { amount: '2450.00', oldestDueOn: '2026-11-20', days: 23, bucket: '1-30' },
   fullyPaid: false,
+  refund: null,
 }
 
 describe('plan card words', () => {
   it('says what was received of the total in the plan currency, with the percentage', () => {
     expect(moneyLine(money)).toBe('Received £22,400.00 of £42,000.00 · 53%')
+    // An ended sale's rows are void: what was received and when it ended, never "of £0.00 · 0%".
+    expect(moneyLine(money, true)).toBe('Received £22,400.00')
   })
 
   it('says how much is overdue and for how long, or nothing', () => {

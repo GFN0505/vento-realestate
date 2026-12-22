@@ -1,4 +1,4 @@
-import { fieldOf, type Synonyms } from './heading-row'
+import { type Match, matcher, type Synonyms } from './heading-row'
 
 /** 0 → "A", 25 → "Z", 26 → "AA": a spreadsheet's column letters. */
 export function columnLetter(index: number): string {
@@ -32,10 +32,11 @@ export function fileColumns(
 }
 
 /** field → column letter, from the headings' words; each column used once, first match wins. */
-export function suggestMapping(columns: readonly FileColumn[], synonyms: Synonyms) {
+export function suggestMapping(columns: readonly FileColumn[], synonyms: Synonyms | Match) {
+  const match = matcher(synonyms)
   const mapping: Record<string, string> = {}
   for (const c of columns) {
-    const field = fieldOf(c.heading, synonyms)
+    const field = match(c.heading)
     if (field && !mapping[field]) mapping[field] = c.letter
   }
   return mapping

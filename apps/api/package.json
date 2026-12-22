@@ -20,7 +20,8 @@
     "files": "tsx src/platform/cli/main.ts files",
     "imports": "tsx src/platform/cli/main.ts imports",
     "pii": "tsx src/platform/cli/main.ts pii",
-    "sales": "tsx src/platform/cli/main.ts sales"
+    "sales": "tsx src/platform/cli/main.ts sales",
+    "payments": "tsx src/platform/cli/main.ts payments"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1177.0",

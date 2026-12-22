@@ -183,6 +183,30 @@ export const badRequestReason = z.enum([
   // Sales slice 4: the buyer application form.
   /** The unit, type or plan a link names isn't sellable or offered on that project now. */
   'interest_invalid',
+  // Payments slice 3: opening positions (paid before Vento Real Estate).
+  /** Paid to date above what the sale's schedule owes ("… more than its price. Check the figure."). */
+  'paid_over_total',
+  /** An opening twice for one sale, at or below 0, or dated outside its sale and today. */
+  'opening_invalid',
+  // Sales slice 5: the sales register import.
+  /** Paid-to-date columns mapped without Finance create, or with Finance not available. */
+  'paid_to_date_not_allowed',
+  // Sales slice 6: the signed contract of sale.
+  /** The signed date is after today (Lagos). */
+  'signed_on_future',
+  /** The signed date is before the sale was made. */
+  'signed_on_before_sale',
+  // Sales slice 7: calls.
+  /** A promise to pay dated outside today to 30 days ahead (Lagos), e.g. after midnight. */
+  'promise_date',
+  // Payments slice 5: refunds.
+  /** A changed deduction above what was received. */
+  'kept_over_received',
+  /** A refund payment dated after today (Lagos) or before the sale ended. */
+  'paid_on',
+  // Sales slice 7: ending a sale.
+  /** Takes effect on a day before the sale was made or after today (Lagos). */
+  'effective_on',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -238,6 +262,8 @@ export const forbiddenReason = z.enum([
   // Sales slice 4: erasing a declined applicant who declared public office (security M2).
   /** *Asked us to stop* on an applicant who said yes to public office needs Compliance edit too. */
   'compliance_needed',
+  // Sales slice 5: a sales register import, and its Undo, are Owners' and Admins' (owner, 14 Dec).
+  'owner_or_admin_only',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -591,6 +617,11 @@ export const conflictReason = z.enum([
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
   'request_key_reused',
+  /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
+  'quiet_hours',
+  // Sales slice 7: statements of account.
+  /** Three statements emailed to one sale's buyer today already. */
+  'recently_sent',
   // Sales slice 4: the buyer application form.
   /** The organization already has 500 open links ("… Withdraw some first."). */
   'too_many_open_links',
@@ -602,6 +633,55 @@ export const conflictReason = z.enum([
   'kind_mismatch',
   /** Use {name} with an application whose ID number isn't the one on that buyer's KYC. */
   'id_differs',
+  // Payments slice 3: an opening position for a sale another import (or no import) added.
+  'not_imported',
+  // Sales slice 5: the sales register import.
+  /** Import found the project or the rows different from the last check; nothing was written. */
+  'rows_changed',
+  /** Undo of an import something now depends on (a receipt, letter, reservation, KYC…). */
+  'import_used',
+  // Sales slice 6: allocation. Each message comes from `allocationReason`.
+  /** Allocate a sale that isn't active or completed ("Only sold units can be allocated."). */
+  'not_sold',
+  /** The sale or its unit already has a current allocation ("A-14 is already allocated."). */
+  'already_allocated',
+  /** Cleared % paid is below the threshold ("38% paid · allocation from 50%"). */
+  'below_threshold',
+  /** Enough paid only with cash held for AML review ("… It counts once cleared."). */
+  'held_cash',
+  /** The buyer's KYC isn't satisfied (verified, ID in date, source of funds when due). */
+  'kyc_not_satisfied',
+  /** An instalment is overdue ("… Allocation waits until it's paid."). */
+  'overdue',
+  /** Reissue on a sale with no current allocation. */
+  'not_allocated',
+  /** Reissue on an allocation recorded from the sales register: it has no letter. */
+  'import_allocation',
+  /** Reissue past the allocation letter's version cap (20); a 21st signed contract version. */
+  'too_many_versions',
+  /** A signed contract, or a call, on a sale that lapsed, was cancelled or defaulted. */
+  'sale_ended',
+  /** Slice 7: a call on a sale paid in full: nothing to chase. */
+  'sale_not_live',
+  // Payments slice 5: refunds.
+  /** A refund payment above what is still due ("Only ₦13,800,000.00 is still due."). */
+  'over_due',
+  /** The account isn't the refund company's, live, in the refund's currency. */
+  'account_unavailable',
+  // Sales slice 7: ending a sale (decision 0051). Each message names the sale or receipt.
+  /** Not offered or active (cancel), or not active (default). */
+  'not_endable',
+  'fully_paid',
+  /** Mark as defaulted with nothing overdue. */
+  'not_overdue',
+  /** Cash held for AML review on the sale: clear or reverse it first. */
+  'cash_held',
+  /** A receipt reversal on the sale waits for approval: decide it first. */
+  'reversal_waiting',
+  /** An ending of the sale already waits for approval. */
+  'end_waiting',
+  /** What the sale received moved while the sheet was open. */
+  'money_received',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -690,6 +770,8 @@ export const errorMap = {
        * `waiting_for_approval`: the BoQ change waiting on this item or import (Cancel request).
        */
       requestId: id.optional(),
+      /** Slice 7 `cash_held` / `reversal_waiting`: the receipt to open. */
+      receiptId: id.optional(),
       /** `name_taken` / `rc_number_taken` on vendors: the live vendor to open instead. */
       vendor: z.object({ id, name: z.string() }).optional(),
       /** `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters. */

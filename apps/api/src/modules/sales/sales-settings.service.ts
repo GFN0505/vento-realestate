@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ALLOCATION_THRESHOLD_PERCENT,
   DEFAULT_DISCOUNT_LIMIT_PERCENT,
   DEFAULT_FX_TOLERANCE_PERCENT,
   DEFAULT_HOLD_HOURS,
@@ -20,7 +21,9 @@ import { lastChangedBy } from './sales-access'
 
 // Settings → Sales (plan §2, question 10): the discount limit, and from slice 3 how long a
 // reservation holds a unit and an offer stands, the FX rate tolerance and the per-agent hold cap
-// (owner decisions A and B, 9 Dec 2026), and the finish a new unit type starts with. One row per organization once saved; no row means the defaults (version 0). A product
+// (owner decisions A and B, 9 Dec 2026), the finish a new unit type starts with, and from slice 6
+// the allocation threshold. One row per organization once saved; no row means the defaults
+// (version 0). A product
 // setting, not a statutory rule. Changing it is organization-wide: Settings edit with every
 // company (the router).
 
@@ -45,6 +48,7 @@ async function rowOf(db: DbOrTx, organizationId: string, lock = false) {
       fxTolerancePercent: salesSettings.fxTolerancePercent,
       holdLimit: salesSettings.holdLimit,
       defaultFinishState: salesSettings.defaultFinishState,
+      allocationThresholdPercent: salesSettings.allocationThresholdPercent,
       version: salesSettings.version,
     })
     .from(salesSettings)
@@ -65,6 +69,8 @@ type SalesRules = {
   fxTolerancePercent: string
   holdLimit: number
   defaultFinishState: FinishState | null
+  /** Slice 6: compared with cleared % paid; new allocations use it, issued letters don't change. */
+  allocationThresholdPercent: number
 }
 
 function rulesOf(row: Awaited<ReturnType<typeof rowOf>>): SalesRules {
@@ -75,6 +81,8 @@ function rulesOf(row: Awaited<ReturnType<typeof rowOf>>): SalesRules {
     fxTolerancePercent: row?.fxTolerancePercent ?? DEFAULT_FX_TOLERANCE_PERCENT,
     holdLimit: row?.holdLimit ?? DEFAULT_HOLD_LIMIT,
     defaultFinishState: row?.defaultFinishState ?? null,
+    allocationThresholdPercent:
+      row?.allocationThresholdPercent ?? DEFAULT_ALLOCATION_THRESHOLD_PERCENT,
   }
 }
 
@@ -120,6 +128,8 @@ export async function updateSalesSettings(
         input.defaultFinishState === undefined
           ? before.defaultFinishState
           : input.defaultFinishState,
+      allocationThresholdPercent:
+        input.allocationThresholdPercent ?? before.allocationThresholdPercent,
     }
     const changed = (Object.keys(after) as (keyof typeof after)[]).filter(
       (k) => after[k] !== before[k],

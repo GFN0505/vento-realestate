@@ -210,6 +210,19 @@ export function requireOwner(message: string) {
   })
 }
 
+/**
+ * Owners and Admins only (the built-in roles, whatever a custom role allows), for actions whose
+ * reach goes past one module's checks: a sales register import makes sales active without the
+ * KYC gate (owner, 14 Dec 2026). Runs after requirePermission.
+ */
+export function requireOwnerOrAdmin(message: string) {
+  return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
+    const key = context.member.roleKey
+    if (key !== 'owner' && key !== 'admin') throw forbidden('owner_or_admin_only', message)
+    return next()
+  })
+}
+
 /** For public token procedures: a per-IP budget per procedure. */
 /**
  * Per signed-in person: `max` calls a minute to `name`, then TOO_MANY_REQUESTS with when to

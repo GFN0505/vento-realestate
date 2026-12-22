@@ -147,6 +147,11 @@ describe('discarding unfinished staff accounts', () => {
           // Payment plan templates (payments slice 1), like Sales, only through `member` procedures.
           'payment_plan_templates.created_by_user_id',
           'payment_plan_templates.retired_by_user_id',
+          'payment_reminder_requests.user_id',
+          'payment_reminders.sent_by_user_id',
+          'payment_settings.reminders_changed_by_user_id',
+          // Refund payments (payments slice 5), only through `member` procedures.
+          'refund_payments.recorded_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',
@@ -190,6 +195,10 @@ describe('discarding unfinished staff accounts', () => {
           'reservations.ended_by_user_id',
           'reservations.extended_by_user_id',
           'sales_documents.issued_by_user_id',
+          // Endings (Sales slice 7), only through `member` procedures.
+          'subscription_endings.requested_by_user_id',
+          // Reschedules (Sales slice 8), written by a member's approved request.
+          'schedule_reschedules.requested_by_user_id',
           'subscriptions.offer_extended_by_user_id',
           'subscriptions.sales_agent_user_id',
           // Receipts and bank accounts (payments slice 2), only through `member` procedures.
@@ -203,6 +212,13 @@ describe('discarding unfinished staff accounts', () => {
           'sales_applications.decided_by_user_id',
           'sales_applications.sent_by_user_id',
           'sales_applications.withdrawn_by_user_id',
+          // Calls with buyers (Sales slice 7): only through `member` procedures.
+          'sales_calls.logged_by_user_id',
+          'sales_calls.note_removed_by_user_id',
+          // Allocation and the signed contract (Sales slice 6), only through `member` procedures.
+          'sales_contract_versions.removed_by_user_id',
+          'sales_contract_versions.uploaded_by_user_id',
+          'unit_allocations.allocated_by_user_id',
         ].sort(),
       )
     }))

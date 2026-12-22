@@ -70,10 +70,18 @@ docs/help/
 | [Reserve a unit](sales/reserve-a-unit.md) | J-SAL-03 | written |
 | [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
 | [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |
+| [Import existing sales](sales/import-existing-sales.md) | J-ONB-03 | written |
+| [Issue an allocation letter](sales/issue-an-allocation-letter.md) | J-SAL-07 (step 1) | written |
+| [Upload a signed contract of sale](sales/upload-a-signed-contract.md) | J-SAL-07 (step 1b) | written |
+| [Chase overdue buyers](sales/chase-overdue-buyers.md) | J-SAL-04 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
 | [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
 | [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
 | [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |
 | [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
+| [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
+| [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
+| [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |
+| [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
 
 Status: `todo` · `written` · `published`

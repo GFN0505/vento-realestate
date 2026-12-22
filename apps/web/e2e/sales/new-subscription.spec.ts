@@ -52,7 +52,7 @@ test('Grace sells A-17 to Tunde on the default plan and opens the subscription',
   ).toBeVisible()
   await flow.getByRole('link', { name: 'Open subscription' }).click()
   await expect(grace.getByRole('heading', { level: 1, name: /^SUB-\d+$/ })).toBeVisible()
-  await expect(grace.getByRole('heading', { name: 'Letters' })).toBeVisible()
+  await expect(grace.getByRole('heading', { name: 'Documents' })).toBeVisible()
   await expect(grace.getByText(/Tunde Bakare/).first()).toBeVisible()
 })
 

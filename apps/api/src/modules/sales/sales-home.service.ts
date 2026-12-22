@@ -19,7 +19,9 @@ import {
 } from '@/db/schema'
 import { depositPaidSql } from '@/modules/payments/seam'
 import { projectScope } from '@/modules/projects/project-access'
+import { allocationQueue } from './allocation/allocation-queue'
 import { applicationScope } from './applications/application-access'
+import { overdueHome } from './overdue/overdue-read'
 import { unitBlockedSql, unitCurrentListSql, unitPriceOnSql } from './price-sql'
 import { unitCountColumns } from './project-units'
 import { unitProjectJoin } from './sales-access'
@@ -27,7 +29,8 @@ import { subscriptionScope } from './subscription-access'
 
 // Sales home (plan §7): the *Units available* tile and the *Availability* panel, in one grouped
 // query following ?entity= and ?project= within projectScope. Outside scope gives empty parts,
-// never an error. Units available = available, not archived and not blocked (question 7), valued
+// never an error. Slice 7 adds the *Overdue* tile, the *Overdue buyers* panel and "promised to
+// pay today", within subscriptionScope (overdue-read.ts). Units available = available, not archived and not blocked (question 7), valued
 // at current list prices, with unpriced ones counted.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
@@ -44,7 +47,7 @@ export async function salesHome(
   const price = unitPriceOnSql(unitCurrentListSql(today))
   const sellable = sql`${units.status} = 'available' and not ${unitBlockedSql}`
   // One round trip for the units and the sale tiles (code review).
-  const [rows, [totals], queue] = await runQueries(ctx.db, [
+  const [rows, [totals], queue, allocations, overdue] = await runQueries(ctx.db, [
     () =>
       ctx.db
         .select({
@@ -69,6 +72,9 @@ export async function salesHome(
         .groupBy(projects.id, projects.name),
     () => saleTotals(ctx, input, today),
     () => applicationQueue(ctx, input),
+    () => allocationQueue(ctx, input, today),
+    // Slice 7: the Overdue tile, panel and today's promises, within the member's scope.
+    () => overdueHome(ctx.db, ctx, input, today, chasesBuyers(ctx.member.permissions)),
   ])
   const sales = saleTiles(totals)
   const byAvailable = [...rows].sort(
@@ -112,8 +118,21 @@ export async function salesHome(
         submittedAt: a.submittedAt.toISOString(),
       })),
       more: Math.max(0, (queue[0]?.total ?? 0) - QUEUE),
+      ...allocations,
+      promises: overdue.promises,
+      promisesMore: overdue.promisesMore,
     },
+    overdue: overdue.overdue,
+    overduePanel: overdue.overduePanel,
   }
+}
+
+/**
+ * Slice 7: whoever chases overdue buyers (Log call is Sales create; Sales edit sends reminders)
+ * gets "promised to pay today" in their queue; viewers see only the tile and panel.
+ */
+export function chasesBuyers(perms: Ctx['member']['permissions']): boolean {
+  return hasPermission(perms, 'sales', 'create') || hasPermission(perms, 'sales', 'edit')
 }
 
 /**
