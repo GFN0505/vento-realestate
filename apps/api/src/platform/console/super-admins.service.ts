@@ -1,6 +1,6 @@
 import type { PaginationInput } from '@vento/shared'
 import type { StaffInvitationRow, SuperAdminPage } from '@vento/shared/console'
-import { and, asc, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { webUrl } from '@/auth/hooks/deps'
 import { STAFF_INVITATION_RESEND_MS } from '@/auth/policy'
@@ -43,8 +43,9 @@ export async function list(
         .innerJoin(users, eq(users.id, platformAdmins.userId))
         .leftJoin(grantedBy, eq(grantedBy.id, platformAdmins.grantedByUserId))
         .where(active)
-        // userId breaks ties: grants in one transaction share a createdAt.
-        .orderBy(asc(platformAdmins.createdAt), asc(platformAdmins.userId))
+        // Newest grant first, so a new super-admin is on page 1 however many there are; userId
+        // (UUID v7) breaks ties, as grants in one transaction share a createdAt.
+        .orderBy(desc(platformAdmins.createdAt), desc(platformAdmins.userId))
         .limit(limit)
         .offset(offset),
     () => db.select({ n: count() }).from(platformAdmins).where(active),

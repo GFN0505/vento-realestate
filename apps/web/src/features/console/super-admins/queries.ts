@@ -2,7 +2,7 @@ import { consoleOrpc } from '../api'
 
 /**
  * The first page only, at the largest size: Vento has a handful of super-admins, so one page
- * holds them all. A pager is needed only past 100.
+ * holds them all, newest first. A pager is needed only past 100.
  */
 export const superAdminsQuery = () =>
   consoleOrpc.console.superAdmins.list.queryOptions({ input: { page: 1, pageSize: 100 } })

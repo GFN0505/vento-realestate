@@ -411,7 +411,7 @@ describe('super-admins', () => {
       expect(items.find((r) => r.userId === tunde.id)).toMatchObject({ canResetTwoStep: true })
     }))
 
-  it('pages super-admins oldest first, with the total, leaving out removed ones', () =>
+  it('pages super-admins newest first, with the total, leaving out removed ones', () =>
     withRollback(async (tx) => {
       const ada = await createSuperAdmin(tx)
       const tunde = await createSuperAdmin(tx, { name: 'Tunde Ola' })
@@ -419,11 +419,11 @@ describe('super-admins', () => {
       const { client } = consoleClientAs(tx, ada)
       const all = await client.console.superAdmins.list({ page: 1, pageSize: 100 })
       const ids = all.items.map((r) => r.userId)
-      // Same grant time in one transaction: the id breaks the tie, so Ada comes first.
-      expect(ids.filter((id) => id === ada.id || id === tunde.id)).toEqual([ada.id, tunde.id])
+      // Same grant time in one transaction: the later id breaks the tie, so Tunde comes first.
+      expect(ids.filter((id) => id === ada.id || id === tunde.id)).toEqual([tunde.id, ada.id])
       expect(ids).not.toContain(gone.id)
       expect(all.total).toBe(all.items.length)
-      // Parallel test files can only add later grants, at the end: Tunde's page is stable.
+      // Other files' grants roll back unseen, so Tunde's page is stable within this transaction.
       const page = ids.indexOf(tunde.id) + 1
       await expect(client.console.superAdmins.list({ page, pageSize: 1 })).resolves.toMatchObject({
         items: [{ userId: tunde.id }],
