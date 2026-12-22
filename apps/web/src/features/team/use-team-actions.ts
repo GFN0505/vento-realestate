@@ -11,6 +11,7 @@ import { rolesQuery } from '@/features/preview/use-effective-permissions'
 import { toastApiError } from '@/lib/api-errors'
 import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
+import { type AccessPayload, invitationAccess } from './access-choice'
 import { ownerPreviewQuery } from './owner-confirm'
 import { teamListKey } from './team-queries'
 import { UNDO_MS, useChangeRole } from './use-change-role'
@@ -23,8 +24,8 @@ export type TeamConfirm =
   /** Resending an owner invitation that a rule sends for approval (brick 4 review). */
   | { kind: 'resend-owner'; row: TeamInvitationRow }
   /**
-   * `save`: the member sheet's own save (role and entities together); else the role alone. When
-   * a rule applies, the confirm becomes Send for approval with these `entityIds`, and
+   * `save`: the member sheet's own save (role and access together); else the role alone. When
+   * a rule applies, the confirm becomes Send for approval with this `access`, and
    * `onDone` runs once it's made or sent for approval (the member sheet closes).
    */
   | {
@@ -32,7 +33,7 @@ export type TeamConfirm =
       row: TeamMemberRow
       role: RoleRef
       save?: () => void
-      entityIds?: string[] | null
+      access?: AccessPayload
       onDone?: () => void
     }
 
@@ -105,16 +106,17 @@ export function useTeamActions(listKey: QueryKey) {
     mutationFn: (row: TeamInvitationRow) => client.invitations.withdraw({ id: row.id }),
     onSuccess: (_, row) => {
       refresh(true)
-      // Undo invites them again with the same role and entities (a fresh email goes out).
+      // Undo invites them again with the same role and access (a fresh email goes out).
       toast.success(`Invitation to ${row.email} withdrawn`, {
         duration: UNDO_MS,
         action: {
           label: 'Undo',
           onClick: () => {
-            const entityIds =
-              row.access.kind === 'all' ? null : row.access.entities.map((e) => e.id)
             client.invitations
-              .create({ items: [{ email: row.email, roleId: row.role.id }], entityIds })
+              .create({
+                items: [{ email: row.email, roleId: row.role.id }],
+                ...invitationAccess(row.access),
+              })
               .then(() => {
                 toast.success(`Invitation to ${row.email} restored and sent again`)
                 refresh(true)

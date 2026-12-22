@@ -45,7 +45,8 @@ const SCREENS: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'a Coming soon page',
     open: async (page) => {
-      await page.goto('/sales')
+      // Sales shipped; Documents is a module the sales role sees that isn't built yet.
+      await page.goto('/documents')
       await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
     },
   },

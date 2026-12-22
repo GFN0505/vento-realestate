@@ -33,7 +33,8 @@ function TwoStepSetupPage() {
   async function finish() {
     toast.success('Two-step is on')
     await queryClient.invalidateQueries({ queryKey: orpc.account.me.key() })
-    void navigate({ to: '/', replace: true })
+    const { afterSetupPath } = await import('@/features/onboarding/after-setup')
+    void navigate({ to: await afterSetupPath(queryClient), replace: true })
   }
 
   if (setup.stage.name === 'codes') {

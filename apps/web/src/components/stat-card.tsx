@@ -43,14 +43,10 @@ export function StatCard({ label, icon, value, detail, chart, className }: Props
       </div>
       <div className="mt-3 font-heading font-semibold text-[28px] tabular-nums leading-none tracking-[-0.02em]">
         {empty ? (
-          <>
-            {/* A short, soft bar where the figure will sit: intentional, not a bare dash. */}
-            <span
-              aria-hidden
-              className="inline-block h-[0.55em] w-14 rounded-full bg-muted align-middle"
-            />
-            <span className="sr-only">Not available yet</span>
-          </>
+          // Quiet words, not a bar: a bar read as a skeleton that never finished (UI review U8).
+          <span className="font-medium font-sans text-[13px] text-muted-foreground tracking-normal">
+            Not live yet
+          </span>
         ) : (
           value
         )}

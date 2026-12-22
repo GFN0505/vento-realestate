@@ -256,10 +256,10 @@ describe('the parcel status follows its stages', () => {
       expect(detail.status).toBe('acquired')
     }))
 
-  it('never titles a prospect, and never touches a parcel in development', () =>
+  it('never titles a prospect or a parcel under acquisition', () =>
     withRollback(async (tx) => {
       const w = await landWorld(tx)
-      for (const status of ['prospect', 'under_acquisition', 'in_development'] as const) {
+      for (const status of ['prospect', 'under_acquisition'] as const) {
         const parcel = await createParcel(tx, w.org, {
           entityId: w.lekki.id,
           status,

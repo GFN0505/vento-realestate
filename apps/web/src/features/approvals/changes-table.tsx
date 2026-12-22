@@ -4,21 +4,35 @@ import { appPath } from './app-path'
 
 const DASH = '—'
 
+const filled = (value: string | null) => value !== null && value.trim() !== '' && value !== DASH
+
 /**
  * Field · Before · After (board Approvals): before struck through and muted, after in weight.
  * A real table so screen readers announce each column; on phones it stays three columns and
  * long values wrap between words rather than scroll; a single word ("Blocked") never splits.
+ * A side that's empty ("—") on every row isn't drawn, so the values get the width on a phone.
+ * `adds` (a BoQ import: everything is new) draws Field · After only; a row that does have a
+ * before (the budget) reads "before → after" in it. An Undo keeps both columns.
  */
-export function ChangesTable({ changes }: { changes: readonly ApprovalChange[] }) {
+export function ChangesTable({
+  changes,
+  adds = false,
+}: {
+  changes: readonly ApprovalChange[]
+  adds?: boolean
+}) {
   const router = useRouter()
   if (changes.length === 0) return null
+  const before = !adds && changes.some((c) => filled(c.before))
+  const after = changes.some((c) => filled(c.after)) || !before
+  const columns = ['Field', ...(before ? ['Before'] : []), ...(after ? ['After'] : [])]
   return (
     <div className="overflow-x-auto rounded-[10px] border">
       <table className="w-full text-[13px]">
         <caption className="sr-only">What changes</caption>
         <thead className="bg-muted/40">
           <tr>
-            {['Field', 'Before', 'After'].map((label) => (
+            {columns.map((label) => (
               <th
                 key={label}
                 scope="col"
@@ -40,12 +54,21 @@ export function ChangesTable({ changes }: { changes: readonly ApprovalChange[] }
               >
                 {change.field}
               </th>
-              <td className="break-words px-3 py-2.5 text-muted-foreground">
-                {change.before === null ? DASH : <del>{change.before}</del>}
-              </td>
-              <td className="break-words px-3 py-2.5 font-semibold">
-                <ChangeAfter change={change} onOpen={(href) => void router.navigate({ href })} />
-              </td>
+              {before && (
+                <td className="break-words px-3 py-2.5 text-muted-foreground">
+                  {change.before === null ? DASH : <del>{change.before}</del>}
+                </td>
+              )}
+              {after && (
+                <td className="break-words px-3 py-2.5 font-semibold">
+                  {adds && filled(change.before) && (
+                    <span className="font-normal text-muted-foreground">
+                      <del>{change.before}</del> →{' '}
+                    </span>
+                  )}
+                  <ChangeAfter change={change} onOpen={(href) => void router.navigate({ href })} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

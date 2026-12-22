@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { chunkClosure } from './chunk-closure.mjs'
 
 const out = (text) => process.stdout.write(`${text}\n`)
 const BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB) || 200
@@ -33,18 +34,7 @@ for (const root of roots) {
 }
 
 /** Every chunk reachable through static imports, with its CSS. Dynamic imports are skipped. */
-const files = new Map()
-const seen = new Set()
-function visit(key) {
-  if (seen.has(key)) return
-  seen.add(key)
-  const chunk = manifest[key]
-  if (!chunk) throw new Error(`bundle-check: manifest has no "${key}"`)
-  files.set(chunk.file, key)
-  for (const css of chunk.css ?? []) files.set(css, key)
-  for (const next of chunk.imports ?? []) visit(next)
-}
-for (const root of roots) visit(root)
+const files = chunkClosure(manifest, roots)
 
 const rows = [...files.keys()].map((file) => {
   const bytes = gzipSync(readFileSync(join(dist, file))).length
@@ -89,14 +79,65 @@ const FORBIDDEN = [
   'leaflet',
   'features/land/map/',
   'features/land/boundary/',
+  // Projects (slice 1 plan §7): the pages, sheets, filter and home parts are all lazy, and so is
+  // owners' *Needs attention*.
+  'features/projects/',
+  'features/shell/attention/',
+  // Site diary (slice 2 plan §8): the form, outbox, photo pipeline and IndexedDB all load
+  // lazily, and the service worker is its own build.
+  'features/site-diary/',
+  'node_modules/idb/',
+  'src/sw/',
+  // BoQ, material rates and budget (slice 3 plan §8): the tabs, the rates page, the import page
+  // and its spreadsheet reader all load lazily, the reader only after a file is chosen.
+  'features/projects/costs/',
+  'features/material-rates/',
+  'features/import/',
+  'read-excel-file',
+  'fflate',
+  'saxen',
+  // Vendors and procurement (slice 4 plan §8): the pages, sheets, pickers and ⌘K groups all load
+  // lazily; the PDF renderer is the API's alone (decision 0037) and must never reach the web.
+  'features/vendors/',
+  'features/procurement/',
+  'features/goods/',
+  '@react-pdf',
+  // Sales (slice 1 plan §7): the pages, sheets, Units tab, home parts and ⌘K group are all lazy.
+  'features/sales/',
+  // Sales slice 2 plan §8: the Contacts pages, their address parsers (read in the pages' own
+  // chunks, the routes take the address as typed) and the countries table.
+  'features/contacts/',
+  'packages/shared/src/geo/',
+  // Sales slice 3 plan §8: Branding, Payment plans, the price sheet and (later PRs) subscriptions,
+  // receipts and their maths all load lazily; the contrast maths runs only in the branding chunk.
+  'features/branding/',
+  'features/payments/',
+  'features/subscriptions/',
+  'features/finance/',
+  'packages/shared/src/payments/',
+  'packages/shared/src/brand/contrast',
+  // Sales slice 4: the application schemas and the form's question lists load with its pages.
+  'packages/shared/src/sales/applications-schema',
+  'packages/shared/src/sales/application-form-schema',
+  'lib/pdf-share.ts',
+  'lib/upload/prepare-logo.ts',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
-// the entry by design; Home's lazy land loader and its role check decide whether to load the rest.
+// the entry by design (Land's parcel page, Projects' list and project page, the Site diary page,
+// Material rates).
 const ALLOWED = [
   'features/land/detail/parcel-search.ts',
-  'features/land/home/land-home-lazy.tsx',
-  'features/land/home/land-home-role.ts',
+  'features/projects/projects-search.ts',
+  'features/projects/detail/project-search.ts',
+  'features/site-diary/feed/diary-search.ts',
+  'features/material-rates/rates-search.ts',
+  'features/vendors/vendors-search.ts',
+  'features/procurement/po-search.ts',
+  'features/sales/prices/price-lists-search.ts',
+  'features/procurement/pos-list-search.ts',
+  'features/branding/branding-search.ts',
+  'features/payments/plans/plans-search.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -105,8 +146,8 @@ for (const row of rows) {
   try {
     map = JSON.parse(readFileSync(join(dist, `${row.file}.map`), 'utf8'))
   } catch {
-    // The bundler's tiny runtime helper has no sources of ours, and no map.
-    if (row.file.includes('rolldown-runtime')) continue
+    // The bundler's runtime and Vite's preload helper have no sources of ours, and no map.
+    if (row.file.includes('rolldown-runtime') || row.file.includes('preload-helper')) continue
     process.stderr.write(
       `bundle-check: no sourcemap for ${row.file}. Build with --sourcemap (pnpm bundle:check does).\n`,
     )
@@ -121,6 +162,302 @@ for (const row of rows) {
 if (leaks.length > 0) {
   process.stderr.write(
     `\nbundle-check: later-screen code reached Home's first load:\n  ${leaks.join('\n  ')}\n`,
+  )
+  process.exit(1)
+}
+
+// Lazy chunks with budgets of their own (gzipped JS): the chunks' own code, as Vite reports a
+// route's size. Libraries they share with other screens (zod, Radix) are not counted.
+// Slice 4 plan §8: `/vendors` ≤ 35 KB and `/vendors/$id` ≤ 30 KB (one route and one pages chunk
+// serve both, so the tighter applies), the vendor and registration sheets ≤ 15 KB each.
+const CHUNK_BUDGETS = [
+  {
+    name: 'Vendors list and vendor page',
+    roots: [
+      'src/routes/_app/_shell/vendors.{-$vendorId}.tsx?tsr-split=component---loader',
+      'src/features/vendors/vendors-pages-impl.tsx',
+    ],
+    kb: 30,
+  },
+  { name: 'Vendor sheet', roots: ['src/features/vendors/vendor-sheet.tsx'], kb: 15 },
+  { name: 'Registration sheet', roots: ['src/features/vendors/registration-sheet.tsx'], kb: 15 },
+  // Slice 4 PR 5: `/purchase-orders/new` ≤ 45 KB and `/purchase-orders/$id` ≤ 35 KB (one route
+  // and one pages chunk serve both, so the tighter applies); the Purchases tab ≤ 25 KB with its
+  // request sheets (≤ 18 KB on their own), which ride in its chunk.
+  {
+    name: 'New purchase order and PO page',
+    roots: [
+      'src/routes/_app/_shell/purchase-orders.$poId.tsx?tsr-split=component---loader',
+      'src/features/procurement/po-pages-impl.tsx',
+    ],
+    kb: 35,
+  },
+  // Owner, 7 Dec 2026: the organization-wide Purchase orders list ≤ 20 KB (route chunk with its
+  // loader, and the page behind the door), the tab's rows grown into a table.
+  {
+    name: 'Purchase orders list',
+    roots: [
+      'src/routes/_app/_shell/purchase-orders.index.tsx?tsr-split=component---loader',
+      'src/features/procurement/pos-list-page.tsx',
+    ],
+    kb: 20,
+  },
+  {
+    name: 'Purchases tab and request sheets',
+    roots: ['src/features/procurement/purchases-tab.tsx'],
+    kb: 25,
+  },
+  // Slice 4 PR 7: Receive goods ≤ 38 KB (the route's split chunk: its loader and the form),
+  // precached for the offline start.
+  {
+    name: 'Receive goods',
+    roots: ['src/routes/_app/_shell/goods.new.tsx?tsr-split=component---loader'],
+    kb: 38,
+    lean: true,
+  },
+  // Sales slice 1 plan §7: the Units route (door, loader and page) ≤ 45 KB, the unit page ≤ 30 KB,
+  // Price lists ≤ 40 KB, Add units ≤ 20 KB, the price-list sheet ≤ 20 KB, Edit unit ≤ 10 KB and
+  // the Sales home chunk ≤ 10 KB.
+  {
+    name: 'Sales units',
+    roots: [
+      'src/routes/_app/_shell/sales/units.tsx?tsr-split=component---loader',
+      'src/features/sales/units/units-page.tsx',
+    ],
+    kb: 45,
+  },
+  {
+    name: 'Unit page',
+    roots: [
+      'src/routes/_app/_shell/sales/units_.$unitId.tsx?tsr-split=component---loader',
+      'src/features/sales/unit/unit-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Price lists',
+    roots: [
+      'src/routes/_app/_shell/sales/price-lists.tsx?tsr-split=component---loader',
+      'src/features/sales/prices/price-lists-page.tsx',
+    ],
+    kb: 40,
+  },
+  { name: 'Add units', roots: ['src/features/sales/bulk/add-units-sheet.tsx'], kb: 20 },
+  { name: 'Price-list sheet', roots: ['src/features/sales/prices/price-list-sheet.tsx'], kb: 20 },
+  { name: 'Edit unit', roots: ['src/features/sales/unit/edit-unit-sheet.tsx'], kb: 10 },
+  { name: 'Sales home', roots: ['src/features/sales/home/sales-home.ts'], kb: 10 },
+  // Sales slice 2 plan §8: Contacts (directory and profile, one route; Verify and Flag ride in
+  // it) ≤ 30 KB, the Buyers list ≤ 25 KB, the buyer sheet ≤ 18 KB with the countries table, and
+  // the KYC sheet ≤ 20 KB with the upload and the photo re-encoder.
+  {
+    name: 'Contacts and contact profile',
+    roots: [
+      'src/routes/_app/_shell/contacts.{-$contactId}.tsx?tsr-split=component---loader',
+      'src/features/contacts/contacts-pages-impl.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Buyers list',
+    roots: [
+      'src/routes/_app/_shell/sales/buyers.tsx?tsr-split=component---loader',
+      'src/features/sales/buyers/buyers-page.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Buyer sheet', roots: ['src/features/sales/buyers/buyer-sheet.tsx'], kb: 18 },
+  { name: 'KYC sheet', roots: ['src/features/sales/kyc/kyc-sheet.tsx'], kb: 20 },
+  // Sales slice 3 plan §8: Branding ≤ 18 KB (route chunk with its loader and the page), Payment
+  // plans ≤ 18 KB, and the price sheet sheet ≤ 10 KB.
+  {
+    name: 'Branding',
+    roots: ['src/routes/_app/_shell/settings/branding.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
+  {
+    name: 'Payment plans',
+    roots: ['src/routes/_app/_shell/settings/payment-plans.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
+  {
+    name: 'Price sheet sheet',
+    roots: ['src/features/sales/price-sheet/price-sheet-sheet.tsx'],
+    kb: 10,
+  },
+  // Plan §8: the list ≤ 25 KB and the detail ≤ 30 KB share one chunk (one route), so 30 KB
+  // together; the New subscription sheet ≤ 35 KB.
+  {
+    name: 'Subscriptions list and detail',
+    roots: [
+      'src/routes/_app/_shell/sales/subscriptions.{-$subscriptionId}.tsx?tsr-split=component---loader',
+      'src/features/subscriptions/subscriptions-pages.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'New subscription sheet',
+    roots: ['src/features/subscriptions/new/new-subscription-sheet.tsx'],
+    kb: 35,
+  },
+  // Payments slice 2 plan §8: Receipts (list and receipt, one route) ≤ 25 KB, the Record receipt
+  // sheet ≤ 25 KB, and Bank accounts ≤ 18 KB (route chunk with its loader and the sheet).
+  {
+    name: 'Receipts list and receipt',
+    roots: [
+      'src/routes/_app/_shell/finance/receipts.{-$receiptId}.tsx?tsr-split=component---loader',
+      'src/features/finance/receipts/receipts-pages.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Record receipt sheet',
+    roots: ['src/features/finance/record/record-receipt-sheet.tsx'],
+    kb: 25,
+  },
+  {
+    name: 'Bank accounts',
+    roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
+    kb: 18,
+  },
+  // Sales slice 4 plan §8 (PR 4): the Applications list ≤ 18 KB (route chunk and page), the Send
+  // sheet ≤ 10 KB, and Application form settings ≤ 12 KB.
+  {
+    name: 'Applications list',
+    roots: [
+      'src/routes/_app/_shell/sales/applications.{-$applicationId}.tsx?tsr-split=component---loader',
+      'src/features/sales/applications/applications-pages.tsx',
+    ],
+    kb: 18,
+  },
+  {
+    name: 'Send application sheet',
+    roots: ['src/features/sales/applications/send-sheet.tsx'],
+    kb: 10,
+  },
+  {
+    name: 'Application form settings',
+    roots: ['src/routes/_app/_shell/settings/application-form.tsx?tsr-split=component---loader'],
+    kb: 12,
+  },
+  // PR 5: the review in its own chunk ≤ 22 KB, and the buyer page's "From their application"
+  // card ≤ 4 KB.
+  {
+    name: 'Application review',
+    roots: ['src/features/sales/applications/review/review-page.tsx'],
+    kb: 22,
+  },
+  {
+    name: 'From their application card',
+    roots: ['src/features/contacts/application-card.tsx'],
+    kb: 4,
+  },
+  // Sales slice 5 plan §6 (PR 4): Import sales register (the route's door and the page) ≤ 80 KB,
+  // the spreadsheet reader loading only after a file is chosen; its import history sheet ≤ 15 KB.
+  {
+    name: 'Import sales register',
+    roots: [
+      'src/routes/_app/_shell/sales_.import.tsx?tsr-split=component',
+      'src/features/sales/register-import/register-import-page.tsx',
+    ],
+    kb: 80,
+  },
+  {
+    name: 'Sales register import history',
+    roots: ['src/features/sales/register-import/register-history-sheet.tsx'],
+    kb: 15,
+  },
+  // Sales slice 7 plan §6 (PR 6): Overdue buyers (the route's door and loader, and the page) ≤ 25
+  // KB, the Log call and Send reminder sheets ≤ 12 KB each, in their own chunks.
+  {
+    name: 'Overdue buyers',
+    roots: [
+      'src/routes/_app/_shell/sales/overdue.tsx?tsr-split=component---loader',
+      'src/features/sales/overdue/overdue-page.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Log call sheet', roots: ['src/features/sales/overdue/log-call-sheet.tsx'], kb: 12 },
+  {
+    name: 'Send reminder sheet',
+    roots: ['src/features/sales/overdue/send-reminder-sheet.tsx'],
+    kb: 12,
+  },
+  // Sales slice 7 plan §6 (PR 7): Record refund payment (Record receipt's layout) in its own chunk,
+  // and Finance's part of Home behind its door.
+  {
+    name: 'Record refund payment sheet',
+    roots: ['src/features/finance/refunds/record-refund-sheet.tsx'],
+    kb: 25,
+  },
+  { name: 'Finance home', roots: ['src/features/finance/home/finance-home.ts'], kb: 12 },
+  // Sales slice 7 PR 8: Cancel subscription / Mark as defaulted, lazy from the sale's ⋯.
+  {
+    name: 'Cancel or default sheet',
+    roots: ['src/features/subscriptions/detail/end-sheet.tsx'],
+    kb: 15,
+  },
+]
+
+// Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
+// first load may carry zod or decimal.js (they check with the shared words and integers).
+const HEAVY = [
+  'node_modules/zod/',
+  'node_modules/decimal.js/',
+  'packages/shared/src/common/decimal.ts',
+]
+const over = []
+out('\nLazy chunks, gzipped:')
+for (const budget of CHUNK_BUDGETS) {
+  const missing = budget.roots.find((root) => !manifest[root])
+  if (missing) {
+    process.stderr.write(
+      `bundle-check: "${missing}" is not in the manifest. Update CHUNK_BUDGETS.\n`,
+    )
+    process.exit(2)
+  }
+  const own = new Set(budget.roots.map((root) => manifest[root].file))
+  const bytes = [...own].reduce(
+    (sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length,
+    0,
+  )
+  out(`  ${kb(bytes).padStart(7)} KB  ${budget.name} (budget ${budget.kb} KB)`)
+  if (bytes > budget.kb * 1000) over.push(`${budget.name}: ${kb(bytes)} KB, budget ${budget.kb} KB`)
+  if (!budget.lean) continue
+  // Everything the chunk loads through static imports that Home's first load doesn't already.
+  for (const file of chunkClosure(manifest, budget.roots).keys()) {
+    if (files.has(file) || !file.endsWith('.js')) continue
+    const map = JSON.parse(readFileSync(join(dist, `${file}.map`), 'utf8'))
+    const hit = (map.sources ?? []).find((source) => HEAVY.some((part) => source.includes(part)))
+    if (hit) over.push(`${budget.name} loads ${hit.slice(hit.indexOf('node_modules'))} (${file})`)
+  }
+}
+if (over.length > 0) {
+  process.stderr.write(`\nbundle-check: lazy chunks over budget:\n  ${over.join('\n  ')}\n`)
+  process.exit(1)
+}
+
+// The public application form's script (Sales slice 4 plan §8, decision 0046): one classic file
+// the API's page loads before the form, on a prospect's phone over whatever signal they have.
+// ≤ 12 KB gzipped, and none of React, zod or decimal.js (it checks with the shared pure rules).
+const APPLY_BUDGET_KB = 12
+const applyPath = join(dist, 'apply.js')
+let applyBytes
+try {
+  applyBytes = gzipSync(readFileSync(applyPath)).length
+} catch {
+  process.stderr.write('bundle-check: no apply.js in the build. Run vite.apply.config.ts too.\n')
+  process.exit(2)
+}
+out(
+  `\nPublic application form script, gzipped:\n  ${kb(applyBytes).padStart(7)} KB  apply.js (budget ${APPLY_BUDGET_KB} KB)`,
+)
+const applySources = JSON.parse(readFileSync(`${applyPath}.map`, 'utf8')).sources ?? []
+const applyHeavy = applySources.filter((source) =>
+  [...HEAVY, 'node_modules/react', 'node_modules/@orpc/'].some((part) => source.includes(part)),
+)
+if (applyBytes > APPLY_BUDGET_KB * 1000 || applyHeavy.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: apply.js is ${kb(applyBytes)} KB (budget ${APPLY_BUDGET_KB} KB)${applyHeavy.length ? ` and loads ${applyHeavy.join(', ')}` : ''}.\n`,
   )
   process.exit(1)
 }

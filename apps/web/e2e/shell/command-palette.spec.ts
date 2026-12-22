@@ -35,8 +35,9 @@ test('typing "sales go" and pressing Enter opens Sales', async ({ as }) => {
   await expect(page.getByRole('option').first()).toHaveText(/Go to Sales/)
   await page.keyboard.press('Enter')
 
-  await expect(page).toHaveURL(/\/sales$/)
-  await expect(page.getByRole('heading', { name: 'Sales' })).toBeVisible()
+  // Sales opens on Units (slice 1).
+  await expect(page).toHaveURL(/\/sales\/units/)
+  await expect(page.getByRole('heading', { name: 'Units', level: 1 })).toBeVisible()
 })
 
 test('a search with no match says so', async ({ as }) => {
@@ -83,8 +84,8 @@ test('typing ? in a field does not open the shortcuts', async ({ as }) => {
 
 test('g then h goes home from another page', async ({ as }) => {
   const page = await as('sales')
-  await page.goto('/sales')
-  await expect(page.getByRole('heading', { name: 'Sales' })).toBeVisible()
+  await page.goto('/sales/units')
+  await expect(page.getByRole('heading', { name: 'Units', level: 1 })).toBeVisible()
 
   await page.keyboard.press('g')
   await page.keyboard.press('h')

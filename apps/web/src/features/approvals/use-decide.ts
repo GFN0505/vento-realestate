@@ -7,6 +7,14 @@ import { apiErrorMessage, OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-er
 import { connection } from '@/lib/connection'
 import { errorReason } from '@/lib/error-data'
 import { client, orpc } from '@/lib/orpc'
+import { BOQ_CHANGE } from './boq-import-rows'
+
+/** Spelt out (not the procurement chunk's constant), so the inbox doesn't load purchasing code. */
+const PO_APPROVE = 'projects.po.approve'
+/** Spelt out for the same reason: Sales' constant lives in its lazy queries module. */
+const PRICE_LIST_APPROVE = 'sales.price_list.approve'
+const RECEIPT_REVERSE = 'finance.receipt.reverse'
+const SUBSCRIPTION_END = 'sales.subscription.end'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -21,12 +29,51 @@ export function refreshApprovals(queryClient: QueryClient) {
 
 /**
  * Records that show "Waiting for approval" (the role page, Team, a parcel's encumbrances): an
- * approval can change them, a cancel or reject clears their status.
+ * approval can change them, a cancel or reject clears their status. A BoQ change (decision 0038)
+ * also moves the project's BoQ, budget, import history, its figures and the rates page, and a PO
+ * decision its purchases; only those actions refresh them, not every project read (review 12).
  */
-export function refreshRecords(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: orpc.roles.key() })
-  void queryClient.invalidateQueries({ queryKey: orpc.team.key() })
-  void queryClient.invalidateQueries({ queryKey: orpc.land.key() })
+export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
+  const keys = [orpc.roles.key(), orpc.team.key(), orpc.land.key()]
+  if (actionKey === BOQ_CHANGE) {
+    keys.push(
+      orpc.projects.boq.key(),
+      orpc.projects.budget.key(),
+      orpc.projects.boqImport.key(),
+      orpc.projects.materials.key(),
+      orpc.projects.get.key(),
+      orpc.projects.activity.key(),
+      orpc.projects.list.key(),
+      orpc.projects.home.key(),
+    )
+  }
+  if (actionKey === PO_APPROVE) {
+    // An approval issues the PO: its page, the project's Purchases and committed cost, Home,
+    // the vendor's open POs and the rates it adds; a rejection sends it back to draft.
+    keys.push(
+      orpc.projects.po.key(),
+      orpc.projects.requests.key(),
+      orpc.projects.get.key(),
+      orpc.projects.budget.key(),
+      orpc.projects.home.key(),
+      orpc.projects.vendors.key(),
+      orpc.projects.materials.key(),
+      orpc.projects.rates.key(),
+      orpc.projects.boq.key(),
+      orpc.projects.activity.key(),
+    )
+  }
+  // A price list's decision (Sales slice 1): its lists, the grid's prices and Home's values.
+  if (actionKey === PRICE_LIST_APPROVE) keys.push(orpc.sales.key())
+  // A receipt's reversal (payments slice 2), decided or cancelled: the receipt, the lists and
+  // the subscription's money.
+  if (actionKey === RECEIPT_REVERSE) {
+    keys.push(orpc.finance.key(), orpc.sales.subscriptions.key())
+  }
+  // Ending a sale (Sales slice 7), approved or cancelled: the sale, its unit, the lists, Home and
+  // the refund Finance now pays.
+  if (actionKey === SUBSCRIPTION_END) keys.push(orpc.sales.key(), orpc.finance.key())
+  for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
 /** Takes a decided request out of every cached Waiting for me page, so the list moves at once. */
@@ -51,7 +98,10 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
  * expired request says what happened ("Aisha Bello approved this a moment ago.") and moves on
  * too. Offline nothing is sent or queued; the buttons say why they're off.
  */
-export function useDecide(onDone: () => void, words: { title: string; makerName: string }) {
+export function useDecide(
+  onDone: () => void,
+  words: { title: string; makerName: string; actionKey: string },
+) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: DecideInput) => {
@@ -65,7 +115,7 @@ export function useDecide(onDone: () => void, words: { title: string; makerName:
       dropFromWaiting(queryClient, input.requestId)
       refreshApprovals(queryClient)
       // Every decision moves the record on: it ran, it ended, or it now waits for the next step.
-      refreshRecords(queryClient)
+      refreshRecords(queryClient, words.actionKey)
       onDone()
     },
     onError: (error, input) => {
@@ -75,7 +125,7 @@ export function useDecide(onDone: () => void, words: { title: string; makerName:
         dropFromWaiting(queryClient, input.requestId)
         refreshApprovals(queryClient)
         // Whoever decided first (or the expiry) changed the record too.
-        refreshRecords(queryClient)
+        refreshRecords(queryClient, words.actionKey)
         onDone()
         return
       }

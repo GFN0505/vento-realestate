@@ -46,5 +46,42 @@ docs/help/
 | [Move a title stage](land-and-title/move-a-title-stage.md) | J-LND-02 | written |
 | [Manage title documents](land-and-title/manage-title-documents.md) | J-LND-02 | written |
 | [Record and clear an encumbrance](land-and-title/record-and-clear-an-encumbrance.md) | J-LND-03 | written |
+| [Create a project](projects/create-a-project.md) | J-PRJ-01 | written |
+| [Update a project's progress](projects/update-progress.md) | J-PRJ-05 | written |
+| [Log the site diary](projects/log-the-site-diary.md) | J-PRJ-02 | written |
+| [Resolve a site issue](projects/resolve-a-site-issue.md) | J-PRJ-06 | written |
+| [Import a BoQ from Excel](projects/import-a-boq.md) | J-PRJ-01 (step 4) | written |
+| [Edit a project's BoQ](projects/edit-the-boq.md) | J-PRJ-01 (step 4) | written |
+| [Keep your material rates current](projects/material-rates.md) | J-PRJ-01 (step 4) | written |
+| [Track budget vs actual](projects/budget-vs-actual.md) | J-PRJ-01, J-PRJ-05 | written |
+| [Change the BoQ after the original budget is kept](projects/budget-changes-after-the-baseline.md) | J-PRJ-01 (step 4), J-PRJ-03 | written |
+| [Keep your vendors and contractors](projects/vendors.md) | Projects spec, slice 4 (vendors) | written |
+| [Request materials from site](projects/request-materials.md) | J-PRJ-03 (request) | written |
+| [Raise and issue a purchase order](projects/purchase-orders.md) | J-PRJ-03 (PO, approval, PDF) | written |
+| [Receive goods on site](projects/receive-goods.md) | J-PRJ-03 (goods received, offline) | written |
+| [Add units](sales/add-units.md) | J-SAL-01 (steps 1–3) | written |
+| [Set unit prices with a price list](sales/set-unit-prices.md) | J-SAL-01 (steps 4–5) | written |
+| [Add a buyer](sales/add-a-buyer.md) | J-SAL-09 | written |
+| [Record and verify a buyer's KYC](compliance/record-and-verify-kyc.md) | J-CMP-01 | written |
+| [Brand your documents](getting-started/brand-your-documents.md) | J-ONB-14 | written |
+| [Share availability and prices](sales/share-availability-and-prices.md) | J-SAL-10 | written |
+| [Send a buyer the application form](sales/send-an-application-form.md) | J-SAL-11 (steps 1–2) | written |
+| [Review an application](sales/review-an-application.md) | J-SAL-11 (steps 3–4) | written |
+| [Reserve a unit](sales/reserve-a-unit.md) | J-SAL-03 | written |
+| [Create a subscription](sales/create-a-subscription.md) | J-SAL-03 | written |
+| [Extend an offer](sales/extend-an-offer.md) | J-SAL-03 | written |
+| [Import existing sales](sales/import-existing-sales.md) | J-ONB-03 | written |
+| [Issue an allocation letter](sales/issue-an-allocation-letter.md) | J-SAL-07 (step 1) | written |
+| [Upload a signed contract of sale](sales/upload-a-signed-contract.md) | J-SAL-07 (step 1b) | written |
+| [Chase overdue buyers](sales/chase-overdue-buyers.md) | J-SAL-04 | written |
+| [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
+| [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
+| [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
+| [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |
+| [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
+| [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
+| [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
+| [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |
+| [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
 
 Status: `todo` · `written` · `published`

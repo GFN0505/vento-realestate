@@ -25,6 +25,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 | Adaeze Okonkwo | Buyer in Lagos (segment `local`), Victoria Gardens A-14 |
 | Chidi Eze | Buyer in the UK (segment `diaspora_uk`), Parkview Residences B-02 |
 | Tunde Bakare | Buyer, Lekki Pearl C-09, falls behind on payments |
+| Kelechi Nwosu | Buyer, Lekki Pearl C-04, pays an instalment in cash that is held for AML review (step 14; payments spec seed) |
 | Lekki Realty | External realtor |
 
 ## The story
@@ -35,16 +36,16 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 3. A caveat is lodged by a neighbouring family. She records the **encumbrance**; the parcel shows a rose banner and its units are **blocked** in Sales. Two months later it is withdrawn; she clears it with the court letter, Olumide and Aisha approve, and the units unblock. → J-LND-03
 
 ### 2. Project (Kunle, Halima)
-4. Kunle creates **Victoria Gardens Phase 2**, owned by Victoria Gardens Dev. Ltd, with eight phases from `site_prep` to `handover`, a ₦3.1bn budget and a BoQ imported from the QS's Excel file. → J-PRJ-01
-5. Halima logs the daily site diary from her phone, offline at the site, with photos; it syncs when she's back on signal. A two-day delay is logged with reason `materials`. → J-PRJ-02
-6. She requests 2,000 bags of cement (under Kunle's ₦5m limit, so it goes straight to purchasing). Kunle raises a PO and the goods are received in two deliveries. Actual cost on the substructure phase moves. → J-PRJ-03
+4. Kunle creates **Victoria Gardens Phase 2**, owned by Victoria Gardens Dev. Ltd, on P-0009 Victoria Gardens tract, with eight phases from `site_prep` to `handover`. The parcel's status isn't changed: its page shows "In development" from the link. He imports the QS's Excel BoQ (612 items, Import BoQ: Upload · Map columns · Preview & fix · Import) and each phase gets its budget, ₦3,100,000,000 in all; Olumide keeps ₦3,050,000,000 as the original budget, and a later ₦50m change reads "Revised from ₦3,050,000,000". → J-PRJ-01, J-PRJ-05
+5. Halima logs the daily site diary from her phone, offline at the site, with photos; it syncs when she's back on signal. A two-day delay is logged with reason `materials`: two entries, each a full day lost. → J-PRJ-02
+6. She requests 2,000 bags of cement; requests need no approval, so it goes straight to Kunle. His PO is ₦21,070,000 with VAT, so Aisha then Olumide approve it. Kunle raises the PO and the goods are received in two deliveries, the first saved on Halima's phone with no signal and synced when she's back online. Actual cost on the substructure phase moves. → J-PRJ-03
 
 ### 3. Sales (Grace, Lekki Realty)
-7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices. → J-SAL-01
+7. Grace bulk-creates 60 units (Blocks A–C, 3- and 4-bed terraces) and schedules the Phase 2 price list (3-bed ₦85,000,000); Aisha approves the prices, and they're current from their date (or the day she approves, if that's later). → J-SAL-01
 8. Lekki Realty registers a lead from the partner portal. Adaeze Okonkwo arrives from an Instagram campaign; Chidi Eze from a UK webinar. → J-RLT-01, J-SAL-02
 9. Grace subscribes Adaeze to **Victoria Gardens A-14** for ₦85,000,000 on a 24-month plan: 30% deposit, then 24 monthly instalments. Chidi subscribes to **Parkview B-02** on a plan fixed in GBP (£42,000), with the ₦ equivalent shown. Letters of offer go out on WhatsApp. → J-SAL-03
-10. Chidi's KYC is verified with his passport; the large purchase asks for source of funds. → J-CMP-01
-11. Adaeze's contract of sale is generated, approved by Ngozi and e-signed. → J-DOC-01
+10. Grace records Chidi's KYC with his passport, and Ngozi verifies it; source of funds is asked for every buyer until compliance confirms the threshold. → J-SAL-09, J-CMP-01
+11. Grace uploads Adaeze's signed contract of sale (R1); generating and e-signing it is R3. → J-SAL-07, J-DOC-01
 
 ### 4. Money (Tunde Ola, Aisha)
 12. Chidi sends his deposit in GBP. Tunde records it at the CBN rate of the day; the NGN equivalent posts to the Parkview SPV's ledger. → J-FIN-04
@@ -55,14 +56,14 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 17. Month end: Aisha closes the period and prints the SPV's trial balance and P&L. → J-FIN-08
 
 ### 5. Trouble (Grace, Aisha)
-18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. The delinquency queue ages him to 61–90 days; reminders go out on WhatsApp. → J-SAL-04
-19. His plan is rescheduled once (approved by Aisha). He defaults again; the subscription is cancelled with a refund calculated from the contract clauses, approved and paid. C-09 returns to `available`. → J-SAL-05, J-SAL-06
+18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. *Overdue buyers* ages him to 61–90 days; reminders go out by email (WhatsApp with `platform.whatsapp`), and Grace logs his promise to pay. → J-SAL-04 (built, slice 7)
+19. His plan is rescheduled once (approved by Aisha; payments slice 6, next). He defaults again; Grace marks the subscription defaulted with a refund worked out from Lekki Pearl's clause 9.2 (15% kept), Aisha then Olumide approve, and Aisha records the refund payments as the bank pays them. C-09 returns to `available`. → J-SAL-05 (draft), J-SAL-06 (built, slice 7)
 
 ### 6. People (Kemi)
 20. Kemi runs November payroll for the SPV's staff; Aisha approves; payslips go out. Halima's site workers are paid weekly from attendance. → J-HR-01, J-HR-02
 
 ### 7. Handover and estate (Kunle, Ope)
-21. Adaeze completes payment. Her allocation letter is issued, the handover checklist is walked with her on site, and A-14 moves to `handed_over`. → J-SAL-07
+21. Adaeze completes payment (her allocation letter was issued once she had paid 50% with KYC verified, A-14 `allocated`); the handover checklist is walked with her on site, and A-14 moves to `handed_over`. → J-SAL-07
 22. Victoria Gardens becomes an **estate**. Ope bills the first quarter's service charge and resolves a borehole pump request. → J-FAC-01, J-FAC-02
 
 ### 8. The view from the top (Olumide)

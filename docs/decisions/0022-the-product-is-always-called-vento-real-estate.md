@@ -1,7 +1,7 @@
 # 0022 · The product is always called Vento Real Estate
 
 - **Date:** 2026-11-27
-- **Status:** accepted (owner, 27 Nov 2026, with the admin-console plan, slice 1b). Updates the host named in 0019 and 0021.
+- **Status:** accepted (owner, 27 Nov 2026, with the admin-console plan, slice 1b). Updates the host named in 0019 and 0021. Amended by 0045: outputs a customer issues to its buyers, applicants and vendors carry only the customer's brand.
 
 ## Context
 Vento has other products (Vento Hotels; Vento Manufacturing, the original "Vento ERP"), so "Vento" alone on a screen, in an email or in an authenticator app doesn't say which product it is. The owner asked that this product always says "Vento Real Estate" (docs/specs/admin-console.md, slice 1b) and moved it to its own host, realestate.ventoerp.com. Until then the copy said "Vento" in many places, and the docs named app.ventoerp.com as the host.

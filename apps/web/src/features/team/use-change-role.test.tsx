@@ -124,4 +124,31 @@ describe('useChangeRole', () => {
     expect(roleOf()).toBe('Sales')
     expect(client.members.updateAccess).not.toHaveBeenCalled()
   })
+
+  it('keeps a project limit on a role change and its Undo, never widening access', async () => {
+    const halima: TeamMemberRow = {
+      ...aisha,
+      access: {
+        kind: 'projects',
+        projects: [{ id: 'p-victoria', name: 'Victoria Gardens Phase 2' }],
+        hiddenCount: 0,
+      },
+    }
+    vi.mocked(client.members.updateAccess)
+      .mockResolvedValueOnce({ notice: 'ok', row: { ...halima, role: finance } })
+      .mockResolvedValueOnce({ notice: 'ok', row: halima })
+    const { change } = setup()
+
+    change(halima, finance)
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const undo = vi.mocked(toast.success).mock.calls[0]?.[1]?.action as
+      | { onClick?: (event: unknown) => void }
+      | undefined
+    undo?.onClick?.({})
+
+    await waitFor(() => expect(client.members.updateAccess).toHaveBeenCalledTimes(2))
+    for (const [input] of vi.mocked(client.members.updateAccess).mock.calls) {
+      expect(input).toEqual({ memberId: 'm-aisha', roleId: expect.any(String), entityIds: null })
+    }
+  })
 })

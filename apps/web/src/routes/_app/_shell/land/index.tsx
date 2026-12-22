@@ -6,12 +6,14 @@ import {
   parcelsListQuery,
   parcelsMapQuery,
 } from '@/features/land/parcels-queries'
-import { validateParcelsSearch } from '@/features/land/parcels-search'
+import { type ParcelsSearch, validateParcelsSearch } from '@/features/land/parcels-search'
 
 export const Route = createFileRoute('/_app/_shell/land/')({
   // The loader travels with the page's chunk, preloaded on hover.
   codeSplitGroupings: [['loader', 'component']],
-  validateSearch: validateParcelsSearch,
+  // Read as typed here and checked in the page's chunk and the loader (parcels-search.ts), so the
+  // parser stays out of Home's first load (Sales PR 6: budget headroom).
+  validateSearch: (search: Record<string, unknown>) => search as ParcelsSearch,
   // The sheet and the map's selection aren't deps: opening either never refetches the list.
   loaderDeps: ({ search: { q, filter, sort, dir, page, entity, view } }) => ({
     q,
@@ -22,7 +24,8 @@ export const Route = createFileRoute('/_app/_shell/land/')({
     entity,
     view,
   }),
-  loader: async ({ context: { queryClient }, deps }) => {
+  loader: async ({ context: { queryClient }, deps: raw }) => {
+    const deps = { ...validateParcelsSearch(raw), entity: raw.entity }
     // The Map view's parcels and tiles load beside the list (its header line), not after it.
     if (deps.view === 'map') {
       void queryClient.prefetchQuery(parcelsMapQuery(deps))

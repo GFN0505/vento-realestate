@@ -15,6 +15,21 @@ export type EmailTag =
   | 'approval'
   /** Land & title alerts to owners (an encumbrance recorded). */
   | 'land_alert'
+  /** Projects alerts to owners (an original budget superseded). */
+  | 'projects_alert'
+  /** A letter of offer to the buyer, in the developer's branding (no Vento mark). */
+  | 'sales_letter'
+  /** A receipt to the buyer, in the developer's branding (no Vento mark, decision 0045). */
+  | 'receipt'
+  /** A statement of account to the buyer, in the developer's branding (no Vento mark). */
+  | 'statement'
+  /** A payment reminder to the buyer, in the developer's branding (no Vento mark). */
+  | 'reminder'
+  /** Sales alerts to staff (an application link locked after refused submits). */
+  | 'sales_alert'
+
+/** A file sent with the message (a letter of offer's PDF). */
+export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }
 
 export type EmailMessage = {
   to: string
@@ -28,6 +43,7 @@ export type EmailMessage = {
   replyTo?: { name: string; email: string }
   /** Ids only, never personal data: the bounce webhook matches on it. */
   metadata?: { invitationId: string }
+  attachments?: EmailAttachment[]
 }
 
 /**
@@ -67,6 +83,35 @@ export async function sendEachInTurn(
   return results
 }
 
+/** One header line: CR, LF and other control characters become a space (no header injection). */
+export function headerSafe(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
+  return value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()
+}
+
+/** The message with every header value made one line: names and subjects can hold user text. */
+export function withSafeHeaders(message: EmailMessage): EmailMessage {
+  return {
+    ...message,
+    to: headerSafe(message.to),
+    subject: headerSafe(message.subject),
+    ...(message.fromName !== undefined && { fromName: headerSafe(message.fromName) }),
+    ...(message.replyTo && {
+      replyTo: { name: headerSafe(message.replyTo.name), email: headerSafe(message.replyTo.email) },
+    }),
+  }
+}
+
+/** Every transport sends through this, so no caller can forget the header check. */
+function safeMailer<M extends Mailer>(mailer: M): M {
+  const send = mailer.send.bind(mailer)
+  const sendBatch = mailer.sendBatch.bind(mailer)
+  return Object.assign(mailer, {
+    send: (message: EmailMessage) => send(withSafeHeaders(message)),
+    sendBatch: (messages: readonly EmailMessage[]) => sendBatch(messages.map(withSafeHeaders)),
+  })
+}
+
 export function createMailer(
   config: Pick<Env, 'EMAIL_TRANSPORT' | 'EMAIL_DEV_DIR' | 'NODE_ENV'>,
 ): Mailer | MemoryMailer {
@@ -77,8 +122,8 @@ export function createMailer(
     )
   }
   return config.EMAIL_TRANSPORT === 'memory'
-    ? createMemoryTransport()
-    : createDevTransport(config.EMAIL_DEV_DIR)
+    ? safeMailer(createMemoryTransport())
+    : safeMailer(createDevTransport(config.EMAIL_DEV_DIR))
 }
 
 const thrown: SendResult = { status: 'failed', kind: 'transient' }

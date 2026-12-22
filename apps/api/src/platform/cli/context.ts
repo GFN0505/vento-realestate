@@ -78,6 +78,8 @@ export type Parsed = {
   name?: string
   /** `superadmin invite`: who to invite. */
   email?: string
+  /** `pii rotate-data-key`: the organization's id. */
+  organization?: string
   sort?: string
   default: boolean
   bootstrap: boolean
@@ -105,6 +107,7 @@ export function parse(args: string[]): Parsed {
       from: { type: 'string' },
       name: { type: 'string' },
       email: { type: 'string' },
+      organization: { type: 'string' },
       sort: { type: 'string' },
       default: { type: 'boolean', default: false },
       bootstrap: { type: 'boolean', default: false },

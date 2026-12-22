@@ -43,7 +43,13 @@ function RootLayout() {
       )}
       {idle && (
         <Suspense>
-          <Toaster position="top-center" />
+          <Toaster
+            position="top-center"
+            // Only the site diary's toasts are bottom-centre (diary-toast.ts); this keeps them
+            // above the tabs and the form's Save bar.
+            offset={{ bottom: 'var(--toast-bottom)' }}
+            mobileOffset={{ bottom: 'var(--toast-bottom)' }}
+          />
         </Suspense>
       )}
     </>

@@ -10,6 +10,7 @@ import {
   createEntity,
   createMember,
   createOrganization,
+  createProject,
   createUser,
   type TestOrg,
   type TestUser,
@@ -169,6 +170,27 @@ describe('audit log: reading', () => {
         code: 'FORBIDDEN',
         data: { reason: 'all_entities_required' },
       })
+    }))
+
+  it('refuses a Settings-edit member limited to projects, on every audit procedure', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const entity = await createEntity(tx, org)
+      const project = await createProject(tx, org, { entityId: entity.id })
+      const limited = await createMember(tx, org, { role: 'admin', projectIds: [project.id] })
+      const { client } = clientAs(tx, limited.user)
+      const calls = [
+        () => client.audit.list(lastWeek()),
+        () => client.audit.get({ id: '01900000-0000-7000-8000-000000000001' }),
+        () => client.audit.people(lastWeek()),
+        () => client.audit.export(lastWeek()),
+      ]
+      for (const call of calls) {
+        await expect(call()).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          data: { reason: 'all_entities_required' },
+        })
+      }
     }))
 })
 

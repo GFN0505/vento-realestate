@@ -3,6 +3,7 @@ import { useLocation, useRouter } from '@tanstack/react-router'
 import {
   Building2Icon,
   BuildingIcon,
+  CalendarRangeIcon,
   ClockIcon,
   EyeIcon,
   EyeOffIcon,
@@ -15,10 +16,12 @@ import {
   ListChecksIcon,
   LockKeyholeIcon,
   LogOutIcon,
+  PaletteIcon,
   PlusIcon,
   ShieldCheckIcon,
   ShieldPlusIcon,
   SmartphoneIcon,
+  TagIcon,
   UserPlusIcon,
   UsersIcon,
   WorkflowIcon,
@@ -32,6 +35,7 @@ import { showChecklist } from '@/features/checklist/checklist-visibility'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { ParcelCommands } from '@/features/land/parcel-commands'
+import { MaterialCommands } from '@/features/material-rates/material-commands'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { UpgradeHintRows } from '@/features/plan/upgrade-hint-rows'
 import {
@@ -40,6 +44,8 @@ import {
   useEffectiveAccess,
   useMe,
 } from '@/features/preview/use-effective-permissions'
+import { ProjectCommands } from '@/features/projects/project-commands'
+import { SalesCommands } from '@/features/sales/sales-commands'
 import { SECTION_COPY } from '@/features/settings/section-copy'
 import { type SettingsKey, type SettingsPath, visibleSections } from '@/features/settings/sections'
 import type { SecurityIntent } from '@/features/settings/security-search'
@@ -47,6 +53,7 @@ import { NAV_COPY } from '@/features/shell/nav-copy'
 import { browserSupportsPasskeys } from '@/lib/passkey-support'
 import { can } from '@/lib/permissions'
 import { setTheme, useTheme } from '@/lib/theme'
+import { FINANCE_GO_PATHS, FinanceCommands } from './finance-commands'
 import { canView, type NavPath, navItemForModule, navTag, visibleNav } from './nav'
 import { readRecentPages } from './recent-pages'
 import { shellUi } from './shell-ui'
@@ -55,12 +62,19 @@ import { useShellActions } from './use-shell-actions'
 const SECTION_ICONS: Record<SettingsKey, typeof UsersIcon> = {
   organization: Building2Icon,
   companies: BuildingIcon,
+  branding: PaletteIcon,
   team: UsersIcon,
   roles: ShieldCheckIcon,
   'approval-rules': WorkflowIcon,
   'audit-log': HistoryIcon,
+  sales: TagIcon,
+  'application-form': ListChecksIcon,
+  'payment-plans': CalendarRangeIcon,
   security: LockKeyholeIcon,
 }
+
+/** Pages a command already opens by name ("Go to Receipts"): never also a recent page. */
+const GO_TO_PATHS: ReadonlySet<string> = new Set(FINANCE_GO_PATHS)
 
 type Props = {
   page: 'root' | 'preview'
@@ -140,8 +154,9 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
 
   const recent = me.organization
     ? readRecentPages(me.user.id, me.organization.id).filter((p) => {
-        // The page you're on isn't "recent".
-        if (p.href.split('?')[0] === pathname) return false
+        const path = p.href.split('?')[0] ?? ''
+        // The page you're on isn't "recent", and a list with its own Go to isn't shown twice.
+        if (path === pathname || GO_TO_PATHS.has(path)) return false
         const item = p.module ? navItemForModule(p.module) : undefined
         return !item || canView(access, item)
       })
@@ -181,25 +196,26 @@ export function CommandResults({ page, search, onPreviewPage, close, navigate }:
         ))}
         {visibleSections(access).map((section) => {
           const Icon = SECTION_ICONS[section.key]
+          const name = SECTION_COPY[section.key].command ?? section.label
           return (
             <CommandItem
               key={section.key}
               value={`go:settings:${section.key}`}
-              keywords={[
-                `Go to ${section.label}`,
-                'settings',
-                ...SECTION_COPY[section.key].keywords,
-              ]}
+              keywords={[`Go to ${name}`, 'settings', ...SECTION_COPY[section.key].keywords]}
               onSelect={() => navigate(section.to)}
             >
               <Icon aria-hidden />
-              Go to {section.label}
+              Go to {name}
               {section.group === 'organization' && <CommandHint>Settings</CommandHint>}
             </CommandItem>
           )
         })}
       </CommandGroup>
       <ParcelCommands search={search} close={close} />
+      <ProjectCommands search={search} close={close} />
+      <SalesCommands search={search} close={close} />
+      <FinanceCommands search={search} close={close} />
+      <MaterialCommands search={search} close={close} />
       {canSeeRoles && roles.length > 0 && (
         <CommandGroup heading="Roles">
           {roles.map((role) => (

@@ -7,10 +7,14 @@ import {
 import { accountContract } from './account/contract'
 import { approvalRulesContract, approvalsContract } from './approvals/contract'
 import { auditContract } from './audit/contract'
+import { brandingContract } from './brand/contract'
 import { filesContract } from './files/contract'
 import { healthContract } from './health/contract'
 import { landContract } from './land/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
+import { financeContract } from './payments/contract'
+import { projectsContract } from './projects/contract'
+import { salesContract } from './sales/contract'
 import { checklistContract, teamContract } from './team/contract'
 
 /** The whole API surface. The server implements it and the web client calls it. */
@@ -29,7 +33,11 @@ export const contract = {
   approvals: approvalsContract,
   approvalRules: approvalRulesContract,
   audit: auditContract,
+  branding: brandingContract,
   files: filesContract,
   land: landContract,
+  projects: projectsContract,
+  sales: salesContract,
+  finance: financeContract,
 }
 export type Contract = typeof contract

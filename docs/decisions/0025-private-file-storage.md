@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-27
 - **Status:** accepted (owner, 27 Nov 2026). Provider: Cloudflare R2 with EU jurisdiction, unless production hosting goes on AWS, then S3 af-south-1; the account is set up before production. The NDPA basis and DPIA are confirmed before `land` leaves `internal`.
+- **Amended by:** [0047](0047-application-files-held-for-review.md): files held for review live under `review/`, which may be deleted; `kept/` stays undeletable.
 
 ## Context
 Land & title is the first feature that stores files: title documents that name sellers and families
@@ -75,6 +76,11 @@ public; "remove" must keep history. The API caps /rpc bodies at 1 MB and should 
   `X-Content-Type-Options: nosniff` is **not** delivered today: S3 and R2 presigned GETs can't set
   it. It needs a CDN rule or a Worker in front of the bucket, later. The SHA-256 lets a later scan
   job or hash lookup run over existing files.
+  *Amended 15 Dec 2026 (Sales slice 6 PR 3 review):* staff-uploaded KYC documents and signed
+  contracts of sale count as files from outside the organization. The scan runs on the
+  `incoming/` object before `keepUpload` copies it to `kept/` (nothing under `kept/` can be
+  deleted), and until it exists `kyc_document`, `sales_contract` and `application_document` are
+  signed as attachments only (RUNBOOK §14).
 - **Local and tests:** an S3-compatible container in docker compose, started by `pnpm db:up`, with the
   bucket and CORS created by an init step. Service tests use the `memory` driver (like the email
   `memory` transport); one contract test and the e2e suite run against the container, locally and

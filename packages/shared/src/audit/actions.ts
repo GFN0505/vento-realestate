@@ -96,6 +96,340 @@ export const AUDIT_ACTIONS = [
   'land.boundary.set',
   /** Before only. */
   'land.boundary.removed',
+  // Projects & site (slice 1). Every event targets the project (one index for Activity);
+  // metadata carries entityId, and phase, phaseId, milestoneId and milestoneName where they apply.
+  'projects.project.created',
+  /** Before and after per field; areas as names; a company move as metadata fromEntityId. */
+  'projects.project.updated',
+  /** `metadata.status`, `metadata.fromStatus`, `metadata.back`. */
+  'projects.project.status_changed',
+  'projects.project.archived',
+  'projects.project.restored',
+  /** `metadata.parcelId`, `metadata.parcelReference`; the parcel is named when read. */
+  'projects.project.parcel_linked',
+  'projects.project.parcel_unlinked',
+  /** `metadata.added`, `metadata.removed`: phase labels; before and after the phase list. */
+  'projects.phases.changed',
+  /** One per phase changed: before and after `{ percent, actualStartOn, actualEndOn }`; `metadata.saveId`, `planVersion`, `undo`. */
+  'projects.progress.updated',
+  'projects.milestone.created',
+  'projects.milestone.updated',
+  'projects.milestone.removed',
+  /** `metadata.evidenceCount`, `saveId`, `planVersion`. */
+  'projects.milestone.done',
+  /** Undo (`metadata.undo`) or Reopen (`metadata.reason`). */
+  'projects.milestone.undone',
+  /**
+   * A signed link to milestone evidence or site photos (decision 0025): audit log only, never
+   * Activity. Site photos: `metadata.purpose` 'site_photo' and `count`, one event per batch.
+   */
+  'projects.file.link_issued',
+  // Projects & site (slice 2). Entries target the entry (`diary_entry`), issues the issue
+  // (`project_issue`), so neither reaches the project's Activity; metadata carries projectId,
+  // entityId and clientId. Coordinates and work text live in after, never in logs.
+  /** `metadata.queued`, `photoCount`. */
+  'projects.diary.created',
+  /** Before and after per field changed; `metadata.addedPhotos`. */
+  'projects.diary.updated',
+  'projects.diary.archived',
+  'projects.diary.restored',
+  /** `metadata.photoId`, `position`, `reason`. */
+  'projects.diary.photo_hidden',
+  'projects.diary.photo_restored',
+  /** `metadata.entryId`, `issueType`. */
+  'projects.issue.raised',
+  'projects.issue.resolved',
+  /** Undo or Reopen. */
+  'projects.issue.reopened',
+  // Projects & site (slice 3). Materials and rates target the material (`material`), so they stay
+  // out of a project's Activity; BoQ and budget events target the project.
+  /** Before and after: name, unit, group. */
+  'projects.material.created',
+  'projects.material.updated',
+  'projects.material.archived',
+  'projects.material.restored',
+  /** `metadata.rateId`, `rate`, `rateOn`, `source`, `supplierName`. */
+  'projects.rate.added',
+  /** `metadata.rateId`, `rate`, `reason`. */
+  'projects.rate.withdrawn',
+  'projects.rate.restored',
+  /**
+   * `metadata.change`: added, edited or removed; `itemId`, `description`. Before and after per
+   * field (description, unit, quantity, rate, amount, phase, material, area as words).
+   */
+  'projects.boq.item_changed',
+  /** `metadata.trigger`: construction_started or kept_by_person; `originalTotal`. */
+  'projects.budget.baselined',
+  /** `metadata.jobId`, `fileName`, `items`, `materialsCreated`, `total`. */
+  'projects.boq.imported',
+  /** `metadata.jobId`, `fileName`, `items` (removed), `editedSince`. */
+  'projects.boq.import_undone',
+  /**
+   * An owner superseded the original budget (decision 0038): `metadata.version` (the new one),
+   * `fromTotal`, `toTotal`, `reason`; before and after `originalTotal`.
+   */
+  'projects.budget.superseded',
+  // Projects & site (slice 4 PR 2). Vendors target the vendor (`vendor`, the contact's id), so
+  // they stay out of every project's Activity.
+  /** Before and after: name, kind, roles, trades, phone, email, address, RC, TIN, VAT, terms. */
+  'projects.vendor.created',
+  'projects.vendor.updated',
+  'projects.vendor.archived',
+  'projects.vendor.restored',
+  /**
+   * `metadata.change`: added or removed; `registrationId`, `body` (its name), `number`,
+   * `expiresOn`; `reason` when removed.
+   */
+  'projects.vendor.registration_changed',
+  // Projects & site (slice 4 PR 4). Requests and POs target the project (its Activity), with
+  // `metadata.requestId` or `metadata.poId`, `reference`, `entityId`.
+  /** `metadata.lines`, `estimate`, `neededBy`. */
+  'projects.request.created',
+  /** `metadata.reason`. */
+  'projects.request.cancelled',
+  /** `metadata.total`, `vendorName`, `lines`; `requestIds` when from a request. */
+  'projects.po.created',
+  /** A draft changed: before and after per field and line. */
+  'projects.po.updated',
+  /** `metadata.outcome`: approved (issued at once) or waiting; `total`. */
+  'projects.po.sent',
+  /** `metadata.approvedBy` or `noRule`, `ratesAdded`, `total`, `vatRate`. */
+  'projects.po.approved',
+  /** `metadata.reason`, `released` (committed cost let go). */
+  'projects.po.closed',
+  /** `metadata.reason`; `requestCancelled` when a waiting request went with it. */
+  'projects.po.cancelled',
+  // Projects & site (slice 4 PR 6). Goods received target the project, with `metadata.poId`,
+  // `receiptId`, `reference` (GRN-0003) and `poReference`.
+  /** `metadata.value`, `lines`, `queued`, `poStatus`. */
+  'projects.goods.received',
+  /** `metadata.reason`, `value`, `poStatus`. */
+  'projects.goods.reversed',
+  // Sales & CRM (slice 1). Every event's metadata carries `projectId` and `entityId`. Types and
+  // runs target the project (its Activity); unit events the unit; list events the price list.
+  /** `metadata.typeId`, `typeName`; before and after per field on update. */
+  'sales.unit_type.created',
+  'sales.unit_type.updated',
+  'sales.unit_type.removed',
+  /** Once per run: `metadata.count`, `first`, `last`, `blocks`, `typeNames`. */
+  'sales.units.created',
+  /** Before and after per field. */
+  'sales.unit.updated',
+  'sales.unit.released',
+  'sales.unit.held_back',
+  'sales.unit.archived',
+  'sales.unit.restored',
+  /** `metadata.priceListId`; before and after on update. */
+  'sales.price_list.created',
+  'sales.price_list.updated',
+  'sales.price_list.deleted',
+  /** Written before the engine runs or waits; `metadata.reason` when given. */
+  'sales.price_list.sent',
+  /** `metadata.approvedBy` or `noRule`; `effectiveFrom` before and after when it moved. */
+  'sales.price_list.approved',
+  /** Organization target: the discount limit before and after. */
+  'sales.settings.updated',
+  // Sales & CRM (slice 2). Buyer events target `{ type: 'buyer', id: contactId, label: name }`.
+  // Phone, email, address and every KYC value are only ever markers (NDPA, decision 0041).
+  /** `metadata.existingContact`, `rolesBefore`, `rolesAfter`; `after` per field given. */
+  'sales.buyer.created',
+  /** Before and after per field; personal details as "Added", "Changed" or "Removed". */
+  'sales.buyer.updated',
+  /** `metadata.reason`, `matchedContactIds`, `matchedOn`: never the phone or email. */
+  'sales.buyer.duplicate_overridden',
+  'sales.buyer.archived',
+  'sales.buyer.restored',
+  /** `after`: field → marker; `metadata.statusBefore`, `statusAfter`. Never a value. */
+  'sales.kyc.saved',
+  /** `metadata.reviewId`, `noOtherVerifier`, `note` ("Added" when one was written). */
+  'sales.kyc.verified',
+  'sales.kyc.flagged',
+  /** A 5-minute link to a KYC document: `metadata.fileId`, `kind`. */
+  'sales.file.link_issued',
+  // Payments (slice 1). Payment plan templates target `{ type: 'plan_template', id, label }`.
+  /** `after`: name, deposit at least, months up to, price change, projects, default. */
+  'sales.plan_template.created',
+  /** Before and after per field changed. */
+  'sales.plan_template.updated',
+  'sales.plan_template.retired',
+  'sales.plan_template.restored',
+  'sales.plan_template.deleted',
+  /** `metadata.previousDefaultId`, `previousDefaultName` (null when there was none). */
+  'sales.plan_template.default_set',
+  /** On the old default when another takes it: `metadata.newDefaultId`, `newDefaultName`. */
+  'sales.plan_template.default_cleared',
+  // Sales slice 3: the availability and price sheet and its share link. They target the project
+  // with `metadata.projectId`, `entityId`; never a unit list, a token or its address.
+  /** A PDF made by staff: `metadata.units` (how many), `link` (whether a QR printed). */
+  'sales.price_sheet.issued',
+  /** `metadata.linkId`. */
+  'sales.price_sheet_link.created',
+  /** `metadata.linkId`, `reason` (`person`, `project_archived`, `company_archived`, `feature_off`). */
+  'sales.price_sheet_link.turned_off',
+  /** Undo within 15 minutes: `metadata.linkId`. */
+  'sales.price_sheet_link.restored',
+  // Sales slice 3: reserve and subscribe. Reservations target the unit ("A-14 · Victoria Gardens
+  // Phase 2") with `metadata.reservationId`, `contactId`; subscriptions target
+  // `{ type: 'subscription', id, label: 'SUB-0142 · A-14' }`. The buyer only ever by id: never a
+  // phone, email, ID number or bank detail (NDPA).
+  /** `metadata.heldUntil`; `after.note` as "Added" when one was written. */
+  'sales.reservation.created',
+  /** `before`/`after` heldUntil, `metadata.reason`. */
+  'sales.reservation.extended',
+  /** `metadata.reason`: `person`, `undo`… or `discount_not_approved` (System or the decider). */
+  'sales.reservation.released',
+  /** Undo of a release: `metadata.heldUntil`. */
+  'sales.reservation.restored',
+  /** System: the hold passed. */
+  'sales.reservation.expired',
+  /** Became `metadata.subscriptionId`. */
+  'sales.reservation.converted',
+  /** Price lines, plan, currency and rate source (`after`); `metadata.contactId`, discount basis. */
+  'sales.subscription.created',
+  /** `before`/`after` offer valid until, `metadata.reason`. */
+  'sales.subscription.offer_extended',
+  /** Deposit paid and KYC satisfied, whichever came last: `metadata.trigger` (`money`, `kyc`). */
+  'sales.subscription.activated',
+  'sales.subscription.completed',
+  /** System: the offer ended with nothing received. */
+  'sales.subscription.lapsed',
+  /**
+   * Slice 7: an ending with money received sent for approval. Targets the subscription;
+   * `metadata.requestId`, `kind`, `reason`, `received`, `currency`, `receivedNgn`, `entityId`,
+   * `projectId`. Never the note's text beyond the request itself.
+   */
+  'sales.subscription.end_requested',
+  /**
+   * Slice 7: a sale cancelled or defaulted (decision 0051). `before`/`after` status; metadata
+   * `endingId`, `reason`, `endedOn`, `received`, `currency`, `unitId`, the approvers and request
+   * (`approvalMetadata`), or none when it ran at once.
+   */
+  'sales.subscription.cancelled',
+  'sales.subscription.defaulted',
+  /** A discount above the limit sent for approval: `metadata.requestId`, amount in naira. */
+  'sales.discount.requested',
+  /** A letter of offer: `metadata.number`, `version`. */
+  'sales.document.issued',
+  'sales.document.emailed',
+  /** `metadata.reason` (`lapsed`, `ended`). */
+  'sales.document.voided',
+  /**
+   * Slice 6: a unit allocated by letter. Targets the subscription; `metadata.number` (AL),
+   * `unitId`, `percentPaid`, `thresholdPercent`. Never an amount, name or address.
+   */
+  'sales.allocation.issued',
+  /**
+   * Slice 6 PR 4: an allocation made before Vento Real Estate, recorded by a sales register
+   * import (no letter). Targets the subscription; `metadata.subscriptionId`, `unitId`,
+   * `allocatedOn`, `jobId`, `source: 'import'`. Ids only.
+   */
+  'sales.allocation.recorded',
+  /** Slice 7: the allocation ended with its sale: `metadata.reason` (the kind), `unitId`. */
+  'sales.allocation.ended',
+  /** Slice 6: a signed contract version: `metadata.subscriptionId`, `entityId`, `versionNo`; never the file name. */
+  'sales.document.uploaded',
+  /** Slice 6: a signed contract version hidden: `metadata.reason`, `versionNo`. */
+  'sales.contract.removed',
+  /**
+   * Slice 6: a 5-minute download link to a signed contract version: `metadata.entityId`,
+   * `projectId`, `versionNo` (`removed` when it was hidden). Seen with Compliance view only.
+   */
+  'sales.contract.link_issued',
+  /** A sale found the buyer's ID expired: KYC back to pending, `metadata.reason = 'id_expired'`. */
+  'sales.kyc.reopened',
+  /** A project's letter terms: body length before → after, never the text. */
+  'sales.letter_terms.updated',
+  /**
+   * Slice 7: a call with the buyer logged on a sale. Targets the subscription;
+   * `metadata.outcome`, `promiseOn` (with a promise), `entityId`, `projectId`. Never the note:
+   * it can hold anything the buyer said.
+   */
+  'sales.call.logged',
+  /** Slice 7: a call's note removed (NDPA). `metadata.callId`, `entityId`, `projectId`; never the text. */
+  'sales.call.note_removed',
+  /**
+   * Slice 7: **Send reminder**, once per send (organization target): `metadata.requestKey`,
+   * `count`, `subscriptionIds`, `reminderIds`, `skipped` (ids and reasons). Ids and counts only.
+   */
+  'sales.reminder.sent',
+  // Sales slice 4: the buyer application form. Applications target
+  // `{ type: 'application', id, label: 'APP-0031 · Victoria Gardens Phase 2' }` with
+  // `metadata.projectId`, `entityId`. Never the prospect's name, phone, an ID number or any
+  // answer: the prefill and the applicant's details are erasable, the trail isn't (NDPA).
+  /** `metadata.interest` (`unit`, `type` or null), `plan` (whether one was named), `replacesId`. */
+  'sales.application.sent',
+  /** Actor "Application form": `metadata.kind`, `hasInterest`, `filesCount`. */
+  'sales.application.submitted',
+  /** `metadata.mode` (`new`, `existing`), `contactId`. */
+  'sales.application.accepted',
+  /** `metadata.reason` (the code only). */
+  'sales.application.declined',
+  /** `metadata.reason` (`person`, `replaced`, `locked`). */
+  'sales.application.withdrawn',
+  /** System: 14 days passed with nothing submitted. */
+  'sales.application.expired',
+  /** Personal data and files erased: System after 90 days, or the decliner for *Asked us to stop*. */
+  'sales.application.erased',
+  /** System: the 10th refused submit locked the link. */
+  'sales.application.link_locked',
+  /** A company's form options: markers only ("Next of kin on", "Declaration changed"), never text. */
+  'sales.application_form.updated',
+  // Sales slice 5: the sales register import. Targets the project ("Parkview Residences") with
+  // `metadata.jobId`, `projectId`, `entityId`, `fileName` and counts only (units, sales, buyers,
+  // typesCreated): never a buyer's name, phone or email.
+  'sales.import.imported',
+  'sales.import.undone',
+  // Payments (Sales slice 3 PR 3): schedules. They target the subscription.
+  /** `metadata.version`, `rows`, `total`, `currency`. */
+  'sales.schedule.created',
+  /** `metadata.reason` (`lapsed`, `ended`, `rescheduled`), `rows`. */
+  'sales.schedule.voided',
+  /** Extend offer: `before`/`after` deposit due date. */
+  'sales.schedule.deposit_moved',
+  // Payments slice 2: collection accounts (target the account, labelled "Wema Bank ··6789").
+  'finance.collection_account.created',
+  /** `before`/`after` per field; the account number only as its last four digits. */
+  'finance.collection_account.updated',
+  'finance.collection_account.archived',
+  'finance.collection_account.restored',
+  // Receipts (target the receipt, labelled "RCT-0031"). Never a buyer's email, phone or the
+  // bank narration (it can hold a name): those stay on the receipt.
+  /** `metadata`: subscriptionId, entityId, amount, currency, amountNgn, method, rows allocated. */
+  'finance.receipt.recorded',
+  /** Large cash held for AML review: `metadata.ruleId` (null when no rule covered the day). */
+  'finance.receipt.held',
+  /** `metadata.noOtherClearer` when nobody else could clear it. */
+  'finance.receipt.cleared',
+  /** **Record anyway** on a possible duplicate: `metadata.duplicateOfReceiptId`. */
+  'finance.receipt.duplicate_overridden',
+  /** The last approval: `metadata.reason`, approvers. */
+  'finance.receipt.reversed',
+  'finance.receipt.emailed',
+  // Payments slice 4: a statement of account drawn (never stored). Targets the subscription with
+  // `metadata.asAt` and `metadata.delivery` (`download` or `email`); never the buyer's details.
+  'finance.statement.issued',
+  // Payments slice 4: reminders. An automatic reminder (actor "System") targets the subscription
+  // with `metadata.reminderId`, `stages`, `rows` (a count), `entityId`, `projectId`; never the
+  // buyer's email or the message. Recorded with the reminder, before the email goes.
+  'finance.reminder.sent',
+  /** The automatic reminders switch (organization target): before → after `remindersOn`. */
+  'finance.reminders.turned_on',
+  'finance.reminders.turned_off',
+  // Payments slice 5: refunds. Target the subscription; `metadata` holds ids, amounts, currency,
+  // NGN figures and the account id only, never the buyer's details.
+  /** The refund due recorded as a sale ended: received, kept, due, the terms and any change. */
+  'finance.refund.due_recorded',
+  /** A refund payment recorded after the bank paid: amount, currency, NGN, account id. */
+  'finance.refund.payment_recorded',
+  // Payments slice 3: opening positions (paid before Vento Real Estate), one per imported sale.
+  // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
+  'finance.opening_position.imported',
+  'finance.opening_position.undone',
+  // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
+  // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
+  'platform.branding.updated',
+  /** A company's branding: `metadata.mode` (`own` or `same`). */
+  'platform.branding.company_override_set',
 ] as const
 export const auditAction = z.enum(AUDIT_ACTIONS)
 export type AuditAction = z.infer<typeof auditAction>

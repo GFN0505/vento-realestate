@@ -12,6 +12,12 @@ const lagosTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Lagos',
 })
 
+/** An instant → "2 Dec 2026, 04:26" (Lagos), always with the year (lists people scan later). */
+export function formatDateTimeYear(iso: string): string {
+  const p = lagosParts(iso)
+  return p ? `${p.d} ${p.m} ${p.y}, ${lagosTime.format(new Date(iso))}` : iso
+}
+
 /** An instant → "25 Nov 14:12" (Lagos); "25 Nov 2025 14:12" when it isn't this year. */
 export function formatDateTime(iso: string, now: Date = new Date()): string {
   const p = lagosParts(iso)

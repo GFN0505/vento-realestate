@@ -4,7 +4,11 @@ import { announceBreakGlass } from './break-glass'
 import { type BreakGlassChange, type CommandDeps, parse } from './context'
 import { filesCommand } from './files'
 import { flagsCommand } from './flags'
+import { importsCommand } from './imports'
+import { paymentsCommand } from './payments'
+import { piiCommand } from './pii'
 import { plansCommand } from './plans'
+import { salesCommand } from './sales'
 import { superadminCommand } from './superadmin'
 
 const COMMANDS = {
@@ -13,6 +17,10 @@ const COMMANDS = {
   superadmin: superadminCommand,
   approvals: approvalsCommand,
   files: filesCommand,
+  imports: importsCommand,
+  pii: piiCommand,
+  sales: salesCommand,
+  payments: paymentsCommand,
 }
 export type CommandGroup = keyof typeof COMMANDS
 
@@ -25,7 +33,7 @@ export async function runCommand(
   const handler = COMMANDS[group as CommandGroup]
   if (!handler) {
     deps.io.error(
-      `Unknown command group "${group}". Use flags, plans, superadmin, approvals or files.`,
+      `Unknown command group "${group}". Use flags, plans, superadmin, approvals, files, imports, pii, sales or payments.`,
     )
     return 2
   }

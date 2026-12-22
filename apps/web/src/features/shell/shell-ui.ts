@@ -34,10 +34,41 @@ function set(next: Partial<State>) {
   for (const listener of listeners) listener()
 }
 
+/*
+ * What's typed between ⌘K and the palette's input appearing (its chunk may still be downloading
+ * on a slow phone): kept here and handed to the input, so the first letters are never lost.
+ */
+let typedAhead = ''
+let catching = false
+
+function catchTyping(event: KeyboardEvent) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key === 'Backspace') typedAhead = typedAhead.slice(0, -1)
+  else if (event.key.length === 1) typedAhead += event.key
+  else return
+  event.preventDefault()
+}
+
+function startCatching() {
+  if (catching || typeof window === 'undefined') return
+  catching = true
+  typedAhead = ''
+  window.addEventListener('keydown', catchTyping, true)
+}
+
 export const shellUi = {
   open(overlay: Overlay) {
+    if (overlay === 'palette') startCatching()
     // One overlay at a time: opening one closes the others.
     set({ ...CLOSED, [overlay]: true })
+  },
+  /** The palette's input takes what was typed before it appeared, once, and stops the catch. */
+  takeTypedAhead(): string {
+    if (catching) window.removeEventListener('keydown', catchTyping, true)
+    catching = false
+    const taken = typedAhead
+    typedAhead = ''
+    return taken
   },
   /** Invite people, from Team, Home's checklist or ⌘K; optionally with rows filled in. */
   openInvite(fill?: InvitePrefill) {
@@ -64,6 +95,7 @@ export const shellUi = {
     return state[overlay]
   },
   close(overlay: Overlay) {
+    if (overlay === 'palette') shellUi.takeTypedAhead()
     set({ [overlay]: false })
   },
   toggle(overlay: Overlay) {

@@ -20,6 +20,7 @@ import {
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { canPreview, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { moreItems, type NavTag, navTag } from '@/features/shell/nav'
+import { navHref } from '@/features/shell/nav-paths'
 import { shellUi } from '@/features/shell/shell-ui'
 import { useShellActions } from '@/features/shell/use-shell-actions'
 import { cn } from '@/lib/utils'
@@ -82,7 +83,7 @@ export function MoreSheet({ open, onOpenChange }: Props) {
             {modules.length > 0 && (
               <Section title="Modules">
                 {modules.map((item) => (
-                  <Link key={item.key} to={item.to} onClick={close} className={sheetRow}>
+                  <Link key={item.key} to={navHref(item.to)} onClick={close} className={sheetRow}>
                     <item.icon aria-hidden strokeWidth={1.8} />
                     <span className="flex-1 truncate">
                       {item.label}

@@ -2,7 +2,7 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { EllipsisIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { mobileTabs, moreItems } from '@/features/shell/nav'
+import { mobileTabs, moreItems, tabTarget } from '@/features/shell/nav'
 import { cn } from '@/lib/utils'
 import { CountPill, useApprovalsWaiting, waitingWords } from './approvals-count'
 
@@ -32,7 +32,7 @@ export function MobileTabs() {
       {tabs.map((item) => (
         <Link
           key={item.key}
-          to={item.to}
+          to={tabTarget(access, item)}
           activeOptions={{ exact: item.to === '/', includeSearch: false }}
           className={tab}
         >
@@ -43,7 +43,7 @@ export function MobileTabs() {
             )}
           </span>
           <span className="max-w-full truncate px-0.5">
-            {item.label}
+            {item.mobileLabel ?? item.label}
             {item.key === 'approvals' && waiting > 0 && (
               <span className="sr-only">, {waitingWords(waiting)}</span>
             )}

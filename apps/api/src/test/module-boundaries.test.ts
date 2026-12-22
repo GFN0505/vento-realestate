@@ -1,0 +1,63 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// Decision 0042: Sales and Payments meet only at their seams. Each module's code may import the
+// other's seam.ts and nothing else (the Sales router also mounts Payments' plan routes, as before
+// slice 3). Tests may reach further.
+
+const modules = join(import.meta.dirname, '..', 'modules')
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sources(path)
+    return /\.tsx?$/.test(name) && !/\.test(-world)?\.tsx?$/.test(name) ? [path] : []
+  })
+}
+
+function crossImports(from: string, to: string, allowed: readonly string[]): string[] {
+  const pattern = new RegExp(`from '(?:@/modules/${to}|\\.\\./${to})/([^']+)'`, 'g')
+  return sources(join(modules, from)).flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(pattern)]
+      .map((m) => m[1] ?? '')
+      .filter((target) => !allowed.includes(target))
+      .map((target) => `${path.slice(modules.length + 1)} → ${to}/${target}`),
+  )
+}
+
+describe('module boundaries', () => {
+  it('Sales imports only the Payments seam (and its router to mount)', () => {
+    expect(crossImports('sales', 'payments', ['seam', 'payments.router'])).toEqual([])
+  })
+
+  it('Payments imports only the Sales seam', () => {
+    expect(crossImports('payments', 'sales', ['seam'])).toEqual([])
+  })
+
+  // Sales slice 4 (plan §12): files held for review are reached only through the records API.
+  it('Sales reaches files only through files.records', () => {
+    expect(crossImports('sales', 'files', ['files.records'])).toEqual([])
+  })
+
+  // Decisions 0041 and 0047 (plan §12): an ID number is opened only inside pii/ (Accept's
+  // re-seal and key rotation). Outside it, only share-link tokens are opened (decision 0044).
+  it('opens sealed ID numbers only inside pii/', () => {
+    const src = join(import.meta.dirname, '..')
+    const openers =
+      /\b(openIdNumber|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
+    const allowed: Readonly<Record<string, readonly string[]>> = {
+      'modules/sales/price-sheet-links.ts': ['openValue'],
+    }
+    const found = sources(src)
+      .filter((path) => !path.startsWith(join(src, 'pii')))
+      .flatMap((path) => {
+        const rel = path.slice(src.length + 1)
+        return [...readFileSync(path, 'utf8').matchAll(openers)]
+          .map((m) => m[0])
+          .filter((name) => !(allowed[rel] ?? []).includes(name))
+          .map((name) => `${rel} → ${name}`)
+      })
+    expect(found).toEqual([])
+  })
+})

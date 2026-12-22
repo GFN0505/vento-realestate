@@ -6,23 +6,24 @@ import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
 import { apiErrorMessage } from '@/lib/api-errors'
 import { errorReason } from '@/lib/error-data'
-import { client } from '@/lib/orpc'
+import { client, orpc } from '@/lib/orpc'
+import type { AccessPayload } from './access-choice'
 import { ENTITY_UNAVAILABLE } from './invite/use-send-invitations'
 import { teamListKey } from './team-queries'
 import { replaceRow } from './use-change-role'
 import type { TeamActions } from './use-team-actions'
 
-export type SaveAccess = { row: TeamMemberRow; role: RoleRef; entityIds: string[] | null }
+export type SaveAccess = { row: TeamMemberRow; role: RoleRef; access: AccessPayload }
 
 /**
  * The member sheet's Save changes. Success replaces the row and closes the sheet; a refusal keeps
- * the sheet and its choices and says why (an archived entity refreshes the tick list).
+ * the sheet and its choices and says why (an archived company or project refreshes the list).
  */
 export function useSaveAccess(listKey: QueryKey, actions: TeamActions, onSaved: () => void) {
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: ({ row, role, entityIds }: SaveAccess) =>
-      client.members.updateAccess({ memberId: row.id, roleId: role.id, entityIds }),
+    mutationFn: ({ row, role, access }: SaveAccess) =>
+      client.members.updateAccess({ memberId: row.id, roleId: role.id, ...access }),
     onSuccess: (result, { row }) => {
       queryClient.setQueryData<ListTeamOutput>(listKey, (data) =>
         replaceRow(data, row.id, () => result.row),
@@ -44,6 +45,9 @@ export function useSaveAccess(listKey: QueryKey, actions: TeamActions, onSaved: 
       if (errorReason(error) === 'entity_unavailable') {
         void queryClient.invalidateQueries({ queryKey: entitiesQuery().queryKey })
       }
+      if (errorReason(error) === 'project_unavailable') {
+        void queryClient.invalidateQueries({ queryKey: orpc.projects.options.key() })
+      }
       // A custom role deleted meanwhile: the server's message asks to choose another.
       if (errorReason(error) === 'role_unavailable') {
         void queryClient.invalidateQueries({ queryKey: rolesQuery().queryKey })
@@ -56,6 +60,7 @@ export function useSaveAccess(listKey: QueryKey, actions: TeamActions, onSaved: 
       ? null
       : errorReason(error) === 'entity_unavailable'
         ? ENTITY_UNAVAILABLE
-        : apiErrorMessage(error)
+        : // project_unavailable included: the server names the project ("… is archived. Choose another project.").
+          apiErrorMessage(error)
   return Object.assign(mutation, { errorText })
 }

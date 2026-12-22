@@ -45,8 +45,11 @@ type Credentials = { email: string; password: string }
 export const createUnverifiedFixture = () => runFixture<Credentials>('unverified')
 
 /** Signed up and verified, organization made (step 1), no entity yet (step 2 pending). */
-export const createHalfOnboardedFixture = () =>
-  runFixture<Credentials & { organizationName: string }>('half-onboarded')
+export const createHalfOnboardedFixture = (group?: 'internal') =>
+  runFixture<Credentials & { organizationName: string }>(
+    'half-onboarded',
+    ...(group ? [group] : []),
+  )
 
 /** A member whose two-step an admin of the same organization has just reset. */
 export const createResetByAdminFixture = () => runFixture<Credentials>('reset-by-admin')

@@ -21,7 +21,16 @@ export function createDevTransport(dir: string): Mailer {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     const safeTo = message.to.replace(/[^a-z0-9@._-]/gi, '_')
     const file = join(folder, `${stamp}-${message.tag}-${safeTo}.json`)
-    await writeFile(file, JSON.stringify({ ...message, sentAt: new Date().toISOString() }, null, 2))
+    // Attachments are listed by name and size: their bytes would bury the message.
+    const attachments = message.attachments?.map((a) => ({
+      name: a.name,
+      contentType: a.contentType,
+      bytes: a.content.byteLength,
+    }))
+    await writeFile(
+      file,
+      JSON.stringify({ ...message, attachments, sentAt: new Date().toISOString() }, null, 2),
+    )
     process.stdout.write(
       `\n[dev email] to ${message.to}: ${message.subject}\n  ${firstActionable(message.text) ?? ''}\n  saved ${file}\n`,
     )

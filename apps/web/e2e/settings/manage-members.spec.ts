@@ -97,7 +97,7 @@ test.describe('role and access', () => {
     const save = sheet.getByRole('button', { name: 'Save changes' })
     await expect(save).toBeDisabled()
 
-    await sheet.getByRole('radio', { name: 'Only some companies' }).check()
+    await sheet.getByRole('radio', { name: 'Some companies' }).check()
     await expect(save).toBeEnabled()
     await save.click()
     await expect(sheet.getByText('Choose at least one company, or allow all')).toBeVisible()
@@ -248,9 +248,9 @@ test.describe('withdraw undo and the entity filter', () => {
     await page.getByRole('button', { name: 'Invite people' }).first().click()
     const sheet = page.getByRole('dialog', { name: 'Invite people' })
     await expect(sheet.getByText(team.entities.parkview.name, { exact: true })).toBeVisible()
-    await sheet.getByRole('button', { name: /^Change company access/ }).click()
+    await sheet.getByRole('button', { name: /^Change access/ }).click()
 
-    await expect(sheet.getByRole('radio', { name: 'Only some companies' })).toBeChecked()
+    await expect(sheet.getByRole('radio', { name: 'Some companies' })).toBeChecked()
     await expect(sheet.getByRole('checkbox', { name: team.entities.parkview.name })).toBeChecked()
     await expect(sheet.getByRole('checkbox', { name: team.entities.lekki.name })).not.toBeChecked()
   })

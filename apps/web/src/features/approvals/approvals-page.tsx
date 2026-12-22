@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { ApprovalPane } from './approval-pane'
 import { ApprovalPhonePage } from './approval-phone-page'
 import { ApprovalRowContent, approvalRowClass } from './approval-row'
-import { approvalsListQuery } from './approvals-queries'
+import { approvalDetailQuery, approvalsListQuery } from './approvals-queries'
 import { APPROVALS_PAGE_SIZE } from './approvals-search'
 import { ApprovalsEmpty, DetailSkeleton, ListSkeleton, LoadError } from './approvals-states'
 import { ApprovalsTabs } from './approvals-tabs'
@@ -47,6 +47,10 @@ function Inbox({ phone }: { phone: boolean }) {
   const scoped = entity.entity && !entity.locked ? entity.entity : null
   // Desktop: the request beside the list (a skeleton while the first page loads).
   const showDetail = !phone && (selected !== undefined || (!data && !list.isError))
+  // Opened by a link (an email, See the request) but not on this page of the list: shown first,
+  // marked as current, from the detail the pane reads anyway.
+  const offPage = selected !== undefined && data !== undefined && !ids.includes(selected)
+  const linked = useQuery({ ...approvalDetailQuery(selected ?? ''), enabled: offPage }).data
 
   const select = (id: string | undefined) =>
     void navigate({ search: (prev) => ({ ...prev, id }), replace: true })
@@ -102,6 +106,11 @@ function Inbox({ phone }: { phone: boolean }) {
             />
           ) : (
             <ul>
+              {offPage && linked && (
+                <li className="border-b-4 border-muted">
+                  <RowLink row={linked} phone={phone} current />
+                </li>
+              )}
               {items.map((row) => (
                 <li key={row.id}>
                   <RowLink row={row} phone={phone} current={row.id === selected} />

@@ -1,4 +1,4 @@
-import { FILE_PURPOSES, MIB } from '@vento/shared'
+import { FILE_PURPOSES, MAX_UPLOADS_IN_PROGRESS, MIB } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/db/client'
@@ -9,8 +9,10 @@ import { createMemoryStorage } from '@/storage/memory-driver'
 import { truncateGuardedTables, withRollback } from '@/test/db'
 import {
   contextFor,
+  createEntity,
   createMember,
   createOrganization,
+  createProject,
   createReadyFile,
   SAMPLE_PDF,
   setStage,
@@ -33,6 +35,11 @@ const START = {
 } as const
 
 async function setup(tx: DbOrTx) {
+  // The sweep is organization-wide, and concurrency tests in other files commit attached files
+  // (land, projects). Settle theirs inside this rolled-back transaction, so a sweep here counts
+  // only this test's rows.
+  await tx.execute(sql`update files set incoming_deleted_at = now()
+    where attached_at is not null and incoming_deleted_at is null`)
   const org = await createOrganization(tx)
   const storage = createMemoryStorage()
   const ngozi = await createMember(tx, org, { role: 'land_legal', name: 'Ngozi Adeyemi' })
@@ -45,7 +52,11 @@ async function openUpload(
   storage: ReturnType<typeof createMemoryStorage>,
   org: Pick<TestOrg, 'id'>,
   user: Pick<TestUser, 'id'>,
-  options: { sizeBytes?: number; status?: 'uploading' | 'rejected' } = {},
+  options: {
+    sizeBytes?: number
+    status?: 'uploading' | 'rejected'
+    purpose?: 'title_document' | 'milestone_evidence'
+  } = {},
 ) {
   const [idRow] = (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows
   const id = idRow?.id ?? ''
@@ -54,7 +65,7 @@ async function openUpload(
   await tx.insert(files).values({
     id,
     organizationId: org.id,
-    purpose: 'title_document',
+    purpose: options.purpose ?? 'title_document',
     status: options.status ?? 'uploading',
     objectKey: key,
     uploadId,
@@ -112,9 +123,157 @@ describe('files procedures: feature, then permission', () => {
       expect(await rowOf(tx, fileId)).toBeDefined()
     }))
 
+  it('answers milestone evidence by Projects: NOT_FOUND while unavailable, FORBIDDEN without Edit', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, purpose: 'milestone_evidence' } as const
+      const mine = await openUpload(tx, w.storage, w.org, sales.user, {
+        purpose: 'milestone_evidence',
+      })
+      // Sales can view Projects, not edit: marking a milestone done is edit.
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      const forbidden = { code: 'FORBIDDEN', data: { reason: 'permission' } }
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject(forbidden)
+      await expect(asSales.files.abortUpload({ fileId: mine.id })).rejects.toMatchObject(forbidden)
+      await setStage(tx, 'projects', 'off')
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('answers site photos by the site diary: NOT_FOUND while unavailable, FORBIDDEN without Create', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = {
+        ...START,
+        name: 'photo.jpg',
+        type: 'image/jpeg',
+        purpose: 'site_photo',
+      } as const
+      // Sales can view Projects, not add diary entries.
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'permission' },
+      })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'projects.site_diary', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('answers vendor certificates by procurement: NOT_FOUND while unavailable, FORBIDDEN without Edit', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, purpose: 'vendor_certificate' } as const
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'permission' },
+      })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      // Procurement needs the BoQ: either off, and the purpose reads as missing.
+      await setStage(tx, 'projects.costs', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('refuses vendor certificates to members limited to companies or projects (decision B)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const parkview = await createEntity(tx, w.org)
+      const project = await createProject(tx, w.org, { entityId: parkview.id })
+      const start = { ...START, purpose: 'vendor_certificate' } as const
+      for (const limit of [{ entityIds: [parkview.id] }, { projectIds: [project.id] }]) {
+        const pm = await createMember(tx, w.org, { role: 'project_manager', ...limit })
+        await expect(
+          clientAs(tx, pm.user, { storage: w.storage }).client.files.startUpload(start),
+        ).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message:
+            'Only people with access to every company and project can add vendor certificates. Ask Olumide Bankole (owner).',
+          data: { reason: 'all_entities_required' },
+        })
+      }
+    }))
+
+  it('answers delivery note photos by procurement, for those who can receive goods', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      const start = {
+        ...START,
+        name: 'note.jpg',
+        type: 'image/jpeg',
+        purpose: 'delivery_note',
+      } as const
+      await expect(
+        clientAs(tx, viewer.user, { storage: w.storage }).client.files.startUpload(start),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      const asPm = clientAs(tx, pm.user, { storage: w.storage }).client
+      await expect(asPm.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'projects.procurement', 'off')
+      await expect(asPm.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('never takes an upload for a purpose only the server writes (a PO PDF, a letter of offer, a receipt)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      // The owner holds every permission, and both features are available: still missing.
+      const asOwner = clientAs(tx, w.org.owner, { storage: w.storage }).client
+      for (const purpose of [
+        'purchase_order_pdf',
+        'letter_of_offer_pdf',
+        'receipt_pdf',
+        'allocation_letter_pdf',
+        // Held for review (decision 0047): only the public form's submit puts these.
+        'application_document',
+      ] as const) {
+        await expect(asOwner.files.startUpload({ ...START, purpose })).rejects.toMatchObject({
+          code: 'NOT_FOUND',
+        })
+      }
+    }))
+
+  it('answers KYC documents by Sales, for those who can edit Compliance (owner answer 2)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const pm = await createMember(tx, w.org, { role: 'project_manager' })
+      const sales = await createMember(tx, w.org, { role: 'sales' })
+      const start = { ...START, name: 'passport.pdf', purpose: 'kyc_document' } as const
+      // Project managers see KYC (Compliance view) but don't capture it.
+      await expect(
+        clientAs(tx, pm.user, { storage: w.storage }).client.files.startUpload(start),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      const asSales = clientAs(tx, sales.user, { storage: w.storage }).client
+      await expect(asSales.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'sales', 'off')
+      await expect(asSales.files.startUpload(start)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
   it('keeps the same order in the service for every purpose in the registry', () => {
     // A new purpose needs its own cases above; this fails to remind whoever adds one.
-    expect(Object.keys(FILE_PURPOSES)).toEqual(['title_document'])
+    expect(Object.keys(FILE_PURPOSES)).toEqual([
+      'title_document',
+      'milestone_evidence',
+      'site_photo',
+      'vendor_certificate',
+      'delivery_note',
+      'purchase_order_pdf',
+      'kyc_document',
+      'brand_logo',
+      'letter_of_offer_pdf',
+      'receipt_pdf',
+      'application_document',
+      'allocation_letter_pdf',
+      'sales_contract',
+    ])
   })
 })
 
@@ -205,11 +364,12 @@ describe('files.completeUpload checks', () => {
 })
 
 describe('files.startUpload cap', () => {
-  it('counts each person on their own: a colleague still has all 20 slots', () =>
+  it('counts each person on their own: a colleague still has all 30 slots', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
       const colleague = await createMember(tx, w.org, { role: 'land_legal' })
-      for (let i = 0; i < 20; i++) await w.client.files.startUpload({ ...START })
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++)
+        await w.client.files.startUpload({ ...START })
       const theirs = clientAs(tx, colleague.user, { storage: w.storage }).client
       await expect(theirs.files.startUpload({ ...START })).resolves.toMatchObject({})
     }))
@@ -217,13 +377,18 @@ describe('files.startUpload cap', () => {
   it('still counts an upload 23 h 59 min old and frees the slot at 24 h 01 min', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
-      for (let i = 0; i < 20; i++) await w.client.files.startUpload({ ...START })
-      await tx.execute(sql`update files set created_at = now() - interval '23 hours 59 minutes'`)
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++)
+        await w.client.files.startUpload({ ...START })
+      // Only this person's rows: other test files commit uploads of their own.
+      const mine = sql`uploaded_by_user_id = ${w.ngozi.user.id}`
+      await tx.execute(
+        sql`update files set created_at = now() - interval '23 hours 59 minutes' where ${mine}`,
+      )
       await expect(w.client.files.startUpload({ ...START })).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
       })
       await tx.execute(
-        sql`update files set created_at = now() - interval '24 hours 1 minute' where id = (select id from files limit 1)`,
+        sql`update files set created_at = now() - interval '24 hours 1 minute' where id = (select id from files where ${mine} limit 1)`,
       )
       await expect(w.client.files.startUpload({ ...START })).resolves.toMatchObject({})
     }))
@@ -233,7 +398,9 @@ describe('files.startUpload cap', () => {
       const w = await setup(tx)
       const by = { uploadedBy: w.ngozi.user, storage: w.storage }
       const ready = []
-      for (let i = 0; i < 20; i++) ready.push(await createReadyFile(tx, w.org, by))
+      for (let i = 0; i < MAX_UPLOADS_IN_PROGRESS; i++) {
+        ready.push(await createReadyFile(tx, w.org, by))
+      }
       await expect(w.client.files.startUpload({ ...START })).rejects.toMatchObject({
         code: 'TOO_MANY_REQUESTS',
       })
@@ -284,7 +451,8 @@ describe('sweepFiles edges', () => {
         createdAt: ago(48 * HOUR),
       })
       const result = await sweepFiles(tx, w.storage, NOW)
-      expect(result).toEqual({ deleted: 2, incomingCleared: 0, objectsFailed: 0 })
+      // Application files are left out: the concurrency tests commit some for real.
+      expect(result).toMatchObject({ deleted: 2, incomingCleared: 0, objectsFailed: 0 })
       expect(await rowOf(tx, rejected.id)).toBeUndefined()
       expect(await rowOf(tx, finished.id)).toBeUndefined()
     }))
@@ -297,7 +465,7 @@ describe('sweepFiles edges', () => {
       const b = await createReadyFile(tx, w.org, { ...by, storage: w.storage })
       vi.spyOn(w.storage, 'deleteObject').mockRejectedValueOnce(new Error('bucket down'))
       const result = await sweepFiles(tx, w.storage, NOW)
-      expect(result).toEqual({ deleted: 1, incomingCleared: 0, objectsFailed: 1 })
+      expect(result).toMatchObject({ deleted: 1, incomingCleared: 0, objectsFailed: 1 })
       expect((await rowOf(tx, a.id))?.status).toBe('deleting')
       expect(w.storage.hasObject(a.objectKey)).toBe(true)
       expect(await rowOf(tx, b.id)).toBeUndefined()
@@ -320,14 +488,15 @@ describe('sweepFiles edges', () => {
     withRollback(async (tx) => {
       const w = await setup(tx)
       await tx.execute(sql`
-        with ids as (select uuidv7() as id from generate_series(1, 450))
+        with ids as (select uuidv7() as id from generate_series(1, 12))
         insert into files (id, organization_id, purpose, status, object_key, original_name,
           declared_type, size_bytes, uploaded_by_user_id, created_at)
         select id, ${w.org.id}, 'title_document', 'uploading',
           'incoming/org/' || ${w.org.id} || '/' || id, 'a.pdf', 'application/pdf', 10,
           ${w.ngozi.user.id}, ${ago(30 * HOUR).toISOString()}::timestamptz
         from ids`)
-      expect((await sweepFiles(tx, w.storage, NOW)).deleted).toBe(450)
+      // A page of 5 makes three pages (5, 5, 2), the same path as 450 rows at the real 200.
+      expect((await sweepFiles(tx, w.storage, NOW, { batchSize: 5 })).deleted).toBe(12)
       expect(await tx.select().from(files).where(eq(files.organizationId, w.org.id))).toEqual([])
     }))
 
@@ -357,7 +526,7 @@ describe('sweepFiles edges', () => {
       await createReadyFile(tx, w.org, { uploadedBy: w.ngozi.user, createdAt })
       await createReadyFile(tx, other, { uploadedBy: other.owner, createdAt })
       expect((await sweepFiles(tx, w.storage, NOW)).deleted).toBe(2)
-      expect(await sweepFiles(tx, w.storage, NOW)).toEqual({
+      expect(await sweepFiles(tx, w.storage, NOW)).toMatchObject({
         deleted: 0,
         incomingCleared: 0,
         objectsFailed: 0,
@@ -517,6 +686,19 @@ describe('signDownload headers', () => {
           filename: 'x',
         }),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+
+  it('refuses inline for application documents (a stranger’s file is only ever downloaded)', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const ctx = await contextFor(tx, w.ngozi.user, w.org, w.storage)
+      await expect(
+        signDownload(ctx, '00000000-0000-7000-8000-000000000000', {
+          purpose: 'application_document',
+          disposition: 'inline',
+          filename: 'CAC certificate.pdf',
+        }),
+      ).rejects.toThrow('attachments only')
     }))
 
   it('sets inline when asked and expires in about 300 seconds', () =>

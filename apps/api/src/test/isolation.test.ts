@@ -1,26 +1,73 @@
-import { emptyPermissionSet } from '@vento/shared'
+import {
+  APPROVAL_ACTION_KEYS,
+  APPROVAL_ACTIONS,
+  emptyPermissionSet,
+  lagosTodayIso,
+} from '@vento/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
+  applicationFormOptions,
   approvalDecisions,
   approvalRequests,
   approvalRules,
   auditEvents,
+  boqItems,
+  brandings,
+  budgetBaselines,
+  buyerKyc,
+  buyerKycDocuments,
+  buyerKycReviews,
+  buyerProfiles,
+  collectionAccounts,
+  contacts,
+  diaryEntries,
+  diaryPhotos,
   encumbrances,
   entities,
   files,
+  goodsReceiptLines,
+  goodsReceiptPhotos,
+  goodsReceipts,
+  importJobRows,
+  importJobs,
   invitations,
+  materialRates,
+  materialRequestLines,
+  materialRequests,
+  materials,
   members,
+  milestoneEvidence,
   organizations,
   parcelBoundaries,
   parcels,
   passkeys,
+  paymentPlanTemplateProjects,
+  paymentPlanTemplates,
+  priceListPrices,
+  priceLists,
+  priceSheetLinks,
+  projectAreas,
+  projectIssues,
+  projectMilestones,
+  projectParcels,
+  projectPhases,
+  projects,
+  purchaseOrderLines,
+  purchaseOrders,
+  receipts,
   roles,
+  salesApplications,
   sessions,
+  subscriptions,
   titleDocuments,
   titleDocumentVersions,
   titleStages,
+  units,
+  unitTypes,
   users,
+  vendorProfiles,
+  vendorRegistrations,
 } from '@/db/schema'
 import { lagosIsoDate } from '@/lib/format'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
@@ -28,25 +75,54 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { attachFile, signDownload } from '@/modules/files/files.records'
 import { recordDelivery } from '@/modules/invitations/delivery'
 import { boundaryOf, PLOT22_CENTRE, squareBeacons } from '@/modules/land/boundary.test-world'
+import { landWorld } from '@/modules/land/land.test-world'
+import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import { costsCalls, costsFixture } from '@/modules/projects/costs.test-world'
+import { diaryCalls, diaryFixture } from '@/modules/projects/diary.test-world'
+import { projectCalls, projectFixture } from '@/modules/projects/projects.test-world'
+import { vendorCalls } from '@/modules/projects/vendors.test-world'
+import {
+  applicationsWorld,
+  submitForTest,
+} from '@/modules/sales/applications/applications.test-world'
+import { priceSheetWorld } from '@/modules/sales/price-sheet.test-world'
+import { createLink } from '@/modules/sales/price-sheet-links'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { uniqueSuffix, withRollback } from './db'
 import {
   addAddOnRow,
   archiveEntityRow,
   contextFor,
+  createBoqItem,
   createBoundary,
+  createBuyer,
   createCoordinateSystem,
   createCustomRole,
   createEncumbrance,
   createEntity,
+  createGoodsReceipt,
   createInvitation,
+  createKyc,
+  createKycFile,
+  createMaterial,
+  createMaterialRequest,
   createMember,
   createOrganization,
   createParcel,
+  createPhotoFiles,
+  createPlanTemplate,
+  createPriceList,
+  createProject,
+  createPurchaseOrder,
   createReadyFile,
+  createRegistration,
   createSession,
   createSuperAdmin,
   createTitleDocument,
+  createUnits,
+  createUnitType,
   createUser,
+  createVendor,
   setOverride,
   setStage,
 } from './factories'
@@ -78,6 +154,7 @@ describe('organization isolation', () => {
       const myViewerRole = mine.roleIds.get('viewer') ?? ''
       const theirViewerRole = theirs.roleIds.get('viewer') ?? ''
       const myMember = await createMember(tx, mine, { role: 'sales' })
+      const theirProject = await createProject(tx, theirs, { entityId: theirEntity.id })
       const { client } = clientAs(tx, mine.owner)
 
       const attempts: [string, () => Promise<unknown>][] = [
@@ -115,6 +192,16 @@ describe('organization isolation', () => {
               entityIds: [theirEntity.id],
             }),
         ],
+        [
+          'members.updateAccess (their project)',
+          () =>
+            client.members.updateAccess({
+              memberId: myMember.member.id,
+              roleId: myViewerRole,
+              entityIds: null,
+              projectIds: [theirProject.id],
+            }),
+        ],
         ['members.remove', () => client.members.remove({ memberId: theirMember.member.id })],
         [
           'members.resetTwoStep',
@@ -134,6 +221,15 @@ describe('organization isolation', () => {
             client.invitations.create({
               items: [{ email: 'x@test.vento.ng', roleId: myViewerRole }],
               entityIds: [theirEntity.id],
+            }),
+        ],
+        [
+          'invitations.create (their project)',
+          () =>
+            client.invitations.create({
+              items: [{ email: 'x@test.vento.ng', roleId: myViewerRole }],
+              entityIds: null,
+              projectIds: [theirProject.id],
             }),
         ],
         [
@@ -239,6 +335,7 @@ describe('organization isolation', () => {
         'first_entity',
         'other_companies',
         'invite_team',
+        'first_project',
       ])
     }))
 
@@ -593,7 +690,9 @@ describe('organization isolation: approvals and audit (brick 4)', () => {
       ).toEqual([])
       expect(
         await tx.select().from(approvalRules).where(eq(approvalRules.organizationId, theirs.id)),
-      ).toHaveLength(3)
+      ).toHaveLength(
+        APPROVAL_ACTION_KEYS.reduce((n, k) => n + APPROVAL_ACTIONS[k].defaults.length, 0),
+      )
     }))
 
   it("never lists, counts or previews another organization's approvals or audit", () =>
@@ -959,6 +1058,91 @@ async function encumbrancesOf(tx: Parameters<typeof createParcel>[0], organizati
   return tx.select().from(encumbrances).where(eq(encumbrances.organizationId, organizationId))
 }
 
+describe('organization isolation: projects (slice 1)', () => {
+  it('answers not found for their projects, phases, milestones, links and evidence, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await projectFixture(tx, theirs, theirEntity.id)
+      const before = await projectRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of projectCalls(ids)) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      await expect(
+        client.projects.create({
+          name: 'Taken',
+          entityId: theirEntity.id,
+          type: 'apartments',
+          state: 'Lagos',
+          lga: 'Epe',
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Their parcel can't go on my project either.
+      const { createProject: createProjectRow } = await import('./factories')
+      const myProject = await createProjectRow(tx, mine, { entityId: myEntity.id })
+      await expect(
+        client.projects.parcels.link({ projectId: myProject.id, parcelId: ids.parcel }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect(await projectRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists, counts, names or totals another organization's projects", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await projectFixture(tx, theirs, theirEntity.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.list({ entityId: theirEntity.id })).toMatchObject({
+        items: [],
+        total: 0,
+        counts: { active: 0 },
+      })
+      expect(await client.projects.options({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.nameTaken({ name: 'Victoria Gardens Phase 2' })).toBeNull()
+      for (const view of ['pm', 'executive'] as const) {
+        const home = await client.projects.home({ view, projectId: ids.project })
+        expect(home.hasProjects).toBe(false)
+        const all = await client.projects.home({ view, entityId: theirEntity.id })
+        expect(JSON.stringify(all)).not.toContain('Victoria Gardens')
+      }
+    }))
+})
+
+/** Every projects row of an organization, to prove an attempt wrote nothing. */
+async function projectRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    projects: await tx.select().from(projects).where(eq(projects.organizationId, organizationId)),
+    parcels: await tx
+      .select()
+      .from(projectParcels)
+      .where(eq(projectParcels.organizationId, organizationId)),
+    areas: await tx
+      .select()
+      .from(projectAreas)
+      .where(eq(projectAreas.organizationId, organizationId)),
+    phases: await tx
+      .select()
+      .from(projectPhases)
+      .where(eq(projectPhases.organizationId, organizationId)),
+    milestones: await tx
+      .select()
+      .from(projectMilestones)
+      .where(eq(projectMilestones.organizationId, organizationId)),
+    evidence: await tx
+      .select()
+      .from(milestoneEvidence)
+      .where(eq(milestoneEvidence.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
 /** Every land row of an organization, to prove an attempt wrote nothing. */
 async function landRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
   return {
@@ -981,3 +1165,1548 @@ async function landRowsOf(tx: Parameters<typeof createParcel>[0], organizationId
       .where(eq(auditEvents.organizationId, organizationId)),
   }
 }
+
+describe('isolation: a member limited to projects (decision 0030)', () => {
+  it('sees land, companies and approvals of her project’s company only', () =>
+    withRollback(async (tx) => {
+      const w = await landWorld(tx)
+      await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+      // An approver for every company, so Parkview's request can be made at all.
+      await createMember(tx, w.org, { role: 'admin', name: 'Ope Martins' })
+      const project = await createProject(tx, w.org, {
+        entityId: w.lekki.id,
+        name: 'Lekki Pearl Phase 1',
+      })
+      const aisha = await createMember(tx, w.org, {
+        role: 'finance',
+        name: 'Aisha Bello',
+        projectIds: [project.id],
+      })
+      const ask = async (entityId: string, name: string) => {
+        const parcel = await createParcel(tx, w.org, { entityId, name, status: 'acquired' })
+        const enc = await createEncumbrance(tx, w.org, parcel, { recordedBy: w.ngozi.user })
+        const sent = await w.client.land.encumbrances.requestClear({
+          id: enc.id,
+          expectedVersion: 1,
+          clearedOn: '2026-11-20',
+          evidence: { fileId: await w.file() },
+          reason: 'Family withdrew the caveat',
+        })
+        return { parcel, requestId: sent.pendingRequestId ?? '' }
+      }
+      const lekki = await ask(w.lekki.id, 'Lekki plot')
+      const parkview = await ask(w.parkview.id, 'Parkview plot')
+      const client = w.as(aisha.user)
+      expect((await client.entities.list({})).items.map((e) => e.name)).toEqual([
+        'Lekki Pearl Estates Ltd',
+      ])
+      expect((await client.land.parcels.list({})).items.map((p) => p.name)).toEqual(['Lekki plot'])
+      const waiting = await client.approvals.list({ tab: 'waiting' })
+      expect(waiting.items.map((r) => r.id)).toEqual([lekki.requestId])
+      const attempts: [string, () => Promise<unknown>][] = [
+        ['entities.get', () => client.entities.get({ id: w.parkview.id })],
+        ['land.parcels.get', () => client.land.parcels.get({ id: parkview.parcel.id })],
+        ['approvals.get', () => client.approvals.get({ id: parkview.requestId })],
+        [
+          'approvals.decide',
+          () => client.approvals.decide({ requestId: parkview.requestId, decision: 'approve' }),
+        ],
+      ]
+      for (const [name, attempt] of attempts) {
+        await expect(attempt(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const [request] = await tx
+        .select({ status: approvalRequests.status })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, parkview.requestId))
+      expect(request?.status).toBe('pending')
+    }))
+})
+
+describe('organization isolation: site diary (slice 2)', () => {
+  it('answers not found for their entries, photos and issues, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const theirProject = await createProject(tx, theirs, {
+        entityId: theirEntity.id,
+        status: 'in_construction',
+      })
+      const ids = await diaryFixture(tx, theirs, theirProject.id)
+      const before = await diaryRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of diaryCalls({ ...ids, user: mine.owner.id })) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their photo files can't go on my entry either.
+      const myProject = await createProject(tx, mine, {
+        entityId: myEntity.id,
+        status: 'in_construction',
+      })
+      const [photo] = await tx
+        .select({ fileId: diaryPhotos.fileId, thumbFileId: diaryPhotos.thumbFileId })
+        .from(diaryPhotos)
+        .where(eq(diaryPhotos.id, ids.photo))
+      await expect(
+        client.projects.diary.create({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          projectId: myProject.id,
+          areaId: null,
+          entryOn: lagosIsoDate(new Date()),
+          workDone: 'Blockwork',
+          workers: 3,
+          delay: null,
+          location: null,
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          photos: [
+            {
+              position: 0,
+              fileId: photo?.fileId ?? '',
+              thumbFileId: photo?.thumbFileId ?? '',
+              takenAt: null,
+              timeSource: null,
+              location: null,
+              locationSource: 'none',
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect(await diaryRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists, counts or names another organization's diary or issues", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const theirProject = await createProject(tx, theirs, {
+        entityId: theirEntity.id,
+        status: 'in_construction',
+      })
+      await diaryFixture(tx, theirs, theirProject.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.diary.list({ projectId: theirProject.id })).toMatchObject({
+        items: [],
+        total: 0,
+      })
+      expect(await client.projects.issues.list({ entityId: theirEntity.id })).toMatchObject({
+        total: 0,
+        counts: { open: 0 },
+      })
+      expect((await client.projects.diary.setup({})).projects).toEqual([])
+      const home = await client.projects.home({ view: 'pm', projectId: theirProject.id })
+      expect(home.pm?.issues?.open).toBe(0)
+      expect(home.pm?.onSite?.workersToday).toBe(0)
+    }))
+})
+
+/** Every site diary row of an organization, to prove an attempt wrote nothing. */
+async function diaryRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    entries: await tx
+      .select()
+      .from(diaryEntries)
+      .where(eq(diaryEntries.organizationId, organizationId)),
+    photos: await tx
+      .select()
+      .from(diaryPhotos)
+      .where(eq(diaryPhotos.organizationId, organizationId)),
+    issues: await tx
+      .select()
+      .from(projectIssues)
+      .where(eq(projectIssues.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: BoQ, materials and rates (slice 3)', () => {
+  it('answers not found for their materials, rates, items, BoQ and budget, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Lekki Pearl Estates Ltd' })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await costsFixture(tx, theirs, theirEntity.id)
+      const before = await costsRowsOf(tx, theirs.id)
+      const { client } = clientAs(tx, mine.owner)
+      for (const [name, call] of costsCalls(ids)) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their material can't be linked from my project, nor their phase used.
+      const { createProject: createProjectRow } = await import('./factories')
+      const myProject = await createProjectRow(tx, mine, {
+        entityId: myEntity.id,
+        status: 'in_construction',
+      })
+      const mine1 = {
+        projectId: myProject.id,
+        phaseId: myProject.phaseOf('superstructure').id,
+        description: 'Cement',
+        unit: 'bag',
+        quantity: '1',
+        rate: '1',
+      }
+      await expect(
+        client.projects.boq.addItem({ ...mine1, materialId: ids.material }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        client.projects.boq.addItem({ ...mine1, phaseId: ids.phase }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect(await costsRowsOf(tx, theirs.id)).toEqual(before)
+    }))
+
+  it("never lists or totals another organization's materials or budgets", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirEntity = await createEntity(tx, theirs, { name: 'Their SPV Ltd' })
+      const ids = await costsFixture(tx, theirs, theirEntity.id)
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.materials.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.materials.options({})).toMatchObject({ items: [], total: 0 })
+      // Their name is free here.
+      await client.projects.materials.create({
+        name: 'Cement for Victoria Gardens Phase 2',
+        unit: 'bag',
+        group: 'other',
+      })
+      const home = await client.projects.home({ view: 'executive', projectId: ids.project })
+      expect(home.executive?.budget).toMatchObject({ items: [], total: 0 })
+      expect(home.executive?.completion.percent).toBeNull()
+    }))
+})
+
+/** Every BoQ and library row of an organization, to prove an attempt wrote nothing. */
+async function costsRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    materials: await tx
+      .select()
+      .from(materials)
+      .where(eq(materials.organizationId, organizationId)),
+    rates: await tx
+      .select()
+      .from(materialRates)
+      .where(eq(materialRates.organizationId, organizationId)),
+    items: await tx.select().from(boqItems).where(eq(boqItems.organizationId, organizationId)),
+    imports: await tx
+      .select()
+      .from(importJobs)
+      .where(eq(importJobs.organizationId, organizationId)),
+    importRows: await tx
+      .select()
+      .from(importJobRows)
+      .where(eq(importJobRows.organizationId, organizationId)),
+    phases: await tx
+      .select()
+      .from(projectPhases)
+      .where(eq(projectPhases.organizationId, organizationId)),
+    baselines: await tx
+      .select()
+      .from(budgetBaselines)
+      .where(eq(budgetBaselines.organizationId, organizationId)),
+    requests: await tx
+      .select()
+      .from(approvalRequests)
+      .where(eq(approvalRequests.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: vendors (slice 4 PR 2)', () => {
+  it('answers not found for their vendors and registrations, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const vendor = await createVendor(tx, theirs, { rcNumber: 'RC 7000001' })
+      const registration = await createRegistration(tx, theirs, vendor)
+      const myCement = await createMaterial(tx, mine)
+      const { client, storage } = clientAs(tx, mine.owner)
+      // My own certificate upload: only their vendor stands between me and attaching it.
+      const file = await createReadyFile(tx, mine, {
+        uploadedBy: mine.owner,
+        purpose: 'vendor_certificate',
+        storage,
+      })
+      const before = await vendorRowsOf(tx, theirs.id)
+      const calls = vendorCalls({
+        vendor: vendor.id,
+        registration: registration.id,
+        material: myCement.id,
+        file: file.id,
+      })
+      for (const [name, call] of calls) {
+        await expect(call(client), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await vendorRowsOf(tx, theirs.id)).toEqual(before)
+      // My upload was never attached to anything.
+      const [still] = await tx.select().from(files).where(eq(files.id, file.id))
+      expect(still?.attachedAt).toBeNull()
+    }))
+
+  it("never lists another organization's vendors, and their names and RC numbers are free here", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await createVendor(tx, theirs, { rcNumber: 'RC 7000002' })
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.projects.vendors.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.vendors.options({})).toMatchObject({ items: [], total: 0 })
+      await expect(
+        client.projects.vendors.create({
+          kind: 'company',
+          name: 'BUA Distributors Ltd',
+          roles: ['vendor'],
+          trades: ['cement_blocks'],
+          rcNumber: 'RC 7000002',
+        }),
+      ).resolves.toMatchObject({ name: 'BUA Distributors Ltd', rcNumber: 'RC 7000002' })
+    }))
+})
+
+describe('organization isolation: requests and purchase orders (slice 4 PR 4)', () => {
+  it('answers not found for their requests, request lines, POs and PO lines, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const project = await createProject(tx, theirs, { status: 'in_construction' })
+      const item = await createBoqItem(tx, theirs, project, { phase: 'substructure' })
+      const vendor = await createVendor(tx, theirs)
+      const request = await createMaterialRequest(tx, theirs, project, {
+        lines: [{ boqItemId: item.id }],
+      })
+      const draft = await createPurchaseOrder(tx, theirs, project, vendor)
+      const issued = await createPurchaseOrder(tx, theirs, project, vendor, { status: 'approved' })
+      // My own project, vendor and material: only their ids stand in the way.
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const { client } = clientAs(tx, mine.owner)
+      const before = await purchasingRowsOf(tx, theirs.id)
+      const phaseId = myProject.phaseOf('substructure').id
+      const line = { phaseId, description: 'Sand', unit: 'tonne', quantity: '1', rate: '1000' }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['requests.get', () => client.projects.requests.get({ id: request.id })],
+        [
+          'requests.cancel',
+          () => client.projects.requests.cancel({ id: request.id, reason: 'Mine' }),
+        ],
+        [
+          'requests.create (their item)',
+          () =>
+            client.projects.requests.create({
+              projectId: myProject.id,
+              neededBy: '2099-01-01',
+              lines: [{ boqItemId: item.id, quantity: '1' }],
+            }),
+        ],
+        ['po.get', () => client.projects.po.get({ id: issued.id })],
+        [
+          'po.update',
+          () =>
+            client.projects.po.update({ id: draft.id, expectedVersion: 1, paymentTerms: 'Cash' }),
+        ],
+        ['po.send', () => client.projects.po.send({ id: draft.id, expectedVersion: 1 })],
+        ['po.close', () => client.projects.po.close({ id: issued.id, reason: 'Mine now' })],
+        ['po.cancel', () => client.projects.po.cancel({ id: draft.id, reason: 'Mine now' })],
+        ['po.pdfLink', () => client.projects.po.pdfLink({ id: issued.id })],
+        [
+          'po.suggest (their project)',
+          () =>
+            client.projects.po.suggest({ projectId: project.id, lines: [{ boqItemId: item.id }] }),
+        ],
+        [
+          'po.create (their vendor)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: vendor.id,
+              deliverBy: '2099-01-01',
+              lines: [line],
+            }),
+        ],
+        [
+          'po.create (their request line)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: myVendor.id,
+              deliverBy: '2099-01-01',
+              lines: [{ ...line, requestLineId: request.lines[0]?.id }],
+            }),
+        ],
+        [
+          'po.create (their BoQ item)',
+          () =>
+            client.projects.po.create({
+              projectId: myProject.id,
+              vendorId: myVendor.id,
+              deliverBy: '2099-01-01',
+              lines: [{ ...line, boqItemId: item.id }],
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await purchasingRowsOf(tx, theirs.id)).toEqual(before)
+      expect((await client.projects.po.list({})).total).toBe(0)
+      expect((await client.projects.requests.list({})).total).toBe(0)
+      expect((await client.projects.po.list({ vendorId: vendor.id })).total).toBe(0)
+    }))
+})
+
+describe('organization isolation: goods received (slice 4 PR 6)', () => {
+  it('answers not found for their receipts, lines, photos and PO lines, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirVendor = await createVendor(tx, theirs)
+      const theirPo = await createPurchaseOrder(tx, theirs, theirProject, theirVendor, {
+        status: 'approved',
+      })
+      const receipt = await createGoodsReceipt(tx, theirs, theirPo, {
+        lines: [{ accepted: '500' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const myPo = await createPurchaseOrder(tx, mine, myProject, myVendor, { status: 'approved' })
+      const storage = createMemoryStorage()
+      const { client } = clientAs(tx, mine.owner, { storage })
+      const before = await goodsRowsOf(tx, theirs.id)
+      const myPhotos = () =>
+        createPhotoFiles(tx, mine, { uploadedBy: mine.owner, storage, purpose: 'delivery_note' })
+      const receive = async (purchaseOrderId: string, poLineId: string) =>
+        client.projects.goods.receive({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          purchaseOrderId,
+          receivedOn: lagosTodayIso(),
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          signedForBy: 'Site storekeeper',
+          lines: [{ poLineId, accepted: '10' }],
+          photos: [await myPhotos()],
+        })
+      const calls: [string, () => Promise<unknown>][] = [
+        ['goods.get', () => client.projects.goods.get({ id: receipt.id })],
+        ['goods.photoLinks', () => client.projects.goods.photoLinks({ receiptId: receipt.id })],
+        [
+          'goods.get (their line id)',
+          () => client.projects.goods.get({ id: receipt.lines[0]?.id ?? '' }),
+        ],
+        [
+          'goods.get (their photo id)',
+          () => client.projects.goods.get({ id: receipt.photos[0]?.id ?? '' }),
+        ],
+        [
+          'goods.reverse',
+          () =>
+            client.projects.goods.reverse({ id: receipt.id, reason: 'Entered on the wrong PO' }),
+        ],
+        ['goods.receive (their PO)', () => receive(theirPo.id, theirPo.lines[0]?.id ?? '')],
+        [
+          'goods.receive (their PO line on my PO)',
+          () => receive(myPo.id, theirPo.lines[0]?.id ?? ''),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await goodsRowsOf(tx, theirs.id)).toEqual(before)
+      expect(await goodsRowsOf(tx, mine.id)).toEqual({ receipts: [], lines: [], photos: [] })
+      expect(await client.projects.goods.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.projects.goods.list({ purchaseOrderId: theirPo.id })).toMatchObject({
+        items: [],
+        total: 0,
+      })
+      const setup = await client.projects.goods.setup({})
+      expect(setup.openPos.map((p) => p.id)).toEqual([myPo.id])
+    }))
+
+  it('treats their delivery-note photos as unavailable, never attaching them', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirVendor = await createVendor(tx, theirs)
+      const theirPo = await createPurchaseOrder(tx, theirs, theirProject, theirVendor, {
+        status: 'approved',
+      })
+      const theirs1 = await createGoodsReceipt(tx, theirs, theirPo, {
+        lines: [{ accepted: '500' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myVendor = await createVendor(tx, mine)
+      const myPo = await createPurchaseOrder(tx, mine, myProject, myVendor, { status: 'approved' })
+      const { client } = clientAs(tx, mine.owner, { storage: createMemoryStorage() })
+      const stolen = theirs1.photos[0]
+      await expect(
+        client.projects.goods.receive({
+          clientId: crypto.randomUUID(),
+          expectedUserId: mine.owner.id,
+          purchaseOrderId: myPo.id,
+          receivedOn: lagosTodayIso(),
+          savedOnDeviceAt: new Date().toISOString(),
+          queued: false,
+          signedForBy: 'Site storekeeper',
+          lines: [{ poLineId: myPo.lines[0]?.id ?? '', accepted: '10' }],
+          photos: [{ fileId: stolen?.fileId ?? '', thumbFileId: stolen?.thumbFileId ?? '' }],
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect((await goodsRowsOf(tx, mine.id)).receipts).toEqual([])
+    }))
+})
+
+/** Every goods-received row of an organization, to prove an attempt wrote nothing. */
+async function goodsRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    receipts: await tx
+      .select()
+      .from(goodsReceipts)
+      .where(eq(goodsReceipts.organizationId, organizationId)),
+    lines: await tx
+      .select()
+      .from(goodsReceiptLines)
+      .where(eq(goodsReceiptLines.organizationId, organizationId)),
+    photos: await tx
+      .select()
+      .from(goodsReceiptPhotos)
+      .where(eq(goodsReceiptPhotos.organizationId, organizationId)),
+  }
+}
+
+/** Every request and PO row of an organization, to prove an attempt wrote nothing. */
+async function purchasingRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    requests: await tx
+      .select()
+      .from(materialRequests)
+      .where(eq(materialRequests.organizationId, organizationId)),
+    requestLines: await tx
+      .select()
+      .from(materialRequestLines)
+      .where(eq(materialRequestLines.organizationId, organizationId)),
+    pos: await tx
+      .select()
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.organizationId, organizationId)),
+    poLines: await tx
+      .select()
+      .from(purchaseOrderLines)
+      .where(eq(purchaseOrderLines.organizationId, organizationId)),
+  }
+}
+
+/** Every vendor row of an organization, to prove an attempt wrote nothing. */
+async function vendorRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    contacts: await tx.select().from(contacts).where(eq(contacts.organizationId, organizationId)),
+    profiles: await tx
+      .select()
+      .from(vendorProfiles)
+      .where(eq(vendorProfiles.organizationId, organizationId)),
+    registrations: await tx
+      .select()
+      .from(vendorRegistrations)
+      .where(eq(vendorRegistrations.organizationId, organizationId)),
+    rates: await tx
+      .select()
+      .from(materialRates)
+      .where(eq(materialRates.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: Sales units and price lists (slice 1)', () => {
+  it('answers not found for their projects, types, units and lists, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs, { status: 'in_construction' })
+      const theirType = await createUnitType(tx, theirs, theirProject)
+      const {
+        units: [theirUnit],
+      } = await createUnits(tx, theirs, theirProject, { type: theirType })
+      const theirDraft = await createPriceList(tx, theirs, theirProject, {
+        effectiveFrom: '2099-01-01',
+        prices: [{ typeId: theirType.id, price: '1000' }],
+      })
+      const myProject = await createProject(tx, mine, { status: 'in_construction' })
+      const myType = await createUnitType(tx, mine, myProject)
+      const { client } = clientAs(tx, mine.owner)
+      const before = await salesRowsOf(tx, theirs.id)
+      const unitId = theirUnit?.id ?? ''
+      const listFields = { name: 'Mine now', effectiveFrom: '2099-01-01' }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['unitTypes.list', () => client.sales.unitTypes.list({ projectId: theirProject.id })],
+        [
+          'unitTypes.create',
+          () =>
+            client.sales.unitTypes.create({
+              projectId: theirProject.id,
+              name: 'Mine',
+              kind: 'plot',
+              sizeSqm: '600',
+            }),
+        ],
+        [
+          'unitTypes.update',
+          () => client.sales.unitTypes.update({ id: theirType.id, name: 'Mine' }),
+        ],
+        ['unitTypes.remove', () => client.sales.unitTypes.remove({ id: theirType.id })],
+        [
+          'units.preview',
+          () =>
+            client.sales.units.preview({
+              projectId: theirProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        [
+          'units.bulkCreate (their project)',
+          () =>
+            client.sales.units.bulkCreate({
+              projectId: theirProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        [
+          'units.bulkCreate (their type)',
+          () =>
+            client.sales.units.bulkCreate({
+              projectId: myProject.id,
+              rows: [{ from: 'Z-01', typeId: theirType.id }],
+            }),
+        ],
+        ['units.grid', () => client.sales.units.grid({ projectId: theirProject.id })],
+        ['units.get', () => client.sales.units.get({ id: unitId })],
+        [
+          'units.update',
+          () => client.sales.units.update({ id: unitId, expectedVersion: 1, notes: 'x' }),
+        ],
+        [
+          'units.setReleased',
+          () => client.sales.units.setReleased({ ids: [unitId], released: false }),
+        ],
+        ['units.archive', () => client.sales.units.archive({ id: unitId })],
+        ['units.restore', () => client.sales.units.restore({ id: unitId })],
+        ['units.activity', () => client.sales.units.activity({ id: unitId })],
+        ['priceLists.list', () => client.sales.priceLists.list({ projectId: theirProject.id })],
+        [
+          'priceLists.overview',
+          () => client.sales.priceLists.overview({ projectId: theirProject.id }),
+        ],
+        ['priceLists.get', () => client.sales.priceLists.get({ id: theirDraft.id })],
+        [
+          'priceLists.create (their project)',
+          () => client.sales.priceLists.create({ projectId: theirProject.id, ...listFields }),
+        ],
+        [
+          'priceLists.create (their type)',
+          () =>
+            client.sales.priceLists.create({
+              projectId: myProject.id,
+              ...listFields,
+              prices: [{ typeId: theirType.id, price: '1000' }],
+            }),
+        ],
+        [
+          'priceLists.create (their unit)',
+          () =>
+            client.sales.priceLists.create({
+              projectId: myProject.id,
+              ...listFields,
+              prices: [{ typeId: myType.id, price: '1000' }],
+              unitPrices: [{ unitId, price: '1000' }],
+            }),
+        ],
+        [
+          'priceLists.update',
+          () =>
+            client.sales.priceLists.update({
+              id: theirDraft.id,
+              expectedVersion: 1,
+              ...listFields,
+            }),
+        ],
+        ['priceLists.remove', () => client.sales.priceLists.remove({ id: theirDraft.id })],
+        [
+          'priceLists.send',
+          () => client.sales.priceLists.send({ id: theirDraft.id, expectedVersion: 1 }),
+        ],
+        [
+          'approvals.preview (their list)',
+          () =>
+            client.approvals.preview({
+              actionKey: 'sales.price_list.approve',
+              subject: { type: 'price_list', id: theirDraft.id },
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await salesRowsOf(tx, theirs.id)).toEqual(before)
+      expect((await client.sales.units.list({})).total).toBe(0)
+      expect((await client.sales.units.list({ projectId: theirProject.id })).total).toBe(0)
+      const home = await client.sales.home({ projectId: theirProject.id })
+      expect(home).toMatchObject({ availability: [], unitsAvailable: { count: 0 } })
+      expect((await client.sales.home({ entityId: theirProject.entityId })).availability).toEqual(
+        [],
+      )
+    }))
+})
+
+describe('organization isolation: price sheet and branding (Sales slice 3)', () => {
+  it('answers not found for their projects, links and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const theirs = await priceSheetWorld(tx)
+      const { link } = await createLink(await theirs.ctxOf(theirs.grace.user), theirs.vg.id)
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const rows = async () => ({
+        links: await tx
+          .select()
+          .from(priceSheetLinks)
+          .where(eq(priceSheetLinks.organizationId, theirs.org.id)),
+        brands: await tx
+          .select()
+          .from(brandings)
+          .where(eq(brandings.organizationId, theirs.org.id)),
+      })
+      const before = await rows()
+      const projectId = theirs.vg.id
+      const draft = {
+        logoFileId: null,
+        primary: '#14532D',
+        accent: null,
+        phone: null,
+        email: null,
+        address: null,
+        website: null,
+        tagline: null,
+        whatsapp: null,
+        instagram: null,
+        facebook: null,
+        xHandle: null,
+        tiktok: null,
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['priceSheet.get', () => client.sales.priceSheet.get({ projectId })],
+        ['priceSheet.html', () => client.sales.priceSheet.html({ projectId })],
+        ['priceSheet.pdf', () => client.sales.priceSheet.pdf({ projectId })],
+        ['priceSheet.createLink', () => client.sales.priceSheet.createLink({ projectId })],
+        ['priceSheet.turnOffLink', () => client.sales.priceSheet.turnOffLink({ projectId })],
+        ['priceSheet.restoreLink', () => client.sales.priceSheet.restoreLink({ linkId: link.id })],
+        [
+          'priceSheet.combined',
+          () =>
+            client.sales.priceSheet.combined({ entityId: theirs.victoria.id, projectIds: 'all' }),
+        ],
+        [
+          'priceSheet.combinedPdf',
+          () =>
+            client.sales.priceSheet.combinedPdf({
+              entityId: theirs.victoria.id,
+              projectIds: 'all',
+            }),
+        ],
+        [
+          'branding.get (their company)',
+          () => client.branding.get({ entityId: theirs.victoria.id }),
+        ],
+        [
+          'branding.saveCompany',
+          () => client.branding.saveCompany({ entityId: theirs.victoria.id, mode: 'same' }),
+        ],
+        [
+          'branding.preview (their company)',
+          () => client.branding.preview({ ...draft, entityId: theirs.victoria.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await rows()).toEqual(before)
+    }))
+})
+
+describe('organization isolation: application forms (Sales slice 4)', () => {
+  it('answers not found for their applications, projects, units and companies, writing nothing', () =>
+    withRollback(async (tx) => {
+      const theirs = await applicationsWorld(tx)
+      const sent = await theirs.send()
+      const waiting = await theirs.send({ name: 'Emeka Obi' })
+      await submitForTest(tx, {
+        id: waiting.application.id,
+        organizationId: theirs.org.id,
+        projectId: theirs.vg.id,
+      })
+      const theirUnit = await theirs.unitId('A-01')
+      const theirPlan = await createPlanTemplate(tx, theirs.org, { name: '24 months' })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = await createEntity(tx, mine, { name: 'My Homes Ltd' })
+      const myProject = await createProject(tx, mine, { entityId: myCompany.id, name: 'My Estate' })
+      const { client } = clientAs(tx, mine.owner)
+      const theirBuyer = await createBuyer(tx, theirs.org, { name: 'Chidi Eze' })
+      // A second developer with an application of its own waiting, for Accept's contact.
+      const myWorld = await applicationsWorld(tx)
+      const myWaiting = await myWorld.send({ name: 'Ada Mine' })
+      await submitForTest(tx, {
+        id: myWaiting.application.id,
+        organizationId: myWorld.org.id,
+        projectId: myWorld.vg.id,
+      })
+      const mineClient = clientAs(tx, myWorld.olumide.user).client
+      const rows = async () => ({
+        applications: await tx
+          .select()
+          .from(salesApplications)
+          .where(eq(salesApplications.organizationId, theirs.org.id)),
+        buyers: await tx
+          .select()
+          .from(buyerProfiles)
+          .where(eq(buyerProfiles.organizationId, theirs.org.id)),
+        options: await tx
+          .select()
+          .from(applicationFormOptions)
+          .where(eq(applicationFormOptions.organizationId, theirs.org.id)),
+      })
+      const before = await rows()
+      const draft = {
+        questions: {
+          nextOfKin: true,
+          employer: false,
+          preferredContact: false,
+          heardFrom: false,
+          jointApplicant: false,
+        },
+        intro: null,
+        declaration: 'I confirm the details in this application are true.',
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['applications.send', () => client.sales.applications.send({ projectId: theirs.vg.id })],
+        [
+          'applications.send (their unit on my project)',
+          () =>
+            client.sales.applications.send({
+              projectId: myProject.id,
+              interest: { unitId: theirUnit },
+            }),
+        ],
+        [
+          'applications.send (their plan on my project)',
+          () =>
+            client.sales.applications.send({
+              projectId: myProject.id,
+              planTemplateId: theirPlan.id,
+            }),
+        ],
+        [
+          'applications.resend',
+          () => client.sales.applications.resend({ id: sent.application.id }),
+        ],
+        [
+          'applications.withdraw',
+          () => client.sales.applications.withdraw({ id: sent.application.id }),
+        ],
+        ['applications.get', () => client.sales.applications.get({ id: waiting.application.id })],
+        [
+          'applications.decline',
+          () =>
+            client.sales.applications.decline({
+              id: waiting.application.id,
+              expectedVersion: 2,
+              reason: 'incomplete',
+            }),
+        ],
+        [
+          'applications.accept',
+          () =>
+            client.sales.applications.accept({
+              id: waiting.application.id,
+              expectedVersion: 2,
+              as: { mode: 'new' },
+            }),
+        ],
+        [
+          'applications.accept (their contact for my application)',
+          () =>
+            mineClient.sales.applications.accept({
+              id: myWaiting.application.id,
+              expectedVersion: 2,
+              as: { mode: 'existing', contactId: theirBuyer.id },
+            }),
+        ],
+        [
+          'applications.scanLink',
+          () => client.sales.applications.scanLink({ id: waiting.application.id, kind: 'id_scan' }),
+        ],
+        [
+          'applications.forBuyer',
+          () => client.sales.applications.forBuyer({ contactId: theirBuyer.id }),
+        ],
+        [
+          'applications.blankPdf',
+          () => client.sales.applications.blankPdf({ projectId: theirs.vg.id }),
+        ],
+        [
+          'applicationForm.get',
+          () => client.sales.applicationForm.get({ entityId: theirs.victoria.id }),
+        ],
+        [
+          'applicationForm.save',
+          () =>
+            client.sales.applicationForm.save({
+              entityId: theirs.victoria.id,
+              expectedVersion: 0,
+              ...draft,
+            }),
+        ],
+        [
+          'applicationForm.preview',
+          () => client.sales.applicationForm.preview({ entityId: theirs.victoria.id, draft }),
+        ],
+        [
+          'applicationForm.preview (their saved form)',
+          () => client.sales.applicationForm.preview({ entityId: theirs.victoria.id }),
+        ],
+        [
+          'applicationForm.pdf',
+          () => client.sales.applicationForm.pdf({ entityId: theirs.victoria.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      const listed = await client.sales.applications.list({ q: 'Emeka' })
+      expect(listed).toMatchObject({ total: 0, toReview: 0, items: [] })
+      // The badge: their project or company counts nothing of theirs.
+      for (const input of [{}, { projectId: theirs.vg.id }, { entityId: theirs.victoria.id }]) {
+        expect(await client.sales.applications.toReviewCount(input)).toEqual({ count: 0 })
+      }
+      expect((await client.sales.home({})).queue.applications).toEqual([])
+      expect(await rows()).toEqual(before)
+    }))
+})
+
+/** Every Sales row of an organization, to prove an attempt wrote nothing. */
+async function salesRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    types: await tx.select().from(unitTypes).where(eq(unitTypes.organizationId, organizationId)),
+    units: await tx.select().from(units).where(eq(units.organizationId, organizationId)),
+    lists: await tx.select().from(priceLists).where(eq(priceLists.organizationId, organizationId)),
+    prices: await tx
+      .select()
+      .from(priceListPrices)
+      .where(eq(priceListPrices.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: buyers and KYC (Sales slice 2)', () => {
+  it('answers not found for their contacts, buyers and KYC, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const chidi = await createBuyer(tx, theirs)
+      const { scan } = await createKyc(tx, theirs, chidi, { savedBy: theirs.owner })
+      const { client, storage } = clientAs(tx, mine.owner)
+      const myBuyer = await createBuyer(tx, mine, { name: 'Ada Obi', phone: '+2348030000003' })
+      const myScan = await createKycFile(tx, mine, { uploadedBy: mine.owner, storage })
+      const before = await buyerRowsOf(tx, theirs.id)
+      const kycAt = { contactId: chidi.id, expectedVersion: 2 }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['contacts.get', () => client.sales.contacts.get({ id: chidi.id })],
+        ['contacts.activity', () => client.sales.contacts.activity({ id: chidi.id })],
+        [
+          'buyers.create (their contact)',
+          () => client.sales.buyers.create({ contactId: chidi.id, country: 'NG' }),
+        ],
+        [
+          'buyers.update',
+          () => client.sales.buyers.update({ id: chidi.id, expectedVersion: 1, city: 'Leeds' }),
+        ],
+        ['buyers.archive', () => client.sales.buyers.archive({ id: chidi.id })],
+        ['buyers.restore', () => client.sales.buyers.restore({ id: chidi.id })],
+        ['kyc.get', () => client.sales.kyc.get({ contactId: chidi.id })],
+        [
+          'kyc.save',
+          () =>
+            client.sales.kyc.save({ ...kycAt, occupation: 'Mine now', idScanFileId: myScan.id }),
+        ],
+        ['kyc.verify', () => client.sales.kyc.verify(kycAt)],
+        ['kyc.flag', () => client.sales.kyc.flag({ ...kycAt, note: 'Not ours' })],
+        ['kyc.fileLink', () => client.sales.kyc.fileLink({ contactId: chidi.id, fileId: scan.id })],
+        [
+          'kyc.fileLink (their file, my buyer)',
+          () => client.sales.kyc.fileLink({ contactId: myBuyer.id, fileId: scan.id }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their file on my buyer: the same answer as any file I can't use.
+      await expect(
+        client.sales.kyc.save({ contactId: myBuyer.id, expectedVersion: 1, idScanFileId: scan.id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      expect(await buyerRowsOf(tx, theirs.id)).toEqual(before)
+      const [still] = await tx.select().from(files).where(eq(files.id, myScan.id))
+      expect(still?.attachedAt).toBeNull()
+    }))
+
+  it("never lists or matches another organization's contacts", () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await createBuyer(tx, theirs, { email: 'chidi.eze@gmail.com' })
+      await createVendor(tx, theirs, { phone: '0803 000 4101', rcNumber: 'RC 7000003' })
+      const { client } = clientAs(tx, mine.owner)
+      expect(await client.sales.contacts.list({})).toMatchObject({ items: [], total: 0 })
+      expect(await client.sales.buyers.list({})).toMatchObject({ items: [], total: 0 })
+      for (const keys of [
+        { phone: '+447911123456' },
+        { email: 'chidi.eze@gmail.com' },
+        { phone: '+2348030004101' },
+        { rcNumber: 'RC 7000003' },
+      ]) {
+        expect(await client.sales.contacts.match(keys)).toEqual({ matches: [] })
+      }
+      await expect(
+        client.sales.buyers.create({
+          kind: 'individual',
+          name: 'Chidi Eze',
+          phone: '+447911123456',
+          country: 'GB',
+        }),
+      ).resolves.toMatchObject({ name: 'Chidi Eze' })
+    }))
+})
+
+/** Every buyer and KYC row of an organization, to prove an attempt wrote nothing. */
+async function buyerRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    contacts: await tx.select().from(contacts).where(eq(contacts.organizationId, organizationId)),
+    profiles: await tx
+      .select()
+      .from(buyerProfiles)
+      .where(eq(buyerProfiles.organizationId, organizationId)),
+    kyc: await tx.select().from(buyerKyc).where(eq(buyerKyc.organizationId, organizationId)),
+    documents: await tx
+      .select()
+      .from(buyerKycDocuments)
+      .where(eq(buyerKycDocuments.organizationId, organizationId)),
+    reviews: await tx
+      .select()
+      .from(buyerKycReviews)
+      .where(eq(buyerKycReviews.organizationId, organizationId)),
+    audit: await tx
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: payment plan templates (payments slice 1)', () => {
+  it('answers not found for their templates and projects, writing nothing', () =>
+    withRollback(async (tx) => {
+      const mine = await createOrganization(tx)
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const theirProject = await createProject(tx, theirs)
+      const theirDefault = await createPlanTemplate(tx, theirs, {
+        name: '12 months',
+        isDefault: true,
+      })
+      const theirs24 = await createPlanTemplate(tx, theirs, {
+        name: '24 months',
+        projectIds: [theirProject.id],
+      })
+      const theirRetired = await createPlanTemplate(tx, theirs, { name: 'Old', retired: true })
+      await createPlanTemplate(tx, mine, { name: 'Mine', isDefault: true })
+      const { client } = clientAs(tx, mine.owner)
+      const before = await planRowsOf(tx, theirs.id)
+      const fields = { name: '24 months', depositMinPercent: '30', maxMonths: 24 }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['forProject', () => client.sales.planTemplates.forProject({ projectId: theirProject.id })],
+        [
+          'update',
+          () =>
+            client.sales.planTemplates.update({ id: theirs24.id, expectedVersion: 1, ...fields }),
+        ],
+        ['retire', () => client.sales.planTemplates.retire({ id: theirs24.id })],
+        ['restore', () => client.sales.planTemplates.restore({ id: theirRetired.id })],
+        ['remove', () => client.sales.planTemplates.remove({ id: theirs24.id })],
+        ['setDefault', () => client.sales.planTemplates.setDefault({ id: theirs24.id })],
+        [
+          'remove (their default)',
+          () => client.sales.planTemplates.remove({ id: theirDefault.id }),
+        ],
+        [
+          'create on their project',
+          () =>
+            client.sales.planTemplates.create({
+              ...fields,
+              name: 'Mine too',
+              projectIds: [theirProject.id],
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await planRowsOf(tx, theirs.id)).toEqual(before)
+      const listed = await client.sales.planTemplates.list({})
+      expect(listed.items.map((t) => t.name)).toEqual(['Mine'])
+      expect((await client.sales.planTemplates.list({ status: 'retired' })).total).toBe(0)
+    }))
+})
+
+/** Every payment plan row of an organization, to prove an attempt wrote nothing. */
+async function planRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    templates: await tx
+      .select()
+      .from(paymentPlanTemplates)
+      .where(eq(paymentPlanTemplates.organizationId, organizationId)),
+    projects: await tx
+      .select()
+      .from(paymentPlanTemplateProjects)
+      .where(eq(paymentPlanTemplateProjects.organizationId, organizationId)),
+  }
+}
+
+describe('isolation: receipts, bank accounts and held cash (payments slice 2)', () => {
+  it('answers NOT_FOUND for every receipt, account and held cash of another organization, and writes nothing', () =>
+    withRollback(async (tx) => {
+      const w = await receiptsWorld(tx)
+      const sub = await w.offer('A-02', w.adaeze.id)
+      const paid = await w.record(w.tunde.user, sub, '1000000.00')
+      const held = await w.record(w.tunde.user, sub, '6000000.00', { method: 'cash' })
+      const mine = await createOrganization(tx)
+      const myEntity = await createEntity(tx, mine, { name: 'Mine Ltd' })
+      const { client, mailer } = clientAs(tx, mine.owner)
+      const before = await receiptRowsOf(tx, w.org.id)
+      const fields = {
+        entityId: w.victoria.id,
+        bankCode: '035',
+        bankName: 'Wema Bank',
+        accountName: 'Mine',
+        accountNumber: '2222222222',
+        currency: 'NGN' as const,
+        showOnLetters: true,
+      }
+      const calls: [string, () => Promise<unknown>][] = [
+        ['draft', () => client.finance.receipts.draft({ subscriptionId: sub })],
+        ['record', async () => client.finance.receipts.record(await w.input(sub, '5.00'))],
+        ['get', () => client.finance.receipts.get({ id: paid.receipt.id })],
+        ['pdfLink', () => client.finance.receipts.pdfLink({ id: paid.receipt.id })],
+        ['email', () => client.finance.receipts.email({ id: paid.receipt.id })],
+        [
+          'reverse',
+          () =>
+            client.finance.receipts.reverse({
+              id: paid.receipt.id,
+              reason: 'other',
+              note: 'Not ours at all',
+            }),
+        ],
+        ['heldCash.get', () => client.finance.heldCash.get({ id: held.receipt.id })],
+        [
+          'heldCash.clear',
+          () => client.finance.heldCash.clear({ id: held.receipt.id, note: 'Not ours at all' }),
+        ],
+        ['account create on their company', () => client.finance.collectionAccounts.create(fields)],
+        [
+          'account update',
+          () =>
+            client.finance.collectionAccounts.update({
+              ...fields,
+              entityId: myEntity.id,
+              id: w.wema,
+              expectedVersion: 1,
+            }),
+        ],
+        ['account archive', () => client.finance.collectionAccounts.archive({ id: w.access })],
+        ['account restore', () => client.finance.collectionAccounts.restore({ id: w.access })],
+        ['sales receipts', () => client.sales.subscriptions.receipts({ subscriptionId: sub })],
+        ['statement pdf', () => client.finance.statements.pdf({ subscriptionId: sub })],
+        ['statement email', () => client.finance.statements.email({ subscriptionId: sub })],
+        [
+          'sales receiptLink',
+          () =>
+            client.sales.subscriptions.receiptLink({
+              subscriptionId: sub,
+              receiptId: paid.receipt.id,
+            }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await receiptRowsOf(tx, w.org.id)).toEqual(before)
+      expect(mailer.messages).toEqual([])
+      expect((await client.finance.receipts.list({})).total).toBe(0)
+      expect((await client.finance.heldCash.list({})).items).toEqual([])
+      expect((await client.finance.collectionAccounts.list({})).total).toBe(0)
+      expect((await client.finance.receipts.subscriptions({ q: 'Adaeze' })).items).toEqual([])
+    }))
+})
+
+/** Every receipt-side row of an organization, to prove an attempt wrote nothing. */
+async function receiptRowsOf(tx: Parameters<typeof createParcel>[0], organizationId: string) {
+  return {
+    receipts: await tx.select().from(receipts).where(eq(receipts.organizationId, organizationId)),
+    accounts: await tx
+      .select()
+      .from(collectionAccounts)
+      .where(eq(collectionAccounts.organizationId, organizationId)),
+  }
+}
+
+describe('organization isolation: sales register imports (Sales slice 5)', () => {
+  it("answers not found for another organization's register jobs, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      const staged = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId: staged })
+      const done = await stage(w.client(), w.vg.id, [soldRow(2)], { sha: 'd'.repeat(64) })
+      await w.client().sales.registerImport.check({ jobId: done })
+      await w.client().sales.registerImport.commit({ jobId: done })
+      const before = {
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const r = client.sales.registerImport
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'start',
+          () =>
+            r.start({
+              projectId: w.vg.id,
+              fileName: 'x.xlsx',
+              fileBytes: 1,
+              fileSha256: 'a'.repeat(64),
+              headerRow: 1,
+              mapping: { unitNumber: 'A', unitType: 'B' },
+              rowCount: 1,
+            }),
+        ],
+        ['addRows', () => r.addRows({ jobId: staged, rows: [{ rowNumber: 2, cells: {} }] })],
+        ['check', () => r.check({ jobId: staged })],
+        ['rows', () => r.rows({ jobId: staged, page: 1, pageSize: 10 })],
+        [
+          'fixRow',
+          () => r.fixRow({ jobId: staged, rowNumber: 2, version: 1, fix: { kind: 'skip' } }),
+        ],
+        [
+          'fixGroup',
+          () =>
+            r.fixGroup({
+              jobId: staged,
+              kind: 'asAt',
+              key: 'missing',
+              fix: { date: lagosTodayIso() },
+            }),
+        ],
+        ['commit', () => r.commit({ jobId: staged })],
+        ['discard', () => r.discard({ jobId: staged })],
+        ['list', () => r.list({ projectId: w.vg.id, page: 1, pageSize: 10 })],
+        ['undo', () => r.undo({ jobId: done })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect({
+        jobs: await tx.select().from(importJobs).where(eq(importJobs.organizationId, w.org.id)),
+        rows: await tx
+          .select()
+          .from(importJobRows)
+          .where(eq(importJobRows.organizationId, w.org.id)),
+        subscriptions: await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, w.org.id)),
+      }).toEqual(before)
+    }))
+
+  it('hides a project outside an admin’s companies', () =>
+    withRollback(async (tx) => {
+      const { registerWorld, soldRow, stage } = await import(
+        '@/modules/sales/register-import/register-import.test-world'
+      )
+      const w = await registerWorld(tx)
+      // Funmi is an admin of Parkview only: Victoria Gardens is not hers to import into.
+      await expect(stage(w.client(w.funmi.user), w.vg.id, [soldRow(1)])).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      const jobId = await stage(w.client(), w.vg.id, [soldRow(1)])
+      await w.client().sales.registerImport.check({ jobId })
+      await w.client().sales.registerImport.commit({ jobId })
+      await expect(
+        w.client(w.funmi.user).sales.registerImport.undo({ jobId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        w
+          .client(w.funmi.user)
+          .sales.registerImport.list({ projectId: w.vg.id, page: 1, pageSize: 10 }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    }))
+})
+
+describe('organization isolation: allocation (Sales slice 6)', () => {
+  it("answers not found for another organization's allocation and its letters, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { allocationWorld, TO_FIFTY } = await import(
+        '@/modules/sales/allocation/allocation.test-world'
+      )
+      const { unitAllocations } = await import('@/db/schema')
+      const w = await allocationWorld(tx)
+      await w.pay(TO_FIFTY)
+      await w.allocate({ emailLetter: false })
+      const before = await tx
+        .select()
+        .from(unitAllocations)
+        .where(eq(unitAllocations.organizationId, w.org.id))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const subs = clientAs(tx, mine.owner).client.sales.subscriptions
+      const version = await w.version()
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'allocate',
+          () => subs.allocate({ id: w.sub, expectedVersion: version, emailLetter: false }),
+        ],
+        [
+          'reissueAllocation',
+          () =>
+            subs.reissueAllocation({
+              id: w.sub,
+              expectedVersion: version,
+              reason: 'Not ours',
+              emailLetter: false,
+            }),
+        ],
+        ['letterLink', () => subs.letterLink({ id: w.sub, kind: 'allocation_letter' })],
+        ['emailLetter', () => subs.emailLetter({ id: w.sub, kind: 'allocation_letter' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx.select().from(unitAllocations).where(eq(unitAllocations.organizationId, w.org.id)),
+      ).toEqual(before)
+      expect((await subs.list({ chip: 'ready_to_allocate' })).total).toBe(0)
+    }))
+})
+
+describe('organization isolation: signed contracts (Sales slice 6)', () => {
+  it("answers not found for another organization's sale and contract versions, writing nothing", () =>
+    withRollback(async (tx) => {
+      const { contractsWorld } = await import('@/modules/sales/contracts/contracts.test-world')
+      const { salesContractVersions } = await import('@/db/schema')
+      const w = await contractsWorld(tx)
+      const v = await w.add()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const contracts = clientAs(tx, mine.owner, { storage: w.storage }).client.sales.contracts
+      const theirFile = await createReadyFile(tx, mine, {
+        uploadedBy: mine.owner,
+        storage: w.storage,
+        purpose: 'sales_contract',
+      })
+      const calls: [string, () => Promise<unknown>][] = [
+        ['list', () => contracts.list({ subscriptionId: w.sub })],
+        ['add', () => contracts.add({ subscriptionId: w.sub, fileId: theirFile.id })],
+        ['link', () => contracts.link({ id: v.id })],
+        ['remove', () => contracts.remove({ id: v.id, reason: 'Not ours' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Another organization's file id on our own sale is only ever "unavailable".
+      await expect(
+        w.contracts().add({ subscriptionId: w.sub, fileId: theirFile.id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'file_unavailable' } })
+      const kept = await tx
+        .select({ id: salesContractVersions.id })
+        .from(salesContractVersions)
+        .where(eq(salesContractVersions.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: v.id }])
+    }))
+})
+
+describe('organization isolation: overdue buyers and calls (Sales slice 7)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's sale, lists none of it, and writes nothing", () =>
+    withRollback(async (tx) => {
+      const { overdueWorld } = await import('@/modules/sales/overdue/overdue.test-world')
+      const { salesCalls } = await import('@/db/schema')
+      const w = await overdueWorld(tx)
+      const theirCall = await w.client(w.grace.user).client.sales.calls.log({
+        subscriptionId: w.sales.adaVg,
+        outcome: 'reached',
+        note: 'Call back on Monday',
+      })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'calls.log',
+          () => client.sales.calls.log({ subscriptionId: w.sales.adaVg, outcome: 'reached' }),
+        ],
+        ['calls.history', () => client.sales.calls.history({ subscriptionId: w.sales.adaVg })],
+        ['calls.removeNote', () => client.sales.calls.removeNote({ callId: theirCall.id })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their company or project named in the filters: empty, never an error.
+      for (const input of [
+        {},
+        { entityId: w.victoria.id },
+        { projectId: w.vg.id },
+        { q: 'Adaeze' },
+      ]) {
+        expect(await client.sales.overdue.list(input)).toMatchObject({ items: [], total: 0 })
+      }
+      const home = await client.sales.home({ entityId: w.victoria.id })
+      expect(home.overdue).toMatchObject({ sales: 0, buyers: 0 })
+      expect(home.overduePanel).toEqual([])
+      expect(home.queue.promises).toEqual([])
+      const kept = await tx
+        .select({ id: salesCalls.id, note: salesCalls.note })
+        .from(salesCalls)
+        .where(eq(salesCalls.organizationId, w.org.id))
+      expect(kept).toEqual([{ id: theirCall.id, note: 'Call back on Monday' }])
+    }))
+})
+
+describe('organization isolation: reminders (Sales slice 7 PR 3)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale, sends nothing, and keeps the switch apart", () =>
+    withRollback(async (tx) => {
+      const { remindersWorld } = await import('@/modules/payments/reminders/reminders.test-world')
+      const { paymentReminders } = await import('@/db/schema')
+      const { randomUUID } = await import('node:crypto')
+      const w = await remindersWorld(tx)
+      const theirs = await w.activeSale('A-02', { dueOn: w.day(-10) })
+      await w.turnOn()
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client, mailer } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'reminders.preview',
+          () => client.sales.reminders.preview({ subscriptionIds: [theirs.id] }),
+        ],
+        [
+          'reminders.send',
+          () =>
+            client.sales.reminders.send({ subscriptionIds: [theirs.id], requestKey: randomUUID() }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(mailer.messages).toEqual([])
+      expect(
+        await tx
+          .select({ id: paymentReminders.id })
+          .from(paymentReminders)
+          .where(eq(paymentReminders.organizationId, w.org.id)),
+      ).toEqual([])
+      // Their switch is on; mine reads off and counts none of their buyers.
+      expect(await client.finance.settings.get({})).toMatchObject({
+        remindersOn: false,
+        buyersWithoutEmail: 0,
+      })
+      await client.finance.settings.setReminders({ on: true })
+      expect((await w.client(w.aisha.user).client.finance.settings.get({})).changedByName).toBe(
+        'Aisha Bello',
+      )
+    }))
+})
+
+describe('organization isolation: refunds and Finance home (Sales slice 7 PR 4)', {
+  timeout: 30_000,
+}, () => {
+  it("answers not found for another organization's refund, records nothing, and keeps Home apart", () =>
+    withRollback(async (tx) => {
+      const { refundsWorld } = await import('@/modules/payments/refunds/refunds.test-world')
+      const { refundPayments } = await import('@/db/schema')
+      const w = await refundsWorld(tx)
+      const theirs = await w.paidSale('A-02')
+      const { refundId } = await w.endWithRefund(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        ['refunds.get', () => client.finance.refunds.get({ subscriptionId: theirs })],
+        [
+          'refunds.recordPayment',
+          () => client.finance.refunds.recordPayment(w.payInput(refundId, '1000.00')),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(
+        await tx
+          .select({ id: refundPayments.id })
+          .from(refundPayments)
+          .where(eq(refundPayments.organizationId, w.org.id)),
+      ).toEqual([])
+      expect(await client.finance.home({})).toMatchObject({
+        overdue: { sales: 0, buyers: 0 },
+        collected: { amountNgn: '0.00', count: 0, dueThisMonthNgn: '0.00' },
+        refundsDue: [],
+        refundsDueMore: 0,
+      })
+      // Their own Home still sees it.
+      expect((await w.client(w.tunde.user).client.finance.home({})).refundsDue).toHaveLength(1)
+    }))
+})
+
+describe('organization isolation: ending a sale (Sales slice 7 PR 5)', { timeout: 30_000 }, () => {
+  it("answers not found for another organization's sale and ends nothing", () =>
+    withRollback(async (tx) => {
+      const { endingWorld } = await import('@/modules/sales/ending/ending.test-world')
+      const w = await endingWorld(tx)
+      const theirs = await w.offer('A-03', w.adaeze.id)
+      const sent = await w.input(theirs, 'cancelled')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'subscriptions.endQuote',
+          () => client.sales.subscriptions.endQuote({ subscriptionId: theirs, kind: 'cancelled' }),
+        ],
+        ['subscriptions.end', () => client.sales.subscriptions.end(sent)],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(await w.status(theirs)).toBe('offered')
+      expect(await w.endingRow(theirs)).toBeNull()
+    }))
+})

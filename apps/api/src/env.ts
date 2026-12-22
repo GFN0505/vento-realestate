@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { loadLocalEnvFile } from './lib/repo-root'
+import { kekProblems } from './pii/kek-format'
 import { localCredentialProblems } from './storage/local'
 
 // Local runs read the repo-root .env. In production the host injects variables and no file is read.
@@ -25,7 +26,14 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(3).default('Vento Real Estate <no-reply@localhost>'),
   EMAIL_DEV_DIR: z.string().min(1).default('.mail'),
   AUTH_RATE_LIMIT: onOff.default('on'),
+  /**
+   * e2e only: lets the `x-vento-test-now` header set a request's clock (lib/test-clock.ts).
+   * Refused in production and against a database that isn't local.
+   */
+  TEST_CLOCK_HEADER: onOff.default('off'),
   TRUSTED_IP_HEADER: optionalText.transform((v) => v?.toLowerCase()),
+  /** Proxies in front of the API that append to TRUSTED_IP_HEADER; the client is that many from the right. */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   SEED_PASSWORD: optionalText,
   /** Seconds between reloads of the feature snapshot; changes reach every server within this. */
   FEATURE_SNAPSHOT_REFRESH_SECONDS: z.coerce.number().int().min(1).max(30).default(10),
@@ -61,6 +69,11 @@ const envSchema = z.object({
   MAP_TILES_LIGHT_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
   MAP_TILES_DARK_URL: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
   MAP_TILES_ATTRIBUTION: optionalText,
+  /**
+   * Key-encryption keys for personal ID numbers (decision 0041): "k2:<base64>,k1:<base64>", the
+   * first current. Required in production; outside it, unset means the local placeholder.
+   */
+  PII_KEKS: optionalText,
   SUPPORT_WHATSAPP: optionalText.pipe(
     z
       .string()
@@ -88,6 +101,15 @@ if (
   process.exit(1)
 }
 
+// Behind the reverse proxy every request comes from the proxy's address: without the header,
+// every per-IP limit (sign-in, the public price sheet) would be one limit shared by everyone.
+if (parsed.data.NODE_ENV === 'production' && !parsed.data.TRUSTED_IP_HEADER) {
+  console.error(
+    'Invalid environment variables (see .env.example):\n  - TRUSTED_IP_HEADER: Required in production',
+  )
+  process.exit(1)
+}
+
 if (parsed.data.NODE_ENV === 'production' && !parsed.data.SUPPORT_EMAIL) {
   console.error('Invalid environment variables (see .env.example):\n  - SUPPORT_EMAIL: Required')
   process.exit(1)
@@ -108,6 +130,17 @@ if (parsed.data.NODE_ENV === 'production') {
   if (missing.length > 0) {
     console.error(
       `Invalid environment variables (see .env.example):\n${missing.map((m) => `  - ${m}`).join('\n')}`,
+    )
+    process.exit(1)
+  }
+}
+
+// Personal ID numbers can't be stored or read without a real key in production (decision 0041).
+{
+  const problems = kekProblems(parsed.data.PII_KEKS, parsed.data.NODE_ENV === 'production')
+  if (problems.length > 0) {
+    console.error(
+      `Invalid environment variables (see .env.example):\n${problems.map((p) => `  - ${p}`).join('\n')}`,
     )
     process.exit(1)
   }

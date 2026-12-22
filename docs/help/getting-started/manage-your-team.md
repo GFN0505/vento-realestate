@@ -8,8 +8,8 @@ Search by name or email, or filter by role. Choose **Invited** or **Removed** ab
 **Change someone's role**
 Click the role on their row and choose a new one. The message that appears has **Undo**. Making someone an **Owner** asks you to confirm first, and every owner gets an email about it. If your organization has an approval rule for it (it does by default), you'll be asked **Why?** and click **Send for approval**. The row reads "Owner · waiting for approval" until another owner approves it. If another owner exists but none can approve, you'll be told nobody else can approve it; only the organization's sole owner can go ahead alone. Click **View history** on a person's sheet to see what's changed for them.
 
-**Limit someone to some companies**
-Click their row, choose **Only some companies**, tick the companies, then click **Save changes**.
+**Limit someone to some companies or projects**
+Click their row, choose **Some companies** or **Some projects**, tick the ones they need, then click **Save changes**. Access is one kind at a time. Changing someone's role keeps their access as it is. A project that has been archived stays in their access, marked **Archived**; you can untick it, but an archived project can't be given again.
 
 **They lost their phone**
 On their row, open ⋯ and choose **Reset two-step**. They get an email to set a new password, then set up two-step again the next time they sign in.

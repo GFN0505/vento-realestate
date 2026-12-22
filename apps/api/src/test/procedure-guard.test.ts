@@ -142,6 +142,7 @@ describe('all-companies guard (brick 3c)', () => {
     ['roles.update', (ids) => ({ id: ids.role, version: 1, name: 'Renamed' })],
     ['roles.delete', (ids) => ({ id: ids.role })],
     ['checklist.answerSingleCompany', () => ({ singleCompany: true })],
+    ['sales.settings.update', () => ({ expectedVersion: 0, discountLimitPercent: '6' })],
   ]
 
   it.each(orgWide)('%s refuses a limited admin without writing', (path, input) =>

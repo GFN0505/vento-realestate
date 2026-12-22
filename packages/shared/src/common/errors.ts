@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
 import { PASSWORD_ERROR_CODES } from '../auth/error-codes'
+import { contactMatch } from '../contacts/schema'
 import { type FeatureKey, LIMIT_KEYS } from '../features/catalog'
 import { id } from './schemas'
 
@@ -49,6 +50,163 @@ export const badRequestReason = z.enum([
   'outside_nigeria',
   /** A boundary over 10 km² or 10 km across: far bigger than a parcel (and no map sweeps). */
   'boundary_too_large',
+  // Projects & site (slice 1).
+  /** A phase or milestone date outside the project's planned start and handover. */
+  'date_outside_project',
+  /** One planned date without the other ("Enter both dates, or neither for now"). */
+  'dates_incomplete',
+  /** A phase % that isn't a step of 5. */
+  'percent_step',
+  /** Actual dates out of order, or an end before the phase reached 100%. */
+  'actual_dates',
+  /** A project already on 20 parcels. */
+  'too_many_parcels',
+  /** A project already with 200 milestones. */
+  'too_many_milestones',
+  /** A project manager who isn't active, can't edit projects, or can't see the company. */
+  'manager_unavailable',
+  /**
+   * Companies sent while the member's project limit is kept (`projectIds` omitted): send
+   * `projectIds: null` to switch to companies (decision 0030).
+   */
+  'one_access_kind',
+  // Projects & site (slice 2): the site diary.
+  /** An entry date outside today and the 7 days before the phone saved it. */
+  'entry_date',
+  /**
+   * A queued entry that waited on the phone for over 30 days ("This entry waited on the phone
+   * for over 30 days. Add it again with today's date."): the outbox drops it and says so.
+   */
+  'waited_too_long',
+  /** A delay with reason *Other* and no note ("Say what caused the delay."). */
+  'delay_note',
+  /** More than 10 photos on one entry. */
+  'too_many_photos',
+  /** A photo position already taken on the entry, or an issue photo that isn't the entry's. */
+  'photo_position',
+  /**
+   * A site photo that still carries camera metadata (Exif, XMP, IPTC, a comment, a multi-picture
+   * index, or bytes after the image), or can't be read to its end: the phone re-encodes
+   * every photo before upload (decision 0032), so the outbox sends it without this photo.
+   */
+  'file_metadata',
+  // Projects & site (slice 3): BoQ, rates and budget.
+  /** quantity × rate, or the BoQ total, would be over ₦999,999,999,999.99. */
+  'amount_too_large',
+  /** A rate of 0 or less on a quote ("Enter a rate above 0."). */
+  'rate_positive',
+  // Projects & site (slice 3): BoQ import.
+  /** An import of more than 5,000 rows ("This file has 6,200 rows. Import up to 5,000 at a time."). */
+  'too_many_rows',
+  /** A column mapping without a description, and an amount or a unit, quantity and rate. */
+  'mapping_incomplete',
+  /** The staged rows of one import passing about 8 MB ("Split the file in two."). */
+  'import_too_large',
+  // Projects & site (slice 4 PR 2): vendors.
+  /** A registration with body *Other* and no name for it ("Name the body, e.g. NIOB"). */
+  'body_other_needed',
+  /** A TIN on a person (kind individual): their tax ID is their NIN, not stored yet (NDPA). */
+  'tin_not_for_people',
+  // Projects & site (slice 4 PR 4): requests and purchase orders.
+  /** A request needed before today (Lagos). */
+  'needed_by_past',
+  /** A PO to deliver before its PO date. */
+  'deliver_by_past',
+  // Projects & site (slice 4 PR 6): goods received.
+  /** A receipt without a photo of the delivery note ("Add a photo of the delivery note."). */
+  'photo_needed',
+  /** Rejected quantity without a reason, or *Other* without a note. */
+  'reject_reason_needed',
+  /** Received on after today, or further back than 7 days (30 when it waited offline). */
+  'date_out_of_window',
+  /** Received on before the PO was approved. */
+  'before_approval',
+  // Sales & CRM (slice 1): units and price lists.
+  /** From and To without the same start and a number at the end, or To before From. */
+  'range_invalid',
+  /** More than 500 units in one run ("Add up to 500 units at a time."). */
+  'too_many_units',
+  /** A project already with 30 unit types. */
+  'too_many_types',
+  /** A combined price sheet over more than 50 projects ("Choose up to 50 projects …"). */
+  'too_many_projects',
+  /** A run that would take the project past 50 areas. */
+  'too_many_areas',
+  /** The same number in two rows of a run ("A-05 is in two rows."). */
+  'duplicate_in_run',
+  /** An effective date before today in Lagos ("Pick today or a later date."). */
+  'past_date',
+  /** Sending a price list with no price on it. */
+  'no_prices',
+  /** Release or hold back units of more than one project at once. */
+  'mixed_projects',
+  // Sales & CRM (slice 2): buyers and KYC.
+  /** A phone a buyer can't be reached on, or an existing contact with no phone to use. */
+  'phone_invalid',
+  /** A country with several time zones and none chosen ("Choose the time zone …"). */
+  'time_zone_needed',
+  /** A buyer without a country of residence (Use existing on a contact that has none). */
+  'country_needed',
+  /** An ID number that doesn't fit its type; the message describes it, never echoes it. */
+  'id_number_invalid',
+  /** The ID type or passport country changed without the number being typed again. */
+  'id_number_needed',
+  /** The Buyers list's KYC filter without Compliance view. */
+  'kyc_not_visible',
+  // Payments (slice 1).
+  /** A sale's schedule choices the stored plan refuses (the message is the schedule's words). */
+  'schedule_invalid',
+  // Sales slice 3: branding.
+  /** An SVG, a file over 2 MB or under 400 px wide ("Use a PNG or JPG logo, …"). */
+  'logo_invalid',
+  /** A brand colour that isn't #RRGGBB. */
+  'colour_invalid',
+  // Sales slice 3: reserve and subscribe.
+  /** A foreign currency without its rate, source and date ("Enter the FX rate and its source."). */
+  'fx_needed',
+  /** A discount above the list price. */
+  'discount_above_list',
+  /** Extend offer by more than one offer period. */
+  'extend_too_far',
+  /** A date before today (Lagos): "Pick today or a later date." */
+  'date_in_past',
+  /** The FX rate's date is after today. */
+  'fx_date_invalid',
+  // Payments (slice 2): receipts and collection accounts.
+  /** A receipt dated after today (Lagos): "Pick today or an earlier date." */
+  'date_in_future',
+  /** A receipt dated before its subscription was created. */
+  'date_before_subscription',
+  /** Card receipts come from Paystack only. */
+  'method_not_allowed',
+  'amount_too_large',
+  // Sales slice 4: the buyer application form.
+  /** The unit, type or plan a link names isn't sellable or offered on that project now. */
+  'interest_invalid',
+  // Payments slice 3: opening positions (paid before Vento Real Estate).
+  /** Paid to date above what the sale's schedule owes ("… more than its price. Check the figure."). */
+  'paid_over_total',
+  /** An opening twice for one sale, at or below 0, or dated outside its sale and today. */
+  'opening_invalid',
+  // Sales slice 5: the sales register import.
+  /** Paid-to-date columns mapped without Finance create, or with Finance not available. */
+  'paid_to_date_not_allowed',
+  // Sales slice 6: the signed contract of sale.
+  /** The signed date is after today (Lagos). */
+  'signed_on_future',
+  /** The signed date is before the sale was made. */
+  'signed_on_before_sale',
+  // Sales slice 7: calls.
+  /** A promise to pay dated outside today to 30 days ahead (Lagos), e.g. after midnight. */
+  'promise_date',
+  // Payments slice 5: refunds.
+  /** A changed deduction above what was received. */
+  'kept_over_received',
+  /** A refund payment dated after today (Lagos) or before the sale ended. */
+  'paid_on',
+  // Sales slice 7: ending a sale.
+  /** Takes effect on a day before the sale was made or after today (Lagos). */
+  'effective_on',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -60,6 +218,13 @@ export const forbiddenReason = z.enum([
   'invitation_email_mismatch',
   /** A granter limited to some entities can only give access within them. */
   'entity_limit',
+  /**
+   * A granter limited to projects can only give projects within their own access, never
+   * companies or all companies (decision 0030).
+   */
+  'project_limit',
+  /** A member limited to projects can't add new ones: a new project would sit outside their limit. */
+  'project_limit_create',
   /** A create would go over the plan's limit (projects, entities, people). */
   'plan_limit',
   /** The target role, person or invitation can do things the viewer can't (permission ceiling). */
@@ -82,6 +247,23 @@ export const forbiddenReason = z.enum([
    * action excludes this person. The message says which.
    */
   'not_eligible',
+  /** Editing, archiving or hiding photos on someone else's diary entry, or after 24 hours. */
+  'not_author',
+  // Sales & CRM (slice 2): KYC maker-checker (owner answer 3).
+  /** The sale's agent verifying their own buyer while someone else could. */
+  'verifier_is_agent',
+  /** Whoever last saved the KYC details verifying them while someone else could. */
+  'verifier_is_maker',
+  // Payments (slice 2): clearing held cash is the checker for recording it.
+  /** "You recorded this receipt, so someone else with Compliance access clears it." */
+  'clearer_is_recorder',
+  /** The sale's agent clearing their own buyer's cash while someone else could. */
+  'clearer_is_agent',
+  // Sales slice 4: erasing a declined applicant who declared public office (security M2).
+  /** *Asked us to stop* on an applicant who said yes to public office needs Compliance edit too. */
+  'compliance_needed',
+  // Sales slice 5: a sales register import, and its Undo, are Owners' and Admins' (owner, 14 Dec).
+  'owner_or_admin_only',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -99,6 +281,11 @@ export const conflictReason = z.enum([
   'not_archivable',
   /** An archived entity of this organization was chosen for access; choose again. */
   'entity_unavailable',
+  /**
+   * An archived project was chosen for access (choose again), or an invitation's project was
+   * archived before it was accepted.
+   */
+  'project_unavailable',
   /** Another live role already has this name (any case, built-ins included). */
   'role_name_taken',
   /** Someone saved the role since it was loaded; `changedByName` says who. */
@@ -151,7 +338,7 @@ export const conflictReason = z.enum([
   'too_many_rows',
   /** Someone saved the record since it was loaded; `changedByName` says who (land). */
   'stale',
-  /** The parcel is archived: read-only until restored. */
+  /** The parcel is archived: read-only until restored (and no project reopens onto it). */
   'parcel_archived',
   /** Edit stages: a stage that has started or has documents stays. */
   'stage_started',
@@ -186,6 +373,320 @@ export const conflictReason = z.enum([
    * FHC/L/CS/1182/2026 blocks new sales on Plot 22, Folu Ayo." Raised for Projects and Sales.
    */
   'sales_blocked',
+  // Projects & site (slice 1).
+  /** Another non-archived project has this name (any case). */
+  'name_taken',
+  /** The project is archived: read-only until restored. */
+  'project_archived',
+  /** A status move that isn't one step (or planning → construction). */
+  'status_not_next',
+  /** Leaving planning without both planned dates. */
+  'status_needs_dates',
+  /** New project dates would leave a phase or milestone outside them. */
+  'phases_outside_dates',
+  /** Removing a phase that has started or has milestones. */
+  'phase_in_use',
+  /** Planned dates are the baseline: they change only in planning ("Move the forecast date instead."). */
+  'baseline_locked',
+  /** Removing (or marking again) a milestone that is done. */
+  'milestone_done',
+  /** Removing a milestone that holds evidence (append-only, so it stays in the history). */
+  'milestone_has_evidence',
+  /** Reopening a milestone that isn't done. */
+  'not_done',
+  /** Archiving a parcel an open project is built on. */
+  'on_open_project',
+  // Projects & site (slice 2): the site diary.
+  /** The phone-made id belongs to an entry saved by someone else. */
+  'client_id_taken',
+  /** The entry was saved on this phone by someone else (`expectedUserId` isn't the caller). */
+  'other_person',
+  /** The author's 24 hours to edit have passed: a correction is a new entry. */
+  'edit_window',
+  /** The diary entry is archived: restore it first (also for its issue). */
+  'entry_archived',
+  // Projects & site (slice 3): BoQ, rates and budget.
+  /** A material's unit, once it has rates or BoQ items ("… its unit stays."). */
+  'unit_in_use',
+  /** Linking a BoQ item to a material priced in another unit. */
+  'unit_mismatch',
+  /** The material is archived: no new quotes or links until it's restored. */
+  'material_archived',
+  /** The project's area was removed (archived) since the item was made: the item can't use it. */
+  'area_archived',
+  /** A project already with 10,000 BoQ items. */
+  'too_many_items',
+  /** Removing a BoQ item a purchase order uses (slice 4). */
+  'item_costed',
+  /** Keep as original budget on a project that already has one (it's kept once). */
+  'already_baselined',
+  /** Keep as original budget before construction has started. */
+  'not_started',
+  /** Keep as original budget with a BoQ total of ₦0. */
+  'empty_boq',
+  /** Withdrawing a rate that came from a purchase order (slice 4). */
+  'rate_from_po',
+  // Projects & site (slice 3): BoQ import.
+  /** The import was imported, undone or discarded already. */
+  'job_not_staged',
+  /** Check or Import before every declared row arrived. */
+  'rows_missing',
+  /** Import with rows still to fix ("3 rows still need fixing."). */
+  'rows_need_fixing',
+  /** A phase rows point at was removed from the project since the preview. */
+  'phase_removed',
+  /** Undo of an import whose items are on purchase orders (slice 4). */
+  'import_costed',
+  /** Undo of an import already undone. */
+  'already_undone',
+  /** Import with every row skipped: nothing would be added. */
+  'nothing_to_import',
+  /** Three imports already waiting for this person, or twenty in the organization. */
+  'too_many_imports',
+  // Projects & site (slice 4 PR 1): budget controls (decision 0038).
+  /** A change to this BoQ item (or an Undo of this import) already waits for approval. */
+  'waiting_for_approval',
+  /** Supersede original budget on a project whose original budget isn't kept yet. */
+  'not_baselined',
+  /** Import again (or change the preview) while the import waits for approval. */
+  'job_waiting',
+  /** Fifty BoQ changes already waiting for this person on this project (security M2). */
+  'too_many_waiting',
+  /** Supersede original budget when every phase already equals its original (review 9). */
+  'nothing_to_supersede',
+  // Projects & site (slice 4 PR 2): vendors and statutory rules.
+  /** The vendor is archived: restore it before changing it or adding registrations. */
+  'vendor_archived',
+  /** Archiving a vendor with open or waiting POs ("… has 2 open POs. Close or cancel them …"). */
+  'vendor_has_open_pos',
+  /** Removing a registration that was removed already. */
+  'already_removed',
+  /** No `vat.standard_rate` rule covers the date (platform configuration missing). */
+  'vat_rule_missing',
+  // Projects & site (slice 4 PR 4): requests and purchase orders.
+  /** A PO to a vendor whose current registration has expired ("Upload the renewed certificate …"). */
+  'registration_expired',
+  /** Cancelling a request whose lines are on a PO ("MR-0012 is on PO-0007. Cancel the PO first."). */
+  'request_ordered',
+  /** The request was cancelled already. */
+  'request_cancelled',
+  /** A request line already on another PO line. */
+  'request_line_taken',
+  /** A PO line's phase isn't its BoQ item's phase (or its request isn't this project's). */
+  'phase_mismatch',
+  /** Changing or sending a PO that isn't a draft (approved POs don't change). */
+  'not_draft',
+  /** Closing (or cancelling) a PO that isn't open. */
+  'po_not_open',
+  /** Cancelling a PO part of which has arrived ("Close it instead."). */
+  'po_partly_received',
+  /** The PDF of a PO that isn't issued yet. */
+  'po_not_issued',
+  /** The PDF couldn't be made ("Try again."); approval is never blocked by it. */
+  'pdf_failed',
+  /** Archiving a project with an open or waiting PO ("Close or cancel PO-0007 …"). */
+  'po_open',
+  /** Moving a project with purchase orders to another company. */
+  'project_has_pos',
+  // Projects & site (slice 4 PR 6): goods received.
+  /** More accepted than is left on a PO line ("Only 400 bags are left on PO-0007 for …"). */
+  'over_receipt',
+  /** Reversing a receipt that was reversed already. */
+  'already_reversed',
+  /** Reversing a receipt on a closed PO. */
+  'po_closed',
+  /** Reversing a delivery Finance has billed (unreachable until vendor bills). */
+  'goods_billed',
+  // Sales & CRM (slice 1): units and price lists.
+  /** Another unit type of the project has this name (any case). */
+  'type_name_taken',
+  /** Removing a unit type that units or prices use. */
+  'type_in_use',
+  /** Another unit of the project has this number (any case, archived ones included). */
+  'number_taken',
+  /** Holding back, archiving or re-numbering a unit with a reservation or a sale. */
+  'has_sale',
+  /** Changing an archived unit: restore it first. */
+  'unit_archived',
+  /** A unit's new type would change its list price: prices change only through a price list. */
+  'type_changes_price',
+  /** A draft prices a unit that was archived ("A-14 is archived. Remove its price …"). */
+  'unit_archived_priced',
+  /** A second draft price list on a project ("Phase 3 prices is already a draft …"). */
+  'draft_exists',
+  /** Another approved list of the project starts on this date. */
+  'date_taken',
+  /** Changing or deleting an approved price list. */
+  'prices_locked',
+  /** Unlinking a blocked parcel from a project with units. */
+  'parcel_blocks_units',
+  /** Removing a project area that live units use ("Block A has 20 units …"). */
+  'area_has_units',
+  // Sales & CRM (slice 2): buyers and KYC.
+  /** The phone, email or RC number matches other contacts; `matches` lists them (Create anyway). */
+  'possible_duplicate',
+  /** **Use {name}** on a contact that is already a buyer; `contact` opens it. */
+  'already_buyer',
+  /** Changing a contact's shared details that the editor couldn't change from its other roles. */
+  'shared_fields_locked',
+  /** The buyer is archived: restore it before changing it or its KYC. */
+  'buyer_archived',
+  /** The ID number is already on another buyer's own KYC; `contact` opens it. */
+  'id_number_taken',
+  /** Verify with details missing; `missing` lists them in the form's words. */
+  'kyc_incomplete',
+  /** Verify with an ID that expired before today in Lagos. */
+  'id_expired',
+  /** Verify without source of funds while it's required. */
+  'source_of_funds_needed',
+  /** Verify on a record that's verified already. */
+  'already_verified',
+  /** Flag before any KYC details were saved. */
+  'kyc_not_collected',
+  /** Flag on a record that is flagged already (its note stands until it is verified). */
+  'already_flagged',
+  /** No `aml.source_of_funds_threshold` rule covers the day (platform configuration missing). */
+  'aml_rule_missing',
+  // Payments (slice 1): payment plan templates.
+  /** A 21st live template ("Keep up to 20 live plans. Retire one first."). */
+  'too_many_templates',
+  /** Deleting a template a subscription used ("… Retire it instead."). */
+  'template_in_use',
+  /** Retiring, deleting or unsetting the default ("Pick another default first."). */
+  'default_retire',
+  /** Changing or making default a retired template ("Restore 24 months first."). */
+  'template_retired',
+  /** A letter with the placeholder terms can't be emailed or shared ("Set the project's letter terms…"). */
+  'terms_placeholder',
+  // Sales slice 3: the availability and price sheet and its share link.
+  /** The project has no current approved price list ("… Prices can be shared once one is approved."). */
+  'no_current_list',
+  /** No unit is sellable ("No units are available to share."). */
+  'none_available',
+  /** Create link while one is live: one live link per project. */
+  'link_exists',
+  /** Undo of a turned-off link after 15 minutes, or once a newer link exists. */
+  'undo_too_late',
+  // Sales slice 3: reserve and subscribe.
+  /** Another agent reserved or sold the unit a moment ago ("A-14 was just reserved by Grace Umeh. …"). */
+  'unit_taken',
+  /** The unit is held for another buyer ("… reserved for Ifeoma Nnaji until 5 Dec, 14:00. Release it first."). */
+  'unit_reserved',
+  /** Land is available and the project has no linked parcel ("Link the land … before selling its units."). */
+  'no_land_linked',
+  /** The unit has no price on the current list, or isn't released. */
+  'no_price',
+  /** The project is archived, completed or its company archived: nothing new is sold on it. */
+  'project_closed',
+  /** A reservation extended once already ("This reservation was already extended once."). */
+  'already_extended',
+  /** Extend or release a reservation that isn't active any more. */
+  'reservation_ended',
+  /** The current list or the unit's price differs from the flow's; `newListPrice` is the price now. */
+  'prices_changed',
+  /** The schedule the server builds differs from the preview's ("The plan changed. …"). */
+  'plan_changed',
+  /** A discount for this unit already waits for approval; `requestId` opens it. */
+  'discount_pending',
+  /** The unit has an open subscription. */
+  'already_sold',
+  /** Owner decision B: the agent already has the most active holds allowed (Settings → Sales). */
+  'hold_limit',
+  /** Extend offer on a subscription that isn't offered. */
+  'not_offered',
+  /** Extend offer to or past the first instalment ("The first instalment is due on 14 Jan 2027. …"). */
+  'extend_past_first_instalment',
+  /** Email a letter to a buyer with no email address. */
+  'no_email',
+  /** Email or share a void letter. */
+  'letter_void',
+  /** Archive a buyer with an open reservation or subscription. */
+  'buyer_has_sale',
+  // Payments (slice 2): receipts and collection accounts.
+  /** A receipt on a lapsed, cancelled or defaulted subscription ("SUB-0142 lapsed on …"). */
+  'subscription_closed',
+  /** The allocation preview no longer matches ("SUB-0142 changed while you were recording…"). */
+  'allocation_changed',
+  /** Same reference and amount in the company within 90 days; `receipt` opens it. Record anyway. */
+  'possible_duplicate_receipt',
+  /** A receipt in another currency than the plan's (Release 1). */
+  'wrong_currency',
+  /** The account isn't the subscription company's, or not in the plan's currency. */
+  'account_not_company',
+  /** The company already has a live account with this bank and number. */
+  'account_taken',
+  /** A receipt names the account: its number, bank and currency are frozen. */
+  'account_in_use',
+  /** A held receipt has no PDF or email until it's cleared. */
+  'receipt_held',
+  /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
+  'not_held',
+  'request_key_reused',
+  /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
+  'quiet_hours',
+  // Sales slice 7: statements of account.
+  /** Three statements emailed to one sale's buyer today already. */
+  'recently_sent',
+  // Sales slice 4: the buyer application form.
+  /** The organization already has 500 open links ("… Withdraw some first."). */
+  'too_many_open_links',
+  /** Send again or Withdraw on a link that isn't open (submitted, ended, already sent again). */
+  'not_sent',
+  /** Accept or decline an application that isn't waiting for review. */
+  'not_submitted',
+  /** Accept for an existing contact of the other kind (a company's application for a person). */
+  'kind_mismatch',
+  /** Use {name} with an application whose ID number isn't the one on that buyer's KYC. */
+  'id_differs',
+  // Payments slice 3: an opening position for a sale another import (or no import) added.
+  'not_imported',
+  // Sales slice 5: the sales register import.
+  /** Import found the project or the rows different from the last check; nothing was written. */
+  'rows_changed',
+  /** Undo of an import something now depends on (a receipt, letter, reservation, KYC…). */
+  'import_used',
+  // Sales slice 6: allocation. Each message comes from `allocationReason`.
+  /** Allocate a sale that isn't active or completed ("Only sold units can be allocated."). */
+  'not_sold',
+  /** The sale or its unit already has a current allocation ("A-14 is already allocated."). */
+  'already_allocated',
+  /** Cleared % paid is below the threshold ("38% paid · allocation from 50%"). */
+  'below_threshold',
+  /** Enough paid only with cash held for AML review ("… It counts once cleared."). */
+  'held_cash',
+  /** The buyer's KYC isn't satisfied (verified, ID in date, source of funds when due). */
+  'kyc_not_satisfied',
+  /** An instalment is overdue ("… Allocation waits until it's paid."). */
+  'overdue',
+  /** Reissue on a sale with no current allocation. */
+  'not_allocated',
+  /** Reissue on an allocation recorded from the sales register: it has no letter. */
+  'import_allocation',
+  /** Reissue past the allocation letter's version cap (20); a 21st signed contract version. */
+  'too_many_versions',
+  /** A signed contract, or a call, on a sale that lapsed, was cancelled or defaulted. */
+  'sale_ended',
+  /** Slice 7: a call on a sale paid in full: nothing to chase. */
+  'sale_not_live',
+  // Payments slice 5: refunds.
+  /** A refund payment above what is still due ("Only ₦13,800,000.00 is still due."). */
+  'over_due',
+  /** The account isn't the refund company's, live, in the refund's currency. */
+  'account_unavailable',
+  // Sales slice 7: ending a sale (decision 0051). Each message names the sale or receipt.
+  /** Not offered or active (cancel), or not active (default). */
+  'not_endable',
+  'fully_paid',
+  /** Mark as defaulted with nothing overdue. */
+  'not_overdue',
+  /** Cash held for AML review on the sale: clear or reverse it first. */
+  'cash_held',
+  /** A receipt reversal on the sale waits for approval: decide it first. */
+  'reversal_waiting',
+  /** An ending of the sale already waits for approval. */
+  'end_waiting',
+  /** What the sale received moved while the sheet was open. */
+  'money_received',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -205,6 +706,8 @@ export const errorMap = {
       reason: badRequestReason,
       /** `outside_nigeria`: swapping easting and northing would put the beacons in Nigeria. */
       swapSuggested: z.boolean().optional(),
+      /** `file_unavailable` on a diary save: the uploads to send again (the outbox re-uploads them). */
+      fileIds: z.array(id).optional(),
     }),
   },
   UNAUTHORIZED: {
@@ -267,13 +770,33 @@ export const errorMap = {
        */
       next: z.enum(['end_trial', 'change_ai_budget', 'resend_invitation']).optional(),
       invitationId: id.optional(),
-      /** `approval_pending`: the request already waiting for this record and action. */
+      /**
+       * `approval_pending`: the request already waiting for this record and action;
+       * `waiting_for_approval`: the BoQ change waiting on this item or import (Cancel request).
+       */
       requestId: id.optional(),
+      /** Slice 7 `cash_held` / `reversal_waiting`: the receipt to open. */
+      receiptId: id.optional(),
+      /** `name_taken` / `rc_number_taken` on vendors: the live vendor to open instead. */
+      vendor: z.object({ id, name: z.string() }).optional(),
       /**
        * `role_in_rule`: rules naming the role; `too_many_rows`: rows matching the filters;
        * `entity_encumbered`: the company's parcels with an active encumbrance.
        */
       count: z.number().int().min(0).optional(),
+      /** `over_receipt`: the PO line over, and what's left on it, so the form marks that line. */
+      poLineId: id.optional(),
+      left: z.string().optional(),
+      /** `possible_duplicate`: the contacts the phone, email or RC number matched. */
+      matches: z.array(contactMatch).optional(),
+      /** `already_buyer` / `id_number_taken`: the contact to open instead. */
+      contact: z.object({ id, name: z.string() }).optional(),
+      /** `kyc_incomplete`: what's left, in the form's words. */
+      missing: z.array(z.string()).optional(),
+      /** `prices_changed`: the unit's list price now (null when it has none), for the Price step. */
+      newListPrice: z.string().nullable().optional(),
+      /** `possible_duplicate_receipt`: the receipt with the same reference and amount. */
+      receipt: z.object({ id, number: z.string(), receivedOn: z.string() }).optional(),
     }),
   },
   TOO_MANY_REQUESTS: {
@@ -281,7 +804,7 @@ export const errorMap = {
     message: 'Too many attempts. Wait a minute and try again.',
     data: z.object({
       retryAfterSeconds: z.number().int().min(1),
-      /** `uploads_in_progress`: 20 unfinished uploads already; finish or cancel one first. */
+      /** `uploads_in_progress`: 30 unfinished uploads already; finish or cancel one first. */
       reason: z.enum(['uploads_in_progress']).optional(),
     }),
   },

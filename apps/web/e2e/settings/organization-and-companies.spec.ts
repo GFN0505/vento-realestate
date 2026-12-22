@@ -70,10 +70,17 @@ test.describe('on a laptop', () => {
       await expect(nav.getByRole('link')).toHaveText([
         'Organization',
         'Companies',
+        // Sales slice 3: Branding, organization-wide.
+        'Branding',
         'Team',
         'Roles & permissions',
         'Approval rules',
         'Audit log',
+        // Sales slice 1: Settings → Sales, for those who see Settings and Sales.
+        'Sales',
+        // Sales slice 4: each company's application form.
+        'Application form',
+        'Payment plans',
         'My security',
       ])
       await expect(switcher(page)).toHaveCount(0)
@@ -493,14 +500,14 @@ test.describe('on a laptop', () => {
       const owner = createMemberFixture()
       await signInWithTotp(page, owner)
       const card = page.getByRole('region', { name: 'Finish setting up' })
-      await expect(card).toContainText('3 of 5 done')
+      await expect(card).toContainText('3 of 6 done')
 
       await card.getByRole('button', { name: 'We only have one company' }).click()
 
       await expect(page.getByText('Noted: you have one company')).toBeVisible()
-      await expect(card).toContainText('4 of 5 done')
+      await expect(card).toContainText('4 of 6 done')
       await page.getByRole('button', { name: 'Undo' }).click()
-      await expect(card).toContainText('3 of 5 done')
+      await expect(card).toContainText('3 of 6 done')
       await expect(card.getByText('Add your other companies (SPVs), to do')).toBeVisible()
     })
 
@@ -515,7 +522,7 @@ test.describe('on a laptop', () => {
       await sheet.getByRole('button', { name: 'Add company' }).click()
 
       await expect(page.getByText('Second SPV Ltd added')).toBeVisible()
-      await expect(card).toContainText('4 of 5 done')
+      await expect(card).toContainText('4 of 6 done')
     })
 
     test('a Parkview-only admin is not offered the other-companies step', async ({ page }) => {

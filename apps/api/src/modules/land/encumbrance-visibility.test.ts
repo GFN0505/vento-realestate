@@ -155,6 +155,7 @@ describe('the audit trail, summaries and emails keep no claimant or notes (secur
             like(auditEvents.action, 'land.encumbrance.%'),
           ),
         )
+        .orderBy(auditEvents.createdAt, auditEvents.id)
       expect(events.map((e) => e.action).sort()).toEqual([
         'land.encumbrance.recorded',
         'land.encumbrance.updated',

@@ -231,6 +231,8 @@ describe('land.home', () => {
           byEntity: [],
           activeCount: 0,
           active: [],
+          // Ngozi (Land & legal) sees Sales: no units on blocked land.
+          unitsBlocked: { count: 0, value: '0.00', unpriced: 0 },
         },
         queue: [],
       })

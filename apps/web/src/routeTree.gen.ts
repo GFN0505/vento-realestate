@@ -29,16 +29,19 @@ import { Route as AppShellIndexRouteImport } from './routes/_app/_shell/index'
 import { Route as AppShellSplatRouteImport } from './routes/_app/_shell/$'
 import { Route as AppShellApprovalsRouteImport } from './routes/_app/_shell/approvals'
 import { Route as AppShellComplianceRouteImport } from './routes/_app/_shell/compliance'
+import { Route as AppShellDiaryRouteImport } from './routes/_app/_shell/diary'
 import { Route as AppShellDocumentsRouteImport } from './routes/_app/_shell/documents'
 import { Route as AppShellEstatesRouteImport } from './routes/_app/_shell/estates'
 import { Route as AppShellFinanceRouteImport } from './routes/_app/_shell/finance'
 import { Route as AppShellHelpRouteImport } from './routes/_app/_shell/help'
 import { Route as AppShellHrRouteImport } from './routes/_app/_shell/hr'
 import { Route as AppShellLandRouteImport } from './routes/_app/_shell/land'
+import { Route as AppShellMaterialRatesRouteImport } from './routes/_app/_shell/material-rates'
 import { Route as AppShellProjectsRouteImport } from './routes/_app/_shell/projects'
 import { Route as AppShellReportsRouteImport } from './routes/_app/_shell/reports'
 import { Route as AppShellSalesRouteImport } from './routes/_app/_shell/sales'
 import { Route as AppShellSettingsRouteImport } from './routes/_app/_shell/settings'
+import { Route as AppOnboardingProjectRouteImport } from './routes/_app/onboarding_.project'
 import { Route as AppTwoStepSetupRouteImport } from './routes/_app/two-step.setup'
 import { Route as AuthAcceptInvitationTokenRouteImport } from './routes/_auth/accept-invitation.$token'
 import { Route as AuthStaffInvitationTokenRouteImport } from './routes/_auth/staff-invitation.$token'
@@ -48,16 +51,40 @@ import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.in
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
 import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/releases.$key'
+import { Route as AppShellContactsChar123ContactIdChar125RouteImport } from './routes/_app/_shell/contacts.{-$contactId}'
+import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
+import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
+import { Route as AppShellFinanceBankAccountsRouteImport } from './routes/_app/_shell/finance/bank-accounts'
+import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
+import { Route as AppShellProjectsIndexRouteImport } from './routes/_app/_shell/projects/index'
+import { Route as AppShellProjectsProjectIdRouteImport } from './routes/_app/_shell/projects/$projectId'
+import { Route as AppShellPurchaseOrdersIndexRouteImport } from './routes/_app/_shell/purchase-orders.index'
+import { Route as AppShellPurchaseOrdersPoIdRouteImport } from './routes/_app/_shell/purchase-orders.$poId'
+import { Route as AppShellSalesBuyersRouteImport } from './routes/_app/_shell/sales/buyers'
+import { Route as AppShellSalesOverdueRouteImport } from './routes/_app/_shell/sales/overdue'
+import { Route as AppShellSalesPriceListsRouteImport } from './routes/_app/_shell/sales/price-lists'
+import { Route as AppShellSalesUnitsRouteImport } from './routes/_app/_shell/sales/units'
+import { Route as AppShellSalesImportRouteImport } from './routes/_app/_shell/sales_.import'
 import { Route as AppShellSettingsIndexRouteImport } from './routes/_app/_shell/settings/index'
+import { Route as AppShellSettingsApplicationFormRouteImport } from './routes/_app/_shell/settings/application-form'
 import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app/_shell/settings/approval-rules'
 import { Route as AppShellSettingsAuditLogRouteImport } from './routes/_app/_shell/settings/audit-log'
+import { Route as AppShellSettingsBrandingRouteImport } from './routes/_app/_shell/settings/branding'
 import { Route as AppShellSettingsCompaniesRouteImport } from './routes/_app/_shell/settings/companies'
 import { Route as AppShellSettingsOrganizationRouteImport } from './routes/_app/_shell/settings/organization'
+import { Route as AppShellSettingsPaymentPlansRouteImport } from './routes/_app/_shell/settings/payment-plans'
 import { Route as AppShellSettingsRolesRouteImport } from './routes/_app/_shell/settings/roles'
+import { Route as AppShellSettingsSalesRouteImport } from './routes/_app/_shell/settings/sales'
 import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_shell/settings/security'
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
+import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
+import { Route as AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport } from './routes/_app/_shell/finance/receipts.{-$receiptId}'
+import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
+import { Route as AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport } from './routes/_app/_shell/sales/applications.{-$applicationId}'
+import { Route as AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport } from './routes/_app/_shell/sales/subscriptions.{-$subscriptionId}'
+import { Route as AppShellSalesUnitsUnitIdRouteImport } from './routes/_app/_shell/sales/units_.$unitId'
 import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_shell/settings/roles/index'
 import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_shell/settings/roles/$roleId'
 
@@ -158,6 +185,11 @@ const AppShellComplianceRoute = AppShellComplianceRouteImport.update({
   path: '/compliance',
   getParentRoute: () => AppShellRoute,
 } as any)
+const AppShellDiaryRoute = AppShellDiaryRouteImport.update({
+  id: '/diary',
+  path: '/diary',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellDocumentsRoute = AppShellDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
@@ -188,6 +220,11 @@ const AppShellLandRoute = AppShellLandRouteImport.update({
   path: '/land',
   getParentRoute: () => AppShellRoute,
 } as any)
+const AppShellMaterialRatesRoute = AppShellMaterialRatesRouteImport.update({
+  id: '/material-rates',
+  path: '/material-rates',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellProjectsRoute = AppShellProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -207,6 +244,11 @@ const AppShellSettingsRoute = AppShellSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppShellRoute,
+} as any)
+const AppOnboardingProjectRoute = AppOnboardingProjectRouteImport.update({
+  id: '/onboarding_/project',
+  path: '/onboarding/project',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppTwoStepSetupRoute = AppTwoStepSetupRouteImport.update({
   id: '/two-step/setup',
@@ -257,6 +299,33 @@ const ConsoleReleasesKeyRoute = ConsoleReleasesKeyRouteImport.update({
   path: '/releases/$key',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AppShellContactsChar123ContactIdChar125Route =
+  AppShellContactsChar123ContactIdChar125RouteImport.update({
+    id: '/contacts/{-$contactId}',
+    path: '/contacts/{-$contactId}',
+    getParentRoute: () => AppShellRoute,
+  } as any)
+const AppShellDiaryIndexRoute = AppShellDiaryIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellDiaryRoute,
+} as any)
+const AppShellDiaryNewRoute = AppShellDiaryNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppShellDiaryRoute,
+} as any)
+const AppShellFinanceBankAccountsRoute =
+  AppShellFinanceBankAccountsRouteImport.update({
+    id: '/bank-accounts',
+    path: '/bank-accounts',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
+const AppShellGoodsNewRoute = AppShellGoodsNewRouteImport.update({
+  id: '/goods/new',
+  path: '/goods/new',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellLandIndexRoute = AppShellLandIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -267,11 +336,65 @@ const AppShellLandParcelIdRoute = AppShellLandParcelIdRouteImport.update({
   path: '/$parcelId',
   getParentRoute: () => AppShellLandRoute,
 } as any)
+const AppShellProjectsIndexRoute = AppShellProjectsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellProjectsRoute,
+} as any)
+const AppShellProjectsProjectIdRoute =
+  AppShellProjectsProjectIdRouteImport.update({
+    id: '/$projectId',
+    path: '/$projectId',
+    getParentRoute: () => AppShellProjectsRoute,
+  } as any)
+const AppShellPurchaseOrdersIndexRoute =
+  AppShellPurchaseOrdersIndexRouteImport.update({
+    id: '/purchase-orders/',
+    path: '/purchase-orders/',
+    getParentRoute: () => AppShellRoute,
+  } as any)
+const AppShellPurchaseOrdersPoIdRoute =
+  AppShellPurchaseOrdersPoIdRouteImport.update({
+    id: '/purchase-orders/$poId',
+    path: '/purchase-orders/$poId',
+    getParentRoute: () => AppShellRoute,
+  } as any)
+const AppShellSalesBuyersRoute = AppShellSalesBuyersRouteImport.update({
+  id: '/buyers',
+  path: '/buyers',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
+const AppShellSalesOverdueRoute = AppShellSalesOverdueRouteImport.update({
+  id: '/overdue',
+  path: '/overdue',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
+const AppShellSalesPriceListsRoute = AppShellSalesPriceListsRouteImport.update({
+  id: '/price-lists',
+  path: '/price-lists',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
+const AppShellSalesUnitsRoute = AppShellSalesUnitsRouteImport.update({
+  id: '/units',
+  path: '/units',
+  getParentRoute: () => AppShellSalesRoute,
+} as any)
+const AppShellSalesImportRoute = AppShellSalesImportRouteImport.update({
+  id: '/sales_/import',
+  path: '/sales/import',
+  getParentRoute: () => AppShellRoute,
+} as any)
 const AppShellSettingsIndexRoute = AppShellSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellSettingsApplicationFormRoute =
+  AppShellSettingsApplicationFormRouteImport.update({
+    id: '/application-form',
+    path: '/application-form',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
 const AppShellSettingsApprovalRulesRoute =
   AppShellSettingsApprovalRulesRouteImport.update({
     id: '/approval-rules',
@@ -282,6 +405,12 @@ const AppShellSettingsAuditLogRoute =
   AppShellSettingsAuditLogRouteImport.update({
     id: '/audit-log',
     path: '/audit-log',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
+const AppShellSettingsBrandingRoute =
+  AppShellSettingsBrandingRouteImport.update({
+    id: '/branding',
+    path: '/branding',
     getParentRoute: () => AppShellSettingsRoute,
   } as any)
 const AppShellSettingsCompaniesRoute =
@@ -296,9 +425,20 @@ const AppShellSettingsOrganizationRoute =
     path: '/organization',
     getParentRoute: () => AppShellSettingsRoute,
   } as any)
+const AppShellSettingsPaymentPlansRoute =
+  AppShellSettingsPaymentPlansRouteImport.update({
+    id: '/payment-plans',
+    path: '/payment-plans',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
 const AppShellSettingsRolesRoute = AppShellSettingsRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
+  getParentRoute: () => AppShellSettingsRoute,
+} as any)
+const AppShellSettingsSalesRoute = AppShellSettingsSalesRouteImport.update({
+  id: '/sales',
+  path: '/sales',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
 const AppShellSettingsSecurityRoute =
@@ -312,6 +452,42 @@ const AppShellSettingsTeamRoute = AppShellSettingsTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppShellSettingsRoute,
 } as any)
+const AppShellVendorsChar123VendorIdChar125Route =
+  AppShellVendorsChar123VendorIdChar125RouteImport.update({
+    id: '/vendors/{-$vendorId}',
+    path: '/vendors/{-$vendorId}',
+    getParentRoute: () => AppShellRoute,
+  } as any)
+const AppShellFinanceReceiptsChar123ReceiptIdChar125Route =
+  AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport.update({
+    id: '/receipts/{-$receiptId}',
+    path: '/receipts/{-$receiptId}',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
+const AppShellProjectsProjectIdImportBoqRoute =
+  AppShellProjectsProjectIdImportBoqRouteImport.update({
+    id: '/$projectId_/import-boq',
+    path: '/$projectId/import-boq',
+    getParentRoute: () => AppShellProjectsRoute,
+  } as any)
+const AppShellSalesApplicationsChar123ApplicationIdChar125Route =
+  AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport.update({
+    id: '/applications/{-$applicationId}',
+    path: '/applications/{-$applicationId}',
+    getParentRoute: () => AppShellSalesRoute,
+  } as any)
+const AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route =
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport.update({
+    id: '/subscriptions/{-$subscriptionId}',
+    path: '/subscriptions/{-$subscriptionId}',
+    getParentRoute: () => AppShellSalesRoute,
+  } as any)
+const AppShellSalesUnitsUnitIdRoute =
+  AppShellSalesUnitsUnitIdRouteImport.update({
+    id: '/units_/$unitId',
+    path: '/units/$unitId',
+    getParentRoute: () => AppShellSalesRoute,
+  } as any)
 const AppShellSettingsRolesIndexRoute =
   AppShellSettingsRolesIndexRouteImport.update({
     id: '/',
@@ -343,16 +519,19 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppShellSplatRoute
   '/approvals': typeof AppShellApprovalsRoute
   '/compliance': typeof AppShellComplianceRoute
+  '/diary': typeof AppShellDiaryRouteWithChildren
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
-  '/finance': typeof AppShellFinanceRoute
+  '/finance': typeof AppShellFinanceRouteWithChildren
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
   '/land': typeof AppShellLandRouteWithChildren
-  '/projects': typeof AppShellProjectsRoute
+  '/material-rates': typeof AppShellMaterialRatesRoute
+  '/projects': typeof AppShellProjectsRouteWithChildren
   '/reports': typeof AppShellReportsRoute
-  '/sales': typeof AppShellSalesRoute
+  '/sales': typeof AppShellSalesRouteWithChildren
   '/settings': typeof AppShellSettingsRouteWithChildren
+  '/onboarding/project': typeof AppOnboardingProjectRoute
   '/two-step/setup': typeof AppTwoStepSetupRoute
   '/accept-invitation/$token': typeof AuthAcceptInvitationTokenRoute
   '/staff-invitation/$token': typeof AuthStaffInvitationTokenRoute
@@ -362,16 +541,40 @@ export interface FileRoutesByFullPath {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
+  '/diary/new': typeof AppShellDiaryNewRoute
+  '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/sales/overdue': typeof AppShellSalesOverdueRoute
+  '/sales/price-lists': typeof AppShellSalesPriceListsRoute
+  '/sales/units': typeof AppShellSalesUnitsRoute
+  '/sales/import': typeof AppShellSalesImportRoute
+  '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
+  '/settings/branding': typeof AppShellSettingsBrandingRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
+  '/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
   '/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
+  '/settings/sales': typeof AppShellSettingsSalesRoute
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
+  '/diary/': typeof AppShellDiaryIndexRoute
   '/land/': typeof AppShellLandIndexRoute
+  '/projects/': typeof AppShellProjectsIndexRoute
+  '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
+  '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
+  '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
+  '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
+  '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
@@ -394,12 +597,13 @@ export interface FileRoutesByTo {
   '/compliance': typeof AppShellComplianceRoute
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
-  '/finance': typeof AppShellFinanceRoute
+  '/finance': typeof AppShellFinanceRouteWithChildren
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
-  '/projects': typeof AppShellProjectsRoute
+  '/material-rates': typeof AppShellMaterialRatesRoute
   '/reports': typeof AppShellReportsRoute
-  '/sales': typeof AppShellSalesRoute
+  '/sales': typeof AppShellSalesRouteWithChildren
+  '/onboarding/project': typeof AppOnboardingProjectRoute
   '/two-step/setup': typeof AppTwoStepSetupRoute
   '/accept-invitation/$token': typeof AuthAcceptInvitationTokenRoute
   '/staff-invitation/$token': typeof AuthStaffInvitationTokenRoute
@@ -409,15 +613,39 @@ export interface FileRoutesByTo {
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
+  '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
+  '/diary/new': typeof AppShellDiaryNewRoute
+  '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/sales/overdue': typeof AppShellSalesOverdueRoute
+  '/sales/price-lists': typeof AppShellSalesPriceListsRoute
+  '/sales/units': typeof AppShellSalesUnitsRoute
+  '/sales/import': typeof AppShellSalesImportRoute
+  '/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
+  '/settings/branding': typeof AppShellSettingsBrandingRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
+  '/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
+  '/settings/sales': typeof AppShellSettingsSalesRoute
   '/settings/security': typeof AppShellSettingsSecurityRoute
   '/settings/team': typeof AppShellSettingsTeamRoute
+  '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
+  '/diary': typeof AppShellDiaryIndexRoute
   '/land': typeof AppShellLandIndexRoute
+  '/projects': typeof AppShellProjectsIndexRoute
+  '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
+  '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
+  '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
+  '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
+  '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
 }
@@ -442,16 +670,19 @@ export interface FileRoutesById {
   '/_app/_shell/$': typeof AppShellSplatRoute
   '/_app/_shell/approvals': typeof AppShellApprovalsRoute
   '/_app/_shell/compliance': typeof AppShellComplianceRoute
+  '/_app/_shell/diary': typeof AppShellDiaryRouteWithChildren
   '/_app/_shell/documents': typeof AppShellDocumentsRoute
   '/_app/_shell/estates': typeof AppShellEstatesRoute
-  '/_app/_shell/finance': typeof AppShellFinanceRoute
+  '/_app/_shell/finance': typeof AppShellFinanceRouteWithChildren
   '/_app/_shell/help': typeof AppShellHelpRoute
   '/_app/_shell/hr': typeof AppShellHrRoute
   '/_app/_shell/land': typeof AppShellLandRouteWithChildren
-  '/_app/_shell/projects': typeof AppShellProjectsRoute
+  '/_app/_shell/material-rates': typeof AppShellMaterialRatesRoute
+  '/_app/_shell/projects': typeof AppShellProjectsRouteWithChildren
   '/_app/_shell/reports': typeof AppShellReportsRoute
-  '/_app/_shell/sales': typeof AppShellSalesRoute
+  '/_app/_shell/sales': typeof AppShellSalesRouteWithChildren
   '/_app/_shell/settings': typeof AppShellSettingsRouteWithChildren
+  '/_app/onboarding_/project': typeof AppOnboardingProjectRoute
   '/_app/two-step/setup': typeof AppTwoStepSetupRoute
   '/_auth/accept-invitation/$token': typeof AuthAcceptInvitationTokenRoute
   '/_auth/staff-invitation/$token': typeof AuthStaffInvitationTokenRoute
@@ -462,16 +693,40 @@ export interface FileRoutesById {
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
+  '/_app/_shell/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
+  '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
+  '/_app/_shell/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
+  '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
+  '/_app/_shell/purchase-orders/$poId': typeof AppShellPurchaseOrdersPoIdRoute
+  '/_app/_shell/sales/buyers': typeof AppShellSalesBuyersRoute
+  '/_app/_shell/sales/overdue': typeof AppShellSalesOverdueRoute
+  '/_app/_shell/sales/price-lists': typeof AppShellSalesPriceListsRoute
+  '/_app/_shell/sales/units': typeof AppShellSalesUnitsRoute
+  '/_app/_shell/sales_/import': typeof AppShellSalesImportRoute
+  '/_app/_shell/settings/application-form': typeof AppShellSettingsApplicationFormRoute
   '/_app/_shell/settings/approval-rules': typeof AppShellSettingsApprovalRulesRoute
   '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
+  '/_app/_shell/settings/branding': typeof AppShellSettingsBrandingRoute
   '/_app/_shell/settings/companies': typeof AppShellSettingsCompaniesRoute
   '/_app/_shell/settings/organization': typeof AppShellSettingsOrganizationRoute
+  '/_app/_shell/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
   '/_app/_shell/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
+  '/_app/_shell/settings/sales': typeof AppShellSettingsSalesRoute
   '/_app/_shell/settings/security': typeof AppShellSettingsSecurityRoute
   '/_app/_shell/settings/team': typeof AppShellSettingsTeamRoute
+  '/_app/_shell/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
+  '/_app/_shell/diary/': typeof AppShellDiaryIndexRoute
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
+  '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
+  '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
+  '/_app/_shell/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
+  '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
+  '/_app/_shell/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
+  '/_app/_shell/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
+  '/_app/_shell/sales/units_/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
@@ -495,16 +750,19 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals'
     | '/compliance'
+    | '/diary'
     | '/documents'
     | '/estates'
     | '/finance'
     | '/help'
     | '/hr'
     | '/land'
+    | '/material-rates'
     | '/projects'
     | '/reports'
     | '/sales'
     | '/settings'
+    | '/onboarding/project'
     | '/two-step/setup'
     | '/accept-invitation/$token'
     | '/staff-invitation/$token'
@@ -514,16 +772,40 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/contacts/{-$contactId}'
+    | '/diary/new'
+    | '/finance/bank-accounts'
+    | '/goods/new'
     | '/land/$parcelId'
+    | '/projects/$projectId'
+    | '/purchase-orders/$poId'
+    | '/sales/buyers'
+    | '/sales/overdue'
+    | '/sales/price-lists'
+    | '/sales/units'
+    | '/sales/import'
+    | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
+    | '/settings/branding'
     | '/settings/companies'
     | '/settings/organization'
+    | '/settings/payment-plans'
     | '/settings/roles'
+    | '/settings/sales'
     | '/settings/security'
     | '/settings/team'
+    | '/vendors/{-$vendorId}'
+    | '/diary/'
     | '/land/'
+    | '/projects/'
+    | '/purchase-orders/'
     | '/settings/'
+    | '/finance/receipts/{-$receiptId}'
+    | '/projects/$projectId/import-boq'
+    | '/sales/applications/{-$applicationId}'
+    | '/sales/subscriptions/{-$subscriptionId}'
+    | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
     | '/settings/roles/'
   fileRoutesByTo: FileRoutesByTo
@@ -549,9 +831,10 @@ export interface FileRouteTypes {
     | '/finance'
     | '/help'
     | '/hr'
-    | '/projects'
+    | '/material-rates'
     | '/reports'
     | '/sales'
+    | '/onboarding/project'
     | '/two-step/setup'
     | '/accept-invitation/$token'
     | '/staff-invitation/$token'
@@ -561,15 +844,39 @@ export interface FileRouteTypes {
     | '/console/organizations'
     | '/console/plans'
     | '/console/releases'
+    | '/contacts/{-$contactId}'
+    | '/diary/new'
+    | '/finance/bank-accounts'
+    | '/goods/new'
     | '/land/$parcelId'
+    | '/projects/$projectId'
+    | '/purchase-orders/$poId'
+    | '/sales/buyers'
+    | '/sales/overdue'
+    | '/sales/price-lists'
+    | '/sales/units'
+    | '/sales/import'
+    | '/settings/application-form'
     | '/settings/approval-rules'
     | '/settings/audit-log'
+    | '/settings/branding'
     | '/settings/companies'
     | '/settings/organization'
+    | '/settings/payment-plans'
+    | '/settings/sales'
     | '/settings/security'
     | '/settings/team'
+    | '/vendors/{-$vendorId}'
+    | '/diary'
     | '/land'
+    | '/projects'
+    | '/purchase-orders'
     | '/settings'
+    | '/finance/receipts/{-$receiptId}'
+    | '/projects/$projectId/import-boq'
+    | '/sales/applications/{-$applicationId}'
+    | '/sales/subscriptions/{-$subscriptionId}'
+    | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
     | '/settings/roles'
   id:
@@ -593,16 +900,19 @@ export interface FileRouteTypes {
     | '/_app/_shell/$'
     | '/_app/_shell/approvals'
     | '/_app/_shell/compliance'
+    | '/_app/_shell/diary'
     | '/_app/_shell/documents'
     | '/_app/_shell/estates'
     | '/_app/_shell/finance'
     | '/_app/_shell/help'
     | '/_app/_shell/hr'
     | '/_app/_shell/land'
+    | '/_app/_shell/material-rates'
     | '/_app/_shell/projects'
     | '/_app/_shell/reports'
     | '/_app/_shell/sales'
     | '/_app/_shell/settings'
+    | '/_app/onboarding_/project'
     | '/_app/two-step/setup'
     | '/_auth/accept-invitation/$token'
     | '/_auth/staff-invitation/$token'
@@ -613,16 +923,40 @@ export interface FileRouteTypes {
     | '/console/organizations/'
     | '/console/plans/'
     | '/console/releases/'
+    | '/_app/_shell/contacts/{-$contactId}'
+    | '/_app/_shell/diary/new'
+    | '/_app/_shell/finance/bank-accounts'
+    | '/_app/_shell/goods/new'
     | '/_app/_shell/land/$parcelId'
+    | '/_app/_shell/projects/$projectId'
+    | '/_app/_shell/purchase-orders/$poId'
+    | '/_app/_shell/sales/buyers'
+    | '/_app/_shell/sales/overdue'
+    | '/_app/_shell/sales/price-lists'
+    | '/_app/_shell/sales/units'
+    | '/_app/_shell/sales_/import'
+    | '/_app/_shell/settings/application-form'
     | '/_app/_shell/settings/approval-rules'
     | '/_app/_shell/settings/audit-log'
+    | '/_app/_shell/settings/branding'
     | '/_app/_shell/settings/companies'
     | '/_app/_shell/settings/organization'
+    | '/_app/_shell/settings/payment-plans'
     | '/_app/_shell/settings/roles'
+    | '/_app/_shell/settings/sales'
     | '/_app/_shell/settings/security'
     | '/_app/_shell/settings/team'
+    | '/_app/_shell/vendors/{-$vendorId}'
+    | '/_app/_shell/diary/'
     | '/_app/_shell/land/'
+    | '/_app/_shell/projects/'
+    | '/_app/_shell/purchase-orders/'
     | '/_app/_shell/settings/'
+    | '/_app/_shell/finance/receipts/{-$receiptId}'
+    | '/_app/_shell/projects/$projectId_/import-boq'
+    | '/_app/_shell/sales/applications/{-$applicationId}'
+    | '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
+    | '/_app/_shell/sales/units_/$unitId'
     | '/_app/_shell/settings/roles/$roleId'
     | '/_app/_shell/settings/roles/'
   fileRoutesById: FileRoutesById
@@ -776,6 +1110,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellComplianceRouteImport
       parentRoute: typeof AppShellRoute
     }
+    '/_app/_shell/diary': {
+      id: '/_app/_shell/diary'
+      path: '/diary'
+      fullPath: '/diary'
+      preLoaderRoute: typeof AppShellDiaryRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/documents': {
       id: '/_app/_shell/documents'
       path: '/documents'
@@ -818,6 +1159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellLandRouteImport
       parentRoute: typeof AppShellRoute
     }
+    '/_app/_shell/material-rates': {
+      id: '/_app/_shell/material-rates'
+      path: '/material-rates'
+      fullPath: '/material-rates'
+      preLoaderRoute: typeof AppShellMaterialRatesRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/projects': {
       id: '/_app/_shell/projects'
       path: '/projects'
@@ -845,6 +1193,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AppShellSettingsRouteImport
       parentRoute: typeof AppShellRoute
+    }
+    '/_app/onboarding_/project': {
+      id: '/_app/onboarding_/project'
+      path: '/onboarding/project'
+      fullPath: '/onboarding/project'
+      preLoaderRoute: typeof AppOnboardingProjectRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/two-step/setup': {
       id: '/_app/two-step/setup'
@@ -909,6 +1264,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleReleasesKeyRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/_app/_shell/contacts/{-$contactId}': {
+      id: '/_app/_shell/contacts/{-$contactId}'
+      path: '/contacts/{-$contactId}'
+      fullPath: '/contacts/{-$contactId}'
+      preLoaderRoute: typeof AppShellContactsChar123ContactIdChar125RouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/diary/': {
+      id: '/_app/_shell/diary/'
+      path: '/'
+      fullPath: '/diary/'
+      preLoaderRoute: typeof AppShellDiaryIndexRouteImport
+      parentRoute: typeof AppShellDiaryRoute
+    }
+    '/_app/_shell/diary/new': {
+      id: '/_app/_shell/diary/new'
+      path: '/new'
+      fullPath: '/diary/new'
+      preLoaderRoute: typeof AppShellDiaryNewRouteImport
+      parentRoute: typeof AppShellDiaryRoute
+    }
+    '/_app/_shell/finance/bank-accounts': {
+      id: '/_app/_shell/finance/bank-accounts'
+      path: '/bank-accounts'
+      fullPath: '/finance/bank-accounts'
+      preLoaderRoute: typeof AppShellFinanceBankAccountsRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
+    '/_app/_shell/goods/new': {
+      id: '/_app/_shell/goods/new'
+      path: '/goods/new'
+      fullPath: '/goods/new'
+      preLoaderRoute: typeof AppShellGoodsNewRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/land/': {
       id: '/_app/_shell/land/'
       path: '/'
@@ -923,11 +1313,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellLandParcelIdRouteImport
       parentRoute: typeof AppShellLandRoute
     }
+    '/_app/_shell/projects/': {
+      id: '/_app/_shell/projects/'
+      path: '/'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AppShellProjectsIndexRouteImport
+      parentRoute: typeof AppShellProjectsRoute
+    }
+    '/_app/_shell/projects/$projectId': {
+      id: '/_app/_shell/projects/$projectId'
+      path: '/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AppShellProjectsProjectIdRouteImport
+      parentRoute: typeof AppShellProjectsRoute
+    }
+    '/_app/_shell/purchase-orders/': {
+      id: '/_app/_shell/purchase-orders/'
+      path: '/purchase-orders'
+      fullPath: '/purchase-orders/'
+      preLoaderRoute: typeof AppShellPurchaseOrdersIndexRouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/purchase-orders/$poId': {
+      id: '/_app/_shell/purchase-orders/$poId'
+      path: '/purchase-orders/$poId'
+      fullPath: '/purchase-orders/$poId'
+      preLoaderRoute: typeof AppShellPurchaseOrdersPoIdRouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/sales/buyers': {
+      id: '/_app/_shell/sales/buyers'
+      path: '/buyers'
+      fullPath: '/sales/buyers'
+      preLoaderRoute: typeof AppShellSalesBuyersRouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales/overdue': {
+      id: '/_app/_shell/sales/overdue'
+      path: '/overdue'
+      fullPath: '/sales/overdue'
+      preLoaderRoute: typeof AppShellSalesOverdueRouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales/price-lists': {
+      id: '/_app/_shell/sales/price-lists'
+      path: '/price-lists'
+      fullPath: '/sales/price-lists'
+      preLoaderRoute: typeof AppShellSalesPriceListsRouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales/units': {
+      id: '/_app/_shell/sales/units'
+      path: '/units'
+      fullPath: '/sales/units'
+      preLoaderRoute: typeof AppShellSalesUnitsRouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales_/import': {
+      id: '/_app/_shell/sales_/import'
+      path: '/sales/import'
+      fullPath: '/sales/import'
+      preLoaderRoute: typeof AppShellSalesImportRouteImport
+      parentRoute: typeof AppShellRoute
+    }
     '/_app/_shell/settings/': {
       id: '/_app/_shell/settings/'
       path: '/'
       fullPath: '/settings/'
       preLoaderRoute: typeof AppShellSettingsIndexRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
+    '/_app/_shell/settings/application-form': {
+      id: '/_app/_shell/settings/application-form'
+      path: '/application-form'
+      fullPath: '/settings/application-form'
+      preLoaderRoute: typeof AppShellSettingsApplicationFormRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
     '/_app/_shell/settings/approval-rules': {
@@ -944,6 +1404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsAuditLogRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/settings/branding': {
+      id: '/_app/_shell/settings/branding'
+      path: '/branding'
+      fullPath: '/settings/branding'
+      preLoaderRoute: typeof AppShellSettingsBrandingRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
     '/_app/_shell/settings/companies': {
       id: '/_app/_shell/settings/companies'
       path: '/companies'
@@ -958,11 +1425,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsOrganizationRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/settings/payment-plans': {
+      id: '/_app/_shell/settings/payment-plans'
+      path: '/payment-plans'
+      fullPath: '/settings/payment-plans'
+      preLoaderRoute: typeof AppShellSettingsPaymentPlansRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
     '/_app/_shell/settings/roles': {
       id: '/_app/_shell/settings/roles'
       path: '/roles'
       fullPath: '/settings/roles'
       preLoaderRoute: typeof AppShellSettingsRolesRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
+    '/_app/_shell/settings/sales': {
+      id: '/_app/_shell/settings/sales'
+      path: '/sales'
+      fullPath: '/settings/sales'
+      preLoaderRoute: typeof AppShellSettingsSalesRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
     '/_app/_shell/settings/security': {
@@ -978,6 +1459,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/team'
       preLoaderRoute: typeof AppShellSettingsTeamRouteImport
       parentRoute: typeof AppShellSettingsRoute
+    }
+    '/_app/_shell/vendors/{-$vendorId}': {
+      id: '/_app/_shell/vendors/{-$vendorId}'
+      path: '/vendors/{-$vendorId}'
+      fullPath: '/vendors/{-$vendorId}'
+      preLoaderRoute: typeof AppShellVendorsChar123VendorIdChar125RouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/finance/receipts/{-$receiptId}': {
+      id: '/_app/_shell/finance/receipts/{-$receiptId}'
+      path: '/receipts/{-$receiptId}'
+      fullPath: '/finance/receipts/{-$receiptId}'
+      preLoaderRoute: typeof AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
+    '/_app/_shell/projects/$projectId_/import-boq': {
+      id: '/_app/_shell/projects/$projectId_/import-boq'
+      path: '/$projectId/import-boq'
+      fullPath: '/projects/$projectId/import-boq'
+      preLoaderRoute: typeof AppShellProjectsProjectIdImportBoqRouteImport
+      parentRoute: typeof AppShellProjectsRoute
+    }
+    '/_app/_shell/sales/applications/{-$applicationId}': {
+      id: '/_app/_shell/sales/applications/{-$applicationId}'
+      path: '/applications/{-$applicationId}'
+      fullPath: '/sales/applications/{-$applicationId}'
+      preLoaderRoute: typeof AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales/subscriptions/{-$subscriptionId}': {
+      id: '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
+      path: '/subscriptions/{-$subscriptionId}'
+      fullPath: '/sales/subscriptions/{-$subscriptionId}'
+      preLoaderRoute: typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125RouteImport
+      parentRoute: typeof AppShellSalesRoute
+    }
+    '/_app/_shell/sales/units_/$unitId': {
+      id: '/_app/_shell/sales/units_/$unitId'
+      path: '/units/$unitId'
+      fullPath: '/sales/units/$unitId'
+      preLoaderRoute: typeof AppShellSalesUnitsUnitIdRouteImport
+      parentRoute: typeof AppShellSalesRoute
     }
     '/_app/_shell/settings/roles/': {
       id: '/_app/_shell/settings/roles/'
@@ -996,6 +1519,35 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppShellDiaryRouteChildren {
+  AppShellDiaryNewRoute: typeof AppShellDiaryNewRoute
+  AppShellDiaryIndexRoute: typeof AppShellDiaryIndexRoute
+}
+
+const AppShellDiaryRouteChildren: AppShellDiaryRouteChildren = {
+  AppShellDiaryNewRoute: AppShellDiaryNewRoute,
+  AppShellDiaryIndexRoute: AppShellDiaryIndexRoute,
+}
+
+const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
+  AppShellDiaryRouteChildren,
+)
+
+interface AppShellFinanceRouteChildren {
+  AppShellFinanceBankAccountsRoute: typeof AppShellFinanceBankAccountsRoute
+  AppShellFinanceReceiptsChar123ReceiptIdChar125Route: typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
+}
+
+const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
+  AppShellFinanceBankAccountsRoute: AppShellFinanceBankAccountsRoute,
+  AppShellFinanceReceiptsChar123ReceiptIdChar125Route:
+    AppShellFinanceReceiptsChar123ReceiptIdChar125Route,
+}
+
+const AppShellFinanceRouteWithChildren = AppShellFinanceRoute._addFileChildren(
+  AppShellFinanceRouteChildren,
+)
+
 interface AppShellLandRouteChildren {
   AppShellLandParcelIdRoute: typeof AppShellLandParcelIdRoute
   AppShellLandIndexRoute: typeof AppShellLandIndexRoute
@@ -1008,6 +1560,48 @@ const AppShellLandRouteChildren: AppShellLandRouteChildren = {
 
 const AppShellLandRouteWithChildren = AppShellLandRoute._addFileChildren(
   AppShellLandRouteChildren,
+)
+
+interface AppShellProjectsRouteChildren {
+  AppShellProjectsProjectIdRoute: typeof AppShellProjectsProjectIdRoute
+  AppShellProjectsIndexRoute: typeof AppShellProjectsIndexRoute
+  AppShellProjectsProjectIdImportBoqRoute: typeof AppShellProjectsProjectIdImportBoqRoute
+}
+
+const AppShellProjectsRouteChildren: AppShellProjectsRouteChildren = {
+  AppShellProjectsProjectIdRoute: AppShellProjectsProjectIdRoute,
+  AppShellProjectsIndexRoute: AppShellProjectsIndexRoute,
+  AppShellProjectsProjectIdImportBoqRoute:
+    AppShellProjectsProjectIdImportBoqRoute,
+}
+
+const AppShellProjectsRouteWithChildren =
+  AppShellProjectsRoute._addFileChildren(AppShellProjectsRouteChildren)
+
+interface AppShellSalesRouteChildren {
+  AppShellSalesBuyersRoute: typeof AppShellSalesBuyersRoute
+  AppShellSalesOverdueRoute: typeof AppShellSalesOverdueRoute
+  AppShellSalesPriceListsRoute: typeof AppShellSalesPriceListsRoute
+  AppShellSalesUnitsRoute: typeof AppShellSalesUnitsRoute
+  AppShellSalesApplicationsChar123ApplicationIdChar125Route: typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route: typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
+  AppShellSalesUnitsUnitIdRoute: typeof AppShellSalesUnitsUnitIdRoute
+}
+
+const AppShellSalesRouteChildren: AppShellSalesRouteChildren = {
+  AppShellSalesBuyersRoute: AppShellSalesBuyersRoute,
+  AppShellSalesOverdueRoute: AppShellSalesOverdueRoute,
+  AppShellSalesPriceListsRoute: AppShellSalesPriceListsRoute,
+  AppShellSalesUnitsRoute: AppShellSalesUnitsRoute,
+  AppShellSalesApplicationsChar123ApplicationIdChar125Route:
+    AppShellSalesApplicationsChar123ApplicationIdChar125Route,
+  AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route:
+    AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route,
+  AppShellSalesUnitsUnitIdRoute: AppShellSalesUnitsUnitIdRoute,
+}
+
+const AppShellSalesRouteWithChildren = AppShellSalesRoute._addFileChildren(
+  AppShellSalesRouteChildren,
 )
 
 interface AppShellSettingsRolesRouteChildren {
@@ -1026,22 +1620,30 @@ const AppShellSettingsRolesRouteWithChildren =
   )
 
 interface AppShellSettingsRouteChildren {
+  AppShellSettingsApplicationFormRoute: typeof AppShellSettingsApplicationFormRoute
   AppShellSettingsApprovalRulesRoute: typeof AppShellSettingsApprovalRulesRoute
   AppShellSettingsAuditLogRoute: typeof AppShellSettingsAuditLogRoute
+  AppShellSettingsBrandingRoute: typeof AppShellSettingsBrandingRoute
   AppShellSettingsCompaniesRoute: typeof AppShellSettingsCompaniesRoute
   AppShellSettingsOrganizationRoute: typeof AppShellSettingsOrganizationRoute
+  AppShellSettingsPaymentPlansRoute: typeof AppShellSettingsPaymentPlansRoute
   AppShellSettingsRolesRoute: typeof AppShellSettingsRolesRouteWithChildren
+  AppShellSettingsSalesRoute: typeof AppShellSettingsSalesRoute
   AppShellSettingsSecurityRoute: typeof AppShellSettingsSecurityRoute
   AppShellSettingsTeamRoute: typeof AppShellSettingsTeamRoute
   AppShellSettingsIndexRoute: typeof AppShellSettingsIndexRoute
 }
 
 const AppShellSettingsRouteChildren: AppShellSettingsRouteChildren = {
+  AppShellSettingsApplicationFormRoute: AppShellSettingsApplicationFormRoute,
   AppShellSettingsApprovalRulesRoute: AppShellSettingsApprovalRulesRoute,
   AppShellSettingsAuditLogRoute: AppShellSettingsAuditLogRoute,
+  AppShellSettingsBrandingRoute: AppShellSettingsBrandingRoute,
   AppShellSettingsCompaniesRoute: AppShellSettingsCompaniesRoute,
   AppShellSettingsOrganizationRoute: AppShellSettingsOrganizationRoute,
+  AppShellSettingsPaymentPlansRoute: AppShellSettingsPaymentPlansRoute,
   AppShellSettingsRolesRoute: AppShellSettingsRolesRouteWithChildren,
+  AppShellSettingsSalesRoute: AppShellSettingsSalesRoute,
   AppShellSettingsSecurityRoute: AppShellSettingsSecurityRoute,
   AppShellSettingsTeamRoute: AppShellSettingsTeamRoute,
   AppShellSettingsIndexRoute: AppShellSettingsIndexRoute,
@@ -1054,34 +1656,52 @@ interface AppShellRouteChildren {
   AppShellSplatRoute: typeof AppShellSplatRoute
   AppShellApprovalsRoute: typeof AppShellApprovalsRoute
   AppShellComplianceRoute: typeof AppShellComplianceRoute
+  AppShellDiaryRoute: typeof AppShellDiaryRouteWithChildren
   AppShellDocumentsRoute: typeof AppShellDocumentsRoute
   AppShellEstatesRoute: typeof AppShellEstatesRoute
-  AppShellFinanceRoute: typeof AppShellFinanceRoute
+  AppShellFinanceRoute: typeof AppShellFinanceRouteWithChildren
   AppShellHelpRoute: typeof AppShellHelpRoute
   AppShellHrRoute: typeof AppShellHrRoute
   AppShellLandRoute: typeof AppShellLandRouteWithChildren
-  AppShellProjectsRoute: typeof AppShellProjectsRoute
+  AppShellMaterialRatesRoute: typeof AppShellMaterialRatesRoute
+  AppShellProjectsRoute: typeof AppShellProjectsRouteWithChildren
   AppShellReportsRoute: typeof AppShellReportsRoute
-  AppShellSalesRoute: typeof AppShellSalesRoute
+  AppShellSalesRoute: typeof AppShellSalesRouteWithChildren
   AppShellSettingsRoute: typeof AppShellSettingsRouteWithChildren
   AppShellIndexRoute: typeof AppShellIndexRoute
+  AppShellContactsChar123ContactIdChar125Route: typeof AppShellContactsChar123ContactIdChar125Route
+  AppShellGoodsNewRoute: typeof AppShellGoodsNewRoute
+  AppShellPurchaseOrdersPoIdRoute: typeof AppShellPurchaseOrdersPoIdRoute
+  AppShellSalesImportRoute: typeof AppShellSalesImportRoute
+  AppShellVendorsChar123VendorIdChar125Route: typeof AppShellVendorsChar123VendorIdChar125Route
+  AppShellPurchaseOrdersIndexRoute: typeof AppShellPurchaseOrdersIndexRoute
 }
 
 const AppShellRouteChildren: AppShellRouteChildren = {
   AppShellSplatRoute: AppShellSplatRoute,
   AppShellApprovalsRoute: AppShellApprovalsRoute,
   AppShellComplianceRoute: AppShellComplianceRoute,
+  AppShellDiaryRoute: AppShellDiaryRouteWithChildren,
   AppShellDocumentsRoute: AppShellDocumentsRoute,
   AppShellEstatesRoute: AppShellEstatesRoute,
-  AppShellFinanceRoute: AppShellFinanceRoute,
+  AppShellFinanceRoute: AppShellFinanceRouteWithChildren,
   AppShellHelpRoute: AppShellHelpRoute,
   AppShellHrRoute: AppShellHrRoute,
   AppShellLandRoute: AppShellLandRouteWithChildren,
-  AppShellProjectsRoute: AppShellProjectsRoute,
+  AppShellMaterialRatesRoute: AppShellMaterialRatesRoute,
+  AppShellProjectsRoute: AppShellProjectsRouteWithChildren,
   AppShellReportsRoute: AppShellReportsRoute,
-  AppShellSalesRoute: AppShellSalesRoute,
+  AppShellSalesRoute: AppShellSalesRouteWithChildren,
   AppShellSettingsRoute: AppShellSettingsRouteWithChildren,
   AppShellIndexRoute: AppShellIndexRoute,
+  AppShellContactsChar123ContactIdChar125Route:
+    AppShellContactsChar123ContactIdChar125Route,
+  AppShellGoodsNewRoute: AppShellGoodsNewRoute,
+  AppShellPurchaseOrdersPoIdRoute: AppShellPurchaseOrdersPoIdRoute,
+  AppShellSalesImportRoute: AppShellSalesImportRoute,
+  AppShellVendorsChar123VendorIdChar125Route:
+    AppShellVendorsChar123VendorIdChar125Route,
+  AppShellPurchaseOrdersIndexRoute: AppShellPurchaseOrdersIndexRoute,
 }
 
 const AppShellRouteWithChildren = AppShellRoute._addFileChildren(
@@ -1091,12 +1711,14 @@ const AppShellRouteWithChildren = AppShellRoute._addFileChildren(
 interface AppRouteChildren {
   AppShellRoute: typeof AppShellRouteWithChildren
   AppOnboardingRoute: typeof AppOnboardingRoute
+  AppOnboardingProjectRoute: typeof AppOnboardingProjectRoute
   AppTwoStepSetupRoute: typeof AppTwoStepSetupRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppShellRoute: AppShellRouteWithChildren,
   AppOnboardingRoute: AppOnboardingRoute,
+  AppOnboardingProjectRoute: AppOnboardingProjectRoute,
   AppTwoStepSetupRoute: AppTwoStepSetupRoute,
 }
 

@@ -20,10 +20,32 @@ export type ChecklistFacts = {
   firstOtherName: string | null
   /** Distinct emails ever invited to this organization. */
   invitedPeople: number
+  /**
+   * A project exists within the viewer's projectScope (archived included: it was set up). Not
+   * organization-wide: a member limited to companies or projects never learns of others'.
+   */
+  hasProject: boolean
+  /** The first project within the viewer's projectScope, if any: never a name they can't see. */
+  firstProjectName: string | null
+  /** Sales slice 1: live units within the viewer's projectScope. */
+  unitCount: number
+  /** Projects in scope with live units. */
+  unitProjectCount: number
+  /**
+   * The project the units item is about: the first in scope with units, else the first live
+   * project in scope (where to add them). Never one the viewer can't see.
+   */
+  firstUnitsProject: { id: string; name: string } | null
 }
 
 /** Who is looking, for items only some viewers can act on. */
-export type ChecklistViewer = { allEntities: boolean }
+export type ChecklistViewer = {
+  allEntities: boolean
+  /** An owner or admin whose role can create projects (Projects slice 1). */
+  setsUpProjects: boolean
+  /** Can add units (Sales create; Sales slice 1). */
+  addsUnits: boolean
+}
 
 export type ChecklistEntry = {
   key: ChecklistItemKey
@@ -31,7 +53,9 @@ export type ChecklistEntry = {
   feature: FeatureKey | null
   /** Shown only to these viewers; every viewer when absent. */
   visibleTo?(viewer: ChecklistViewer): boolean
-  check(facts: ChecklistFacts): { done: boolean; detail: string | null }
+  /** Shown only once the step can be taken (units need a project); always when absent. */
+  relevant?(facts: ChecklistFacts): boolean
+  check(facts: ChecklistFacts): Omit<ChecklistItem, 'key'>
 }
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
@@ -81,6 +105,28 @@ export const CHECKLIST_ITEMS: readonly ChecklistEntry[] = [
       return { done: false, detail: null }
     },
   },
+  {
+    // "Create your first project" → New project.
+    key: 'first_project',
+    feature: 'projects',
+    visibleTo: (v) => v.setsUpProjects,
+    check: (f) => ({ done: f.hasProject, detail: f.hasProject ? f.firstProjectName : null }),
+  },
+  {
+    // "Add units to {project}" → Add units (Sales slice 1), once there's a project to add them to.
+    key: 'first_units',
+    feature: 'sales',
+    visibleTo: (v) => v.addsUnits,
+    relevant: (f) => f.firstUnitsProject !== null,
+    check: (f) => {
+      const project = f.firstUnitsProject ?? undefined
+      if (f.unitCount === 0) return { done: false, detail: null, ...(project && { project }) }
+      const n = f.unitCount === 1 ? '1 unit' : `${f.unitCount.toLocaleString('en-NG')} units`
+      const where =
+        f.unitProjectCount === 1 && project ? project.name : `${f.unitProjectCount} projects`
+      return { done: true, detail: `${n} in ${where}`, ...(project && { project }) }
+    },
+  },
 ]
 
 /** The items this organization has the features for and this viewer may see, evaluated. */
@@ -93,5 +139,6 @@ export function evaluateChecklist(
   return registry
     .filter((item) => item.feature === null || has(item.feature))
     .filter((item) => item.visibleTo?.(viewer) ?? true)
+    .filter((item) => item.relevant?.(facts) ?? true)
     .map((item) => ({ key: item.key, ...item.check(facts) }))
 }

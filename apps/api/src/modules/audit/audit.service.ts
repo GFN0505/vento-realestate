@@ -1,5 +1,6 @@
 import type { AuditAction } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
+import { type ChunkOptions, eachChunk } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, members } from '@/db/schema'
 import { logger } from '@/lib/logger'
@@ -20,17 +21,68 @@ export type AuditInput = {
   metadata?: Record<string, unknown> | null
   /** When it happened, if not now: only the demo seed backdates events. */
   at?: Date
+  /**
+   * Leave out the request's masked IP and browser (the public application form, Sales slice 4):
+   * a stranger's device details are personal data the trail doesn't need. The request id stays.
+   */
+  withoutClient?: true
 }
 
 const SECRET_KEY = /password|secret|token|code|backup/i
 
-/** Drops any key that could hold a secret, at any depth, so it can never reach the audit trail. */
+/**
+ * Personal ID numbers (decision 0041): KYC services write only markers, and this is the
+ * backstop. A key is read without case or separators ("ID_NUMBER", "id-number", "idNumber" are one
+ * key), and short words like `nin` or `id no` are matched as words, so "planning" or "remaining"
+ * stay. An ID-like key keeps only the markers "Added", "Changed" or "Removed"; any other value is
+ * dropped with the key.
+ */
+const ID_FRAGMENTS = [
+  'idnumber',
+  'identitynumber',
+  'nationalid',
+  'documentnumber',
+  'passport',
+  'licence',
+  'license',
+  'ciphertext',
+]
+const ID_WORDS = new Set(['nin', 'nins', 'bvn'])
+const MARKERS = new Set(['Added', 'Changed', 'Removed'])
+
+/** "directorNIN" → ["director", "nin"]; "ID_NUMBER" → ["id", "number"]. */
+const wordsOf = (key: string) =>
+  key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+
+export function isIdKey(key: string): boolean {
+  const flat = key.replace(/[^a-z]/gi, '').toLowerCase()
+  if (ID_FRAGMENTS.some((f) => flat.includes(f))) return true
+  const words = wordsOf(key)
+  return words.some(
+    (w, i) => ID_WORDS.has(w) || (w === 'id' && ['no', 'num', 'nr'].includes(words[i + 1] ?? '')),
+  )
+}
+
+/** Whether `redact` drops this key and its value. */
+export function isRedactedKey(key: string, value?: unknown): boolean {
+  if (SECRET_KEY.test(key)) return true
+  return isIdKey(key) && !(typeof value === 'string' && MARKERS.has(value))
+}
+
+/**
+ * Drops any key that could hold a secret or a personal ID number, at any depth, so it can never
+ * reach the audit trail.
+ */
 export function redact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redact)
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !SECRET_KEY.test(key))
+        .filter(([key, v]) => !isRedactedKey(key, v))
         .map(([key, v]) => [key, redact(v)]),
     )
   }
@@ -51,8 +103,8 @@ function row(input: AuditInput) {
     after: input.after ? redact(input.after) : null,
     metadata: input.metadata ? redact(input.metadata) : null,
     requestId: scope.requestId,
-    ipMasked: scope.ipMasked,
-    userAgentSummary: scope.userAgentSummary,
+    ipMasked: input.withoutClient ? null : scope.ipMasked,
+    userAgentSummary: input.withoutClient ? null : scope.userAgentSummary,
     ...(input.at && { createdAt: input.at, updatedAt: input.at }),
   }
 }
@@ -60,6 +112,16 @@ function row(input: AuditInput) {
 /** Writes one event. Call it inside the same transaction as the change it records. */
 export async function recordAudit(db: DbOrTx, input: AuditInput): Promise<void> {
   await db.insert(auditEvents).values(row(input))
+}
+
+/** Writes several events in one statement (an import creating many materials). */
+export async function recordAudits(
+  db: DbOrTx,
+  inputs: readonly AuditInput[],
+  chunk: ChunkOptions = {},
+): Promise<void> {
+  // In chunks: an import's events can bind more than Postgres' 65,535 parameters at once.
+  await eachChunk(inputs.map(row), (batch) => db.insert(auditEvents).values(batch), chunk)
 }
 
 /**

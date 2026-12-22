@@ -29,15 +29,21 @@ export const listTeamInput = paginationInput
 export type ListTeamInput = z.input<typeof listTeamInput>
 
 /**
- * Which entities a person or invitation can see, as far as the viewer may know: a viewer limited
- * to some entities gets only the names inside their own limit, plus how many others there are
- * ("and 1 other").
+ * Which entities or projects a person or invitation can see, as far as the viewer may know: a
+ * viewer limited to some entities (or projects) gets only the names inside their own access,
+ * plus how many others there are ("and 1 other"). `projects`: limited to chosen projects
+ * (decision 0030); elsewhere in Vento that means those projects' companies.
  */
 export const entityAccess = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('all') }),
   z.object({
     kind: z.literal('some'),
     entities: z.array(entityRef),
+    hiddenCount: z.number().int().min(0),
+  }),
+  z.object({
+    kind: z.literal('projects'),
+    projects: z.array(entityRef),
     hiddenCount: z.number().int().min(0),
   }),
 ])
@@ -159,6 +165,13 @@ export const checklistItemKey = z.enum([
   'other_companies',
   'two_step',
   'invite_team',
+  /** "Create your first project": owners and admins who can create projects, with Projects. */
+  'first_project',
+  /**
+   * "Add units to {project}" (Sales slice 1): viewers who can add units, with Sales, once a
+   * project exists in their scope.
+   */
+  'first_units',
 ])
 export type ChecklistItemKey = z.infer<typeof checklistItemKey>
 
@@ -167,6 +180,8 @@ export const checklistItem = z.object({
   done: z.boolean(),
   /** What made it done: "Vento Homes Ltd", "On for you", "3 people invited"… null while open. */
   detail: z.string().nullable(),
+  /** The project the item is about ("Add units to Victoria Gardens Phase 2"), when it has one. */
+  project: z.object({ id, name: z.string() }).optional(),
 })
 export type ChecklistItem = z.infer<typeof checklistItem>
 

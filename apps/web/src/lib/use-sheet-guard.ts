@@ -2,7 +2,8 @@ import { useBlocker } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { isReloading } from './reload'
 
-const sheetOf = (search: unknown) => (search as { sheet?: unknown } | undefined)?.sheet
+const paramOf = (search: unknown, param: string) =>
+  (search as Record<string, unknown> | undefined)?.[param]
 
 export type SheetGuard = {
   /** The "Discard?" confirm is showing (from Cancel, Esc, Back or a link). */
@@ -18,11 +19,11 @@ export type SheetGuard = {
 }
 
 /**
- * Asks before a dirty sheet goes away by any route: its own Cancel, Back (the `sheet` param
- * disappears), a link to another page, or closing the tab (the browser's own prompt). The same
+ * Asks before a dirty sheet goes away by any route: its own Cancel, Back (its `sheet` param, or
+ * the one it names, disappears), a link to another page, or closing the tab (the browser's own prompt). The same
  * Discard confirm answers all of them, and refusing keeps every field and file.
  */
-export function useSheetGuard(dirty: boolean): SheetGuard {
+export function useSheetGuard(dirty: boolean, param = 'sheet'): SheetGuard {
   const [askingHere, setAskingHere] = useState(false)
   const released = useRef(false)
   const live = () => dirty && !released.current
@@ -33,7 +34,8 @@ export function useSheetGuard(dirty: boolean): SheetGuard {
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       live() &&
-      (current.pathname !== next.pathname || sheetOf(current.search) !== sheetOf(next.search)),
+      (current.pathname !== next.pathname ||
+        paramOf(current.search, param) !== paramOf(next.search, param)),
     enableBeforeUnload: () => live() && !isReloading(),
     withResolver: true,
   })

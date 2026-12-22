@@ -120,6 +120,78 @@ describe('approvals catalog', () => {
       'access.role.update',
       'access.member.make_owner',
       'land.encumbrance.clear',
+      'projects.boq.change',
+      'projects.po.approve',
+      'sales.price_list.approve',
+      'sales.discount.approve',
+      'finance.receipt.reverse',
+      'sales.subscription.end',
+    ])
+  })
+
+  it('never ends a sale with money received on one word: Finance, then Owner (decision 0051)', () => {
+    const meta = APPROVAL_ACTIONS['sales.subscription.end']
+    expect(meta).toMatchObject({
+      module: 'sales',
+      feature: 'sales',
+      hasAmount: true,
+      irreversible: true,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      defaults: [{ minAmount: null, steps: [['finance'], ['owner']] }],
+    })
+    const label = (title: string) =>
+      meta.approveLabel({ title, recordLabel: 'SUB-0098', amountText: null })
+    expect(label('Default SUB-0098 · Tunde Bakare')).toBe('Approve default')
+    expect(label('Cancel SUB-0098 · Tunde Bakare')).toBe('Approve cancellation')
+  })
+
+  it('sends every price list to Finance, refusing when nobody else can approve (decision 0040)', () => {
+    const meta = APPROVAL_ACTIONS['sales.price_list.approve']
+    expect(meta).toMatchObject({
+      module: 'sales',
+      feature: 'sales',
+      label: 'Change a price list',
+      chip: 'Prices',
+      hasAmount: false,
+      whenNoRule: 'run',
+      whenNoApprover: 'refuse',
+    })
+    expect(meta.defaults).toEqual([{ minAmount: null, steps: [['finance']] }])
+    expect(meta.approveLabel({ title: 'T', recordLabel: 'Phase 3 prices', amountText: null })).toBe(
+      'Approve Phase 3 prices',
+    )
+  })
+
+  it('sends POs over ₦5m to Finance, and over ₦20m to Finance then Owner (plan §7)', () => {
+    const meta = APPROVAL_ACTIONS['projects.po.approve']
+    expect(meta).toMatchObject({
+      module: 'projects',
+      feature: 'projects.procurement',
+      hasAmount: true,
+      whenNoRule: 'run',
+      whenNoApprover: 'refuse',
+    })
+    expect(meta.defaults).toEqual([
+      { minAmount: '5000000.00', steps: [['finance']] },
+      { minAmount: '20000000.00', steps: [['finance'], ['owner']] },
+    ])
+    expect(
+      meta.approveLabel({ title: 'PO-0007', recordLabel: 'PO-0007', amountText: '₦21,070,000' }),
+    ).toBe('Approve ₦21,070,000 PO')
+  })
+
+  it('waits for an owner or admin on any budget change after the baseline (decision 0038)', () => {
+    expect(APPROVAL_ACTIONS['projects.boq.change']).toMatchObject({
+      module: 'projects',
+      feature: 'projects.costs',
+      hasAmount: true,
+      whenNoRule: 'run',
+      // A developer with one owner can still change its BoQ (marked in the audit).
+      whenNoApprover: 'sole_owner',
+    })
+    expect(APPROVAL_ACTIONS['projects.boq.change'].defaults).toEqual([
+      { minAmount: null, steps: [['owner', 'admin']] },
     ])
   })
 
@@ -142,6 +214,6 @@ describe('approvals catalog', () => {
 
   it('recognises its own keys only', () => {
     expect(isApprovalActionKey('access.role.update')).toBe(true)
-    expect(isApprovalActionKey('finance.receipt.reverse')).toBe(false)
+    expect(isApprovalActionKey('finance.receipt.refund')).toBe(false)
   })
 })

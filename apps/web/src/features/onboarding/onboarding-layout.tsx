@@ -3,21 +3,33 @@ import type { ReactNode } from 'react'
 import { VentoMark } from '@/components/vento-mark'
 import { cn } from '@/lib/utils'
 
-const STEPS = [
+const ALL_STEPS = [
   { label: 'Organization', hint: 'Name, state, financial year' },
   { label: 'First company', hint: 'Type, RC number, TIN' },
+  { label: 'First project', hint: 'Name and location' },
 ] as const
 
-/** "Step 1 of 2 · about 2 min left" */
-function progressText(step: number) {
-  return `Step ${step} of ${STEPS.length} · about ${STEPS.length + 1 - step} min left`
+/** "Step 1 of 3 · about 3 min left" */
+function progressText(step: number, total: number) {
+  return `Step ${step} of ${total} · about ${total + 1 - step} min left`
 }
 
 /**
  * Boards Onboarding (desktop: navy step list beside the form) and OnboardingMobile (header,
- * progress bar, sticky action). Step 3, first project and units, comes with Projects and Sales.
+ * progress bar, sticky action). Step 3, the first project, shows when the organization has
+ * Projects (units arrive with Sales).
  */
-export function OnboardingLayout({ step, children }: { step: 1 | 2; children: ReactNode }) {
+export function OnboardingLayout({
+  step,
+  withProject = false,
+  children,
+}: {
+  step: 1 | 2 | 3
+  /** Projects is available: three steps. */
+  withProject?: boolean
+  children: ReactNode
+}) {
+  const STEPS = withProject ? ALL_STEPS : ALL_STEPS.slice(0, 2)
   return (
     <div className="min-h-dvh bg-background lg:flex">
       <aside className="hidden w-[340px] shrink-0 flex-col gap-8 bg-auth-panel px-9 py-10 text-sidebar-foreground lg:flex">
@@ -27,7 +39,8 @@ export function OnboardingLayout({ step, children }: { step: 1 | 2; children: Re
             Set up in about two minutes
           </span>
           <span className="text-[13px] text-sidebar-muted-foreground leading-normal">
-            Two steps get you to a working organization. Everything else can wait.
+            {withProject ? 'Three' : 'Two'} steps get you to a working organization. Everything else
+            can wait.
           </span>
         </div>
         <ol className="flex flex-col gap-1">
@@ -67,7 +80,7 @@ export function OnboardingLayout({ step, children }: { step: 1 | 2; children: Re
           })}
         </ol>
         <div className="mt-auto text-sidebar-faint-foreground text-xs tabular-nums">
-          {progressText(step)}
+          {progressText(step, STEPS.length)}
         </div>
       </aside>
       <header className="border-b bg-card px-[18px] py-3 lg:hidden">
@@ -87,7 +100,7 @@ export function OnboardingLayout({ step, children }: { step: 1 | 2; children: Re
               ))}
             </div>
             <span className="font-semibold text-muted-foreground text-xs">
-              {progressText(step)}
+              {progressText(step, STEPS.length)}
             </span>
           </div>
           {children}

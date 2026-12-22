@@ -1,0 +1,1 @@
+CREATE INDEX "schedule_rows_version_idx" ON "schedule_rows" USING btree ("organization_id","subscription_id","version");

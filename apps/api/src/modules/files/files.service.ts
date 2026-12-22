@@ -8,12 +8,15 @@ import {
   FILE_PURPOSES,
   type FileKind,
   type FilePurpose,
+  type FilePurposeDef,
   fileProblem,
   hasPermission,
+  isUploadable,
   MAX_UPLOADS_IN_PROGRESS,
   PART_URL_SECONDS,
   partBytes,
   partCount,
+  purposeProblem,
   type SignPartsOutput,
   type StartUploadOutput,
   type signPartsInput,
@@ -23,13 +26,15 @@ import {
 import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
-import { whoCanGrant } from '@/access/who-can-grant'
+import { firstOwner, whoCanGrant } from '@/access/who-can-grant'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type CompletedPart, incomingKey, type Storage, StorageError } from '@/storage'
+import { imageSize } from '@/storage/image-size'
 import { SNIFF_BYTES, sniffKind } from '@/storage/sniff'
+import { jpegMetadataProblem } from './jpeg-segments'
 import { removeUnattached } from './remove'
 
 // Private file uploads (decision 0025). The browser sends bytes straight to the bucket, under
@@ -46,6 +51,8 @@ type FilesContext = Pick<
 const DAY_MS = 24 * 3600_000
 
 const UPLOAD_INCOMPLETE = "This upload didn't finish. Try again."
+const PHOTO_METADATA =
+  "This photo still has the camera's details in it. Add it again with the diary's photo button."
 const TOO_MANY_UPLOADS = `You have ${MAX_UPLOADS_IN_PROGRESS} uploads in progress. Wait for one to finish, then try again.`
 
 /**
@@ -54,8 +61,13 @@ const TOO_MANY_UPLOADS = `You have ${MAX_UPLOADS_IN_PROGRESS} uploads in progres
  */
 async function requirePurposeAccess(ctx: FilesContext, purpose: FilePurpose): Promise<void> {
   const def = FILE_PURPOSES[purpose]
-  if (!ctx.features.has(def.feature)) throw notFound()
-  if (hasPermission(ctx.member.permissions, def.module, def.action)) return
+  // Generated documents (a PO's PDF, decision 0037) are only ever written by the server.
+  if (!isUploadable(purpose)) throw notFound()
+  if (def.feature !== null && !ctx.features.has(def.feature)) throw notFound()
+  if (hasPermission(ctx.member.permissions, def.module, def.action)) {
+    await requireWholeOrganization(ctx, def)
+    return
+  }
   const advice = await whoCanGrant(ctx.db, {
     organizationId: ctx.organizationId,
     module: def.module,
@@ -70,6 +82,26 @@ async function requirePurposeAccess(ctx: FilesContext, purpose: FilePurpose): Pr
       ? { askName: advice.askName, askRole: advice.askRole }
       : undefined,
   )
+}
+
+/** A purpose whose record needs every company and project refuses members with limits. */
+async function requireWholeOrganization(ctx: FilesContext, def: FilePurposeDef): Promise<void> {
+  if (!def.wholeOrganization) return
+  if (ctx.member.entityIds === null && ctx.member.projectIds === null) return
+  const owner = await firstOwner(ctx.db, ctx.organizationId, ctx.user.id)
+  throw forbidden(
+    'all_entities_required',
+    `Only people with access to every company and project can ${def.doing}. ${
+      owner ? `Ask ${owner.name} (owner).` : 'Ask an owner.'
+    }`,
+    owner ? { askName: owner.name, askRole: 'owner' } : undefined,
+  )
+}
+
+/** BAD_REQUEST for a file this purpose can't take, in the purpose's own words when it has them. */
+function refusal(purpose: FilePurpose, reason: 'file_type' | 'file_too_large', message: string) {
+  const problem = purposeProblem(purpose, { reason, message })
+  return badRequest(problem.reason, problem.message)
 }
 
 export const inSeconds = (seconds: number): string =>
@@ -104,7 +136,7 @@ export async function startUpload(
   if (problem) throw badRequest(problem.reason, problem.message)
   const kind = declaredKind(input.name, input.type)
   // fileProblem passed, so this can't happen; it narrows the type.
-  if (!kind) throw badRequest('file_type', FILE_PURPOSES[input.purpose].kindMessage)
+  if (!kind) throw refusal(input.purpose, 'file_type', FILE_PURPOSES[input.purpose].kindMessage)
 
   const row = await ctx.db.transaction(async (tx) => {
     // One person's starts queue behind each other, so the cap can't be passed by racing it.
@@ -336,22 +368,52 @@ async function checkStored(ctx: FilesContext, file: OwnFile): Promise<CompleteUp
   const head = await ctx.storage.head(file.objectKey)
   if (head && head.sizeBytes > def.maxBytes) {
     await reject(ctx, file)
-    throw badRequest('file_too_large', tooLargeMessage(head.sizeBytes, file.purpose))
+    throw refusal(file.purpose, 'file_too_large', tooLargeMessage(head.sizeBytes, file.purpose))
   }
   if (!head || head.sizeBytes !== file.sizeBytes) {
     await reject(ctx, file)
     throw badRequest('upload_incomplete', UPLOAD_INCOMPLETE)
   }
-  const kind = sniffKind(await ctx.storage.readRange(file.objectKey, 0, SNIFF_BYTES - 1))
+  // Site photos are read whole (at most 4 MiB): metadata can sit after a scan or after the
+  // image, not only in the header (decision 0032). So are logos (at most 2 MiB): a JPEG's frame
+  // size can sit after large header segments.
+  const whole = 'rejectMetadata' in def || 'minWidth' in def
+  const headBytes = await ctx.storage.readRange(
+    file.objectKey,
+    0,
+    (whole ? head.sizeBytes : SNIFF_BYTES) - 1,
+  )
+  const kind = sniffKind(headBytes)
   if (!kind || !(def.kinds as readonly FileKind[]).includes(kind)) {
     await reject(ctx, file)
-    throw badRequest('file_type', def.kindMessage)
+    throw refusal(file.purpose, 'file_type', def.kindMessage)
+  }
+  // Logos must print sharp: a width under the purpose's minimum, or one we can't read, is refused.
+  const size = 'minWidth' in def ? imageSize(kind, headBytes) : null
+  if ('minWidth' in def && (size?.width ?? 0) < def.minWidth) {
+    await reject(ctx, file)
+    throw refusal(file.purpose, 'file_type', def.kindMessage)
+  }
+  // Site photos (decision 0032): camera metadata, or a header we can't walk, is refused, so a
+  // client that skipped the phone's re-encode can't store GPS or device details.
+  if ('rejectMetadata' in def && kind === 'jpeg' && jpegMetadataProblem(headBytes) !== null) {
+    await reject(ctx, file)
+    throw badRequest('file_metadata', PHOTO_METADATA)
   }
   const sha256 = await sha256Of(ctx.storage, file.objectKey)
   const contentType = FILE_KINDS[kind].contentType
   const [settled] = await ctx.db
     .update(files)
-    .set({ status: 'ready', contentType, sha256, completedAt: new Date(), uploadId: null })
+    .set({
+      status: 'ready',
+      contentType,
+      sha256,
+      completedAt: new Date(),
+      uploadId: null,
+      // Kept so a page can size the logo without reading the file (the public price sheet).
+      imageWidth: size?.width ?? null,
+      imageHeight: size?.height ?? null,
+    })
     .where(and(eq(files.id, file.id), eq(files.status, 'uploading')))
     .returning({ id: files.id })
   if (!settled) {

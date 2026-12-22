@@ -124,13 +124,42 @@ export const entityLimit = z
   .max(100)
   .nullable()
 
-export const updateMemberAccessInput = z.strictObject({
-  memberId: id,
-  roleId: id,
-  entityIds: entityLimit,
-  /** **Why?** for the approver; required only when making someone an owner needs approval. */
-  reason: approvalReason.optional(),
-})
+/**
+ * Project limits (decision 0030): null = not limited to projects, otherwise at least one. Access
+ * is one kind at a time: all companies (both null), some companies (`entityIds`) or some
+ * projects (`projectIds`).
+ */
+export const projectLimit = z
+  .array(id)
+  .min(1, { message: 'Choose at least one project' })
+  .max(50, { message: 'Choose up to 50 projects' })
+  .nullable()
+
+export const ONE_ACCESS_KIND_MESSAGE = 'Choose companies or projects, not both'
+
+/** Companies or projects, never both (plan question 9). */
+function oneAccessKind(v: {
+  entityIds: readonly string[] | null
+  projectIds?: readonly string[] | null
+}) {
+  return v.entityIds === null || (v.projectIds ?? null) === null
+}
+
+export const updateMemberAccessInput = z
+  .strictObject({
+    memberId: id,
+    roleId: id,
+    entityIds: entityLimit,
+    /**
+     * Omitted keeps the member's current project limit (a role change or Undo never widens
+     * access); null clears it; a list replaces it. Keeping a project limit needs `entityIds`
+     * null (BAD_REQUEST `one_access_kind` otherwise).
+     */
+    projectIds: projectLimit.optional(),
+    /** **Why?** for the approver; required only when making someone an owner needs approval. */
+    reason: approvalReason.optional(),
+  })
+  .refine(oneAccessKind, { path: ['projectIds'], message: ONE_ACCESS_KIND_MESSAGE })
 export const memberIdInput = z.strictObject({ memberId: id })
 
 export const invitationStatus = z.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn'])
@@ -138,18 +167,22 @@ export type InvitationStatus = z.infer<typeof invitationStatus>
 
 export const MAX_INVITATIONS_PER_BATCH = 20
 
-export const createInvitationsInput = z.strictObject({
-  items: z
-    .array(z.strictObject({ email, roleId: id }))
-    .min(1, { message: 'Add at least one email' })
-    .max(MAX_INVITATIONS_PER_BATCH, { message: 'Invite up to 20 people at a time' })
-    .refine((items) => new Set(items.map((i) => i.email)).size === items.length, {
-      message: 'Each email can only be listed once',
-    }),
-  entityIds: entityLimit,
-  /** **Why?** for the approver; required only when an owner invitation needs approval. */
-  reason: approvalReason.optional(),
-})
+export const createInvitationsInput = z
+  .strictObject({
+    items: z
+      .array(z.strictObject({ email, roleId: id }))
+      .min(1, { message: 'Add at least one email' })
+      .max(MAX_INVITATIONS_PER_BATCH, { message: 'Invite up to 20 people at a time' })
+      .refine((items) => new Set(items.map((i) => i.email)).size === items.length, {
+        message: 'Each email can only be listed once',
+      }),
+    entityIds: entityLimit,
+    /** A new invitation: omitted means not limited to projects. */
+    projectIds: projectLimit.default(null),
+    /** **Why?** for the approver; required only when an owner invitation needs approval. */
+    reason: approvalReason.optional(),
+  })
+  .refine(oneAccessKind, { path: ['projectIds'], message: ONE_ACCESS_KIND_MESSAGE })
 
 /**
  * Resend: an owner invitation follows the "Make someone an owner" rules (security M2), so it may
@@ -169,8 +202,10 @@ export const invitationPreview = z.object({
   organizationName: z.string(),
   inviterName: z.string(),
   roleName: z.string(),
-  /** Entity names, or 'all'. */
+  /** Entity names, or 'all'. 'all' too when the invitation is limited to projects. */
   entities: z.union([z.array(z.string()), z.literal('all')]),
+  /** Project names when the invitation is limited to projects (shown with `projectAccessText`: "Only Victoria Gardens Phase 2"). */
+  projects: z.array(z.string()).nullable(),
   /** Module labels, e.g. ["Sales & CRM", "Finance", "HR & payroll"]. */
   canApprove: z.array(z.string()),
   /** The role requires it, or the organization requires two-step for everyone. */

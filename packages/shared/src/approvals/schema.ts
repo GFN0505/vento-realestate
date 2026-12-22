@@ -207,6 +207,22 @@ export const approvalChange = z.object({
 export type ApprovalChange = z.infer<typeof approvalChange>
 
 /** What the plug-in's `describe` computed once at request time. Never secrets or raw ids. */
+/**
+ * The record a request is about, for screens that open it directly rather than reading
+ * `recordLink` or `changes` (decision 0038): a BoQ import, or its Undo, waiting for approval.
+ * Only people who can see the request get its summary.
+ */
+export const approvalSubjectRef = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('import_job'),
+    /** `import`: approving adds its rows; `undo`: approving removes its items. */
+    change: z.enum(['import', 'undo']),
+    jobId: id,
+    projectId: id,
+  }),
+])
+export type ApprovalSubjectRef = z.infer<typeof approvalSubjectRef>
+
 export const approvalSummary = z.object({
   /** "Discount 8% · Unit C-05", "Site engineer: permissions". */
   title: z.string(),
@@ -221,6 +237,13 @@ export const approvalSummary = z.object({
    * Optional: summaries stored before it existed still parse.
    */
   actionLabel: z.string().nullish(),
+  /**
+   * A line under the changes, in the plug-in's words: "Undo available until 9 Dec 2026".
+   * Optional: older summaries parse.
+   */
+  note: z.string().nullish(),
+  /** Set by plug-ins whose record opens on its own screen. Optional: older summaries parse. */
+  subjectRef: approvalSubjectRef.nullish(),
 })
 export type ApprovalSummary = z.infer<typeof approvalSummary>
 

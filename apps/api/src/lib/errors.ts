@@ -19,7 +19,7 @@ export function notFound(
 export function badRequest(
   reason: BadRequestReason,
   message: string,
-  extra?: { swapSuggested?: boolean },
+  extra?: { swapSuggested?: boolean; fileIds?: string[] },
 ) {
   return new ORPCError('BAD_REQUEST', { message, data: { reason, ...extra } })
 }
@@ -78,8 +78,24 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 }
 
 /**
+ * A foreign key refused the write, optionally a named one: foreign_key_violation (23503, a
+ * reference to a row that's gone, or a NO ACTION key) or restrict_violation (23001, an ON DELETE
+ * or ON UPDATE RESTRICT key: slice 4's BoQ item on a purchase order, a project's company).
+ */
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
+  const e = findPgError(error)
+  return (
+    (e?.code === '23503' || e?.code === '23001') && (!constraint || e.constraint === constraint)
+  )
+}
+
+/**
  * The guard triggers (0008 roles, 0017 approvals, 0019 files, 0021 land, 0023 encumbrances,
- * 0026 boundaries and coordinate systems), named in CONSTRAINT.
+ * 0026 boundaries and coordinate systems, 0028 projects, 0031 project limits, 0033 the site
+ * diary, 0035 and 0037 costs and imports, 0039 budget controls, 0041 vendors and statutory
+ * rules, 0043 requests and purchase orders, 0045 goods received, 0047 sales, 0050 buyers and KYC,
+ * 0053 payment plan templates, 0055 branding and price sheet links, 0057 sales, 0062 receipts, 0072 imported sales), named in
+ * CONSTRAINT.
  */
 export type GuardName =
   | 'members_role_not_archived'
@@ -111,6 +127,140 @@ export type GuardName =
   | 'coordinate_system_defaults_fixed'
   | 'coordinate_system_defaults_code_exists'
   | 'coordinate_system_defaults_no_backdating'
+  | 'projects_never_deleted'
+  | 'project_children_writable'
+  | 'project_children_fixed'
+  | 'project_parcels_parcel_active'
+  | 'project_phases_remove_unstarted'
+  | 'project_areas_never_deleted'
+  | 'project_milestones_done_kept'
+  | 'milestone_evidence_append_only'
+  | 'milestone_evidence_purpose'
+  | 'projects_no_truncate'
+  | 'project_limits_project_active'
+  | 'project_limits_fixed'
+  | 'project_limits_no_truncate'
+  | 'diary_never_deleted'
+  | 'diary_entries_immutable'
+  | 'diary_entries_content_window'
+  | 'diary_photos_fixed'
+  | 'diary_photos_purpose'
+  | 'project_issues_fixed'
+  | 'phase_budget_matches'
+  | 'phase_original_budget_fixed'
+  | 'material_rates_append_only'
+  | 'materials_never_deleted'
+  | 'materials_unit_fixed'
+  | 'boq_items_same_unit'
+  | 'boq_items_fixed'
+  | 'projects_budget_baseline_fixed'
+  | 'import_jobs_flow'
+  | 'import_jobs_never_deleted'
+  | 'import_job_rows_staged_only'
+  | 'boq_items_import_staged'
+  | 'budget_baselines_append_only'
+  | 'projects_budget_baseline_forward'
+  | 'contacts_never_deleted'
+  | 'vendor_profiles_never_deleted'
+  | 'contacts_roles_kept'
+  | 'vendor_registrations_append_only'
+  | 'vendor_registrations_purpose'
+  | 'statutory_rules_no_overlap'
+  | 'statutory_rules_fixed'
+  | 'statutory_rules_no_truncate'
+  | 'purchase_orders_flow'
+  | 'purchase_orders_approved_by_engine'
+  | 'purchase_orders_fixed_after_draft'
+  | 'purchase_orders_never_deleted'
+  | 'purchase_order_lines_draft_only'
+  | 'purchase_order_subtotal_matches'
+  | 'material_requests_never_deleted'
+  | 'material_request_lines_fixed'
+  | 'goods_receipts_append_only'
+  | 'goods_receipts_po_open'
+  | 'goods_receipts_vendor_matches'
+  | 'goods_receipt_lines_fixed'
+  | 'goods_receipt_lines_rate_matches'
+  | 'goods_receipt_within_order'
+  | 'goods_receipt_photos_fixed'
+  | 'goods_receipt_photos_purpose'
+  | 'parcel_status_retired'
+  | 'sales_children_writable'
+  | 'units_never_deleted'
+  | 'sales_fixed'
+  | 'price_lists_approved_frozen'
+  | 'price_lists_approved_by_engine'
+  | 'sales_no_truncate'
+  | 'buyer_profiles_never_deleted'
+  | 'buyer_kyc_never_deleted'
+  | 'organization_data_keys_kept'
+  | 'contacts_buyer_identity'
+  | 'buyer_kyc_documents_append_only'
+  | 'buyer_kyc_documents_purpose'
+  | 'buyer_kyc_reviews_append_only'
+  | 'buyer_kyc_status_moves'
+  | 'payment_plan_templates_fixed'
+  | 'payment_plan_template_projects_fixed'
+  | 'payments_no_truncate'
+  | 'brandings_organization_kept'
+  | 'brandings_fixed'
+  | 'brandings_logo_purpose'
+  | 'files_image_size_fixed'
+  | 'price_sheet_links_never_deleted'
+  | 'price_sheet_links_fixed'
+  | 'price_sheet_links_turn_off'
+  | 'branding_no_truncate'
+  | 'sales_history_kept'
+  | 'reservations_flow'
+  | 'subscriptions_flow'
+  | 'subscription_charges_append_only'
+  | 'sales_documents_fixed'
+  | 'sales_documents_file_purpose'
+  | 'units_status_moves'
+  | 'schedule_rows_fixed'
+  | 'schedule_rows_balance'
+  | 'payments_history_kept'
+  | 'payments_append_only'
+  | 'receipts_born'
+  | 'receipts_flow'
+  | 'receipts_reversal_recorded'
+  | 'receipt_allocations_fit'
+  | 'collection_accounts_fixed'
+  | 'collection_accounts_writable'
+  | 'sales_applications_never_deleted'
+  | 'sales_applications_fixed'
+  | 'sales_applications_status_moves'
+  | 'sales_application_details_born'
+  | 'sales_application_details_fixed'
+  | 'sales_application_details_erased_only'
+  | 'sales_applications_erased_clean'
+  | 'files_copy_settles'
+  | 'files_copy_source'
+  | 'application_form_options_kept'
+  | 'application_form_options_fixed'
+  | 'import_jobs_born_staged'
+  | 'import_jobs_undone_now'
+  | 'import_stamp_born'
+  | 'import_stamp_fixed'
+  | 'units_born'
+  | 'unit_allocations_flow'
+  | 'unit_allocations_unit_matches'
+  | 'unit_allocations_kept'
+  | 'sales_contract_versions_flow'
+  | 'sales_calls_flow'
+  | 'payment_reminders_flow'
+  | 'payment_reminder_rows_flow'
+  | 'payment_reminder_requests_kept'
+  | 'refunds_flow'
+  | 'refund_payments_fit'
+  | 'subscription_endings_flow'
+  | 'subscriptions_ended_has_ending'
+  | 'receipts_sale_not_ended'
+  // Sales slice 8 (0087): reschedules, their rows and moved allocations.
+  | 'receipt_allocations_moved'
+  | 'schedule_rows_rescheduled'
+  | 'schedule_reschedules_flow'
+  | 'schedule_reschedules_rows'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -119,6 +269,17 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
+export function isDeadlock(error: unknown): boolean {
+  return findPgError(error)?.code === '40P01'
+}
+
+/** A CHECK constraint (not a guard trigger) refused the write: check_violation naming it. */
+export function isCheckViolation(error: unknown, constraint: string): boolean {
+  const e = findPgError(error)
+  return e?.code === '23514' && e.constraint === constraint
 }
 
 type PgError = { code?: string; constraint?: string }

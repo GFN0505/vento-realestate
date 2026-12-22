@@ -46,7 +46,7 @@ export function TeamTable({ rows, onOpen }: Props) {
               Role
             </th>
             <th scope="col" className={th}>
-              Company access
+              Access
             </th>
             <th scope="col" className={th}>
               Two-step

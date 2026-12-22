@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { entityLimit } from '@vento/shared'
+import { entityLimit, projectLimit } from '@vento/shared'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ApprovalPlugin, ExecuteResult } from '@/approvals/plugin'
-import { entities } from '@/db/schema'
+import { entities, projects } from '@/db/schema'
 import { deliverInvitations } from './delivery'
 import { createApprovedOwnerInvitation, type OwnerInvitationPayload } from './invitations.service'
 
@@ -15,6 +15,8 @@ export const ownerInvitationPayload = z.object({
   email: z.string().min(3).max(254),
   roleId: z.uuid(),
   entityIds: entityLimit,
+  /** Requests saved before project limits read as no project limit. */
+  projectIds: projectLimit.default(null),
   /** Resending this owner invitation (security M2): on approval it's revived, not re-created. */
   resendOf: z.uuid().optional(),
 })
@@ -59,6 +61,22 @@ export const ownerInvitationPlugin: ApprovalPlugin<OwnerInvitationPayload, Owner
             )
               .map((e) => e.name)
               .join(', ')
+      const projectNames = p.projectIds
+        ? (
+            await tx
+              .select({ name: projects.name })
+              .from(projects)
+              .where(
+                and(
+                  eq(projects.organizationId, ctx.organizationId),
+                  inArray(projects.id, p.projectIds),
+                ),
+              )
+              .orderBy(projects.name)
+          )
+            .map((r) => r.name)
+            .join(', ')
+        : null
       return {
         entityId: null,
         summary: {
@@ -69,7 +87,9 @@ export const ownerInvitationPlugin: ApprovalPlugin<OwnerInvitationPayload, Owner
           changes: [
             { field: 'Email', before: null, after: p.email },
             { field: 'Role', before: null, after: 'Owner' },
-            { field: 'Companies', before: null, after: names },
+            projectNames
+              ? { field: 'Projects', before: null, after: projectNames }
+              : { field: 'Companies', before: null, after: names },
           ],
         },
       }

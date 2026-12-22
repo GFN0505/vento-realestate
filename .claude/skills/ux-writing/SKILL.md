@@ -13,7 +13,7 @@ Clear, warm, professional. Like a capable colleague, not a robot or a salesperso
 2. **Specific over generic.** "Unit B12 already has an active subscription" — never "An error occurred".
 3. **Verbs on buttons**, naming the object: "Record receipt", "Send reminder", "Allocate unit", "Log site visit". Never "Submit", "OK" or "Yes".
 4. **Confirm with consequences:** title asks, body explains, button repeats the action and amount. "Record $12,500 receipt from Ada Obi at ₦1,550/$?" → "Record receipt".
-5. **Sentence case** everywhere. Numbers as digits. Money always with its currency: `₦2,500,000.00`, `$12,500.00` (or `₦2.5M` in compact stats), with the NGN equivalent beside foreign amounts. Dates as `25 Nov 2026`.
+5. **Sentence case** everywhere. Numbers as digits. Money always with its currency: `₦2,500,000.00`, `$12,500.00` (compact stats and facts: `₦2.5m`, `₦3.1bn`, `₦930m`, lower-case units as the Projects spec writes them), with the NGN equivalent beside foreign amounts. BoQ, budget and rates screens drop `.00` on whole naira (`₦3,050,000,000`, `₦9,812.50`). Dates as `25 Nov 2026`.
 6. **Short:** buttons 1–3 words, toasts under 8 words, errors under 2 sentences.
 7. **Domain terms** from `docs/DOMAIN.md` only. Never show internal codes, ids or technical errors.
 8. **No blame.** "That date is before the subscription date" — not "You entered an invalid date".

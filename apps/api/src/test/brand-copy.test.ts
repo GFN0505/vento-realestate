@@ -6,6 +6,7 @@ import { approvalDecidedEmail } from '@/email/templates/approval-decided'
 import { approvalNeededEmail } from '@/email/templates/approval-needed'
 import { approvalNoApproverEmail } from '@/email/templates/approval-no-approver'
 import { approvalRuleChangedEmail } from '@/email/templates/approval-rule-changed'
+import { budgetSupersededEmail } from '@/email/templates/budget-superseded'
 import { encumbranceRecordedEmail } from '@/email/templates/encumbrance-recorded'
 import { invitationEmail } from '@/email/templates/invitation'
 import type { RenderedEmail } from '@/email/templates/layout'
@@ -18,12 +19,14 @@ import {
 } from '@/email/templates/platform-notices'
 import { resetPassword } from '@/email/templates/reset-password'
 import * as alerts from '@/email/templates/security-alert'
+import { statementEmail } from '@/email/templates/statement'
 import { trialEndingEmail } from '@/email/templates/trial-ending'
 import {
   existingAccountSignUp,
   existingStaffAccountSignUp,
   verifyEmail,
 } from '@/email/templates/verify-email'
+import { statementFixture } from './letter-snapshots'
 
 // The product is always "Vento Real Estate" (decision 0022, admin-console plan §1b.14). Scans the
 // API and shared code (comments aside), every rendered email, and the help articles. A failure
@@ -214,6 +217,20 @@ const EMAILS: [string, RenderedEmail][] = [
     }),
   ],
   [
+    'budgetSupersededEmail',
+    budgetSupersededEmail({
+      ownerName: 'Olumide Bankole',
+      organizationName: 'Vento Homes Ltd',
+      projectName: 'Victoria Gardens Phase 2',
+      fromTotal: '₦3,050,000,000',
+      toTotal: '₦3,100,000,000',
+      version: 2,
+      reason: 'The bank signed the revised BoQ',
+      ...at,
+      url: 'http://x',
+    }),
+  ],
+  [
     'superAdminBackupCodesEmail',
     superAdminBackupCodesEmail({ name: 'Ada', at: '14:30', activityUrl: 'http://x' }),
   ],
@@ -229,6 +246,8 @@ const EMAILS: [string, RenderedEmail][] = [
       url: 'http://x/land',
     }),
   ],
+  // A buyer email in the developer's branding: no Vento Real Estate mark at all (decision 0045).
+  ['statementEmail', statementEmail(statementFixture())],
 ]
 
 /** What a reader sees in the HTML: no tags, entities as characters. */

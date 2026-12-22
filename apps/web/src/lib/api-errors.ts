@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { toast } from 'sonner'
+import { type ExternalToast, toast } from 'sonner'
 import { connection } from '@/lib/connection'
 import { GENERIC_ERROR, NETWORK_ERROR } from '@/lib/error-copy'
 import { errorReason, isOrganizationChanged } from '@/lib/error-data'
@@ -16,16 +16,23 @@ export const OFFLINE_SAVE_ERROR =
  * that's out of date (the page reloads into the right organization with its own notice).
  */
 export function toastApiError(error: unknown) {
+  toastApiErrorAt(error, undefined)
+}
+
+/** toastApiError with toast options, e.g. the site diary's bottom-centre position. */
+export function toastApiErrorAt(error: unknown, options: ExternalToast | undefined) {
   if (isHandledElsewhere(error)) return
   if (isAccessChanged(error)) {
     // Calm, not an error: their role changed under them; a reload shows what they may do now.
     toast(apiErrorMessage(error), {
+      ...options,
       duration: Number.POSITIVE_INFINITY,
       action: { label: 'Reload', onClick: reloadPage },
     })
     return
   }
-  toast.error(apiErrorMessage(error))
+  if (options) toast.error(apiErrorMessage(error), options)
+  else toast.error(apiErrorMessage(error))
 }
 
 /** A write refused because the person's own access changed mid-action ("Reload the page…"). */
@@ -49,6 +56,8 @@ export function isHandledElsewhere(error: unknown): boolean {
   )
 }
 
+const UNREACHABLE = new Set([502, 503, 504])
+
 /**
  * Copy for a failed oRPC call. Known errors carry end-user copy from the spec in `message`;
  * anything else (a dropped connection, a 500) gets a calm generic line.
@@ -56,7 +65,9 @@ export function isHandledElsewhere(error: unknown): boolean {
 export function apiErrorMessage(error: unknown): string {
   if (!connection.isOnline()) return OFFLINE_SAVE_ERROR
   if (error instanceof ORPCError) {
-    return error.defined || error.status < 500 ? error.message : GENERIC_ERROR
+    if (error.defined || error.status < 500) return error.message
+    // A gateway that couldn't reach the API (a proxy's 502/503/504): the line, not our server.
+    return UNREACHABLE.has(error.status) ? NETWORK_ERROR : GENERIC_ERROR
   }
   return error instanceof TypeError ? NETWORK_ERROR : GENERIC_ERROR
 }

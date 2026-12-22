@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { defaultPermissions, defaultRole } from './default-roles'
 import { emptyPermissionSet } from './permissions'
-import { createRoleInput, entityLimit, updateRoleInput } from './schema'
+import {
+  createInvitationsInput,
+  createRoleInput,
+  entityLimit,
+  projectLimit,
+  updateMemberAccessInput,
+  updateRoleInput,
+} from './schema'
 
 const roleId = '01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e0f'
 
@@ -50,5 +57,34 @@ describe('entityLimit', () => {
     expect(entityLimit.safeParse([]).error?.issues[0]?.message).toBe(
       'Choose at least one company, or allow all',
     )
+  })
+})
+
+describe('project access (decision 0030)', () => {
+  const projectId = '01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e1a'
+
+  it('keeps an omitted project limit omitted on a member, and needs at least one project when set', () => {
+    const access = { memberId: roleId, roleId, entityIds: null }
+    expect(updateMemberAccessInput.parse(access).projectIds).toBeUndefined()
+    expect(updateMemberAccessInput.parse({ ...access, projectIds: null }).projectIds).toBeNull()
+    expect(projectLimit.safeParse([]).error?.issues[0]?.message).toBe('Choose at least one project')
+  })
+
+  it('takes companies or projects, never both', () => {
+    const access = { memberId: roleId, roleId, entityIds: [roleId], projectIds: [projectId] }
+    const both = updateMemberAccessInput.safeParse(access)
+    expect(both.error?.issues[0]).toMatchObject({
+      path: ['projectIds'],
+      message: 'Choose companies or projects, not both',
+    })
+    const invite = createInvitationsInput.safeParse({
+      items: [{ email: 'halima@ventohomes.ng', roleId }],
+      entityIds: [roleId],
+      projectIds: [projectId],
+    })
+    expect(invite.error?.issues[0]?.message).toBe('Choose companies or projects, not both')
+    expect(updateMemberAccessInput.parse({ ...access, entityIds: null }).projectIds).toEqual([
+      projectId,
+    ])
   })
 })

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type Checklist, defaultPermissions, defaultRole } from '@vento/shared'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shellUi } from '@/features/shell/shell-ui'
 import { testMe } from '@/test/me'
@@ -20,6 +21,17 @@ const checklist = (overrides: Partial<Checklist> = {}): Checklist => ({
   ],
   ...overrides,
 })
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({
+    children,
+    search,
+  }: {
+    children: ReactNode
+    search: { project?: string; sheet?: string }
+  }) => <a href={`/sales/units?project=${search.project}&sheet=${search.sheet}`}>{children}</a>,
+}))
 
 function renderChecklist(data: Checklist) {
   return renderWithMe(<SetupChecklist />, testMe('owner'), undefined, (queryClient) =>
@@ -46,6 +58,25 @@ describe('SetupChecklist', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Invite people' }))
 
     expect(open).toHaveBeenCalledOnce()
+  })
+
+  it("names the project in Sales' step and opens Add units on it", () => {
+    const items = [
+      ...checklist().items,
+      {
+        key: 'first_units' as const,
+        done: false,
+        detail: null,
+        project: { id: 'p1', name: 'Victoria Gardens Phase 2' },
+      },
+    ]
+    renderChecklist(checklist({ items }))
+
+    expect(screen.getByText('Add units to Victoria Gardens Phase 2')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add units' })).toHaveAttribute(
+      'href',
+      '/sales/units?project=p1&sheet=add',
+    )
   })
 
   it('says so when everything is done, with Hide checklist', () => {

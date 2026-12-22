@@ -6,7 +6,8 @@ import { HrefLink } from '@/components/href-link'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { useOnline } from '@/lib/connection'
-import { ageText, amountText, requestState } from './approval-words'
+import { ageText, amountText, policyLine, requestState } from './approval-words'
+import { SeeImportRows, waitingImport } from './boq-import-rows'
 import { ChangesTable } from './changes-table'
 import { DecisionForm } from './decision-form'
 import { StepsChain } from './steps-chain'
@@ -29,6 +30,7 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
   const amount = detail.amount ? amountText(detail.amount) : null
   const pending = detail.status === 'pending'
   const state = requestState(detail)
+  const rows = waitingImport(detail)
   return (
     <article aria-labelledby="approval-title" className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -37,6 +39,10 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
             {detail.summary.title}
           </h2>
           <RecordLink detail={detail} />
+          {/* A fact about the request beside its title ("Undo available until 9 Dec 2026"). */}
+          {detail.summary.note && (
+            <span className="text-muted-foreground text-xs">{detail.summary.note}</span>
+          )}
           {!pending && (
             <StatusBadge tone={state.tone} className="mt-1 w-fit max-w-full">
               <span className="truncate">{state.label}</span>
@@ -52,7 +58,11 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
           </div>
         )}
       </header>
-      <ChangesTable changes={detail.summary.changes} />
+      <ChangesTable
+        changes={detail.summary.changes}
+        adds={detail.summary.subjectRef?.change === 'import'}
+      />
+      {rows && <SeeImportRows {...rows} requestId={detail.id} />}
       <div className="flex items-start gap-3 rounded-[10px] bg-muted/40 px-3.5 py-3">
         <Avatar
           name={detail.makerName}
@@ -66,7 +76,7 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
       </div>
       <p className="flex items-start gap-2 text-muted-foreground text-xs leading-relaxed">
         <ShieldIcon aria-hidden className="mt-px size-3.5 shrink-0" />
-        {detail.policy}
+        {policyLine(detail.actionKey, detail.policy)}
       </p>
       <StepsChain makerName={detail.makerName} createdAt={detail.createdAt} steps={detail.steps} />
       {detail.endedNote && <Note>{detail.endedNote}</Note>}
@@ -109,10 +119,10 @@ function RecordLink({ detail }: { detail: ApprovalRequestDetail }) {
 export function OwnRequestNote({
   detail,
 }: {
-  detail: Pick<ApprovalRequestDetail, 'id' | 'reviewerHint' | 'canCancel'>
+  detail: Pick<ApprovalRequestDetail, 'id' | 'reviewerHint' | 'canCancel' | 'actionKey'>
 }) {
   const online = useOnline()
-  const cancel = useCancelRequest()
+  const cancel = useCancelRequest(undefined, detail.actionKey)
   return (
     <div className="flex flex-col gap-3">
       <p

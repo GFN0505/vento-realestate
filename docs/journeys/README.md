@@ -38,35 +38,42 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-ONB-10 | Require two-step for everyone | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built |
 | J-ONB-12 | Set approval rules | Owner | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
 | J-ONB-13 | Find out who changed something (audit log) | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | built (brick 4) |
+| J-ONB-14 | Brand your documents | Owner / admin | [01-onboarding-and-access](01-onboarding-and-access.md) | changed (built; company fields on Settings → Branding; no checklist item yet) |
 | J-LND-01 | Register a parcel and start title perfection | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`; boundary in slice 3) |
 | J-LND-02 | Move a title stage forward with evidence | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 1, on `feat/land-web`) |
 | J-LND-03 | Record and clear an encumbrance | Land & legal | [02-land-and-title](02-land-and-title.md) | built (slice 2, on `feat/land-encumbrances-web`) |
-| J-PRJ-01 | Create a project with phases, budget and BoQ | Project manager | [03-projects-and-site](03-projects-and-site.md) | draft |
-| J-PRJ-02 | Log a site diary entry from site | Site engineer | [03-projects-and-site](03-projects-and-site.md) | draft |
+| J-PRJ-01 | Create a project with phases, budget and BoQ | Project manager | [03-projects-and-site](03-projects-and-site.md) | built |
+| J-PRJ-02 | Log a site diary entry from site (and read the diary) | Site engineer, PM | [03-projects-and-site](03-projects-and-site.md) | built (slice 2) |
 | J-PRJ-03 | Request materials, raise and receive a PO | Site engineer, PM | [03-projects-and-site](03-projects-and-site.md) | draft |
 | J-PRJ-04 | Complete a milestone that bills buyers | Project manager | [03-projects-and-site](03-projects-and-site.md) | draft |
+| J-PRJ-05 | Keep a project's progress current | Project manager | [03-projects-and-site](03-projects-and-site.md) | built (slice 1) |
+| J-PRJ-06 | Resolve a site issue | Project manager | [03-projects-and-site](03-projects-and-site.md) | built (slice 2) |
 | J-SAL-01 | Add units and a price list | Sales manager | [04-sales](04-sales.md) | draft |
 | J-SAL-02 | Lead to site inspection to sale | Sales agent | [04-sales](04-sales.md) | draft |
 | J-SAL-03 | New subscription with a payment plan | Sales agent | [04-sales](04-sales.md) | draft |
-| J-SAL-04 | Chase overdue instalments | Sales manager | [04-sales](04-sales.md) | draft |
+| J-SAL-04 | Chase overdue instalments | Sales manager | [04-sales](04-sales.md) | built |
 | J-SAL-05 | Reschedule a payment plan | Sales manager + approver | [04-sales](04-sales.md) | draft |
-| J-SAL-06 | Default, cancel and refund | Sales manager + finance | [04-sales](04-sales.md) | draft |
+| J-SAL-06 | Default, cancel and refund | Sales manager + finance | [04-sales](04-sales.md) | built (slice 7) |
 | J-SAL-07 | Allocate and hand over a unit | Sales, PM, facility | [04-sales](04-sales.md) | draft |
 | J-SAL-08 | Pay a realtor's commission | Sales manager + finance | [04-sales](04-sales.md) | draft |
-| J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | draft |
+| J-SAL-09 | Add a buyer | Sales manager / agent | [04-sales](04-sales.md) | built (slice 2) |
+| J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | changed (built; §8 table, no QR, combined sheet) |
+| J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
+| J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | draft |
 | J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
-| J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | draft |
-| J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | draft |
+| J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | built (changed) |
+| J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | built |
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
+| J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-FAC-01 | Bill service charge for a quarter | Facility manager | [07-facility](07-facility.md) | draft |
 | J-FAC-02 | Resolve a resident's maintenance request | Facility manager | [07-facility](07-facility.md) | draft |
-| J-CMP-01 | Verify a buyer's KYC | Sales / compliance | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
+| J-CMP-01 | Verify a buyer's KYC | Sales / compliance | [08-compliance-and-documents](08-compliance-and-documents.md) | built (manual, slice 2) |
 | J-CMP-02 | Review an AML flag | Compliance officer | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-CMP-03 | Renew an expiring permit | Land & legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
 | J-DOC-01 | Generate, approve and e-sign a contract of sale | Sales + legal | [08-compliance-and-documents](08-compliance-and-documents.md) | draft |
@@ -178,6 +185,28 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - Add parcel remembers the **last state and company per organization on this device**; the switcher's company, or the only one, still comes first.
 - A stage update's **Undo lasts the toast (8 seconds)** on screen; the server allows it for 2 minutes by its author.
 - Land & legal's queue, Title pipeline and phone **Upload document** show for the **Land & legal role only**; owners and admins keep their executive tiles and get land items on Home with slice 2 (the MD's blocker item).
+
+**Still need the owner's yes ([Sales & CRM](../specs/sales-and-crm.md) open questions)**
+- A reservation holds a unit **72 hours**, extended once; an offer is valid **7 days**; it lapses only when **nothing** was received.
+- Discounts up to **5%** need no approval; above it the **Owner** approves; new price lists need **Finance**.
+- The allocation letter is offered at **50% paid** (the boards say 40%), with KYC verified and no approval.
+- Ending a sale with money received needs **Finance, then Owner**; with nothing received, no approval.
+- Letters go by **email and Share** in Release 1; WhatsApp templates follow `platform.whatsapp`.
+
+**Settled by the owner (8 Dec 2026, [Payments & collections](../specs/payments-and-collections.md) open questions)**
+- Payment plans are **organization-wide** (each for all or chosen projects), set by **Owner and Admin**, with four starter plans; a plan may carry a **price change %** (outright 5% off, 24 months +12%).
+- Instalments are **rounded up to the whole naira** (or pound, dollar, euro) and the **last instalment takes what's left**; due dates **never move for weekends or holidays**; overdue the **day after**, with **no grace period**.
+- Receipts apply **oldest due first only**; anything beyond the balance is kept as **credit**; recording needs **no approval**, reversing needs **Finance** and the recorder can't approve; cheques are recorded **once cleared**.
+- **Cash at or above ₦5m (individual) or ₦10m (company)** is held for AML review: counted on the balance at once, the receipt sent once someone else clears it (limits are statutory rules to verify).
+- Release 1 takes a receipt **in the plan's own currency only**; naira on a GBP plan is R2.
+- "Deposit paid" is the **deposit row alone**; % paid includes charges and is **rounded down**.
+- A receipt dated within the offer but recorded after the offer lapsed is refused; sales starts a **new subscription** (no reinstatement).
+- Receipt numbers run **per organization** (`RCT-0001`), like SUB, LO and PO.
+
+**Still need the owner's yes ([Sales & CRM](../specs/sales-and-crm.md) questions 17–18, 8 Dec 2026)**
+- The application form has its **own flag** (`sales.applications`) so it can wait for its security review.
+- A declined application's personal data and files are **erased after 90 days**.
+- Defaults chosen with the additions: application links work **once** and expire after **14 days**; at most **500 open links** per organization; the price sheet link allows **30 views a minute per IP and 600 an hour per link**; the form **20 views and 5 submits a minute per IP**, locking a link after **10 refused submits**; no third-party CAPTCHA.
 
 **Still need the owner's yes (Land & title slice 2 build)**
 - A list chip **Blocking sales** sits beside **Encumbered**, and the Home tile opens it (Encumbered includes non-blocking mortgages).

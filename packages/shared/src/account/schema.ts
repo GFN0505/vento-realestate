@@ -5,6 +5,9 @@ import { id } from '../common/schemas'
 import { availableFeature, mePlan } from '../features/schema'
 import { twoStepRequirement } from './security'
 
+/** A project the member is limited to (decision 0030). */
+export const meProject = z.object({ id, name: z.string(), archived: z.boolean() })
+
 /** Where the web sends a signed-in person next. The server decides; the web only follows. */
 export const nextStep = z.enum([
   'onboarding_organization',
@@ -50,8 +53,18 @@ export const me = z.object({
     .object({
       id,
       role: roleRef,
-      /** null = all entities. */
+      /**
+       * null = all entities. For a member limited to projects, the companies of those projects
+       * (decision 0030).
+       */
       entityIds: z.array(id).nullable(),
+      /** null = not limited to projects; otherwise the projects, archived ones included. */
+      projectIds: z.array(id).nullable(),
+      /**
+       * The same projects by name, with `archived` (read-only, and not in `projects.options`),
+       * sorted by name; null when not limited to projects.
+       */
+      projects: z.array(meProject).nullable(),
       permissions: permissionSet,
     })
     .nullable(),
@@ -87,6 +100,7 @@ export const me = z.object({
   canSeeApprovals: z.boolean(),
 })
 export type Me = z.infer<typeof me>
+export type MeProject = z.infer<typeof meProject>
 
 export const switchOrganizationInput = z.strictObject({ organizationId: id })
 export type SwitchOrganizationInput = z.infer<typeof switchOrganizationInput>

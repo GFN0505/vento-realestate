@@ -34,4 +34,7 @@ configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => {
   cleanup()
+  // The connection state is module-wide: a test that went offline (or whose failed request
+  // started the health probe) mustn't leave the next test offline.
+  window.dispatchEvent(new Event('online'))
 })

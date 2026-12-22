@@ -50,7 +50,13 @@ describe('access.member.make_owner: making someone an owner', () => {
       expect(detail).toMatchObject({
         title: 'Make Aisha Bello an owner',
         approveLabel: 'Make Aisha Bello an owner',
-        summary: { changes: [{ field: 'Role', before: 'Admin', after: 'Owner' }] },
+        summary: {
+          changes: [
+            { field: 'Role', before: 'Admin', after: 'Owner' },
+            // Always shown, so the approver sees what access an owner would keep.
+            { field: 'Access', before: 'All companies', after: 'All companies' },
+          ],
+        },
       })
       await approver.client.approvals.decide({
         requestId: sent.outcome.requestId,

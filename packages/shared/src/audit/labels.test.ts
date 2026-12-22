@@ -65,6 +65,19 @@ describe('audit action labels', () => {
     ).toBe('Approved step 1: Site engineer')
   })
 
+  it('counts the delivery-note photos a person viewed on a project', () => {
+    const e = (count: number) => ({
+      targetLabel: 'Victoria Gardens Phase 2',
+      metadata: { purpose: 'delivery_note', disposition: 'inline', receiptId: 'r', count },
+    })
+    expect(auditWhat('projects.file.link_issued', e(3))).toBe(
+      'Viewed 3 delivery-note photos · Victoria Gardens Phase 2',
+    )
+    expect(auditWhat('projects.file.link_issued', e(1))).toBe(
+      'Viewed a delivery-note photo · Victoria Gardens Phase 2',
+    )
+  })
+
   it('reads an action it does not know as words, never its code', () => {
     expect(auditWhat('payroll.run_posted', blank)).toBe('Made a change')
     expect(auditModuleOf('payroll.run_posted')).toBeNull()
@@ -90,6 +103,12 @@ describe('audit action labels', () => {
 })
 
 describe('auditFieldChanges', () => {
+  it('reads a superseded original budget as naira, not stored decimals', () => {
+    expect(
+      auditFieldChanges({ originalTotal: '3050000000.00' }, { originalTotal: '3112900000.00' }),
+    ).toEqual([{ label: 'Original budget', before: '₦3,050,000,000', after: '₦3,112,900,000' }])
+  })
+
   it('labels known fields and words their values', () => {
     expect(
       auditFieldChanges(
@@ -100,6 +119,21 @@ describe('auditFieldChanges', () => {
       { label: 'Role', before: 'Sales', after: 'Finance' },
       { label: 'Companies', before: 'Parkview SPV', after: 'All companies' },
       { label: 'Two-step required', before: 'No', after: 'Yes' },
+    ])
+  })
+
+  it('words a project limit as "Only A and B"', () => {
+    expect(
+      auditFieldChanges(
+        { projects: ['Victoria Gardens Phase 2'] },
+        { projects: ['Parkview Phase 1', 'Victoria Gardens Phase 2'] },
+      ),
+    ).toEqual([
+      {
+        label: 'Projects',
+        before: 'Only Victoria Gardens Phase 2',
+        after: 'Only Parkview Phase 1 and Victoria Gardens Phase 2',
+      },
     ])
   })
 

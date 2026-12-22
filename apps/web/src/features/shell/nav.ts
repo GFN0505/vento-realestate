@@ -4,11 +4,14 @@ import {
   Building,
   Building2,
   ChartColumn,
+  ClipboardList,
   FileText,
   House,
   LifeBuoy,
   type LucideIcon,
   MapPin,
+  NotebookPen,
+  Package,
   Settings,
   ShieldCheck,
   Tag,
@@ -33,8 +36,13 @@ export type NavKey =
   | 'approvals'
   | 'land'
   | 'projects'
+  | 'diary'
+  | 'rates'
+  | 'vendors'
+  | 'purchase-orders'
   | 'estates'
   | 'sales'
+  | 'contacts'
   | 'finance'
   | 'hr'
   | 'compliance'
@@ -68,6 +76,15 @@ export type NavItem = {
    * somewhere, or the person asked for an approval lately). Cosmetic: the server filters rows.
    */
   gate?: 'approvals'
+  /**
+   * A page inside another module (Site diary in Projects): it shares that module's permission
+   * and isn't a module of its own (not in Home's workspace grid, not the module's entry).
+   */
+  sub?: true
+  /** Phones: where the tab goes, when not `to` (the Diary tab opens the entry form). */
+  mobileTo?: string
+  /** Phones: the tab's shorter label. */
+  mobileLabel?: string
 }
 
 export const NAV: readonly NavItem[] = [
@@ -107,12 +124,67 @@ export const NAV: readonly NavItem[] = [
   {
     key: 'projects',
     flag: 'projects',
-    built: false,
+    built: true,
     module: 'projects',
     label: 'Projects',
     to: '/projects',
     summary: 'Phases, budgets and the site diary',
     icon: Building2,
+    group: 'main',
+  },
+  {
+    // Slice 2: the site diary across the member's projects. Its phone tab opens a new entry
+    // for those who add them (plan §8).
+    key: 'diary',
+    flag: 'projects.site_diary',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Site diary',
+    mobileLabel: 'Diary',
+    to: '/diary',
+    mobileTo: '/diary/new',
+    icon: NotebookPen,
+    group: 'main',
+  },
+  {
+    // Slice 3: the organization's dated prices, inside Projects (phones: in More).
+    key: 'rates',
+    flag: 'projects.costs',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Material rates',
+    to: '/material-rates',
+    icon: Package,
+    group: 'main',
+  },
+  {
+    // Slice 4: vendors and contractors, inside Projects (phones: in More). Users, an icon
+    // already in Home's first load (owner, 6 Dec: no new icon for the budget); HR & payroll
+    // shares it until HR ships its own.
+    key: 'vendors',
+    flag: 'projects.procurement',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Vendors',
+    to: '/vendors',
+    icon: Users,
+    group: 'main',
+  },
+  {
+    // Every purchase order across the viewer's projects (owner, 7 Dec 2026), inside Projects
+    // (phones: in More). ClipboardList, as ⌘K's PO results and the Purchases tab use it, so it
+    // doesn't read as Documents (FileText); about 0.2 KB of Home's first load (UI review).
+    key: 'purchase-orders',
+    flag: 'projects.procurement',
+    built: true,
+    module: 'projects',
+    sub: true,
+    label: 'Purchase orders',
+    to: '/purchase-orders',
+    icon: ClipboardList,
     group: 'main',
   },
   {
@@ -129,7 +201,7 @@ export const NAV: readonly NavItem[] = [
   {
     key: 'sales',
     flag: 'sales',
-    built: false,
+    built: true,
     module: 'sales',
     label: 'Sales',
     to: '/sales',
@@ -138,13 +210,29 @@ export const NAV: readonly NavItem[] = [
     group: 'main',
   },
   {
+    // Sales slice 2 (owner answer 9): one list of every person and company the viewer's roles
+    // may see, and each contact's profile, which is also a buyer's page. Inside Sales: it shares
+    // Sales view and its flag, and isn't in the workspace grid (phones: in More). Users, an icon
+    // already in Home's first load (code review: no new icon for the budget), as Vendors does.
+    key: 'contacts',
+    flag: 'sales',
+    built: true,
+    module: 'sales',
+    sub: true,
+    label: 'Contacts',
+    to: '/contacts',
+    icon: Users,
+    group: 'main',
+  },
+  {
+    // Payments slice 2: Receipts and Bank accounts.
     key: 'finance',
     flag: 'finance',
-    built: false,
+    built: true,
     module: 'finance',
     label: 'Finance',
     to: '/finance',
-    summary: 'Receipts, ledgers and tax',
+    summary: 'Receipts and bank accounts',
     icon: Wallet,
     group: 'main',
   },
@@ -222,7 +310,7 @@ export const MOBILE_TAB_PRIORITY: Record<SystemRoleKey, readonly NavKey[]> = {
   owner: ['approvals', 'projects', 'reports', 'sales'],
   admin: ['approvals', 'projects', 'reports', 'sales'],
   land_legal: ['land', 'documents', 'compliance'],
-  project_manager: ['projects', 'documents', 'compliance'],
+  project_manager: ['diary', 'projects', 'documents', 'compliance'],
   sales: ['sales', 'documents', 'compliance'],
   finance: ['finance', 'sales', 'reports'],
   hr: ['hr', 'documents'],
@@ -301,9 +389,10 @@ export function mobileTabs(access: NavAccess, roleKey: SystemRoleKey | null): Na
       item.key !== 'home' &&
       (item.key !== 'approvals' || priority?.includes('approvals') === true),
   )
+  // A page inside a module (Site diary) is a tab only where the role's priority names it.
   const picked = priority
     ? priority.flatMap((key) => modules.filter((item) => item.key === key))
-    : modules
+    : modules.filter((item) => !item.sub)
   const home = viewable.filter((item) => item.key === 'home')
   return [...home, ...picked.slice(0, MAX_MODULE_TABS)]
 }
@@ -315,7 +404,15 @@ export function footerNav(access: NavAccess): NavItem[] {
 
 /** The modules for Home's "Your workspace" grid: the sidebar's modules, without Overview. */
 export function workspaceModules(access: NavAccess): NavItem[] {
-  return visibleNav(access).filter((item) => item.group !== 'footer' && !OVERVIEW.has(item.key))
+  return visibleNav(access).filter(
+    (item) => item.group !== 'footer' && !OVERVIEW.has(item.key) && !item.sub,
+  )
+}
+
+/** Where a phone tab goes: the Diary tab opens a new entry only for those who can add one. */
+export function tabTarget(access: NavAccess, item: NavItem): string {
+  if (!item.mobileTo || !item.module) return item.to
+  return can(access.permissions, item.module, 'create') ? item.mobileTo : item.to
 }
 
 /** The role's modules that didn't fit in the tabs, for the More sheet. */
@@ -331,7 +428,7 @@ export function canViewModule(access: NavAccess, module: PermissionModule): bool
 }
 
 export function navItemForModule(module: PermissionModule): NavItem | undefined {
-  return NAV.find((item) => item.module === module)
+  return NAV.find((item) => item.module === module && !item.sub)
 }
 
 export function navItem(key: NavKey): NavItem {

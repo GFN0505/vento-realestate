@@ -32,6 +32,7 @@ import { entities, organizations } from './organization'
 // boundaries (slice 3, boundaries.ts) are a 1:1 table, so this row never carries their jsonb.
 // Catalog order lives in @vento/shared, not in the enums' order.
 
+// in_development and sold_out were dropped by 0048 (Sales slice 1).
 export const parcelStatus = pgEnum('parcel_status', PARCEL_STATUSES)
 export const parcelSizeUnit = pgEnum('parcel_size_unit', SIZE_UNITS)
 export const titleStageType = pgEnum('title_stage_type', TITLE_STAGE_TYPES)

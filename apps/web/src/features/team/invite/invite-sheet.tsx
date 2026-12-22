@@ -7,6 +7,7 @@ import { rolesQuery, useEffectiveAccess, useMe } from '@/features/preview/use-ef
 import { shellUi, useOverlay } from '@/features/shell/shell-ui'
 import { hasFinePointer } from '@/lib/pointer'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
+import { accessProjectsQuery, projectChoice } from '../project-access-field'
 import { grantableRoles } from '../role-notes'
 import { SheetFrame } from '../sheet-frame'
 import { teamListKey } from '../team-queries'
@@ -19,7 +20,7 @@ import { InviteRows } from './invite-rows'
 import { OwnerApprovalField } from './owner-approval-field'
 import { peopleLimit, planPlacesMessage } from './plan-places'
 import { RoleField } from './role-for-everyone'
-import { inviteDraft, useInviteDraft } from './use-invite-draft'
+import { inviteDraft, useInviteDraft, useKeepAvailableProjects } from './use-invite-draft'
 import { useResendInstead } from './use-resend-instead'
 import { NO_ERRORS, useSendInvitations, validateDraft } from './use-send-invitations'
 
@@ -37,6 +38,11 @@ export function InviteSheet() {
   const entities = useQuery(entitiesQuery())
   const picked = useCurrentEntity()
   const limits = me.member?.entityIds ?? null
+  const projectLimits = me.member?.projects ?? null
+  const projects = projectChoice(me)
+  const projectOptions = useQuery(accessProjectsQuery(open && Boolean(projects?.canPick)))
+  const projectNames = new Map(projectOptions.data?.items.map((p) => [p.id, p.name]))
+  useKeepAvailableProjects(projectOptions.data)
   const grantable = roles.data
     ? grantableRoles(roles.data.items, access.roleKey === 'owner')
     : undefined
@@ -49,7 +55,7 @@ export function InviteSheet() {
     inviteDraft.removeMany(sent)
     // Marked rows that were skipped stay, to fix or remove; otherwise the sheet is done.
     if (inviteDraft.get().rows.length > 0) return
-    inviteDraft.reset(limits)
+    inviteDraft.reset(limits, projectLimits)
     setTried(false)
     close()
   })
@@ -74,15 +80,14 @@ export function InviteSheet() {
     const fill = shellUi.takeInvitePrefill()
     const current = inviteDraft.get()
     const fresh = fill !== null || (current.rows.length === 0 && current.text === '')
-    if (fresh) inviteDraft.reset(limits)
+    if (fresh) inviteDraft.reset(limits, projectLimits)
     if (fill) {
       // A prefill (email and last role) wins over every default below.
       inviteDraft.add(fill.emails.join('\n'))
       if (fill.roleId) inviteDraft.setRole(fill.roleId)
-    } else if (fresh && picked.entity && !picked.locked) {
+    } else if (fresh && picked.entity && !picked.locked && !projectLimits) {
       // With one entity picked in the top bar, new people start with access to just that entity.
-      inviteDraft.setEntityMode('some')
-      inviteDraft.setEntityIds([picked.entity.id])
+      inviteDraft.setAccess({ mode: 'some', ids: [picked.entity.id], projectIds: [] })
     }
     setTried(false)
   }, [open])
@@ -112,7 +117,10 @@ export function InviteSheet() {
     }
     if (found.role) return roleRef.current?.focus()
     if (found.entities) {
-      return document.querySelector<HTMLElement>('[data-slot="checkbox"]')?.focus()
+      // The field opens on this render; focus its first tick box once it's there.
+      return requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-access-field] [data-slot="checkbox"]')?.focus(),
+      )
     }
     if (send.isPending) return
     const fits = next.left === null || next.sendable.length <= next.left
@@ -123,7 +131,7 @@ export function InviteSheet() {
 
   function cancel() {
     // Cancel discards on purpose; Esc and × keep what's typed for next time.
-    inviteDraft.reset(limits)
+    inviteDraft.reset(limits, projectLimits)
     close()
   }
 
@@ -195,13 +203,12 @@ export function InviteSheet() {
             )}
           </div>
           <AccessLine
-            value={{ mode: draft.entityMode, ids: draft.entityIds }}
-            onChange={(value) => {
-              inviteDraft.setEntityMode(value.mode)
-              inviteDraft.setEntityIds(value.ids)
-            }}
+            value={draft.access}
+            onChange={inviteDraft.setAccess}
             entities={entities.data?.items}
             limits={limits}
+            projects={projects}
+            projectNames={projectNames}
             error={errors.entities}
           />
           <OwnerApprovalField

@@ -4,19 +4,29 @@ import { isIP } from 'node:net'
 export const CLIENT_IP_HEADER = 'x-vento-client-ip'
 
 /**
- * The client's address. Behind a trusted proxy, the first entry of the configured header
- * (the proxy overwrites or appends it); otherwise the socket address. Invalid values are
- * ignored rather than trusted.
+ * The client's address. Behind trusted proxies, the entry `trustedHops` from the right of the
+ * configured header: each proxy appends the address it received from, so everything left of
+ * that is whatever the client chose to send and is never trusted (a header the proxy overwrites
+ * has one entry, hops 1). Without a header, the socket address. Invalid values are ignored.
  */
 export function resolveClientIp(
   headers: Headers,
   socketAddress: string | undefined,
   trustedHeader: string | undefined,
+  trustedHops = 1,
 ): string | null {
-  const raw = trustedHeader ? headers.get(trustedHeader)?.split(',')[0]?.trim() : socketAddress
+  const raw = trustedHeader ? fromRight(headers.get(trustedHeader), trustedHops) : socketAddress
   if (!raw) return null
   const unwrapped = raw.startsWith('::ffff:') && isIP(raw.slice(7)) === 4 ? raw.slice(7) : raw
   return isIP(unwrapped) ? unwrapped : null
+}
+
+function fromRight(value: string | null, hops: number): string | undefined {
+  const entries = (value ?? '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean)
+  return entries[entries.length - hops]
 }
 
 /**

@@ -201,17 +201,10 @@ export function documentWord(type: TitleDocumentType, name: string | null): stri
   return name ? `${word} (${name})` : word
 }
 
-export const PARCEL_STATUSES = [
-  'prospect',
-  'under_acquisition',
-  'acquired',
-  'titled',
-  'in_development',
-  'sold_out',
-] as const
+export const PARCEL_STATUSES = ['prospect', 'under_acquisition', 'acquired', 'titled'] as const
 export type ParcelStatus = (typeof PARCEL_STATUSES)[number]
 
-/** Set by a person; `titled` is automatic, the last two belong to Projects and Sales. */
+/** Set by a person; `titled` is automatic. */
 export const CHOSEN_PARCEL_STATUSES = [
   'prospect',
   'under_acquisition',
@@ -224,8 +217,6 @@ export const PARCEL_STATUS_LABELS: Readonly<Record<ParcelStatus, string>> = {
   under_acquisition: 'Under acquisition',
   acquired: 'Acquired',
   titled: 'Titled',
-  in_development: 'In development',
-  sold_out: 'Sold out',
 }
 
 /** A stage with no movement this long (Lagos days) is stalled on the Land & legal home. */

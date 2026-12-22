@@ -3,17 +3,19 @@ import { LazyNotFoundPage } from '@/components/errors/lazy-pages'
 import { AppShell } from '@/components/shell/app-shell'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 
-type ShellSearch = { entity?: string }
+type ShellSearch = { entity?: string; project?: string }
+
+const short = (v: unknown) => (typeof v === 'string' && v && v.length <= 64 ? v : undefined)
 
 export const Route = createFileRoute('/_app/_shell')({
   // Hand-written (no zod in the entry). Any short string is kept so an unavailable id can be
-  // reported once and dropped; the entity hook does that (decision 0014).
-  validateSearch: (search: Record<string, unknown>): ShellSearch =>
-    typeof search.entity === 'string' && search.entity.length > 0 && search.entity.length <= 64
-      ? { entity: search.entity }
-      : {},
-  // The entity stays selected across pages, back and forward.
-  search: { middlewares: [retainSearchParams(['entity'])] },
+  // reported once and dropped; the entity and project hooks do that (decisions 0014, 0030).
+  validateSearch: (search: Record<string, unknown>): ShellSearch => ({
+    entity: short(search.entity),
+    project: short(search.project),
+  }),
+  // The company and the project stay selected across pages, back and forward.
+  search: { middlewares: [retainSearchParams(['entity', 'project'])] },
   loader: ({ context }) => {
     // Not awaited: the switcher shows a skeleton; pages never wait for it.
     void context.queryClient.prefetchQuery(entitiesQuery())

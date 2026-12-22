@@ -24,6 +24,7 @@ import {
 import { and, desc, eq, inArray, like, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, lockViewer, type ServiceContext } from '@/access/context'
+import { effectiveEntityIdsSql } from '@/access/effective-limits'
 import { actionAvailable as featureHasAction } from '@/approvals/availability'
 import { type LoadedRule, loadRules } from '@/approvals/rules'
 import { webUrl } from '@/auth/hooks/deps'
@@ -61,7 +62,7 @@ type RuleInput = z.output<typeof approvalRuleInput>
 
 type Approver = { roleId: string; approves: PermissionModule[]; entityIds: string[] | null }
 
-/** Every active member's role, the modules it approves in and their company limits, in one query. */
+/** Every active member's role, the modules it approves in and their effective companies, in one query. */
 async function approvers(db: DbOrTx, organizationId: string): Promise<Approver[]> {
   const result = await db.execute<{
     role_id: string
@@ -72,8 +73,7 @@ async function approvers(db: DbOrTx, organizationId: string): Promise<Approver[]
       (select array_agg(rp.module::text) from role_permissions rp
         where rp.organization_id = m.organization_id and rp.role_id = m.role_id
           and rp.action = 'approve') as approves,
-      (select array_agg(l.entity_id) from member_entity_limits l
-        where l.organization_id = m.organization_id and l.member_id = m.id) as entity_ids
+      ${effectiveEntityIdsSql(sql`m.id`)} as entity_ids
     from members m
     where m.organization_id = ${organizationId} and m.status = 'active'`)
   return result.rows.map((r) => ({

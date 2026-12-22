@@ -1,0 +1,229 @@
+import {
+  lagosTodayIso,
+  moneyText,
+  REVERSAL_REASON_LABELS,
+  REVERSAL_REASONS,
+  receiptRef,
+  subscriptionRef,
+} from '@vento/shared'
+import { and, eq, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { StaleError } from '@/approvals/errors'
+import { type ApprovalPlugin, approvalMetadata, type ExecuteResult } from '@/approvals/plugin'
+import type { DbOrTx } from '@/db/client'
+import {
+  contacts,
+  entities,
+  projects,
+  receiptReversals,
+  receipts,
+  subscriptions,
+  units,
+} from '@/db/schema'
+import { notFound } from '@/lib/errors'
+import { recordAudit } from '@/modules/audit/audit.service'
+import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
+import { notMovedSql } from './allocations-sql'
+import { ledgerPost } from './ledger-seam'
+import { moneyScope, RECEIPT_TARGET } from './receipt-access'
+
+// "Reverse a receipt" (finance.receipt.reverse, payments plan §6, spec *Reversal*): never on one
+// person's word (whenNoRule and whenNoApprover both refuse), Finance by default, and never the
+// person who recorded it. On the last approval, in the approving transaction as the maker:
+// the subscription is locked first (decision 0042), the receipt re-checked, the reversal row
+// written with the status move, the ledger seam called and Sales told. Nothing is deleted; the
+// allocations simply stop counting. The buyer isn't emailed.
+
+export const reversePayload = z.object({
+  receiptId: z.uuid(),
+  reason: z.enum(REVERSAL_REASONS),
+  note: z.string().min(3).max(500),
+})
+export type ReversePayload = z.output<typeof reversePayload>
+
+const EXCLUDED_REASON = 'You recorded this receipt, so someone else approves its reversal.'
+
+async function facts(
+  tx: DbOrTx,
+  organizationId: string,
+  scope: ReturnType<typeof moneyScope> | null,
+  id: string,
+) {
+  const [r] = await tx
+    .select({
+      id: receipts.id,
+      number: receipts.number,
+      status: receipts.status,
+      amount: receipts.amount,
+      currency: receipts.currency,
+      amountNgn: receipts.amountNgn,
+      recordedByUserId: receipts.recordedByUserId,
+      subscriptionId: receipts.subscriptionId,
+      subscriptionNo: subscriptions.number,
+      entityId: receipts.entityId,
+      projectId: subscriptions.projectId,
+      entityName: entities.name,
+      buyerName: contacts.name,
+      unitNumber: units.number,
+      projectName: projects.name,
+      paid: sql<string>`coalesce((select string_agg(sr.label, ', ' order by sr.due_on, sr.position)
+        from receipt_allocations a join schedule_rows sr
+          on sr.organization_id = a.organization_id and sr.id = a.schedule_row_id
+        where a.organization_id = ${receipts.organizationId} and a.receipt_id = ${receipts.id}
+          and ${notMovedSql(sql`a`)}), '')`,
+    })
+    .from(receipts)
+    .innerJoin(
+      subscriptions,
+      and(
+        eq(subscriptions.organizationId, receipts.organizationId),
+        eq(subscriptions.id, receipts.subscriptionId),
+      ),
+    )
+    .innerJoin(
+      entities,
+      and(eq(entities.organizationId, receipts.organizationId), eq(entities.id, receipts.entityId)),
+    )
+    .innerJoin(
+      contacts,
+      and(
+        eq(contacts.organizationId, receipts.organizationId),
+        eq(contacts.id, receipts.contactId),
+      ),
+    )
+    .innerJoin(
+      units,
+      and(eq(units.organizationId, receipts.organizationId), eq(units.id, subscriptions.unitId)),
+    )
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, receipts.organizationId),
+        eq(projects.id, subscriptions.projectId),
+      ),
+    )
+    .where(
+      and(eq(receipts.organizationId, organizationId), eq(receipts.id, id), scope ?? undefined),
+    )
+  return r ?? null
+}
+
+export type ReverseResult = ExecuteResult & { receiptId: string }
+
+export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult> = {
+  key: 'finance.receipt.reverse',
+  permission: { module: 'finance', action: 'edit' },
+  payload: reversePayload,
+  subject: (p) => ({ type: RECEIPT_TARGET, id: p.receiptId }),
+  async describe(tx, ctx, p) {
+    const r = await facts(tx, ctx.organizationId, moneyScope(ctx), p.receiptId)
+    if (!r) throw notFound()
+    const number = receiptRef(r.number ?? 0)
+    const ngn = moneyText(r.amountNgn, 'NGN')
+    const both = r.currency === 'NGN' ? ngn : `${moneyText(r.amount, r.currency as 'GBP')} (${ngn})`
+    return {
+      entityId: r.entityId,
+      projectId: r.projectId,
+      summary: {
+        title: `Reverse ${number} · Unit ${r.unitNumber}`,
+        recordLabel: number,
+        recordLink: `/finance/receipts/${r.id}`,
+        amount: { value: r.amountNgn, currency: 'NGN', ngnValue: r.amountNgn },
+        actionLabel: `Approve reversal of ${ngn}`,
+        changes: [
+          { field: 'Receipt', before: null, after: number },
+          { field: 'Buyer', before: null, after: r.buyerName },
+          {
+            field: 'Unit',
+            before: null,
+            after: `${r.unitNumber} · ${r.projectName} · ${subscriptionRef(r.subscriptionNo)}`,
+          },
+          { field: 'Company', before: null, after: r.entityName },
+          { field: 'Amount', before: null, after: both },
+          { field: 'Paid', before: r.paid || null, after: null },
+          { field: 'Reason', before: null, after: REVERSAL_REASON_LABELS[p.reason] },
+        ],
+        note: p.note,
+      },
+    }
+  },
+  async excluded(tx, ctx, p) {
+    const r = await facts(tx, ctx.organizationId, null, p.receiptId)
+    return r ? [{ userId: r.recordedByUserId, reason: EXCLUDED_REASON }] : []
+  },
+  async execute(tx, ctx, p, meta) {
+    const seen = await facts(tx, ctx.organizationId, null, p.receiptId)
+    if (!seen) throw new StaleError('The receipt is gone')
+    const seam = {
+      organizationId: ctx.organizationId,
+      actor: { userId: ctx.user.id, name: ctx.user.name },
+    }
+    // Lock order (decision 0042): the subscription before the receipt.
+    await lockForMoney(tx, seam, [seen.subscriptionId])
+    const [now] = await tx
+      .select({ status: receipts.status })
+      .from(receipts)
+      .where(and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.id, p.receiptId)))
+      .for('update')
+    const number = receiptRef(seen.number ?? 0)
+    if (!now || now.status === 'reversed') {
+      throw new StaleError('Already reversed', { note: `${number} was already reversed.` })
+    }
+    // Sales slice 7: the sale ended while the request waited; its refund counted this receipt.
+    if (await endingOf(tx, seam, seen.subscriptionId)) {
+      throw new StaleError('The sale has ended', {
+        note: `${subscriptionRef(seen.subscriptionNo)} has ended, so ${number} can't be reversed.`,
+      })
+    }
+    if (!meta.approvalRequestId) throw new Error('A reversal always runs through a request')
+    const [reversal] = await tx
+      .insert(receiptReversals)
+      .values({
+        organizationId: ctx.organizationId,
+        receiptId: p.receiptId,
+        reason: p.reason,
+        note: p.note,
+        requestedByUserId: ctx.user.id,
+        approvalRequestId: meta.approvalRequestId,
+        approvedBy: meta.approvedBy,
+      })
+      .returning({ id: receiptReversals.id })
+    if (!reversal) throw new Error('reversal insert returned nothing')
+    await tx
+      .update(receipts)
+      .set({ status: 'reversed', reversedAt: sql`now()`, updatedAt: sql`now()` })
+      .where(and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.id, p.receiptId)))
+    await recordAudit(tx, {
+      organizationId: ctx.organizationId,
+      action: 'finance.receipt.reversed',
+      actor: { userId: ctx.user.id, name: ctx.user.name },
+      target: { type: RECEIPT_TARGET, id: p.receiptId, label: number },
+      before: { status: now.status },
+      after: { status: 'reversed', reason: REVERSAL_REASON_LABELS[p.reason] },
+      metadata: {
+        subscriptionId: seen.subscriptionId,
+        entityId: seen.entityId,
+        projectId: seen.projectId,
+        amount: seen.amount,
+        currency: seen.currency,
+        amountNgn: seen.amountNgn,
+        reason: p.reason,
+        ...approvalMetadata(meta),
+      },
+    })
+    await ledgerPost(tx, {
+      source: 'receipt_reversal',
+      id: reversal.id,
+      organizationId: ctx.organizationId,
+    })
+    // Sales never moves a subscription back; it reads the money and warns.
+    await onMoneyChanged(tx, seam, [seen.subscriptionId], lagosTodayIso())
+    return { receiptId: p.receiptId, notice: `${number} reversed`, emails: [], afterCommit: null }
+  },
+  async appliesTo(tx, ctx, subject) {
+    if (subject.type !== RECEIPT_TARGET) return { applies: false, entityId: null }
+    const r = await facts(tx, ctx.organizationId, moneyScope(ctx), subject.id)
+    if (!r) throw notFound()
+    return { applies: true, entityId: r.entityId, projectId: r.projectId }
+  },
+}

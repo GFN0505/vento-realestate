@@ -32,27 +32,38 @@ export function YouTag() {
 
 const others = (n: number) => (n === 1 ? 'and 1 other' : `and ${n} others`)
 
-/** Plain words for company access: "All companies", "Parkview Residences SPV Ltd", "2 companies". */
+/** The named companies or projects, whichever kind of access it is. */
+function namesOf(access: Exclude<EntityAccess, { kind: 'all' }>) {
+  return access.kind === 'projects' ? access.projects : access.entities
+}
+
+/**
+ * Plain words for access: "All companies", "Parkview Residences SPV Ltd", "2 companies",
+ * "Victoria Gardens Phase 2", "2 projects".
+ */
 export function accessLabel(access: EntityAccess): string {
   if (access.kind === 'all') return 'All companies'
-  const [only] = access.entities
-  const base =
-    access.entities.length === 1 && only ? only.name : `${access.entities.length} companies`
+  const named = namesOf(access)
+  const [only] = named
+  const noun = access.kind === 'projects' ? 'projects' : 'companies'
+  const base = named.length === 1 && only ? only.name : `${named.length} ${noun}`
   return access.hiddenCount > 0 ? `${base} ${others(access.hiddenCount)}` : base
 }
 
 /** The label, with the names in a tooltip when there are several. */
 export function AccessText({ access, className }: { access: EntityAccess; className?: string }) {
   const label = accessLabel(access)
-  if (access.kind === 'all' || access.entities.length < 2) {
-    // The title shows a long entity name in full where the cell truncates it.
+  if (access.kind === 'all' || namesOf(access).length < 2) {
+    // The title shows a long name in full where the cell truncates it.
     return (
       <span className={className} title={label}>
         {label}
       </span>
     )
   }
-  const names = access.entities.map((e) => e.name).join(', ')
+  const names = namesOf(access)
+    .map((e) => e.name)
+    .join(', ')
   return (
     <Tooltip>
       <TooltipTrigger asChild>

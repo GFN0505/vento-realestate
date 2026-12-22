@@ -649,7 +649,8 @@ test.describe('on a laptop', () => {
       const fixture = createRoleEditorFixture()
       await signInAs(page, fixture.editor, fixture.password)
       await page.goto('/settings/roles')
-      await page.getByRole('link', { name: 'Sales', exact: true }).click()
+      // The role's row, not Settings → Sales in the sub-navigation (Sales slice 1).
+      await page.getByRole('table').getByRole('link', { name: 'Sales', exact: true }).click()
       await page.getByRole('button', { name: 'Duplicate role' }).click()
       await page.getByRole('dialog', { name: 'New role' }).getByLabel('Name').fill('Sales plus')
       await page.getByRole('button', { name: 'Create role' }).click()

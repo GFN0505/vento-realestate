@@ -41,6 +41,15 @@ describe('ApprovalDetail', () => {
     expect(within(steps).getByText('Owner or Admin, waiting for you')).toBeInTheDocument()
   })
 
+  it('shows the request’s note beside its title', () => {
+    renderDetail(
+      testRequest({
+        summary: { ...testRequest().summary, note: 'Undo available until 9 Dec 2026' },
+      }),
+    )
+    expect(screen.getByText('Undo available until 9 Dec 2026')).toBeVisible()
+  })
+
   it('approves at once with the button that names the effect', async () => {
     vi.mocked(client.approvals.decide).mockResolvedValue({ notice: 'Approved', ran: true })
     const { onDecided } = renderDetail(testRequest())

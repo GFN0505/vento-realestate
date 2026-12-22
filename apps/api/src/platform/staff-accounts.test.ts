@@ -86,6 +86,29 @@ describe('discarding unfinished staff accounts', () => {
           'approval_decisions.user_id',
           'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // The BoQ and the material library (slice 3), like the rest of Projects, are written
+          // only through `member` procedures.
+          'boq_items.created_by_user_id',
+          'boq_items.updated_by_user_id',
+          // Branding and price sheet links (Sales slice 3): only through `member` procedures.
+          'brandings.updated_by_user_id',
+          'budget_baselines.kept_by_user_id',
+          // Buyers and KYC (Sales slice 2), like the rest of Sales, only through `member` procedures.
+          'buyer_kyc.decided_by_user_id',
+          'buyer_kyc.saved_by_user_id',
+          'buyer_kyc_documents.added_by_user_id',
+          'buyer_kyc_documents.replaced_by_user_id',
+          'buyer_kyc_reviews.decided_by_user_id',
+          'buyer_profiles.archived_by_user_id',
+          'buyer_profiles.created_by_user_id',
+          // Vendors (slice 4), like the rest of Projects, are written only through `member`
+          // procedures.
+          'contacts.archived_by_user_id',
+          'contacts.created_by_user_id',
+          // The site diary, like the rest of Projects, is written only through `member` procedures.
+          'diary_entries.archived_by_user_id',
+          'diary_entries.author_user_id',
+          'diary_photos.hidden_by_user_id',
           // Encumbrances, like the rest of Land & title, come only through `member` procedures.
           'encumbrances.cleared_by_user_id',
           'encumbrances.recorded_by_user_id',
@@ -93,9 +116,24 @@ describe('discarding unfinished staff accounts', () => {
           'feature_releases.changed_by_user_id',
           // Uploads come only through `member` procedures, which staff accounts never reach.
           'files.uploaded_by_user_id',
+          'goods_receipts.recorded_by_user_id',
+          'goods_receipts.reversed_by_user_id',
+          // Imports (BoQ, slice 3) are started, imported and undone only through `member` procedures.
+          'import_jobs.created_by_user_id',
+          'import_jobs.imported_by_user_id',
+          'import_jobs.undone_by_user_id',
           'invitations.invited_by_user_id',
+          'material_rates.entered_by_user_id',
+          'material_rates.withdrawn_by_user_id',
+          // Requests and POs (slice 4), like the rest of Projects, only through `member` procedures.
+          'material_requests.cancelled_by_user_id',
+          'material_requests.requested_by_user_id',
+          'materials.archived_by_user_id',
+          'materials.created_by_user_id',
           'members.removed_by_user_id',
           'members.user_id',
+          // Projects records, like Land & title's, are written only through `member` procedures.
+          'milestone_evidence.added_by_user_id',
           'organization_add_ons.cancelled_by_user_id',
           'organization_add_ons.created_by_user_id',
           'organization_overrides.cleared_by_user_id',
@@ -106,11 +144,38 @@ describe('discarding unfinished staff accounts', () => {
           // Land & title records, like uploads, are written only through `member` procedures.
           'parcel_boundaries.set_by_user_id',
           'parcels.archived_by_user_id',
+          // Payment plan templates (payments slice 1), like Sales, only through `member` procedures.
+          'payment_plan_templates.created_by_user_id',
+          'payment_plan_templates.retired_by_user_id',
+          'payment_reminder_requests.user_id',
+          'payment_reminders.sent_by_user_id',
+          'payment_settings.reminders_changed_by_user_id',
+          // Refund payments (payments slice 5), only through `member` procedures.
+          'refund_payments.recorded_by_user_id',
           'plan_versions.published_by_user_id',
           'platform_admins.granted_by_user_id',
           'platform_admins.revoked_by_user_id',
           'platform_admins.user_id',
           'platform_audit_events.actor_user_id',
+          // Sales (slice 1), like the rest of the modules, only through `member` procedures.
+          'price_lists.created_by_user_id',
+          'price_sheet_links.created_by_user_id',
+          'price_sheet_links.turned_off_by_user_id',
+          'project_issues.raised_by_user_id',
+          'project_issues.resolved_by_user_id',
+          'project_milestones.created_by_user_id',
+          'project_milestones.done_by_user_id',
+          'project_parcels.linked_by_user_id',
+          'project_phases.updated_by_user_id',
+          'projects.archived_by_user_id',
+          'projects.budget_baselined_by_user_id',
+          'projects.created_by_user_id',
+          'purchase_orders.approved_by_user_id',
+          'purchase_orders.cancelled_by_user_id',
+          'purchase_orders.closed_by_user_id',
+          'purchase_orders.created_by_user_id',
+          'purchase_orders.updated_by_user_id',
+          'sales_settings.updated_by_user_id',
           'staff_invitations.invited_by_user_id',
           'staff_invitations.user_id',
           'staff_invitations.withdrawn_by_user_id',
@@ -118,6 +183,42 @@ describe('discarding unfinished staff accounts', () => {
           'title_document_versions.uploaded_by_user_id',
           'title_documents.created_by_user_id',
           'title_stages.updated_by_user_id',
+          'unit_types.created_by_user_id',
+          'units.archived_by_user_id',
+          'units.created_by_user_id',
+          'vendor_profiles.archived_by_user_id',
+          'vendor_registrations.added_by_user_id',
+          'vendor_registrations.removed_by_user_id',
+          // Reserve and subscribe (Sales slice 3), only through `member` procedures.
+          'project_letter_terms.updated_by_user_id',
+          'reservations.created_by_user_id',
+          'reservations.ended_by_user_id',
+          'reservations.extended_by_user_id',
+          'sales_documents.issued_by_user_id',
+          // Endings (Sales slice 7), only through `member` procedures.
+          'subscription_endings.requested_by_user_id',
+          // Reschedules (Sales slice 8), written by a member's approved request.
+          'schedule_reschedules.requested_by_user_id',
+          'subscriptions.offer_extended_by_user_id',
+          'subscriptions.sales_agent_user_id',
+          // Receipts and bank accounts (payments slice 2), only through `member` procedures.
+          'collection_accounts.archived_by_user_id',
+          'collection_accounts.created_by_user_id',
+          'receipt_reversals.requested_by_user_id',
+          'receipts.cleared_by_user_id',
+          'receipts.recorded_by_user_id',
+          // The buyer application form (Sales slice 4), only through `member` procedures.
+          'application_form_options.updated_by_user_id',
+          'sales_applications.decided_by_user_id',
+          'sales_applications.sent_by_user_id',
+          'sales_applications.withdrawn_by_user_id',
+          // Calls with buyers (Sales slice 7): only through `member` procedures.
+          'sales_calls.logged_by_user_id',
+          'sales_calls.note_removed_by_user_id',
+          // Allocation and the signed contract (Sales slice 6), only through `member` procedures.
+          'sales_contract_versions.removed_by_user_id',
+          'sales_contract_versions.uploaded_by_user_id',
+          'unit_allocations.allocated_by_user_id',
         ].sort(),
       )
     }))

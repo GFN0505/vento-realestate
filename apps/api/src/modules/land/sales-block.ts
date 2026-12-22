@@ -75,6 +75,31 @@ export async function blockedParcels(
   return blocksOf(await activeOf(db, ctx, parcelIds))
 }
 
+/** When each blocked parcel's oldest blocking encumbrance was served or lodged (Home's due date). */
+export async function blockedSince(
+  db: DbOrTx,
+  ctx: Ctx,
+  parcelIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (parcelIds.length === 0) return new Map()
+  const rows = await db
+    .select({
+      parcelId: encumbrances.parcelId,
+      since: sql<string>`min(${encumbrances.servedOn})::text`,
+    })
+    .from(encumbrances)
+    .where(
+      and(
+        eq(encumbrances.organizationId, ctx.organizationId),
+        inArray(encumbrances.parcelId, [...parcelIds]),
+        eq(encumbrances.status, 'active'),
+        eq(encumbrances.blocksSales, true),
+      ),
+    )
+    .groupBy(encumbrances.parcelId)
+  return new Map(rows.map((r) => [r.parcelId, r.since]))
+}
+
 /** "Court order FHC/L/CS/1182/2026 blocks new sales on Plot 22, Folu Ayo." */
 export function salesBlockedMessage(block: Omit<ParcelBlock, 'others'>, parcelName: string) {
   const what = block.reference

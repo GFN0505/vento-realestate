@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
+import { CompanyBrandingSection } from '@/features/branding/company-branding-section'
 import { ArchiveCompanyConfirm } from '@/features/companies/archive-company-confirm'
 import {
   type CompanyRights,
@@ -107,6 +108,8 @@ function EditableCompany({
   const save = useSaveCompany(form)
   const archive = useArchiveCompany()
   const [discarding, setDiscarding] = useState(false)
+  // Branding's link waits for the discard confirm, then goes on.
+  const afterDiscard = useRef<(() => void) | null>(null)
   const dirty = form.formState.isDirty
   guard.current = dirty
     ? () => {
@@ -124,6 +127,20 @@ function EditableCompany({
         autoFocusName={company === null && hasFinePointer()}
         onSubmit={(values) => void (company ? save.save(company, values) : save.add(values))}
       />
+      {company && (
+        <CompanyBrandingSection
+          companyId={company.id}
+          onLeave={(next) => {
+            if (dirty) {
+              afterDiscard.current = next
+              setDiscarding(true)
+              return
+            }
+            onClose()
+            next()
+          }}
+        />
+      )}
       <SheetFooter>
         <CompanySaveError error={save.error} />
         <div className="flex items-center gap-2">
@@ -162,14 +179,20 @@ function EditableCompany({
       <ArchiveCompanyConfirm actions={archive} onArchived={onClose} />
       <ConfirmDialog
         open={discarding}
-        onOpenChange={setDiscarding}
+        onOpenChange={(open) => {
+          setDiscarding(open)
+          if (!open) afterDiscard.current = null
+        }}
         title="Discard your changes?"
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         onConfirm={() => {
+          const next = afterDiscard.current
+          afterDiscard.current = null
           setDiscarding(false)
           guard.current = null
           onClose()
+          next?.()
         }}
       >
         {company
@@ -191,6 +214,15 @@ function ReadOnlyCompany({
     <>
       {!archived && <OrgWideReadOnlyNote refusal="permission" />}
       <CompanyFacts company={company} />
+      {!archived && (
+        <CompanyBrandingSection
+          companyId={company.id}
+          onLeave={(next) => {
+            onClose()
+            next()
+          }}
+        />
+      )}
       {archived && rights.archive && (
         <SheetFooter>
           <div className="flex justify-end">

@@ -1,6 +1,5 @@
 import {
   type EntityAccess,
-  type EntityRef,
   emptyPermissionSet,
   type InvitationDelivery,
   type ListTeamOutput,
@@ -18,6 +17,13 @@ import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import {
+  coversEntitySql,
+  type LimitDetails,
+  type LimitHolder,
+  loadLimitDetails,
+} from '@/access/effective-limits'
+import {
+  type Access,
   invitationRowRights,
   type ManageViewer,
   memberRowRights,
@@ -32,6 +38,7 @@ import { rawTimestamp } from '@/db/raw'
 import { runQueries } from '@/db/run-queries'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { inProjectScope } from '@/modules/projects/project-access'
 import { loadRoles } from '@/modules/roles/roles.service'
 
 type RawRow = {
@@ -76,20 +83,19 @@ const idList = (ids: readonly string[]) =>
   )
 
 /**
- * Rows whose access covers the entity: all entities (no limit rows), a limit that includes it,
- * or `always` (owners). The entity must be this organization's, so a foreign id matches nobody.
+ * Rows whose effective access covers the entity: all entities, a company limit that includes
+ * it, projects of that company (decision 0030), or `always` (owners). The entity must be this
+ * organization's, so a foreign id matches nobody.
  */
 function coversEntity(
   organizationId: string,
   entityId: string,
-  limits: { table: SQL; owner: SQL; id: SQL; always?: SQL },
+  limits: { holder: LimitHolder; id: SQL; always?: SQL },
 ): SQL {
   return sql`exists (select 1 from entities e where e.organization_id = ${organizationId}
       and e.id = ${entityId}::uuid)
     and (${limits.always ?? sql`false`}
-      or not exists (select 1 from ${limits.table} l where l.${limits.owner} = ${limits.id})
-      or exists (select 1 from ${limits.table} l where l.${limits.owner} = ${limits.id}
-        and l.entity_id = ${entityId}::uuid))`
+      or ${coversEntitySql(limits.id, entityId, limits.holder)})`
 }
 
 function filterSql(
@@ -138,8 +144,7 @@ function activeMembersSql(organizationId: string, f: Filters): SQL {
       search: [sql`u.name`, sql`u.email`],
       entity: (e) =>
         coversEntity(organizationId, e, {
-          table: sql`member_entity_limits`,
-          owner: sql`member_id`,
+          holder: 'member',
           id: sql`m.id`,
           always: sql`r.key = 'owner'`,
         }),
@@ -167,8 +172,7 @@ function openInvitationsSql(organizationId: string, f: Filters): SQL {
       search: [sql`i.email`],
       entity: (e) =>
         coversEntity(organizationId, e, {
-          table: sql`invitation_entity_limits`,
-          owner: sql`invitation_id`,
+          holder: 'invitation',
           id: sql`i.id`,
         }),
     })}`
@@ -206,8 +210,7 @@ function removedSql(organizationId: string, f: Filters): SQL {
       search: [sql`latest.name`, sql`latest.email`],
       entity: (e) =>
         coversEntity(organizationId, e, {
-          table: sql`member_entity_limits`,
-          owner: sql`member_id`,
+          holder: 'member',
           id: sql`latest.id`,
           always: sql`latest.role_key = 'owner'`,
         }),
@@ -272,49 +275,36 @@ async function countsFor(
   }
 }
 
-type LimitRow = { kind: 'member' | 'invitation'; owner_id: string; id: string; name: string }
-
-/** Entity limits for the page's members and invitations, in one query, by name. */
-async function limitsFor(
+/** Access limits for the page's members and invitations, in one query, by name. */
+function limitsFor(
   db: DbOrTx,
   organizationId: string,
   rows: readonly RawRow[],
-): Promise<Map<string, EntityRef[]>> {
-  const memberIds = rows.filter((r) => r.kind === 'member').map((r) => r.id)
-  const invitationIds = rows.filter((r) => r.kind === 'invitation').map((r) => r.id)
-  const map = new Map<string, EntityRef[]>()
-  if (!memberIds.length && !invitationIds.length) return map
-  const parts: SQL[] = []
-  if (memberIds.length) {
-    parts.push(sql`
-      select 'member'::text as kind, l.member_id as owner_id, e.id, e.name
-      from member_entity_limits l join entities e on e.id = l.entity_id
-      where l.organization_id = ${organizationId} and l.member_id in (${idList(memberIds)})`)
-  }
-  if (invitationIds.length) {
-    parts.push(sql`
-      select 'invitation'::text as kind, l.invitation_id as owner_id, e.id, e.name
-      from invitation_entity_limits l join entities e on e.id = l.entity_id
-      where l.organization_id = ${organizationId} and l.invitation_id in (${idList(invitationIds)})`)
-  }
-  const result = await db.execute<LimitRow>(
-    sql`${sql.join(parts, sql` union all `)} order by name, id`,
-  )
-  for (const r of result.rows) {
-    map.set(r.owner_id, [...(map.get(r.owner_id) ?? []), { id: r.id, name: r.name }])
-  }
-  return map
+): Promise<Map<string, LimitDetails>> {
+  const ids = (kind: RawRow['kind']) => rows.filter((r) => r.kind === kind).map((r) => r.id)
+  return loadLimitDetails(db, organizationId, {
+    member: ids('member'),
+    invitation: ids('invitation'),
+  })
 }
 
-/** What the viewer may know of someone's access: names inside the viewer's own limit only. */
-export function accessFor(viewerLimit: readonly string[] | null, limits: EntityRef[] | undefined) {
-  if (!limits?.length) return { kind: 'all' } as const satisfies EntityAccess
-  const visible = viewerLimit ? limits.filter((e) => viewerLimit.includes(e.id)) : limits
-  return {
-    kind: 'some',
-    entities: visible,
-    hiddenCount: limits.length - visible.length,
-  } as const satisfies EntityAccess
+/**
+ * What the viewer may know of someone's access: names inside the viewer's own access only, the
+ * rest counted. A project limit reads as its projects (decision 0030).
+ */
+export function accessFor(viewer: Access, limits: LimitDetails | undefined): EntityAccess {
+  if (limits?.projects.length) {
+    const visible = limits.projects.filter((p) => inProjectScope(viewer, p))
+    return {
+      kind: 'projects',
+      projects: visible.map(({ id, name }) => ({ id, name })),
+      hiddenCount: limits.projects.length - visible.length,
+    }
+  }
+  if (!limits?.entities.length) return { kind: 'all' }
+  const own = viewer.entityIds
+  const visible = own ? limits.entities.filter((e) => own.includes(e.id)) : limits.entities
+  return { kind: 'some', entities: visible, hiddenCount: limits.entities.length - visible.length }
 }
 
 export function twoStepOf(r: {
@@ -347,12 +337,16 @@ const roleOf = (r: RawRow) => ({
   key: r.role_key as SystemRoleKey | null,
   name: r.role_name,
 })
-const idsOf = (limits: EntityRef[] | undefined) => (limits?.length ? limits.map((e) => e.id) : null)
+/** The target's access for the manage rules: effective companies and projects. */
+const accessOf = (limits: LimitDetails | undefined): Access => ({
+  entityIds: limits?.entityIds ?? null,
+  projectIds: limits?.projectIds ?? null,
+})
 
 function memberRow(
   viewer: ManageViewer,
   r: RawRow,
-  limits: EntityRef[] | undefined,
+  limits: LimitDetails | undefined,
   permissions: PermissionSet,
   ownerName: string | null,
   pending: PendingApproval | null,
@@ -373,7 +367,7 @@ function memberRow(
       name,
       roleKey: r.role_key,
       permissions,
-      entityIds: idsOf(limits),
+      ...accessOf(limits),
       twoStep,
       passkeyCount,
     },
@@ -387,7 +381,7 @@ function memberRow(
     email: r.email,
     isYou: userId === viewer.userId,
     role: roleOf(r),
-    access: accessFor(viewer.entityIds, limits),
+    access: accessFor(viewer, limits),
     twoStep,
     passkeyCount,
     joinedAt: at(r.joined_at).toISOString(),
@@ -400,7 +394,7 @@ function memberRow(
 function invitationRow(
   viewer: ManageViewer,
   r: RawRow,
-  limits: EntityRef[] | undefined,
+  limits: LimitDetails | undefined,
   permissions: PermissionSet,
   ownerName: string | null,
   now: Date,
@@ -412,7 +406,7 @@ function invitationRow(
     id: r.id,
     email: r.email,
     role: roleOf(r),
-    access: accessFor(viewer.entityIds, limits),
+    access: accessFor(viewer, limits),
     status: expiresAt <= now ? 'expired' : 'pending',
     invitedByName: r.invited_by_name ?? '',
     lastSentAt: lastSentAt.toISOString(),
@@ -421,7 +415,7 @@ function invitationRow(
     deliveryChangedAt: iso(r.delivery_changed_at),
     ...invitationRowRights(
       viewer,
-      { email: r.email, roleKey: r.role_key, permissions, entityIds: idsOf(limits) },
+      { email: r.email, roleKey: r.role_key, permissions, ...accessOf(limits) },
       ownerName,
     ),
   }
@@ -454,7 +448,7 @@ async function hydrate(ctx: ServiceContext, rows: readonly RawRow[]): Promise<Te
   const permissions = (r: RawRow) => permissionsOf.get(r.role_id) ?? emptyPermissionSet()
   // "Ask Olumide Bankole (owner)" only appears for rows wider than the viewer.
   const needsOwner = live.some((r) =>
-    needsOwnerName(viewer, { entityIds: idsOf(limits.get(r.id)), permissions: permissions(r) }),
+    needsOwnerName(viewer, { ...accessOf(limits.get(r.id)), permissions: permissions(r) }),
   )
   const ownerName = needsOwner
     ? ((await firstOwner(ctx.db, ctx.organizationId, ctx.user.id))?.name ?? null)

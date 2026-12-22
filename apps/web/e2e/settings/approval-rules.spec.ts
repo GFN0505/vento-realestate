@@ -46,7 +46,7 @@ test.describe('as an owner on a laptop', () => {
       .getByRole('group', { name: 'Step 1 roles' })
       .getByRole('button', { name: 'Admin' })
       .click()
-    await sheet.getByRole('radio', { name: 'Only some companies' }).click()
+    await sheet.getByRole('radio', { name: 'Some companies' }).click()
     await sheet.getByRole('checkbox', { name: team.parkview.name }).click()
     await sheet.getByRole('button', { name: 'Save rule' }).click()
 

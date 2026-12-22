@@ -10,7 +10,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0002](0002-developers-only-all-modules.md) | Developers only, all ten modules in v1 | accepted |
 | [0003](0003-organization-and-entities.md) | Organization contains entities (SPVs) | accepted |
 | [0004](0004-money-and-ledger.md) | Money as decimals, append-only ledger per entity | accepted |
-| [0005](0005-statutory-rules-as-data.md) | Statutory rules are data with effective dates | accepted |
+| [0005](0005-statutory-rules-as-data.md) | Statutory rules are data with effective dates | accepted (`statutory_rules` built in Projects slice 4 PR 2; first rule VAT, unverified) |
 | [0006](0006-maker-checker-and-audit.md) | Maker-checker approvals and append-only audit | accepted |
 | [0007](0007-ai-optional-add-on.md) | AI is an optional, suggest-only add-on, cheapest model that passes | accepted |
 | [0008](0008-public-repository.md) | The repository is public | accepted |
@@ -35,5 +35,30 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0027](0027-the-sales-block-is-a-rule.md) | The sales block is a rule, not a stored status | accepted |
 | [0028](0028-boundaries-are-survey-beacons-worked-out-in-the-app.md) | Boundaries are survey beacons; geometry is worked out in the app, not PostGIS | accepted (amended 30 Nov 2026: coordinate systems from the public EPSG registry, gate G1 dropped) |
 | [0029](0029-maps-leaflet-with-osm-raster-tiles.md) | Maps: Leaflet with OSM-based raster tiles from Stadia Maps, only on land screens | accepted (provider account and NDPA basis open, gate G2) |
+| [0030](0030-project-limits-narrow-company-limits.md) | Project limits narrow company limits; the project filter is a view filter | accepted (built in Projects slice 2; slice 1 routes every query through `projectScope`) |
+| [0031](0031-offline-queue-for-site-work.md) | Offline queue for site work: a per-person outbox in IndexedDB, a hand-written service worker, idempotent saves | accepted (amends 0025: 30 uploads in progress per person) |
+| [0032](0032-site-photos-made-on-the-phone-hidden-never-deleted.md) | Site photos: made on the phone, stripped of metadata, hidden but never deleted | accepted (retention per purpose for legal before release) |
+| [0033](0033-spreadsheet-import-parsed-in-the-browser.md) | Spreadsheet import: parsed in the browser, staged and checked on the server, saved only on Import, undone by job | accepted (server side built in Projects slice 3 PR 2; the browser side in PR 4) |
+| [0034](0034-phase-budgets-are-stored-sums-of-the-boq.md) | Phase budgets are stored sums of the BoQ; budgets weight progress; the original budget is kept once | accepted (built in Projects slice 3 PR 1; amended by 0035) |
+| [0035](0035-original-budget-kept-by-owner-or-admin.md) | The original budget is kept by an Owner or Admin; approvals for post-baseline BoQ changes and an owner-only superseding baseline come before purchasing or Finance read budgets | accepted (amends 0034; built in Projects slice 3 PR 1) |
+| [0036](0036-one-contacts-table-with-roles.md) | One contacts table with roles; each role's details in its own table | accepted (built in Projects slice 4 PR 2: vendors and contractors) |
+| [0037](0037-documents-rendered-to-pdf-on-the-server.md) | Documents are rendered to PDF on the server from a snapshot taken at issue, stored once, served by short link | accepted (built in Projects slice 4 PR 4: the purchase order PDF) |
+| [0038](0038-budget-changes-after-baseline-wait-for-approval.md) | Budget changes after the baseline wait for approval; an owner can supersede the baseline | accepted (builds 0035's follow-ups; built in Projects slice 4 PR 1) |
+| [0039](0039-own-class-merge-instead-of-tailwind-merge.md) | Our own class merge in `cn` instead of tailwind-merge (Home's first load 199.8 → 193.9 KB) | accepted |
+| [0040](0040-list-prices-from-dated-approved-price-lists.md) | A unit's list price is worked out from dated, approved price lists, never stored on the unit | accepted; built (Sales slice 1 PR 1) |
+| [0041](0041-encrypted-personal-ids.md) | Personal ID numbers are encrypted at rest with a data key per organization, matched by a keyed hash, shown only as the last four | built (Sales slice 2 PR 1, 8 Dec 2026) |
+| [0042](0042-the-sales-payments-seam.md) | The Sales–payments seam: stored schedules, money worked out on read, one transaction across two modules | accepted (8 Dec 2026) |
+| [0043](0043-receipts-carry-what-the-ledger-needs.md) | Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships | accepted (8 Dec 2026) |
+| [0044](0044-public-share-pages-rendered-by-the-api.md) | Public share pages: hashed and sealed tokens, rendered by the API without JavaScript | accepted (8 Dec 2026) |
+| [0045](0045-buyer-facing-outputs-carry-only-the-developers-brand.md) | Buyer-facing outputs carry only the developer's brand; amends 0022 | accepted (8 Dec 2026) |
+| [0046](0046-the-application-form-is-an-api-page-improved-by-one-script.md) | The application form is an API page that works without JavaScript, improved by one small script; amends 0044 | accepted (14 Dec 2026) |
+| [0047](0047-application-files-held-for-review.md) | Application files are held for review where they can be erased; the ID number is re-sealed on Accept; amends 0025 and 0041 | accepted (14 Dec 2026) |
+| [0048](0048-imported-sales-carry-their-import.md) | Imported sales carry their import; Undo deletes them inside the undoing transaction only | accepted (14 Dec 2026) |
+| [0049](0049-an-allocation-is-a-record-and-the-units-allocated-follows-it.md) | An allocation is a record, and the unit's `allocated` follows it | accepted (15 Dec 2026) |
+| [0050](0050-jit-off-for-the-apps-connections.md) | JIT off for the app's connections | accepted (15 Dec 2026) |
+| [0051](0051-ending-a-sale-is-a-record-and-its-refund-is-worked-out-once.md) | Ending a sale is a record, and its refund is worked out once | accepted (15 Dec 2026) |
+| [0052](0052-automatic-reminders-are-sent-at-most-once-per-row-and-stage.md) | Automatic reminders are sent at most once per row and stage | accepted (15 Dec 2026) |
+| [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) | A reschedule is a record, and schedule rows stay in one version | accepted (20 Dec 2026) |
+| [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)

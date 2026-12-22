@@ -95,7 +95,7 @@ const inBox = (
   box: { minLng: number; minLat: number; maxLng: number; maxLat: number },
 ): boolean => lng >= box.minLng && lng <= box.maxLng && lat >= box.minLat && lat <= box.maxLat
 
-const useBox = (s: ProjectedSystem) => ({
+const areaOfUseBox = (s: ProjectedSystem) => ({
   minLng: Number(s.useMinLng),
   minLat: Number(s.useMinLat),
   maxLng: Number(s.useMaxLng),
@@ -131,7 +131,7 @@ export function placeBeacons(
   const swapped = grid.map(([e, n]): [number, number] => [n, e])
   const ring = project(system, grid)
   const inNigeria = (r: readonly LngLat[]) => finite(r) && r.every((p) => inBox(p, NIGERIA_BOX))
-  const area = useBox(system)
+  const area = areaOfUseBox(system)
   const stateBox = state ? paddedStateBox(state) : null
   /** Where a right placement lands: in Nigeria, the system's area and the state. */
   const fits = (r: readonly LngLat[]) =>

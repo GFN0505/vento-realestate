@@ -10,7 +10,7 @@ import { refreshApprovals, refreshRecords } from './use-decide'
  * **Cancel my request** (inbox) and **Cancel request** (on the record): the maker only, while it
  * waits. Nothing had changed, so nothing needs putting back; the record's status clears.
  */
-export function useCancelRequest(onCancelled?: () => void) {
+export function useCancelRequest(onCancelled?: () => void, actionKey?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => {
@@ -20,13 +20,13 @@ export function useCancelRequest(onCancelled?: () => void) {
     onSuccess: () => {
       toast.success(APPROVAL_COPY.requestCancelled)
       refreshApprovals(queryClient)
-      refreshRecords(queryClient)
+      refreshRecords(queryClient, actionKey)
       onCancelled?.()
     },
     onError: (error) => {
       // Decided or expired meanwhile: the fresh copy says so.
       refreshApprovals(queryClient)
-      refreshRecords(queryClient)
+      refreshRecords(queryClient, actionKey)
       toastApiError(error)
     },
   })

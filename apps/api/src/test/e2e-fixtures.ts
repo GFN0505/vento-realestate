@@ -3,7 +3,7 @@
  *
  *   tsx src/test/e2e-fixtures.ts member                 verified owner with two-step on
  *   tsx src/test/e2e-fixtures.ts unverified             account whose email is not verified
- *   tsx src/test/e2e-fixtures.ts half-onboarded         verified, organization made, no entity yet
+ *   tsx src/test/e2e-fixtures.ts half-onboarded [internal]  verified, organization made, no entity yet (internal: in the internal release group)
  *   tsx src/test/e2e-fixtures.ts invitation [status]    Finance invitation (pending|expired|withdrawn)
  *   tsx src/test/e2e-fixtures.ts reset-by-admin         member whose two-step an admin just reset
  *   tsx src/test/e2e-fixtures.ts age-session <email>    makes that person's sessions 40 minutes idle
@@ -43,6 +43,16 @@
  *   tsx src/test/e2e-fixtures.ts age-passkeys <email>  makes that person's passkeys 20 minutes old (added before the aged proof, so they may open the console)
  *   tsx src/test/e2e-fixtures.ts flag-stage <flag> <off|internal|pilot|on>  sets a global release stage (releases.spec.ts only, to restore its own keys)
  *   tsx src/test/e2e-fixtures.ts platform-activity <email>  a break-glass row by that super-admin in Vento's activity (channel command)
+ *   tsx src/test/e2e-fixtures.ts projects               Projects: the land fixture plus Kunle Ojo (project manager) and the four golden-thread projects, made fresh each run (J-PRJ-05 starts from Victoria Gardens Phase 2 at 46%)
+ *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
+ *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
+ *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
+ *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
+ *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
+ *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
+ *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer
+ *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
+ *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
@@ -231,7 +241,7 @@ async function createUnverified() {
   return { email: user.email, password: TEST_PASSWORD }
 }
 
-async function createHalfOnboarded() {
+async function createHalfOnboarded(option?: string) {
   const { testApp, browser } = await import('./auth-client')
   const { signUpVerified } = await import('./flows')
   const { TEST_PASSWORD } = await import('./factories')
@@ -243,6 +253,8 @@ async function createHalfOnboarded() {
   const organizationName = `Banana Island Homes ${Date.now().toString(36)}`
   await signUpVerified(b, mailer, email)
   await b.rpc('onboarding/createOrganization', { name: organizationName, headOfficeState: 'Lagos' })
+  // Projects is still internal-only, so its onboarding step shows only for an internal organization.
+  if (option === 'internal') await makeInternal(email)
   return { email, password: TEST_PASSWORD, organizationName }
 }
 
@@ -512,7 +524,9 @@ async function setRole(email: string | undefined, role: string | undefined) {
   await updateMemberAccess(ctx, {
     memberId: membership.member.id,
     roleId: target.id,
-    entityIds: membership.member.entityIds,
+    // Keep their access as given: a project limit stays one (its derived companies aren't).
+    entityIds: membership.member.projectIds ? null : membership.member.entityIds,
+    projectIds: membership.member.projectIds,
   })
   return { email, role: key, organizationName: membership.organizationName }
 }
@@ -1441,6 +1455,747 @@ async function createLandFixture(option?: string) {
   }
 }
 
+/**
+ * The land fixture's organization, people and parcels, plus Kunle Ojo and the four golden-thread
+ * projects (seed-projects.ts). Each run is a new organization, so "reset" is a fresh fixture.
+ */
+async function createProjectsFixture() {
+  const land = await createLandFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedProjects } = await import('@/db/seed-projects')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { createMember: addMember } = await import('./factories')
+  const { projects } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const kunle = await passwordUser(db, 'Kunle Ojo', 'e2e.projects.pm')
+  const org = {
+    id: land.organizationId,
+    name: land.organizationName,
+    roleIds: await syncSystemRoles(db, land.organizationId),
+  }
+  // createMember reads only the id and the role ids of the organization it's given.
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'project_manager',
+    user: kunle,
+  })
+  const totpSecret = await turnOnTwoStep(kunle.email)
+  await seedProjects(db, {
+    organizationId: land.organizationId,
+    companies: land.entities,
+    manager: kunle,
+    storage: createStorage(env),
+  })
+  // Slice 3: material rates and the BoQs, so the owner's Home has budgets to weigh by.
+  const { seedCosts } = await import('@/db/seed-costs')
+  const { users } = await import('@/db/schema')
+  const [owner] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, land.members.owner?.email ?? ''))
+  if (!owner) throw new Error('The land fixture has no owner')
+  await seedCosts(db, {
+    organizationId: land.organizationId,
+    kunle: { id: kunle.id, name: kunle.name, email: kunle.email },
+    owner,
+    storage: createStorage(env),
+  })
+  const rows = await db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.organizationId, land.organizationId))
+  return {
+    ...land,
+    members: { ...land.members, pm: { email: kunle.email, name: kunle.name, totpSecret } },
+    projects: Object.fromEntries(rows.map((p) => [p.name, p.id])),
+  }
+}
+
+/**
+ * The projects fixture plus Halima Yusuf, a project manager limited to Victoria Gardens Phase 2
+ * (two-step on), and the golden thread's site diary (seed-site-diary.ts) unless `empty`. Each
+ * run is a new organization, so Halima starts with no entries of her own from an earlier run;
+ * the browser's outbox lives in the Playwright context, which every spec makes fresh.
+ */
+async function createSiteDiaryFixture(option?: string) {
+  const projectsFixture = await createProjectsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedSiteDiary } = await import('@/db/seed-site-diary')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { createMember: addMember } = await import('./factories')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const vg = projectsFixture.projects['Victoria Gardens Phase 2']
+  if (!vg) throw new Error('Victoria Gardens Phase 2 is missing')
+  const halima = await passwordUser(db, 'Halima Yusuf', 'e2e.diary.engineer')
+  const org = {
+    id: projectsFixture.organizationId,
+    name: projectsFixture.organizationName,
+    roleIds: await syncSystemRoles(db, projectsFixture.organizationId),
+  }
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'project_manager',
+    user: halima,
+    projectIds: [vg],
+  })
+  const totpSecret = await turnOnTwoStep(halima.email)
+  // Tunde writes entries like Halima but holds Projects edit, not delete: within 24 hours he may
+  // change his own entries, after that only someone with delete can (J-PRJ-02 step 5).
+  const { defaultPermissions, defaultRole } = await import('@vento/shared')
+  const { createCustomRole } = await import('./factories')
+  const authorRole = await createCustomRole(db, org as Parameters<typeof createCustomRole>[1], {
+    name: 'Site author',
+    // No Approve anywhere (it would make two-step mandatory, decision 0024) and no Projects delete.
+    permissions: Object.fromEntries(
+      Object.entries(defaultPermissions(defaultRole('project_manager'))).map(
+        ([module, actions]) => [
+          module,
+          actions.filter(
+            (action) => action !== 'approve' && !(module === 'projects' && action === 'delete'),
+          ),
+        ],
+      ),
+    ) as PermissionSet,
+  })
+  const tunde = await passwordUser(db, 'Tunde Bello', 'e2e.diary.author')
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'viewer',
+    roleId: authorRole.id,
+    user: tunde,
+    projectIds: [vg],
+  })
+  const pm = projectsFixture.members.pm
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, pm.email))
+  if (!kunle) throw new Error('Kunle Ojo is missing')
+  const entries =
+    option === 'empty'
+      ? 0
+      : await seedSiteDiary(db, {
+          organizationId: projectsFixture.organizationId,
+          halima: { id: halima.id, name: halima.name, email: halima.email },
+          kunle,
+          storage: createStorage(env),
+        })
+  return {
+    ...projectsFixture,
+    members: {
+      ...projectsFixture.members,
+      engineer: { email: halima.email, name: halima.name, userId: halima.id, totpSecret },
+      author: { email: tunde.email, name: tunde.name, userId: tunde.id },
+    },
+    diaryEntries: entries,
+  }
+}
+
+/**
+ * Vendors and contractors (slice 4 PR 3): the site-diary fixture's people (Halima limited to
+ * Victoria Gardens Phase 2) with no diary, plus the golden thread's six vendors through the real
+ * services as Kunle (seed-procurement.ts): BUA with a TIN and a ₦9,800 cement quote, Lekki
+ * Building Supplies with no TIN, Lagos Roofing Co.'s COREN valid, Bayo Finishes' CORBON
+ * expiring in 10 days and Ikeja Piling's COREN expired 60 days ago. `today` is the server's
+ * Lagos day the expiries count from, so specs never read the clock.
+ */
+async function createVendorsFixture() {
+  const fixture = await createSiteDiaryFixture('empty')
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedProcurement } = await import('@/db/seed-procurement')
+  const { lagosIsoDate } = await import('@/lib/format')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, fixture.members.pm.email))
+  if (!kunle) throw new Error('Kunle Ojo is missing')
+  const now = new Date()
+  await seedProcurement(db, {
+    organizationId: fixture.organizationId,
+    kunle,
+    storage: createStorage(env),
+    now,
+  })
+  return { ...fixture, today: lagosIsoDate(now) }
+}
+
+/**
+ * Requests and POs (slice 4 PR 5): the vendors fixture, a viewer, the organization's own
+ * default rules on `projects.po.approve` (over ₦5m Finance; over ₦20m Finance, then Owner) and, through the real
+ * services on Victoria Gardens Phase 2's "Cement for foundations, Block A" item (BUA's ₦9,800 a bag against
+ * the BoQ's ₦8,600): one open request by Halima (1,200 bags, needed in 3 days, Block A) and
+ * Kunle's POs:
+ * - `draft`: 100 bags, not sent.
+ * - `waiting`: 2,000 bags, ₦21,070,000 with VAT, waiting for Aisha, then Olumide.
+ * - `rejected`: 600 bags, ₦6,321,000; Aisha rejected it with a comment.
+ * - `approved`: 300 bags, issued at once, deliver by `today`.
+ * - `cancelled`: 50 bags, cancelled while a draft.
+ * - `partlyReceived`: 400 bags, issued at once, deliver by `today`; Halima received 150 (GRN-0001).
+ * - `received`: 200 bags, issued at once, deliver by `today`; Halima received all of it (GRN-0002).
+ * Victoria Gardens' spending is then ₦8,820,000: ₦2,940,000 + ₦2,450,000 committed on the
+ * approved and partly received POs, ₦1,470,000 + ₦1,960,000 received.
+ */
+/**
+ * Sales (slice 1): the projects fixture plus the golden thread's units and price lists through
+ * the services as Grace and Aisha (seed-sales.ts), and an empty project, E2E Gardens, with Blocks
+ * A–C for J-SAL-01's own units. Each run is a new organization.
+ */
+async function createSalesFixture() {
+  const fixture = await createProjectsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedSales } = await import('@/db/seed-sales')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const f = await import('./factories')
+  // Grace and Aisha are in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`${email} is missing`)
+    return u
+  }
+  const grace = await person(people.sales?.email)
+  const aisha = await person(people.finance?.email)
+  await seedSales(db, {
+    organizationId: fixture.organizationId,
+    grace,
+    aisha,
+    storage: createStorage(env),
+  })
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, people.owner?.email ?? ''))
+  if (!owner) throw new Error('The land fixture has no owner')
+  // createProject reads the owner (its creator) and the owner's member only for a default manager.
+  const org = { id: fixture.organizationId, owner, ownerMemberId: '' }
+  const gardens = await f.createProject(db, org, {
+    entityId: fixture.entities.victoria.id,
+    name: 'E2E Gardens',
+    status: 'in_construction',
+    managerMemberId: null,
+  })
+  for (const name of ['Block A', 'Block B', 'Block C']) await f.createArea(db, org, gardens, name)
+  // Kemi Adebayo, an auditor: reads Settings and Sales, changes nothing (the read-only views).
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const auditorRole = await f.createCustomRole(
+    db,
+    { id: fixture.organizationId },
+    {
+      name: 'Auditor',
+      permissions: { settings: ['view'], sales: ['view'], projects: ['view'] },
+    },
+  )
+  const kemi = await passwordUser(db, 'Kemi Adebayo', 'e2e.sales.auditor')
+  const roleOrg = {
+    id: fixture.organizationId,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  await f.createMember(db, roleOrg as Parameters<typeof f.createMember>[1], {
+    role: 'viewer',
+    roleId: auditorRole.id,
+    user: kemi,
+  })
+  return {
+    ...fixture,
+    members: { ...fixture.members, auditor: { email: kemi.email, name: kemi.name } },
+    projects: { ...fixture.projects, 'E2E Gardens': gardens.id },
+  }
+}
+
+/**
+ * Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers through
+ * the services as Grace and Ngozi (seed-buyers.ts), and a vendor, BUA Distributors Ltd, with a
+ * phone made fresh each run (`vendorPhone`, as its vendor sheet holds it) for the duplicate demo.
+ */
+async function createBuyersFixture() {
+  const fixture = await createSalesFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedBuyers } = await import('@/db/seed-buyers')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const f = await import('./factories')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`${email} is missing`)
+    return u
+  }
+  const grace = await person(people.sales?.email)
+  const ngozi = await person(people.landLegal?.email)
+  const owner = await person(people.owner?.email)
+  await seedBuyers(db, {
+    organizationId: fixture.organizationId,
+    grace: { id: grace.id, name: grace.name, email: grace.email },
+    ngozi: { id: ngozi.id, name: ngozi.name, email: ngozi.email },
+    storage: createStorage(env),
+  })
+  const digits = String(Math.floor(Math.random() * 1e7)).padStart(7, '0')
+  const vendorPhone = `0803 ${digits.slice(0, 3)} ${digits.slice(3)}`
+  const org = { id: fixture.organizationId, owner }
+  const bua = await f.createVendor(db, org, { phone: vendorPhone })
+  return { ...fixture, vendor: { id: bua.id, name: bua.name, phone: vendorPhone } }
+}
+
+/**
+ * Reserve and subscribe (Sales slice 3 PR 6): the buyers fixture plus the starter payment plans
+ * and the golden thread's sales: Adaeze's offer on A-14, Chidi's in pounds on Parkview B-02,
+ * Bola Ade's 7% discount on Lekki Pearl C-11 waiting for the owner, and Ifeoma's hold on C-05.
+ */
+async function createSubscriptionsFixture() {
+  const fixture = await createBuyersFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedPaymentPlans } = await import('@/db/seed-payments')
+  const { seedSubscriptions } = await import('@/db/seed-subscriptions')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, people.sales?.email ?? ''))
+  if (!grace) throw new Error('The sales fixture has no Grace')
+  await seedPaymentPlans(db, [fixture.organizationId])
+  await seedSubscriptions(db, {
+    organizationId: fixture.organizationId,
+    grace,
+    storage: createStorage(env),
+  })
+  return fixture
+}
+
+/**
+ * Receipts (payments slice 2 PR 7): the subscriptions fixture plus the companies' bank accounts,
+ * Tunde Bakare's sale behind on its instalments and Kelechi's ₦6m in cash held for AML review,
+ * all recorded by Aisha (Finance). Adaeze's A-14 and Chidi's B-02 stay offered: the specs record
+ * their deposits.
+ */
+async function createReceiptsFixture() {
+  const fixture = await createSubscriptionsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedReceipts } = await import('@/db/seed-receipts')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The receipts fixture is missing ${email}`)
+    return u
+  }
+  await seedReceipts(db, {
+    organizationId: fixture.organizationId,
+    aisha: await person(people.finance?.email),
+    grace: await person(people.sales?.email),
+    storage: createStorage(env),
+    skipUnits: ['A-14', 'B-02'],
+  })
+  return fixture
+}
+
+/**
+ * Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt, Adaeze's
+ * included, then the golden thread's allocations through the real services: Adaeze at 52% and
+ * ready, Chidi allocated with AL-0001 and his signed contract, Kelechi's held cash and Tunde
+ * Bakare overdue, each with its reason. `facility` adds Kunle Balogun (Facility, no Compliance
+ * view), who sees only that a signed contract is on file. `blocked` adds an active caveat on Victoria Gardens Phase
+ * 2's land after the sales, so Adaeze's allocation is refused for blocked land. `overdue` adds
+ * the golden thread's chase (Sales slice 7): yesterday's reminder to Tunde Bakare and Grace's
+ * call today, in which he promised to pay today; `endings` adds the golden thread's endings on top
+ * (seed-endings.ts: Femi Adebayo's part-paid refund, Yusuf Bello's offer). (Abuja Heights
+ * can't carry a sale: its caveat predates every sale and Subscribe refuses blocked land.)
+ */
+async function createAllocationsFixture(option?: string) {
+  if (option !== undefined && !['blocked', 'facility', 'overdue', 'endings'].includes(option)) {
+    throw new Error('Use: allocations [blocked | facility | overdue | endings]')
+  }
+  const fixture = await createSubscriptionsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedReceipts } = await import('@/db/seed-receipts')
+  const { seedAllocations } = await import('@/db/seed-allocations')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The allocations fixture is missing ${email}`)
+    return u
+  }
+  const storage = createStorage(env)
+  const aisha = await person(people.finance?.email)
+  const grace = await person(people.sales?.email)
+  await seedReceipts(db, { organizationId: fixture.organizationId, aisha, grace, storage })
+  await seedAllocations(db, { organizationId: fixture.organizationId, aisha, grace, storage })
+  if (option === 'overdue' || option === 'endings') {
+    // Sales slice 7: yesterday's reminder to Tunde Bakare and today's call, promised today.
+    const { seedOverdue } = await import('@/db/seed-overdue')
+    await seedOverdue(db, { organizationId: fixture.organizationId, grace, storage })
+    if (option === 'endings') {
+      // Lekki Pearl's refund terms, Femi Adebayo defaulted with ₦13,800,000.00 of his refund
+      // still to pay, and Yusuf Bello's offer with nothing received.
+      const { seedEndings } = await import('@/db/seed-endings')
+      const owner = await person(people.owner?.email)
+      await seedEndings(db, {
+        organizationId: fixture.organizationId,
+        grace,
+        aisha,
+        owner,
+        storage,
+      })
+    }
+    return fixture
+  }
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, people.owner?.email ?? ''))
+  if (!owner) throw new Error('The allocations fixture has no owner')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+    owner,
+    ownerMemberId: '',
+  }
+  if (option === 'blocked') {
+    const { projectParcels } = await import('@/db/schema')
+    const { and } = await import('drizzle-orm')
+    const projects: Record<string, string | undefined> = fixture.projects
+    const vg = projects['Victoria Gardens Phase 2']
+    if (!vg) throw new Error('The allocations fixture has no Victoria Gardens Phase 2')
+    const [land] = await db
+      .select({ id: projectParcels.parcelId })
+      .from(projectParcels)
+      .where(
+        and(
+          eq(projectParcels.organizationId, fixture.organizationId),
+          eq(projectParcels.projectId, vg),
+        ),
+      )
+    if (!land) throw new Error('Victoria Gardens Phase 2 has no land')
+    await f.createEncumbrance(db, org, land, { type: 'caveat', blocksSales: true, storage })
+  }
+  if (option !== 'facility') return fixture
+  const kunle = await passwordUser(db, 'Kunle Balogun', 'e2e.alloc.facility')
+  await f.createMember(db, org, { role: 'facility', user: kunle })
+  const facility = {
+    email: kunle.email,
+    name: kunle.name,
+    totpSecret: await turnOnTwoStep(kunle.email),
+  }
+  return { ...fixture, members: { ...fixture.members, facility } }
+}
+
+async function createProcurementFixture() {
+  const fixture = await createVendorsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { addDays, createPoInput, createRequestInput } = await import('@vento/shared')
+  const { decide } = await import('@/approvals/engine')
+  const { approvalPlugins } = await import('@/approvals/registry')
+  const { approvalRequests, boqItems, contacts, projectAreas, users } = await import('@/db/schema')
+  const { and, eq, like } = await import('drizzle-orm')
+  const f = await import('./factories')
+  const { createRequest } = await import('@/modules/projects/requests.service')
+  const { cancelPo, createPo, sendPo } = await import('@/modules/projects/po.service')
+  const { lagosIsoDate } = await import('@/lib/format')
+
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  // Aisha is in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const viewer = await passwordUser(db, 'Tobi Adams', 'e2e.procurement.viewer')
+  await f.createMember(db, org as Parameters<typeof f.createMember>[1], {
+    role: 'viewer',
+    user: viewer,
+  })
+  const storage = createStorage(env)
+  const ctxOf = async (email: string) => {
+    const [u] = await db.select().from(users).where(eq(users.email, email))
+    if (!u) throw new Error(`${email} is missing`)
+    return f.contextFor(db, u, org, storage)
+  }
+  const kunle = await ctxOf(fixture.members.pm.email)
+  const halima = await ctxOf(fixture.members.engineer.email)
+  const aisha = await ctxOf(people.finance?.email ?? '')
+
+  const vgId = fixture.projects['Victoria Gardens Phase 2']
+  if (!vgId) throw new Error('Victoria Gardens Phase 2 is missing')
+  const [cement] = await db
+    .select({
+      id: boqItems.id,
+      phaseId: boqItems.phaseId,
+      quantity: boqItems.quantity,
+      description: boqItems.description,
+      unit: boqItems.unit,
+    })
+    .from(boqItems)
+    // The import adds the block to each description: "Cement for foundations, Block A (1)".
+    .where(and(eq(boqItems.projectId, vgId), like(boqItems.description, 'Cement for foundations%')))
+    .orderBy(boqItems.description)
+    .limit(1)
+  const [bua] = await db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(and(eq(contacts.organizationId, org.id), eq(contacts.name, 'BUA Distributors Ltd')))
+  if (!cement || !bua) throw new Error('The cement item or BUA is missing')
+  const [blockA] = await db
+    .select({ id: projectAreas.id })
+    .from(projectAreas)
+    .where(and(eq(projectAreas.projectId, vgId), eq(projectAreas.name, 'Block A')))
+
+  const request = await createRequest(
+    halima,
+    createRequestInput.parse({
+      projectId: vgId,
+      neededBy: addDays(fixture.today, 3),
+      areaId: blockA?.id ?? null,
+      note: 'For the Block A raft',
+      lines: [{ boqItemId: cement.id, quantity: '1200' }],
+    }),
+    fixture.today,
+  )
+  const draftPo = (quantity: string, deliverInDays = 5) =>
+    createPo(
+      kunle,
+      createPoInput.parse({
+        projectId: vgId,
+        vendorId: bua.id,
+        deliverBy: addDays(fixture.today, deliverInDays),
+        lines: [
+          {
+            boqItemId: cement.id,
+            phaseId: cement.phaseId,
+            kind: 'goods',
+            description: cement.description,
+            unit: cement.unit,
+            quantity,
+            rate: '9800',
+          },
+        ],
+      }),
+      fixture.today,
+    )
+  const send = (po: { id: string; version: number }) =>
+    sendPo(
+      kunle,
+      { id: po.id, expectedVersion: po.version, reason: 'Needed for the Block A raft' },
+      fixture.today,
+    )
+  const draft = await draftPo('100')
+  const waiting = await draftPo('2000')
+  const waitingSent = await send(waiting)
+  const toReject = await draftPo('600')
+  const rejectSent = await send(toReject)
+  const [pending] = await db
+    .select({ id: approvalRequests.id })
+    .from(approvalRequests)
+    .where(
+      and(eq(approvalRequests.organizationId, org.id), eq(approvalRequests.subjectId, toReject.id)),
+    )
+  if (!pending) throw new Error('The PO to reject has no approval request')
+  await decide(
+    aisha,
+    {
+      requestId: pending.id,
+      decision: 'reject',
+      comment: 'Ask Lekki Building Supplies for a price first',
+    },
+    approvalPlugins(),
+  )
+  const toApprove = await draftPo('300', 0)
+  const issued = await send(toApprove)
+  const toCancel = await draftPo('50')
+  await cancelPo(kunle, { id: toCancel.id, reason: 'Ordered by phone instead' })
+  const partly = await draftPo('400', 0)
+  await send(partly)
+  const whole = await draftPo('200', 0)
+  await send(whole)
+  const { receiveGoodsInput } = await import('@vento/shared')
+  const { randomUUID } = await import('node:crypto')
+  const { receiveGoods } = await import('@/modules/projects/goods.service')
+  const { deliveryNotePhoto } = await import('@/db/seed-receiving')
+  const receiveOn = async (po: { id: string; lines: { id: string }[] }, accepted: string) => {
+    const now = new Date()
+    return receiveGoods(
+      halima,
+      receiveGoodsInput.parse({
+        clientId: randomUUID(),
+        expectedUserId: halima.user.id,
+        purchaseOrderId: po.id,
+        receivedOn: lagosIsoDate(now),
+        savedOnDeviceAt: now.toISOString(),
+        queued: false,
+        signedForBy: halima.user.name,
+        lines: [{ poLineId: po.lines[0]?.id ?? '', accepted }],
+        photos: [await deliveryNotePhoto(db, halima)],
+      }),
+      now,
+    )
+  }
+  const partlyGot = await receiveOn(partly, '150')
+  const wholeGot = await receiveOn(whole, '200')
+  return {
+    ...fixture,
+    members: { ...fixture.members, viewer: { email: viewer.email, name: viewer.name } },
+    boqItemId: cement.id,
+    cementBoqQuantity: cement.quantity,
+    request: { id: request.id, reference: request.reference, quantity: '1200' },
+    pos: {
+      draft: { id: draft.id, reference: draft.reference, total: draft.total },
+      waiting: { id: waiting.id, reference: waiting.reference, total: waitingSent.po.total },
+      rejected: { id: toReject.id, reference: toReject.reference, total: rejectSent.po.total },
+      approved: { id: toApprove.id, reference: toApprove.reference, total: issued.po.total },
+      cancelled: { id: toCancel.id, reference: toCancel.reference },
+      partlyReceived: {
+        id: partly.id,
+        reference: partly.reference,
+        total: partlyGot.po.total,
+        receipt: partlyGot.receipt.reference,
+      },
+      received: {
+        id: whole.id,
+        reference: whole.reference,
+        total: wholeGot.po.total,
+        receipt: wholeGot.receipt.reference,
+      },
+    },
+  }
+}
+
+/**
+ * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
+ * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
+ * organization (a projects or site-diary fixture's), through the real services as its owner.
+ * - `unbaselined`: "Ikoyi Court", in construction with a three-item BoQ (₦1,250,000,000) and no
+ *   original budget, as a project that started before its BoQ (Keep as original budget).
+ */
+async function costsFixture(organizationId: string | undefined, scenario: string | undefined) {
+  if (!organizationId || scenario !== 'unbaselined') {
+    throw new Error('Use: costs <organizationId> unbaselined')
+  }
+  const { db } = await import('@/db/client')
+  const { createProjectInput, addBoqItemInput } = await import('@vento/shared')
+  const { members, roles, users, entities } = await import('@/db/schema')
+  const { and, eq, isNull } = await import('drizzle-orm')
+  const { contextFor } = await import('./factories')
+  const { createProject } = await import('@/modules/projects/project-create.service')
+  const { setProjectStatus } = await import('@/modules/projects/project-changes.service')
+  const { addBoqItem } = await import('@/modules/projects/boq.service')
+  const [owner] = await db
+    .select({ user: users })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .innerJoin(roles, eq(roles.id, members.roleId))
+    .where(
+      and(
+        eq(members.organizationId, organizationId),
+        eq(members.status, 'active'),
+        eq(roles.key, 'owner'),
+      ),
+    )
+    .limit(1)
+  const [company] = await db
+    .select({ id: entities.id })
+    .from(entities)
+    .where(and(eq(entities.organizationId, organizationId), isNull(entities.archivedAt)))
+    .limit(1)
+  if (!owner || !company) throw new Error('The organization needs an owner and a company')
+  const ctx = await contextFor(db, owner.user, { id: organizationId })
+  const { lagosIsoDate } = await import('@/lib/format')
+  const today = lagosIsoDate(new Date())
+  let project = await createProject(
+    ctx,
+    createProjectInput.parse({
+      name: 'Ikoyi Court',
+      entityId: company.id,
+      type: 'residential_estate',
+      state: 'Lagos',
+      lga: 'Eti-Osa',
+      area: 'Ikoyi',
+      plannedStartOn: today,
+      plannedHandoverOn: `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`,
+    }),
+  )
+  // Into construction with no BoQ, so nothing is kept (question 7); the BoQ comes after.
+  for (const status of ['approved', 'in_construction'] as const) {
+    project = await setProjectStatus(ctx, {
+      id: project.id,
+      expectedVersion: project.version,
+      status,
+    })
+  }
+  const phase = (key: string) => {
+    const found = project.phases.find((p) => p.phase === key)
+    if (!found) throw new Error(`Ikoyi Court has no ${key}`)
+    return found.id
+  }
+  const lines = [
+    {
+      phase: 'substructure',
+      description: 'Piling to 18 m',
+      unit: 'nr',
+      quantity: '120',
+      rate: '2500000',
+    },
+    {
+      phase: 'superstructure',
+      description: 'Reinforced concrete frame',
+      unit: 'm³',
+      quantity: '2500',
+      rate: '250000',
+    },
+    {
+      phase: 'finishing',
+      description: 'Finishes provisional sum',
+      unit: 'sum',
+      quantity: '1',
+      rate: '325000000',
+    },
+  ]
+  for (const { phase: key, ...line } of lines) {
+    await addBoqItem(
+      ctx,
+      addBoqItemInput.parse({ projectId: project.id, phaseId: phase(key), ...line }),
+    )
+  }
+  return { projectId: project.id, name: project.name, total: '1250000000.00' }
+}
+
 async function main() {
   const { assertLocalOnly } = await import('@/lib/local-only')
   const { env } = await import('@/env')
@@ -1450,7 +2205,7 @@ async function main() {
   const runs: Record<string, () => Promise<unknown>> = {
     member: createMember,
     unverified: createUnverified,
-    'half-onboarded': createHalfOnboarded,
+    'half-onboarded': () => createHalfOnboarded(arg),
     invitation: () => createInvitationFixture(arg),
     'reset-by-admin': createResetByAdmin,
     'age-session': () => ageSession(arg),
@@ -1490,6 +2245,16 @@ async function main() {
     'flag-stage': () => flagStage(arg, arg2),
     'platform-activity': () => platformActivity(arg),
     land: () => createLandFixture(arg),
+    projects: createProjectsFixture,
+    'site-diary': () => createSiteDiaryFixture(arg),
+    vendors: createVendorsFixture,
+    procurement: createProcurementFixture,
+    sales: createSalesFixture,
+    buyers: createBuyersFixture,
+    subscriptions: createSubscriptionsFixture,
+    receipts: createReceiptsFixture,
+    allocations: () => createAllocationsFixture(arg),
+    costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined
   if (!run) throw new Error(`Unknown fixture "${name}". Use: ${Object.keys(runs).join(', ')}`)

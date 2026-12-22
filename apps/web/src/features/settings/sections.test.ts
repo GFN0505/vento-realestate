@@ -1,4 +1,4 @@
-import { defaultPermissions, defaultRole } from '@vento/shared'
+import { defaultPermissions, defaultRole, type FeatureKey } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
 import {
   type SettingsSection,
@@ -25,6 +25,7 @@ describe('settings sections', () => {
     const order = [
       'Organization',
       'Companies',
+      'Branding',
       'Team',
       'Roles & permissions',
       'Approval rules',
@@ -45,6 +46,21 @@ describe('settings sections', () => {
     const sections = visibleSections(access('sales'))
     expect(sections.map((s) => s.label)).toEqual(['My security'])
     expect(showsSettingsNav(sections)).toBe(false)
+  })
+
+  it('opens Payment plans to Finance (no Settings) for Automatic reminders, only with finance', () => {
+    const finance = { permissions: defaultPermissions(defaultRole('finance')), allEntities: true }
+    const flags = (...keys: FeatureKey[]) =>
+      new Map(keys.map((k) => [k, { earlyAccess: false }] as const))
+    const on = flags('sales', 'finance')
+    expect(visibleSections({ ...finance, features: on }).map((s) => s.label)).toEqual([
+      'Payment plans',
+      'My security',
+    ])
+    const off = flags('sales')
+    expect(visibleSections({ ...finance, features: off }).map((s) => s.label)).toEqual([
+      'My security',
+    ])
   })
 
   it('sends /settings to My security for a role without settings view, on any screen', () => {
@@ -75,5 +91,28 @@ describe('settings sections', () => {
 
   it('has nowhere to land without a section', () => {
     expect(settingsLanding([], false)).toBeNull()
+  })
+
+  it('adds Sales for people who see Settings and Sales, where the organization has Sales', () => {
+    const features = new Map([['sales', { earlyAccess: false }]]) as never
+    const labels = (a: Parameters<typeof visibleSections>[0]) =>
+      visibleSections(a).map((x) => x.label)
+    expect(labels({ ...access('admin'), features })).toContain('Sales')
+    expect(labels(access('admin'))).not.toContain('Sales')
+    // Sales staff have no Settings: no settings page, so /settings still lands on My security.
+    expect(labels({ ...access('sales'), features })).not.toContain('Sales')
+  })
+
+  it('adds Payment plans beside Sales, under the same conditions', () => {
+    const features = new Map([['sales', { earlyAccess: false }]]) as never
+    const labels = (a: Parameters<typeof visibleSections>[0]) =>
+      visibleSections(a).map((x) => x.label)
+    expect(labels({ ...access('owner'), features }).slice(-3)).toEqual([
+      'Sales',
+      'Payment plans',
+      'My security',
+    ])
+    expect(labels(access('owner'))).not.toContain('Payment plans')
+    expect(labels({ ...access('sales'), features })).not.toContain('Payment plans')
   })
 })

@@ -91,6 +91,9 @@ export const DETAIL_COPY = {
   editBoundary: 'Edit boundary',
   addBoundary: 'Add boundary',
   uploadDocument: 'Upload document',
+  /** Projects slice 1: the ⋯ item, and the header's line from the parcel's project links. */
+  startProject: 'Start a project on this parcel',
+  inDevelopment: 'In development',
   vaultHint: "Up to 25 MB. A file of a type that's already here becomes a new version.",
   vaultEmpty:
     'No documents yet. Upload the survey plan, C of O or any paper for this land; each type keeps its versions.',
@@ -115,3 +118,19 @@ export const DETAIL_COPY = {
 } as const
 
 export const UNDO_MS = 8000
+
+/**
+ * Projects on the parcel in companies the viewer can't see: counted, never named (spec
+ * "Parcels"). Beside named ones: "and 1 more in a company you can't see"; alone: "A project in a
+ * company you can't see is built on this parcel".
+ */
+export function hiddenProjectsText(count: number, besideNamed: boolean): string {
+  if (besideNamed) {
+    return count === 1
+      ? "and 1 more in a company you can't see"
+      : `and ${count} more in companies you can't see`
+  }
+  return count === 1
+    ? "A project in a company you can't see is built on this parcel"
+    : `${count} projects in companies you can't see are built on this parcel`
+}

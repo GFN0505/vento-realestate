@@ -109,9 +109,10 @@ async function expectNoModulesAnywhere(page: Page, mobile: boolean, owner = fals
     await page.keyboard.press('Escape')
   }
   await openPalette(page)
+  // Settings sections are core on every plan; Branding is one (platform, no flag: decision 0045).
   await expect(
     page.getByRole('option', {
-      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Roles|My security|Approval|Audit)/,
+      name: /^Go to (?!Home|Settings|Team|Organization|Companies|Branding|Roles|My security|Approval|Audit)/,
     }),
   ).toHaveCount(0)
   await page.getByPlaceholder('Type a page or action').fill('parcels')
@@ -150,11 +151,12 @@ test.describe('a standard organization on Starter', () => {
     page,
   }, testInfo) => {
     const org = createStarterOrgFixture()
-    setReleaseOverride(org.organizationId, 'sales', 'on')
+    // Finance shipped (payments slice 2): HR & payroll is the example of a module not built yet.
+    setReleaseOverride(org.organizationId, 'hr', 'on')
     await signInWithPassword(page, { email: org.sales.email, password: org.password })
 
     await expectNoModulesAnywhere(page, isMobile(testInfo))
-    await page.goto('/sales')
+    await page.goto('/hr')
     await expect(page.getByRole('heading', { name: "We can't find that page" })).toBeVisible()
   })
 })
@@ -168,14 +170,14 @@ test.describe('an internal organization', () => {
     if (!owner) throw new Error('No owner in the team')
     await signInWithTotp(page, totpCredentials(owner, team.password))
 
-    await page.goto('/sales')
+    await page.goto('/hr')
 
-    await expect(page.getByRole('heading', { name: 'Sales' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'HR & payroll' })).toBeVisible()
     await expect(page.getByText('Coming soon', { exact: true })).toBeVisible()
     await expect(page.getByText("isn't available on your account")).toHaveCount(0)
     if (!isMobile(testInfo)) {
       const nav = page.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link', { name: /^Sales/ })).toContainText('Soon')
+      await expect(nav.getByRole('link', { name: /^HR & payroll/ })).toContainText('Soon')
       // Land & title is built, so it has no Soon tag.
       await expect(nav.getByRole('link', { name: /^Land & title/ })).not.toContainText('Soon')
     }

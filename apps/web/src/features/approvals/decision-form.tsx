@@ -27,7 +27,11 @@ type Props = {
 export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   const id = useId()
   const online = useOnline()
-  const decide = useDecide(onDone, { title: detail.summary.title, makerName: detail.makerName })
+  const decide = useDecide(onDone, {
+    title: detail.summary.title,
+    makerName: detail.makerName,
+    actionKey: detail.actionKey,
+  })
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)

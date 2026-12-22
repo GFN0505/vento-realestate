@@ -16,6 +16,8 @@ export type MemoryStorage = Storage & {
   uploadAll(key: string, uploadId: string, body: Uint8Array): CompletedPart[]
   hasObject(key: string): boolean
   hasUpload(uploadId: string): boolean
+  /** Every stored key with this prefix (tests: nothing left under kept/ without a row). */
+  keysUnder(prefix: string): string[]
 }
 
 const BASE = 'https://memory-storage.test/vento-test'
@@ -153,6 +155,7 @@ export function createMemoryStorage(): MemoryStorage {
     },
 
     hasObject: (key) => objects.has(key),
+    keysUnder: (prefix) => [...objects.keys()].filter((k) => k.startsWith(prefix)),
     hasUpload: (uploadId) => uploads.has(uploadId),
   }
   return storage

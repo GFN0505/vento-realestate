@@ -32,6 +32,10 @@ Badges use the tint background, the border, and the darker **text** shade so the
 
 Unit and plot colours reuse these: **violet outline = available** (it's an action), amber reserved, blue paying, emerald fully paid, rose overdue, slate blocked. Filters dim non-matching units instead of hiding them.
 
+**Unit tiles as built (Sales slice 1):** Available is the violet (`brand`) outline on the card; Reserved amber; Sold blue (emerald or rose arrive with payments); Not released slate; **Blocked** a slate tile with a 2 px rose line along its top and a lock, read "Blocked"; **No price** shows the words "No price" in muted text where the price sits. The status word is always written on the tile. The project filter in the top bar appears on Sales pages (Units, Price lists) as on Projects'.
+
+**KYC status (Sales slice 2):** Not collected slate · Pending verification amber · Verified emerald · Flagged rose · Expired ID a rose outline (border and words, no fill) over whatever was decided. The words are always written. An ID number is only ever shown as five dots and its last four characters ("•••••3921"), whatever its length.
+
 ### Type
 **Geist** for headings and the wordmark. **Inter** for body, labels and every table, with tabular figures (Inter's taller x-height and true tabular digits hold up in dense ₦ columns).
 
@@ -59,6 +63,8 @@ The app opens in **light mode** (owner's decision, 25 Nov 2026). Dark mode is a 
 
 ### Surfaces that stay light in dark mode
 Buyer portal, receipts, letters and the board pack stay light on purpose: they are documents people print or forward. Customer-facing portals and sign-in use the **developer's own brand**, not Vento's navy.
+
+Brand colours are data, not tokens: a developer's primary and accent appear only inside their documents (price sheets, letters, the public page), the iframe previews of them, and the swatches in *Settings → Branding*, as inline values. App chrome never takes them. A document's white paper behind a logo uses the `document` token (white in both themes).
 
 ## Product rules the designs set
 These are decisions, not decoration. They're folded into the journeys (`docs/journeys/`) and `docs/DOMAIN.md`; amounts and periods are configuration defaults.
@@ -114,7 +120,7 @@ Seed data and the golden thread use the same names so screenshots match the app.
 ### Desktop screens
 **Home & onboarding**
 - Needs attention is the MD’s inbox: every item carries the one action that resolves it, so the dashboard ends in a decision.
-- The project switcher only appears on screens about one project. Home is cross-entity, so it shows the entity switcher alone.
+- The project filter appears on Home (for roles whose Home has project parts) and on pages about one project. (Changed by the Projects spec, release plan §8; see CHANGES.md.)
 **Land & Title**
 - An encumbrance shows in three places on purpose: the list badge, the banner on the parcel, and blocked units in Sales. A court order has to stop a sale wherever one could start.
 - Uploading a document of a type that already exists adds a version instead of a new file, so the vault never forks.

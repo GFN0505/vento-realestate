@@ -2,6 +2,7 @@ import {
   currentStageOf,
   hasPermission,
   inCatalogOrder,
+  isOpenProject,
   mostSerious,
   type NigerianState,
   type ParcelDetail,
@@ -17,6 +18,8 @@ import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
 import { auditEvents, parcels, titleStages, users } from '@/db/schema'
 import { actorFor, actorStandingOf } from '@/modules/audit/audit-read.service'
+import { projectsOnParcels } from '@/modules/projects/parcel-links'
+import { inProjectScope } from '@/modules/projects/project-access'
 import { boundarySummaryOf } from './boundary-read'
 import { documentsOf } from './document-read'
 import {
@@ -38,7 +41,7 @@ import { canSeeEncumbranceDetails } from './land-visibility'
 // How parcels read: the list row and the detail page (plan §4). Batched by parcel ids, never one
 // query per parcel.
 
-type Ctx = Pick<ServiceContext, 'organizationId' | 'member' | 'user'>
+type Ctx = Pick<ServiceContext, 'organizationId' | 'member' | 'user' | 'features'>
 
 export type StageSummaryRow = {
   parcelId: string
@@ -230,7 +233,7 @@ async function suggestedIssuers(
 export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<ParcelDetail> {
   const parcel = await loadParcel(db, ctx, id)
   const seesDetails = canSeeEncumbranceDetails(ctx.member)
-  const [stages, documents, issuers, encumbranceList, boundary] = await runQueries(db, [
+  const [stages, documents, issuers, encumbranceList, boundary, built] = await runQueries(db, [
     () => stagesOf(db, ctx, id),
     () => documentsOf(db, ctx.organizationId, { parcelId: id }),
     () => suggestedIssuers(db, ctx, parcel.state),
@@ -239,6 +242,7 @@ export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<Pa
       return { rows, extras: await encumbranceExtras(db, ctx, id, rows, seesDetails) }
     },
     () => boundarySummaryOf(db, ctx.organizationId, id),
+    () => projectsOf(db, ctx, id),
   ])
   const p = ctx.member.permissions
   const sellerVisible = canSeeCost(ctx.member)
@@ -277,5 +281,27 @@ export async function parcelDetail(db: DbOrTx, ctx: Ctx, id: string): Promise<Pa
     readOnly: readOnlyReason(parcel),
     boundary,
     boundaryVersion: parcel.boundaryVersion,
+    projects: built.projects,
+    hiddenProjects: built.hidden,
+  }
+}
+
+/**
+ * "In development · Victoria Gardens Phase 2": non-archived projects on the parcel in the viewer's
+ * companies, only with Projects available and Projects view; open ones in other companies are
+ * counted, not named (the page says "In development" only for open projects).
+ */
+async function projectsOf(db: DbOrTx, ctx: Ctx, parcelId: string) {
+  const none = { projects: [], hidden: 0 }
+  if (!ctx.features.has('projects') || !hasPermission(ctx.member.permissions, 'projects', 'view')) {
+    return none
+  }
+  const all = (await projectsOnParcels(db, ctx.organizationId, [parcelId])).get(parcelId) ?? []
+  const shown = all.filter((p) => inProjectScope(ctx.member, p))
+  return {
+    projects: shown.map((p) => ({ id: p.id, name: p.name, status: p.status })),
+    hidden: all.filter(
+      (p) => !shown.includes(p) && isOpenProject({ status: p.status, archivedAt: null }),
+    ).length,
   }
 }

@@ -10,6 +10,7 @@ import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.servic
 import { recordAudit } from '@/modules/audit/audit.service'
 import { insertEntity } from '@/modules/entities/entities.service'
 import { lockOrganization, toOrganization } from '@/modules/organization/organization.service'
+import { ensureStarterTemplates } from '@/modules/payments/plans.service'
 import { defaultPlanVersionId } from '@/platform/seed-plans'
 
 /**
@@ -64,6 +65,9 @@ export async function createOrganization(
     if (!owner) throw new Error('Owner member insert returned nothing')
     // "Change a role's permissions" and "Make someone an owner" need approval from day one.
     await seedDefaultRules(tx, org.id, owner.id)
+    // The four starter payment plans (payments spec, question 3): invisible until `sales` is
+    // available, so seeding them now is the same as seeding them when it first becomes so.
+    await ensureStarterTemplates(tx, org.id)
     await setActiveOrganization(tx, {
       userId: actor.user.id,
       sessionId: actor.sessionId,

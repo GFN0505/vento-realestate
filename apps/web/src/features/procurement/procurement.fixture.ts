@@ -1,0 +1,148 @@
+import type { GrnRow, PoDetail, RequestRow } from '@vento/shared'
+
+/** Ids and records as the golden thread writes them (PO-0007 to BUA, MR-0012), for unit tests. */
+export const pid = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`
+
+export function poFixture(patch: Partial<PoDetail> = {}): PoDetail {
+  return {
+    id: pid(700),
+    reference: 'PO-0007',
+    project: { id: pid(1), name: 'Victoria Gardens Phase 2' },
+    entity: { id: pid(2), name: 'Victoria Gardens Dev. Ltd' },
+    vendor: { id: pid(3), name: 'BUA Distributors Ltd' },
+    status: 'draft',
+    waiting: null,
+    lastDecision: null,
+    total: '21070000.00',
+    firstLine: { description: 'Cement 42.5R', quantity: '2000.000', unit: 'bag' },
+    lineCount: 1,
+    received: { accepted: '0.000', of: '2000.000', unit: 'bag' },
+    poDate: '2026-11-25',
+    deliverBy: '2026-12-05',
+    lines: [
+      {
+        id: pid(701),
+        position: 1,
+        kind: 'goods',
+        boqItemId: pid(500),
+        phase: { id: pid(103), phase: 'substructure' },
+        material: { id: pid(600), name: 'Cement 42.5R' },
+        requestLineId: pid(801),
+        description: 'Cement 42.5R',
+        unit: 'bag',
+        quantity: '2000.000',
+        rate: '9800.00',
+        amount: '19600000.00',
+        boqRate: '8600.00',
+        libraryRate: null,
+        acceptedQuantity: '0.000',
+        leftQuantity: '2000.000',
+        aboveBoq: '1200.00',
+        notInBoq: false,
+      },
+    ],
+    subtotal: '19600000.00',
+    vat: { rate: '7.5000', amount: '1470000.00' },
+    deliverTo: { area: null, siteContactName: 'Halima Yusuf', siteContactPhone: '0803 000 0000' },
+    paymentTerms: '30 days after delivery',
+    request: { id: pid(800), reference: 'MR-0012' },
+    receipts: [],
+    receiptsTotal: 0,
+    approvedBy: [],
+    approvalBasis: null,
+    approvedAt: null,
+    closed: null,
+    cancelled: null,
+    warnings: [],
+    createdBy: { name: 'Kunle Ojo' },
+    can: {
+      edit: true,
+      send: true,
+      cancelRequest: false,
+      close: false,
+      cancel: true,
+      receive: false,
+      download: false,
+    },
+    version: 1,
+    ...patch,
+  }
+}
+
+export function requestFixture(patch: Partial<RequestRow> = {}): RequestRow {
+  return {
+    id: pid(800),
+    reference: 'MR-0012',
+    project: { id: pid(1), name: 'Victoria Gardens Phase 2' },
+    status: 'open',
+    neededBy: '2026-12-05',
+    area: null,
+    note: null,
+    requestedBy: { name: 'Halima Yusuf' },
+    requestedAt: '2026-11-24T09:00:00.000Z',
+    lines: [
+      {
+        id: pid(801),
+        boqItemId: pid(500),
+        description: 'Cement 42.5R',
+        unit: 'bag',
+        quantity: '2000.000',
+        boqRate: '8600.00',
+        quantityLeft: '12400.000',
+        onPo: null,
+      },
+      {
+        id: pid(802),
+        boqItemId: null,
+        description: 'Binding wire',
+        unit: 'roll',
+        quantity: '20.000',
+        boqRate: null,
+        quantityLeft: null,
+        onPo: null,
+      },
+    ],
+    estimate: '17200000.00',
+    notInBoq: 1,
+    cancelled: null,
+    can: { cancel: true, raisePo: true },
+    ...patch,
+  }
+}
+
+/** GRN-0003 on PO-0007: 1,180 bags of cement accepted, 20 rejected (damaged), saved offline. */
+export function grnFixture(patch: Partial<GrnRow> = {}): GrnRow {
+  return {
+    id: pid(30),
+    reference: 'GRN-0003',
+    po: { id: pid(700), reference: 'PO-0007' },
+    project: { id: pid(1), name: 'Victoria Gardens Phase 2' },
+    vendor: { id: pid(3), name: 'BUA Distributors Ltd' },
+    receivedOn: '2026-12-03',
+    deliveryNoteNumber: 'BUA-DN-77120',
+    lines: [
+      {
+        poLineId: pid(701),
+        description: 'Cement 42.5R',
+        unit: 'bag',
+        kind: 'goods',
+        accepted: '1180.000',
+        rejected: '20.000',
+        rejectReason: 'damaged',
+        rejectNote: 'Torn bags',
+        rate: '9800.00',
+        value: '11564000.00',
+      },
+    ],
+    value: '11564000.00',
+    photos: [],
+    signedForBy: 'Tayo Bello',
+    recordedBy: { name: 'Halima Yusuf' },
+    queued: true,
+    savedOnDeviceAt: '2026-12-03T16:40:00.000Z',
+    receivedAt: '2026-12-03T17:02:00.000Z',
+    reversed: null,
+    can: { reverse: true },
+    ...patch,
+  }
+}

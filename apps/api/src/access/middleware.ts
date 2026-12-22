@@ -181,13 +181,17 @@ export function requirePermission(
  * companies, making, editing or deleting roles) need access to every company. Runs after
  * requirePermission; the owner's name is looked up only on refusal.
  */
-export function requireAllEntities() {
+export function requireAllEntities(
+  message: (ownerName: string | null) => string = allEntitiesMessage,
+) {
   return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
-    if (context.member.entityIds !== null) {
+    // A project limit derives company limits too, but it is refused on its own as well, so no
+    // change to how companies are derived can open organization-wide pages to it (decision 0030).
+    if (context.member.entityIds !== null || context.member.projectIds !== null) {
       const owner = await firstOwner(context.db, context.organizationId, context.user.id)
       throw forbidden(
         'all_entities_required',
-        allEntitiesMessage(owner?.name ?? null),
+        message(owner?.name ?? null),
         owner ? { askName: owner.name, askRole: 'owner' } : undefined,
       )
     }
@@ -206,7 +210,37 @@ export function requireOwner(message: string) {
   })
 }
 
+/**
+ * Owners and Admins only (the built-in roles, whatever a custom role allows), for actions whose
+ * reach goes past one module's checks: a sales register import makes sales active without the
+ * KYC gate (owner, 14 Dec 2026). Runs after requirePermission.
+ */
+export function requireOwnerOrAdmin(message: string) {
+  return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
+    const key = context.member.roleKey
+    if (key !== 'owner' && key !== 'admin') throw forbidden('owner_or_admin_only', message)
+    return next()
+  })
+}
+
 /** For public token procedures: a per-IP budget per procedure. */
+/**
+ * Per signed-in person: `max` calls a minute to `name`, then TOO_MANY_REQUESTS with when to
+ * retry. For heavy member procedures (the BoQ import's batches, checks and fixes, security H1).
+ */
+export function userRateLimit(name: string, max: number) {
+  return baseOs.$context<MemberRequestContext>().middleware(async ({ context, next }) => {
+    const retryAfterSeconds = context.rateLimiter.hit(`${name}:${context.user.id}`, max)
+    if (retryAfterSeconds > 0) {
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: 'Too many changes at once. Wait a minute and try again.',
+        data: { retryAfterSeconds },
+      })
+    }
+    return next()
+  })
+}
+
 export function publicRateLimit(name: string, max: number) {
   return baseOs.$context<BaseContext>().middleware(async ({ context, next }) => {
     const ip = requestScope().ip ?? 'unknown'

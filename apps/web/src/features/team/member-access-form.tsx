@@ -6,13 +6,20 @@ import { Controller, type Resolver, type UseFormReturn, useForm } from 'react-ho
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { rolesQuery, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
-import { EntityAccessField, type EntityAccessValue, entityIdsOf } from './entity-access-field'
+import {
+  type AccessPayload,
+  type AccessValue,
+  accessValueOf,
+  chosenAccess,
+  currentAccess,
+} from './access-choice'
+import { EntityAccessField } from './entity-access-field'
 import { RoleField } from './invite/role-for-everyone'
+import { projectChoice } from './project-access-field'
 import { grantableRoles } from './role-notes'
-import { currentEntityIds } from './use-change-role'
 import type { useSaveAccess } from './use-save-access'
 
-export type AccessValues = { roleId: string; access: EntityAccessValue }
+export type AccessValues = { roleId: string; access: AccessValue }
 
 export const MEMBER_FORM_ID = 'member-access-form'
 
@@ -22,12 +29,12 @@ function resolverFor(memberId: string): Resolver<AccessValues> {
     const parsed = updateMemberAccessInput.safeParse({
       memberId,
       roleId: values.roleId,
-      entityIds: entityIdsOf(values.access),
+      ...chosenAccess(values.access),
     })
     if (parsed.success) return { values, errors: {} }
     const errors: Record<string, { type: string; message: string }> = {}
     for (const issue of parsed.error.issues) {
-      const field = issue.path[0] === 'entityIds' ? 'access' : 'roleId'
+      const field = issue.path[0] === 'roleId' ? 'roleId' : 'access'
       errors[field] ??= { type: 'validate', message: issue.message }
     }
     return { values: {}, errors }
@@ -36,10 +43,9 @@ function resolverFor(memberId: string): Resolver<AccessValues> {
 
 /** The sheet owns the form, so its footer knows when something differs. */
 export function useMemberAccessForm(row: TeamMemberRow) {
-  const ids = currentEntityIds(row)
   return useForm<AccessValues>({
     resolver: resolverFor(row.id),
-    defaultValues: { roleId: row.role.id, access: { mode: ids ? 'some' : 'all', ids: ids ?? [] } },
+    defaultValues: { roleId: row.role.id, access: accessValueOf(row.access) },
   })
 }
 
@@ -49,12 +55,12 @@ type Props = {
   save: ReturnType<typeof useSaveAccess>
   /**
    * Owner asks first (spec); the confirm then runs this save, or sends the same role and
-   * companies for approval when a rule applies (brick 4).
+   * access for approval when a rule applies (brick 4).
    */
-  confirmOwner: (save: () => void, role: RoleRef, entityIds: string[] | null) => void
+  confirmOwner: (save: () => void, role: RoleRef, access: AccessPayload) => void
 }
 
-/** Role and entity access in the member sheet. */
+/** Role and access (companies or projects) in the member sheet. */
 export function MemberAccessForm({ row, form, save, confirmOwner }: Props) {
   const me = useMe()
   const access = useEffectiveAccess()
@@ -70,14 +76,18 @@ export function MemberAccessForm({ row, form, save, confirmOwner }: Props) {
       const role = grantable?.find((r) => r.id === values.roleId)
       if (!role) return
       const ref = { id: role.id, key: role.key, name: role.name }
-      const entityIds = entityIdsOf(values.access)
-      const run = () => save.mutate({ row, role: ref, entityIds })
-      if (role.key === 'owner' && row.role.key !== 'owner') confirmOwner(run, ref, entityIds)
+      // Untouched access stays as it is (names the viewer can't see included); a kind chosen
+      // on screen replaces it.
+      const access = form.getFieldState('access').isDirty
+        ? chosenAccess(values.access)
+        : currentAccess(row)
+      const run = () => save.mutate({ row, role: ref, access })
+      if (role.key === 'owner' && row.role.key !== 'owner') confirmOwner(run, ref, access)
       else run()
     },
     (errors) => {
       if (errors.roleId) roleRef.current?.focus()
-      else document.querySelector<HTMLElement>('#member-entities-some')?.focus()
+      else document.querySelector<HTMLElement>('[data-access-field] [aria-invalid="true"]')?.focus()
     },
   )
 
@@ -108,6 +118,7 @@ export function MemberAccessForm({ row, form, save, confirmOwner }: Props) {
             entities={entities.data?.items}
             limits={me.member?.entityIds ?? null}
             error={fieldState.error?.message ?? null}
+            projects={projectChoice(me, row.access)}
           />
         )}
       />

@@ -143,7 +143,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
     levels: {
       // Second approver on clearing an encumbrance (land spec question 1); otherwise View.
       land: 'viewApprove',
-      projects: 'view',
+      // Approves purchase orders (Projects & site slice 4, plan §6); otherwise View.
+      projects: 'viewApprove',
       sales: 'viewApprove',
       finance: 'full',
       facility: 'view',

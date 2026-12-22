@@ -21,6 +21,9 @@ export function useShellActions() {
 
   return {
     async signOut() {
+      // Diary entries still on the phone: ask first (they stay for the next sign-in either way).
+      const { confirmSignOut } = await import('@/features/site-diary/chip/sign-out-guard')
+      if (!(await confirmSignOut(me.user.id))) return
       // The Better Auth client loads only when someone signs out.
       const { signOut } = await import('@/features/account/sign-out')
       await signOut(queryClient)

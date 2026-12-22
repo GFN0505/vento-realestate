@@ -14,7 +14,10 @@ function Toaster(props: ToasterProps) {
   return (
     <Sonner
       theme={dark ? 'dark' : 'light'}
-      className="toaster group"
+      // An open sheet or dialog sets `pointer-events: none` on the body; the toaster takes clicks
+      // anyway, above the overlay, so Undo works without closing the sheet first.
+      className="toaster group pointer-events-auto"
+      toastOptions={{ classNames: { actionButton: 'max-md:min-h-11 max-md:px-3!' } }}
       style={
         {
           '--normal-bg': 'var(--popover)',

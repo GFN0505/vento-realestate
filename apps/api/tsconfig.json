@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"] },
+    // Only src/documents holds .tsx: server-rendered PDFs (decision 0037).
+    "jsx": "react-jsx"
   },
   "include": ["src", "drizzle.config.ts", "tsdown.config.ts", "vitest.config.ts"]
 }

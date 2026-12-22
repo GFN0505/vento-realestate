@@ -77,13 +77,18 @@ const ROW_COLUMNS = sql`r.id, r.action_key, r.summary, r.amount, r.currency, r.n
   e.name as entity_name, r.created_at, r.decided_at`
 
 /**
- * The viewer's company limits (organization-wide requests always, company ones inside them), and
- * only actions whose feature the organization has (security L2).
+ * The viewer's company limits (organization-wide requests always, company ones inside them),
+ * their project limits for requests on one project (security H1), and only actions whose
+ * feature the organization has (security L2).
  */
 function accessFilter(ctx: Pick<ServiceContext, 'member' | 'features'>): SQL {
   const actions = availableActionsSql(ctx.features)
-  if (ctx.member.entityIds === null) return actions
-  return sql` and (r.entity_id is null or r.entity_id = any(${uuidArray(ctx.member.entityIds)}))${actions}`
+  const projects =
+    ctx.member.projectIds === null
+      ? sql``
+      : sql` and (r.project_id is null or r.project_id = any(${uuidArray(ctx.member.projectIds)}))`
+  if (ctx.member.entityIds === null) return sql`${projects}${actions}`
+  return sql` and (r.entity_id is null or r.entity_id = any(${uuidArray(ctx.member.entityIds)}))${projects}${actions}`
 }
 
 function tabFilter(ctx: ServiceContext, tab: ListInput['tab']): SQL {
@@ -464,6 +469,7 @@ export async function previewApproval(
       steps: rule.steps.map((step) => step.map((r) => r.id)),
       module: meta.module,
       entityId,
+      projectId: applies.projectId ?? null,
       makerUserId: ctx.user.id,
     },
     [],

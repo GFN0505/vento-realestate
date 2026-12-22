@@ -40,6 +40,7 @@ import {
   entities,
   invitations,
   memberEntityLimits,
+  memberProjectLimits,
   members,
   organizationOverrides,
   organizationPlans,
@@ -47,12 +48,28 @@ import {
   passkeys,
   passwordHistories,
   platformAdmins,
+  projects,
   rolePermissions,
   roles,
   staffInvitations,
   users,
 } from './schema'
+import { seedAllocations } from './seed-allocations'
+import { seedApplications } from './seed-applications'
+import { seedBranding } from './seed-branding'
+import { seedBuyers } from './seed-buyers'
+import { seedCosts } from './seed-costs'
+import { seedEndings } from './seed-endings'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedOverdue } from './seed-overdue'
+import { seedPaymentPlans } from './seed-payments'
+import { seedProcurement } from './seed-procurement'
+import { seedProjects } from './seed-projects'
+import { seedPurchasing } from './seed-purchasing'
+import { seedReceipts } from './seed-receipts'
+import { seedSales } from './seed-sales'
+import { seedSiteDiary } from './seed-site-diary'
+import { seedSubscriptions } from './seed-subscriptions'
 
 // Demo data from docs/design/DESIGN-NOTES.md for local development and demos. Run by hand
 // (`pnpm db:seed`), never on app start, never in production. Safe to run again: it upserts.
@@ -77,6 +94,11 @@ type Person = {
   /** A custom role by name; `role` is then unused for access. */
   customRole?: string
   onlyEntity?: string
+  /**
+   * A project limit by project name (decision 0030), set once the projects are seeded: a
+   * company limit can't name a project that doesn't exist yet.
+   */
+  onlyProject?: string
   /** Team page "Last active": days ago, or null for never since joining. */
   activeDaysAgo?: number | null
 }
@@ -84,13 +106,9 @@ type Person = {
 const PEOPLE: Person[] = [
   { name: 'Olumide Bankole', email: 'olumide@ventohomes.ng', role: 'owner', activeDaysAgo: 0 },
   { name: 'Ngozi Adeyemi', email: 'ngozi@ventohomes.ng', role: 'land_legal', activeDaysAgo: 1 },
-  {
-    name: 'Kunle Ojo',
-    email: 'kunle@ventohomes.ng',
-    role: 'project_manager',
-    onlyEntity: 'RC 1789234',
-    activeDaysAgo: 3,
-  },
+  // No company limit since Projects slice 1: he runs all four golden-thread projects (owner
+  // question 11). Funmi Akande and Bayo Ogunleye are the people limited to Parkview.
+  { name: 'Kunle Ojo', email: 'kunle@ventohomes.ng', role: 'project_manager', activeDaysAgo: 3 },
   { name: 'Grace Umeh', email: 'grace@ventohomes.ng', role: 'sales', activeDaysAgo: 0 },
   { name: 'Aisha Bello', email: 'aisha@ventohomes.ng', role: 'finance', activeDaysAgo: 2 },
   { name: 'Kemi Adebayo', email: 'kemi@ventohomes.ng', role: 'hr', activeDaysAgo: 14 },
@@ -107,6 +125,15 @@ const PEOPLE: Person[] = [
     role: 'admin',
     onlyEntity: 'RC 1789234',
     activeDaysAgo: 1,
+  },
+  // The site engineer of the golden thread: a project manager limited to one project, so she
+  // sees Victoria Gardens Phase 2 only in Projects and Victoria Gardens Dev. Ltd elsewhere.
+  {
+    name: 'Halima Yusuf',
+    email: 'halima@ventohomes.ng',
+    role: 'project_manager',
+    onlyProject: 'Victoria Gardens Phase 2',
+    activeDaysAgo: 0,
   },
   // Holds the custom "Site engineer" role (J-ONB-08). Not "Emeka": Emeka Nwosu is the removed member.
   {
@@ -533,9 +560,33 @@ async function seed() {
   })
   await seedApprovalsAndAudit()
   const parcelCount = await seedVentoLand()
+  const projectCount = await seedVentoProjects()
+  await seedProjectLimits()
+  const diaryCount = await seedVentoSiteDiary()
+  const costs = await seedVentoCosts()
+  const procurement = await seedVentoProcurement()
+  const purchasing = await seedVentoPurchasing()
+  const sales = await seedVentoSales()
+  const buyers = await seedVentoBuyers()
 
   await bootstrapStartingData(db)
   await seedLekki(passwordHash)
+  const plans = await seedPaymentPlans(
+    db,
+    (
+      await db
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(inArray(organizations.name, [ORGANIZATION, LEKKI]))
+    ).map((o) => o.id),
+  )
+  const branding = await seedVentoBranding()
+  const sold = await seedVentoSubscriptions()
+  const money = await seedVentoReceipts()
+  const allocated = await seedVentoAllocations()
+  const chased = await seedVentoOverdue()
+  const ended = await seedVentoEndings()
+  const applied = await seedVentoApplications()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -548,6 +599,32 @@ async function seed() {
     customRoles: CUSTOM_ROLES.map((r) => r.name),
     archivedCompanies: [ARCHIVED_ENTITY.name],
     parcels: parcelCount,
+    projects: projectCount,
+    diaryEntries: diaryCount,
+    materials: costs.materials,
+    materialRates: costs.rates,
+    boqItems: costs.items,
+    vendors: procurement.vendors,
+    quotesLinkedToVendors: procurement.relinked,
+    purchaseOrders: purchasing.purchaseOrders,
+    materialRequests: purchasing.requests,
+    goodsReceipts: purchasing.receipts,
+    units: sales.units,
+    priceLists: sales.priceLists,
+    buyers: buyers.buyers,
+    paymentPlans: plans.templates,
+    brands: branding.brands,
+    offers: sold.offered,
+    discountsWaiting: sold.pending,
+    reservations: sold.reserved,
+    bankAccounts: money.accounts,
+    receipts: money.receipts + allocated.receipts,
+    allocations: allocated.allocations,
+    calls: chased.calls,
+    salesEnded: ended.ended,
+    refundPayments: ended.refundPayments,
+    applicationLinks: applied.sent + applied.expired + applied.submitted,
+    applicationsToReview: applied.submitted,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -556,6 +633,14 @@ async function seed() {
   process.stdout.write(
     `Staff invitation for ${STAFF_INVITEE.name} (${STAFF_INVITEE.email}), new each run:\n  ${staffLink}\n\n`,
   )
+  if (branding.linkUrl) {
+    // A share token is a credential: shown once on the console, like the invitation links.
+    process.stdout.write(`Victoria Gardens Phase 2 price sheet, shared:\n  ${branding.linkUrl}\n\n`)
+  }
+  if (applied.url) {
+    // Also a credential, shown once: Tolu's application link (single use, 14 days).
+    process.stdout.write(`Application form sent to Tolu Adebayo:\n  ${applied.url}\n\n`)
+  }
   for (const [email, secret] of adminSecrets) {
     process.stdout.write(
       `Super-admin ${email}: two-step is on. Add this secret to an authenticator app now; it isn't shown again:\n  ${secret}\n\n`,
@@ -738,6 +823,381 @@ async function seedVentoLand(): Promise<number> {
     storage: seedStorage,
   })
   return seeded.length
+}
+
+/** Projects' golden thread (seed-projects.ts): four projects on the seeded parcels, as Kunle Ojo. */
+async function seedVentoProjects(): Promise<number> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const rows = await db
+    .select({ id: entities.id, name: entities.name, rcNumber: entities.rcNumber })
+    .from(entities)
+    .where(eq(entities.organizationId, org.id))
+  const company = (rc: string) => {
+    const found = rows.find((r) => r.rcNumber === rc)
+    if (!found) throw new Error(`Company ${rc} is missing`)
+    return { id: found.id, name: found.name }
+  }
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'kunle@ventohomes.ng'))
+  if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
+  const seeded = await seedProjects(db, {
+    organizationId: org.id,
+    companies: {
+      victoria: company('RC 1652310'),
+      parkview: company('RC 1789234'),
+      lekki: company('RC 1904417'),
+    },
+    manager: kunle,
+    storage: seedStorage,
+  })
+  return seeded.length
+}
+
+/**
+ * People limited to projects (Halima Yusuf), after the projects exist. Delete-and-insert like
+ * the members service, so a rerun leaves exactly the seeded limit.
+ */
+async function seedProjectLimits(): Promise<void> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  await db.transaction(async (tx) => {
+    for (const person of PEOPLE) {
+      if (!person.onlyProject) continue
+      const [member] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(
+          and(
+            eq(members.organizationId, org.id),
+            eq(users.email, person.email),
+            eq(members.status, 'active'),
+          ),
+        )
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.organizationId, org.id),
+            eq(projects.name, person.onlyProject),
+            isNull(projects.archivedAt),
+          ),
+        )
+      if (!member || !project) throw new Error(`Project limit for ${person.email} can't be set`)
+      await tx.delete(memberProjectLimits).where(eq(memberProjectLimits.memberId, member.id))
+      await tx
+        .insert(memberProjectLimits)
+        .values({ organizationId: org.id, memberId: member.id, projectId: project.id })
+    }
+  })
+}
+
+/** Material rates and BoQs (seed-costs.ts): Kunle's quotes, the four BoQs bar Lekki Pearl's, Victoria Gardens Phase 2's imported. */
+async function seedVentoCosts() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'kunle@ventohomes.ng'))
+  if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
+  const [owner] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'olumide@ventohomes.ng'))
+  if (!owner) throw new Error('Seed person missing: olumide@ventohomes.ng')
+  return seedCosts(db, { organizationId: org.id, kunle, owner, storage: seedStorage })
+}
+
+/** Vendors and contractors (seed-procurement.ts), as Kunle Ojo, after the library exists. */
+async function seedVentoProcurement() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [kunle] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'kunle@ventohomes.ng'))
+  if (!kunle) throw new Error('Seed person missing: kunle@ventohomes.ng')
+  return seedProcurement(db, { organizationId: org.id, kunle, storage: seedStorage })
+}
+
+/**
+ * Requests and purchase orders (seed-purchasing.ts): the history POs, MR-0012 by Halima and
+ * PO-0007 through Aisha's and Olumide's approvals, after the vendors exist.
+ */
+async function seedVentoPurchasing() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedPurchasing(db, {
+    organizationId: org.id,
+    kunle: await person('kunle@ventohomes.ng'),
+    halima: await person('halima@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    owner: await person('olumide@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Units and price lists (seed-sales.ts): Grace's units on the four projects and their prices,
+ * Phase 3 prices waiting for Aisha. After Land's encumbrances and the projects.
+ */
+async function seedVentoSales() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedSales(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Buyers and KYC (seed-buyers.ts): Grace's six buyers with their KYC; Ngozi verifies three and
+ * flags Ebube Holdings'. After the units and prices.
+ */
+async function seedVentoBuyers() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedBuyers(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    ngozi: await person('ngozi@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Offers, a discount waiting and a hold (seed-subscriptions.ts): Grace's sales on the golden
+ * thread. After the buyers, the starter plans and the branding (letters carry the brand).
+ */
+async function seedVentoSubscriptions() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedSubscriptions(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * The application form (seed-applications.ts): Victoria Gardens Dev. Ltd's options, a link sent
+ * to Tolu Adebayo, one that expired and Emeka Obi's submitted application. After the receipts.
+ */
+async function seedVentoApplications() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedApplications(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * Bank accounts, two more sales and the receipts (seed-receipts.ts): Adaeze and Chidi active,
+ * Tunde Bakare 61–90 days behind, Kelechi's cash held for AML review. After the subscriptions.
+ */
+async function seedVentoReceipts() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedReceipts(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Allocations (seed-allocations.ts): Adaeze at 52% and ready, Chidi at 65% with AL-0001 and B-02
+ * allocated. After the receipts.
+ */
+async function seedVentoAllocations() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedAllocations(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * The overdue chase (seed-overdue.ts): Grace's reminder to Tunde Bakare, then her call in which he
+ * promised to pay today. Automatic reminders stay off.
+ * After the allocations.
+ */
+async function seedVentoOverdue() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [grace] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'grace@ventohomes.ng'))
+  if (!grace) throw new Error('Seed person missing: grace@ventohomes.ng')
+  return seedOverdue(db, { organizationId: org.id, grace, storage: seedStorage })
+}
+
+/**
+ * Endings (seed-endings.ts): Lekki Pearl's refund terms, Femi Adebayo's sale defaulted with part of
+ * its refund paid, and Yusuf Bello's offer for the e2e to cancel. After the overdue chase.
+ */
+async function seedVentoEndings() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedEndings(db, {
+    organizationId: org.id,
+    grace: await person('grace@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    owner: await person('olumide@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/**
+ * Branding and the shared price sheet (seed-branding.ts): Olumide's brand for the organization and
+ * Parkview's own; Grace shares Victoria Gardens Phase 2. After the price lists and plans.
+ */
+async function seedVentoBranding() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedBranding(db, {
+    organizationId: org.id,
+    owner: await person('olumide@ventohomes.ng'),
+    grace: await person('grace@ventohomes.ng'),
+    storage: seedStorage,
+  })
+}
+
+/** The site diary (seed-site-diary.ts): Halima's and Kunle's entries and issues. */
+async function seedVentoSiteDiary(): Promise<number> {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedSiteDiary(db, {
+    organizationId: org.id,
+    halima: await person('halima@ventohomes.ng'),
+    kunle: await person('kunle@ventohomes.ng'),
+    storage: seedStorage,
+  })
 }
 
 async function seedApprovalsAndAudit(): Promise<void> {

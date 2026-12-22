@@ -1,5 +1,6 @@
 import type { PermissionModule } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
+import { coversEntitySql, coversProjectSql, isOrganizationWideSql } from '@/access/effective-limits'
 import type { DbOrTx } from '@/db/client'
 
 // Who may approve a step (plan §5), as SQL, so the inbox, the count, the emails, the rules page's
@@ -22,6 +23,8 @@ export type StepTarget = {
   module: SQL
   /** null for organization-wide actions. */
   entityId: SQL
+  /** null unless the action is on one project (a BoQ change). */
+  projectId: SQL
   makerUserId: SQL
 }
 
@@ -33,6 +36,7 @@ export const SAVED_REQUEST: StepTarget = {
       and sr.position = r.current_step and sr.role_id = m.role_id)`,
   module: sql`r.module`,
   entityId: sql`r.entity_id`,
+  projectId: sql`r.project_id`,
   makerUserId: sql`r.maker_user_id`,
 }
 
@@ -41,21 +45,25 @@ export function draftTarget(input: {
   roleIds: readonly string[]
   module: PermissionModule
   entityId: string | null
+  projectId?: string | null
   makerUserId: string | null
 }): StepTarget {
   return {
     roleInStep: sql`m.role_id = any(${uuidArray(input.roleIds)})`,
     module: sql`${input.module}::permission_module`,
     entityId: sql`${input.entityId}::uuid`,
+    projectId: sql`${input.projectId ?? null}::uuid`,
     makerUserId: sql`${input.makerUserId}::uuid`,
   }
 }
 
 /**
  * An active member holding a role in the step, whose role has Approve in the module, whose
- * company access covers the request (organization-wide: no company limits at all), and who isn't
- * the maker. Being an owner gives no exemption. Exclusions and earlier decisions are separate, so
- * the detail can say why someone who sees a request can't decide it.
+ * effective company access covers the request (organization-wide: no company or project limits
+ * at all; decision 0030) and, for a request on one project, whose project limits cover that
+ * project too (security H1: an admin limited to one project never approves another's budget), and
+ * who isn't the maker. Being an owner gives no exemption. Exclusions and earlier decisions are
+ * separate, so the detail can say why someone who sees a request can't decide it.
  */
 export function couldApprove(t: StepTarget): SQL {
   return sql`(
@@ -66,11 +74,10 @@ export function couldApprove(t: StepTarget): SQL {
       where rp.organization_id = m.organization_id and rp.role_id = m.role_id
         and rp.module = ${t.module} and rp.action = 'approve')
     and (
-      not exists (select 1 from member_entity_limits l where l.member_id = m.id)
-      or (${t.entityId} is not null and exists (
-        select 1 from member_entity_limits l
-        where l.member_id = m.id and l.entity_id = ${t.entityId}))
+      ${isOrganizationWideSql(sql`m.id`)}
+      or (${t.entityId} is not null and ${coversEntitySql(sql`m.id`, t.entityId)})
     )
+    and (${t.projectId} is null or ${coversProjectSql(sql`m.id`, t.projectId)})
     and m.user_id is distinct from ${t.makerUserId}
   )`
 }
@@ -169,6 +176,7 @@ export async function chainGap(
     steps: readonly (readonly string[])[]
     module: PermissionModule
     entityId: string | null
+    projectId?: string | null
     makerUserId: string
   },
   excludedUserIds: readonly string[],
@@ -182,6 +190,7 @@ export async function chainGap(
         roleIds,
         module: chain.module,
         entityId: chain.entityId,
+        projectId: chain.projectId ?? null,
         makerUserId: chain.makerUserId,
       }),
       excludedUserIds,

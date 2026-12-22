@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { cleanMoneyText, groupMoneyText, MoneyInput } from './money-input'
+import { cleanMoneyText, groupMoneyText, MoneyInput, moneyTextProblem } from './money-input'
 
 describe('money text', () => {
   it('keeps digits and one point, two decimals at most, without rounding', () => {
@@ -11,6 +11,14 @@ describe('money text', () => {
     expect(cleanMoneyText('.5')).toBe('0.5')
     expect(cleanMoneyText('007')).toBe('7')
     expect(cleanMoneyText('')).toBe('')
+  })
+
+  it('names what is wrong with an amount it will not guess at', () => {
+    expect(moneyTextProblem('1.000.000,50')).toBe('Use one decimal point, like 1,000,000.50')
+    expect(moneyTextProblem('1000.5,0')).toMatch(/^Use commas only for thousands/)
+    expect(moneyTextProblem('1000,50')).toMatch(/^Use a point for kobo/)
+    expect(moneyTextProblem('1000.505')).toBe('Enter at most 2 decimal places')
+    expect(moneyTextProblem('₦1,000,000.50')).toBeNull()
   })
 
   it('groups thousands as typed', () => {
@@ -27,6 +35,16 @@ function Harness() {
       <label htmlFor="cost">Acquisition cost</label>
       <MoneyInput id="cost" value={value} onChange={setValue} />
       <output>{value}</output>
+    </>
+  )
+}
+
+function Told({ onRefuse }: { onRefuse: (problem: string | null) => void }) {
+  const [value, setValue] = useState('5')
+  return (
+    <>
+      <label htmlFor="amount">Amount</label>
+      <MoneyInput id="amount" value={value} onChange={setValue} onRefuse={onRefuse} />
     </>
   )
 }
@@ -52,6 +70,19 @@ describe('MoneyInput', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1250000.00')
   })
 
+  it('refuses a European amount whole, saying why, and keeps what was there', async () => {
+    const problems: (string | null)[] = []
+    render(<Told onRefuse={(p) => problems.push(p)} />)
+    const box = screen.getByLabelText('Amount')
+    await userEvent.clear(box)
+    await userEvent.paste('1.000.000,50')
+    expect(box).toHaveValue('')
+    expect(problems.at(-1)).toBe('Use one decimal point, like 1,000,000.50')
+    await userEvent.type(box, '12.345')
+    expect(box).toHaveValue('12.34')
+    expect(problems.at(-1)).toBe('Enter at most 2 decimal places')
+  })
+
   it('refuses a second decimal point instead of merging it', async () => {
     render(<Harness />)
     const box = screen.getByLabelText('Acquisition cost')
@@ -60,6 +91,17 @@ describe('MoneyInput', () => {
 
     expect(box).toHaveValue('1.5')
     expect(screen.getByRole('status')).toHaveTextContent('1.5')
+  })
+
+  // Click-through, Sales slice 7 PR 8: the "0" added in front of a leading point once left the
+  // caret before the point, so ".5" read as ₦5.
+  it('types a leading point then 5 as fifty kobo, not five naira', async () => {
+    render(<Harness />)
+    const box = screen.getByLabelText('Acquisition cost')
+
+    await userEvent.type(box, '.5')
+
+    expect(screen.getByRole('status')).toHaveTextContent('0.5')
   })
 
   it('tells screen readers the amount is in naira', () => {

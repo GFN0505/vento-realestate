@@ -70,6 +70,12 @@ export const APPROVAL_ACTION_KEYS = [
   'access.member.make_owner',
   'access.invitation.owner',
   'land.encumbrance.clear',
+  'projects.boq.change',
+  'projects.po.approve',
+  'sales.price_list.approve',
+  'sales.discount.approve',
+  'finance.receipt.reverse',
+  'sales.subscription.end',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -136,6 +142,119 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => s.actionLabel ?? 'Clear encumbrance',
     defaults: [{ minAmount: null, steps: [['land_legal', 'finance', 'admin'], ['owner']] }],
+  },
+  // Projects & site slice 4 PR 1 (decision 0038): once a project's original budget is kept, a
+  // BoQ change that moves money waits. Owners can narrow or remove the rule (`run`); a developer
+  // with one owner can still work (`sole_owner`).
+  'projects.boq.change': {
+    module: 'projects',
+    feature: 'projects.costs',
+    label: 'Change the BoQ after the original budget is kept',
+    doing: 'Changing the BoQ after the original budget is kept',
+    chip: 'Budget',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'run',
+    extraCondition: 'Only changes that move money, once the original budget is kept',
+    rulesFrom: null,
+    approveLabel: (s) => s.actionLabel ?? 'Approve budget change',
+    defaults: [{ minAmount: null, steps: [['owner', 'admin']] }],
+  },
+  // Projects & site slice 4 PR 4: a purchase order commits money to a vendor. Owners can narrow
+  // or remove the rules (`run`: under the lowest threshold a PO is issued at once); a PO never
+  // goes out on the maker's word when a rule applies and nobody else can approve (`refuse`).
+  'projects.po.approve': {
+    module: 'projects',
+    feature: 'projects.procurement',
+    label: 'Approve a purchase order',
+    doing: 'Issuing a purchase order',
+    chip: 'Purchase order',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever sent it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} PO` : 'Approve PO'),
+    defaults: [
+      { minAmount: '5000000.00', steps: [['finance']] },
+      { minAmount: '20000000.00', steps: [['finance'], ['owner']] },
+    ],
+  },
+  // Sales & CRM slice 1 (decision 0040): a price list is what every quote reads, so Finance
+  // approves it. Owners can narrow or remove the rule (`run`); a list never goes current on the
+  // maker's word while a rule applies and nobody else can approve (`refuse`).
+  'sales.price_list.approve': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Change a price list',
+    doing: 'Changing a price list',
+    chip: 'Prices',
+    hasAmount: false,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever drafted or changed it',
+    rulesFrom: null,
+    approveLabel: (s) => `Approve ${s.recordLabel}`,
+    defaults: [{ minAmount: null, steps: [['finance']] }],
+  },
+  // Sales slice 3 (plan §6): a discount above the organization's limit. The unit is held for the
+  // buyer while it waits; the subscription is created by the last approval, re-checked then.
+  'sales.discount.approve': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Give a discount above the limit',
+    doing: 'Giving a discount above the limit',
+    chip: 'Discounts',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'run',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} discount` : 'Approve discount'),
+    defaults: [{ minAmount: null, steps: [['owner']] }],
+  },
+  // Payments slice 2 (plan §6): money comes off a buyer's balance, so it never runs on one
+  // person's word, even with the rule deleted (decision 0026), and never with nobody else to
+  // approve. The person who recorded the receipt can't approve its reversal.
+  'finance.receipt.reverse': {
+    module: 'finance',
+    feature: 'finance',
+    label: 'Reverse a receipt',
+    doing: 'Reversing a receipt',
+    chip: 'Receipts',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever recorded it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Sales slice 7 (plan §4, decision 0051): ending a sale with money received works out a refund
+  // and gives the unit back, so it never runs on one person's word (even with the rule deleted)
+  // and never with nobody else to approve. Finance then Owner by default. Nothing received ends at
+  // once, without a request.
+  'sales.subscription.end': {
+    module: 'sales',
+    feature: 'sales',
+    label: 'Cancel or default a subscription',
+    doing: 'Cancelling or defaulting a subscription',
+    chip: 'Endings',
+    hasAmount: true,
+    irreversible: true,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.title.startsWith('Default') ? 'Approve default' : 'Approve cancellation',
+    defaults: [{ minAmount: null, steps: [['finance'], ['owner']] }],
   },
 }
 

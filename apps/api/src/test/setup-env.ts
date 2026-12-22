@@ -21,3 +21,6 @@ process.env.EMAIL_TRANSPORT = 'memory'
 process.env.AUTH_RATE_LIMIT = 'off'
 // Files stay in memory too (decision 0025); storage.s3.test.ts reaches the bucket on its own.
 process.env.STORAGE_DRIVER = 'memory'
+// Personal IDs (decision 0041): the tests' own key, never the local placeholder or a real one.
+// k2 is current; pii.test.ts adds k1 behind it to test a rewrap.
+process.env.PII_KEKS = 'k2:dmVudG8tdGVzdC1waWkta2VrLW5vdC1hLXNlY3JldCE='

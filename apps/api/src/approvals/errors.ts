@@ -14,9 +14,19 @@ import { badRequest, conflict, forbidden } from '@/lib/errors'
  * out-of-date change.
  */
 export class StaleError extends Error {
-  constructor(detail = 'The record changed after the request was made') {
+  /**
+   * End-user words for why it expired ("Phase 2 prices already start on 7 Dec 2026."), kept as the
+   * note of the request's `approval.expired` event. Leave it out for internal details.
+   */
+  readonly note: string | undefined
+
+  constructor(
+    detail = 'The record changed after the request was made',
+    options: { note?: string } = {},
+  ) {
     super(detail)
     this.name = 'StaleError'
+    this.note = options.note
   }
 }
 

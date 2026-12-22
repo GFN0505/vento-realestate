@@ -2,12 +2,24 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCommandState } from 'cmdk'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { type ReactNode, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useLayoutEffect, useState } from 'react'
 import { Command, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { Kbd } from '@/components/ui/kbd'
 import { commandScore } from './command-filter'
-import { CommandResults } from './command-results'
+import { navHref } from './nav-paths'
 import { shellUi, useOverlay } from './shell-ui'
+
+// The results (every module's commands and their reads) come in their own chunk on first open;
+// the input is already there, so typing never waits for them.
+let resultsPromise: Promise<typeof import('./command-results')> | null = null
+const loadResults = () => {
+  resultsPromise ??= import('./command-results').catch((error: unknown) => {
+    resultsPromise = null
+    throw error
+  })
+  return resultsPromise
+}
+const CommandResults = lazy(() => loadResults().then((m) => ({ default: m.CommandResults })))
 
 /**
  * ⌘K (board ExecutiveHome palette): Go to, Actions and Recently opened. Full screen with 44px
@@ -19,6 +31,16 @@ export function CommandPalette() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState<'root' | 'preview'>('root')
   const navigate = useNavigate()
+  const [ready, setReady] = useState(resultsPromise !== null)
+  // Letters typed while this chunk downloaded go into the input as it appears.
+  useLayoutEffect(() => {
+    if (!open) return
+    const ahead = shellUi.takeTypedAhead()
+    if (ahead) setSearch(ahead)
+    void loadResults()
+      .then(() => setReady(true))
+      .catch(() => {})
+  }, [open])
 
   function onOpenChange(next: boolean) {
     if (next) return
@@ -69,21 +91,24 @@ export function CommandPalette() {
               </DialogPrimitive.Close>
               <Kbd className="max-sm:hidden">Esc</Kbd>
             </CommandInput>
-            <CommandEmpty>No pages or actions match "{search.trim()}".</CommandEmpty>
+            {ready && <CommandEmpty>No pages or actions match "{search.trim()}".</CommandEmpty>}
+            {!ready && <ResultsLoading />}
             <ResultsList>
-              <CommandResults
-                page={page}
-                search={search}
-                onPreviewPage={() => {
-                  setSearch('')
-                  setPage('preview')
-                }}
-                close={() => onOpenChange(false)}
-                navigate={(to) => {
-                  onOpenChange(false)
-                  void navigate({ to })
-                }}
-              />
+              <Suspense fallback={null}>
+                <CommandResults
+                  page={page}
+                  search={search}
+                  onPreviewPage={() => {
+                    setSearch('')
+                    setPage('preview')
+                  }}
+                  close={() => onOpenChange(false)}
+                  navigate={(to) => {
+                    onOpenChange(false)
+                    void navigate({ to: navHref(to) })
+                  }}
+                />
+              </Suspense>
             </ResultsList>
             <div className="flex gap-4 border-t px-[18px] py-2.5 text-[11px] text-muted-foreground max-sm:hidden">
               <span>↑↓ to move</span>
@@ -108,5 +133,16 @@ function ResultsList({ children }: { children: ReactNode }) {
     <CommandList hidden={empty} className="max-sm:pb-[env(safe-area-inset-bottom)]">
       {children}
     </CommandList>
+  )
+}
+
+/** Three quiet rows while the results download (first open on a slow connection). */
+function ResultsLoading() {
+  return (
+    <div aria-hidden className="flex flex-col gap-2 p-3">
+      <div className="h-8 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+      <div className="h-8 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+      <div className="h-8 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+    </div>
   )
 }

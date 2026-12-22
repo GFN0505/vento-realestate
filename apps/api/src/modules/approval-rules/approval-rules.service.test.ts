@@ -57,8 +57,14 @@ describe('approval rules: reading', () => {
         ['access.role.update', ['Owner or Admin']],
         ['access.member.make_owner', ['Owner']],
         ['land.encumbrance.clear', ['Land & legal, Finance or Admin → Owner']],
+        ['projects.boq.change', ['Owner or Admin']],
+        ['projects.po.approve', ['Finance', 'Finance → Owner']],
+        ['sales.price_list.approve', ['Finance']],
+        ['sales.discount.approve', ['Owner']],
+        ['finance.receipt.reverse', ['Finance or Owner']],
+        ['sales.subscription.end', ['Finance → Owner']],
       ])
-      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], []])
+      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], [], [], [], []])
       expect(list.items[0]?.rules[0]).toMatchObject({
         whenText: 'Any amount',
         entities: 'all',

@@ -44,6 +44,8 @@ export function testMe(roleKey: SystemRoleKey, overrides: Partial<Me> = {}): Me 
       id: 'm',
       role: { id: `role-${roleKey}`, key: roleKey, name: role.name },
       entityIds: null,
+      projectIds: null,
+      projects: null,
       permissions: defaultPermissions(role),
     },
     nextStep: 'ready',

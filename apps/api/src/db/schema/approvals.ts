@@ -166,6 +166,13 @@ export const approvalRequests = pgTable(
     module: permissionModule().notNull(),
     /** The request's company; null for organization-wide actions (roles, owners). */
     entityId: uuid(),
+    /**
+     * The request's project, for actions on one (a BoQ change): approvers must cover it as well
+     * as its company (decision 0030 project limits, security H1). Null for every other action.
+     * Its foreign key to projects (organization_id, id) is in 0039: importing projects here
+     * would close an import cycle (projects → costs → imports → approvals).
+     */
+    projectId: uuid(),
     /** The record the action works on: one pending request per record and action. */
     subjectType: text().notNull(),
     subjectId: uuid().notNull(),
@@ -218,6 +225,10 @@ export const approvalRequests = pgTable(
       .where(sql`${t.status} = 'pending'`),
     index('approval_requests_maker_user_idx').on(t.makerUserId),
     index('approval_requests_org_entity_idx').on(t.organizationId, t.entityId),
+    // A project's waiting changes (the BoQ's pending strip and the per-person cap).
+    index('approval_requests_org_project_pending_idx')
+      .on(t.organizationId, t.projectId, t.actionKey, t.createdAt)
+      .where(sql`${t.status} = 'pending' and ${t.projectId} is not null`),
     foreignKey({
       name: 'approval_requests_maker_fk',
       columns: [t.organizationId, t.makerMemberId],

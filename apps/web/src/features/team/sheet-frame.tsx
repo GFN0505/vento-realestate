@@ -39,7 +39,13 @@ export function SheetFrame({
     >
       <header className="flex flex-col gap-1 border-b px-5 pt-5 pb-4 pr-16 sm:px-6">
         {lead}
-        <SheetTitle className="text-lg leading-snug tracking-[-0.01em]">{title}</SheetTitle>
+        {/* Focusable by script only: a sheet can start there instead of its first control. */}
+        <SheetTitle
+          tabIndex={-1}
+          className="text-lg leading-snug tracking-[-0.01em] outline-hidden"
+        >
+          {title}
+        </SheetTitle>
         {description ? (
           <SheetDescription className="text-pretty text-[13px] leading-relaxed">
             {description}

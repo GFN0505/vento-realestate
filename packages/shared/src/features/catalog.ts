@@ -80,7 +80,8 @@ export const FEATURES = {
 
   // Projects and site work
   'projects.costs': feature('BoQ and budget', ['projects']),
-  'projects.procurement': feature('Procurement', ['projects']),
+  // Purchasing posts committed and actual costs against the BoQ, so it needs it (slice 4).
+  'projects.procurement': feature('Procurement', ['projects.costs']),
   'projects.site_diary': feature('Site diary', ['projects']),
 
   // Sales
@@ -89,6 +90,8 @@ export const FEATURES = {
   'sales.site_plan': feature('Estate layout', ['sales']),
   'sales.transfer': feature('Unit transfer', ['sales']),
   'sales.construction_linked_plans': feature('Construction-linked plans', ['sales']),
+  // Its own flag (spec question 17): the public form with ID uploads waits for its security review.
+  'sales.applications': feature('Buyer application form', ['sales']),
 
   // Compliance (core: KYC and AML are a legal duty)
   'compliance.permits': feature('Permits', ['compliance'], true),

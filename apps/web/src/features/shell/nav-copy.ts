@@ -38,13 +38,30 @@ export const NAV_COPY: Record<NavKey, NavCopy> = {
     keywords: ['construction', 'phases', 'site', 'diary', 'boq', 'contractors', 'purchase orders'],
     comingSoon: 'Run phases, budgets, BoQs, contractors, purchase orders and the site diary.',
   },
+  diary: {
+    keywords: ['site diary', 'daily log', 'workers on site', 'delays', 'site photos', 'issues'],
+  },
+  rates: {
+    keywords: ['materials', 'prices', 'quotes', 'cement', 'rebar', 'suppliers', 'boq rate'],
+  },
+  vendors: {
+    keywords: ['contractors', 'suppliers', 'coren', 'corbon', 'arcon', 'registration', 'scorecard'],
+  },
+  'purchase-orders': {
+    keywords: ['pos', 'po', 'orders', 'purchases', 'procurement', 'deliveries', 'buying'],
+  },
   estates: {
     keywords: ['facility', 'service charge', 'maintenance', 'residents'],
     comingSoon: 'Manage handed-over estates: service charge, utilities and maintenance.',
   },
   sales: {
-    keywords: ['leads', 'buyers', 'units', 'subscriptions', 'payment plans', 'commissions', 'crm'],
+    // What Sales holds today (slice 1): leads, buyers and commissions join as they ship, so a
+    // search for one of those still offers its plan hint rather than this page.
+    keywords: ['units', 'plots', 'houses', 'flats', 'price lists', 'prices', 'availability', 'crm'],
     comingSoon: 'Sell off-plan: leads, units, subscriptions, payment plans and commissions.',
+  },
+  contacts: {
+    keywords: ['customers', 'people', 'companies', 'directory', 'crm', 'phone', 'email'],
   },
   finance: {
     keywords: ['receipts', 'ledger', 'fx', 'tax', 'vat', 'wht', 'banks'],

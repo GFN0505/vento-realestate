@@ -5,6 +5,7 @@ import {
   documentLabel,
   documentWord,
   likelyNextStatus,
+  PARCEL_STATUSES,
   TITLE_DOCUMENTS,
   TITLE_STAGE_TYPES,
 } from './catalog'
@@ -84,11 +85,13 @@ describe('resolveParcelStatus', () => {
     expect(resolveParcelStatus('titled', [granted])).toBe('titled')
   })
 
-  it('never titles a prospect or under-acquisition parcel, and leaves Projects’ statuses', () => {
+  it('never titles a prospect or under-acquisition parcel', () => {
     expect(resolveParcelStatus('prospect', [granted])).toBe('prospect')
     expect(resolveParcelStatus('under_acquisition', [granted])).toBe('under_acquisition')
-    expect(resolveParcelStatus('in_development', [started])).toBe('in_development')
-    expect(resolveParcelStatus('sold_out', [granted])).toBe('sold_out')
+  })
+
+  it('has only the four stored statuses (in development and sold out are retired)', () => {
+    expect(PARCEL_STATUSES).toEqual(['prospect', 'under_acquisition', 'acquired', 'titled'])
   })
 })
 

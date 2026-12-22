@@ -5,6 +5,7 @@ import {
   char,
   check,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -19,6 +20,10 @@ import { organizations } from './organization'
 // `incoming/org/{organization_id}/{id}`; attaching copies them to `kept/org/{organization_id}/{id}`
 // and `object_key` moves there (the one change it may make). A row doesn't know its record: the
 // record points here (e.g. title_document_versions.file_id) and attaches in the same transaction.
+// Held for review (decision 0047): `application_document` files come from a public form with no
+// uploader, written straight to `review/org/{organization_id}/{id}` as attached, and may be
+// released (`deleting`) and removed, unlike kept files. The purpose is compared as text: the
+// enum value arrives in the same migration (0065) and can't be used as one there.
 
 /** From the shared purposes registry, so the enum and FILE_PURPOSES can't drift. */
 export const filePurpose = pgEnum('file_purpose', FILE_PURPOSE_KEYS)
@@ -28,7 +33,16 @@ export const filePurpose = pgEnum('file_purpose', FILE_PURPOSE_KEYS)
  * is the tombstone of an unattached upload on its way out (cancel, sweep): set before the bucket
  * delete, so nothing can attach it meanwhile, and retried by the sweep if the bucket fails.
  */
-export const fileStatus = pgEnum('file_status', ['uploading', 'ready', 'rejected', 'deleting'])
+export const fileStatus = pgEnum('file_status', [
+  'uploading',
+  'ready',
+  'rejected',
+  'deleting',
+  // Accept's kept copy of a file held for review, recorded with the decision and settled to
+  // `ready` once the bucket copy is made (after commit, or by the files sweep): kept/ is only
+  // ever written for an Accept that committed (decision 0047).
+  'copying',
+])
 
 export const files = pgTable(
   'files',
@@ -50,12 +64,20 @@ export const files = pgTable(
     sizeBytes: bigint({ mode: 'number' }).notNull(),
     /** Hex SHA-256 of the stored bytes: integrity evidence for title documents. */
     sha256: char({ length: 64 }),
-    uploadedByUserId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Pixels, measured when an image purpose that needs them completes (brand logos). */
+    imageWidth: integer(),
+    imageHeight: integer(),
+    /** Null only for files held for review (an applicant isn't a user). */
+    uploadedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     completedAt: timestamptz(),
     /** Set by the owning record in its own transaction; from then on the file is kept. */
     attachedAt: timestamptz(),
+    /**
+     * The file held for review this is Accept's kept copy of (decision 0047): marks a file a
+     * stranger sent, so it is only ever downloaded, never shown inline. No foreign key: the
+     * review row is deleted by the files sweep once the copy is made.
+     */
+    copiedFromFileId: uuid(),
     /** When the sweep removed the `incoming/` copy of an attached file (its bytes are in `kept/`). */
     incomingDeletedAt: timestamptz(),
     ...timestamps,
@@ -71,6 +93,16 @@ export const files = pgTable(
     index('files_incoming_left_idx')
       .on(t.id)
       .where(sql`${t.attachedAt} is not null and ${t.incomingDeletedAt} is null`),
+    // The files sweep's released pass: held-for-review files on their way out (decision 0047).
+    index('files_released_idx')
+      .on(t.id)
+      .where(sql`${t.status} = 'deleting' and ${t.attachedAt} is not null`),
+    // The files sweep's copy pass: Accept's kept copies not yet in the bucket (decision 0047).
+    // A copy only ever settles to ready, so "a copy not ready" is "copying"; said that way because
+    // an index predicate must be immutable and the enum's ::text cast isn't.
+    index('files_copying_idx')
+      .on(t.id)
+      .where(sql`${t.copiedFromFileId} is not null and ${t.status} <> 'ready'`),
     // The per-person cap on uploads not yet attached.
     index('files_uploader_unattached_idx')
       .on(t.uploadedByUserId, t.status)
@@ -81,12 +113,35 @@ export const files = pgTable(
       'files_ready_complete',
       sql`${t.status} <> 'ready' or (${t.contentType} is not null and ${t.sha256} is not null and ${t.completedAt} is not null and ${t.uploadId} is null)`,
     ),
-    check('files_attached_ready', sql`${t.attachedAt} is null or ${t.status} = 'ready'`),
+    // Attached files stay ready, except a held-for-review file released for removal (0047).
+    check(
+      'files_attached_ready',
+      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text = 'application_document') or ${t.status}::text = 'copying'`,
+    ),
+    // A copy of an applicant's file is a KYC document; one still copying is attached, checked
+    // (type, hash and size come from the file it copies) and knows what it copies.
+    check(
+      'files_copied_from_review',
+      sql`${t.copiedFromFileId} is null or ${t.purpose}::text = 'kyc_document'`,
+    ),
+    check(
+      'files_copying',
+      sql`${t.status}::text <> 'copying' or (${t.copiedFromFileId} is not null and ${t.attachedAt} is not null and ${t.contentType} is not null and ${t.sha256} is not null and ${t.completedAt} is not null and ${t.uploadId} is null)`,
+    ),
+    check(
+      'files_image_size',
+      sql`(${t.imageWidth} is null) = (${t.imageHeight} is null) and coalesce(${t.imageWidth}, 1) > 0 and coalesce(${t.imageHeight}, 1) > 0`,
+    ),
     check('files_sha256_hex', sql`${t.sha256} is null or ${t.sha256} ~ '^[0-9a-f]{64}$'`),
-    // The key is fixed by the row: incoming until attached, kept after. Nothing else.
+    // The key is fixed by the row: incoming until attached, kept after (review for files held
+    // for review). Nothing else.
     check(
       'files_object_key_layout',
-      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
+      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' when ${t.purpose}::text = 'application_document' then 'review/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
+    ),
+    check(
+      'files_uploader_or_application',
+      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text = 'application_document'`,
     ),
     check(
       'files_incoming_deleted_attached',

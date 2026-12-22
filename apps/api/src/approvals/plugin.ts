@@ -50,6 +50,11 @@ export type Described = {
   summary: ApprovalSummary
   /** The request's company; null for organization-wide actions. */
   entityId: string | null
+  /**
+   * The request's project, for an action on one (a BoQ change): approvers must also cover it
+   * (security H1), and its audit events name it. Leave it out otherwise.
+   */
+  projectId?: string | null
 }
 
 /** The permission the action needs, checked on the maker again when the last approval lands. */
@@ -60,7 +65,7 @@ export type PluginPermission = { module: PermissionModule; action: PermissionAct
  * company, worked out from the record itself (never from the caller's input). An id outside the
  * viewer's scope throws NOT_FOUND.
  */
-export type Applies = { applies: boolean; entityId: string | null }
+export type Applies = { applies: boolean; entityId: string | null; projectId?: string | null }
 
 export type ApprovalPlugin<P, R extends ExecuteResult = ExecuteResult> = {
   key: ApprovalActionKey
@@ -85,7 +90,16 @@ export type ApprovalPlugin<P, R extends ExecuteResult = ExecuteResult> = {
   execute(tx: DbOrTx, ctx: ServiceContext, p: P, meta: ExecuteMeta): Promise<R>
   /** Preview only (default: applies, organization-wide). */
   appliesTo?(tx: DbOrTx, ctx: ServiceContext, subject: ApprovalSubject): Promise<Applies>
+  /**
+   * The request ended without running (rejected, expired, cancelled, or its maker left), in the
+   * transaction that ended it: let go of anything the module held while it waited (a waiting
+   * BoQ import is staged again, decision 0038). Most actions hold nothing.
+   */
+  released?(tx: DbOrTx, organizationId: string, p: P, ended: Released): Promise<void>
 }
+
+/** Which request ended, and when (the 24 fresh hours of a released import count from here). */
+export type Released = { requestId: string; at: Date }
 
 /** The same plug-in with its payload type erased behind parsing, for the registry. */
 export type RegisteredPlugin = {
@@ -98,6 +112,7 @@ export type RegisteredPlugin = {
   excluded(tx: DbOrTx, ctx: ServiceContext, raw: unknown): Promise<ApprovalExclusion[]>
   execute(tx: DbOrTx, ctx: ServiceContext, raw: unknown, meta: ExecuteMeta): Promise<ExecuteResult>
   appliesTo(tx: DbOrTx, ctx: ServiceContext, subject: ApprovalSubject): Promise<Applies>
+  released(tx: DbOrTx, organizationId: string, raw: unknown, ended: Released): Promise<void>
 }
 
 const ORGANIZATION_WIDE: Applies = { applies: true, entityId: null }
@@ -116,6 +131,12 @@ export function registerPlugin<P, R extends ExecuteResult>(
     execute: (tx, ctx, raw, meta) => plugin.execute(tx, ctx, parse(raw), meta),
     appliesTo: (tx, ctx, subject) =>
       plugin.appliesTo ? plugin.appliesTo(tx, ctx, subject) : Promise.resolve(ORGANIZATION_WIDE),
+    released: async (tx, organizationId, raw, ended) => {
+      if (!plugin.released) return
+      // A payload from an older release that no longer parses held nothing this code knows of.
+      const parsed = plugin.payload.safeParse(raw)
+      if (parsed.success) await plugin.released(tx, organizationId, parsed.data, ended)
+    },
   }
 }
 

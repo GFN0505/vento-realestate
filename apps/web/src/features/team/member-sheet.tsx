@@ -89,7 +89,7 @@ export function MemberSheet({ row, listKey, onClose, closeGuard, ...frame }: Pro
           <>
             <dt className="text-muted-foreground">Role</dt>
             <dd>{row.role.name}</dd>
-            <dt className="text-muted-foreground">Company access</dt>
+            <dt className="text-muted-foreground">Access</dt>
             <dd>
               <AccessText access={row.access} />
             </dd>
@@ -113,13 +113,13 @@ export function MemberSheet({ row, listKey, onClose, closeGuard, ...frame }: Pro
             row={row}
             form={form}
             save={save}
-            confirmOwner={(run, role, entityIds) =>
+            confirmOwner={(run, role, access) =>
               actions.askOwner({
                 kind: 'owner',
                 row,
                 role,
                 save: run,
-                entityIds,
+                access,
                 onDone: () => {
                   form.reset()
                   closeGuard.current = null

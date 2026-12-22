@@ -28,6 +28,62 @@ describe('audit trail', () => {
       }
     }))
 
+  it('drops keys that could hold a personal ID number, as a backstop (decision 0041)', () => {
+    expect(
+      redact({
+        idNumber: '00012345678',
+        nin: '00012345678',
+        directorNin: 'x',
+        director_nin: 'x',
+        passportNumber: 'B04774921',
+        driversLicence: 'x',
+        license: 'x',
+        idNumberCiphertext: 'x',
+        nested: [{ ninLast4: '5678', remaining: 2, planning: 'ok' }],
+        identityNumber: 'Added',
+        idType: 'Added',
+        running: true,
+      }),
+    ).toEqual({
+      nested: [{ remaining: 2, planning: 'ok' }],
+      identityNumber: 'Added',
+      idType: 'Added',
+      running: true,
+    })
+  })
+
+  it('reads ID keys in any spelling, keeping only the markers (review 6)', () => {
+    const spellings = [
+      'idNumber',
+      'id_number',
+      'ID_NUMBER',
+      'id-number',
+      'identityNumber',
+      'nationalId',
+      'national_id',
+      'idNo',
+      'id_no',
+      'documentNumber',
+      'NIN',
+      'NINs',
+      'directorNin',
+      'passportNo',
+      'driversLicense',
+    ]
+    for (const key of spellings) {
+      expect(redact({ [key]: '00012345678' }), key).toEqual({})
+      expect(redact({ [key]: 'Changed' }), key).toEqual({ [key]: 'Changed' })
+      expect(redact({ [key]: { value: '00012345678' } }), key).toEqual({})
+    }
+    expect(redact({ idType: 'nin', video: 1, paidNow: true, remaining: 2, noted: 'x' })).toEqual({
+      idType: 'nin',
+      video: 1,
+      paidNow: true,
+      remaining: 2,
+      noted: 'x',
+    })
+  })
+
   it('strips passwords, codes, secrets and tokens at any depth', () => {
     expect(
       redact({
@@ -62,6 +118,33 @@ describe('audit trail', () => {
       const rows = await tx.select().from(auditEvents).where(eq(auditEvents.organizationId, org.id))
       expect(JSON.stringify(rows)).not.toContain('102.89.34.17')
       expect(rows[0]).toMatchObject({ ipMasked: '102.89.34.x', requestId: 'r1' })
+    }))
+
+  it('leaves out the device details for the public form, keeping the request id', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const scope = {
+        requestId: 'r2',
+        ip: '102.89.34.17',
+        ipMasked: '102.89.34.x',
+        userAgent: 'Mozilla/5.0',
+        userAgentSummary: 'Chrome on Android',
+        auth: {},
+      }
+      await runWithRequestScope(scope, () =>
+        recordAudit(tx, {
+          organizationId: org.id,
+          action: 'organization.updated',
+          actor: { userId: null, name: 'Application form' },
+          target: { type: 'organization' },
+          withoutClient: true,
+        }),
+      )
+      const [row] = await tx
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.organizationId, org.id))
+      expect(row).toMatchObject({ requestId: 'r2', ipMasked: null, userAgentSummary: null })
     }))
 
   it('records account events once for each organization the person belongs to', () =>

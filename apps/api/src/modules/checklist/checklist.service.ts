@@ -1,9 +1,10 @@
-import type { Checklist } from '@vento/shared'
+import { type Checklist, hasPermission } from '@vento/shared'
 import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { rawTimestamp } from '@/db/raw'
 import { members } from '@/db/schema'
 import { lagosIsoDate } from '@/lib/format'
+import { projectScope } from '@/modules/projects/project-access'
 import {
   CHECKLIST_ITEMS,
   type ChecklistEntry,
@@ -19,17 +20,23 @@ type FactsRow = {
   other_members: number
   first_other_name: string | null
   invited_people: number
+  has_project: boolean | null
+  first_project_name: string | null
+  unit_count: number
+  unit_project_count: number
+  units_project_id: string | null
+  units_project_name: string | null
   viewer_two_step_on: boolean | null
   hidden_at: Date | string | null
   completed_at: Date | string | null
 }
 
 /** A viewer limited to some entities only ever reads names inside their limit. */
-function withinViewerLimit(ctx: ServiceContext): SQL {
+function withinViewerLimit(ctx: ServiceContext, column = sql`id`): SQL {
   const limit = ctx.member.entityIds
   if (limit === null) return sql``
   if (!limit.length) return sql` and false`
-  return sql` and id in (${sql.join(
+  return sql` and ${column} in (${sql.join(
     limit.map((id) => sql`${id}::uuid`),
     sql`, `,
   )})`
@@ -54,9 +61,29 @@ async function loadFacts(ctx: ServiceContext) {
         order by o.joined_at, o.id limit 1) as first_other_name,
       (select count(distinct email) from invitations where organization_id = ${org})::int
         as invited_people,
+      -- projectScope: a member limited to projects sees and names only theirs (decision 0030).
+      exists (select 1 from projects where ${projectScope(ctx)}) as has_project,
+      (select name from projects where ${projectScope(ctx)}
+        order by created_at, id limit 1) as first_project_name,
+      -- Sales slice 1: live units in scope, and the project the units item names.
+      (select count(*) from units u join projects on projects.organization_id = u.organization_id
+        and projects.id = u.project_id
+        where ${projectScope(ctx)} and u.archived_at is null)::int as unit_count,
+      (select count(distinct u.project_id) from units u
+        join projects on projects.organization_id = u.organization_id and projects.id = u.project_id
+        where ${projectScope(ctx)} and u.archived_at is null)::int as unit_project_count,
+      fp.id as units_project_id, fp.name as units_project_name,
       (select two_factor_enabled from users where id = ${ctx.user.id}) as viewer_two_step_on,
       m.checklist_hidden_at as hidden_at, m.checklist_completed_at as completed_at
     from members m
+    left join lateral (
+      select projects.id, projects.name from projects
+      where ${projectScope(ctx)} and projects.archived_at is null
+      order by exists (select 1 from units u where u.organization_id = projects.organization_id
+          and u.project_id = projects.id and u.archived_at is null) desc,
+        projects.created_at, projects.id
+      limit 1
+    ) fp on true
     where m.organization_id = ${org} and m.id = ${ctx.member.id}
   `)
   const row = result.rows[0]
@@ -70,6 +97,14 @@ async function loadFacts(ctx: ServiceContext) {
     otherMembers: row?.other_members ?? 0,
     firstOtherName: row?.first_other_name ?? null,
     invitedPeople: row?.invited_people ?? 0,
+    hasProject: Boolean(row?.has_project),
+    firstProjectName: row?.first_project_name ?? null,
+    unitCount: row?.unit_count ?? 0,
+    unitProjectCount: row?.unit_project_count ?? 0,
+    firstUnitsProject:
+      row?.units_project_id && row.units_project_name
+        ? { id: row.units_project_id, name: row.units_project_name }
+        : null,
   }
   return {
     facts,
@@ -98,6 +133,10 @@ export async function getChecklist(
   const { facts, hiddenAt, completedAt } = await loadFacts(ctx)
   const items = evaluateChecklist(registry, (key) => ctx.features.has(key), facts, {
     allEntities: ctx.member.entityIds === null,
+    setsUpProjects:
+      (ctx.member.roleKey === 'owner' || ctx.member.roleKey === 'admin') &&
+      hasPermission(ctx.member.permissions, 'projects', 'create'),
+    addsUnits: hasPermission(ctx.member.permissions, 'sales', 'create'),
   })
   const allDone = items.every((i) => i.done)
   let completed = completedAt

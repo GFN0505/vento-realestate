@@ -1,3 +1,4 @@
+import { projectAccessText } from '../access/access-words'
 import {
   MODULE_LABELS,
   PERMISSION_ACTIONS,
@@ -8,6 +9,9 @@ import { MONTHS } from '../common/nigeria'
 import { hectares } from '../land/size'
 import { AUDIT_ACTIONS, type AuditAction } from './actions'
 import { beaconCountText, landWhat } from './land-labels'
+import { paymentsWhat } from './payments-labels'
+import { projectsWhat } from './projects-labels'
+import { salesWhat } from './sales-labels'
 
 // The audit log in plain words (spec: no codes, ids or JSON). Every action needs an entry here;
 // the labels test fails otherwise, so a new AUDIT_ACTIONS value can't ship unlabelled.
@@ -259,6 +263,363 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'land.encumbrance.cleared': s('land', 'Cleared an encumbrance', landWhat.encumbranceCleared),
   'land.boundary.set': s('land', 'Set a boundary', landWhat.boundarySet),
   'land.boundary.removed': s('land', 'Removed a boundary', landWhat.boundaryRemoved),
+  'projects.project.created': s('projects', 'Created a project', projectsWhat.created),
+  'projects.project.updated': s('projects', 'Changed a project', projectsWhat.updated),
+  'projects.project.status_changed': s(
+    'projects',
+    "Changed a project's status",
+    projectsWhat.statusChanged,
+  ),
+  'projects.project.archived': s(
+    'projects',
+    'Archived a project',
+    named('Archived project', 'Archived the project'),
+  ),
+  'projects.project.restored': s(
+    'projects',
+    'Restored a project',
+    named('Restored project', 'Restored the project'),
+  ),
+  'projects.project.parcel_linked': s(
+    'projects',
+    'Linked a parcel to a project',
+    projectsWhat.parcelLinked,
+  ),
+  'projects.project.parcel_unlinked': s(
+    'projects',
+    'Unlinked a parcel from a project',
+    projectsWhat.parcelUnlinked,
+  ),
+  'projects.phases.changed': s(
+    'projects',
+    "Changed a project's phases",
+    projectsWhat.phasesChanged,
+  ),
+  'projects.progress.updated': s('projects', 'Updated progress', projectsWhat.progressUpdated),
+  'projects.milestone.created': s('projects', 'Added a milestone', projectsWhat.milestoneCreated),
+  'projects.milestone.updated': s('projects', 'Changed a milestone', projectsWhat.milestoneUpdated),
+  'projects.milestone.removed': s('projects', 'Removed a milestone', projectsWhat.milestoneRemoved),
+  'projects.milestone.done': s('projects', 'Marked a milestone done', projectsWhat.milestoneDone),
+  'projects.milestone.undone': s('projects', 'Reopened a milestone', projectsWhat.milestoneUndone),
+  'projects.file.link_issued': s('projects', 'Opened milestone evidence', projectsWhat.linkIssued),
+  'projects.diary.created': s('projects', 'Added a diary entry', projectsWhat.diaryCreated),
+  'projects.diary.updated': s('projects', 'Changed a diary entry', projectsWhat.diaryUpdated),
+  'projects.diary.archived': s('projects', 'Archived a diary entry', projectsWhat.diaryArchived),
+  'projects.diary.restored': s('projects', 'Restored a diary entry', projectsWhat.diaryRestored),
+  'projects.diary.photo_hidden': s('projects', 'Hid a site photo', projectsWhat.photoHidden),
+  'projects.diary.photo_restored': s(
+    'projects',
+    'Restored a site photo',
+    projectsWhat.photoRestored,
+  ),
+  'projects.issue.raised': s('projects', 'Raised a site issue', projectsWhat.issueRaised),
+  'projects.issue.resolved': s('projects', 'Resolved a site issue', projectsWhat.issueResolved),
+  'projects.issue.reopened': s('projects', 'Reopened a site issue', projectsWhat.issueReopened),
+  'projects.material.created': s(
+    'projects',
+    'Added a material',
+    named('Added material', 'Added a material'),
+  ),
+  'projects.material.updated': s(
+    'projects',
+    'Changed a material',
+    named('Changed material', 'Changed a material'),
+  ),
+  'projects.material.archived': s(
+    'projects',
+    'Archived a material',
+    named('Archived material', 'Archived a material'),
+  ),
+  'projects.material.restored': s(
+    'projects',
+    'Restored a material',
+    named('Restored material', 'Restored a material'),
+  ),
+  'projects.rate.added': s('projects', 'Added a material rate', projectsWhat.rateAdded),
+  'projects.rate.withdrawn': s('projects', 'Withdrew a material rate', projectsWhat.rateWithdrawn),
+  'projects.rate.restored': s('projects', 'Restored a material rate', projectsWhat.rateRestored),
+  'projects.boq.item_changed': s('projects', 'Changed the BoQ', projectsWhat.boqItemChanged),
+  'projects.boq.imported': s('projects', 'Imported a BoQ', projectsWhat.boqImported),
+  'projects.boq.import_undone': s('projects', 'Undid a BoQ import', projectsWhat.boqImportUndone),
+  'projects.budget.baselined': s(
+    'projects',
+    'Kept the original budget',
+    projectsWhat.budgetBaselined,
+  ),
+  'projects.budget.superseded': s(
+    'projects',
+    'Superseded the original budget',
+    projectsWhat.budgetSuperseded,
+  ),
+  'projects.vendor.created': s(
+    'projects',
+    'Added a vendor',
+    named('Added vendor', 'Added a vendor'),
+  ),
+  'projects.vendor.updated': s(
+    'projects',
+    'Changed a vendor',
+    named('Changed vendor', 'Changed a vendor'),
+  ),
+  'projects.vendor.archived': s(
+    'projects',
+    'Archived a vendor',
+    named('Archived vendor', 'Archived a vendor'),
+  ),
+  'projects.vendor.restored': s(
+    'projects',
+    'Restored a vendor',
+    named('Restored vendor', 'Restored a vendor'),
+  ),
+  'projects.vendor.registration_changed': s(
+    'projects',
+    "Changed a vendor's registration",
+    projectsWhat.registrationChanged,
+  ),
+  'projects.request.created': s('projects', 'Sent a material request', projectsWhat.requestCreated),
+  'projects.request.cancelled': s(
+    'projects',
+    'Cancelled a material request',
+    projectsWhat.requestCancelled,
+  ),
+  'projects.po.created': s('projects', 'Drafted a purchase order', projectsWhat.poCreated),
+  'projects.po.updated': s('projects', 'Changed a draft purchase order', projectsWhat.poUpdated),
+  'projects.po.sent': s('projects', 'Sent a purchase order', projectsWhat.poSent),
+  'projects.po.approved': s('projects', 'Approved a purchase order', projectsWhat.poApproved),
+  'projects.po.closed': s('projects', 'Closed a purchase order', projectsWhat.poClosed),
+  'projects.po.cancelled': s('projects', 'Cancelled a purchase order', projectsWhat.poCancelled),
+  'projects.goods.received': s('projects', 'Received goods', projectsWhat.goodsReceived),
+  'projects.goods.reversed': s('projects', 'Reversed goods received', projectsWhat.goodsReversed),
+  'sales.unit_type.created': s('sales', 'Added a unit type', salesWhat.typeCreated),
+  'sales.unit_type.updated': s('sales', 'Changed a unit type', salesWhat.typeUpdated),
+  'sales.unit_type.removed': s('sales', 'Removed a unit type', salesWhat.typeRemoved),
+  'sales.units.created': s('sales', 'Added units', salesWhat.unitsCreated),
+  'sales.unit.updated': s('sales', 'Changed a unit', salesWhat.unitUpdated),
+  'sales.unit.released': s('sales', 'Released a unit for sale', salesWhat.unitReleased),
+  'sales.unit.held_back': s('sales', 'Held back a unit', salesWhat.unitHeldBack),
+  'sales.unit.archived': s('sales', 'Archived a unit', salesWhat.unitArchived),
+  'sales.unit.restored': s('sales', 'Restored a unit', salesWhat.unitRestored),
+  'sales.price_list.created': s('sales', 'Drafted prices', salesWhat.listCreated),
+  'sales.price_list.updated': s('sales', 'Changed draft prices', salesWhat.listUpdated),
+  'sales.price_list.deleted': s('sales', 'Deleted draft prices', salesWhat.listDeleted),
+  'sales.price_list.sent': s('sales', 'Sent prices for approval', salesWhat.listSent),
+  'sales.price_list.approved': s('sales', 'Approved prices', salesWhat.listApproved),
+  'sales.settings.updated': s('sales', 'Changed the sales settings'),
+  'sales.buyer.created': s('sales', 'Added a buyer', salesWhat.buyerCreated),
+  'sales.buyer.updated': s('sales', 'Changed a buyer', salesWhat.buyerUpdated),
+  'sales.buyer.duplicate_overridden': s(
+    'sales',
+    'Added a buyer despite a possible duplicate',
+    salesWhat.duplicateOverridden,
+  ),
+  'sales.buyer.archived': s('sales', 'Archived a buyer', salesWhat.buyerArchived),
+  'sales.buyer.restored': s('sales', 'Restored a buyer', salesWhat.buyerRestored),
+  'sales.kyc.saved': s('compliance', 'Saved KYC details', salesWhat.kycSaved),
+  'sales.kyc.verified': s('compliance', 'Verified KYC', salesWhat.kycVerified),
+  'sales.kyc.flagged': s('compliance', 'Flagged KYC', salesWhat.kycFlagged),
+  'sales.file.link_issued': s('compliance', 'Opened a KYC document', salesWhat.kycFileOpened),
+  'sales.plan_template.created': s('sales', 'Added a payment plan', paymentsWhat.templateCreated),
+  'sales.plan_template.updated': s('sales', 'Changed a payment plan', paymentsWhat.templateUpdated),
+  'sales.plan_template.retired': s('sales', 'Retired a payment plan', paymentsWhat.templateRetired),
+  'sales.plan_template.restored': s(
+    'sales',
+    'Restored a payment plan',
+    paymentsWhat.templateRestored,
+  ),
+  'sales.plan_template.deleted': s('sales', 'Deleted a payment plan', paymentsWhat.templateDeleted),
+  'sales.plan_template.default_set': s(
+    'sales',
+    'Made a payment plan the default',
+    paymentsWhat.templateDefaultSet,
+  ),
+  'sales.plan_template.default_cleared': s(
+    'sales',
+    'Another payment plan became the default',
+    paymentsWhat.templateDefaultCleared,
+  ),
+  'sales.price_sheet.issued': s('sales', 'Made a price sheet', salesWhat.priceSheetIssued),
+  'sales.price_sheet_link.created': s('sales', 'Shared a price sheet link', salesWhat.linkCreated),
+  'sales.price_sheet_link.turned_off': s(
+    'sales',
+    'Turned off a price sheet link',
+    salesWhat.linkTurnedOff,
+  ),
+  'sales.price_sheet_link.restored': s(
+    'sales',
+    'Turned a price sheet link back on',
+    salesWhat.linkRestored,
+  ),
+  'sales.reservation.created': s('sales', 'Reserved a unit', salesWhat.reservationCreated),
+  'sales.reservation.extended': s('sales', 'Extended a reservation', salesWhat.reservationExtended),
+  'sales.reservation.released': s('sales', 'Released a reservation', salesWhat.reservationReleased),
+  'sales.reservation.restored': s(
+    'sales',
+    'Undid a reservation release',
+    salesWhat.reservationRestored,
+  ),
+  'sales.reservation.expired': s('sales', 'A reservation ended', salesWhat.reservationExpired),
+  'sales.reservation.converted': s(
+    'sales',
+    'Turned a reservation into a subscription',
+    salesWhat.reservationConverted,
+  ),
+  'sales.subscription.created': s('sales', 'Created a subscription', salesWhat.subscriptionCreated),
+  'sales.subscription.offer_extended': s('sales', 'Extended an offer', salesWhat.offerExtended),
+  'sales.subscription.activated': s(
+    'sales',
+    'A subscription became active',
+    salesWhat.subscriptionActivated,
+  ),
+  'sales.subscription.completed': s(
+    'sales',
+    'A subscription was paid in full',
+    salesWhat.subscriptionCompleted,
+  ),
+  'sales.subscription.lapsed': s('sales', 'An offer lapsed', salesWhat.subscriptionLapsed),
+  'sales.subscription.end_requested': s('sales', 'Asked to end a subscription'),
+  'sales.subscription.cancelled': s('sales', 'Cancelled a subscription'),
+  'sales.subscription.defaulted': s('sales', 'Marked a subscription as defaulted'),
+  'sales.discount.requested': s(
+    'sales',
+    'Asked for a discount above the limit',
+    salesWhat.discountRequested,
+  ),
+  'sales.document.issued': s('sales', 'Issued a letter', salesWhat.documentIssued),
+  'sales.document.emailed': s('sales', 'Emailed a letter', salesWhat.documentEmailed),
+  'sales.document.voided': s('sales', 'Voided a letter', salesWhat.documentVoided),
+  'sales.allocation.issued': s('sales', 'Allocated a unit', salesWhat.allocationIssued),
+  'sales.allocation.recorded': s(
+    'sales',
+    'Recorded an allocation from the sales register',
+    salesWhat.allocationRecorded,
+  ),
+  'sales.allocation.ended': s('sales', 'Ended an allocation'),
+  'sales.document.uploaded': s('sales', 'Uploaded a signed contract', salesWhat.documentUploaded),
+  'sales.contract.removed': s('sales', 'Removed a signed contract', salesWhat.contractRemoved),
+  'sales.contract.link_issued': s('sales', 'Opened a signed contract', salesWhat.contractOpened),
+  'sales.kyc.reopened': s('compliance', 'Reopened KYC (ID expired)', salesWhat.kycReopened),
+  'sales.letter_terms.updated': s(
+    'sales',
+    'Changed the letter terms',
+    salesWhat.letterTermsUpdated,
+  ),
+  'sales.call.logged': s('sales', 'Logged a call with a buyer', salesWhat.callLogged),
+  'sales.call.note_removed': s('sales', 'Removed a call note', salesWhat.callNoteRemoved),
+  'sales.reminder.sent': s('sales', 'Sent a payment reminder', paymentsWhat.reminderSent),
+  'sales.application.sent': s('sales', 'Sent an application form', salesWhat.applicationSent),
+  'sales.application.submitted': s(
+    'sales',
+    'An application was submitted',
+    salesWhat.applicationSubmitted,
+  ),
+  'sales.application.accepted': s(
+    'sales',
+    'Accepted an application',
+    salesWhat.applicationAccepted,
+  ),
+  'sales.application.declined': s(
+    'sales',
+    'Declined an application',
+    salesWhat.applicationDeclined,
+  ),
+  'sales.application.withdrawn': s(
+    'sales',
+    'Withdrew an application link',
+    salesWhat.applicationWithdrawn,
+  ),
+  'sales.application.expired': s(
+    'sales',
+    'An application link expired',
+    salesWhat.applicationExpired,
+  ),
+  'sales.application.erased': s(
+    'sales',
+    'Erased an application’s personal data',
+    salesWhat.applicationErased,
+  ),
+  'sales.application.link_locked': s(
+    'sales',
+    'An application link locked',
+    salesWhat.applicationLinkLocked,
+  ),
+  'sales.application_form.updated': s(
+    'sales',
+    'Changed the application form',
+    salesWhat.applicationFormUpdated,
+  ),
+  'sales.import.imported': s('sales', 'Imported a sales register', salesWhat.registerImported),
+  'sales.import.undone': s(
+    'sales',
+    'Undid a sales register import',
+    salesWhat.registerImportUndone,
+  ),
+  'sales.schedule.created': s('sales', 'Made the payment schedule', paymentsWhat.scheduleCreated),
+  'sales.schedule.voided': s('sales', 'Voided the payment schedule', paymentsWhat.scheduleVoided),
+  'sales.schedule.deposit_moved': s('sales', 'Moved the deposit date', paymentsWhat.depositMoved),
+  'finance.collection_account.created': s(
+    'finance',
+    'Added a bank account',
+    paymentsWhat.accountCreated,
+  ),
+  'finance.collection_account.updated': s(
+    'finance',
+    'Changed a bank account',
+    paymentsWhat.accountUpdated,
+  ),
+  'finance.collection_account.archived': s(
+    'finance',
+    'Archived a bank account',
+    paymentsWhat.accountArchived,
+  ),
+  'finance.collection_account.restored': s(
+    'finance',
+    'Restored a bank account',
+    paymentsWhat.accountRestored,
+  ),
+  'finance.receipt.recorded': s('finance', 'Recorded a receipt', paymentsWhat.receiptRecorded),
+  'finance.receipt.held': s(
+    'compliance',
+    'Held a cash receipt for AML review',
+    paymentsWhat.receiptHeld,
+  ),
+  'finance.receipt.cleared': s('compliance', 'Cleared held cash', paymentsWhat.receiptCleared),
+  'finance.receipt.duplicate_overridden': s(
+    'finance',
+    'Recorded a receipt with the same reference anyway',
+    paymentsWhat.receiptDuplicate,
+  ),
+  'finance.receipt.reversed': s('finance', 'Reversed a receipt', paymentsWhat.receiptReversed),
+  'finance.receipt.emailed': s('finance', 'Emailed a receipt', paymentsWhat.receiptEmailed),
+  'finance.statement.issued': s(
+    'finance',
+    'Made a statement of account',
+    paymentsWhat.statementIssued,
+  ),
+  'finance.reminder.sent': s('finance', 'Sent a payment reminder', paymentsWhat.reminderSent),
+  'finance.reminders.turned_on': s('finance', 'Turned on automatic reminders'),
+  'finance.reminders.turned_off': s('finance', 'Turned off automatic reminders'),
+  'finance.refund.due_recorded': s('finance', 'Recorded a refund due'),
+  'finance.refund.payment_recorded': s('finance', 'Recorded a refund payment'),
+  'finance.opening_position.imported': s(
+    'finance',
+    'Imported paid to date',
+    paymentsWhat.openingImported,
+  ),
+  'finance.opening_position.undone': s(
+    'finance',
+    'Removed imported paid to date',
+    paymentsWhat.openingUndone,
+  ),
+  'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
+    e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
+  ),
+  'platform.branding.company_override_set': s('settings', 'Changed a company’s branding', (e) => {
+    const own = e.metadata?.mode === 'own'
+    const words = own
+      ? 'Gave a company its own branding'
+      : 'Set a company back to the organization’s branding'
+    return e.targetLabel ? `${words} · ${e.targetLabel}` : words
+  }),
 }
 
 export function isAuditAction(value: string): value is AuditAction {
@@ -299,6 +660,8 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   requiresTwoStep: 'Two-step required',
   role: 'Role',
   entities: 'Companies',
+  /** Access limited to projects (decision 0030), stored as their names. */
+  projects: 'Projects',
   status: 'Status',
   email: 'Email',
   expiresAt: 'Expires',
@@ -351,6 +714,92 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   beacons: 'Beacons',
   areaSqm: 'Area from the beacons',
   surveyPlanAreaSqm: 'Area on survey plan',
+  // Projects & site (slice 1), stored as words (phase labels, area names, the manager's name).
+  plannedStartOn: 'Planned start',
+  plannedHandoverOn: 'Planned handover',
+  plannedUnits: 'Planned units',
+  manager: 'Project manager',
+  areas: 'Areas',
+  phases: 'Phases',
+  percent: '% complete',
+  actualStartOn: 'Actual start',
+  actualEndOn: 'Actual end',
+  plannedOn: 'Planned date',
+  forecastOn: 'Forecast date',
+  doneOn: 'Done on',
+  phase: 'Phase',
+  // Site diary (slice 2), stored as words: the area's name or "Site-wide", phrase labels,
+  // "Materials · full day" or "None".
+  entryOn: 'Diary date',
+  siteArea: 'Area',
+  workDone: 'Work done',
+  workers: 'Workers on site',
+  delay: 'Delay',
+  phrases: 'Phrases',
+  photoCount: 'Photos',
+  locationRecorded: 'Location recorded',
+  issueStatus: 'Issue status',
+  // BoQ and material rates (slice 3), stored as words: the phase label, the material's and area's
+  // names; quantities and amounts as stored decimals.
+  group: 'Group',
+  unit: 'Unit',
+  quantity: 'Quantity',
+  rate: 'Rate',
+  amount: 'Amount',
+  specification: 'Specification',
+  itemRef: 'Item ref',
+  section: 'Bill section',
+  material: 'Material',
+  // Budget controls (slice 4 PR 1): a superseded original budget, as a stored decimal.
+  originalTotal: 'Original budget',
+  // Vendors (slice 4 PR 2), stored as words: "Company" or "Person", role and trade labels.
+  kind: 'Company or person',
+  roles: 'Roles',
+  trades: 'Trades',
+  phone: 'Phone',
+  address: 'Address',
+  paymentTerms: 'Payment terms',
+  // Purchase orders (slice 4 PR 4), stored as words: the vendor's and area's names, each line as
+  // "2,000 bag · Cement 42.5R × ₦9,800", money as stored decimals.
+  vendor: 'Vendor',
+  deliverBy: 'Deliver by',
+  siteContactName: 'Site contact',
+  siteContactPhone: 'Site contact phone',
+  lines: 'Lines',
+  subtotal: 'Subtotal',
+  total: 'Total',
+  // Sales (slice 1), stored as words: the block's and type's names, sizes and money as stored
+  // decimals, prices as "3-bed terrace ₦85,000,000" lines.
+  block: 'Block',
+  sizeSqm: 'Size (m²)',
+  unitKind: 'Kind',
+  bedrooms: 'Bedrooms',
+  effectiveFrom: 'Effective from',
+  prices: 'Prices',
+  unitPrices: 'Unit prices',
+  charges: 'Charges',
+  listNote: 'Note',
+  discountLimitPercent: 'Discount limit (%)',
+  listPrice: 'List price',
+  // Buyers (slice 2), stored as words: the country's code, the segment's label. Phone, email and
+  // address are only ever "Added", "Changed" or "Removed" (NDPA).
+  country: 'Country of residence',
+  city: 'City',
+  timeZone: 'Time zone',
+  segment: 'Segment',
+  // KYC (slice 2): every value is only a marker, never the detail itself (decision 0041).
+  directorName: "Director's name",
+  idType: 'ID type',
+  idIssuingCountry: 'Issuing country',
+  identityNumber: 'ID number',
+  idExpiresOn: 'ID expiry date',
+  idScan: 'ID scan',
+  cacCertificate: 'CAC certificate',
+  occupation: 'Occupation',
+  sourceOfFunds: 'Source of funds',
+  sourceOfFundsNote: 'Source of funds details',
+  pep: 'PEP answer',
+  pepNote: 'PEP note',
 }
 
 export const OTHER_DETAILS_CHANGED = 'Other details changed'
@@ -407,8 +856,13 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
   if (key === 'financialYearStartMonth' && typeof value === 'number') {
     return MONTHS[value - 1] ?? String(value)
   }
+  if (key === 'percent' && typeof value === 'number') return `${value}%`
   if (typeof value === 'number') return String(value)
-  if (typeof value === 'string' && key === 'acquisitionCost') return nairaText(value)
+  if (typeof value === 'string' && MONEY_KEYS.has(key)) {
+    // BoQ money reads as its pages do: kobo only when there are some ("₦2,500,000").
+    return key === 'acquisitionCost' ? nairaText(value) : wholeNairaText(value)
+  }
+  if (typeof value === 'string' && key === 'quantity') return quantityText(value)
   if (typeof value === 'string' && AREA_KEYS.has(key)) return `${hectares(value)} ha`
   // The full beacons are the boundary's history; the change reads as their count.
   if (key === 'beacons' && Array.isArray(value)) return beaconCountText(value.length)
@@ -419,12 +873,14 @@ function formatValue(key: string, value: unknown): string | null | typeof UNREAD
     return value
   }
   if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    if (key === 'projects' && value.length > 0) return projectAccessText(value)
     return value.length === 0 ? 'None' : value.join(', ')
   }
   return UNREADABLE
 }
 
 const AREA_KEYS = new Set(['areaSqm', 'surveyPlanAreaSqm'])
+const MONEY_KEYS = new Set(['acquisitionCost', 'rate', 'amount', 'originalTotal'])
 
 const DATE_KEYS = new Set([
   'acquiredOn',
@@ -434,6 +890,14 @@ const DATE_KEYS = new Set([
   'servedOn',
   'nextOn',
   'clearedOn',
+  'plannedStartOn',
+  'plannedHandoverOn',
+  'actualStartOn',
+  'actualEndOn',
+  'plannedOn',
+  'forecastOn',
+  'doneOn',
+  'entryOn',
 ])
 
 /** "840000000.00" → "₦840,000,000.00". */
@@ -442,6 +906,21 @@ function nairaText(amount: string): string {
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return `₦${grouped}${fraction === undefined ? '' : `.${fraction}`}`
 }
+
+/** "2500000.00" → "₦2,500,000", "9812.50" → "₦9,812.50": as the BoQ and budget pages show it. */
+function wholeNairaText(amount: string): string {
+  return nairaText(amount).replace(/\.00$/, '')
+}
+
+/** "18400.000" → "18,400"; "12.500" → "12.5". */
+function quantityText(value: string): string {
+  const [whole = '', fraction = ''] = value.split('.')
+  const kept = fraction.replace(/0+$/, '')
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${kept ? `.${kept}` : ''}`
+}
+
+/** "₦9,800.00" for sentences built from audit values. */
+export const auditNairaText = nairaText
 
 const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3))
 
@@ -489,3 +968,6 @@ function actionsText(actions: readonly string[]): string {
   const known = PERMISSION_ACTIONS.filter((a) => actions.includes(a))
   return known.length === 0 ? 'No access' : known.map((a) => ACTION_WORDS[a]).join(', ')
 }
+
+/** "2026-11-18" → "18 Nov 2026", for sentences built from audit values. */
+export const auditDateText = dateText

@@ -7,9 +7,15 @@ describe('resolveClientIp', () => {
     expect(resolveClientIp(headers, '102.89.34.17', undefined)).toBe('102.89.34.17')
   })
 
-  it('uses the first address of a trusted proxy header', () => {
-    const headers = new Headers({ 'x-forwarded-for': '102.89.34.17, 10.0.0.1' })
-    expect(resolveClientIp(headers, '10.0.0.1', 'x-forwarded-for')).toBe('102.89.34.17')
+  it('takes the address the trusted proxy saw, never what the client put on the left', () => {
+    const spoofed = new Headers({ 'x-forwarded-for': '6.6.6.6, 102.89.34.17' })
+    expect(resolveClientIp(spoofed, '10.0.0.1', 'x-forwarded-for')).toBe('102.89.34.17')
+    const twoHops = new Headers({ 'x-forwarded-for': '6.6.6.6, 102.89.34.17, 10.0.0.1' })
+    expect(resolveClientIp(twoHops, '10.0.0.2', 'x-forwarded-for', 2)).toBe('102.89.34.17')
+    // Fewer entries than trusted hops: the request didn't come through every proxy.
+    expect(resolveClientIp(spoofed, '10.0.0.1', 'x-forwarded-for', 3)).toBeNull()
+    const overwritten = new Headers({ 'x-real-ip': '102.89.34.17' })
+    expect(resolveClientIp(overwritten, '10.0.0.1', 'x-real-ip')).toBe('102.89.34.17')
   })
 
   it('unwraps IPv4-mapped IPv6 and ignores junk', () => {

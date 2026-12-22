@@ -14,11 +14,15 @@ type Props = {
   confirmLabel: string
   cancelLabel?: string
   destructive?: boolean
+  /** Keeping things as they are is the recommended answer: Cancel is the primary button. */
+  cancelPrimary?: boolean
   pending?: boolean
   /** A field the confirm needs, under the explanation (e.g. a reason). */
   extra?: ReactNode
   /** Where focus starts instead of Cancel, e.g. the reason field in `extra`. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** Where focus goes back on close, when the dialog wasn't opened from a Radix trigger. */
+  returnFocus?: RefObject<HTMLElement | null>
   onConfirm: () => void
 }
 
@@ -35,9 +39,11 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  cancelPrimary = false,
   pending = false,
   extra,
   initialFocus,
+  returnFocus,
   onConfirm,
 }: Props) {
   return (
@@ -53,7 +59,15 @@ export function ConfirmDialog({
                 }
               : undefined
           }
-          className="data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-xl bg-card p-5 text-card-foreground shadow-2xl outline-none duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none sm:p-6"
+          onCloseAutoFocus={
+            returnFocus
+              ? (event) => {
+                  event.preventDefault()
+                  returnFocus.current?.focus()
+                }
+              : undefined
+          }
+          className="data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] overflow-y-auto -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-xl bg-card p-5 text-card-foreground shadow-2xl outline-none duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none sm:p-6"
         >
           <Primitive.Title className="font-heading font-semibold text-[17px] leading-snug">
             {title}
@@ -64,16 +78,20 @@ export function ConfirmDialog({
           {extra}
           <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Primitive.Cancel asChild>
-              <Button variant="ghost" disabled={pending} className="max-sm:h-11">
+              <Button
+                variant={cancelPrimary ? 'default' : 'ghost'}
+                disabled={pending}
+                className="max-sm:h-12"
+              >
                 {cancelLabel}
               </Button>
             </Primitive.Cancel>
             <Button
-              variant={destructive ? 'destructive' : 'default'}
+              variant={cancelPrimary ? 'outline' : destructive ? 'destructive' : 'default'}
               disabled={pending}
               aria-busy={pending || undefined}
               onClick={onConfirm}
-              className="max-sm:h-11"
+              className="max-sm:h-12"
             >
               {pending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
               {confirmLabel}

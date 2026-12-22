@@ -21,6 +21,7 @@ import {
   navItem,
   navTag,
   sidebarSections,
+  tabTarget,
   visibleNav,
   workspaceModules,
 } from './nav'
@@ -68,7 +69,7 @@ describe('mobile tabs', () => {
     owner: ['Home', 'Projects', 'Reports', 'Sales'],
     admin: ['Home', 'Projects', 'Reports', 'Sales'],
     land_legal: ['Home', 'Land & title', 'Documents', 'Compliance'],
-    project_manager: ['Home', 'Projects', 'Documents', 'Compliance'],
+    project_manager: ['Home', 'Site diary', 'Projects', 'Documents'],
     sales: ['Home', 'Sales', 'Documents', 'Compliance'],
     finance: ['Home', 'Finance', 'Sales', 'Reports'],
     hr: ['Home', 'HR & payroll', 'Documents'],
@@ -105,6 +106,146 @@ describe('mobile tabs', () => {
       const more = labels(moreItems(perms(key), key))
       expect([...tabs, ...more].sort()).toEqual(labels(visibleNav(perms(key))).sort())
     }
+  })
+})
+
+describe('site diary', () => {
+  const withoutDiary = NAV_FLAGS.filter((f) => f !== 'projects.site_diary')
+
+  it('gives project managers Home · Diary · Projects · Documents on phones', () => {
+    const tabs = mobileTabs(perms('project_manager'), 'project_manager')
+    expect(tabs.map((t) => t.mobileLabel ?? t.label)).toEqual([
+      'Home',
+      'Diary',
+      'Projects',
+      'Documents',
+    ])
+  })
+
+  it('opens a new entry from the Diary tab for those who add entries', () => {
+    expect(tabTarget(perms('project_manager'), navItem('diary'))).toBe('/diary/new')
+    expect(tabTarget(perms('viewer'), navItem('diary'))).toBe('/diary')
+    expect(tabTarget(perms('viewer'), navItem('projects'))).toBe('/projects')
+  })
+
+  it('shows nowhere without the site diary feature', () => {
+    const access = navAccess(rolePerms('project_manager'), { features: withoutDiary })
+    expect(labels(visibleNav(access))).not.toContain('Site diary')
+    expect(labels(mobileTabs(access, 'project_manager'))).toEqual([
+      'Home',
+      'Projects',
+      'Documents',
+      'Compliance',
+    ])
+  })
+
+  it("stays out of Home's workspace grid, which lists modules", () => {
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Site diary')
+  })
+})
+
+describe('material rates', () => {
+  it('sits under Projects in the sidebar, after the Site diary, with BoQ and budget', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Material rates')).toBe(items.indexOf('Site diary') + 1)
+    expect(navItem('rates').to).toBe('/material-rates')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Material rates')
+      expect(labels(moreItems(perms(key), key))).toContain('Material rates')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Material rates')
+  })
+
+  it('shows nowhere without BoQ and budget, or without Projects view', () => {
+    const noCosts = NAV_FLAGS.filter((f) => f !== 'projects.costs')
+    expect(labels(visibleNav(navAccess(rolePerms('owner'), { features: noCosts })))).not.toContain(
+      'Material rates',
+    )
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Material rates')
+  })
+})
+
+describe('vendors', () => {
+  it('sits under Projects in the sidebar, after Material rates', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Vendors')).toBe(items.indexOf('Material rates') + 1)
+    expect(navItem('vendors').to).toBe('/vendors')
+    expect(NAV_PATHS).toContain('/vendors')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Vendors')
+      expect(labels(moreItems(perms(key), key))).toContain('Vendors')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Vendors')
+  })
+
+  it('shows nowhere without procurement, or without Projects view', () => {
+    const noProcurement = NAV_FLAGS.filter((f) => f !== 'projects.procurement')
+    expect(
+      labels(visibleNav(navAccess(rolePerms('owner'), { features: noProcurement }))),
+    ).not.toContain('Vendors')
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Vendors')
+  })
+})
+
+describe('contacts', () => {
+  it('sits under Sales in the sidebar, right after it, at /contacts', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Contacts')).toBe(items.indexOf('Sales') + 1)
+    expect(navItem('contacts')).toMatchObject({ to: '/contacts', module: 'sales', flag: 'sales' })
+    expect(NAV_PATHS).toContain('/contacts')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'sales', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Contacts')
+      expect(labels(moreItems(perms(key), key))).toContain('Contacts')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Contacts')
+  })
+
+  it('shows wherever Sales does: nowhere without its flag or Sales view', () => {
+    const noSales = NAV_FLAGS.filter((f) => f !== 'sales')
+    expect(labels(visibleNav(navAccess(rolePerms('owner'), { features: noSales })))).not.toContain(
+      'Contacts',
+    )
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Contacts')
+    expect(labels(visibleNav(perms('sales')))).toContain('Contacts')
+  })
+})
+
+describe('purchase orders', () => {
+  it('sits under Projects in the sidebar, right after Vendors, at /purchase-orders', () => {
+    const items = labels(visibleNav(perms('owner')))
+    expect(items.indexOf('Purchase orders')).toBe(items.indexOf('Vendors') + 1)
+    expect(navItem('purchase-orders')).toMatchObject({
+      to: '/purchase-orders',
+      flag: 'projects.procurement',
+      module: 'projects',
+      sub: true,
+    })
+    expect(NAV_PATHS).toContain('/purchase-orders')
+  })
+
+  it('is in More on phones, not a tab, and not in the workspace grid', () => {
+    for (const key of ['owner', 'project_manager', 'viewer', 'finance'] as const) {
+      expect(labels(mobileTabs(perms(key), key))).not.toContain('Purchase orders')
+      expect(labels(moreItems(perms(key), key))).toContain('Purchase orders')
+    }
+    expect(labels(workspaceModules(perms('owner')))).not.toContain('Purchase orders')
+  })
+
+  it('shows nowhere without procurement, or without Projects view', () => {
+    const noProcurement = NAV_FLAGS.filter((f) => f !== 'projects.procurement')
+    const off = navAccess(rolePerms('owner'), { features: noProcurement })
+    expect(labels(visibleNav(off))).not.toContain('Purchase orders')
+    expect(isAvailable(off, navItem('purchase-orders'))).toBe(false)
+    expect(labels(visibleNav(perms('hr')))).not.toContain('Purchase orders')
   })
 })
 
@@ -169,7 +310,7 @@ describe('sidebar footer', () => {
 
 describe('registry', () => {
   it('maps every permission module to exactly one entry', () => {
-    const modules = NAV.flatMap((i) => (i.module ? [i.module] : []))
+    const modules = NAV.flatMap((i) => (i.module && !i.sub ? [i.module] : []))
     expect(modules.sort()).toEqual([...PERMISSION_MODULES].sort())
   })
 
@@ -200,15 +341,32 @@ describe('availability', () => {
   })
 
   it('shows unbuilt modules only to internal organizations', () => {
-    const noLand = NAV_FLAGS.filter((f) => f !== 'land')
-    expect(labels(visibleNav(navAccess(owner, { internal: false, features: noLand })))).toEqual([
+    const unbuilt = NAV_FLAGS.filter(
+      (f) =>
+        f !== 'land' &&
+        f !== 'projects' &&
+        f !== 'projects.site_diary' &&
+        f !== 'projects.costs' &&
+        f !== 'projects.procurement' &&
+        f !== 'sales' &&
+        f !== 'finance',
+    )
+    expect(labels(visibleNav(navAccess(owner, { internal: false, features: unbuilt })))).toEqual([
       'Home',
       'Settings',
     ])
-    // Land & title is built: a customer organization with the feature sees it, untagged.
+    // Land & title, Projects, Sales and Finance are built: a customer organization with them sees them, untagged.
     expect(labels(visibleNav(navAccess(owner, { internal: false })))).toEqual([
       'Home',
       'Land & title',
+      'Projects',
+      'Site diary',
+      'Material rates',
+      'Vendors',
+      'Purchase orders',
+      'Sales',
+      'Contacts',
+      'Finance',
       'Settings',
     ])
     expect(canView(navAccess(owner, { internal: false }), built(navItem('sales')))).toBe(true)
@@ -227,8 +385,8 @@ describe('availability', () => {
 
 describe('tags', () => {
   it('tags an unbuilt module Soon, ahead of early access', () => {
-    const access = navAccess(owner, { earlyAccess: ['sales'] })
-    expect(navTag(access, navItem('sales'))).toBe('soon')
+    const access = navAccess(owner, { earlyAccess: ['facility'] })
+    expect(navTag(access, navItem('estates'))).toBe('soon')
   })
 
   it('tags a built module reached early as Early access', () => {

@@ -4,6 +4,7 @@ import { pruneStaleDevices } from '@/auth/known-devices'
 import { db, pool } from '@/db/client'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
+import { once } from '@/lib/once'
 import { preloadPlaces } from '@/lib/place'
 import { startFeatureStore } from '@/platform/feature-store'
 
@@ -12,6 +13,22 @@ const features = await startFeatureStore(db, {
   refreshMs: env.FEATURE_SNAPSHOT_REFRESH_SECONDS * 1000,
 })
 const app = createApp({ db, features })
+
+// JIT off for the app's connections (decision 0050): the pool asks for it at connect, but a
+// pooler (pgbouncer) may drop startup options. Say so once, loudly, rather than run slow.
+async function checkJit() {
+  try {
+    const { rows } = await pool.query<{ jit: string }>('show jit')
+    if (rows[0]?.jit !== 'off') {
+      logger.warn('postgres_jit_on', { hint: 'ALTER ROLE <app_role> SET jit = off (RUNBOOK §15)' })
+    }
+  } catch (error) {
+    logger.warn('postgres_jit_check_failed', {
+      reason: error instanceof Error ? error.name : 'unknown',
+    })
+  }
+}
+void checkJit()
 
 // Approximate places (decision 0020): read in the background, so startup doesn't wait for a
 // 120 MB file; sign-ins before it's ready simply show no place.
@@ -39,8 +56,9 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
-// Stop taking new requests, let in-flight ones finish, then close the database pool.
-async function shutdown(signal: string) {
+// Stop taking new requests, let in-flight ones finish, then close the database pool. Once only:
+// Ctrl-C can deliver SIGINT twice (the terminal's and the one tsx watch forwards).
+const shutdown = once(async (signal: string) => {
   logger.info('Shutting down', { signal })
   const forceExit = setTimeout(() => {
     logger.error('Shutdown timed out; exiting')
@@ -56,6 +74,6 @@ async function shutdown(signal: string) {
   clearInterval(pruning)
   await pool.end()
   process.exit(0)
-}
+})
 process.on('SIGINT', () => void shutdown('SIGINT'))
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
