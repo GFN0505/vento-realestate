@@ -91,15 +91,21 @@ const when = (r: ReminderFactRow, today: string) =>
   r.dueOn === today ? `is due today, ${dueDateText(r.dueOn)}` : `is due on ${dueDateText(r.dueOn)}`
 
 /**
+ * How a buyer is greeted ("Hello Tunde"): a person by their first name, a company by its full
+ * name. Reminders and the new-schedule email share it.
+ */
+export function greetingName(name: string, kind: 'individual' | 'company'): string {
+  const trimmed = name.trim()
+  return kind === 'company' ? trimmed : trimmed.split(/\s+/)[0] || name
+}
+
+/**
  * The reminder's subject and lines, exactly as the buyer reads them, as at `today` (Lagos: the
  * day the reminder was sent, so a retry the same day says the same).
  */
 export function reminderMessage(input: ReminderMessageInput, today: string): ReminderMessage {
   const { facts: f } = input
-  const first =
-    input.buyerKind === 'company'
-      ? input.buyerName.trim()
-      : input.buyerName.trim().split(/\s+/)[0] || input.buyerName
+  const first = greetingName(input.buyerName, input.buyerKind)
   const unit = `Unit ${f.unitNumber}, ${f.projectName}`
   const coming = f.rows.filter((r) => r.status === 'due')
   const lines: string[] = []

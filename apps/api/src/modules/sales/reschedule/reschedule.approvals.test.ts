@@ -1,8 +1,20 @@
-import { type ApprovalChange, addDays, Decimal } from '@vento/shared'
+import {
+  type ApprovalChange,
+  addDays,
+  Decimal,
+  dueDateText,
+  findBareVento,
+  RESCHEDULE_WORDS,
+} from '@vento/shared'
+import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DbOrTx } from '@/db/client'
+import { auditEvents, contacts } from '@/db/schema'
 import { INSTALMENT } from '@/modules/payments/reschedule/reschedule.test-world'
 import { withRollback } from '@/test/db'
 import { createApprovalRule } from '@/test/factories'
+import { pdfBytesText } from '@/test/pdf-bytes'
+import { tippingOffIn } from '@/test/tipping-off'
 import { TODAY } from '../sales.test-world'
 import { onMoneyChanged } from '../seam'
 import { salesRescheduleWorld } from './reschedule.test-world'
@@ -129,7 +141,7 @@ describe('sales.schedule.reschedule', T, () => {
       expect(calledFor(sub)).toEqual([])
       const out = await w.approved(asked.requestId)
       expect(calledFor(sub)).toEqual([[[sub], TODAY]])
-      expect(out).toMatchObject({ ran: true, notice: expect.stringMatching(/approved$/) })
+      expect(out).toMatchObject({ ran: true, notice: 'New schedule approved · emailed to Adaeze' })
       expect((await w.request(asked.requestId))?.status).toBe('approved')
       const [record] = await w.records(sub)
       expect(record).toMatchObject({
@@ -214,5 +226,142 @@ describe('sales.schedule.reschedule', T, () => {
       await w.approved(asked.requestId)
       const [record] = await w.records(sub)
       expect(record).toMatchObject({ currency: 'GBP', fxRate: '1960.000000', amountNgn: ngn })
+    }))
+})
+
+// Sales slice 8 plan §8 *Statement*, PR 4: after the approval commits, the buyer is emailed the new
+// schedule with the statement attached (a system send), and the approver's toast follows what
+// actually happened; whoever asked hears when it didn't go.
+describe('sales.schedule.reschedule: the buyer’s notice', T, () => {
+  const issued = (
+    tx: DbOrTx,
+    organizationId: string,
+    action:
+      | 'finance.statement.issued'
+      | 'finance.statement.not_issued' = 'finance.statement.issued',
+  ) =>
+    tx
+      .select({ actor: auditEvents.actorName, meta: auditEvents.metadata })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.organizationId, organizationId), eq(auditEvents.action, action)))
+
+  /** Adaeze's A-02 part paid, a 30-month reschedule asked by Grace; Aisha's client decides. */
+  async function asked(tx: DbOrTx) {
+    const w = await salesRescheduleWorld(tx)
+    await w.rule()
+    const { sub } = await w.partPaid('A-02', [INSTALMENT, INSTALMENT, '1000000.00'])
+    const request = await w.ask(sub, { months: 30, nextDueOn: NEXT })
+    const aisha = w.client(w.aisha.user)
+    const decide = async () => {
+      const out = await aisha.client.approvals.decide({
+        requestId: request.requestId,
+        decision: 'approve',
+      })
+      await w.checkNow()
+      return out
+    }
+    const tagged = (tag: string) => aisha.mailer.messages.filter((m) => m.tag === tag)
+    return { w, sub, request, aisha, decide, tagged }
+  }
+
+  it('emails the buyer the new schedule and statement, audited as System, and says so', () =>
+    withRollback(async (tx) => {
+      const { w, sub, request, decide, tagged } = await asked(tx)
+      const out = await decide()
+      expect(out.notice).toBe('New schedule approved · emailed to Adaeze')
+      const [m, ...more] = tagged('reschedule')
+      expect(more).toEqual([])
+      expect(m).toMatchObject({
+        to: 'adaeze.okonkwo@example.com',
+        fromName: 'Victoria Gardens Dev. Ltd',
+      })
+      expect(m?.subject).toMatch(/: your new payment schedule for Unit A-02$/)
+      expect(m?.text).toContain(
+        `your balance of ₦53,541,666.00 for Unit A-02, ${w.vg.name} is now 30 monthly payments of ₦1,784,723.00 from ${dueDateText(NEXT)}.`,
+      )
+      expect(m?.text).toContain('₦1,784,699.00 on')
+      expect(m?.text).toContain("Payments you've already made are unchanged.")
+      const pdf = pdfBytesText(m?.attachments?.[0]?.content ?? new Uint8Array())
+      expect(pdf.text).toContain(RESCHEDULE_WORDS.statementLine(TODAY))
+      expect(pdf.text).toContain('Instalment 3 (part)')
+      expect(tippingOffIn(`${m?.subject}\n${m?.text}\n${m?.html}\n${pdf.text}`)).toEqual([])
+      // Decision 0045: the developer's brand only ("Vento Homes" is the test customer's name).
+      const seen = `${m?.subject}\n${m?.text}\n${m?.html}\n${pdf.text}\n${pdf.metadata}`
+      expect(seen).not.toMatch(/Vento Real Estate|REAL ESTATE/i)
+      expect(findBareVento(seen)).toEqual([])
+      // Only the buyer: the maker hears of a send only when it didn't go.
+      expect(tagged('sales_alert')).toEqual([])
+      expect(await issued(tx, w.org.id)).toEqual([
+        {
+          actor: 'System',
+          meta: {
+            asAt: TODAY,
+            delivery: 'email',
+            reason: 'rescheduled',
+            approvalRequestId: request.requestId,
+            entityId: w.victoria.id,
+            projectId: w.vg.id,
+          },
+        },
+      ])
+      expect((await w.records(sub)).length).toBe(1)
+    }))
+
+  it('tells the approver and the maker when the send fails, and audits no send', () =>
+    withRollback(async (tx) => {
+      const { w, sub, aisha, decide, tagged } = await asked(tx)
+      const send = aisha.mailer.send
+      // A provider that throws on the buyer's email only; the maker's email still goes.
+      aisha.mailer.send = async (message) => {
+        if (message.tag === 'reschedule') throw new Error('provider down')
+        return send(message)
+      }
+      const out = await decide()
+      expect(out.notice).toBe(
+        'New schedule approved · not emailed to Adaeze. Email the statement from the sale.',
+      )
+      expect(tagged('reschedule')).toEqual([])
+      const [maker, ...more] = tagged('sales_alert')
+      expect(more).toEqual([])
+      expect(maker?.to).toBe(w.grace.user.email.toLowerCase())
+      expect(maker?.text).toContain(
+        "The new schedule wasn't emailed to Adaeze. Email the statement from the sale.",
+      )
+      expect(await issued(tx, w.org.id)).toEqual([])
+      expect(await issued(tx, w.org.id, 'finance.statement.not_issued')).toMatchObject([
+        { actor: 'System', meta: { outcome: 'failed', reason: 'rescheduled' } },
+      ])
+      // The schedule stands.
+      expect((await w.records(sub)).length).toBe(1)
+    }))
+
+  it('reports a send the provider refused as not emailed', () =>
+    withRollback(async (tx) => {
+      const { aisha, decide, tagged } = await asked(tx)
+      const send = aisha.mailer.send
+      // The engine's own "Approved" email to the maker goes first; only the buyer's is refused.
+      aisha.mailer.send = async (message) =>
+        message.tag === 'reschedule' ? { status: 'failed', kind: 'rejected' } : send(message)
+      const out = await decide()
+      expect(out.notice).toBe(RESCHEDULE_WORDS.toasts.notEmailed('Adaeze'))
+      expect(tagged('sales_alert')).toHaveLength(1)
+    }))
+
+  it('applies with no email on file, telling the approver and the maker to share it', () =>
+    withRollback(async (tx) => {
+      const { w, sub, decide, tagged } = await asked(tx)
+      await tx.update(contacts).set({ email: null }).where(eq(contacts.id, w.adaeze.id))
+      const out = await decide()
+      expect(out.notice).toBe(
+        'New schedule approved · Adaeze has no email. Share the statement from the sale.',
+      )
+      expect(tagged('reschedule')).toEqual([])
+      const [maker] = tagged('sales_alert')
+      expect(maker?.text).toContain('Adaeze has no email. Share the statement from the sale.')
+      expect(await issued(tx, w.org.id)).toEqual([])
+      expect(await issued(tx, w.org.id, 'finance.statement.not_issued')).toMatchObject([
+        { actor: 'System', meta: { outcome: 'no_email', reason: 'rescheduled' } },
+      ])
+      expect((await w.records(sub)).length).toBe(1)
     }))
 })

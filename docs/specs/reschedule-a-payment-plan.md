@@ -221,7 +221,7 @@ The new rows are in the plan's currency, rounded up to the whole pound, dollar o
 | Activity | "Payment plan rescheduled · 12 months from 1 Feb 2027 · approved by Aisha Bello" · "Reschedule asked by Grace Umeh" · "Reschedule request expired: a payment landed" |
 | Statement line | "Schedule revised on 20 Dec 2026. Balance unchanged." |
 | Email to buyer | Subject "Vento Homes: your new payment schedule for Unit C-09" · "Hello Tunde, as agreed, your balance of ₦29,400,000.00 for Unit C-09, Lekki Pearl is now 12 monthly payments of ₦2,450,000.00 from 1 Feb 2027." · "The last payment is ₦2,450,000.00 on 1 Jan 2028. Payments you've already made are unchanged." · "Pay to Zenith Bank {account} (Lekki Pearl Estates Ltd), narration SUB-0098." · "Your statement of account with the full schedule is attached." · footer "We will never ask you to pay into a new account by email." |
-| Email, diaspora | "Hello Chidi, as agreed, your balance of £19,600.00 for Unit B-02, Parkview Residences is now 9 monthly payments of £2,178.00 from 14 Jun 2027." · "The last payment is £2,176.00 on 14 Feb 2028." · "Pay by foreign transfer to Access Bank GBP 1234567890 (Parkview Residences SPV Ltd), narration SUB-0143." |
+| Email, diaspora | "Hello Chidi, as agreed, your balance of £19,600.00 for Unit B-02, Parkview Residences is now 9 monthly payments of £2,178.00 from 14 Jun 2027." · "The last payment is £2,176.00 on 14 Feb 2028. Payments you've already made are unchanged." · "Pay by foreign transfer to Access Bank GBP 1234567890 (Parkview Residences SPV Ltd), narration SUB-0143." |
 | Delivery problems | "The new schedule wasn't emailed to Adaeze. Email the statement from the sale." |
 | Notifications | "Grace Umeh asks to reschedule SUB-0098 · ₦29,400,000.00" · "New schedule for SUB-0098 approved · emailed to Tunde" · "New schedule for SUB-0098 rejected by Aisha Bello" · "New schedule for SUB-0098 expired: a payment landed after it was asked" |
 
@@ -280,10 +280,14 @@ Raised by the architect's [build plan](../plans/sales-and-crm-slice-8.md); all t
 3. **Who can Ask again.** *Owner's decision:* anyone with Sales edit and access to the sale, not only whoever asked first. *Why:* that person may be away.
 
 ## Build questions (decided)
-Raised when the API was built (Sales slice 8 PR 3); both answered as recommended by the owner on 22 Dec 2026.
+Raised when the API was built (Sales slice 8 PR 3). Questions 1–2 were answered as recommended by the owner on 22 Dec 2026; questions 3–4 came from PR 3's security review and were decided on 22–23 Dec 2026. Questions 5–6 came from PR 4 and were decided on 23 Dec 2026, as recommended.
 
 1. **Held cash for AML review.** *Owner's decision, 22 Dec 2026 (as recommended):* held cash on the sale blocks both asking for a reschedule and approving one, as this spec lists. *Why:* the money position isn't settled while cash is held, so neither step should go ahead on it.
 2. **Ledger entry on approval.** *Owner's decision, 22 Dec 2026 (as recommended):* an approved reschedule makes no ledger entry; the audit trail covers it. *Why:* no money moves; only the schedule rows change.
+3. **Who sees Why? (L4).** *Owner's decision, 22–23 Dec 2026:* the **Why?** note stays visible to everyone who can view the sale. The PR 5 sheet adds a hint under **Why?** not to put in personal details the whole team shouldn't see.
+4. **Ask again and the original asker (I1).** *Owner's decision, 22–23 Dec 2026:* **Ask again** stays as built. The original asker may approve a request that someone else re-sent, and it still takes two people. *Why:* the person who re-sends it is the maker of the new request, so maker-checker still holds.
+5. **"Payments you've already made are unchanged." for pound plans.** *Owner's decision, 23 Dec 2026 (as recommended):* the sentence goes in the new-schedule email to every buyer, diaspora buyers included. The *Email, diaspora* row in *UI copy* now carries it.
+6. **How long the statement's revised line shows.** *Owner's decision, 23 Dec 2026 (as recommended):* "Schedule revised on … Balance unchanged." shows only until the next payment lands after the reschedule. A later reschedule brings it back. *Why:* once the buyer has paid again, "Balance unchanged." would sit beside a smaller balance.
 
 ## Corrections to earlier docs (for the caller)
 - (Applied 20 Dec 2026.) The payments spec's reschedule example ("₦29,750,000 unpaid", "Balance stays ₦29,750,000.00") uses Adaeze's *paid* figure; her balance after the deposit and legal fee is ₦59,500,000.00. This spec's numbers replace it.

@@ -66,3 +66,10 @@ export {
   type SeamCtx,
   voidSchedule,
 } from './schedules'
+// Sales slice 8, PR 4: once a reschedule is approved, the buyer is emailed the new schedule with
+// their statement (a system send, outside the buyer's 3 a day).
+export {
+  emailStatementAsSystem,
+  type SystemSendOutcome,
+  type SystemSendSale,
+} from './statement/system-send'

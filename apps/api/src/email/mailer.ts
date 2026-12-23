@@ -23,6 +23,8 @@ export type EmailTag =
   | 'receipt'
   /** A statement of account to the buyer, in the developer's branding (no Vento mark). */
   | 'statement'
+  /** The new schedule (statement attached) to the buyer after a reschedule, no Vento mark. */
+  | 'reschedule'
   /** A payment reminder to the buyer, in the developer's branding (no Vento mark). */
   | 'reminder'
   /** Sales alerts to staff (an application link locked after refused submits). */

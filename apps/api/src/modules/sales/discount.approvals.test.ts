@@ -111,7 +111,13 @@ describe('sales.discount.approve', () => {
         grace.approvals.decide({ requestId: out.requestId, decision: 'approve' }),
       ).rejects.toBeTruthy()
       const owner = w.client(w.org.owner).client
-      await owner.approvals.decide({ requestId: out.requestId, decision: 'approve' })
+      const decided = await owner.approvals.decide({
+        requestId: out.requestId,
+        decision: 'approve',
+      })
+      // No after-commit notice for this plug-in: the engine's own notice reaches the approver.
+      expect(decided).toMatchObject({ ran: true })
+      expect(decided.notice).not.toMatch(/emailed/)
       expect((await grace.sales.subscriptions.list({})).waitingApproval).toBe(0)
       const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.unitId, a02))
       expect(sub).toMatchObject({

@@ -58,8 +58,16 @@ export const statementSnapshot = z.object({
       amount,
       paid: amount,
       status: z.enum(INSTALMENT_STATUSES),
+      /** The paid part of a row a reschedule split: prints "Instalment 3 (part)" (decision 0054). */
+      part: z.boolean(),
     }),
   ),
+  /**
+   * Sales slice 8: the Lagos day of the sale's latest reschedule, or null; null again once a
+   * payment lands after it (owner, 23 Dec 2026). The schedule above is the current one only (rows
+   * a reschedule replaced are never listed, spec *Buyer notice*).
+   */
+  revisedOn: isoDate.nullable(),
   /**
    * Oldest first. Held cash has no number until its receipt goes out; cash held and then reversed
    * without a receipt never counted and is left off. Strict: a line carries nothing else (no hold

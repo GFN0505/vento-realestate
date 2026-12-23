@@ -139,6 +139,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
     paid: i === 0 ? '25500000.00' : i === 1 ? '1000000.00' : '0.00',
     // As at 15 Dec 2026: 1 Nov and 1 Dec are overdue; 1 Jan 2027 is next.
     status: (i === 0 ? 'paid' : i <= 2 ? 'overdue' : 'upcoming') as 'paid' | 'overdue' | 'upcoming',
+    part: false,
   }))
   return {
     version: 1,
@@ -162,6 +163,7 @@ export function statementFixture(rows = 13): StatementSnapshot {
       overdue: { amount: '8916666.00', since: '2026-11-01', days: 44, rows: 2 },
     },
     schedule,
+    revisedOn: null,
     receipts: [
       {
         number: 'RCT-0031',

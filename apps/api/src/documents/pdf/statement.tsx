@@ -6,6 +6,7 @@ import {
   LETTER_PAYMENTS_MISSING,
   moneyText,
   RECEIPT_METHOD_LABELS,
+  RESCHEDULE_WORDS,
   STATEMENT_WORDS,
   type StatementSnapshot,
   SUBSCRIPTION_STATUS_LABELS,
@@ -111,9 +112,17 @@ function Summary({ s }: { s: StatementSnapshot }) {
           value={`${m(t.nextDue.amount)} on ${dueDateText(t.nextDue.dueOn)}`}
         />
       ) : null}
+      {/* After a reschedule: the schedule below is the current one, and nothing paid changed. */}
+      {s.revisedOn ? (
+        <Text style={{ marginTop: 6 }}>{RESCHEDULE_WORDS.statementLine(s.revisedOn)}</Text>
+      ) : null}
     </>
   )
 }
+
+/** "Instalment 3 (part)": the paid part of a row a reschedule split. */
+const scheduleLabel = (r: StatementSnapshot['schedule'][number]) =>
+  r.part ? `${r.label} (${RESCHEDULE_WORDS.card.part})` : r.label
 
 function Schedule({ s }: { s: StatementSnapshot }) {
   const m = (v: string) => moneyText(v, s.currency)
@@ -133,11 +142,11 @@ function Schedule({ s }: { s: StatementSnapshot }) {
         </View>
         {s.schedule.map((r) => (
           <View
-            key={`${r.label}-${r.dueOn}`}
+            key={`${r.label}-${r.dueOn}-${r.part}`}
             style={{ flexDirection: 'row', ...cell }}
             wrap={false}
           >
-            <Text style={{ flex: 2 }}>{r.label}</Text>
+            <Text style={{ flex: 2 }}>{scheduleLabel(r)}</Text>
             <Text style={{ flex: 1.3 }}>{dueDateText(r.dueOn)}</Text>
             <Text style={{ flex: 1.6, ...right }}>{m(r.amount)}</Text>
             <Text style={{ flex: 1.6, ...right }}>{m(r.paid)}</Text>

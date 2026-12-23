@@ -10,6 +10,7 @@ import { budgetSupersededEmail } from '@/email/templates/budget-superseded'
 import { encumbranceRecordedEmail } from '@/email/templates/encumbrance-recorded'
 import { invitationEmail } from '@/email/templates/invitation'
 import type { RenderedEmail } from '@/email/templates/layout'
+import { newScheduleEmail } from '@/email/templates/new-schedule'
 import {
   breakGlassEmail,
   staffInvitationEmail,
@@ -17,6 +18,7 @@ import {
   superAdminRemovedEmail,
   superAdminsChangedEmail,
 } from '@/email/templates/platform-notices'
+import { rescheduleNotEmailedEmail } from '@/email/templates/reschedule-not-emailed'
 import { resetPassword } from '@/email/templates/reset-password'
 import * as alerts from '@/email/templates/security-alert'
 import { statementEmail } from '@/email/templates/statement'
@@ -248,6 +250,30 @@ const EMAILS: [string, RenderedEmail][] = [
   ],
   // A buyer email in the developer's branding: no Vento Real Estate mark at all (decision 0045).
   ['statementEmail', statementEmail(statementFixture())],
+  [
+    'newScheduleEmail',
+    newScheduleEmail({
+      statement: statementFixture(),
+      totals: {
+        balance: '29400000.00',
+        months: 12,
+        regular: '2450000.00',
+        firstDueOn: '2027-02-01',
+        last: '2450000.00',
+        lastDueOn: '2028-01-01',
+      },
+      callName: 'Tunde',
+    }),
+  ],
+  [
+    'rescheduleNotEmailedEmail',
+    rescheduleNotEmailedEmail({
+      reason: 'failed',
+      callName: 'Adaeze',
+      subscriptionRef: 'SUB-0098',
+      url: 'http://x',
+    }),
+  ],
 ]
 
 /** What a reader sees in the HTML: no tags, entities as characters. */

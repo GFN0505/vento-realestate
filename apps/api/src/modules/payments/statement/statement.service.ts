@@ -53,7 +53,11 @@ async function assertCanEmail(ctx: StatementServiceCtx): Promise<void> {
 export const statementFileName = (s: StatementSnapshot) =>
   `${s.subscriptionNumber} statement ${s.asAt}.pdf`
 
-async function draw(ctx: StatementServiceCtx, s: StatementSnapshot): Promise<Uint8Array> {
+/** The PDF bytes. Needs the organization and its storage (the logo) only, so the system can draw. */
+export async function drawStatement(
+  ctx: Pick<StatementServiceCtx, 'db' | 'organizationId' | 'storage'>,
+  s: StatementSnapshot,
+): Promise<Uint8Array> {
   try {
     const logo = await loadLogo(ctx.db, ctx.storage, ctx.organizationId, s.brand.logoFileId)
     return await renderPdf(
@@ -106,13 +110,16 @@ export async function statementPdf(
 ): Promise<File> {
   await assertCanSee(ctx)
   const st = await loadStatement(ctx, subscriptionId, today)
-  const bytes = await draw(ctx, st.snapshot)
+  const bytes = await drawStatement(ctx, st.snapshot)
   await audit(ctx, subscriptionId, st, 'download')
   return new File([bytes], statementFileName(st.snapshot), { type: PDF })
 }
 
 /** The sale's buyer's email, or null: only this sale's buyer, never anyone else. */
-async function buyerEmail(ctx: StatementServiceCtx, subscriptionId: string) {
+export async function buyerEmail(
+  ctx: Pick<StatementServiceCtx, 'db' | 'organizationId'>,
+  subscriptionId: string,
+) {
   const [row] = await ctx.db
     .select({ email: contacts.email })
     .from(subscriptions)
@@ -135,7 +142,8 @@ async function buyerEmail(ctx: StatementServiceCtx, subscriptionId: string) {
 
 /**
  * Statements emailed for this sale on `today` (Lagos), from the audit trail: it survives a
- * restart, unlike the per-person rate limit.
+ * restart, unlike the per-person rate limit. The system's new-schedule send after a reschedule
+ * (actor System, reason `rescheduled`) never counts: the buyer can still be sent 3 that day (Sales slice 8).
  */
 async function emailedToday(ctx: StatementServiceCtx, subscriptionId: string, today: string) {
   const [row] = await ctx.db
@@ -148,6 +156,8 @@ async function emailedToday(ctx: StatementServiceCtx, subscriptionId: string, to
         eq(auditEvents.targetId, subscriptionId),
         eq(auditEvents.action, 'finance.statement.issued'),
         sql`${auditEvents.metadata}->>'delivery' = 'email'`,
+        // Only the system's own send is free (security L1): a member's event never is.
+        sql`not (${auditEvents.actorUserId} is null and coalesce(${auditEvents.metadata}->>'reason', '') = 'rescheduled')`,
         sql`(${auditEvents.createdAt} at time zone 'Africa/Lagos')::date = ${today}::date`,
       ),
     )
@@ -173,7 +183,7 @@ export async function emailStatement(
     throw conflict('recently_sent', STATEMENT_WORDS.recentlySent)
   }
   const s = st.snapshot
-  const bytes = await draw(ctx, s)
+  const bytes = await drawStatement(ctx, s)
   const replyTo = s.brand.contact?.email
   const result = await mailer.send(
     withSafeHeaders({

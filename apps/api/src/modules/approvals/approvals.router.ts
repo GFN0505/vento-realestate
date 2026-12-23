@@ -18,8 +18,9 @@ export const approvalsRouter = {
   ),
   decide: member.approvals.decide.handler(async ({ context, input }) => {
     const result = await decide(serviceContext(context), input, approvalPlugins())
-    await runAfterCommit(context, context.organizationId, result)
-    return { notice: result.notice, ran: result.ran }
+    // A follow-up may answer its own notice (what happened after commit, e.g. an email sent).
+    const after = await runAfterCommit(context, context.organizationId, result)
+    return { notice: after ?? result.notice, ran: result.ran }
   }),
   cancel: member.approvals.cancel.handler(({ context, input }) =>
     cancelRequest(serviceContext(context), input.id),

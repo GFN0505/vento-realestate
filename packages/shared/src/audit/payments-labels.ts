@@ -88,6 +88,14 @@ export const paymentsWhat = {
         : 'Downloaded a statement of account',
       e,
     ),
+  /** "New schedule not emailed: the buyer has no email · SUB-0098" (automatic, Sales slice 8). */
+  statementNotIssued: (e: Event) =>
+    on(
+      e.metadata?.outcome === 'no_email'
+        ? 'New schedule not emailed: the buyer has no email'
+        : 'New schedule not emailed: the send failed',
+      e,
+    ),
   /** "Sent a payment reminder · SUB-0098" (automatic). */
   reminderSent: (e: Event) => on('Sent a payment reminder', e),
   openingImported: (e: Event) => on(openingWords('Imported paid to date', e), e),
