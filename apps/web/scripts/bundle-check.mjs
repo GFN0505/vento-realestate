@@ -170,6 +170,95 @@ if (leaks.length > 0) {
   process.exit(1)
 }
 
+// Home's first load must have no import cycle: a chunk that imports one that imports it back
+// can't start until both have loaded, and drags the other's code onto pages that don't need it.
+function findCycle(roots) {
+  const state = new Map() // key -> 1 while on the path, 2 once done
+  const path = []
+  const visit = (key) => {
+    if (state.get(key) === 2) return null
+    if (state.get(key) === 1) return [...path.slice(path.indexOf(key)), key]
+    state.set(key, 1)
+    path.push(key)
+    for (const next of manifest[key]?.imports ?? []) {
+      const found = visit(next)
+      if (found) return found
+    }
+    path.pop()
+    state.set(key, 2)
+    return null
+  }
+  for (const root of roots) {
+    const found = visit(root)
+    if (found) return found
+  }
+  return null
+}
+const cycle = findCycle(roots)
+if (cycle) {
+  process.stderr.write(
+    `\nbundle-check: Home's first load has an import cycle:\n  ${cycle.map((key) => manifest[key]?.file ?? key).join('\n  -> ')}\n`,
+  )
+  process.exit(1)
+}
+
+// The Vento console and the sign-in pages are different first loads. They must not carry the
+// customer shell or Home: only files they share (the offline banner, the sidebar row style).
+const OTHER_FIRST_LOADS = [
+  {
+    name: 'Console',
+    roots: [
+      'index.html',
+      'src/routes/console.tsx?tsr-split=component',
+      'src/routes/console/index.tsx?tsr-split=component---errorComponent---loader',
+    ],
+  },
+  {
+    name: 'Sign-in',
+    roots: [
+      'index.html',
+      'src/routes/_auth.tsx?tsr-split=component',
+      'src/routes/_auth/sign-in.tsx?tsr-split=component',
+    ],
+  },
+]
+const CUSTOMER_ONLY = ['components/shell/app-shell', 'features/shell/home-page']
+const stray = []
+for (const first of OTHER_FIRST_LOADS) {
+  const missing = first.roots.find((root) => !manifest[root])
+  if (missing) {
+    process.stderr.write(
+      `bundle-check: "${missing}" is not in the manifest. Update OTHER_FIRST_LOADS.\n`,
+    )
+    process.exit(2)
+  }
+  const otherFiles = [...chunkClosure(manifest, first.roots).keys()]
+  const otherBytes = otherFiles.reduce(
+    (sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length,
+    0,
+  )
+  out(`\n${first.name} first load, gzipped: ${kb(otherBytes)} KB (${otherFiles.length} files)`)
+  for (const file of otherFiles) {
+    if (!file.endsWith('.js')) continue
+    let map
+    try {
+      map = JSON.parse(readFileSync(join(dist, `${file}.map`), 'utf8'))
+    } catch {
+      continue
+    }
+    for (const source of map.sources ?? []) {
+      if (CUSTOMER_ONLY.some((part) => source.includes(part)))
+        stray.push(`${first.name}: ${file}: ${source.slice(source.indexOf('src/'))}`)
+    }
+  }
+}
+if (stray.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: customer shell code reached another first load:\n  ${stray.join('\n  ')}\n`,
+  )
+  process.exit(1)
+}
+
 // Lazy chunks with budgets of their own (gzipped JS): the chunks' own code, as Vite reports a
 // route's size. Libraries they share with other screens (zod, Radix) are not counted.
 // Slice 4 plan §8: `/vendors` ≤ 35 KB and `/vendors/$id` ≤ 30 KB (one route and one pages chunk
