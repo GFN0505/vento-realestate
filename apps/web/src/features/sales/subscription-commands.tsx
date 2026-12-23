@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { orpc } from '@/lib/orpc'
+import { RescheduleCommand } from './reschedule-command'
 
 const FOUND = 5
 
@@ -17,16 +18,20 @@ type Go = (fn: () => Promise<void>) => () => void
 /**
  * Slice 3 in ⌘K (plan §7): **Go to Subscriptions**, **Go to Overdue buyers** (slice 7, where
  * Log call and Send reminder start), and for Sales create **New subscription** and
- * **Reserve a unit** (a sheet over Units: pick one of the available units, then reserve it). Kept apart from the subscriptions
+ * **Reserve a unit** (a sheet over Units: pick one of the available units, then reserve it), and
+ * for Sales edit with `finance` **Reschedule plan** (slice 8). Kept apart from the subscriptions
  * feature: the palette's chunk names no Sales chunk in Home's first load.
  */
 export function SubscriptionCommandItems({
   go,
   canCreate,
+  canEdit,
   overdue,
 }: {
   go: Go
   canCreate: boolean
+  /** Slice 8: Sales edit, for **Reschedule plan**. */
+  canEdit: boolean
   /** Slice 7: payments' ageing (`finance`) is on, so Overdue buyers exists. */
   overdue: boolean
 }) {
@@ -94,6 +99,7 @@ export function SubscriptionCommandItems({
           Reserve a unit
         </CommandItem>
       )}
+      <RescheduleCommand canEdit={canEdit} finance={overdue} go={go} />
     </>
   )
 }

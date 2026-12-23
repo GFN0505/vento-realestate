@@ -133,9 +133,7 @@ function LoadedContact({ contact: c, sheet, open, close }: LoadedProps) {
             <ActivityCard
               id="contact-activity"
               query={activity}
-              page={page}
-              pageSize={CONTACT_ACTIVITY_PAGE_SIZE}
-              onPage={setPage}
+              pages={{ page, pageSize: CONTACT_ACTIVITY_PAGE_SIZE, onPage: setPage }}
             />
           </div>
         </div>

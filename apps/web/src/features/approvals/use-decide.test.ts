@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { orpc } from '@/lib/orpc'
-import { refreshRecords } from './use-decide'
+import { approvedToast, refreshRecords } from './use-decide'
 
 describe('refreshing records after a decision', () => {
   it('refreshes the sale, its unit and the refund once an ending is decided or cancelled', () => {
@@ -22,5 +22,27 @@ describe('refreshing records after a decision', () => {
 
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: orpc.sales.key() })
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: orpc.finance.key() })
+  })
+})
+
+describe('the Approve toast', () => {
+  const reschedule = { title: 'Reschedule SUB-0098', actionKey: 'sales.schedule.reschedule' }
+
+  it('says what reached the buyer once a reschedule ran, in the server’s words', () => {
+    const notice = 'New schedule approved · emailed to Tunde'
+    expect(approvedToast(reschedule, { notice, ran: true })).toEqual({
+      title: notice,
+      description: undefined,
+    })
+  })
+
+  it('says Approved over the title for a step that only moved on, or another action', () => {
+    const out = { notice: 'Reschedule SUB-0098 approved · now with Owner', ran: false }
+    expect(approvedToast(reschedule, out)).toEqual({
+      title: 'Approved',
+      description: 'Reschedule SUB-0098',
+    })
+    const role = { title: 'Site engineer: permissions', actionKey: 'access.role.update' }
+    expect(approvedToast(role, { notice: 'x approved', ran: true }).title).toBe('Approved')
   })
 })
