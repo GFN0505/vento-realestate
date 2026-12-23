@@ -13,12 +13,82 @@ const apiUrl = process.env.VITE_API_PROXY ?? 'http://localhost:3000'
  * load. The plugin reads the static import graph just before Vite writes those lists.
  */
 const loadedWith = new Map<string, Set<string>>()
+
+/*
+ * The entry lists, for each of ~150 lazy route and Home chunks, every file to fetch alongside it.
+ * With hashed names that table was ~9 KB gzipped of Home's first load, almost all of it for
+ * screens the visitor may never open. Screens a visitor meets first (the shell, Home and its
+ * modules' panels, sign-in and the other auth pages, onboarding and two-step setup) keep their
+ * full lists; every other route from the entry gets none. Its scripts are found one step later,
+ * when the chunk loads: a visited page's second download, not a heavier first page. (Vite adds
+ * a chunk's stylesheets itself, after this hook, so styles still arrive with the code.) Lists
+ * inside lazy chunks (a page's own sheets) are left alone.
+ */
+const entryFiles = new Set<string>()
+const firstScreens = new Set<string>()
+const FIRST_SCREEN = [
+  'routes/(?:_app|_auth)\\.tsx',
+  'routes/_app/_shell(?:/index)?\\.tsx',
+  'routes/_auth/[^/]+\\.tsx',
+  // Where `_app.tsx` sends someone right after sign-in.
+  'routes/_app/(?:onboarding|two-step\\.setup)\\.tsx',
+  // Home's panels per module, the Needs-attention queue and the number icons.
+  'features/[^/]+/home/',
+  'features/shell/(?:attention/|kpi-glyphs)',
+  'components/ui/sonner',
+].map((part) => new RegExp(part))
+
+/*
+ * The app shell's own files (top bar, sidebar, switchers, shortcuts), merged into one file to save
+ * the small files' gzip overhead. Only files that no sign-in, console or Home-only code needs on
+ * its own: the console's leaves live in SHELL_COMMON_FILES, and Home's page
+ * parts stay in Home's route chunk, so neither drags the other in (bundle-check guards both).
+ */
+const SHELL_FILES = [
+  'components/shell/(?:app-shell|top-bar|sidebar|mobile-tabs|nav-sheet|search-button|entity-switcher|organization-switcher|user-menu|two-step-banner|preview-banner)\\.tsx',
+  'features/shell/(?:use-shortcuts|use-shell-sync|shortcuts)\\.ts',
+  'features/availability/use-availability-sync\\.ts',
+].map((part) => new RegExp(part))
+// Shell leaves the console shares: its layout reuses the banner, the sidebar rows and focus
+// handling, and the More sheet (both shells') reads shell-ui. Kept apart so the console never
+// downloads the customer shell, and the customer shell still gets them in one file.
+const SHELL_COMMON_FILES = [
+  'components/shell/(?:offline-banner|sidebar-nav|approvals-count)\\.tsx',
+  'features/shell/(?:use-route-focus|shell-ui|recent-pages|use-page-title)\\.ts',
+  // Small leaves both signed-in shells import.
+  'components/(?:avatar|ui/badge|ui/kbd|ui/lazy-menu)\\.tsx',
+  'lib/(?:theme|platform)\\.ts',
+].map((part) => new RegExp(part))
+const SHELL_COMMON_TEST = new RegExp(SHELL_COMMON_FILES.map((re) => re.source).join('|'))
+const SHELL_TEST = new RegExp(SHELL_FILES.map((re) => re.source).join('|'))
+
+/** Fails the build when a pattern above matches no module: a rename would silently drop it. */
+function requireMatches(label: string, patterns: RegExp[], ids: string[]) {
+  const dead = patterns.filter((re) => !ids.some((id) => re.test(id)))
+  if (dead.length > 0)
+    throw new Error(`${label}: no module matches ${dead.map((re) => re.source).join(', ')}`)
+}
 function skipLoadedPreloads(): Plugin {
   return {
     name: 'vento:skip-loaded-preloads',
     apply: 'build',
     generateBundle(_, bundle) {
       loadedWith.clear()
+      entryFiles.clear()
+      firstScreens.clear()
+      const facades: string[] = []
+      const modules: string[] = []
+      for (const [file, chunk] of Object.entries(bundle)) {
+        if (chunk.type !== 'chunk') continue
+        if (chunk.isEntry) entryFiles.add(file)
+        const source = chunk.facadeModuleId?.replaceAll('\\', '/')
+        if (source) facades.push(source)
+        if (source && FIRST_SCREEN.some((re) => re.test(source))) firstScreens.add(file)
+        for (const id of chunk.moduleIds) modules.push(id.replaceAll('\\', '/'))
+      }
+      requireMatches('FIRST_SCREEN', FIRST_SCREEN, facades)
+      requireMatches('SHELL_FILES', SHELL_FILES, modules)
+      requireMatches('SHELL_COMMON_FILES', SHELL_COMMON_FILES, modules)
       const closure = (file: string, seen: Set<string>) => {
         const chunk = bundle[file]
         if (seen.has(file) || chunk?.type !== 'chunk') return seen
@@ -73,9 +143,11 @@ export default defineConfig({
   build: {
     manifest: true,
     modulePreload: {
-      resolveDependencies: (_, deps, { hostId }) => {
+      resolveDependencies: (file, deps, { hostId }) => {
         const loaded = loadedWith.get(hostId)
-        return loaded ? deps.filter((dep) => !loaded.has(dep)) : deps
+        const fresh = loaded ? deps.filter((dep) => !loaded.has(dep)) : deps
+        if (!entryFiles.has(hostId)) return fresh
+        return firstScreens.has(file) ? fresh : []
       },
     },
     rollupOptions: {
@@ -90,6 +162,22 @@ export default defineConfig({
           groups: [
             { name: 'vendor', test: /[\\/]node_modules[\\/]/, tags: ['$initial'], priority: 2 },
             { name: 'index', tags: ['$initial'], priority: 1 },
+            // The app shell's own files (see SHELL_FILES). Every signed-in page except the
+            // console loads them before it paints, so one file saves the small files' gzip
+            // overhead. Named files only: anything lazy (the ⌘K palette, menus, dialogs) or
+            // shared with sign-in or the console must stay out of it.
+            {
+              name: 'shell-common',
+              test: SHELL_COMMON_TEST,
+              priority: 0,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'shell',
+              test: SHELL_TEST,
+              priority: 0,
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },
