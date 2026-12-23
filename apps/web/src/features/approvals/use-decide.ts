@@ -97,6 +97,21 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
 }
 
 /**
+ * What Approve says. A reschedule that ran says what reached the buyer, in the server's words
+ * after the commit ("New schedule approved · emailed to Tunde", Sales slice 8 plan §6); every
+ * other approval says "Approved" over the request's title.
+ */
+export function approvedToast(
+  words: { title: string; actionKey: string },
+  out: { notice: string; ran: boolean },
+): { title: string; description: string | undefined } {
+  if (words.actionKey === SCHEDULE_RESCHEDULE && out.ran) {
+    return { title: out.notice, description: undefined }
+  }
+  return { title: 'Approved', description: words.title }
+}
+
+/**
  * Approve or reject the current step (spec flows). Success: the server's toast ("PO-2291
  * approved"), the row leaves Waiting for me and `onDone` opens the next. A lost race or an
  * expired request says what happened ("Aisha Bello approved this a moment ago.") and moves on
@@ -112,10 +127,12 @@ export function useDecide(
       if (!connection.isOnline()) return Promise.reject(new Error(OFFLINE_SAVE_ERROR))
       return client.approvals.decide(input)
     },
-    onSuccess: (_, input) => {
+    onSuccess: (out, input) => {
       // Short, past tense (ux-writing); the request names itself underneath.
-      if (input.decision === 'approve') toast.success('Approved', { description: words.title })
-      else toast.success('Rejected', { description: `${words.makerName} will see your comment` })
+      if (input.decision === 'approve') {
+        const toastWords = approvedToast(words, out)
+        toast.success(toastWords.title, { description: toastWords.description })
+      } else toast.success('Rejected', { description: `${words.makerName} will see your comment` })
       dropFromWaiting(queryClient, input.requestId)
       refreshApprovals(queryClient)
       // Every decision moves the record on: it ran, it ended, or it now waits for the next step.

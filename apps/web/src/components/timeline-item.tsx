@@ -25,13 +25,15 @@ type Props = {
   spoken: string
   /** The last item draws no line below its mark. */
   last?: boolean
+  /** A control under the detail (e.g. **Ask again**): outside the hidden parts, so it's reachable. */
+  action?: ReactNode
 }
 
 /**
  * TimelineItem (design-system, from the designs): a mark on a thin rail, who and what, when on
  * the right, and an optional detail. Initials and photos never appear here. Use inside an `ol`.
  */
-export function TimelineItem({ mark, title, meta, detail, spoken, last = false }: Props) {
+export function TimelineItem({ mark, title, meta, detail, spoken, last = false, action }: Props) {
   return (
     <li className="relative flex gap-3 pb-3 last:pb-0">
       {!last && (
@@ -50,18 +52,23 @@ export function TimelineItem({ mark, title, meta, detail, spoken, last = false }
         {mark === 'event' && <span className="size-1.5 rounded-full bg-muted-foreground" />}
       </span>
       <span className="sr-only">{spoken}</span>
-      <div aria-hidden className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-baseline justify-between gap-3 text-[13px]">
-          <span
-            className={cn('min-w-0 wrap-anywhere', mark === 'later' && 'text-muted-foreground')}
-          >
-            {title}
-          </span>
-          {meta && (
-            <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{meta}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div aria-hidden className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <span
+              className={cn('min-w-0 wrap-anywhere', mark === 'later' && 'text-muted-foreground')}
+            >
+              {title}
+            </span>
+            {meta && (
+              <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{meta}</span>
+            )}
+          </div>
+          {detail && (
+            <div className="wrap-anywhere text-[13px] text-muted-foreground">{detail}</div>
           )}
         </div>
-        {detail && <div className="wrap-anywhere text-[13px] text-muted-foreground">{detail}</div>}
+        {action}
       </div>
     </li>
   )

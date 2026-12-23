@@ -11,9 +11,7 @@ export function UnitActivity({ unitId }: { unitId: string }) {
     <ActivityCard
       id="unit-activity"
       query={query}
-      page={page}
-      pageSize={UNIT_ACTIVITY_PAGE_SIZE}
-      onPage={setPage}
+      pages={{ page, pageSize: UNIT_ACTIVITY_PAGE_SIZE, onPage: setPage }}
     />
   )
 }

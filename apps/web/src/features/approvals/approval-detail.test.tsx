@@ -5,6 +5,9 @@ import type { ApprovalRequestDetail } from '@vento/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { client } from '@/lib/orpc'
 import { REQUEST_ID, testRequest } from '@/test/approvals'
+import { holdNetwork } from '@/test/hold-network'
+import { testMe } from '@/test/me'
+import { renderWithMe } from '@/test/render-with-me'
 import { ApprovalDetail } from './approval-detail'
 
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: vi.fn() }) }))
@@ -15,6 +18,8 @@ vi.mock('@/lib/orpc', async (original) => {
     client: { approvals: { decide: vi.fn(), cancel: vi.fn() } },
   }
 })
+
+holdNetwork()
 
 function renderDetail(detail: ApprovalRequestDetail, onDecided = vi.fn()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -128,5 +133,56 @@ describe('ApprovalDetail', () => {
     expect(client.approvals.decide).toHaveBeenCalledWith(
       expect.objectContaining({ decision: 'approve', requestId: REQUEST_ID }),
     )
+  })
+
+  describe('a reschedule request', () => {
+    const SALE = '01900000-0000-7000-8000-000000000098'
+    const reschedule = (patch: Partial<ApprovalRequestDetail> = {}) =>
+      testRequest({
+        actionKey: 'sales.schedule.reschedule',
+        status: 'expired',
+        canDecide: false,
+        endedNote: 'A payment landed after this was asked. Ask again.',
+        summary: {
+          ...testRequest().summary,
+          title: 'Reschedule SUB-0098',
+          subjectRef: { kind: 'reschedule', subscriptionId: SALE },
+        },
+        ...patch,
+      })
+    const asRole = (detail: ApprovalRequestDetail, role: 'sales' | 'finance', finance = true) =>
+      renderWithMe(
+        <ApprovalDetail detail={detail} onDecided={vi.fn()} />,
+        testMe(role, { features: finance ? [{ key: 'finance', earlyAccess: false }] : [] }),
+      )
+
+    it('offers Ask again on an expired request to Sales edit, opening the sale on the sheet', () => {
+      asRole(reschedule(), 'sales')
+      expect(screen.getByText('A payment landed after this was asked. Ask again.')).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Ask again' })).toHaveAttribute(
+        'href',
+        `/sales/subscriptions/${SALE}?sheet=reschedule&again=${REQUEST_ID}`,
+      )
+    })
+
+    it('offers no Ask again on a request still waiting', () => {
+      asRole(reschedule({ status: 'pending', endedNote: null }), 'sales')
+      expect(screen.queryByRole('link', { name: 'Ask again' })).toBeNull()
+    })
+
+    it('offers no Ask again to Finance, who can’t edit sales', () => {
+      asRole(reschedule(), 'finance')
+      expect(screen.queryByRole('link', { name: 'Ask again' })).toBeNull()
+    })
+
+    it('offers no Ask again with payments off', () => {
+      asRole(reschedule(), 'sales', false)
+      expect(screen.queryByRole('link', { name: 'Ask again' })).toBeNull()
+    })
+
+    it('offers no Ask again on another action that expired', () => {
+      asRole(reschedule({ summary: testRequest().summary }), 'sales')
+      expect(screen.queryByRole('link', { name: 'Ask again' })).toBeNull()
+    })
   })
 })

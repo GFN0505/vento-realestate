@@ -206,6 +206,7 @@ export function SalesCommands({ search, close }: { search: string; close: () => 
         <SubscriptionCommandItems
           go={go}
           canCreate={canCreate}
+          canEdit={canEdit}
           overdue={access.features.has('finance')}
         />
         <CommandItem

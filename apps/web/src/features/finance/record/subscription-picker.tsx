@@ -10,15 +10,22 @@ import { useDebouncedValue } from '@/lib/use-debounced-value'
 
 const MIN = 2
 
-/**
- * Record receipt from ⌘K: find the subscription by buyer, phone, unit or SUB number (spec
- * *Receipt*), up to 8 with their balance. Picking one fills the sheet.
- */
-export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void }) {
-  const id = useId()
-  const [text, setText] = useState('')
-  const q = useDebouncedValue(text.trim(), 250)
-  const enabled = q.length >= MIN
+/** One sale as the picker lists it: the buyer, "SUB-0142 · Victoria Gardens A-14", a figure. */
+export type PickerItem = {
+  id: string
+  title: string
+  line: string
+  aside: { label: string; value: string }
+}
+
+/** What a picker searches: its matches for `q` (only asked once `enabled`). */
+export type PickerSource = (
+  q: string,
+  enabled: boolean,
+) => { items: PickerItem[]; fetching: boolean; error: unknown }
+
+/** Record receipt's: the sales money can land on, with their balance (Finance create). */
+const useReceiptSubscriptions: PickerSource = (q, enabled) => {
   const found = useQuery({
     ...orpc.finance.receipts.subscriptions.queryOptions({
       input: { q, pageSize: 8 },
@@ -27,8 +34,43 @@ export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void })
     }),
     enabled,
   })
-  const items = enabled ? (found.data?.items ?? []) : []
-  const searching = enabled && (q !== text.trim() || found.isFetching)
+  return {
+    items: (found.data?.items ?? []).map((s) => ({
+      id: s.id,
+      title: s.buyerName,
+      line: `${s.number} · ${s.projectName} ${s.unitNumber}`,
+      aside: { label: 'Balance', value: moneyText(s.balance, s.currency) },
+    })),
+    fetching: found.isFetching,
+    error: found.isError ? found.error : null,
+  }
+}
+
+/**
+ * Record receipt from ⌘K: find the subscription by buyer, phone, unit or SUB number (spec
+ * *Receipt*), up to 8 with their balance. Picking one fills the sheet. Slice 8's Reschedule plan
+ * picker passes its own source (active sales) and no-match words.
+ */
+export function SubscriptionPicker({
+  onPick,
+  useFound = useReceiptSubscriptions,
+  noMatch = (q) => `No open subscription matches “${q}”.`,
+  min = MIN,
+}: {
+  onPick: (id: string) => void
+  useFound?: PickerSource
+  /** "" when nothing is typed yet (a picker that lists up front). */
+  noMatch?: (q: string) => string
+  /** Characters before it asks; 0 lists its source's first matches at once. */
+  min?: number
+}) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const q = useDebouncedValue(text.trim(), 250)
+  const enabled = q.length >= min
+  const found = useFound(q, enabled)
+  const items = enabled ? found.items : []
+  const searching = enabled && (q !== text.trim() || found.fetching)
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor={`${id}-q`} className="font-semibold text-sm">
@@ -61,12 +103,12 @@ export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void })
         )}
       </div>
       <p id={`${id}-status`} aria-live="polite" className="text-muted-foreground text-xs">
-        {found.isError && enabled
+        {found.error && enabled
           ? apiErrorMessage(found.error)
           : !enabled
             ? 'Type at least 2 letters or digits.'
             : !searching && items.length === 0
-              ? `No open subscription matches “${q}”.`
+              ? noMatch(q)
               : ''}
       </p>
       {items.length > 0 && (
@@ -82,14 +124,14 @@ export function SubscriptionPicker({ onPick }: { onPick: (id: string) => void })
                 className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate font-semibold text-sm">{s.buyerName}</span>
+                  <span className="truncate font-semibold text-sm">{s.title}</span>
                   <span className="truncate text-muted-foreground text-xs tabular-nums">
-                    {s.number} · {s.projectName} {s.unitNumber}
+                    {s.line}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
-                  <span className="text-muted-foreground">Balance</span>
-                  <span className="font-medium">{moneyText(s.balance, s.currency)}</span>
+                  <span className="text-muted-foreground">{s.aside.label}</span>
+                  <span className="font-medium">{s.aside.value}</span>
                 </span>
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               </button>

@@ -10,6 +10,7 @@ import { ageText, amountText, policyLine, requestState } from './approval-words'
 import { SeeImportRows, waitingImport } from './boq-import-rows'
 import { ChangesTable } from './changes-table'
 import { DecisionForm } from './decision-form'
+import { RescheduleAskAgain, RescheduleSchedules } from './reschedule-parts'
 import { StepsChain } from './steps-chain'
 import { useCancelRequest } from './use-cancel-request'
 
@@ -66,6 +67,7 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
         }
       />
       {rows && <SeeImportRows {...rows} requestId={detail.id} />}
+      <RescheduleSchedules detail={detail} />
       <div className="flex items-start gap-3 rounded-[10px] bg-muted/40 px-3.5 py-3">
         <Avatar
           name={detail.makerName}
@@ -83,6 +85,7 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
       </p>
       <StepsChain makerName={detail.makerName} createdAt={detail.createdAt} steps={detail.steps} />
       {detail.endedNote && <Note>{detail.endedNote}</Note>}
+      <RescheduleAskAgain detail={detail} />
       {pending && <Actions detail={detail} onDecided={onDecided} page={page} />}
     </article>
   )

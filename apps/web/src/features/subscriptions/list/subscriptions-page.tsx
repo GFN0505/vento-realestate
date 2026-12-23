@@ -21,6 +21,7 @@ import {
 } from '../subscriptions-queries'
 import type { SubscriptionsSearch } from '../subscriptions-search'
 import { useSubscriptionsAddress } from '../use-subscriptions-address'
+import { ReschedulePick } from './reschedule-pick-lazy'
 import { SubscriptionsCards } from './subscriptions-cards'
 import { NewSubscriptionButton, SubscriptionsEmpty } from './subscriptions-states'
 import { SubscriptionsTable } from './subscriptions-table'
@@ -134,6 +135,7 @@ export function SubscriptionsPage({ search }: { search: SubscriptionsSearch & Sh
           <NewSubscriptionButton onClick={() => address.openNew({})} className="w-full shadow-lg" />
         </div>
       )}
+      <ReschedulePick search={search} />
     </div>
   )
 }

@@ -26,6 +26,8 @@ type Props = {
   endedOn?: string | null
   /** Slice 8: the last approved reschedule's day ("· rescheduled 20 Dec 2026"); null when never. */
   rescheduledOn?: string | null
+  /** Slice 8: under the rows, e.g. *Earlier schedules*. */
+  footer?: ReactNode
 }
 
 /**
@@ -43,6 +45,7 @@ export function PlanCard({
   note,
   endedOn = null,
   rescheduledOn = null,
+  footer,
 }: Props) {
   const currency = money.currency as Currency
   const overdue = overdueLine(money)
@@ -87,6 +90,7 @@ export function PlanCard({
           status: r.status,
         }))}
       />
+      {footer}
     </section>
   )
 }

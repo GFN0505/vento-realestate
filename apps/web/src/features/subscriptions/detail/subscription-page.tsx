@@ -25,6 +25,7 @@ import { ChaseStrip } from './chase-strip'
 import { ChecklistCard } from './checklist-card'
 import { DetailSkeleton } from './detail-skeleton'
 import { DocumentsCard } from './documents-card'
+import { EarlierSchedules } from './earlier-schedules'
 import { LazyEndSheet } from './end-lazy'
 import { endMenuFor, endSheetOpen, useStaleEndSheet } from './end-menu'
 import { EndingBanner } from './ending-banner'
@@ -35,6 +36,7 @@ import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
 import { LazyRescheduleSheet } from './reschedule/reschedule-lazy'
 import { RescheduleBanner } from './reschedule-banner'
+import { SubscriptionActivity } from './subscription-activity'
 import { SubscriptionHeader } from './subscription-header'
 import { LazyUploadContractSheet } from './upload-contract-lazy'
 import { useAllocateAddress } from './use-allocate-address'
@@ -177,6 +179,7 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
               note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
               endedOn={s.ending?.endedOn ?? null}
               rescheduledOn={s.rescheduled?.lastOn ?? null}
+              footer={<EarlierSchedules s={s} />}
               action={
                 (canRecord || chase.statement) && (
                   <div className="flex gap-2 max-md:w-full">
@@ -214,6 +217,9 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
           </div>
           <div className="min-w-0 max-lg:order-5">
             <ChaseCard s={s} chase={chase} sheet={sheet} />
+          </div>
+          <div className="min-w-0 max-lg:order-5">
+            <SubscriptionActivity s={s} />
           </div>
         </div>
       </div>

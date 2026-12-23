@@ -28,4 +28,32 @@ describe('tidyChanges', () => {
       { label: 'Email', before: null, after: 'Changed' },
     ])
   })
+
+  it('reads stored dates as 25 Nov 2026 and stored amounts as money in the record’s currency', () => {
+    expect(
+      tidyChanges(
+        [
+          { label: 'Ends on', before: '2027-04-10', after: '2027-07-11' },
+          { label: 'Regular instalment', before: '2178.00', after: '1960.50' },
+          { label: 'Size (m²)', before: null, after: '120.00' },
+          { label: 'Discount limit (%)', before: null, after: '5.00' },
+        ],
+        'GBP',
+      ),
+    ).toEqual([
+      { label: 'Ends on', before: '10 Apr 2027', after: '11 Jul 2027' },
+      { label: 'Regular instalment', before: '£2,178.00', after: '£1,960.50' },
+      { label: 'Size (m²)', before: null, after: '120.00' },
+      { label: 'Discount limit (%)', before: null, after: '5.00' },
+    ])
+  })
+
+  it('leaves out the bare Other details changed line', () => {
+    expect(
+      tidyChanges([
+        { label: 'Other details changed', before: null, after: null },
+        { label: 'Total', before: null, after: '89250000.00' },
+      ]),
+    ).toEqual([{ label: 'Total', before: null, after: '₦89,250,000.00' }])
+  })
 })

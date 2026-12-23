@@ -406,6 +406,13 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/subscriptions/detail/reschedule/reschedule-sheet.tsx'],
     kb: 20,
   },
+  // Sales slice 8 plan §6 (PR 6): a reschedule request's *Now* and *New*, lazy in the approval
+  // detail.
+  {
+    name: 'Approval schedules',
+    roots: ['src/features/approvals/reschedule-compare.tsx'],
+    kb: 8,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
