@@ -73,7 +73,12 @@ export const RESCHEDULE_WORDS = {
     nextDueHelp: 'Then the same day each month',
     reason: 'Reason',
     why: 'Why?',
-    whyHelp: "Approvers read this. The buyer doesn't.",
+    /**
+     * Owner decision L4 (23 Dec 2026): the note shows to everyone who can view the sale, so the
+     * spec's "Approvers read this. The buyer doesn't." no longer holds.
+     */
+    whyHelp:
+      "Anyone who can see this sale can read this. The buyer can't. Leave out personal details.",
   },
   errors: { ...RESCHEDULE_FIELD_ERRORS, note: RESCHEDULE_NOTE_REQUIRED },
 

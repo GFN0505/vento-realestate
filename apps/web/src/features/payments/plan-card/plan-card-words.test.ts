@@ -1,6 +1,6 @@
 import type { SubscriptionMoney } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { creditLine, heldLine, moneyLine, overdueLine } from './plan-card-words'
+import { creditLine, heldLine, moneyLine, overdueLine, planHeaderLine } from './plan-card-words'
 
 const money: SubscriptionMoney = {
   subscriptionId: '01900000-0000-7000-8000-000000000001',
@@ -46,5 +46,17 @@ describe('plan card words', () => {
     expect(heldLine(over)).toBe('of which ₦6,000,000.00 held for AML review')
     expect(creditLine(money)).toBeNull()
     expect(heldLine(money)).toBeNull()
+  })
+})
+
+describe('planHeaderLine', () => {
+  it('adds the last reschedule’s day to the plan as sold', () => {
+    expect(planHeaderLine('12 months · deposit ₦21,600,000.00', '2026-12-20')).toBe(
+      '12 months · deposit ₦21,600,000.00 · rescheduled 20 Dec 2026',
+    )
+  })
+
+  it('leaves a plan never rescheduled as it is', () => {
+    expect(planHeaderLine('12 months', null)).toBe('12 months')
   })
 })

@@ -29,7 +29,7 @@ export const RESCHEDULE_REASON_LABELS: Readonly<Record<RescheduleReason, string>
 /** The sheet opens on this reason (plan §2 *Defaults*). */
 export const RESCHEDULE_DEFAULT_REASON: RescheduleReason = 'more_time'
 
-/** The **Why?**: 3–500 characters, read by approvers, never by the buyer. */
+/** The **Why?**: 3–500 characters, read by everyone who can view the sale, never by the buyer. */
 export const RESCHEDULE_NOTE_MIN = 3
 export const RESCHEDULE_NOTE_MAX = 500
 export const RESCHEDULE_NOTE_REQUIRED = 'Say why, for the approvers.'

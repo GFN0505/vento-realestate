@@ -1,4 +1,10 @@
-import { type Currency, Decimal, moneyText, type SubscriptionMoney } from '@vento/shared'
+import {
+  type Currency,
+  Decimal,
+  dueDateText,
+  moneyText,
+  type SubscriptionMoney,
+} from '@vento/shared'
 
 /**
  * "Received ₦29,750,000.00 of ₦89,250,000.00 · 33%"; on an ended sale, whose rows are void and
@@ -27,4 +33,12 @@ export function heldLine(money: SubscriptionMoney): string | null {
 export function creditLine(money: SubscriptionMoney): string | null {
   if (new Decimal(money.credit).lte(0)) return null
   return `Credit ${moneyText(money.credit, money.currency as Currency)} kept`
+}
+
+/**
+ * The plan's line, with "· rescheduled 20 Dec 2026" once a reschedule was approved (Sales slice 8
+ * plan §6). The plan's own months (as sold) stay; the new count shows in the rows.
+ */
+export function planHeaderLine(planLine: string, rescheduledOn: string | null): string {
+  return rescheduledOn ? `${planLine} · rescheduled ${dueDateText(rescheduledOn)}` : planLine
 }

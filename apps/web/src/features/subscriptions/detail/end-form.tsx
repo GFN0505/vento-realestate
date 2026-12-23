@@ -7,7 +7,7 @@ import { useDiscard } from '@/features/projects/detail/use-discard'
 import { describedBy, focusFirst, LabeledField } from '@/features/sales/form-parts'
 import { formatDate, todayInLagos } from '@/lib/format'
 import { orpc } from '@/lib/orpc'
-import { EndBlockerNote } from './end-blocker'
+import { BlockerNote } from './end-blocker'
 import { EndConfirmDialog } from './end-confirm-dialog'
 import { EndEffects } from './end-effects'
 import { EndFooter } from './end-footer'
@@ -114,7 +114,7 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
       }}
       className="flex flex-1 flex-col gap-5"
     >
-      {blocker && <EndBlockerNote blocker={blocker} />}
+      {blocker && <BlockerNote blocker={blocker} ownRequest={ownsBlocker(s, blocker)} />}
       {/* With something in the way the form is shown for reference only. */}
       <fieldset
         disabled={blocker !== null}
@@ -187,6 +187,10 @@ export function EndForm({ s, kind, data, guard, onClose }: Props) {
     </form>
   )
 }
+
+/** A reschedule the viewer asked for blocks the ending: they may open it in Approvals too. */
+const ownsBlocker = (s: SubscriptionDetail, b: EndQuoteData['blockers'][number]) =>
+  b.reason === 'reschedule_waiting' && s.pendingReschedule?.isOwn === true
 
 /** Once the form arrives, focus moves on from the title to the picked reason (never from a field). */
 function focusReasonOnLoad(form: HTMLElement | null) {

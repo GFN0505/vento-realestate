@@ -119,3 +119,14 @@ export function confirmWords(
     confirm: endTitle(kind),
   }
 }
+
+/**
+ * A blocker's next step for someone it gives no link to (Sales on held cash or a waiting request,
+ * either sheet): who to ask. Nothing for blockers nobody can clear from here.
+ */
+export const BLOCKER_NEXT_STEP: Readonly<Partial<Record<string, string>>> = {
+  cash_held: 'Ask Finance to clear or reverse it.',
+  reversal_waiting: 'Ask Finance to decide it.',
+  end_waiting: 'Ask Finance to decide it.',
+  reschedule_waiting: 'Ask Finance to decide it.',
+}

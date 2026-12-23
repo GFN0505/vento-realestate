@@ -1,5 +1,6 @@
 import {
   type Currency,
+  currentScheduleLines,
   displayAmountNgn,
   dueDateText,
   moneyText,
@@ -8,7 +9,7 @@ import {
 } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { ScheduleTable } from '../schedule-table'
-import { creditLine, heldLine, moneyLine, overdueLine } from './plan-card-words'
+import { creditLine, heldLine, moneyLine, overdueLine, planHeaderLine } from './plan-card-words'
 
 type Props = {
   money: SubscriptionMoney
@@ -23,13 +24,26 @@ type Props = {
   note?: string
   /** The day an ended sale ended: its rows are void, so no total, bar, balance or next due. */
   endedOn?: string | null
+  /** Slice 8: the last approved reschedule's day ("· rescheduled 20 Dec 2026"); null when never. */
+  rescheduledOn?: string | null
 }
 
 /**
  * The Payment plan card (payments plan §8, board SubscriptionDetail): received of the total with
- * its %, balance, next due and anything overdue, then the rows with their derived badges.
+ * its %, balance, next due and anything overdue, then the rows with their derived badges. Rows a
+ * reschedule replaced don't show here (slice 8: *Earlier schedules* lists them); rows voided by an
+ * ending or a lapse still do, and a split row's paid part reads "Instalment 3 · part".
  */
-export function PlanCard({ money, schedule, planLine, rate, action, note, endedOn = null }: Props) {
+export function PlanCard({
+  money,
+  schedule,
+  planLine,
+  rate,
+  action,
+  note,
+  endedOn = null,
+  rescheduledOn = null,
+}: Props) {
   const currency = money.currency as Currency
   const overdue = overdueLine(money)
   const held = heldLine(money)
@@ -44,7 +58,9 @@ export function PlanCard({ money, schedule, planLine, rate, action, note, endedO
           <h2 id="plan-card" className="font-heading font-semibold text-[15px]">
             Payment plan
           </h2>
-          <p className="text-[13px] text-muted-foreground">{planLine}</p>
+          <p className="text-[13px] text-muted-foreground">
+            {planHeaderLine(planLine, rescheduledOn)}
+          </p>
           {note && <p className="text-muted-foreground text-xs">{note}</p>}
         </div>
         {action}
@@ -60,13 +76,14 @@ export function PlanCard({ money, schedule, planLine, rate, action, note, endedO
       </div>
       <ScheduleTable
         caption="Payment schedule"
-        rows={schedule.map((r) => ({
+        rows={currentScheduleLines(schedule).map((r) => ({
           key: r.id,
           label: r.label,
           dueOn: r.dueOn,
           amount: r.amount,
           currency: r.currency,
           amountNgn: rate && r.currency !== 'NGN' ? displayAmountNgn(r.amount, rate) : null,
+          part: r.part,
           status: r.status,
         }))}
       />

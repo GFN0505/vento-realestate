@@ -18,21 +18,21 @@ const chosen = 'border-selected-border bg-selected text-selected-foreground'
 const notChosen = 'bg-card hover:bg-muted'
 
 /**
- * The reason (board CancelSubscription's choice at the top): the kind's reasons as large choices,
- * the first one already picked. `${id}-reason` is the group, for focus after a refusal.
+ * A reason as large choices, the first one already picked (board CancelSubscription's choice at
+ * the top; the reschedule sheet's too). `${id}-reason` is the group, for focus after a refusal.
  */
-export function EndReasonField({
+export function ReasonChoices<T extends string>({
   id,
-  kind,
+  options,
   value,
   problem,
   onChange,
 }: {
   id: string
-  kind: EndKind
-  value: EndReason
+  options: readonly { value: T; label: string }[]
+  value: T
   problem: string | undefined
-  onChange: (reason: EndReason) => void
+  onChange: (reason: T) => void
 }) {
   return (
     <Field data-invalid={!!problem}>
@@ -43,23 +43,38 @@ export function EndReasonField({
         aria-invalid={!!problem}
         aria-describedby={problem ? `${id}-reason-error` : undefined}
         value={value}
-        onValueChange={(v) => onChange(v as EndReason)}
+        onValueChange={(v) => onChange(v as T)}
         className="grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]"
       >
-        {END_REASONS_BY_KIND[kind].map((r) => (
+        {options.map((r) => (
           <label
-            key={r}
-            htmlFor={`${id}-reason-${r}`}
-            className={cn(choice, value === r ? chosen : notChosen)}
+            key={r.value}
+            htmlFor={`${id}-reason-${r.value}`}
+            className={cn(choice, value === r.value ? chosen : notChosen)}
           >
-            <RadioGroupItem id={`${id}-reason-${r}`} value={r} />
-            {END_REASON_LABELS[r]}
+            <RadioGroupItem id={`${id}-reason-${r.value}`} value={r.value} />
+            {r.label}
           </label>
         ))}
       </RadioGroup>
       <FieldError id={`${id}-reason-error`}>{problem}</FieldError>
     </Field>
   )
+}
+
+/** The ending's reason: the kind's reasons. */
+export function EndReasonField({
+  kind,
+  ...rest
+}: {
+  id: string
+  kind: EndKind
+  value: EndReason
+  problem: string | undefined
+  onChange: (reason: EndReason) => void
+}) {
+  const options = END_REASONS_BY_KIND[kind].map((r) => ({ value: r, label: END_REASON_LABELS[r] }))
+  return <ReasonChoices {...rest} options={options} />
 }
 
 /** **Why?** (required): kept with the sale for approvers; ⌘↵ sends from the box. */

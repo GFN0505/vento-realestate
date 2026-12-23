@@ -3,7 +3,7 @@ import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
 /*
  * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
- * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind`, `?sheet=record-refund`, `?sheet=cancel`, `?sheet=default` or `?allocate=1` on a subscription. The company and project are the shell's
+ * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind`, `?sheet=record-refund`, `?sheet=cancel`, `?sheet=default`, `?sheet=reschedule` (with `&again=<requestId>`) or `?allocate=1` on a subscription, and `?sheet=reschedule-pick` on the list (slice 8). The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
  * route takes the address as typed, so none of this reaches Home's first load. The API checks
  * them again.
@@ -46,6 +46,10 @@ export type SubscriptionsSearch = {
     | 'record-refund'
     | 'cancel'
     | 'default'
+    | 'reschedule'
+    | 'reschedule-pick'
+  /** Slice 8: **Ask again**: the expired reschedule request whose inputs fill the sheet. */
+  again?: string
   /** Issue allocation letter's confirm (Home's queue links here with `?allocate=1`). */
   allocate?: 1
   /** The unit and buyer the flow starts with. */
@@ -71,6 +75,9 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     // Slice 7: Cancel subscription and Mark as defaulted (the end sheet).
     'cancel',
     'default',
+    // Slice 8: Reschedule plan on a subscription, and ⌘K's picker on the list (PR 6).
+    'reschedule',
+    'reschedule-pick',
   ] as const)
   return {
     status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),
@@ -82,6 +89,7 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     unit: sheet === 'new' ? uuidParam(search.unit) : undefined,
     buyer: sheet === 'new' ? uuidParam(search.buyer) : undefined,
     plan: sheet === 'new' ? uuidParam(search.plan) : undefined,
+    again: sheet === 'reschedule' ? uuidParam(search.again) : undefined,
     allocate: search.allocate === 1 || search.allocate === '1' ? 1 : undefined,
   }
 }

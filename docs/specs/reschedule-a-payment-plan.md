@@ -136,7 +136,7 @@ The new rows are in the plan's currency, rounded up to the whole pound, dollar o
 ## User flow
 **Ask (J-SAL-05): 3 clicks, under a minute**
 1. Subscription detail (active) ⋯ (1) → **Reschedule plan** (2). Also ⌘K "Reschedule plan" → pick the sale. The sheet (`?sheet=reschedule`; full screen on phones with the button stuck to the bottom) opens filled in: **New months** = the number of unpaid instalments (Tunde: 7), **Next due** = the next date on the plan's day after today (Tunde: 1 Jan 2027), **Reason** = *Buyer asked for more time*. Focus on New months (desktop only).
-2. Grace changes the months and the date; the *Old → new* summary (Monthly, Ends, Balance stays) and the *Now* / *New* columns update as she types. She writes **Why?** (required; approvers read it, the buyer doesn't).
+2. Grace changes the months and the date; the *Old → new* summary (Monthly, Ends, Balance stays) and the *Now* / *New* columns update as she types. She writes **Why?** (required; everyone who can see the sale reads it, the buyer doesn't, so no personal details).
 3. "Needs approval by Finance. The current schedule stays until then." → **Send for approval** (3) → toast "Sent to Aisha Bello for approval". The sale shows the waiting banner.
 
 **Approve: 2 clicks**
@@ -204,7 +204,7 @@ The new rows are in the plan's currency, rounded up to the whole pound, dollar o
 |---|---|
 | ⋯ on subscription | **Reschedule plan** · ⌘K "Reschedule plan" |
 | Sheet header | "Reschedule plan" · "Tunde Bakare · Lekki Pearl C-09 · 12 months · ₦72,000,000.00" · "Rescheduled once before, on 20 Dec 2026." (only when it was) |
-| Fields | "New months" (helper "1 to 60") · "Next due" (helper "Then the same day each month") · "Reason": *Buyer asked for more time*, *Catching up on overdue payments*, *Other* · "Why?" (helper "Approvers read this. The buyer doesn't.") |
+| Fields | "New months" (helper "1 to 60") · "Next due" (helper "Then the same day each month") · "Reason": *Buyer asked for more time*, *Catching up on overdue payments*, *Other* · "Why?" (helper "Anyone who can see this sale can read this. The buyer can't. Leave out personal details.", decision L4; PR 5) |
 | Old → new | "Monthly ₦4,200,000.00 → ₦2,450,000.00" · "Ends 1 Apr 2027 → 1 Jan 2028" · "Balance stays ₦29,400,000.00" · "No interest or charges are added." |
 | What stays and moves (each line only when it applies) | "Paid rows stay as they are · ₦42,600,000.00 paid" · "₦12,600,000.00 overdue since 1 Oct 2026 moves into the new schedule." · part-paid (Adaeze): "Instalment 3: ₦1,000,000.00 paid stays; ₦1,479,167.00 joins the balance." · an unpaid fee due with the last instalment: "Survey fee ₦250,000.00 moves to 1 Jan 2028, with the last instalment." |
 | Columns | "Now" / "New" · "Show all 12 rows" · phones: **Show the current schedule** |
