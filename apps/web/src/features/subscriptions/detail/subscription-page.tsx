@@ -33,6 +33,8 @@ import { ExtendOfferSheet } from './extend-offer-sheet'
 import { SubscriptionLoadError } from './load-error'
 import { planLine } from './plan-line'
 import { PriceCard } from './price-card'
+import { LazyRescheduleSheet } from './reschedule/reschedule-lazy'
+import { RescheduleBanner } from './reschedule-banner'
 import { SubscriptionHeader } from './subscription-header'
 import { LazyUploadContractSheet } from './upload-contract-lazy'
 import { useAllocateAddress } from './use-allocate-address'
@@ -48,15 +50,18 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * (`?sheet=extend`), so Back closes it, as are Issue allocation letter's confirm (`?allocate=1`, Home's
  * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`). An ended
  * sale with money received shows its *Refund* card, with Record refund payment at `?sheet=record-refund`;
- * ⋯ Cancel subscription and Mark as defaulted open at `?sheet=cancel|default` (slice 7).
+ * ⋯ Cancel subscription and Mark as defaulted open at `?sheet=cancel|default` (slice 7), and
+ * Reschedule plan at `?sheet=reschedule` (slice 8, `&again=` for **Ask again**).
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
   'Imported. Instalments follow Vento Real Estate’s schedule from the sale date.'
 
-type Overlays = Pick<SubscriptionsSearch, 'sheet' | 'allocate'>
+type Overlays = Pick<SubscriptionsSearch, 'sheet' | 'allocate' | 'again'>
 
-export function SubscriptionPage({ id, sheet, allocate }: { id: string } & Overlays) {
+const RESCHEDULE_SHEET = ['reschedule']
+
+export function SubscriptionPage({ id, sheet, allocate, again }: { id: string } & Overlays) {
   const query = useQuery(subscriptionQuery(id))
   const s = query.data
   usePageTitle(s ? `${s.number} · ${s.buyer.name}` : 'Subscription', {
@@ -83,13 +88,13 @@ export function SubscriptionPage({ id, sheet, allocate }: { id: string } & Overl
       ) : !s ? (
         <DetailSkeleton />
       ) : (
-        <Loaded s={s} sheet={sheet} allocate={allocate} />
+        <Loaded s={s} sheet={sheet} allocate={allocate} again={again} />
       )}
     </div>
   )
 }
 
-function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
+function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overlays) {
   const address = useSubscriptionsAddress()
   const letters = useLetterActions(s.id, `Letter of offer · ${s.unit.number} · ${s.buyer.name}`)
   const allocationLetters = useLetterActions(
@@ -130,6 +135,9 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
   useStaleEndSheet(sheet, ending !== null, address.dropSheet)
   const lastEnd = useRef(ending ?? 'cancel')
   if (ending) lastEnd.current = ending
+  // Slice 8: Reschedule plan, held open once open (sending it turns `can.reschedule` off).
+  const rescheduling = useHeldOpen(sheet === 'reschedule', s.can.reschedule)
+  useStaleEndSheet(sheet, rescheduling, address.dropSheet, RESCHEDULE_SHEET)
   return (
     <>
       <SubscriptionHeader
@@ -141,6 +149,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         end={endMenuFor(s, address.openEnd)}
       />
       <EndingBanner s={s} />
+      <RescheduleBanner s={s} />
       <ChaseStrip
         s={s}
         chase={chase}
@@ -167,6 +176,7 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
               rate={s.lines.fx?.rate ?? null}
               note={s.importedOn ? IMPORTED_PLAN_NOTE : undefined}
               endedOn={s.ending?.endedOn ?? null}
+              rescheduledOn={s.rescheduled?.lastOn ?? null}
               action={
                 (canRecord || chase.statement) && (
                   <div className="flex gap-2 max-md:w-full">
@@ -212,6 +222,13 @@ function Loaded({ s, sheet, allocate }: { s: SubscriptionDetail } & Overlays) {
         s={s}
         kind={kindOfSheet(ending ?? lastEnd.current)}
         onClose={address.closeSheet}
+      />
+      <LazyRescheduleSheet
+        open={rescheduling}
+        s={s}
+        again={again}
+        onClose={address.closeSheet}
+        onAgainGone={address.dropAgain}
       />
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
       <LazyRecordReceipt

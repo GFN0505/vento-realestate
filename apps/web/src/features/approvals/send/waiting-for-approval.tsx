@@ -23,10 +23,12 @@ export function WaitingForApproval({
   pending,
   what,
   detail = "nothing changes until it's approved",
+  note,
   canOpen = true,
   landmark = true,
   inline = false,
   actionKey,
+  onCancelled,
   className,
 }: {
   pending: PendingApproval
@@ -34,6 +36,8 @@ export function WaitingForApproval({
   what?: string
   /** The line's end: "sales stay blocked until it's approved". */
   detail?: string
+  /** The whole second line, when the record words it itself ("Asked by Grace Umeh on …"). */
+  note?: string
   /** **See the request**: off for people who can't open it (not the maker, can't approve). */
   canOpen?: boolean
   /**
@@ -45,10 +49,12 @@ export function WaitingForApproval({
   inline?: boolean
   /** The request's action, so **Cancel request** refreshes the records it touches. */
   actionKey?: string
+  /** After **Cancel request** succeeds: where focus goes, as the banner is about to leave. */
+  onCancelled?: () => void
   className?: string
 }) {
   const online = useOnline()
-  const cancel = useCancelRequest(undefined, actionKey)
+  const cancel = useCancelRequest(onCancelled, actionKey)
   const Wrapper = landmark ? 'section' : 'div'
   return (
     <Wrapper
@@ -70,7 +76,7 @@ export function WaitingForApproval({
           </span>
           <br />
           <span className="text-muted-foreground text-xs">
-            Requested {ageText(pending.requestedAt)} · {detail}
+            {note ?? `Requested ${ageText(pending.requestedAt)} · ${detail}`}
           </span>
         </p>
       </div>

@@ -301,6 +301,49 @@ describe('what blocks ending', () => {
   })
 })
 
+describe('a new schedule waiting', () => {
+  const waiting = {
+    reason: 'reschedule_waiting' as const,
+    message: 'A new schedule is waiting for approval on SUB-0098. Decide it first.',
+    receiptId: null,
+    requestId: '01900000-0000-7000-8000-0000000000f2',
+  }
+  const blocked = {
+    ...defaultQuote,
+    can: { atOnce: false, needsApproval: false },
+    blockers: [waiting],
+  }
+  const asked = (isOwn: boolean) => ({
+    ...tunde,
+    pendingReschedule: {
+      requestId: waiting.requestId,
+      waitingFor: 'Finance',
+      isOwn,
+      requestedAt: '2026-12-20T09:00:00.000Z',
+      askedBy: 'Grace Umeh',
+    },
+  })
+
+  it('says so with only Keep sale, and Open Approvals for whoever asked', () => {
+    open(blocked, asked(true), 'sales')
+    expect(screen.getByText(waiting.message)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open Approvals' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Keep sale' })).toBeEnabled()
+  })
+
+  it('opens Approvals for an approver too', () => {
+    open(blocked, asked(false), 'finance')
+    expect(screen.getByRole('link', { name: 'Open Approvals' })).toBeVisible()
+  })
+
+  it('gives someone else in Sales only the sentence', () => {
+    open(blocked, asked(false), 'sales')
+    expect(screen.getByText(waiting.message)).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Open Approvals' })).toBeNull()
+  })
+})
+
 describe('Cancel subscription with nothing received', () => {
   it('confirms that it can’t be undone, then cancels at once', async () => {
     const yusuf = subscriptionFixture({

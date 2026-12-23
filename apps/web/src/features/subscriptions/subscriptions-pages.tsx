@@ -24,6 +24,7 @@ export function SubscriptionsPages() {
           id={subscriptionId}
           sheet={search.sheet}
           allocate={search.allocate}
+          again={search.again}
         />
       ) : (
         <SubscriptionsPage search={search} />

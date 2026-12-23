@@ -121,6 +121,10 @@ const FORBIDDEN = [
   'packages/shared/src/sales/application-form-schema',
   'lib/pdf-share.ts',
   'lib/upload/prepare-logo.ts',
+  // Sales slice 8 plan §6: the reschedule sheet and banner ride the subscription page's chunk
+  // (`features/subscriptions/`, above); the approval detail's schedules (PR 6) are lazy inside
+  // the approvals route's chunk.
+  'features/approvals/reschedule-',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -395,6 +399,12 @@ const CHUNK_BUDGETS = [
     name: 'Cancel or default sheet',
     roots: ['src/features/subscriptions/detail/end-sheet.tsx'],
     kb: 15,
+  },
+  // Sales slice 8 plan §6 (PR 5): Reschedule plan, lazy from the sale's ⋯.
+  {
+    name: 'Reschedule sheet',
+    roots: ['src/features/subscriptions/detail/reschedule/reschedule-sheet.tsx'],
+    kb: 20,
   },
 ]
 

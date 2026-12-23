@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { DecideInput, ListApprovalsOutput } from '@vento/shared'
+import type { ApprovalActionKey, DecideInput, ListApprovalsOutput } from '@vento/shared'
 import { toast } from 'sonner'
 import { meQuery } from '@/features/account/api'
 import { apiErrorMessage, OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
@@ -15,6 +15,7 @@ const PO_APPROVE = 'projects.po.approve'
 const PRICE_LIST_APPROVE = 'sales.price_list.approve'
 const RECEIPT_REVERSE = 'finance.receipt.reverse'
 const SUBSCRIPTION_END = 'sales.subscription.end'
+const SCHEDULE_RESCHEDULE: ApprovalActionKey = 'sales.schedule.reschedule'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -73,6 +74,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // Ending a sale (Sales slice 7), approved or cancelled: the sale, its unit, the lists, Home and
   // the refund Finance now pays.
   if (actionKey === SUBSCRIPTION_END) keys.push(orpc.sales.key(), orpc.finance.key())
+  // A new schedule (Sales slice 8), approved, rejected or cancelled: the sale's rows, its banner
+  // and ⋯, Overdue buyers, Home and Finance's figures.
+  if (actionKey === SCHEDULE_RESCHEDULE) keys.push(orpc.sales.key(), orpc.finance.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 

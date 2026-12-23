@@ -23,8 +23,8 @@ export function useSubscriptionsAddress() {
     openLogCall: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'log-call' }))),
     openRemind: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'remind' }))),
     openRecordRefund: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-refund' }))),
-    /** Cancel subscription or Mark as defaulted (`?sheet=cancel|default`). */
-    openEnd: (kind: 'cancel' | 'default') =>
+    /** Cancel subscription, Mark as defaulted or Reschedule plan (`?sheet=cancel|default|reschedule`). */
+    openEnd: (kind: 'cancel' | 'default' | 'reschedule') =>
       overlay.opened(go((prev) => ({ ...prev, sheet: kind }))),
     openAllocate: () => overlay.opened(go((prev) => ({ ...prev, allocate: 1 }))),
     closeAllocate: () =>
@@ -33,12 +33,20 @@ export function useSubscriptionsAddress() {
       overlay.close(
         () =>
           void go(
-            (prev) => ({ ...prev, sheet: undefined, unit: undefined, buyer: undefined }),
+            (prev) => ({
+              ...prev,
+              sheet: undefined,
+              unit: undefined,
+              buyer: undefined,
+              again: undefined,
+            }),
             true,
           ),
       ),
     /** A `?sheet=` that can't open here (the sale ended, or no right): out of the address. */
-    dropSheet: () => void go((prev) => ({ ...prev, sheet: undefined }), true),
+    dropSheet: () => void go((prev) => ({ ...prev, sheet: undefined, again: undefined }), true),
+    /** **Ask again**'s request can't fill the sheet: the sheet stays, on the usual values. */
+    dropAgain: () => void go((prev) => ({ ...prev, again: undefined }), true),
     /** Inside the flow: the unit or buyer picked so far, kept in the address. */
     pick: (patch: { unit?: string; buyer?: string }) =>
       void go((prev) => ({ ...prev, ...patch }), true),
