@@ -19,5 +19,6 @@ A spec links to the journeys it adds or changes (`docs/journeys/`), the screens 
 | [Sales & CRM](sales-and-crm.md) | Sales & CRM | J-SAL-01, J-SAL-03, J-SAL-10, J-SAL-11, J-ONB-14, J-SAL-04, J-SAL-06, J-SAL-07, J-ONB-03; R2: J-SAL-02, J-SAL-08 | approved (7 Dec 2026); 8 Dec additions: branding and price sheet in slice 3, application form as slice 4 (9 slices; questions 17–18 accepted 8 Dec) |
 | [Payments & collections](payments-and-collections.md) | Sales & CRM (plans, schedules) and Finance (receipts, collections) | J-FIN-09, J-FIN-01, J-FIN-04, J-FIN-05, J-SAL-03, J-SAL-04, J-SAL-05, J-SAL-06, J-ONB-03; later J-FIN-02, J-FIN-03 | approved (8 Dec 2026; 9 slices, slices 1–2 ship with Sales slice 3) |
 | [Reschedule a payment plan](reschedule-a-payment-plan.md) | Sales & CRM (schedule, approval) on Payments' seam | J-SAL-05; J-SAL-06, J-SAL-04 (notes) | approved (20 Dec 2026; payments slice 6) |
+| [Finance: ledger, bills, Paystack, bank matching and the month](finance.md) | Finance (Accounting sub-menu) | J-FIN-10, J-FIN-11, J-FIN-12 (new); J-FIN-02, J-FIN-03, J-FIN-06, J-FIN-08 (rewritten); J-FIN-01, J-FIN-04, J-FIN-05, J-FIN-09 (notes); J-FIN-07 (R3) | draft (23 Dec 2026; 15 Release 1 slices; takes over payments slices 7–8; 20 owner questions) |
 
 Status: `draft` · `approved` (owner agreed, ready to plan) · `in build` · `shipped` · `dropped`
