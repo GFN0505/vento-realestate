@@ -233,16 +233,17 @@ describe('sales.schedule.reschedule', T, () => {
 // schedule with the statement attached (a system send), and the approver's toast follows what
 // actually happened; whoever asked hears when it didn't go.
 describe('sales.schedule.reschedule: the buyer’s notice', T, () => {
-  const issued = (tx: DbOrTx, organizationId: string) =>
+  const issued = (
+    tx: DbOrTx,
+    organizationId: string,
+    action:
+      | 'finance.statement.issued'
+      | 'finance.statement.not_issued' = 'finance.statement.issued',
+  ) =>
     tx
       .select({ actor: auditEvents.actorName, meta: auditEvents.metadata })
       .from(auditEvents)
-      .where(
-        and(
-          eq(auditEvents.organizationId, organizationId),
-          eq(auditEvents.action, 'finance.statement.issued'),
-        ),
-      )
+      .where(and(eq(auditEvents.organizationId, organizationId), eq(auditEvents.action, action)))
 
   /** Adaeze's A-02 part paid, a 30-month reschedule asked by Grace; Aisha's client decides. */
   async function asked(tx: DbOrTx) {
@@ -327,6 +328,9 @@ describe('sales.schedule.reschedule: the buyer’s notice', T, () => {
         "The new schedule wasn't emailed to Adaeze. Email the statement from the sale.",
       )
       expect(await issued(tx, w.org.id)).toEqual([])
+      expect(await issued(tx, w.org.id, 'finance.statement.not_issued')).toMatchObject([
+        { actor: 'System', meta: { outcome: 'failed', reason: 'rescheduled' } },
+      ])
       // The schedule stands.
       expect((await w.records(sub)).length).toBe(1)
     }))
@@ -355,6 +359,9 @@ describe('sales.schedule.reschedule: the buyer’s notice', T, () => {
       const [maker] = tagged('sales_alert')
       expect(maker?.text).toContain('Adaeze has no email. Share the statement from the sale.')
       expect(await issued(tx, w.org.id)).toEqual([])
+      expect(await issued(tx, w.org.id, 'finance.statement.not_issued')).toMatchObject([
+        { actor: 'System', meta: { outcome: 'no_email', reason: 'rescheduled' } },
+      ])
       expect((await w.records(sub)).length).toBe(1)
     }))
 })

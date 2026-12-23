@@ -30,7 +30,11 @@ import { emailStatementAsSystem } from './system-send'
 
 type W = Awaited<ReturnType<typeof receiptsWorld>>
 
-async function issued(tx: DbOrTx, organizationId: string) {
+async function issued(
+  tx: DbOrTx,
+  organizationId: string,
+  action: 'finance.statement.issued' | 'finance.statement.not_issued' = 'finance.statement.issued',
+) {
   return (
     tx
       .select({
@@ -39,12 +43,7 @@ async function issued(tx: DbOrTx, organizationId: string) {
         meta: auditEvents.metadata,
       })
       .from(auditEvents)
-      .where(
-        and(
-          eq(auditEvents.organizationId, organizationId),
-          eq(auditEvents.action, 'finance.statement.issued'),
-        ),
-      )
+      .where(and(eq(auditEvents.organizationId, organizationId), eq(auditEvents.action, action)))
       // uuidv7 ids are time-ordered; without an order the events can come back shuffled.
       .orderBy(asc(auditEvents.id))
   )
@@ -435,6 +434,47 @@ describe('statement of account after a reschedule', { timeout: 30_000 }, () => {
       expect(JSON.stringify(snap)).not.toMatch(/held|hold|aml|reason/i)
     }))
 
+  // Owner, 23 Dec 2026: the revised line shows until a payment lands after the reschedule.
+  const revisedOn = async (w: Awaited<ReturnType<typeof rescheduled>>['w'], sub: string) =>
+    (await loadStatement(await w.ctxOf(w.grace.user), sub, TODAY)).snapshot.revisedOn
+  const printsLine = async (w: Awaited<ReturnType<typeof rescheduled>>['w'], sub: string) => {
+    const snap = (await loadStatement(await w.ctxOf(w.grace.user), sub, TODAY)).snapshot
+    const text = pdfText(createElement(StatementDocument, { snapshot: snap, logo: null }))
+    return text.includes(RESCHEDULE_WORDS.statementLine(TODAY))
+  }
+
+  it('drops the revised line once a payment lands after it, the same day included', () =>
+    withRollback(async (tx) => {
+      const { w, sub } = await rescheduled(tx)
+      expect(await revisedOn(w, sub)).toBe(TODAY)
+      expect(await printsLine(w, sub)).toBe(true)
+      // Recorded after the approval on the same Lagos day (its own commit, as `pay` runs it): landed.
+      await w.pay(sub, '500000.00')
+      expect(await revisedOn(w, sub)).toBeNull()
+      expect(await printsLine(w, sub)).toBe(false)
+    }))
+
+  it('brings the revised line back with the next reschedule', () =>
+    withRollback(async (tx) => {
+      const { w, sub } = await rescheduled(tx)
+      await w.pay(sub, '500000.00')
+      expect(await revisedOn(w, sub)).toBeNull()
+      const again = await w.ask(sub, { months: 12, nextDueOn: NEXT })
+      await w.approved(again.requestId)
+      expect(await revisedOn(w, sub)).toBe(TODAY)
+      expect(await printsLine(w, sub)).toBe(true)
+    }))
+
+  it('keeps the revised line when the only later payment was reversed', () =>
+    withRollback(async (tx) => {
+      const { w, sub } = await rescheduled(tx)
+      const paid = await w.pay(sub, '500000.00')
+      expect(await revisedOn(w, sub)).toBeNull()
+      await w.reverse(paid)
+      expect(await revisedOn(w, sub)).toBe(TODAY)
+      expect(await printsLine(w, sub)).toBe(true)
+    }))
+
   it('never counts the system send towards the buyer’s 3 a day', () =>
     withRollback(async (tx) => {
       const { w, sub } = await rescheduled(tx)
@@ -444,6 +484,34 @@ describe('statement of account after a reschedule', { timeout: 30_000 }, () => {
       ])
       const grace = w.client(w.grace.user)
       for (let i = 0; i < STATEMENT_EMAILS_PER_DAY; i += 1) {
+        expect(await grace.client.finance.statements.email({ subscriptionId: sub })).toEqual({
+          emailed: 'sent',
+        })
+      }
+      await expect(
+        grace.client.finance.statements.email({ subscriptionId: sub }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'recently_sent' } })
+    }))
+})
+
+describe('the 3-a-day statement limit (security L1)', () => {
+  it('still counts a member’s statement event with reason rescheduled: only System’s is free', () =>
+    withRollback(async (tx) => {
+      const w = await receiptsWorld(tx)
+      const sub = await w.offer('A-02', w.adaeze.id)
+      // Not a path the app has: a member-actor issue claiming the system's reason.
+      await tx.insert(auditEvents).values({
+        organizationId: w.org.id,
+        action: 'finance.statement.issued',
+        actorUserId: w.grace.user.id,
+        actorName: 'Grace Umeh',
+        targetType: 'subscription',
+        targetId: sub,
+        targetLabel: 'SUB',
+        metadata: { asAt: TODAY, delivery: 'email', reason: 'rescheduled' },
+      })
+      const grace = w.client(w.grace.user)
+      for (let i = 1; i < STATEMENT_EMAILS_PER_DAY; i += 1) {
         expect(await grace.client.finance.statements.email({ subscriptionId: sub })).toEqual({
           emailed: 'sent',
         })
@@ -499,7 +567,7 @@ describe('the system statement send', () => {
       ])
     }))
 
-  it('answers no_email or failed without throwing, and audits neither', () =>
+  it('answers no_email or failed without throwing, audited as not issued (security L3)', () =>
     withRollback(async (tx) => {
       const { w, mailer, send } = await sale(tx)
       mailer.send = async () => {
@@ -510,6 +578,17 @@ describe('the system statement send', () => {
       expect(await send()).toBe('no_email')
       expect(mailer.messages).toEqual([])
       expect(await issued(tx, w.org.id)).toEqual([])
+      const base = {
+        asAt: TODAY,
+        reason: 'rescheduled',
+        approvalRequestId: '01936f1e-8b2a-7c3d-9e4f-000000000001',
+        entityId: w.victoria.id,
+        projectId: w.vg.id,
+      }
+      expect(await issued(tx, w.org.id, 'finance.statement.not_issued')).toEqual([
+        { actor: 'System', target: expect.any(String), meta: { ...base, outcome: 'failed' } },
+        { actor: 'System', target: expect.any(String), meta: { ...base, outcome: 'no_email' } },
+      ])
     }))
 
   it('refuses another organization’s sale: failed, no email, no audit in either', () =>
@@ -535,8 +614,10 @@ describe('the system statement send', () => {
       )
       expect(sent).toBe('failed')
       expect(mailer.messages).toEqual([])
-      expect(await issued(tx, w.org.id)).toEqual([])
-      expect(await issued(tx, other.org.id)).toEqual([])
+      for (const org of [w.org.id, other.org.id]) {
+        expect(await issued(tx, org)).toEqual([])
+        expect(await issued(tx, org, 'finance.statement.not_issued')).toEqual([])
+      }
     }))
 })
 

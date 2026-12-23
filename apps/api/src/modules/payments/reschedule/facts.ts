@@ -137,8 +137,7 @@ async function countedReceipts(
   return { received: received.toFixed(2), receiptSet }
 }
 
-/** How many times the sale was rescheduled, and the Lagos day of the latest (the statement's line). */
-export async function revisionsOf(
+async function revisionsOf(
   tx: DbOrTx,
   organizationId: string,
   subscriptionId: string,

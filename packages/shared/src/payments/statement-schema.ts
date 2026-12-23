@@ -63,8 +63,9 @@ export const statementSnapshot = z.object({
     }),
   ),
   /**
-   * Sales slice 8: the Lagos day of the sale's latest reschedule, or null. The schedule above is
-   * the current one only (rows a reschedule replaced are never listed, spec *Buyer notice*).
+   * Sales slice 8: the Lagos day of the sale's latest reschedule, or null; null again once a
+   * payment lands after it (owner, 23 Dec 2026). The schedule above is the current one only (rows
+   * a reschedule replaced are never listed, spec *Buyer notice*).
    */
   revisedOn: isoDate.nullable(),
   /**

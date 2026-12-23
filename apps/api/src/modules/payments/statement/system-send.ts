@@ -39,16 +39,21 @@ export type SystemSendOutcome = 'sent' | 'failed' | 'no_email'
 const SYSTEM: AuditActor = { userId: null, name: 'System' }
 const PDF = 'application/pdf'
 
-async function send(
-  deps: SystemSendDeps,
-  sale: SystemSendSale,
-  today: string,
-): Promise<SystemSendOutcome> {
+type Statement = Awaited<ReturnType<typeof loadStatementForSystem>>
+
+/** What happened, and the statement once the sale was read (its company and project). */
+type Sent = { outcome: SystemSendOutcome; st: Statement | null }
+
+async function send(deps: SystemSendDeps, sale: SystemSendSale, today: string, got: Sent) {
   // The sale first, in this organization only: another organization's id is NOT_FOUND (failed),
   // never "no email".
-  const st = await loadStatementForSystem(deps.db, deps.org, sale.subscriptionId, today)
+  got.st = await loadStatementForSystem(deps.db, deps.org, sale.subscriptionId, today)
+  const st = got.st
   const to = await buyerEmail({ db: deps.db, organizationId: deps.org.id }, sale.subscriptionId)
-  if (!to) return 'no_email'
+  if (!to) {
+    got.outcome = 'no_email'
+    return
+  }
   const s = st.snapshot
   const bytes = await drawStatement(
     { db: deps.db, organizationId: deps.org.id, storage: deps.storage },
@@ -73,41 +78,45 @@ async function send(
       status: result.status,
       ...(result.status === 'failed' && { kind: result.kind }),
     })
-    return 'failed'
+    return
   }
-  // The buyer has it now: a failed audit write is logged, never reported as a failed send.
-  await auditSend(deps, sale, st).catch((error: unknown) => {
-    logger.error('New schedule email audit failed', {
-      organizationId: deps.org.id,
-      approvalRequestId: deps.approvalRequestId,
-      ...(deps.requestId && { requestId: deps.requestId }),
-      ...errorSummary(error),
-    })
-  })
-  return 'sent'
+  got.outcome = 'sent'
 }
 
-function auditSend(
-  deps: SystemSendDeps,
-  sale: SystemSendSale,
-  st: Awaited<ReturnType<typeof loadStatementForSystem>>,
-) {
+/**
+ * Every outcome is audited as System, so the trail answers "was the buyer told?" (security L3):
+ * `finance.statement.issued` when it went; `finance.statement.not_issued` with its `outcome`
+ * otherwise, an action of its own so it never counts towards the 3 a day nor reads as issued.
+ */
+function auditOutcome(deps: SystemSendDeps, sale: SystemSendSale, st: Statement, sent: Sent) {
   const s = st.snapshot
+  const metadata = {
+    asAt: s.asAt,
+    reason: 'rescheduled',
+    approvalRequestId: deps.approvalRequestId,
+    entityId: st.entityId,
+    projectId: st.projectId,
+  }
   return recordAudit(deps.db, {
     organizationId: deps.org.id,
-    action: 'finance.statement.issued',
     actor: SYSTEM,
     target: { type: 'subscription', id: sale.subscriptionId, label: s.subscriptionNumber },
-    metadata: {
-      asAt: s.asAt,
-      delivery: 'email',
-      reason: 'rescheduled',
-      approvalRequestId: deps.approvalRequestId,
-      entityId: st.entityId,
-      projectId: st.projectId,
-    },
+    ...(sent.outcome === 'sent'
+      ? { action: 'finance.statement.issued', metadata: { ...metadata, delivery: 'email' } }
+      : {
+          action: 'finance.statement.not_issued',
+          metadata: { ...metadata, outcome: sent.outcome },
+        }),
   })
 }
+
+const logged = (deps: SystemSendDeps, message: string, error: unknown) =>
+  logger.error(message, {
+    organizationId: deps.org.id,
+    approvalRequestId: deps.approvalRequestId,
+    ...(deps.requestId && { requestId: deps.requestId }),
+    ...errorSummary(error),
+  })
 
 /** Emails the new schedule to the buyer. Never throws: 'sent', 'failed' or 'no_email'. */
 export async function emailStatementAsSystem(
@@ -115,16 +124,21 @@ export async function emailStatementAsSystem(
   sale: SystemSendSale,
   today: string,
 ): Promise<SystemSendOutcome> {
+  const got: Sent = { outcome: 'failed', st: null }
   try {
-    return await send(deps, sale, today)
+    await send(deps, sale, today, got)
   } catch (error) {
     // A mailer that throws, a PDF that won't draw, a read that fails: the schedule stands.
-    logger.error('New schedule email failed', {
-      organizationId: deps.org.id,
-      approvalRequestId: deps.approvalRequestId,
-      ...(deps.requestId && { requestId: deps.requestId }),
-      ...errorSummary(error),
-    })
-    return 'failed'
+    got.outcome = 'failed'
+    logged(deps, 'New schedule email failed', error)
   }
+  // Only a sale this organization read is audited: an id it couldn't read (another
+  // organization's, or a failed read) has no company to file it under, and is logged above.
+  if (got.st) {
+    // An audit write that fails is logged, never reported as a failed send.
+    await auditOutcome(deps, sale, got.st, got).catch((error: unknown) =>
+      logged(deps, 'New schedule email audit failed', error),
+    )
+  }
+  return got.outcome
 }

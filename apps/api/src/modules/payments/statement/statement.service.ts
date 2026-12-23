@@ -143,7 +143,7 @@ export async function buyerEmail(
 /**
  * Statements emailed for this sale on `today` (Lagos), from the audit trail: it survives a
  * restart, unlike the per-person rate limit. The system's new-schedule send after a reschedule
- * (reason `rescheduled`) never counts: the buyer can still be sent 3 that day (Sales slice 8).
+ * (actor System, reason `rescheduled`) never counts: the buyer can still be sent 3 that day (Sales slice 8).
  */
 async function emailedToday(ctx: StatementServiceCtx, subscriptionId: string, today: string) {
   const [row] = await ctx.db
@@ -156,7 +156,8 @@ async function emailedToday(ctx: StatementServiceCtx, subscriptionId: string, to
         eq(auditEvents.targetId, subscriptionId),
         eq(auditEvents.action, 'finance.statement.issued'),
         sql`${auditEvents.metadata}->>'delivery' = 'email'`,
-        sql`coalesce(${auditEvents.metadata}->>'reason', '') <> 'rescheduled'`,
+        // Only the system's own send is free (security L1): a member's event never is.
+        sql`not (${auditEvents.actorUserId} is null and coalesce(${auditEvents.metadata}->>'reason', '') = 'rescheduled')`,
         sql`(${auditEvents.createdAt} at time zone 'Africa/Lagos')::date = ${today}::date`,
       ),
     )

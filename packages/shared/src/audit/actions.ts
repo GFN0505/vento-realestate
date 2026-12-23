@@ -421,6 +421,11 @@ export const AUDIT_ACTIONS = [
   // Payments slice 4: a statement of account drawn (never stored). Targets the subscription with
   // `metadata.asAt` and `metadata.delivery` (`download` or `email`); never the buyer's details.
   'finance.statement.issued',
+  // Sales slice 8: the new-schedule email after an approved reschedule didn't reach the buyer
+  // (actor "System"). Same metadata as the system's issue (`asAt`, `reason: 'rescheduled'`,
+  // `approvalRequestId`, `entityId`, `projectId`) plus `outcome` (`failed` or `no_email`). Its own
+  // action, so it never counts towards the 3 a day or reads as an issued statement.
+  'finance.statement.not_issued',
   // Payments slice 4: reminders. An automatic reminder (actor "System") targets the subscription
   // with `metadata.reminderId`, `stages`, `rows` (a count), `entityId`, `projectId`; never the
   // buyer's email or the message. Recorded with the reminder, before the email goes.

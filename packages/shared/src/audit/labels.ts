@@ -601,6 +601,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Made a statement of account',
     paymentsWhat.statementIssued,
   ),
+  'finance.statement.not_issued': s(
+    'finance',
+    'Couldn’t email a new schedule',
+    paymentsWhat.statementNotIssued,
+  ),
   'finance.reminder.sent': s('finance', 'Sent a payment reminder', paymentsWhat.reminderSent),
   'finance.reminders.turned_on': s('finance', 'Turned on automatic reminders'),
   'finance.reminders.turned_off': s('finance', 'Turned off automatic reminders'),
