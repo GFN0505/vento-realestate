@@ -1,7 +1,7 @@
 # 0048 · Imported sales carry their import; Undo deletes them inside the undoing transaction only
 
 - **Date:** 2026-12-14
-- **Status:** accepted (owner, 14 Dec 2026; Sales slice 5 plan, question 10). Built: migrations 0071 and 0072 and the opening positions (slice 5 PR 1).
+- **Status:** accepted (owner, 14 Dec 2026; Sales slice 5 plan, question 10). Built: migrations 0071 and 0072 and the opening positions (slice 5 PR 1). Amended by [0057](0057-books-start-on-a-date-and-earlier-money-is-covered-by-opening-balances.md): an opening imported after the company's books start posts to opening balance equity.
 
 ## Context
 Decision 0033 promises that Undo removes exactly what an import added for 7 days. The sales register import creates units, contacts, buyer profiles and KYC, subscriptions, schedules and opening receipts, and every one of those tables refuses deletes by trigger (0047, 0050, 0057, 0062): history is ended, voided or reversed, never removed. Imported sales also have no approved price list and often fit no current plan template, while subscriptions required both.

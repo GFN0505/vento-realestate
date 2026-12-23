@@ -61,5 +61,15 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0053](0053-a-reschedule-is-a-record-and-schedule-rows-stay-in-one-version.md) | A reschedule is a record, and schedule rows stay in one version | accepted (20 Dec 2026) |
 | [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
 | [0055](0055-finance-opens-on-an-overview-accounting-one-level-down.md) | Finance opens on an overview (this month, cash, owed to you, you owe, taxes); accounting is a sub-menu one level down | accepted (14 Dec 2026; numbered 0055 on 22 Dec) |
+| [0056](0056-the-ledger-is-its-own-module-and-posts-once-per-source-and-event.md) | The ledger is its own module and posts once per source and event; guards in the database, posting by role, NGN functional | accepted (23 Dec 2026) |
+| [0057](0057-books-start-on-a-date-and-earlier-money-is-covered-by-opening-balances.md) | Books start on a date; earlier money is covered by the opening balances; the catch-up posts the rest once; refines 0043, amends 0048 | accepted (23 Dec 2026) |
+| [0058](0058-off-plan-revenue-waits-for-handover.md) | Off-plan revenue waits for handover; buyers' money is held, no receivable for instalments, refund due from the refund row; amends 0055 | accepted (23 Dec 2026) |
+| [0059](0059-one-chart-of-accounts-per-organization.md) | One chart of accounts per organization, switched on per company, copied from the Vento template | accepted (23 Dec 2026) |
+| [0060](0060-accounting-is-its-own-permission-module.md) | Accounting is its own permission module, at company level, behind the `finance.ledger` flag | accepted (23 Dec 2026) |
+| [0061](0061-integration-secrets-and-paystack-per-company.md) | Integration secrets are sealed in their own domain; Paystack connects per company with gateway accounts and its own webhook route; amends 0041 for integration secrets only | accepted (23 Dec 2026) |
+| [0062](0062-tax-on-bills-vat-on-costs-and-wht-per-line-at-payment.md) | Tax on bills: VAT on costs per company, WHT per line at the payment date, an individual's TIN sealed and shown as the last 4 | accepted (23 Dec 2026; values unverified until the accountant confirms, Q15) |
+| [0063](0063-books-are-locked-through-a-date-and-refused-at-the-source.md) | Books are locked through a date per company, refused at the source by service and trigger; goods received post on the first open day | accepted (23 Dec 2026) |
+| [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | accepted (23 Dec 2026) |
+| [0065](0065-journals-bills-and-credit-notes-are-numbered-per-company.md) | Journals, bills and WHT credit notes are numbered per company | accepted (23 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
