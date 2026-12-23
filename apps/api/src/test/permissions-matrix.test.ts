@@ -3299,6 +3299,44 @@ describe('permissions matrix: refunds and Finance home', MATRIX, () => {
 })
 
 /**
+ * Finance overview and Buyers who owe (Finance slice 1 plan §5): both read with Finance view; Send
+ * reminder from Finance's page with Finance create (owner, Q1).
+ */
+describe('permissions matrix: Finance overview and Buyers who owe', MATRIX, () => {
+  // Send reminder refuses from 20:00 to 08:00 Lagos: the app's clock is a Lagos morning here.
+  inLagosAt()
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { randomUUID } = await import('node:crypto')
+      const w = await remindersWorld(tx)
+      const sub = (await w.activeSale('A-02', { dueOn: w.day(-10) })).id
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const { client } = w.client(actor)
+      const cases: [string, PermissionAction, () => Promise<unknown>][] = [
+        ['overview', 'view', () => client.finance.overview({})],
+        ['owed.list', 'view', () => client.finance.owed.list({})],
+        [
+          'reminders.preview',
+          'create',
+          () => client.finance.reminders.preview({ subscriptionIds: [sub] }),
+        ],
+        [
+          'reminders.send',
+          'create',
+          () => client.finance.reminders.send({ subscriptionIds: [sub], requestKey: randomUUID() }),
+        ],
+      ]
+      for (const [name, action, call] of cases) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'finance', action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+})
+
+/**
  * Ending a sale (Sales slice 7 plan §8): the quote is read with Sales view; ending (at once, or
  * asking for approval) needs Sales edit.
  */

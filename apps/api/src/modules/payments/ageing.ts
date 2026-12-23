@@ -8,7 +8,7 @@ import {
 import { and, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { subscriptions } from '@/db/schema'
-import { overdueRowsSql } from './money-read'
+import { dueSoonRowsSql, overdueRowsSql } from './money-read'
 import { moneyScope, type ScopeCtx } from './receipt-access'
 
 // Ageing (payments slice 4, Sales slice 7 plan §2), worked out on read and never stored (decision
@@ -43,6 +43,24 @@ function factsSql(s: SQL, today: string, when: SQL): SQL {
         as amount_ngn_approx
     from (${overdueRowsSql(s, today)}) od_rows
     where ${when}
+    having count(*) > 0)`
+}
+
+/**
+ * One `active` sale's (the alias `s`) *due this week* facts (Finance slice 1), as a lateral
+ * subquery with one row when something falls due from today to 7 days on and none otherwise:
+ * `amount` (Σ amount − paid over those rows, a part-paid row by its remainder), `first_due_on`,
+ * `rows`, and `amount_ngn_approx` (at the sale's own fixed rate, half up to the kobo). The twin of
+ * the shared `dueSoonOf`. Use as `left join lateral ${activeDueSoonFactsSql(sql`s`, today)} as d
+ * on true` beside `activeOverdueFactsSql`.
+ */
+export function activeDueSoonFactsSql(s: SQL, today: string): SQL {
+  return sql`(select sum(ds_rows.amount - ds_rows.paid)::numeric(14, 2) as amount,
+      min(ds_rows.due_on) as first_due_on, count(*)::int as rows,
+      round(sum(ds_rows.amount - ds_rows.paid) * coalesce(${s}.fx_rate, 1), 2)::numeric(14, 2)
+        as amount_ngn_approx
+    from (${dueSoonRowsSql(s, today)}) ds_rows
+    where ${s}.status = 'active'
     having count(*) > 0)`
 }
 
@@ -114,19 +132,22 @@ export async function overdueTotals(
   return toOverdueTotals(rows)
 }
 
+/** Per-currency lines in the order every money figure shows them: NGN first, then A–Z. */
+export function nairaFirst(a: { currency: string }, b: { currency: string }): number {
+  return a.currency === b.currency
+    ? 0
+    : a.currency === 'NGN'
+      ? -1
+      : b.currency === 'NGN'
+        ? 1
+        : a.currency.localeCompare(b.currency)
+}
+
 /** The totals from one row per currency: NGN first, the naira figures summed exactly. */
 export function toOverdueTotals(rows: readonly OverdueTotalsRow[]): OverdueTotals {
   const byCurrency = rows
     .map((r) => ({ currency: r.currency, amount: toMoneyString(r.amount), sales: r.sales }))
-    .sort((a, b) =>
-      a.currency === b.currency
-        ? 0
-        : a.currency === 'NGN'
-          ? -1
-          : b.currency === 'NGN'
-            ? 1
-            : a.currency.localeCompare(b.currency),
-    )
+    .sort(nairaFirst)
   const ngn = rows.reduce((s, r) => s.plus(r.ngn), new Decimal(0))
   return {
     amountNgnApprox: toMoneyString(ngn),

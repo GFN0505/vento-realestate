@@ -41,7 +41,7 @@ import { fxTolerancePercent } from '@/modules/sales/seam'
 import { allocationNotMoved } from './allocations-sql'
 import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
-import { moneyScope, RECEIPT_TARGET, subscriptionInScope } from './receipt-access'
+import { moneyScope, RECEIPT_TARGET, type ScopeCtx, subscriptionInScope } from './receipt-access'
 import { neverIssued } from './receipt-delivery'
 import { allocatable, assertTakesMoney } from './receipts.service'
 
@@ -140,6 +140,22 @@ export async function scopedReceipt(db: DbOrTx, ctx: Ctx, id: string): Promise<R
 /** The first day of `today`'s Lagos month. */
 const monthStart = (today: string) => `${today.slice(0, 7)}-01`
 
+/**
+ * Receipts that count on Finance's month figures (Receipts' month line, the overview's Collected
+ * tile, Home's *Collected this month*): numbered receipts (`kind = 'receipt'`: openings have no
+ * number), not reversed (held cash counts), received from `from` to `to` inclusive, within the
+ * member's companies and projects. A condition on `receipts` joined to `subscriptions`.
+ */
+export function countedReceiptsWhere(ctx: ScopeCtx, from: string, to: string): SQL {
+  return and(
+    moneyScope(ctx),
+    numbered,
+    sql`${receipts.status} <> 'reversed'`,
+    gte(receipts.receivedOn, from),
+    lte(receipts.receivedOn, to),
+  ) as SQL
+}
+
 export async function listReceipts(
   ctx: Ctx,
   input: z.output<typeof listReceiptsInput>,
@@ -171,12 +187,8 @@ export async function listReceipts(
   const { limit, offset } = pageOffset(input)
   // The month line counts receipts that count (not reversed), in naira, within the same scope.
   const month = and(
-    moneyScope(ctx),
-    numbered,
+    countedReceiptsWhere(ctx, monthStart(today), today),
     input.entityId ? eq(receipts.entityId, input.entityId) : undefined,
-    sql`${receipts.status} <> 'reversed'`,
-    gte(receipts.receivedOn, monthStart(today)),
-    lte(receipts.receivedOn, today),
   )
   const counted = (where: SQL | undefined) =>
     ctx.db

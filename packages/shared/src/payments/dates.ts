@@ -52,3 +52,20 @@ export function firstOnPlanDayAfter(anchor: string, after: string): string {
   while (addMonthsKeepDay(anchor, k) <= after) k++
   return addMonthsKeepDay(anchor, k)
 }
+
+/**
+ * A Lagos month as an inclusive range of calendar days, counted from `today` (a Lagos day):
+ * `offset` 0 is this month from its first day **to today** (Receipts' month line, so the
+ * overview's Collected tile and the page it opens agree); −1 is the whole previous month, −2 the
+ * one before, and so on.
+ */
+export function lagosMonthOf(today: string, offset: number): { from: string; to: string } {
+  if (!Number.isInteger(offset) || offset > 0) {
+    throw new RangeError('Offset must be 0 (this month) or a whole number of months back')
+  }
+  const [year, month] = parts(today)
+  const from = addMonthsKeepDay(`${pad(year, 4)}-${pad(month, 2)}-01`, offset)
+  if (offset === 0) return { from, to: today }
+  const [y, m] = parts(from)
+  return { from, to: `${from.slice(0, 8)}${pad(daysInMonth(y, m), 2)}` }
+}

@@ -1,9 +1,11 @@
-import { buildSchedule, lagosTodayIso } from '@vento/shared'
+import { buildSchedule, hasPermission, lagosTodayIso } from '@vento/shared'
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { notFound } from '@/lib/errors'
 import { financeHome } from '@/modules/finance/home.service'
+import { financeOverview } from '@/modules/finance/overview.service'
+import { listOwed } from '@/modules/finance/owed-read'
 import { member } from '@/orpc'
 import {
   archiveCollectionAccount,
@@ -34,6 +36,7 @@ import {
 } from './receipts-read'
 import { recordRefundPayment } from './refunds/refund-payments.service'
 import { refundForSubscription } from './refunds/refunds-read'
+import { previewManual, sendManual } from './reminders/manual'
 import { getPaymentSettings, setReminders } from './reminders/settings.service'
 import { requestReversal } from './reversal.service'
 import { emailStatement, statementPdf } from './statement/statement.service'
@@ -126,6 +129,17 @@ const refundRecordLimit = userRateLimit('finance.refunds.record', 20)
 const seeFinanceHome = requirePermission('finance', 'view', 'see the finance home')
 const homeLimit = userRateLimit('finance.home', 60)
 
+// Finance slice 1 (plan §5): the overview and Buyers who owe with Finance view; Send reminder from
+// Finance's page with Finance create (owner, Q1). The reminder service is Sales' own (the same
+// once-a-day rule and quiet hours), with the same caps as Sales' Send reminder.
+const seeOverview = requirePermission('finance', 'view', 'see the finance overview')
+const overviewLimit = userRateLimit('finance.overview', 60)
+const seeOwed = requirePermission('finance', 'view', 'see buyers who owe')
+const owedLimit = userRateLimit('finance.owed.list', 120)
+const remindBuyers = requirePermission('finance', 'create', 'send reminders to buyers')
+const remindPreviewLimit = userRateLimit('finance.reminders.preview', 30)
+const remindSendLimit = userRateLimit('finance.reminders.send', 30)
+
 const today = () => lagosTodayIso()
 
 export const financeRouter = {
@@ -133,6 +147,36 @@ export const financeRouter = {
     .use(seeFinanceHome)
     .use(homeLimit)
     .handler(({ context, input }) => financeHome(serviceContext(context), input, today())),
+  overview: member.finance.overview
+    .use(seeOverview)
+    .use(overviewLimit)
+    .handler(({ context, input }) => financeOverview(serviceContext(context), input, today())),
+  owed: {
+    list: member.finance.owed.list
+      .use(seeOwed)
+      .use(owedLimit)
+      .handler(({ context, input }) => listOwed(serviceContext(context), input, today())),
+  },
+  reminders: {
+    preview: member.finance.reminders.preview
+      .use(remindBuyers)
+      .use(remindPreviewLimit)
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        const preview = await previewManual(ctx, input.subscriptionIds, context.now())
+        // A promise to pay is Sales' call note: only people who see Sales see it here.
+        if (hasPermission(ctx.member.permissions, 'sales', 'view')) return preview
+        return { items: preview.items.map((i) => ({ ...i, promiseOn: null })) }
+      }),
+    send: member.finance.reminders.send
+      .use(remindBuyers)
+      .use(remindSendLimit)
+      .handler(({ context, input }) =>
+        sendManual(serviceContext(context), context.mailer, input, context.now(), {
+          via: 'finance',
+        }),
+      ),
+  },
   refunds: {
     get: member.finance.refunds.get
       .use(refundReadLimit)

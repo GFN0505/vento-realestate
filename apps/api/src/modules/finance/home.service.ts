@@ -1,4 +1,5 @@
 import {
+  addDays,
   Decimal,
   type FinanceHome,
   type financeHomeInput,
@@ -16,7 +17,6 @@ import { runQueries } from '@/db/run-queries'
 import {
   contacts,
   projects,
-  receipts,
   refundPayments,
   refunds,
   scheduleRows,
@@ -25,6 +25,7 @@ import {
 } from '@/db/schema'
 import { overdueTotals } from '@/modules/payments/ageing'
 import { moneyScope } from '@/modules/payments/receipt-access'
+import { collectedRows, monthFigureOf } from './collected'
 
 // Finance home (Sales slice 7 plan §5, payments slice 4–5): Finance's *Overdue* tile (the same SQL
 // as Sales' Overdue buyers), the MD's *Collected this month* and the *Refund due* queue, in one
@@ -51,32 +52,17 @@ function narrowed(input: Input): SQL | undefined {
   )
 }
 
-/** Counted receipts (openings left out) received this month, in naira at each receipt's rate. */
+/**
+ * Counted receipts received this month (to the month's end), in naira at each receipt's rate: the
+ * overview's Collected SQL (`collected.ts`), summed over companies and currencies.
+ */
 async function collected(ctx: Ctx, input: Input, month: { from: string; to: string }) {
-  const [row] = await ctx.db
-    .select({
-      ngn: sql<string>`coalesce(sum(${receipts.amountNgn}), 0)::text`,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(receipts)
-    .innerJoin(
-      subscriptions,
-      and(
-        eq(subscriptions.organizationId, receipts.organizationId),
-        eq(subscriptions.id, receipts.subscriptionId),
-      ),
-    )
-    .where(
-      and(
-        moneyScope(ctx),
-        narrowed(input),
-        eq(receipts.organizationId, ctx.organizationId),
-        eq(receipts.kind, 'receipt'),
-        sql`${receipts.status} <> 'reversed'`,
-        sql`${receipts.receivedOn} >= ${month.from}::date and ${receipts.receivedOn} < ${month.to}::date`,
-      ),
-    )
-  return { ngn: row?.ngn ?? '0', count: row?.count ?? 0 }
+  const rows = await collectedRows(ctx.db, ctx, narrowed(input), {
+    from: month.from,
+    to: addDays(month.to, -1),
+  })
+  const figure = monthFigureOf(rows, 'current')
+  return { ngn: figure.amountNgn, count: figure.count }
 }
 
 /**
