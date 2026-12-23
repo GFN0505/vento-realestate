@@ -1,6 +1,6 @@
 # Plan: Finance, slice 1 (the Finance overview and Buyers who owe)
 
-- **Status:** draft for the owner (23 Dec 2026). Three [questions](#11-questions-for-the-owner), each with a recommendation.
+- **Status:** approved (owner, 23 Dec 2026: all three [questions](#12-questions-for-the-owner) answered as recommended). Next: PR 1 `feat/finance-overview-api`.
 - **Spec:** [finance.md](../specs/finance.md) (approved 23 Dec 2026): *Slices* (row 1), *The overview*, *Permissions* (first row), *Acceptance criteria → Overview*, *UI copy* (Overview, Buyers who owe), *Departures*, *Screens*.
 - **Payments:** [payments-and-collections.md](../specs/payments-and-collections.md) slice 4 (ageing, reminders, `subscriptionMoney`). Ageing stays payments' read (decision 0042); this slice adds its "due this week" twin beside it.
 - **Journeys:** J-FIN-12 *See where the money stands* (`docs/journeys/05-finance.md`, `draft` → `built (slice 1)`); J-SAL-04 is unchanged (Sales' *Overdue buyers* keeps its page). Test: `apps/web/e2e/finance/finance-overview.spec.ts`.
@@ -229,6 +229,8 @@ Parallel: PR 2 can start once PR 1's `packages/shared` part is pushed (the contr
 - **Performance of two laterals per sale.** Measured in the perf tests before review; the fallback index is in §3.
 
 ## 12. Questions for the owner
+
+Decided 23 Dec 2026: the owner accepted all three as recommended.
 
 1. **Who can send a reminder from Buyers who owe?** Today only Sales edit can (Sales, Owner, Admin); the Finance role can't. **Recommend:** Finance create (Owner, Admin, Finance) on Finance's page, through new `finance.reminders` procedures that call the same reminder service, so Aisha can chase from her own page; the once-a-day limit and quiet hours are shared, so a buyer is never reminded twice in a day from two pages. Viewer reads only.
 2. **Which chip does Buyers who owe open on?** **Recommend:** *All* (overdue and due this week), so the page total equals the Owed to you tile the person just tapped; chips stay in the spec's order (Overdue, Due this week, All).

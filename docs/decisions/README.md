@@ -69,7 +69,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0061](0061-integration-secrets-and-paystack-per-company.md) | Integration secrets are sealed in their own domain; Paystack connects per company with gateway accounts and its own webhook route; amends 0041 for integration secrets only | accepted (23 Dec 2026) |
 | [0062](0062-tax-on-bills-vat-on-costs-and-wht-per-line-at-payment.md) | Tax on bills: VAT on costs per company, WHT per line at the payment date, an individual's TIN sealed and shown as the last 4 | accepted (23 Dec 2026; values unverified until the accountant confirms, Q15) |
 | [0063](0063-books-are-locked-through-a-date-and-refused-at-the-source.md) | Books are locked through a date per company, refused at the source by service and trigger; goods received post on the first open day | accepted (23 Dec 2026) |
-| [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | proposed (23 Dec 2026) |
+| [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | accepted (23 Dec 2026) |
 | [0065](0065-journals-bills-and-credit-notes-are-numbered-per-company.md) | Journals, bills and WHT credit notes are numbered per company | accepted (23 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)

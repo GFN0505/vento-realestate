@@ -1,7 +1,7 @@
 # 0064 · Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet
 
 - **Date:** 2026-12-23
-- **Status:** proposed (23 Dec 2026). The [Finance spec](../specs/finance.md) (M7, approved by the owner on 23 Dec 2026) leaves the mechanism to the architect.
+- **Status:** accepted (owner, 23 Dec 2026: accepted as recommended). The [Finance spec](../specs/finance.md) (M7, approved by the owner on 23 Dec 2026) leaves the mechanism to the architect.
 
 ## Context
 Vento Real Estate has no background-job system. Today's jobs are CLI commands run by the host's cron with `VENTO_CRON=1`: `sales sweep` every 15 minutes, `payments remind` hourly, and `approvals expire`, `files sweep` and `imports sweep` daily (RUNBOOK). Each one is idempotent, batched, logs counts only, and leaves nothing broken if it stops. Finance needs four more pieces of background work:
