@@ -1,7 +1,7 @@
 # 0055 · Finance opens on an overview; accounting sits one level down
 
 - **Date:** 2026-12-14
-- **Status:** accepted (owner, 14 Dec 2026: "Yes, record it", adopting the shape already agreed for Vento Hotels).
+- **Status:** accepted (owner, 14 Dec 2026: "Yes, record it", adopting the shape already agreed for Vento Hotels). Amended by [0058](0058-off-plan-revenue-waits-for-handover.md): no Profit tile in Release 1, Cash from the ledger, You owe from bills.
 
 ## Context
 Finance has two audiences. The owner, MD and finance manager want to know where the money stands: what came in, what's in the bank, who owes us, what we owe and which taxes are due. The accountant works in journals, the chart of accounts, the trial balance and closed months. Opening Finance on the ledger puts the accountant's tools in front of people who can't use them. Today `/finance` opens on Receipts, and no ledger exists yet, so the shape can be set before anything has to move.

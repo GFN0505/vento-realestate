@@ -1,7 +1,7 @@
 # 0043 · Receipts carry what the ledger needs; the ledger posts earlier receipts once when it ships
 
 - **Date:** 2026-12-08
-- **Status:** accepted (owner, 8 Dec 2026; payments slices 1–2 plan, question 2; payments question 12); built in Sales slice 3 PR 4 (`ledgerPost` is a no-op called in every receipt and reversal transaction)
+- **Status:** accepted (owner, 8 Dec 2026; payments slices 1–2 plan, question 2; payments question 12); built in Sales slice 3 PR 4 (`ledgerPost` is a no-op called in every receipt and reversal transaction) Refined by [0057](0057-books-start-on-a-date-and-earlier-money-is-covered-by-opening-balances.md): only sources dated after a company's ledger start date post; earlier ones are covered by its opening balances.
 
 ## Context
 Receipts ship in Release 1 with Sales slice 3; the general ledger is Finance's own later spec.

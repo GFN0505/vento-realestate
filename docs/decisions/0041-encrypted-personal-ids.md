@@ -1,7 +1,7 @@
 # 0041 · Encrypted personal IDs
 
 - **Date:** 2026-12-07
-- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 2 plan, question 1). **Built** in Sales slice 2 PR 1 (8 Dec 2026): `apps/api/src/pii/` (keyring, crypto, ID numbers, rotation), `pnpm pii rewrap` and `pnpm pii rotate-data-key`, migration 0049's `organization_data_keys` and `buyer_kyc` columns, the `redact()` backstop and `kyc.redaction.test.ts`. RUNBOOK §12 has the key handling.
+- **Status:** accepted (owner, 7 Dec 2026: Sales & CRM slice 2 plan, question 1). **Built** in Sales slice 2 PR 1 (8 Dec 2026): `apps/api/src/pii/` (keyring, crypto, ID numbers, rotation), `pnpm pii rewrap` and `pnpm pii rotate-data-key`, migration 0049's `organization_data_keys` and `buyer_kyc` columns, the `redact()` backstop and `kyc.redaction.test.ts`. RUNBOOK §12 has the key handling. Amended by [0061](0061-integration-secrets-and-paystack-per-company.md) for integration secrets only (opened at runtime, in their own domain).
 - **Amended by:** [0047](0047-application-files-held-for-review.md): ID numbers on applications are sealed for the application and re-sealed for the contact on Accept.
 
 ## Context

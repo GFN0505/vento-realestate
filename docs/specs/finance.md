@@ -1,6 +1,6 @@
 # Finance: ledger, bills, Paystack, bank matching and the month
 
-- **Status:** approved by the owner, 23 Dec 2026: all twenty owner questions answered as recommended (architect's feasibility check of 23 Dec 2026 folded in: M1–M7, S1–S16). Next: the architect's decision records and the plan for slice 1
+- **Status:** approved by the owner, 23 Dec 2026: all twenty owner questions answered as recommended (architect's feasibility check of 23 Dec 2026 folded in: M1–M7, S1–S16). Decision records 0056–0065 written 23 Dec 2026; slice 1 plan in [finance-slice-1.md](../plans/finance-slice-1.md)
 - **Module:** Finance (`finance`). Daily money work (overview, receipts, bank accounts, bills, taxes) is Finance; the accountant's tools sit in an **Accounting** sub-menu with their own permission module (decision 0055). The ledger is its own code module (`modules/ledger`) with a seam; payments' `ledger-seam.ts` and Projects' goods received hand their calls to it.
 - **Journeys:** J-FIN-02, J-FIN-03, J-FIN-06, J-FIN-08 (rewritten), J-FIN-01, J-FIN-04, J-FIN-05, J-FIN-09 (small changes), J-FIN-07 (R3), new J-FIN-10 *Start a company's books*, J-FIN-11 *Post a manual journal*, J-FIN-12 *See where the money stands*. See [Journeys](#journeys).
 - **Screens:** see [Screens this spec touches](#screens-this-spec-touches)
@@ -479,7 +479,7 @@ Accounting → **Month locking** → November checklist → **Revalue at 30 Nov*
 Chart of accounts (one per organization, Q2); ledger entry details; ledger start date; opening balances; covered by opening balances; buyer money held; posting role; control account; locked through; close checklist; bank item; bank account kind and gateway account; Paystack clearing, settlement, suspense; Unmatched money in; revaluation; vendor bill; goods received not billed; WHT category, credit note, remittance; VAT on costs; vendor tax details; Accounting permission; new approvable actions; new statutory codes and units; intercompany in R1; revenue recognition default at handover.
 
 ## Decision records needed
-For the architect, before slice 2's plan:
+Written 23 Dec 2026 as [0056](../decisions/0056-the-ledger-is-its-own-module-and-posts-once-per-source-and-event.md)–[0065](../decisions/0065-journals-bills-and-credit-notes-are-numbered-per-company.md), in this order (0064, jobs, is `proposed`). What each covers:
 1. **The ledger:** its own module and seam, tables, guards (balance, append-only, mirror, idempotency, lock and start triggers on source tables), posting by role, the (source, id, event) list, entry date vs posted at, adjust-to-closing revaluation, rounding lines, NGN pinned.
 2. **Ledger start and opening balances** (refines 0043, amends 0048): covered sources, the four worked-out lines, the freeze once sent, fresh entries for covered reversals, opening positions after the start posting to 3200, the catch-up.
 3. **Off-plan revenue at handover**, no receivable for instalments in R1; refund due from the refund row (0051).
