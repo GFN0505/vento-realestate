@@ -17,26 +17,30 @@
 ## J-FIN-02 · Paystack payment lands automatically
 **Who / how often:** Nobody acts; finance reviews exceptions.
 
-**Steps**
-1. Buyer transfers to their dedicated virtual account (or pays by card from the portal).
-2. Paystack webhook → verified signature → transaction verified with Paystack → receipt created and allocated as in J-FIN-01.
-3. Buyer gets the receipt on WhatsApp; the sales agent's timeline shows it.
-4. If the amount can't be allocated (no open instalment, unknown account): it lands in the *Unmatched receipts queue* for finance.
+**Starts from:** Once per company: *Settings → Integrations → Paystack* (Aisha asks, Olumide approves). Then nobody acts.
 
-**Watch for:** duplicate webhooks (idempotent by Paystack reference); webhook before the subscription exists; Paystack fees posted as a separate expense line.
-**Test:** `e2e/finance/paystack-webhook.spec.ts` (with the Paystack test-mode fixtures) **Status:** draft
+**Steps** (per [the finance spec](../specs/finance.md), slices 11–13, which take over payments slice 7)
+1. *Integrations (Paystack):* Aisha types the company's secret and public keys, picks the account Paystack settles to, **Test connection** (1), **Send for approval** (2). The keys wait encrypted on a pending connection; Olumide **Approve** in the *Approvals inbox*. On approval the company gets a Paystack gateway account (never on letters) and each buyer with a live sale gets a dedicated virtual account, shown first on new letters, reminders and statements.
+2. Adaeze transfers ₦2,479,167 to her virtual account (or pays by card from a payment link or the portal's **Pay now**).
+3. Paystack's webhook → signature checked with that company's key → event stored → Vento Real Estate verifies the transaction with Paystack → a receipt on SUB-0142, allocated oldest due first, emailed to Adaeze (WhatsApp once `platform.whatsapp` ships). Money that reaches two of her sales in that company becomes two receipts with one Paystack reference.
+4. Anything uncertain (unknown virtual account, a sale that no longer takes money, a date in a locked month or before the books started, a currency other than NGN) lands in *Unmatched money in* with the reason; finance **Find buyer** → **Match and issue receipt**.
+
+**Behind the scenes:** receipt entry Dr Paystack clearing / Cr buyer money held; Paystack's fee from the verified transaction, posted once per transaction (Dr payment processing fees / Cr clearing); a daily pull at 06:00 posts each settlement (Dr bank / Cr clearing) and flags any that don't add up; unmatched money posts Dr clearing / Cr suspense and moves to buyer money held when matched. Webhooks are never gated by the flag.
+**Watch for:** duplicate or out-of-order events (no-ops); a bad signature (401, nothing stored); Paystack asking for BVN validation for the company's category (no virtual accounts, payment links only; a BVN never enters Vento Real Estate); a settlement short of its payments (flagged, never plugged); disconnecting (no new virtual accounts; money already on its way is still recorded).
+**Target:** under a minute from payment to receipt, no clicks. **Test:** `e2e/finance/paystack-webhook.spec.ts` (with the Paystack test-mode fixtures) **Status:** draft
 
 ## J-FIN-03 · Import a bank statement and match
 **Who / how often:** Finance officer, daily or weekly.
 **Starts from:** *Bank accounts* → "Import statement".
 
-**Steps**
-1. Upload the bank's CSV/Excel export; bank format remembered per account.
-2. *Bank statement import and matching:* each credit line with a suggested match (by reference, amount and name rules; AI suggestions if the add-on is on, J-AI-02).
-3. Confirm matches one by one or "Confirm all exact matches". Unmatched lines can be matched manually or left for later.
+**Steps** (finance spec, slice 14, which takes over payments slice 8)
+1. *Bank accounts* → Wema ··6789 ⋯ **Import statement** (1): upload the bank's CSV or Excel export; the columns are remembered per account. Lines already imported are skipped ("12 lines already imported").
+2. **Import 42 lines** (2). *Bank statement import and matching* shows each credit with its match, by exact rules only: *Already recorded · RCT-0031* (same account and amount within 3 days), a Paystack settlement, *Exact · SUB-0142* (the narration has a SUB number and the amount is what's due), or *Check · amount differs*.
+3. **Confirm 31 exact matches · ₦96,400,000.00** (3). *Check* lines are confirmed one by one. Everything else waits in *Unmatched money in*: **Find buyer** → **Match and issue receipt**, or **Not buyer money** → *Record bank item* (bank charges, interest, WHT deducted by the bank) or *Leave for later*.
 
-**Behind the scenes:** confirmed lines become receipts (J-FIN-01 logic); lines already recorded manually are detected and linked instead of duplicated; reconciliation status per bank account.
-**Test:** `e2e/finance/statement-matching.spec.ts` **Status:** draft
+**Behind the scenes:** a confirmed line becomes a receipt (J-FIN-01 logic) and posts like one; a line linked to an existing receipt or settlement posts nothing; a bank item posts at once with no approval. The account shows its balance check: statement closing balance against the ledger ("Agrees" or "Differs by ₦45,000.00").
+**Watch for:** overlapping statements (no doubles); a SUB number with a different amount (never in the bulk confirm); a foreign account (the line's currency, the FX rate for its date); debits are not matched in Release 1 (R2). AI suggestions only with the add-on (J-AI-02), never confirmed without a person.
+**Target:** a 200-line statement in under 3 minutes, 3 clicks. **Test:** `e2e/finance/statement-matching.spec.ts` **Status:** draft
 
 ## J-FIN-04 · Receive a diaspora payment in GBP
 **Who / how often:** Finance officer, weekly.
@@ -63,16 +67,18 @@ While it waits, the receipt shows "Reversal waiting for approval by …" (with *
 **Test:** `e2e/finance/reverse-receipt.spec.ts` **Status:** built (changed: the sheet lists what comes off each row)
 
 ## J-FIN-06 · Pay a contractor bill with WHT
-**Who / how often:** Finance officer, weekly.
-**Starts from:** *Vendor bills and payments* → "New bill", or from a received PO.
+**Who / how often:** Finance officer, weekly; finance manager approves.
+**Starts from:** *Bills* → **New bill**, or from a received PO.
 
-**Steps**
-1. Bill: vendor, invoice number, date, lines (from the PO if linked), VAT if charged.
-2. "Pay": amount, bank account. WHT worked out on the amount before VAT, from the current statutory rule for that vendor type and service (the higher no-TIN rate applies if the vendor has no TIN) ("WHT 5%: ₦1,250,000 withheld; pay ₦23,750,000").
-3. Payment approval if above the threshold. Record payment. WHT credit note generated for the vendor.
+**Steps** (finance spec, slices 8–10)
+1. *Vendor bills and payments* → **New bill** (1) → vendor BUA Distributors Ltd → **From PO-0007** (2): lines fill with what's received and not billed at the PO rate (2,000 bags × ₦9,800 = ₦19,600,000.00, VAT 7.5% ₦1,470,000.00). Invoice number BUA-INV-55821, bill date, due date (30 days). Each line has a **WHT category**, pre-filled from the vendor (contractor → *Building construction*, vendor → *Supply of goods*). **Send for approval** (3).
+2. Aisha **Approve a bill** in the *Approvals inbox* (the maker can't approve; owners may add an Owner step above ₦10,000,000).
+3. Bill → **Record payment** (1): amount of the bill to settle (all by default), paid on, from account, reference. WHT is worked out per line on the amount before VAT, at the rule for that category in force on the payment date: "WHT 2% · supply of goods: ₦392,000.00 kept back. Pay ₦20,678,000.00 from the bank." **Pay ₦20,678,000.00** (2). For Lagos Roofing Co.'s ₦25,000,000 roofing bill the category is building construction, **2%** (₦500,000.00), not 5%.
+4. *Taxes:* "WHT to NRS · ₦892,000.00 · due 21 Jan 2027" → **Record remittance** (1) → the NRS receipt reference → **Record ₦892,000.00 remittance** (2) → **Email credit notes** (3). Each *WHT credit note* (WHT-CN-0001 per company) shows the authority and reference.
 
-**Behind the scenes:** ledger: Dr payable, Cr bank, Cr WHT payable; WHT appears on the tax summary for remittance; vendor without TIN flagged.
-**Test:** `e2e/finance/vendor-bill-wht.spec.ts` **Status:** draft
+**Behind the scenes:** each goods received note already posted Dr property under development / Cr goods received not billed. The bill posts Dr goods received not billed, VAT added to the project's cost (or input VAT for a company that claims it back) / Cr trade payables. The payment posts Dr trade payables / Cr bank and Cr WHT payable (NRS for companies, the state IRS for individuals). The remittance clears WHT payable. No second approval on the payment: the bill's approval is the control and the payment records what the bank paid.
+**Watch for:** no TIN (WHT doubled to 4%: "Add Lagos Roofing Co.'s TIN to withhold 2%."); part payment (WHT pro rata; the bill is part paid); a small business under ₦2,000,000 for the month (no WHT, rule shown); more than is received on the PO (refused); a price different from the PO (amber, on the approval); the same invoice twice (refused); a missing WHT rule (refused, never 0%); a date in a locked month; an individual vendor's TIN shown as last 4 only.
+**Target:** bill in 3 clicks, payment in 2, under a minute. **Test:** `e2e/finance/vendor-bill-wht.spec.ts` **Status:** draft
 
 ## J-FIN-07 · Draw down construction finance
 **Who / how often:** Finance manager, monthly or per milestone.
@@ -82,20 +88,23 @@ While it waits, the receipt shows "Reversal waiting for approval by …" (with *
 1. Facility detail: limit, drawn, available, rate, tenor, repayment schedule.
 2. "Record drawdown": amount, date, purpose (linked to project phase), bank's disbursement reference.
 
-**Behind the scenes:** ledger entries in the SPV; interest accrual schedule; facility headroom shown on the executive home.
+**Behind the scenes:** ledger entries in the SPV: drawdown Dr bank (or Dr trade payables when the bank pays the contractor) / Cr construction loans; monthly interest accrual (e.g. ₦500,000,000 × 24% × 31/365 = ₦10,191,780.82) Dr borrowing costs in the project while it's actively being built (IAS 23), Dr interest expense when suspended or substantially complete / Cr interest payable, inputs stored; repayments Dr loan and interest / Cr bank. Facility headroom on the overview and the executive home.
+**Release:** R3 ([finance spec](../specs/finance.md), *Construction finance is R3*): capitalising interest needs locked months and a trusted project cost from Release 1. Until then a drawdown is a manual journal on construction loans with a memo.
 **Test:** `e2e/finance/facility-drawdown.spec.ts` **Status:** draft
 
 ## J-FIN-08 · Close the month and produce statements
 **Who / how often:** Finance manager, monthly.
-**Starts from:** *Period close and lock*.
+**Starts from:** Accounting → *Period close and lock*.
 
-**Steps**
-1. Checklist per entity: unmatched receipts cleared, bank reconciled, revenue recognition run done, payroll posted, intercompany balanced, FX revaluation done. Each item links to its screen.
-2. "Close October 2026" (approval rule). The period locks; postings into it are blocked.
-3. *Financial statements:* trial balance, P&L, balance sheet, cash flow per entity or consolidated; export PDF/Excel.
+**Steps** (finance spec, slices 6, 7 and 15)
+1. *Period close and lock:* the November checklist for Victoria Gardens Dev. Ltd, each item worked out (never ticked) and linking to its screen: no cash held for AML review, unmatched money cleared and suspense nil, Paystack clearing equals unsettled payments, each bank account agrees with its statement, goods received over 60 days with no bill, WHT ready to remit, revaluation run, control accounts equal their records, opening balance equity nil, companies' pairs agree. Items whose feature isn't on are left out.
+2. *FX rates* → **Revalue at 30 Nov** (1): each foreign bank balance at the closing rate, with the difference → **Post revaluation** (2). Buyer money held is never revalued.
+3. **Lock November** (3): "Nothing dated 1–30 Nov can be recorded after this. Reports still work." With open items, a reason is required. No approval: locking only restricts. The company now reads "Locked through 30 Nov 2026".
+4. *Financial statements:* trial balance, P&L and balance sheet per company, or All companies as a plain sum labelled not consolidated; **Export** to Excel, CSV or PDF for the outside accountant.
 
-**Watch for:** reopening a period (approval, audit event, reason); intercompany out of balance (blocks consolidation, shows the difference).
-**Test:** `e2e/finance/period-close.spec.ts` **Status:** draft
+**Behind the scenes:** anything dated in a locked month is refused at the source (receipts, reversals, endings, bills, payments, remittances, journals, bank items); a goods received note saved offline for a locked month posts on the first open day with a memo. The P&L shows no sales revenue: sales count at handover (R3). Retained earnings are worked out, never posted.
+**Watch for:** reopening (*Reopen a month*, Owner by default, reason, every later month reopens with it; a sole owner may approve their own, marked in the audit trail); an approval approved after the lock with a date in it (expires); the start date's month (opening balances only). Consolidation with eliminations, cash flow, revenue recognition and payroll items are R3 and R4.
+**Target:** 3 clicks from the checklist. **Test:** `e2e/finance/period-lock.spec.ts` **Status:** draft
 
 ## J-FIN-09 · Set up payment plans and collection accounts
 **Who / how often:** MD or admin for plans, finance manager for accounts; once at go-live, then rarely.
@@ -111,3 +120,43 @@ While it waits, the receipt shows "Reversal waiting for approval by …" (with *
 **Done when:** the plan step in a new subscription offers the plans with the default selected, and the letter of offer shows the account.
 **Watch for:** a member without Settings edit sees plans read-only; deleting a plan in use ("24 months is used by 33 subscriptions. Retire it instead."); retiring the default ("Pick another default first."); a plan's currency with no account (Finance queue "No GBP account for Parkview Residences SPV Ltd" and the letter says "Payment details will follow from our finance team."); a 10-digit check on Nigerian account numbers.
 **Target:** under 3 minutes for both. **Test:** `e2e/finance/plans-and-accounts.spec.ts`, `e2e/finance/reminders-switch.spec.ts` **Status:** built (plans in Sales slice 3 PR 5; collection accounts in Payments slice 2 PR 7: *Finance → Bank accounts* or ⌘K **Add bank account**; archive has Undo, archived accounts can be restored)
+
+## J-FIN-10 · Start a company's books
+**Who / how often:** Accountant, once per company at go-live; the MD approves.
+**Starts from:** Setup checklist "Start your books", *Accounting → Books settings*, or ⌘K.
+
+**Steps** ([finance spec](../specs/finance.md), slice 3)
+1. *Books settings and opening balances* for Victoria Gardens Dev. Ltd (1): "Books in Vento Real Estate start after" 30 Nov 2026 (pre-filled: the last day of the month before the company's first receipt); "VAT on costs": *Add to the cost (sells only land or buildings)* (pre-filled).
+2. **Opening balances** (2): **Import trial balance** from the old books (account code, project where needed, amount) or type lines. Four lines are already there and can't be typed: buyer money held (per sale, from receipts on or before the start), buyer charges held, refunds payable and goods received not billed. "Balanced".
+3. **Send for approval** (3). From now on, nothing dated on or before 30 Nov can be recorded for this company.
+4. Olumide **Approve opening balances** (4). Toast "Books started for Victoria Gardens Dev. Ltd"; a banner "Posting 214 records since 1 Dec 2026…" until the catch-up finishes.
+
+**Behind the scenes:** the chart is the organization's, switched on for the company; each bank account gets its own ledger account. On approval the catch-up posts every receipt, reversal, refund, goods received note and Paystack record dated after the start, once, in date order; earlier ones are marked covered by opening balances. A receipt from before the start reversed later posts a fresh entry on its own day.
+**Done when:** the trial balance at 1 Dec equals the old books' closing balances and receipts from December appear in Journals.
+**Watch for:** a company not based in NGN (refused); the worked-out lines changing while waiting (the request expires: "The opening balances changed since they were sent. Check them and send again."); anything left on opening balance equity (shown on the close checklist); a sales register imported after the start (posts against opening balance equity; refused once a later month is locked); a sole owner (may approve their own, marked in the audit trail).
+**Target:** 4 clicks plus the import. **Test:** `e2e/finance/books-start.spec.ts` **Status:** draft
+
+## J-FIN-11 · Post a manual journal and record a bank item
+**Who / how often:** Accountant, weekly; finance manager approves.
+**Starts from:** *Accounting → Journals* → **New journal**, ⌘K "New journal", or a statement line in *Unmatched money in*.
+
+**Steps** (finance spec, slice 5)
+1. *Manual journal* (1): company, date, description, lines (account, debit or credit, project or other company where the account needs it). "Debits ₦1,250,000.00 · Credits ₦1,250,000.00 · Balanced". **Send for approval** (2).
+2. Aisha **Approve ₦1,250,000.00 journal** in the *Approvals inbox*. It posts with the next JE number.
+3. Bank item: on an imported statement line, **Not buyer money** → *Record bank item* → *Bank charges* → **Record ₦2,350.00 bank charges** (2 clicks). It posts at once and the line is matched.
+
+**Behind the scenes:** drafts can be edited until sent; posted entries never change. **Reverse journal** on a manual entry goes through the same approval and posts a mirror. Lines on due from or due to related companies need the other company and feed the *Between companies* check.
+**Watch for:** unbalanced drafts (can't be sent); no approval rule (refused before saving); the maker approving (refused); a line on buyer money held or another account Vento Real Estate posts itself (refused without Accounting approve and a reason); a locked month.
+**Target:** 2 clicks, then the approver's 1. **Test:** `e2e/finance/manual-journal.spec.ts` **Status:** draft
+
+## J-FIN-12 · See where the money stands
+**Who / how often:** MD, finance manager, daily, often on a phone.
+**Starts from:** *Finance* in the sidebar or bottom tabs.
+
+**Steps** (finance spec, slice 1, with tiles added by later slices)
+1. *Finance overview* for All companies or one company: **Collected this month** with last month, **Owed to you**, **Cash**, **You owe**, **Spent**, **Taxes due next**. Tiles whose feature isn't on are left out. No Profit tile in Release 1: sales count as income at handover.
+2. **Owed to you** (1) → *Buyers who owe*: overdue and due this week, **Send reminder** per buyer. **You owe** → *Bills to pay*. **Cash** → *Bank accounts*. A quiet **Profit and loss** link explains why there's no sales revenue yet.
+
+**Behind the scenes:** every figure is per company, foreign amounts per currency beside NGN totals, and only what the member's company and project limits allow.
+**Watch for:** a member limited to one company (no All companies); nothing collected yet ("No money in yet this month." → **Record receipt**); a weak connection (skeletons in the final layout).
+**Target:** 0 clicks to read, 1 to drill in, under 2 seconds on a phone. **Test:** `e2e/finance/finance-overview.spec.ts` **Status:** draft
