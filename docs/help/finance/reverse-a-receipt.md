@@ -16,8 +16,13 @@ The approver opens it from **Approvals**. Whoever recorded the receipt can't app
 **Once approved**
 The receipt shows **Reversed** with the reason, its amount is struck through in the list, and it no longer counts towards what the buyer has paid. The subscription doesn't move back. Find reversed receipts under the **Reversed** filter on **Finance → Receipts**.
 
+**If the plan was rescheduled**
+- A reversal can be asked for while a new schedule waits for approval. If the reversal is approved first, the waiting reschedule expires and Sales asks again on the new figures.
+- If the receipt paid part of an instalment that was later rescheduled, that paid part is a row of its own on the plan, marked "part". Reversing the receipt makes that row unpaid again, overdue from its old date, and the balance rises by the same amount.
+
 **Who can ask**
 People whose role can edit in Finance.
 
 **Related**
 - [Record a receipt](record-a-receipt.md)
+- [Reschedule a payment plan](../sales/reschedule-a-payment-plan.md)

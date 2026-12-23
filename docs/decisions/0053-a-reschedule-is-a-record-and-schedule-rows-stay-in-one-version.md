@@ -1,7 +1,7 @@
 # 0053 · A reschedule is a record, and schedule rows stay in one version
 
 - **Date:** 2026-12-20
-- **Status:** accepted (owner, 20 Dec 2026; [reschedule spec](../specs/reschedule-a-payment-plan.md), from the architect's feasibility check). Amends 0042. Not built yet (payments slice 6).
+- **Status:** accepted (owner, 20 Dec 2026; [reschedule spec](../specs/reschedule-a-payment-plan.md), from the architect's feasibility check). Amends 0042. Built in Sales slice 8 PR 2–3: `schedule_reschedules` (0086, guards 0087), `schedule_rows.split_from_row_id` marks the part row, `notMovedSql` and `allocation-readers.test.ts`. The import Undo check reads "has a reschedule".
 
 ## Context
 0042 and the payments spec said a reschedule makes "version 2" of a sale's schedule rows. On main, the schedule guard (`schedule_rows_balance`, migration 0074), the money read, automatic reminders and the Finance home all read only the live rows of the newest version. Version 2 rows would therefore have to carry the paid rows forward. But receipt allocations point at a row id and are append-only, so copied paid rows would read as unpaid and their money as credit. Making every reader look at "live rows of any version" means rewriting the guard and about eight tuned money queries.

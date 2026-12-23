@@ -52,7 +52,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-02 | Lead to site inspection to sale | Sales agent | [04-sales](04-sales.md) | draft |
 | J-SAL-03 | New subscription with a payment plan | Sales agent | [04-sales](04-sales.md) | draft |
 | J-SAL-04 | Chase overdue instalments | Sales manager | [04-sales](04-sales.md) | built |
-| J-SAL-05 | Reschedule a payment plan | Sales manager + approver | [04-sales](04-sales.md) | draft |
+| J-SAL-05 | Reschedule a payment plan | Sales manager + approver | [04-sales](04-sales.md) | built (slice 8) |
 | J-SAL-06 | Default, cancel and refund | Sales manager + finance | [04-sales](04-sales.md) | built (slice 7) |
 | J-SAL-07 | Allocate and hand over a unit | Sales, PM, facility | [04-sales](04-sales.md) | draft |
 | J-SAL-08 | Pay a realtor's commission | Sales manager + finance | [04-sales](04-sales.md) | draft |

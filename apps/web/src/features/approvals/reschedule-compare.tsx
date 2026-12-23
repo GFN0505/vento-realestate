@@ -9,7 +9,7 @@ import { SHEET_COPY } from '@/features/subscriptions/detail/reschedule/reschedul
 import { isNotFound } from '@/lib/error-data'
 import { orpc } from '@/lib/orpc'
 import { cn } from '@/lib/utils'
-import { newRows, nowRows } from './reschedule-compare-rows'
+import { compareRateLine, newRows, nowRows } from './reschedule-compare-rows'
 import { RescheduleCompareSkeleton } from './reschedule-compare-skeleton'
 
 const { columns } = RESCHEDULE_WORDS
@@ -30,7 +30,8 @@ export function rescheduleRequestViewQuery(requestId: string) {
 
 /**
  * The approval detail's schedules for a reschedule (board Approvals, Sales slice 8 plan §6):
- * *Now* and *New* side by side once the pane is wide enough, under the facts table (balance,
+ * *Now* and *New* side by side once the pane fits both tables (896 px: a Now row with a part
+ * label and "Partially paid" needs ~400 px), stacked below that, under the facts table (balance,
  * monthly, ends, overdue cleared, reschedules before come from the request's summary). On phones
  * *New* shows and the current schedule waits behind **Show the current schedule**.
  */
@@ -69,6 +70,7 @@ function Compare({ v }: { v: RescheduleRequestView }) {
   const id = useId()
   const nowRef = useRef<HTMLElement>(null)
   const nowTitle = v.status === 'pending' ? columns.now : WHEN_ASKED
+  const rate = compareRateLine(v)
   // Phones: the revealed schedule opens below the new rows, so bring it into view.
   useEffect(() => {
     if (!current) return
@@ -77,8 +79,8 @@ function Compare({ v }: { v: RescheduleRequestView }) {
   }, [current])
   return (
     <div className="@container flex flex-col gap-2">
-      {/* Now | New once the pane is wide; on phones New leads and Now waits behind the button. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @md:grid-cols-2">
+      {/* Now | New once both tables fit, stacked below; on phones New leads and Now waits. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
         <Button
           type="button"
           variant="outline"
@@ -108,6 +110,7 @@ function Compare({ v }: { v: RescheduleRequestView }) {
           <ScheduleTable caption={`${columns.new} schedule`} rows={newRows(v)} dateColumn={false} />
         </section>
       </div>
+      {rate && <p className="text-muted-foreground text-xs">≈ ₦ {rate}</p>}
       <p className="text-muted-foreground text-xs">{RESCHEDULE_WORDS.noCharges}</p>
     </div>
   )

@@ -24,7 +24,7 @@ import {
   staleMessage,
   stepText,
 } from '@vento/shared'
-import { and, eq, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { whoCanGrant } from '@/access/who-can-grant'
@@ -43,7 +43,7 @@ import { APPROVER_ORDER, loadRules } from '@/approvals/rules'
 import type { DbOrTx } from '@/db/client'
 import { rawTimestamp } from '@/db/raw'
 import { runQueries } from '@/db/run-queries'
-import { approvalDecisions, entities } from '@/db/schema'
+import { approvalDecisions, auditEvents, entities } from '@/db/schema'
 import { forbidden, notFound } from '@/lib/errors'
 import { pageOffset } from '@/lib/paginate'
 
@@ -282,9 +282,12 @@ export async function getApproval(ctx: ServiceContext, id: string): Promise<Appr
       policy: string
       expires_at: Date | string
       exclusions: { userId: string; reason: string }[]
+      subject_type: string
+      subject_id: string
     }
   >(sql`
-    select ${ROW_COLUMNS}, r.module, r.policy, r.expires_at, r.exclusions
+    select ${ROW_COLUMNS}, r.module, r.policy, r.expires_at, r.exclusions, r.subject_type,
+      r.subject_id
     from approval_requests r
     left join entities e on e.id = r.entity_id and e.organization_id = r.organization_id
     where r.organization_id = ${ctx.organizationId} and r.id = ${id}${accessFilter(ctx)}`)
@@ -364,12 +367,9 @@ export async function getApproval(ctx: ServiceContext, id: string): Promise<Appr
       standing.isMaker && pending
         ? await reviewerHint(ctx.db, ctx.organizationId, id, texts.get(record.current_step))
         : null,
-    endedNote: endedNote(
-      record.status,
-      record.ended_reason,
-      summary.recordLabel,
-      record.maker_name,
-    ),
+    endedNote:
+      (await pluginStaleNote(ctx.db, ctx.organizationId, record)) ??
+      endedNote(record.status, record.ended_reason, summary.recordLabel, record.maker_name),
     expiresAt: (rawTimestamp(record.expires_at) ?? new Date(0)).toISOString(),
   }
 }
@@ -386,6 +386,38 @@ async function reviewerHint(
   if (people.length === 1) return `${named[0]} will review it.`
   if (people.length === 2) return `${named[0]} or ${named[1]} will review it.`
   return `Someone with the ${stepWords ?? 'approver'} role will review it.`
+}
+
+/**
+ * The note the plug-in stored on the request's `approval.expired` event, for plug-ins that opt in
+ * with `ownStaleNote` (other plug-ins store notes too but keep the generic stale line).
+ */
+async function pluginStaleNote(
+  db: DbOrTx,
+  organizationId: string,
+  record: Pick<RowRecord, 'id' | 'action_key' | 'status' | 'ended_reason'> & {
+    subject_type: string
+    subject_id: string
+  },
+): Promise<string | null> {
+  if (record.status !== 'expired' || record.ended_reason !== 'stale') return null
+  if (!isApprovalActionKey(record.action_key)) return null
+  if (!approvalPlugins()[record.action_key].ownStaleNote) return null
+  const [event] = await db
+    .select({ note: sql<string | null>`${auditEvents.metadata}->>'note'` })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.organizationId, organizationId),
+        eq(auditEvents.targetType, record.subject_type),
+        eq(auditEvents.targetId, record.subject_id),
+        eq(auditEvents.action, 'approval.expired'),
+        sql`${auditEvents.metadata}->>'approvalRequestId' = ${record.id}`,
+      ),
+    )
+    .orderBy(desc(auditEvents.createdAt))
+    .limit(1)
+  return event?.note || null
 }
 
 function endedNote(

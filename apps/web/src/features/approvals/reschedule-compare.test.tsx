@@ -3,7 +3,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { buildReschedule, type RescheduleRequestView } from '@vento/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { tundeStart } from '@/features/subscriptions/detail/reschedule/reschedule.fixture'
+import {
+  chidiStart,
+  tundeStart,
+} from '@/features/subscriptions/detail/reschedule/reschedule.fixture'
 import { holdNetwork } from '@/test/hold-network'
 import { RescheduleCompare, rescheduleRequestViewQuery } from './reschedule-compare'
 import { newRows } from './reschedule-compare-rows'
@@ -13,21 +16,20 @@ holdNetwork()
 const REQUEST = '01900000-0000-7000-8000-0000000000c1'
 
 /** Tunde's request: 12 months from 1 Feb 2027, frozen as `requestView` gives it. */
-function tundeView(): RescheduleRequestView {
-  const start = tundeStart()
+function tundeView(start = tundeStart(), nextDueOn = '2027-02-01'): RescheduleRequestView {
   const built = buildReschedule({
     lines: start.lines,
-    currency: 'NGN',
-    ngnRate: null,
+    currency: start.currency,
+    ngnRate: start.rate?.rate ?? null,
     months: 12,
-    nextDueOn: '2027-02-01',
+    nextDueOn,
     today: start.today,
   })
   if (!built.totals) throw new Error('Tunde’s fixture should build')
   return {
     status: 'pending',
     subscriptionId: start.subscription.id,
-    inputs: { months: 12, nextDueOn: '2027-02-01' },
+    inputs: { months: 12, nextDueOn },
     reason: 'more_time',
     note: 'Bonus in February',
     now: start.lines.map((l) => ({
@@ -40,10 +42,13 @@ function tundeView(): RescheduleRequestView {
     })),
     new: built.rows,
     totals: built.totals,
-    currency: 'NGN',
-    rate: null,
+    currency: start.currency,
+    rate: start.rate,
   }
 }
+
+/** Chidi's pound sale at ₦1,960/£ (CBN), rescheduled the same way. */
+const chidiView = () => tundeView(chidiStart(), '2027-06-14')
 
 function show(view: RescheduleRequestView) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -64,6 +69,30 @@ describe('RescheduleCompare', () => {
     expect(within(next).getAllByText('₦2,450,000.00').length).toBeGreaterThan(0)
     expect(within(now).getAllByText('Overdue').length).toBeGreaterThan(0)
     expect(screen.getByText('No interest or charges are added.')).toBeInTheDocument()
+  })
+
+  it('goes side by side only once both tables fit, as the skeleton does', () => {
+    show(tundeView())
+    const grid = screen.getByRole('region', { name: 'Now schedule' }).parentElement
+    // @md (448 px) clipped the Now table's Status column at 1440 (UI review A1).
+    expect(grid).toHaveClass('@4xl:grid-cols-2')
+    expect(grid).not.toHaveClass('@md:grid-cols-2')
+  })
+
+  it('keeps each pound row to its own “≈ ₦” and says the rate once', () => {
+    show(chidiView())
+    const now = screen.getByRole('region', { name: 'Now schedule' })
+    expect(within(now).getAllByText('£2,450.00').length).toBeGreaterThan(0)
+    expect(within(now).getAllByText('≈ ₦4,802,000').length).toBeGreaterThan(0)
+    const next = screen.getByRole('region', { name: 'New schedule' })
+    expect(within(next).getAllByText(/^≈ ₦[\d,]+$/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/≈ ₦[\d,]+ at /)).toBeNull()
+    expect(screen.getAllByText('≈ ₦ at ₦1,960/£, CBN')).toHaveLength(1)
+  })
+
+  it('says no rate on a naira plan', () => {
+    show(tundeView())
+    expect(screen.queryByText(/^≈ ₦ at/)).toBeNull()
   })
 
   it('opens the new rows six at a time, then Show all 12 rows', async () => {
