@@ -54,7 +54,7 @@ import {
   StaleError,
 } from './errors'
 import {
-  type AfterCommitDeps,
+  type AfterCommit,
   type ApprovalPlugin,
   type Approver,
   type ExecuteResult,
@@ -319,7 +319,7 @@ export type DecideResult = {
   notice: string
   ran: boolean
   emails: EmailMessage[]
-  afterCommit: ((deps: AfterCommitDeps) => Promise<void>) | null
+  afterCommit: AfterCommit | null
 }
 
 /** The action's own checks refused when it was about to run: the request is out of date. */

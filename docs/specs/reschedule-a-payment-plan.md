@@ -280,10 +280,12 @@ Raised by the architect's [build plan](../plans/sales-and-crm-slice-8.md); all t
 3. **Who can Ask again.** *Owner's decision:* anyone with Sales edit and access to the sale, not only whoever asked first. *Why:* that person may be away.
 
 ## Build questions (decided)
-Raised when the API was built (Sales slice 8 PR 3); both answered as recommended by the owner on 22 Dec 2026.
+Raised when the API was built (Sales slice 8 PR 3). Questions 1–2 were answered as recommended by the owner on 22 Dec 2026; questions 3–4 came from PR 3's security review and were decided on 22–23 Dec 2026.
 
 1. **Held cash for AML review.** *Owner's decision, 22 Dec 2026 (as recommended):* held cash on the sale blocks both asking for a reschedule and approving one, as this spec lists. *Why:* the money position isn't settled while cash is held, so neither step should go ahead on it.
 2. **Ledger entry on approval.** *Owner's decision, 22 Dec 2026 (as recommended):* an approved reschedule makes no ledger entry; the audit trail covers it. *Why:* no money moves; only the schedule rows change.
+3. **Who sees Why? (L4).** *Owner's decision, 22–23 Dec 2026:* the **Why?** note stays visible to everyone who can view the sale. The PR 5 sheet adds a hint under **Why?** not to put in personal details the whole team shouldn't see.
+4. **Ask again and the original asker (I1).** *Owner's decision, 22–23 Dec 2026:* **Ask again** stays as built. The original asker may approve a request that someone else re-sent, and it still takes two people. *Why:* the person who re-sends it is the maker of the new request, so maker-checker still holds.
 
 ## Corrections to earlier docs (for the caller)
 - (Applied 20 Dec 2026.) The payments spec's reschedule example ("₦29,750,000 unpaid", "Balance stays ₦29,750,000.00") uses Adaeze's *paid* figure; her balance after the deposit and legal fee is ₦59,500,000.00. This spec's numbers replace it.

@@ -1,5 +1,6 @@
 import {
   type Currency,
+  currentScheduleLines,
   lagosTodayIso,
   receiptRef,
   STATEMENT_VERSION,
@@ -16,8 +17,9 @@ import { brandFor } from '@/modules/branding/brand-for'
 import { endingOf } from '@/modules/sales/seam'
 import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
-import { type MoneySubscription, subscriptionInScope } from '../receipt-access'
+import { type MoneySubscription, subscriptionInScope, subscriptionNow } from '../receipt-access'
 import { neverIssued } from '../receipt-delivery'
+import { revisionsOf } from '../reschedule/facts'
 
 // What one sale's statement prints (Sales slice 7 plan §5), read when asked: the money read
 // (one rule for paid, overdue and balance), every receipt on the sale with its state, the opening
@@ -28,6 +30,10 @@ import { neverIssued } from '../receipt-delivery'
 // Held cash is `to_follow` with no number. Its hold reason is never selected here, and the
 // snapshot is parsed with its strict schema, so no reason can reach the PDF or the email
 // (tipping-off).
+//
+// After a reschedule (Sales slice 8) the schedule is the current one only: rows voided
+// `rescheduled` are never listed (the buyer would read two schedules), rows voided because the
+// sale ended still are; a split row's paid part is marked, and one line says when it was revised.
 
 export type StatementCtx = Pick<
   ServiceContext,
@@ -122,9 +128,12 @@ async function receiptLines(
   }
 }
 
+/** What the statement needs of whoever draws it: the organization only, never a member. */
+type DrawerOrg = Pick<StatementCtx, 'organizationId' | 'organizationName'>
+
 async function build(
   db: DbOrTx,
-  ctx: StatementCtx,
+  ctx: DrawerOrg,
   s: MoneySubscription,
   today: string,
 ): Promise<StatementSnapshot> {
@@ -134,6 +143,7 @@ async function build(
   const { money: m, lines } = read
   const received = await receiptLines(db, ctx.organizationId, s.id)
   const ended = await endingOf(db, ctx, s.id)
+  const revisions = await revisionsOf(db, ctx.organizationId, s.id)
   const brand = await brandFor(db, ctx.organizationId, s.entityId)
   const instructions = await paymentInstructions(db, ctx, {
     ...s,
@@ -192,13 +202,15 @@ async function build(
           }
         : null,
     },
-    schedule: lines.map((l) => ({
+    schedule: currentScheduleLines(lines).map((l) => ({
       label: l.label,
       dueOn: l.dueOn,
       amount: l.amount,
       paid: l.paid,
       status: l.status,
+      part: l.part,
     })),
+    revisedOn: revisions.lastOn,
     ...received,
     ending: ended
       ? {
@@ -224,6 +236,28 @@ export function loadStatement(
 ): Promise<Statement> {
   return consistentRead(ctx.db, async (tx) => {
     const s = await subscriptionInScope(tx, ctx, subscriptionId)
+    return {
+      snapshot: statementSchema.parse(await build(tx, ctx, s, today)),
+      entityId: s.entityId,
+      projectId: s.projectId,
+    }
+  })
+}
+
+/**
+ * The statement drawn by the system, not a member (Sales slice 8 plan §5: the new-schedule email
+ * after a reschedule is approved). No scope check: the id comes from the approved reschedule,
+ * never from a request's input. Same snapshot read and schema as `loadStatement`.
+ */
+export function loadStatementForSystem(
+  db: DbOrTx,
+  org: { id: string; name: string },
+  subscriptionId: string,
+  today: string,
+): Promise<Statement> {
+  const ctx: DrawerOrg = { organizationId: org.id, organizationName: org.name }
+  return consistentRead(db, async (tx) => {
+    const s = await subscriptionNow(tx, org.id, subscriptionId)
     return {
       snapshot: statementSchema.parse(await build(tx, ctx, s, today)),
       entityId: s.entityId,

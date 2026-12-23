@@ -22,6 +22,7 @@ import {
   seamCtxOf,
   subscriptionTarget,
 } from '../subscription-access'
+import { buyerNotice } from './buyer-notice'
 import type { ReschedulePayload } from './payload'
 import { type RescheduleState, rescheduleState } from './state'
 
@@ -200,9 +201,9 @@ export async function applyReschedule(
   return {
     subscriptionId: sub.id,
     rescheduleId: record.id,
-    // The engine answers the approver with its own words; the buyer's email is PR 4's.
+    // The approver's toast is the after-commit step's: it says whether the buyer was emailed.
     notice: 'New schedule approved',
     emails: [],
-    afterCommit: null,
+    afterCommit: await buyerNotice(tx, ctx, sub, t, meta.approvalRequestId, today),
   }
 }

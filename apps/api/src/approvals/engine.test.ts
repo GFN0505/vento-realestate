@@ -12,6 +12,7 @@ import {
   auditEvents,
   entities,
 } from '@/db/schema'
+import { createMemoryTransport } from '@/email/transports/memory'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { removeMember } from '@/modules/members/members.service'
 import { withRollback } from '@/test/db'
@@ -23,6 +24,8 @@ import {
   createOrganization,
   type TestOrg,
 } from '@/test/factories'
+import { throwingDb } from '@/test/throwing-db'
+import { runAfterCommit } from './after-commit'
 import { decide, expireDue, requestOrRun } from './engine'
 import { StaleError } from './errors'
 import { type ApprovalPlugin, approvalMetadata, registerPlugin } from './plugin'
@@ -645,4 +648,54 @@ describe('approval decisions are append-only', () => {
         tx.transaction((sp) => sp.execute(sql`delete from approval_decisions`)),
       ).rejects.toMatchObject({ cause: expect.objectContaining({ code: '23001' }) })
     }))
+})
+
+// Sales slice 8 plan §5: an after-commit step may answer the approver's notice (what happened
+// after commit, e.g. "· emailed to Tunde"); every other plug-in answers nothing and keeps its own.
+describe('approvals engine: the after-commit notice', () => {
+  const context = () => ({ db: throwingDb(), mailer: createMemoryTransport(), requestId: 'test' })
+  const email = {
+    to: 'maker@example.com',
+    subject: 'Approved',
+    html: '<p>Approved</p>',
+    text: 'Approved',
+    tag: 'approval' as const,
+  }
+
+  it('answers the notice the after-commit step returns', async () => {
+    const c = context()
+    const notice = await runAfterCommit(c, 'org', {
+      emails: [email],
+      afterCommit: async () => ({ notice: 'New schedule approved · emailed to Tunde' }),
+    })
+    expect(notice).toBe('New schedule approved · emailed to Tunde')
+    expect(c.mailer.messages).toHaveLength(1)
+  })
+
+  it('answers nothing for a plug-in without a step, or whose step returns nothing', async () => {
+    const c = context()
+    let ran = false
+    expect(await runAfterCommit(c, 'org', { emails: [], afterCommit: null })).toBeNull()
+    expect(
+      await runAfterCommit(c, 'org', {
+        emails: [],
+        afterCommit: async () => {
+          ran = true
+        },
+      }),
+    ).toBeNull()
+    expect(ran).toBe(true)
+  })
+
+  it('answers nothing and never throws when the step fails, the emails still sent', async () => {
+    const c = context()
+    const notice = await runAfterCommit(c, 'org', {
+      emails: [email],
+      afterCommit: async () => {
+        throw new Error('boom')
+      },
+    })
+    expect(notice).toBeNull()
+    expect(c.mailer.messages).toHaveLength(1)
+  })
 })

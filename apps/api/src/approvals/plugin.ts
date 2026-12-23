@@ -39,11 +39,20 @@ export type AfterCommitDeps = {
   requestId?: string
 }
 
+/**
+ * What an after-commit step may answer: a notice that replaces the decision's, for a toast that
+ * depends on what happened after commit ("· emailed to Tunde" only when the email went).
+ */
+export type AfterCommitOutcome = { notice: string }
+
+/** Anything else after commit. Most steps answer nothing, and the decision's notice stands. */
+export type AfterCommit = (deps: AfterCommitDeps) => Promise<AfterCommitOutcome | undefined>
+
 export type ExecuteResult = {
   notice: string
   emails: EmailMessage[]
   /** Anything else after commit, e.g. recording an invitation's delivery. */
-  afterCommit: ((deps: AfterCommitDeps) => Promise<void>) | null
+  afterCommit: AfterCommit | null
 }
 
 export type Described = {

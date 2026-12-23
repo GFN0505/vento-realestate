@@ -1,12 +1,15 @@
-import { addDays, STATEMENT_EMAILS_PER_DAY } from '@vento/shared'
+import { addDays, RESCHEDULE_WORDS, STATEMENT_EMAILS_PER_DAY } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { type DbOrTx, db } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
-import { auditEvents, files, subscriptions } from '@/db/schema'
+import { auditEvents, contacts, files, subscriptions } from '@/db/schema'
 import { StatementDocument } from '@/documents/pdf/statement'
+import { createMemoryTransport } from '@/email/transports/memory'
+import { salesRescheduleWorld } from '@/modules/sales/reschedule/reschedule.test-world'
 import { TODAY } from '@/modules/sales/sales.test-world'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createBuyer, createMember } from '@/test/factories'
 import { pdfBytesText } from '@/test/pdf-bytes'
@@ -16,7 +19,9 @@ import { scheduleOf } from '../money-read'
 import { importOpeningPositions } from '../opening-positions'
 import { AS_AT, TODAY as IMPORT_TODAY, importedWorld } from '../opening-positions.test-world'
 import { DEPOSIT, receiptsWorld } from '../receipts.test-world'
-import { loadStatement } from './statement-snapshot'
+import { INSTALMENT } from '../reschedule/reschedule.test-world'
+import { loadStatement, loadStatementForSystem } from './statement-snapshot'
+import { emailStatementAsSystem } from './system-send'
 
 // The statement of account (Sales slice 7 plan §8): drawn when asked for Sales view or Finance
 // view, never stored, audited per issue; every row and receipt, held cash as "receipt to follow"
@@ -381,6 +386,157 @@ describe('statement of account', () => {
       })
       expect(mailer.messages).toEqual([])
       expect(await issued(tx, w.org.id)).toEqual([])
+    }))
+})
+
+// Sales slice 8 plan §8 *Statement*: after a reschedule the statement lists the current rows only,
+// marks a split row's paid part and says when it was revised; the system's new-schedule send goes
+// to the buyer only, audited as System, and never uses the buyer's 3 statements a day.
+describe('statement of account after a reschedule', { timeout: 30_000 }, () => {
+  const NEXT = addDays(TODAY, 30)
+
+  /** Adaeze's A-02 with instalment 3 part paid, rescheduled over 30 months and approved. */
+  async function rescheduled(tx: DbOrTx) {
+    const w = await salesRescheduleWorld(tx)
+    await w.rule()
+    const { sub } = await w.partPaid('A-02', [INSTALMENT, INSTALMENT, '1000000.00'])
+    const before = (await loadStatement(await w.ctxOf(w.grace.user), sub, TODAY)).snapshot
+    const asked = await w.ask(sub, { months: 30, nextDueOn: NEXT })
+    await w.approved(asked.requestId)
+    return { w, sub, before, requestId: asked.requestId }
+  }
+
+  it('lists the current rows only, marks the part row and prints the revised line', () =>
+    withRollback(async (tx) => {
+      const { w, sub, before } = await rescheduled(tx)
+      expect(before.revisedOn).toBeNull()
+      expect(before.schedule.some((r) => r.part)).toBe(false)
+      const snap = (await loadStatement(await w.ctxOf(w.grace.user), sub, TODAY)).snapshot
+      expect(snap.revisedOn).toBe(TODAY)
+      const all = await scheduleOf(tx, w.org.id, sub, TODAY)
+      const replaced = all.filter((l) => l.voidReason === 'rescheduled')
+      expect(replaced).toHaveLength(22)
+      // Deposit, instalments 1–2, the part row, 29 new and the last: never the replaced rows.
+      expect(snap.schedule).toHaveLength(all.length - replaced.length)
+      expect(snap.schedule).toHaveLength(34)
+      expect(snap.schedule.some((r) => r.status === 'void')).toBe(false)
+      expect(snap.schedule.filter((r) => r.part)).toEqual([
+        expect.objectContaining({ label: 'Instalment 3', amount: '1000000.00', status: 'paid' }),
+      ])
+      // The balance is unchanged by it, and the summary agrees with the rows.
+      expect(snap.summary.balance).toBe(before.summary.balance)
+      expect(snap.summary.overdue).toBeNull()
+      const text = pdfText(createElement(StatementDocument, { snapshot: snap, logo: null }))
+      expect(text).toContain('Schedule revised on')
+      expect(text).toContain(RESCHEDULE_WORDS.statementLine(TODAY))
+      expect(text).toContain('Instalment 3 (part)')
+      expect(text.match(/Instalment 3\b/g)).toHaveLength(1)
+      expect(tippingOffIn(text)).toEqual([])
+      expect(JSON.stringify(snap)).not.toMatch(/held|hold|aml|reason/i)
+    }))
+
+  it('never counts the system send towards the buyer’s 3 a day', () =>
+    withRollback(async (tx) => {
+      const { w, sub } = await rescheduled(tx)
+      const system = (await issued(tx, w.org.id)).filter((e) => e.actor === 'System')
+      expect(system.map((e) => e.meta)).toMatchObject([
+        { delivery: 'email', reason: 'rescheduled' },
+      ])
+      const grace = w.client(w.grace.user)
+      for (let i = 0; i < STATEMENT_EMAILS_PER_DAY; i += 1) {
+        expect(await grace.client.finance.statements.email({ subscriptionId: sub })).toEqual({
+          emailed: 'sent',
+        })
+      }
+      await expect(
+        grace.client.finance.statements.email({ subscriptionId: sub }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'recently_sent' } })
+    }))
+})
+
+describe('the system statement send', () => {
+  const TOTALS = {
+    balance: '59500000.00',
+    months: 12,
+    regular: '4958334.00',
+    firstDueOn: addDays(TODAY, 30),
+    last: '4958326.00',
+    lastDueOn: addDays(TODAY, 365),
+  }
+
+  async function sale(tx: DbOrTx) {
+    const w = await receiptsWorld(tx)
+    const sub = await w.offer('A-02', w.adaeze.id)
+    const mailer = createMemoryTransport()
+    const deps = {
+      db: tx,
+      mailer,
+      storage: createMemoryStorage(),
+      org: { id: w.org.id, name: w.org.name },
+      approvalRequestId: '01936f1e-8b2a-7c3d-9e4f-000000000001',
+    }
+    const send = () =>
+      emailStatementAsSystem(
+        deps,
+        { subscriptionId: sub, totals: TOTALS, callName: 'Adaeze' },
+        TODAY,
+      )
+    return { w, sub, mailer, send }
+  }
+
+  it('sends to the sale’s buyer only, with the PDF, audited as System', () =>
+    withRollback(async (tx) => {
+      const { w, mailer, send } = await sale(tx)
+      expect(await send()).toBe('sent')
+      expect(mailer.messages.map((m) => [m.to, m.tag])).toEqual([
+        ['adaeze.okonkwo@example.com', 'reschedule'],
+      ])
+      expect(mailer.messages[0]?.attachments?.map((a) => a.contentType)).toEqual([
+        'application/pdf',
+      ])
+      expect(await issued(tx, w.org.id)).toMatchObject([
+        { actor: 'System', meta: { delivery: 'email', reason: 'rescheduled', asAt: TODAY } },
+      ])
+    }))
+
+  it('answers no_email or failed without throwing, and audits neither', () =>
+    withRollback(async (tx) => {
+      const { w, mailer, send } = await sale(tx)
+      mailer.send = async () => {
+        throw new Error('provider down')
+      }
+      expect(await send()).toBe('failed')
+      await tx.update(contacts).set({ email: null }).where(eq(contacts.id, w.adaeze.id))
+      expect(await send()).toBe('no_email')
+      expect(mailer.messages).toEqual([])
+      expect(await issued(tx, w.org.id)).toEqual([])
+    }))
+
+  it('refuses another organization’s sale: failed, no email, no audit in either', () =>
+    withRollback(async (tx) => {
+      const { w, mailer } = await sale(tx)
+      const other = await receiptsWorld(tx)
+      const foreign = await other.offer('A-02', other.adaeze.id)
+      const org = { id: w.org.id, name: w.org.name }
+      await expect(loadStatementForSystem(tx, org, foreign, TODAY)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      const deps = {
+        db: tx,
+        mailer,
+        storage: createMemoryStorage(),
+        org,
+        approvalRequestId: '01936f1e-8b2a-7c3d-9e4f-000000000001',
+      }
+      const sent = await emailStatementAsSystem(
+        deps,
+        { subscriptionId: foreign, totals: TOTALS, callName: 'Adaeze' },
+        TODAY,
+      )
+      expect(sent).toBe('failed')
+      expect(mailer.messages).toEqual([])
+      expect(await issued(tx, w.org.id)).toEqual([])
+      expect(await issued(tx, other.org.id)).toEqual([])
     }))
 })
 
