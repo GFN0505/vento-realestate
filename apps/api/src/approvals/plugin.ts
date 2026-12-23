@@ -105,6 +105,13 @@ export type ApprovalPlugin<P, R extends ExecuteResult = ExecuteResult> = {
    * BoQ import is staged again, decision 0038). Most actions hold nothing.
    */
   released?(tx: DbOrTx, organizationId: string, p: P, ended: Released): Promise<void>
+  /**
+   * The approval detail of a request this plug-in expired as stale shows the plug-in's own
+   * StaleError note ("A payment landed after this was asked. Ask again.") instead of the generic
+   * "changed after this was asked" line. Only for notes written to tell the maker what to do next;
+   * others (endings) keep the generic line. Default false.
+   */
+  ownStaleNote?: boolean
 }
 
 /** Which request ended, and when (the 24 fresh hours of a released import count from here). */
@@ -122,6 +129,7 @@ export type RegisteredPlugin = {
   execute(tx: DbOrTx, ctx: ServiceContext, raw: unknown, meta: ExecuteMeta): Promise<ExecuteResult>
   appliesTo(tx: DbOrTx, ctx: ServiceContext, subject: ApprovalSubject): Promise<Applies>
   released(tx: DbOrTx, organizationId: string, raw: unknown, ended: Released): Promise<void>
+  ownStaleNote: boolean
 }
 
 const ORGANIZATION_WIDE: Applies = { applies: true, entityId: null }
@@ -146,6 +154,7 @@ export function registerPlugin<P, R extends ExecuteResult>(
       const parsed = plugin.payload.safeParse(raw)
       if (parsed.success) await plugin.released(tx, organizationId, parsed.data, ended)
     },
+    ownStaleNote: plugin.ownStaleNote ?? false,
   }
 }
 

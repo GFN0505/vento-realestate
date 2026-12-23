@@ -25,6 +25,7 @@ The sheet says what to do first at the top, and only **Keep sale** stays:
 - Cash held for review on the sale: clear it or reverse it first (**Open receipt**).
 - A receipt reversal waiting for approval: decide it first (**Open Approvals**, for people who can decide it).
 - An ending already waiting for approval: decide or cancel that request first.
+- A new schedule waiting for approval ("A new schedule is waiting for approval on SUB-0098. Decide it first."): Finance decides it, or whoever asked cancels it, first.
 
 A sale paid in full can't be cancelled or defaulted, so ⋯ doesn't offer it.
 
@@ -35,5 +36,6 @@ People whose role can edit in Sales. Finance and the Owner approve endings with 
 
 **Related**
 - [Chase overdue buyers](chase-overdue-buyers.md)
+- [Reschedule a payment plan](reschedule-a-payment-plan.md)
 - [Record a refund payment](../finance/record-a-refund-payment.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)

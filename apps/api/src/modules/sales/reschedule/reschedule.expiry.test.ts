@@ -1,4 +1,4 @@
-import { addDays, RESCHEDULE_WORDS } from '@vento/shared'
+import { addDays, RESCHEDULE_WORDS, staleMessage } from '@vento/shared'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { expireDue } from '@/approvals/engine'
@@ -176,6 +176,62 @@ describe('what Activity shows of an expiry (security L1)', T, () => {
       const shown = JSON.stringify(page.items)
       expect(shown).not.toMatch(/RCT-\d+/)
       expect(shown).not.toMatch(/reversal|AML/i)
+    }))
+})
+
+describe('what the approval detail says of a stale expiry', T, () => {
+  it('a reschedule expired by a receipt reads its own note, not the generic line', () =>
+    withRollback(async (tx) => {
+      const w = await salesRescheduleWorld(tx)
+      const t = await waiting(w)
+      await w.pay(t.sub, '100000.00')
+      await expectExpired(w, t, W.paymentLanded)
+      const detail = await w.client(w.grace.user).client.approvals.get({ id: t.requestId })
+      expect(detail).toMatchObject({ status: 'expired', endedReason: 'stale' })
+      expect(detail.endedNote).toBe('A payment landed after this was asked. Ask again.')
+    }))
+
+  it('a reversal still waiting for approval expiring it reads the neutral note', () =>
+    withRollback(async (tx) => {
+      const w = await salesRescheduleWorld(tx)
+      const t = await waiting(w)
+      await w.client(w.org.owner).client.finance.receipts.reverse({
+        id: t.receiptIds[0] ?? '',
+        reason: 'wrong_amount',
+        note: 'Typed the wrong amount',
+      })
+      await expectExpired(w, t, W.somethingChanged)
+      const detail = await w.client(w.grace.user).client.approvals.get({ id: t.requestId })
+      expect(detail.endedNote).toBe(W.somethingChanged)
+    }))
+
+  it('an approved reversal expiring it reads that a payment landed', () =>
+    withRollback(async (tx) => {
+      const w = await salesRescheduleWorld(tx)
+      const t = await waiting(w)
+      await w.reverse(t.receiptIds[0] ?? '')
+      await expectExpired(w, t, W.paymentLanded)
+      const detail = await w.client(w.grace.user).client.approvals.get({ id: t.requestId })
+      expect(detail.endedNote).toBe(W.paymentLanded)
+    }))
+
+  it('an ending expired by a receipt keeps the generic stale line', () =>
+    withRollback(async (tx) => {
+      const w = await salesRescheduleWorld(tx)
+      const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      const requestId = await w.askEnd(sub, 'cancelled')
+      await w.pay(sub, '100000.00')
+      await w.approve(w.aisha.user, requestId)
+      await expect(w.approve(w.org.owner, requestId)).rejects.toMatchObject({
+        data: { reason: 'approval_stale' },
+      })
+      // The ending stored its own note on the event; the detail still reads the generic line.
+      expect((await w.audits('approval.expired', sub))[0]?.metadata).toMatchObject({
+        note: expect.any(String),
+      })
+      const detail = await w.client(w.grace.user).client.approvals.get({ id: requestId })
+      expect(detail).toMatchObject({ status: 'expired', endedReason: 'stale' })
+      expect(detail.endedNote).toBe(staleMessage(detail.summary.recordLabel))
     }))
 })
 

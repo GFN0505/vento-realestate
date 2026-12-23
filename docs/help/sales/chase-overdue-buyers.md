@@ -30,6 +30,8 @@ On a phone with one buyer picked, **Share** sends the same message through Whats
 
 **See the history.** The sale's *Calls and reminders* card lists every call and reminder, newest first, with any open promise at the top. Only your sales team reads call notes; anyone else sees "A note is on this call (only the sales team can read it)". If a note shouldn't be there, people who edit sales or compliance can click **Remove note**, even when they can't read it. The note's words are erased for good, but the call stays on record.
 
+**Agree a new schedule.** If a buyer can't keep up, you can [reschedule their payment plan](reschedule-a-payment-plan.md). Once Finance approves the new schedule, the buyer leaves *Overdue buyers* straight away and the new instalments get their own reminders. While the request waits, the old schedule still applies and reminders carry on; log a promise to pay if you want them paused.
+
 **Send a statement.** On the sale's *Payment plan* card, click **Statement**:
 - **Download PDF** saves a copy.
 - **Share** (on a phone) sends it through another app.
@@ -40,4 +42,5 @@ On a phone with one buyer picked, **Share** sends the same message through Whats
 - [Record a receipt](../finance/record-a-receipt.md)
 - [Issue an allocation letter](issue-an-allocation-letter.md)
 - [Send a statement of account](../finance/statement-of-account.md)
+- [Reschedule a payment plan](reschedule-a-payment-plan.md)
 - [Cancel or default a sale](cancel-or-default-a-sale.md)

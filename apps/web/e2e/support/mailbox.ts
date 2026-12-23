@@ -14,6 +14,8 @@ export type Mail = {
   sentAt: string
   fromName?: string
   replyTo?: { name: string; email: string }
+  /** The dev mailbox keeps attachments by name and size, not their bytes. */
+  attachments?: { name: string; contentType: string; bytes: number }[]
 }
 
 async function mailsFor(email: string): Promise<Mail[]> {

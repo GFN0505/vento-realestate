@@ -227,5 +227,46 @@ The seed makes Ada Okafor (`ada@ventoerp.com`) and Tunde Bello (`tunde@ventoerp.
 docker compose down -v && pnpm db:up && pnpm db:migrate && pnpm db:seed
 ```
 
+## Support checks
+Read-only queries for questions support gets. Run them in psql inside `begin transaction read only;` … `rollback;`, with the organization's id (and any other id) set first, for example `\set org_id '0193…'`. Never paste a buyer's email or phone into a ticket.
+
+### A new-schedule email failed (Sales slice 8)
+When Finance approves a reschedule, the buyer is emailed the statement with the new schedule after the approval commits. The schedule stands whatever happens to the email; the approver's toast and an email to whoever asked say when it didn't go. To find approved reschedules whose email didn't go, look for a `sales.schedule.rescheduled` event with no `finance.statement.issued` (reason `rescheduled`) for the same approval request:
+```sql
+select r.created_at, r.target_label as sale, r.metadata->>'approvalRequestId' as request,
+       n.metadata->>'outcome' as outcome
+from audit_events r
+left join audit_events i
+  on i.organization_id = r.organization_id and i.action = 'finance.statement.issued'
+ and i.metadata->>'reason' = 'rescheduled'
+ and i.metadata->>'approvalRequestId' = r.metadata->>'approvalRequestId'
+left join audit_events n
+  on n.organization_id = r.organization_id and n.action = 'finance.statement.not_issued'
+ and n.metadata->>'approvalRequestId' = r.metadata->>'approvalRequestId'
+where r.organization_id = :'org_id' and r.action = 'sales.schedule.rescheduled' and i.id is null
+order by r.created_at desc;
+```
+- `outcome` `no_email`: the buyer has no email on file. Sales adds it on the buyer's page, or shares the statement from the sale on a phone.
+- `outcome` `failed`: the send failed (on staging, also an address outside the allow-list). Sales emails the statement from the sale (**Statement → Email to buyer**); it counts towards that day's 3.
+- No `outcome` at all: the sale couldn't be read after commit, or the audit write failed. Search the API logs for "New schedule email failed" or "New schedule email audit failed" with that `approvalRequestId`, then have Sales email the statement from the sale.
+
+Nothing is retried automatically, and sending the statement again is safe: it is drawn fresh as at today. When Sales re-sends the statement by hand, its `finance.statement.issued` event has no `approvalRequestId`, so the request stays on the list above: check by hand for a later `finance.statement.issued` on the same sale (`target_id`).
+
+### Moved allocations on a receipt (decision 0054)
+A reschedule that split a part-paid row carries the receipt's money to the new part row with a moved allocation; the receipt's own amount and "Applied to" lines don't change. To see what moved for one receipt (`receipt_id` from its page's address):
+```sql
+select a.id as moved_allocation, a.amount, a.currency, a.created_at as moved_at,
+       src.id as replaced_allocation, fr.label as from_row, fr.due_on as from_due_on,
+       fr.void_reason, tr.label as to_row, tr.reschedule_id
+from receipt_allocations a
+join receipt_allocations src
+  on src.organization_id = a.organization_id and src.id = a.moved_from_allocation_id
+join schedule_rows fr on fr.organization_id = a.organization_id and fr.id = src.schedule_row_id
+join schedule_rows tr on tr.organization_id = a.organization_id and tr.id = a.schedule_row_id
+where a.organization_id = :'org_id' and a.receipt_id = :'receipt_id'
+order by a.created_at;
+```
+Each row is one move: `from_row` is the void row (`void_reason` `rescheduled`), `to_row` the part row with the same label. No rows means nothing on that receipt was moved. Allocations are append-only: never update or delete one to "fix" a split; a wrong schedule is fixed by a new reschedule or by reversing the receipt.
+
 ## Environment variables
 Every variable is in `.env.example`. Production also needs the storage variables in §8, `PII_KEKS` (§12) and `SUPPORT_EMAIL` (the API refuses to start without it), and should set `SECURITY_ALERT_EMAIL` (a monitored security inbox that receives break-glass notices, including `superadmin reset-two-step`, when no other super-admin can be told; unset, the server logs a warning and sends nothing). Production values (decision 0022): `WEB_ORIGIN=https://realestate.ventoerp.com`; `EMAIL_FROM="Vento Real Estate <no-reply@realestate.ventoerp.com>"` with the Postmark sender signature, DKIM and Return-Path on that domain; `SUPPORT_EMAIL` (the **Talk to Vento Real Estate** address) and `SECURITY_ALERT_EMAIL` on Vento Real Estate addresses; TLS for the host.
