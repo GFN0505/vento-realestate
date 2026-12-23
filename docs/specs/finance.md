@@ -1,6 +1,6 @@
 # Finance: ledger, bills, Paystack, bank matching and the month
 
-- **Status:** draft (architect's feasibility check of 23 Dec 2026 folded in: M1–M7, S1–S16)
+- **Status:** approved by the owner, 23 Dec 2026: all twenty owner questions answered as recommended (architect's feasibility check of 23 Dec 2026 folded in: M1–M7, S1–S16). Next: the architect's decision records and the plan for slice 1
 - **Module:** Finance (`finance`). Daily money work (overview, receipts, bank accounts, bills, taxes) is Finance; the accountant's tools sit in an **Accounting** sub-menu with their own permission module (decision 0055). The ledger is its own code module (`modules/ledger`) with a seam; payments' `ledger-seam.ts` and Projects' goods received hand their calls to it.
 - **Journeys:** J-FIN-02, J-FIN-03, J-FIN-06, J-FIN-08 (rewritten), J-FIN-01, J-FIN-04, J-FIN-05, J-FIN-09 (small changes), J-FIN-07 (R3), new J-FIN-10 *Start a company's books*, J-FIN-11 *Post a manual journal*, J-FIN-12 *See where the money stands*. See [Journeys](#journeys).
 - **Screens:** see [Screens this spec touches](#screens-this-spec-touches)
@@ -201,7 +201,7 @@ About 60 accounts (the advice note's list). On screen the names are plain; codes
 - **WHT credit note** `WHT-CN-0001` per company, per payment with WHT, on the company's letterhead: vendor, TIN (last 4 for an individual, Q17), transaction, gross before VAT, rate and category, tax withheld, period, and once remitted the authority, date and reference. **Download**, **Email to vendor**. The official credit comes from the NRS or state portal; Vento records, it doesn't issue it.
 
 ### Paystack (slices 11–13, from payments slice 7; Q12)
-- **Connect** per company in *Settings → Integrations → Paystack*: secret and public keys, the settlement account (the company's NGN bank accounts), **Test connection** (test or live told by the key's prefix). The keys go encrypted onto a **pending** `paystack_connections` row in the integration-secrets store (decision record 6: envelope crypto under the organization's data key, its own additional-data domain, its own opener, `redact()` coverage, rotation); the approval payload never holds them. **Send for approval** → *Connect Paystack*; the row goes live only in `execute`. Changing keys or the settlement account is the same approval. **Disconnect** stops new virtual accounts and links; webhooks keep being recorded. The paystack skill's single `PAYSTACK_SECRET_KEY` changes to per-company keys.
+- **Connect** per company in *Settings → Integrations → Paystack*: secret and public keys, the settlement account (the company's NGN bank accounts), **Test connection** (test or live told by the key's prefix). The keys go encrypted onto a **pending** `paystack_connections` row in the integration-secrets store (decision record 6: envelope crypto under the organization's data key, its own additional-data domain, its own opener, `redact()` coverage, rotation); the approval payload never holds them. **Send for approval** → *Connect Paystack*; the row goes live only in `execute`. Changing keys or the settlement account is the same approval. **Disconnect** stops new virtual accounts and links; webhooks keep being recorded. The paystack skill now says per-company keys (owner, 23 Dec 2026).
 - **Webhook address** shown to paste into Paystack: `POST /api/webhooks/paystack/:connectionId`, a Hono route outside oRPC like `/p/` and `/apply/` (0044, 0046): raw body read before parsing, `bodyLimit`, the public rate limiter, the organization from the connection (never input), HMAC-SHA512 with that connection's decrypted secret, timing-safe compare. Devops routes `/api/webhooks/*` in production (0009 names only `/rpc` and `/api/auth`). A route test covers bad signature → 401, nothing stored.
 - **On approval:** the gateway account *Paystack · Victoria Gardens Dev. Ltd*; virtual accounts for buyers with a live subscription in the company (in batches) and for new buyers at their first subscription. `paymentInstructions` lists the virtual account first, on **new** letters, reminders and statements only (issued letters are frozen, 0037). Where Paystack requires BVN validation for the company's category, no virtual accounts: payment links only, and a BVN never enters Vento Real Estate. Creating Paystack customers shares name, email and phone with a processor; the privacy notice says so.
 - **Receipts** (slice 12): the webhook stores the event (unique on provider, reference, event), returns 200, and verifies in-process right after (**Verify transaction**: status, amount, currency NGN, reference), with a per-minute sweep as the backstop. A typed `paystack_transactions` row (reference, amount, fee, paid at, settlement) is written; money to a virtual account is allocated across that buyer's live subscriptions in that company, oldest due first, as **one receipt per subscription reached** sharing the reference; beyond every balance, credit on the last one. A **card payment link** (statement, reminder, portal **Pay now**) carries the subscription.
@@ -424,7 +424,7 @@ Accounting → **Month locking** → November checklist → **Revalue at 30 Nov*
 - **FX rate:** GBP ₦1,960, CBN, on Chidi's deposit date. **A manual journal** drafted by Aisha (prepaid site insurance ₦1,250,000, Dr 1240 / Cr Wema), waiting for Olumide.
 - **Statement fixture:** a Wema ··6789 CSV with RCT-0031's line, "TRF ADAEZE OKONK SUB-0142" ₦2,479,167, "NIP/ADEBAYO T/PAYMENT" ₦1,500,000, a ₦2,350 charge line. **Paystack** not connected (the e2e uses recorded fixtures). Nothing locked.
 
-## Departures from the approved designs and 0055 (to log in CHANGES)
+## Departures from the approved designs and 0055 (logged in CHANGES, 23 Dec 2026)
 | Board / record | Change | Why |
 |---|---|---|
 | Finance; 0055 | Opens on the overview; no Profit tile in R1; "Buyer money held"; You owe from bills only; Cash with the ledger | Q3; S14 |
@@ -497,7 +497,9 @@ For the architect, before slice 2's plan:
 - Paying anyone from Vento Real Estate; a Paystack fee table; filing tax returns; a CBN rate feed; open-banking feeds; budgets in Finance (Projects owns them).
 - Editing or deleting any posted entry, ever.
 
-## Owner questions
+## Owner questions (decided)
+The owner accepted every recommendation below on 23 Dec 2026. Q15 still waits on the accountant for the rows marked **Needs confirmation**; until then `finance.vendor_bills` and `finance.tax` stay at `internal`.
+
 1. **Ledger start date.** *Recommend:* each company picks one (default: the last day of the month before its first receipt); receipts on or before it are covered by the opening balances, later ones post; back-dating before it is refused once the opening balances are sent. *Why:* otherwise opening balances and the catch-up count the same money twice.
 2. **One chart for the group?** *Recommend:* one per organization, active per company. *Why:* same codes make All companies a sum and consolidation simple.
 3. **Revenue and the Profit tile.** *Recommend:* revenue at handover for every project; buyer money held as a liability; no Profit tile until R3; the P&L page explains why. *Why:* refund-on-cancellation terms fail IFRS 15.35(c), and an R1 "profit" would show only overheads.
