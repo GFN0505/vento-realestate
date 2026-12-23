@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonthsKeepDay, firstOnPlanDayAfter, isCalendarDay } from './dates'
+import { addMonthsKeepDay, firstOnPlanDayAfter, isCalendarDay, lagosMonthOf } from './dates'
 
 describe('addMonthsKeepDay', () => {
   it('keeps the first date’s day, clamped to each month’s end, never drifting', () => {
@@ -51,5 +51,27 @@ describe('firstOnPlanDayAfter', () => {
     expect(firstOnPlanDayAfter('2027-01-31', '2027-02-10')).toBe('2027-02-28')
     expect(firstOnPlanDayAfter('2027-01-31', '2027-02-28')).toBe('2027-03-31')
     expect(firstOnPlanDayAfter('2027-01-31', '2027-12-31')).toBe('2028-01-31')
+  })
+})
+
+describe('lagosMonthOf', () => {
+  it('is this month to today, and last month whole', () => {
+    expect(lagosMonthOf('2026-12-23', 0)).toEqual({ from: '2026-12-01', to: '2026-12-23' })
+    expect(lagosMonthOf('2026-12-23', -1)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+  })
+
+  it('crosses the year on 1 January and ends on 31 December', () => {
+    expect(lagosMonthOf('2027-01-01', 0)).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    expect(lagosMonthOf('2027-01-01', -1)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(lagosMonthOf('2026-12-31', 0)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+  })
+
+  it('knows February in leap years', () => {
+    expect(lagosMonthOf('2028-03-31', -1)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+    expect(lagosMonthOf('2027-03-01', -1)).toEqual({ from: '2027-02-01', to: '2027-02-28' })
+  })
+
+  it('refuses a month ahead', () => {
+    expect(() => lagosMonthOf('2026-12-23', 1)).toThrow(RangeError)
   })
 })

@@ -2687,6 +2687,58 @@ describe('organization isolation: refunds and Finance home (Sales slice 7 PR 4)'
     }))
 })
 
+describe('organization isolation: Finance overview and Buyers who owe (Finance slice 1)', {
+  timeout: 60_000,
+}, () => {
+  it("answers not found for another organization's sale and counts none of their money", () =>
+    withRollback(async (tx) => {
+      const { owedScenario } = await import('@/modules/finance/owed.test-world')
+      const { paymentReminders } = await import('@/db/schema')
+      const { randomUUID } = await import('node:crypto')
+      const w = await owedScenario(tx)
+      const theirs = w.sales.late
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client, mailer } = clientAs(tx, mine.owner)
+      const calls: [string, () => Promise<unknown>][] = [
+        [
+          'reminders.preview',
+          () => client.finance.reminders.preview({ subscriptionIds: [theirs] }),
+        ],
+        [
+          'reminders.send',
+          () =>
+            client.finance.reminders.send({ subscriptionIds: [theirs], requestKey: randomUUID() }),
+        ],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect(mailer.messages).toEqual([])
+      expect(
+        await tx
+          .select({ id: paymentReminders.id })
+          .from(paymentReminders)
+          .where(eq(paymentReminders.organizationId, w.org.id)),
+      ).toEqual([])
+      // Their company and project ids as filters: empty figures, never their money or an error.
+      for (const input of [{}, { entityId: w.victoria.id }]) {
+        expect(await client.finance.overview(input)).toMatchObject({
+          collected: { thisMonth: { amountNgn: '0.00', count: 0 }, byEntity: [] },
+          owed: { amountNgnApprox: '0.00', buyersLate: 0, byEntity: [] },
+        })
+      }
+      for (const input of [{}, { entityId: w.victoria.id }, { projectId: w.vg.id }]) {
+        expect(await client.finance.owed.list(input)).toMatchObject({
+          items: [],
+          total: 0,
+          counts: { all: 0, overdue: 0, dueSoon: 0 },
+        })
+      }
+      // Their own page still sees it.
+      expect((await w.client(w.aisha.user).client.finance.owed.list({})).total).toBe(4)
+    }))
+})
+
 describe('organization isolation: ending a sale (Sales slice 7 PR 5)', { timeout: 30_000 }, () => {
   it("answers not found for another organization's sale and ends nothing", () =>
     withRollback(async (tx) => {

@@ -394,6 +394,35 @@ export function overdueRowsSql(s: SQL, today: string): SQL {
 }
 
 /**
+ * The rows of one subscription's (the alias `s`) newest version due from `today` to `today` + 7
+ * (Finance slice 1, *Due this week*) with something left to pay, each with what it was paid
+ * (`paid`), as a subquery: the twin of the shared `dueSoonOf`. A part-paid row is one of them.
+ */
+export function dueSoonRowsSql(s: SQL, today: string): SQL {
+  // As overdueRowsSql: the version found once per sale, the date test kept off the index.
+  const which = sql`r.organization_id = ${s}.organization_id and r.subscription_id = ${s}.id
+    and r.version = (select max(v.version) from schedule_rows v
+      where v.organization_id = ${s}.organization_id and v.subscription_id = ${s}.id)
+    and r.voided_at is null
+    and (r.due_on >= ${today}::date and r.due_on <= ${today}::date + ${DUE_WINDOW_DAYS}::int) is true`
+  return sql`select ds.due_on, ds.amount, ds.paid from (${rowsWithPaidSql(which)}) ds
+    where ds.paid < ds.amount`
+}
+
+/**
+ * The earliest live row of one subscription's (the alias `s`) newest version due today or later
+ * with something left to pay, however far off, as a scalar date (null when none).
+ */
+export function nextDueSql(s: SQL, today: string): SQL<string | null> {
+  const which = sql`r.organization_id = ${s}.organization_id and r.subscription_id = ${s}.id
+    and r.version = (select max(v.version) from schedule_rows v
+      where v.organization_id = ${s}.organization_id and v.subscription_id = ${s}.id)
+    and r.voided_at is null and (r.due_on >= ${today}::date) is true`
+  return sql<string | null>`(select min(nd.due_on) from (${rowsWithPaidSql(which)}) nd
+    where nd.paid < nd.amount)`
+}
+
+/**
  * Whether one subscription (the alias `s`) has a row of its newest version that reads overdue, by
  * the same rows and the same status as everything else (one rule): `moneyOf`'s `overdue` in SQL.
  */

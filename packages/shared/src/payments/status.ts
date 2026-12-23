@@ -1,4 +1,4 @@
-import { Decimal } from '../common/decimal'
+import { Decimal, toMoneyString } from '../common/decimal'
 import { addDays, daysBetween } from '../projects/days'
 import { DUE_WINDOW_DAYS, type InstalmentStatus, type OverdueBucket } from './catalog'
 
@@ -44,4 +44,34 @@ export function percentPaid(received: string, total: string): number {
   if (r.gte(t)) return 100
   // A whole percentage below 100: the only number this file gives out, never an amount.
   return Decimal.min(99, r.div(t).times(100).floor()).toNumber()
+}
+
+/** A schedule line as `dueSoonOf` reads it (`ScheduleLine` fits). */
+export type DueSoonLine = { dueOn: string; amount: string; paid: string; status: InstalmentStatus }
+
+/**
+ * What falls due in the next 7 days (Finance slice 1, *Due this week*): live rows with something
+ * left to pay, due from today to today + 7. A part-paid row counts its remainder. Null when none.
+ * The SQL twin is `activeDueSoonFactsSql` (modules/payments/ageing.ts); a parity test keeps them
+ * equal, and another that every such sale gets a reminder, not a skip.
+ */
+export function dueSoonOf(
+  lines: readonly DueSoonLine[],
+  today: string,
+): { amount: string; rows: number; firstDueOn: string } | null {
+  const last = addDays(today, DUE_WINDOW_DAYS)
+  const soon = lines.filter(
+    (l) =>
+      l.status !== 'void' &&
+      new Decimal(l.paid).lt(l.amount) &&
+      l.dueOn >= today &&
+      l.dueOn <= last,
+  )
+  if (soon.length === 0) return null
+  return {
+    amount: toMoneyString(soon.reduce((s, l) => s.plus(l.amount).minus(l.paid), new Decimal(0))),
+    rows: soon.length,
+    // ISO days sort as text.
+    firstDueOn: soon.map((l) => l.dueOn).sort()[0] ?? today,
+  }
 }

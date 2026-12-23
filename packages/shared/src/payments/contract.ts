@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { financeHome, financeHomeInput } from '../finance/home-schema'
+import { financeOverview, financeOverviewInput } from '../finance/overview-schema'
+import { listOwedInput, owedList } from '../finance/owed-schema'
+import {
+  previewRemindersInput,
+  reminderPreview,
+  sendRemindersInput,
+  sendRemindersOutput,
+} from '../sales/reminders-schema'
 import {
   collectionAccountById,
   collectionAccountList,
@@ -191,12 +199,43 @@ export const refundsContract = {
   recordPayment: finance.input(recordRefundPaymentInput).output(recordRefundPaymentOutput),
 }
 
+// Finance slice 1: the overview, Buyers who owe, and Send reminder from Finance's own page (owner,
+// 23 Dec 2026, Q1). The reminders are payments' manual reminders, the same service as Sales':
+// one a sale a Lagos day from either page, nothing from 20:00 to 08:00 Lagos.
+export const financeOwedContract = {
+  /**
+   * finance.view, 120 a minute. Active sales with something overdue or due in 7 days, within the
+   * viewer's companies and projects (outside them: an empty page). Totals and chip counts.
+   */
+  list: finance.input(listOwedInput).output(owedList),
+}
+
+export const financeRemindersContract = {
+  /**
+   * finance.create, 30 a minute. Each buyer's email exactly as it would go, or why it's skipped.
+   * NOT_FOUND for the whole call if any id is outside the member's companies or projects.
+   */
+  preview: finance.input(previewRemindersInput).output(reminderPreview),
+  /**
+   * finance.create, 30 a minute. Records each reminder, then emails after commit. Idempotent on
+   * `requestKey`. CONFLICT `quiet_hours`, `request_key_reused`.
+   */
+  send: finance.input(sendRemindersInput).output(sendRemindersOutput),
+}
+
 export const financeContract = {
   /**
    * finance.view (the refund queue: finance.create). Overdue, collected this month and refunds
    * due, over the member's scope; outside scope gives empty parts.
    */
   home: finance.input(financeHomeInput).output(financeHome),
+  /**
+   * finance.view, 60 a minute. The tiles available to the organization (others are absent), over
+   * the member's scope; ?entity= outside it gives empty figures.
+   */
+  overview: finance.input(financeOverviewInput).output(financeOverview),
+  owed: financeOwedContract,
+  reminders: financeRemindersContract,
   refunds: refundsContract,
   collectionAccounts: collectionAccountsContract,
   receipts: receiptsContract,

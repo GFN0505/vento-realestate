@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { instalmentStatus, overdueBucket, percentPaid } from './status'
+import { dueSoonOf, instalmentStatus, overdueBucket, percentPaid } from './status'
 
 // Payments plan §4: a row's status from the row, what was paid on it and Lagos today.
 
@@ -39,5 +39,41 @@ describe('percentPaid', () => {
     expect(percentPaid('99.99', '100.00')).toBe(99)
     expect(percentPaid('100.00', '100.00')).toBe(100)
     expect(percentPaid('0.00', '100.00')).toBe(0)
+  })
+})
+
+describe('dueSoonOf', () => {
+  const today = '2026-12-23'
+  const line = (dueOn: string, amount: string, paid: string) => ({
+    dueOn,
+    amount,
+    paid,
+    status: instalmentStatus({ dueOn, amount, voided: false }, paid, today),
+  })
+
+  it('sums what is left on rows due from today to 7 days on, part-paid ones by their remainder', () => {
+    const lines = [
+      line('2026-12-22', '1000.00', '0.00'),
+      line('2026-12-23', '2479167.00', '0.00'),
+      line('2026-12-26', '2479167.00', '479167.00'),
+      line('2026-12-30', '100.10', '0.00'),
+      line('2026-12-31', '5000.00', '0.00'),
+    ]
+    expect(dueSoonOf(lines, today)).toEqual({
+      amount: '4479267.10',
+      rows: 3,
+      firstDueOn: '2026-12-23',
+    })
+  })
+
+  it('leaves out paid and void rows, and is null when nothing is due', () => {
+    const paid = line('2026-12-24', '1000.00', '1000.00')
+    const voided = { ...line('2026-12-24', '1000.00', '0.00'), status: 'void' as const }
+    expect(dueSoonOf([paid, voided, line('2027-01-14', '1.00', '0.00')], today)).toBeNull()
+  })
+
+  it('finds the earliest date whatever the rows’ order', () => {
+    const lines = [line('2026-12-29', '1.00', '0.00'), line('2026-12-24', '1.00', '0.00')]
+    expect(dueSoonOf(lines, today)?.firstDueOn).toBe('2026-12-24')
   })
 })

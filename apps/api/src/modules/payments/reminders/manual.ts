@@ -253,6 +253,8 @@ export async function sendManual(
   mailer: Mailer,
   input: { subscriptionIds: readonly string[]; requestKey: string },
   now: Date,
+  /** Finance's Buyers who owe says so in the audit; Sales' page leaves it out (as before). */
+  opts: { via?: 'finance' } = {},
 ): Promise<SendRemindersOutput> {
   await assertInScope(ctx.db, ctx, input.subscriptionIds)
   if (inQuietHours(now)) {
@@ -310,6 +312,7 @@ export async function sendManual(
           retry: d.retryId !== null,
           entityId: d.sale.entityId,
           projectId: d.sale.projectId,
+          ...(opts.via && { via: opts.via }),
         },
       })
     }
