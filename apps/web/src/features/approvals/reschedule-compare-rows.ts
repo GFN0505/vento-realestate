@@ -6,11 +6,19 @@ import type { ScheduleTableRow } from '@/features/payments/schedule-table'
 /** The paid part kept in a new schedule reads "part · paid", as on the sheet. */
 const PAID_PART = `${RESCHEDULE_WORDS.card.part} · paid`
 
-/** "≈ ₦4,268,880 at ₦1,960/£, CBN" beside a foreign row (spec); undefined for naira. */
+/**
+ * "≈ ₦4,268,880" under a foreign row; undefined for naira. The rate is said once under the
+ * tables (`compareRateLine`), as on the sheet: repeated per row it squeezed the amount out.
+ */
 function approxOf(amountNgn: string | null, v: RescheduleRequestView): string | undefined {
   if (v.currency === 'NGN' || !amountNgn || !v.rate) return undefined
-  const at = RESCHEDULE_WORDS.atRate(v.rate.rate, v.currency, v.rate.source)
-  return `${RESCHEDULE_WORDS.approx(amountNgn)} ${at}`
+  return RESCHEDULE_WORDS.approx(amountNgn)
+}
+
+/** "at ₦1,960/£, CBN": the rate every "≈ ₦" uses, said once; null for naira. */
+export function compareRateLine(v: Pick<RescheduleRequestView, 'currency' | 'rate'>) {
+  if (v.currency === 'NGN' || !v.rate) return null
+  return RESCHEDULE_WORDS.atRate(v.rate.rate, v.currency, v.rate.source)
 }
 
 /** *Now*: the live rows as the request froze them, with their status. */

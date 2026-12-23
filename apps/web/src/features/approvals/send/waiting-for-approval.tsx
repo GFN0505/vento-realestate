@@ -85,7 +85,7 @@ export function WaitingForApproval({
           <Link
             to="/approvals"
             search={{ tab: pending.isOwn ? 'mine' : undefined, id: pending.requestId }}
-            className="rounded-sm px-1 font-semibold text-link text-xs underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:py-3"
+            className="rounded-sm px-1 font-semibold text-link text-xs underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
           >
             See the request
           </Link>

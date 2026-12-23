@@ -82,6 +82,7 @@ docs/help/
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
 | [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
 | [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |
+| [Reschedule a payment plan](sales/reschedule-a-payment-plan.md) | J-SAL-05 | written |
 | [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
 
 Status: `todo` · `written` · `published`

@@ -89,6 +89,8 @@ export function rescheduleChanges(
 
 export const reschedulePlugin: ApprovalPlugin<ReschedulePayload, AppliedReschedule> = {
   key: RESCHEDULE_ACTION,
+  // Its expiry notes say what to do next, so the approval detail shows them (PR 7).
+  ownStaleNote: true,
   permission: { module: 'sales', action: 'edit' },
   payload: reschedulePayload,
   subject: (p) => ({ type: SUBSCRIPTION_TARGET, id: p.subscriptionId }),
