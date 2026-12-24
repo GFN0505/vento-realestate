@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import type { StaffJoinPreview } from '@vento/shared/console'
+import { testMe } from '@vento/ui/test/me'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { StaffSignUpPage } from './staff-sign-up-page'
 

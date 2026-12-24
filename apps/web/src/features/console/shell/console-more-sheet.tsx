@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { sheetRow } from '@vento/ui/shell/sheet-row'
 import { ThemeSegments } from '@vento/ui/shell/theme-segments'
 import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
 import { ChevronRightIcon, LogOutIcon, UserRoundIcon } from 'lucide-react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { CONSOLE_MORE } from './console-nav'
 import { useLeaveConsole } from './use-leave-console'
 

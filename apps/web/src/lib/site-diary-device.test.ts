@@ -1,5 +1,5 @@
+import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
-import { testMe } from '@/test/me'
 import { markQueued, receivesGoods, startsOffline, usesOutbox } from './site-diary-device'
 
 describe('site parts on this device', () => {

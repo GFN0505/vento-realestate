@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TimelineEvent } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
+import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TimelineItem, type TimelineMark } from '@/components/timeline-item'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
-import { TeamPagination } from '@/features/team/team-pagination'
 import { ACTIVITY_PAGE_SIZE, parcelActivityQuery } from '../parcels-queries'
 import { DETAIL_COPY } from './detail-words'
 

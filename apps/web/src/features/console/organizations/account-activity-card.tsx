@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { lastActiveLabel } from '@vento/ui/team/last-active'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import { lastActiveLabel } from '@/features/team/last-active'
 import { FeedRow } from '../dashboard/feed-row'
 import { accountActivityQuery } from '../dashboard/queries'
 import { CardNote, DetailCard } from '../ui/detail-card'

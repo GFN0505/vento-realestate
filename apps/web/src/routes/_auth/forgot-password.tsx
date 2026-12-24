@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { authClient } from '@vento/ui/account/auth-client'
+import { RequestLinkForm } from '@vento/ui/account/sign-in/request-link-form'
 import { AuthFootnote, AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { useState } from 'react'
-import { RequestLinkForm } from '@/features/auth/request-link-form'
-import { authClient } from '@/lib/auth-client'
 
 export const Route = createFileRoute('/_auth/forgot-password')({
   component: ForgotPasswordPage,

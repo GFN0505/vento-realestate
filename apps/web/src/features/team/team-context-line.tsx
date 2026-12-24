@@ -1,7 +1,8 @@
 import type { ListTeamOutput } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TalkToVentoButton } from '@/features/plan/talk-to-vento-button'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { peopleLimit, usageLine } from './invite/plan-places'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

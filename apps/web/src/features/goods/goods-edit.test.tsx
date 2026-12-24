@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { testMe } from '@vento/ui/test/me'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { listEntries, saveEntry, updateEntry } from '../site-diary/outbox/outbox'
 import {

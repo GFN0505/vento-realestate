@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { PaletteIcon } from 'lucide-react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { brandingQuery } from './branding-queries'
 import { BRANDING_COPY } from './branding-words'
 

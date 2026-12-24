@@ -1,5 +1,6 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { HourglassIcon } from 'lucide-react'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { TalkToVentoButton } from './talk-to-vento-button'
 import { trialEndingSoon, trialLineText } from './trial-copy'
 

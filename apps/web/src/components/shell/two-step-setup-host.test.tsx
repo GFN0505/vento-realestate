@@ -1,13 +1,15 @@
 import { act, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it, vi } from 'vitest'
 import { meQuery } from '@/features/account/api'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { TwoStepSetupHost } from './two-step-banner'
 
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ invalidate: vi.fn() }) }))
+const signOut = vi.hoisted(() => vi.fn())
 vi.mock('@/features/shell/use-shell-actions', () => ({
-  useShellActions: () => ({ signOut: vi.fn() }),
+  useShellActions: () => ({ signOut }),
 }))
 
 describe('two-step required over the page', () => {
@@ -30,5 +32,13 @@ describe('two-step required over the page', () => {
         screen.queryByRole('dialog', { name: 'Set up two-step sign-in' }),
       ).not.toBeInTheDocument(),
     )
+  })
+
+  it('signs out from "Not now?"', async () => {
+    renderWithMe(<TwoStepSetupHost />, testMe('sales', { nextStep: 'two_step_setup' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    expect(signOut).toHaveBeenCalledTimes(1)
   })
 })

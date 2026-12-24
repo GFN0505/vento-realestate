@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { Entity } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { useEffect, useRef } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { notify } from '@/lib/notify'
 import { orpc } from '@/lib/orpc'
 import {

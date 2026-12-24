@@ -1,6 +1,6 @@
 import type { ListTeamOutput, TeamMemberRow } from '@vento/shared'
+import { testRoles } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it } from 'vitest'
-import { testRoles } from '@/test/me'
 import { defaultInviteRole, rememberInviteRole } from './default-role'
 
 const roles = testRoles()

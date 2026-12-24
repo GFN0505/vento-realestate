@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMe } from '@vento/ui/account/use-me'
 import { Building2Icon } from 'lucide-react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 
 /**

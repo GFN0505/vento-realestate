@@ -1,9 +1,9 @@
 import { ORPCError } from '@orpc/client'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { testMe } from '@vento/ui/test/me'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shellUi } from '@/features/shell/shell-ui'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { CompanySheet } from './company-sheet'
 

@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { TwoStepSetupSteps } from '@vento/ui/account/two-step/two-step-setup'
+import { useTwoStepSetup } from '@vento/ui/account/two-step/use-two-step-setup'
 import { AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
 import { BackupCodes } from '@vento/ui/components/auth/backup-codes'
 import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { meQuery } from '@/features/account/api'
-import { TwoStepSetupSteps } from '@/features/two-step/two-step-setup'
-import { useTwoStepSetup } from '@/features/two-step/use-two-step-setup'
 import { orpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/_app/two-step/setup')({

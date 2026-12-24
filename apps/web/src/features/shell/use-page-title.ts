@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router'
 import type { PermissionModule } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { useEffect } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { recordRecentPage } from './recent-pages'
 
 type Options = {

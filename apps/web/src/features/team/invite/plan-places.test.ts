@@ -1,5 +1,5 @@
+import { testPlan } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
-import { testPlan } from '@/test/me'
 import { peopleLimit, planPlacesMessage, usageLine } from './plan-places'
 
 const starter = (used: number) =>

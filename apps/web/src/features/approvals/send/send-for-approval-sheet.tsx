@@ -3,6 +3,7 @@ import { apiErrorMessage, isHandledElsewhere } from '@vento/ui/lib/api-errors'
 import { useOnline } from '@vento/ui/lib/connection'
 import { errorReason } from '@vento/ui/lib/error-data'
 import { hasFinePointer } from '@vento/ui/lib/pointer'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { Button } from '@vento/ui/ui/button'
 import { FieldError } from '@vento/ui/ui/field'
@@ -10,7 +11,6 @@ import { Sheet } from '@vento/ui/ui/sheet'
 import { Textarea } from '@vento/ui/ui/textarea'
 import { CircleAlertIcon, LoaderCircleIcon, ShieldIcon } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
-import { SheetFrame } from '@/features/team/sheet-frame'
 
 type Props = {
   open: boolean
