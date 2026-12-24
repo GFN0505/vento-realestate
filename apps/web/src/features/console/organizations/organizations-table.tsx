@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { OrganizationRow } from '@vento/shared/console'
+import { lastActiveLabel } from '@vento/ui/team/last-active'
 import { ChevronRightIcon } from 'lucide-react'
-import { lastActiveLabel } from '@/features/team/last-active'
 import { cardRow, nameLink, td, th } from '../ui/back-link'
 import { count, GROUP_LABEL, planLabel } from '../words'
 import { OverLimitBadge, TrialBadge } from './organization-cells'

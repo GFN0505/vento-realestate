@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, Outlet, redirect, rootRouteId } from '@tanstack/react-router'
-import { isUnauthorized, meQuery, NEXT_STEP_PATH } from '@/features/account/api'
+import { isUnauthorized } from '@vento/ui/account/me-query'
+import { meQuery, NEXT_STEP_PATH } from '@/features/account/api'
 import { clearPreview, getPreview } from '@/features/preview/preview-role'
 import { canPreview, rolesQuery } from '@/features/preview/use-effective-permissions'
 import { NAV_PATHS, PAGE_PATHS } from '@/features/shell/nav-paths'

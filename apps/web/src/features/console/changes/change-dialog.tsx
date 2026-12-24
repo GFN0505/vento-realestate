@@ -1,10 +1,10 @@
-import { DialogBody, DialogFooter } from '@vento/ui/ui/dialog'
-import { useId } from 'react'
 import {
   DialogFrame,
   dialogBodyClass,
   dialogFooterClass,
-} from '@/features/security/dialogs/dialog-frame'
+} from '@vento/ui/account/security/dialogs/dialog-frame'
+import { DialogBody, DialogFooter } from '@vento/ui/ui/dialog'
+import { useId } from 'react'
 import { ChangeBody, ChangeFooter } from './change-body'
 import { type ChangeFrameProps, DiscardChange, useAutoPreview, useCloseGuard } from './change-sheet'
 import { focusFirstField, useReturnFocus } from './focus'

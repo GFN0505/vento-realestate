@@ -67,8 +67,14 @@ const FORBIDDEN = [
   'access/role-rules.ts',
   'features/roles/',
   'features/companies/sheet/',
+  // My security (its cards and dialogs live in @vento/ui; the page and the shell's sheet here).
   'features/security/',
-  'lib/passkey-client.ts',
+  'packages/ui/src/account/security/',
+  'packages/ui/src/account/passkey-client.ts',
+  // Session expired's dialog loads only when a session ends; test helpers never ship.
+  'packages/ui/src/account/session-expired-dialog',
+  'packages/ui/src/test/',
+  'security/test-data',
   '@simplewebauthn/browser',
   '@better-auth/passkey',
   'features/console/',

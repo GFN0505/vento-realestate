@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { useEffect } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { notify } from '@/lib/notify'
 import { syncTabOrganization, takeOrganizationNotice } from '@/lib/tab-organization'
 

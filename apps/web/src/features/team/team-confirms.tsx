@@ -1,6 +1,6 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { useRef } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { OwnerConfirm } from './owner-confirm'
 import { ResendOwnerSheet } from './resend-owner-sheet'
 import { useTeamActionsContext } from './use-team-actions'

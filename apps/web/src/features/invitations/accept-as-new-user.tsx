@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { CURRENT_TERMS_VERSION, type InvitationPreview } from '@vento/shared'
+import { useDesktopAutofocus } from '@vento/ui/account/sign-in/use-desktop-autofocus'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { NewPasswordFields } from '@vento/ui/components/auth/new-password-fields'
 import { apiErrorMessage, errorReason } from '@vento/ui/lib/api-errors'
@@ -8,7 +9,6 @@ import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
 import { useForm } from 'react-hook-form'
-import { useDesktopAutofocus } from '@/features/auth/use-desktop-autofocus'
 import { orpc } from '@/lib/orpc'
 
 type Props = {

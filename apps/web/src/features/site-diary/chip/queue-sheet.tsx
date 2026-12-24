@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { sessionExpired } from '@vento/ui/account/session-expired'
 import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { isApplePlatform } from '@vento/ui/lib/platform'
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
@@ -6,7 +7,6 @@ import { Button } from '@vento/ui/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
 import { useState } from 'react'
 import { notify } from '@/lib/notify'
-import { sessionExpired } from '@/lib/session-expired'
 import { kindsWords } from '../outbox/kind-words'
 import {
   countKinds,

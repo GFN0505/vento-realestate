@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
 import { clearPreview, startPreview } from '@/features/preview/preview-role'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 
 /** Actions the user menu, the More sheet and ⌘K share, so each behaves the same everywhere. */

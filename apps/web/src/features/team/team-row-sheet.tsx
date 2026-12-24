@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query'
+import { useVisualViewportHeight } from '@vento/ui/lib/use-visual-viewport'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { useRef } from 'react'
-import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import { InvitationSheet } from './invitation-sheet'
 import { MemberSheet } from './member-sheet'
 import type { ListRow } from './team-table'

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ConsoleOverride, OrganizationDetail } from '@vento/shared/console'
 import { StatusBadge } from '@vento/ui/components/status-badge'
 import { formatDate } from '@vento/ui/lib/format'
+import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
@@ -10,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from '@vento/ui/ui/dropdown-menu'
 import { EllipsisIcon } from 'lucide-react'
-import { TeamPagination } from '@/features/team/team-pagination'
 import { CardNote, DetailCard } from '../ui/detail-card'
 import { overrideBy, overrideKind, overrideUntil, overrideWhat } from './override-words'
 import { ENDED_PAGE_SIZE, endedOverridesQuery } from './queries'

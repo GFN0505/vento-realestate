@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react'
 import type { FeatureKey, SystemRoleKey } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { ReschedulePick } from './reschedule-pick-lazy'
 

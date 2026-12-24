@@ -1,10 +1,10 @@
 import type { TeamInvitationRow } from '@vento/shared'
 import { formatDate } from '@vento/ui/lib/format'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, CopyIcon, InfoIcon, LoaderCircleIcon, SendIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
-import { SheetFrame } from './sheet-frame'
 import { AccessText, InvitationBadge, isUndelivered, PersonAvatar } from './team-cells'
 import { useTeamActionsContext } from './use-team-actions'
 

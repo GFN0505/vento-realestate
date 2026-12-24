@@ -1,5 +1,5 @@
 import type { TeamInvitationRow, TeamMemberRow } from '@vento/shared'
-import { lastActiveLabel } from './last-active'
+import { lastActiveLabel } from '@vento/ui/team/last-active'
 import { RoleMenu } from './role-menu'
 import { RowMenu } from './row-menu'
 import {

@@ -1,6 +1,6 @@
+import { testPlan } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shellUi } from '@/features/shell/shell-ui'
-import { testPlan } from '@/test/me'
 import { companyLimitReached, openAddCompany } from './open-add-company'
 
 vi.mock('@/features/companies/sheet/company-overlays', () => ({}))

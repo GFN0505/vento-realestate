@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router'
+import type { SecurityIntent } from '@vento/ui/account/security-search'
+import { useMe } from '@vento/ui/account/use-me'
 import { browserSupportsPasskeys } from '@vento/ui/lib/passkey-support'
 import { setTheme, useTheme } from '@vento/ui/lib/theme'
 import { THEME_OPTIONS } from '@vento/ui/shell/theme-icons'
@@ -44,13 +46,11 @@ import {
   canPreview,
   rolesQuery,
   useEffectiveAccess,
-  useMe,
 } from '@/features/preview/use-effective-permissions'
 import { ProjectCommands } from '@/features/projects/project-commands'
 import { SalesCommands } from '@/features/sales/sales-commands'
 import { SECTION_COPY } from '@/features/settings/section-copy'
 import { type SettingsKey, type SettingsPath, visibleSections } from '@/features/settings/sections'
-import type { SecurityIntent } from '@/features/settings/security-search'
 import { NAV_COPY } from '@/features/shell/nav-copy'
 import { can } from '@/lib/permissions'
 import { FINANCE_GO_PATHS, FinanceCommands } from './finance-commands'

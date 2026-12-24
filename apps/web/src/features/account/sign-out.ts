@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { Me } from '@vento/shared'
+import { authClient } from '@vento/ui/account/auth-client'
+import { resetForNewSession } from '@vento/ui/account/me-query'
 import { removeByPrefix } from '@vento/ui/lib/storage'
 import { clearPreview } from '@/features/preview/preview-role'
 import { clearRecentPages } from '@/features/shell/recent-pages'
-import { authClient } from '@/lib/auth-client'
 import { orpc } from '@/lib/orpc'
 import { forgetTabOrganization } from '@/lib/tab-organization'
-import { resetForNewSession } from './api'
 
 /**
  * Site diary (decision 0031): the cached setup and the offline-start snapshot go whatever

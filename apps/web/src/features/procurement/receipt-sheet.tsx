@@ -3,6 +3,7 @@ import type { GrnRow, PoDetail } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
 import { formatDate } from '@vento/ui/lib/format'
 import { cn } from '@vento/ui/lib/utils'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +18,6 @@ import { toast } from 'sonner'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { amountText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
-import { SheetFrame } from '@/features/team/sheet-frame'
 import { client, orpc } from '@/lib/orpc'
 import { invalidateProcurement, poQuery } from './procurement-queries'
 import { hasQuantity } from './quantity-math'

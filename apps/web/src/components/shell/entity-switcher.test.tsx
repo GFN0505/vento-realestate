@@ -1,11 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Entity } from '@vento/shared'
+import { testMe, testRoles } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import type { CurrentEntity } from '@/features/entity/use-current-entity'
 import { clearPreview, startPreview } from '@/features/preview/preview-role'
-import { testMe, testRoles } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { EntitySwitcher } from './entity-switcher'
 

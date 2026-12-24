@@ -1,4 +1,5 @@
 import type { StaffJoinPreview } from '@vento/shared/console'
+import { useDesktopAutofocus } from '@vento/ui/account/sign-in/use-desktop-autofocus'
 import { AuthHeader } from '@vento/ui/components/auth/auth-layout'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { NewPasswordFields } from '@vento/ui/components/auth/new-password-fields'
@@ -9,7 +10,6 @@ import { Input } from '@vento/ui/ui/input'
 import { PendingLabel } from '@vento/ui/ui/pending-label'
 import { type FormEvent, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useDesktopAutofocus } from '@/features/auth/use-desktop-autofocus'
 import type { JoinStart } from './use-staff-join'
 
 type Values = { name: string; password: string; confirm: string }

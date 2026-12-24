@@ -1,11 +1,11 @@
+import { ScanStep, VerifyStep } from '@vento/ui/account/two-step/two-step-setup'
+import { useTwoStepSetup } from '@vento/ui/account/two-step/use-two-step-setup'
 import { AuthHeader } from '@vento/ui/components/auth/auth-layout'
 import { BackupCodes } from '@vento/ui/components/auth/backup-codes'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { useEffect, useRef, useState } from 'react'
-import { ScanStep, VerifyStep } from '@/features/two-step/two-step-setup'
-import { useTwoStepSetup } from '@/features/two-step/use-two-step-setup'
 import { staffCodeError } from './join-words'
 
 type Props = { password: string; email: string; onDone: () => void }

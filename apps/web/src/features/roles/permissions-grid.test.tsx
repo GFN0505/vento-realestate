@@ -9,10 +9,10 @@ import {
   PERMISSION_MODULES,
   type PermissionSet,
 } from '@vento/shared'
+import { testCustomRole } from '@vento/ui/test/me'
 import { TooltipProvider } from '@vento/ui/ui/tooltip'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { testCustomRole } from '@/test/me'
 import { ACTION_LABELS } from './module-lines'
 import { PermissionsGrid } from './permissions-grid'
 import { useRoleDraft } from './use-role-draft'

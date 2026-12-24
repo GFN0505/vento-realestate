@@ -38,10 +38,10 @@ function resolveExport(subpath: string): string | null {
 
 describe('package exports', () => {
   it('resolve every module to a file that exists', () => {
-    const modules = ['ui', 'components', 'shell', 'lib'].flatMap((dir) =>
+    const modules = ['ui', 'components', 'shell', 'lib', 'account', 'team', 'test'].flatMap((dir) =>
       files(join(root, 'src', dir)),
     )
-    expect(modules.length).toBeGreaterThan(50)
+    expect(modules.length).toBeGreaterThan(120)
     const broken = modules.filter((file) => {
       const subpath = `./${relative(join(root, 'src'), file).replace(/\.tsx?$/, '')}`
       const target = resolveExport(subpath)

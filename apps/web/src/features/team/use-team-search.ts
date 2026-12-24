@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useMe } from '@/features/preview/use-effective-permissions'
+import { useMe } from '@vento/ui/account/use-me'
 import { rememberTeamFilters, type TeamSearch } from './team-search'
 
 const FILTERS = ['q', 'role', 'show'] as const

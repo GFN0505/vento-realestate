@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { ParcelDetail } from '@vento/shared'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useMe } from '@vento/ui/account/use-me'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
 import { canCreateProjects } from '@/lib/can-create-projects'
 import { useOverlayHistory } from '@/lib/overlay-history'

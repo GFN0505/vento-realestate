@@ -1,10 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { OverdueTotals, OwedList, OwedRow } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { OwedPage } from './owed-page'
 
