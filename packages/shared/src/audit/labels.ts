@@ -686,6 +686,14 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       'Posted every record since the books started',
     ),
   ),
+  'finance.books.catch_up_stopped': s(
+    'accounting',
+    'Stopped posting records since the books started',
+    named(
+      'Stopped posting records since the books started for',
+      'Stopped posting records since the books started',
+    ),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

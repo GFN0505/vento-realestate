@@ -126,7 +126,7 @@ describe('receipts post', () => {
       expect(await saleBalance(tx, w.org.id, sub, '2200')).toEqual({ ngn: '0.00', amount: '0.00' })
     }))
 
-  it('a covered receipt, or one from before the books with no key, reverses fresh as reversed_covered', () =>
+  it('a covered receipt reverses fresh as reversed_covered; one the catch-up hasn’t reached posts first, then mirrors', () =>
     withRollback(async (tx) => {
       const w = await postingWorld(tx, { started: false })
       await w.reverseRule()
@@ -146,18 +146,17 @@ describe('receipts post', () => {
       await reverse(w, covered.receipt.id)
       await reverse(w, unlinked.receipt.id)
       const entries = await ledgerOf(tx, w.org.id)
+      const wema = await bank(w, w.wema)
       expect(entries.map((e) => [e.key, e.reverses, e.lines])).toEqual([
-        [
-          'receipt:reversed_covered',
-          null,
-          [`Cr ${await bank(w, w.wema)} 1000000.00`, 'Dr 2200 1000000.00'],
-        ],
-        [
-          'receipt:reversed_covered',
-          null,
-          [`Cr ${await bank(w, w.wema)} 2000000.00`, 'Dr 2200 2000000.00'],
-        ],
+        ['receipt:reversed_covered', null, [`Cr ${wema} 1000000.00`, 'Dr 2200 1000000.00']],
+        ['receipt:recorded', null, [`Dr ${wema} 2000000.00`, 'Cr 2200 2000000.00']],
+        ['receipt:reversed', entries[1]?.id, [`Cr ${wema} 2000000.00`, 'Dr 2200 2000000.00']],
       ])
+      expect(entries[1]?.entryDate).toBe(TODAY)
+      expect(await saleBalance(tx, w.org.id, sub, '2200')).toEqual({
+        ngn: '1000000.00',
+        amount: '1000000.00',
+      })
     }))
 
   it('a receipt whose key posted nothing writes nothing for its reversal either', () =>

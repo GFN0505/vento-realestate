@@ -126,3 +126,26 @@ export const openingsWaitingMessage = (company: string, undo: boolean): string =
   undo
     ? `Opening balances for ${company} are waiting for approval. Undo this import after they're approved, or cancel the request.`
     : `Opening balances for ${company} are waiting for approval. Import paid to date after they're approved, or cancel the request.`
+
+// Finance slice 3 PR 2: the catch-up's stop (plan §6, owner Q4). The banner reads "Posting stopped
+// at {label}: {message} Fix it and Vento Real Estate carries on."
+
+/** "1101 Wema Bank ··6789 is switched off for Victoria Gardens Dev. Ltd." */
+export const accountSwitchedOffMessage = (account: string, company: string): string =>
+  `${account} is switched off for ${company}.`
+
+/** "1101 Wema Bank ··6789 is archived in the chart of accounts." */
+export const accountArchivedMessage = (account: string): string =>
+  `${account} is archived in the chart of accounts.`
+
+/** A failure with no words of its own; the error is logged without personal data. */
+export const catchUpUnexpectedMessage = (label: string): string =>
+  `Something went wrong posting ${label}. Vento Real Estate support has been told.`
+
+/** Try again before the books have started. */
+export const catchUpNotStartedMessage = (company: string): string =>
+  `The books for ${company} haven't started yet, so there is nothing to post.`
+
+/** "6150 Insurance isn't switched on for Victoria Gardens Dev. Ltd." (no row for the company). */
+export const accountNotOnMessage = (account: string, company: string): string =>
+  `${account} isn't switched on for ${company}.`

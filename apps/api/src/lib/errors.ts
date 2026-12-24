@@ -296,6 +296,11 @@ export function guardDetail(error: unknown): { detail?: string; hint?: string } 
   return { detail: e?.detail, hint: e?.hint }
 }
 
+/** The SQLSTATE of a Postgres error (or one wrapped by Drizzle), if there is one. */
+export function pgErrorCode(error: unknown): string | undefined {
+  return findPgError(error)?.code
+}
+
 /** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
 export function isDeadlock(error: unknown): boolean {
   return findPgError(error)?.code === '40P01'

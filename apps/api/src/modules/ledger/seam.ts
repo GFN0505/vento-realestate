@@ -9,6 +9,13 @@ export {
   isBooksClosed,
   sourceClosedError,
 } from './books'
+export { unfinishedCatchUps } from './catch-up/resume'
+export {
+  type CatchUpOptions,
+  type CatchUpRun,
+  runCatchUp,
+  startCatchUp,
+} from './catch-up/run'
 export { ensureLedgerReady, type LedgerActor } from './chart-setup'
 export { postedNaming } from './links'
 export { type PostCtx, type PostResult, post } from './post'

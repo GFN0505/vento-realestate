@@ -15,7 +15,8 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 // Q4), posts on the first open day, and its description and lines say why. A delivery with
 // nothing accepted writes an `empty` link. `reversed` mirrors the received entry, dated the
 // Lagos day of `reversed_at` (or the first open day after it); one whose delivery was covered by
-// the opening balances, or predates the books, posts fresh as `reversed_covered`.
+// the opening balances posts fresh as `reversed_covered`. One the catch-up hasn't reached yet has
+// its `received` posted first (post.ts, slice 3), so it mirrors.
 
 export type GrnFacts = {
   id: string

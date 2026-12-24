@@ -149,7 +149,7 @@ describe('goods received post', () => {
       expect(await descriptionOf(w, entry?.id ?? '')).toMatch(/because the books start on /)
     }))
 
-  it('posts nothing while the books haven’t started; the reversal then posts fresh', () =>
+  it('posts nothing while the books haven’t started; the reversal then posts the delivery first and mirrors it', () =>
     withRollback(async (tx) => {
       const w = await procurementWorld(tx)
       const po = await twoPhaseOrder(w)
@@ -159,11 +159,16 @@ describe('goods received post', () => {
       await startBooks(tx, w.org, w.victoria.id, { startOn: addDays(day, -1) })
       const ctx = await w.ctxOf(w.olumide.user)
       await reverseGoods(ctx, { id: out.receipt.id, reason: 'Entered on the wrong PO' })
-      const [entry, ...rest] = await ledgerOf(tx, w.org.id)
+      const [received, reversed, ...rest] = await ledgerOf(tx, w.org.id)
       expect(rest).toEqual([])
-      expect(entry).toMatchObject({
-        key: 'grn:reversed_covered',
-        reverses: null,
+      expect(received).toMatchObject({
+        key: 'grn:received',
+        entryDate: day,
+        lines: ['Dr 1420 11760000.00', 'Dr 1420 600000.00', 'Cr 2120 12360000.00'],
+      })
+      expect(reversed).toMatchObject({
+        key: 'grn:reversed',
+        reverses: received?.id,
         lines: ['Cr 1420 11760000.00', 'Cr 1420 600000.00', 'Dr 2120 12360000.00'],
       })
     }))
