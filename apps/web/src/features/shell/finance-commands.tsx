@@ -2,12 +2,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
+  BookOpenIcon,
+  BookPlusIcon,
   CalendarClockIcon,
   LandmarkIcon,
   LoaderCircleIcon,
   ReceiptIcon,
   ReceiptTextIcon,
 } from 'lucide-react'
+import { canChangeChart, canOpenAccounting } from '@/features/finance/accounting/accounting-nav'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
@@ -22,6 +25,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/buyers-who-owe',
   '/finance/receipts',
   '/finance/bank-accounts',
+  '/finance/accounting/chart',
 ] as const
 const SUBSCRIPTION_ROUTE = '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
 
@@ -36,7 +40,8 @@ function useSubscriptionPageId(): string | undefined {
  * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
- * **Go to Bank accounts**, **Add bank account** (Finance edit) and receipts the server
+ * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
+ * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
  */
@@ -46,6 +51,8 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
   const viewable = canViewModule(access, 'finance')
   const canCreate = viewable && can(access.permissions, 'finance', 'create')
   const canEdit = viewable && can(access.permissions, 'finance', 'edit')
+  const accounting = viewable && canOpenAccounting(access)
+  const changeChart = accounting && canChangeChart(access)
   const subscriptionId = useSubscriptionPageId()
   const q = useDebouncedValue(search.trim(), 200)
   const asking = viewable && q.length >= MIN_SEARCH
@@ -137,6 +144,36 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           >
             <LandmarkIcon aria-hidden />
             Add bank account
+          </CommandItem>
+        )}
+        {accounting && (
+          <CommandItem
+            value="finance:chart"
+            keywords={['Go to Chart of accounts', 'accounting ledger codes accounts books gl']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/accounting/chart',
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <BookOpenIcon aria-hidden />
+            Go to Chart of accounts
+          </CommandItem>
+        )}
+        {changeChart && (
+          <CommandItem
+            value="finance:add-chart-account"
+            keywords={['Add account to the chart', 'new ledger account code accounting']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/accounting/chart',
+                search: (prev) => ({ entity: prev.entity, sheet: 'add-account' }),
+              }),
+            )}
+          >
+            <BookPlusIcon aria-hidden />
+            Add account to the chart
           </CommandItem>
         )}
       </CommandGroup>

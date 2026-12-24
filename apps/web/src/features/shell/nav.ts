@@ -232,6 +232,7 @@ export const NAV: readonly NavItem[] = [
     module: 'finance',
     label: 'Finance',
     to: '/finance',
+    // Accounting joins the summary when finance.ledger is general (until then most don't have it).
     summary: 'Overview, receipts and bank accounts',
     icon: Wallet,
     group: 'main',
@@ -331,6 +332,8 @@ export type NavAccess = {
   approvals?: boolean
   /** No company limits (organization-wide pages such as the audit log). Absent = limited. */
   allEntities?: boolean
+  /** Limited to projects: company-level pages (Accounting) aren't theirs. Absent = not limited. */
+  projectLimited?: boolean
 }
 
 /** The organization has it: a typed link to anything else is a 404, whatever the role. */
