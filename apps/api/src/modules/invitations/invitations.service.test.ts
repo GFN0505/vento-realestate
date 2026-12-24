@@ -47,7 +47,7 @@ describe('invitations', () => {
       expect(email?.text).toContain('as Finance')
       expect(email?.text).toContain('Access: Parkview Residences SPV Ltd')
       expect(email?.text).toContain(
-        'Can approve: Land & title, Projects & construction, Sales & CRM, Finance, HR & payroll',
+        'Can approve: Land & title, Projects & construction, Sales & CRM, Finance, Accounting, HR & payroll',
       )
       expect(email?.text).toMatch(/expires on \d{1,2} \w{3} \d{4}/)
     }))
@@ -204,6 +204,7 @@ describe('invitations', () => {
           'Projects & construction',
           'Sales & CRM',
           'Finance',
+          'Accounting',
           'HR & payroll',
         ],
         twoStepRequired: true,

@@ -5,7 +5,7 @@ import {
   type PermissionAction,
   type PermissionSet,
   permissionChanges,
-  permissionSet,
+  storedPermissionSet,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -28,7 +28,8 @@ export const roleUpdatePayload = z.object({
   name: z.string(),
   description: z.string(),
   requiresTwoStep: z.boolean(),
-  permissions: permissionSet,
+  /** Stored: a request from before a module existed reads it as no access. */
+  permissions: storedPermissionSet,
 })
 export type RoleUpdatePayload = z.infer<typeof roleUpdatePayload>
 

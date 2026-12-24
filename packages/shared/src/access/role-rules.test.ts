@@ -103,6 +103,13 @@ describe('roleNeedsTwoStep', () => {
     expect(roleNeedsTwoStep({ ...view, settings: ['view'] })).toBe(false)
   })
 
+  it('is needed above View in Accounting, as in Finance (decision 0060)', () => {
+    const view = { ...emptyPermissionSet(), accounting: ['view'] } as PermissionSet
+    expect(roleNeedsTwoStep(view)).toBe(false)
+    expect(roleNeedsTwoStep({ ...view, accounting: ['view', 'create'] })).toBe(true)
+    expect(roleNeedsTwoStep({ ...view, accounting: ['view', 'export'] })).toBe(true)
+  })
+
   it('is needed for Approve in any module, so every approver signs in with two-step', () => {
     const view = { ...emptyPermissionSet(), projects: ['view'] } as PermissionSet
     expect(roleNeedsTwoStep(view)).toBe(false)

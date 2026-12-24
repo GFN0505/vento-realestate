@@ -21,6 +21,8 @@ export const permissionModule = pgEnum('permission_module', [
   'projects',
   'sales',
   'finance',
+  // Decision 0060 (migration 0088): added in its own migration, committed before its first use.
+  'accounting',
   'facility',
   'hr',
   'compliance',

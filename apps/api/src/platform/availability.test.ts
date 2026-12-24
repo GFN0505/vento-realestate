@@ -301,6 +301,7 @@ describe('expiry at Lagos midnight', () => {
       ...emptySnapshot(NOW),
       stages: new Map([
         ['finance', 'on'],
+        ['finance.ledger', 'on'],
         ['finance.tax', 'on'],
       ]),
       organizations: new Map([
@@ -309,6 +310,8 @@ describe('expiry at Lagos midnight', () => {
           {
             overrides: [
               override('feature', 'finance', true, expiresAt),
+              // Taxes need Accounting (decision 0060).
+              override('feature', 'finance.ledger', true, expiresAt),
               override('feature', 'finance.tax', true, expiresAt),
             ],
             addOns: [],

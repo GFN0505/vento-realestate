@@ -57,6 +57,8 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Approved Claude Design export (419 boards) with design notes, tokens and a screen inventory linked to each board.
 
 ### Changed
+- Roles & permissions: a new **Accounting** line (chart of accounts, journals, trial balance, statements, month locking and FX rates). Owner, Admin and Finance have full Accounting; every other role has none until you give it. Invitations for Owner, Admin and Finance now list Accounting under *Can approve*. Finance's own line now reads "Receipts, bank accounts, bills, tax".
+- A custom role with more than View in Accounting now requires two-step sign-in, as Finance and HR already do.
 - Companies: archiving a company whose parcels have an active encumbrance is refused straight away, saying how many parcels need clearing first.
 - Approvals: approval steps list the specific roles first and Admin last ("Land & legal, Finance or Admin").
 - Send for approval says so when you're offline, and keeps what you typed.

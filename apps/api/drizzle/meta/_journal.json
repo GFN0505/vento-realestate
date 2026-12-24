@@ -617,6 +617,27 @@
       "when": 1797783387544,
       "tag": "0087_schedule_reschedules_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798106209229,
+      "tag": "0088_accounting_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798106320294,
+      "tag": "0089_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798106337232,
+      "tag": "0090_ledger_guards",
+      "breakpoints": true
     }
   ]
 }

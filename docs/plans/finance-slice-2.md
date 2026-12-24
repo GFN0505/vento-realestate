@@ -373,6 +373,10 @@ A no-op run is one query (counts of companies without books rows and accounts wi
 
 **Parallel:** after PR 1, PR 2 (finance) and PR 4 (backend) build at the same time in their own worktrees and test databases; PR 5 starts once PR 4's `packages/shared` part is pushed, against a stubbed client, and its e2e waits for PR 4. PR 3 follows PR 2. Each PR is reviewed by the reviewer (and the ui-designer for PR 5) with one fix pass by the same builder. Every PR stays under about 1,500 changed lines of non-test code; PR 1 is the largest because of the template and guards SQL.
 
+**Lock rules (PR 1 review; recorded in 0090 above `journal_lines_valid`).** The line guard reads accounts and activations without a lock (no per-line `FOR SHARE` on accounts: 2200 is on every receipt), so the writers that could race a posting serialise instead:
+- **PR 4:** archiving an account and switching it off for a company take `books_settings … FOR UPDATE` for every affected company before the change, which waits for postings in flight and holds later ones; mapping a posting role, archiving and switching off all take `ledger_charts … FOR UPDATE` first (as `bank-children.ts` does), so a role can't land on an account being archived.
+- **PR 2 and PR 3:** the line guard takes `FOR KEY SHARE` on the sale and contact it checks, as a foreign key would. A register import's Undo (PR 3) re-checks for journal lines on its sales and contacts *after* taking its delete lock, and posts the mirror first (0066).
+
 ## 11. Docs at ship (PR 5, except where noted)
 
 - **SCREENS:** row 167 `built (slice 2: Accounting tab and section list; Chart of accounts only)` `pattern, needs-design`; row 174 `built (slice 2)` with groups, badges, roles, per-company switch, add, rename, archive, states, `pattern, needs-design`.
