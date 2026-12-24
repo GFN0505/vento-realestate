@@ -30,6 +30,7 @@ const CLASSIFIED: Readonly<Record<string, Kind>> = {
   'modules/payments/receipts.service.ts': 'writer',
   'modules/payments/reschedule/apply-rows.ts': 'writer',
   'modules/ledger/split.ts': 'first-written',
+  'modules/ledger/openings/worked-out.ts': 'first-written',
 }
 
 const src = join(import.meta.dirname, '..')

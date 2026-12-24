@@ -64,8 +64,21 @@ describe('approval rules: reading', () => {
         ['finance.receipt.reverse', ['Finance or Owner']],
         ['sales.subscription.end', ['Finance → Owner']],
         ['sales.schedule.reschedule', ['Finance']],
+        ['finance.opening_balances.post', ['Owner']],
       ])
-      expect(list.items.map((g) => g.uncovered)).toEqual([[], [], [], [], [], [], [], [], [], []])
+      expect(list.items.map((g) => g.uncovered)).toEqual([
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+      ])
       expect(list.items[0]?.rules[0]).toMatchObject({
         whenText: 'Any amount',
         entities: 'all',

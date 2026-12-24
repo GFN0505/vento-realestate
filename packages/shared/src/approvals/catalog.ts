@@ -77,6 +77,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.receipt.reverse',
   'sales.subscription.end',
   'sales.schedule.reschedule',
+  'finance.opening_balances.post',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -275,6 +276,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: () => 'Approve new schedule',
     defaults: [{ minAmount: null, steps: [['finance']] }],
+  },
+  // Finance slice 3 (plan §7, decision 0057): posting opening balances starts a company's books
+  // for good, so it never runs on one person's word (refused with no rule) and approving asks
+  // once with the amount. Owner by default; a company with one owner can still start its books
+  // (`sole_owner`, marked in the audit trail).
+  'finance.opening_balances.post': {
+    module: 'accounting',
+    feature: 'finance.ledger',
+    label: 'Post opening balances',
+    doing: 'Posting opening balances',
+    chip: 'Books',
+    hasAmount: true,
+    irreversible: true,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'refuse',
+    extraCondition: null,
+    rulesFrom: null,
+    approveLabel: () => 'Approve opening balances',
+    defaults: [{ minAmount: null, steps: [['owner']] }],
   },
 }
 

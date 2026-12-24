@@ -38,10 +38,16 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   opening_position: openingPositionSource,
 }
 
-/** A reversal's key is one record either way: mirrored or posted fresh. */
+/**
+ * A reversal's key is one record either way: mirrored or posted fresh. So is an opening's undo
+ * (slice 3): `undone` mirrors a posted opening, `undone_covered` one the opening balances counted;
+ * a repeat under the other event is `already`, never the one-undo unique index.
+ */
 const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
   reversed: ['reversed', 'reversed_covered'],
   reversed_covered: ['reversed', 'reversed_covered'],
+  undone: ['undone', 'undone_covered'],
+  undone_covered: ['undone', 'undone_covered'],
 }
 
 async function lockCompany(

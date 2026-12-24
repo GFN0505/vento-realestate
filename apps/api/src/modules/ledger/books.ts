@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { addDays, dueDateText, MONTHS } from '@vento/shared'
+import { addDays, booksBeforeStartMessage, dueDateText, MONTHS } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { conflict, guardDetail, isGuardViolation } from '@/lib/errors'
@@ -10,6 +10,8 @@ import { conflict, guardDetail, isGuardViolation } from '@/lib/errors'
 // inclusive for both the start and the lock.
 
 export type Books = {
+  /** The company's name, for the refusals (slice 3 copy). */
+  companyName: string
   ledgerStartOn: string | null
   openingSentAt: Date | null
   startedAt: Date | null
@@ -24,26 +26,33 @@ export function companyLockKey(organizationId: SQL | string, entityId: SQL | str
   return sql`hashtextextended('ledger:' || (${organizationId})::uuid::text || ':' || (${entityId})::uuid::text, 0)`
 }
 
-/** The books row, FOR SHARE; null when the company has none (ledger never opened). */
+/**
+ * The books row, FOR SHARE (the books row only: the company's name is read with it, unlocked);
+ * null when the company has none (ledger never opened).
+ */
 export async function readBooks(
   tx: DbOrTx,
   organizationId: string,
   entityId: string,
 ): Promise<Books | null> {
   const result = await tx.execute<{
+    company_name: string
     ledger_start_on: string | null
     opening_sent_at: string | null
     started_at: string | null
     locked_through: string | null
   }>(sql`
-    select ledger_start_on::text, opening_sent_at, started_at, locked_through::text
-    from books_settings
-    where organization_id = ${organizationId} and entity_id = ${entityId}
-    for share
+    select e.name as company_name, b.ledger_start_on::text, b.opening_sent_at, b.started_at,
+      b.locked_through::text
+    from books_settings b
+    join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
+    where b.organization_id = ${organizationId} and b.entity_id = ${entityId}
+    for share of b
   `)
   const row = result.rows[0]
   if (!row) return null
   return {
+    companyName: row.company_name,
     ledgerStartOn: row.ledger_start_on,
     openingSentAt: row.opening_sent_at ? new Date(row.opening_sent_at) : null,
     startedAt: row.started_at ? new Date(row.started_at) : null,
@@ -76,11 +85,8 @@ export function booksClosedError(books: Books, reason: BooksClosed) {
       `The books are locked through ${until}. Pick a later day, or ask Finance to reopen the month.`,
     )
   }
-  const start = dueDateText(books.ledgerStartOn ?? '')
-  return conflict(
-    'books_before_start',
-    `The books in Vento Real Estate start after ${start}. Money from before then is in the opening balances.`,
-  )
+  const first = books.ledgerStartOn ? dueDateText(addDays(books.ledgerStartOn, 1)) : ''
+  return conflict('books_before_start', booksBeforeStartMessage(books.companyName, first))
 }
 
 /** The company's books' start date (the day opening entries are dated), or null. */
@@ -142,19 +148,67 @@ export async function assertOpen(
   if (books && reason) throw booksClosedError(books, reason)
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+/** A real calendar day ("2026-02-31" is not one). */
+function isDay(v: unknown): v is string {
+  if (typeof v !== 'string' || !ISO_DAY.test(v)) return false
+  const at = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === v
+}
+
 /**
- * The source guard (0091 `ledger_source_open`) as the CONFLICT assertOpen throws, or null for
- * any other error. The service checks first under the same lock, so this maps a forgotten path.
+ * The hint as 0093 writes it, `{"on": day, "company": name}`; 0091's plain day before that. Any
+ * other shape (`{}`, `[]`, `null`, a stray word) gives no day, so the words leave it out rather
+ * than throw.
+ */
+export function readHint(hint: string): { on: string | null; company: string } {
+  const fallback = { on: isDay(hint) ? hint : null, company: 'this company' }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(hint)
+  } catch {
+    return fallback
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback
+  const { on, company } = parsed as { on?: unknown; company?: unknown }
+  return {
+    on: isDay(on) ? on : null,
+    company: typeof company === 'string' && company.trim() !== '' ? company : 'this company',
+  }
+}
+
+/**
+ * The source guard (0093 `ledger_source_open`) as the CONFLICT assertOpen throws, or null for
+ * any other error. The service checks first under the same lock, so this maps a forgotten path,
+ * in the same words: the hint names the day and the company.
  */
 export function sourceClosedError(error: unknown) {
   if (!isGuardViolation(error, 'ledger_source_open')) return null
   const { detail, hint = '' } = guardDetail(error)
   const reason: BooksClosed = detail === 'books_locked' ? 'books_locked' : 'books_before_start'
+  const { on, company } = readHint(hint)
+  if (on === null) {
+    return reason === 'books_locked'
+      ? conflict(reason, BOOKS_LOCKED_NO_DAY)
+      : conflict(reason, booksBeforeStartNoDay(company))
+  }
   return booksClosedError(
-    { ledgerStartOn: hint, lockedThrough: hint, openingSentAt: null, startedAt: null },
+    {
+      companyName: company,
+      ledgerStartOn: on,
+      lockedThrough: on,
+      openingSentAt: null,
+      startedAt: null,
+    },
     reason,
   )
 }
+
+// With no day to name (a hint of the wrong shape): the same advice, without the date.
+const BOOKS_LOCKED_NO_DAY =
+  'The books are locked for that day. Pick a later day, or ask Finance to reopen the month.'
+const booksBeforeStartNoDay = (company: string) =>
+  `That day is before the books for ${company} in Vento Real Estate start. Date it later, or ask your accountant to adjust the opening balances.`
 
 /** Goods received never wait (0063): the first day the books can take, from `on`. */
 export function firstOpenDay(books: Books, on: string): string {
