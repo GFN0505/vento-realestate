@@ -8,9 +8,9 @@ import {
   type VendorScorecard,
   type VendorTrade,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
-import { formatDate } from '@/lib/format'
 import type { VendorsSearch } from './vendors-search'
 
 /** Vendors' words (spec UI copy, plan §9). "Vendor" covers contractors on buttons and toasts. */

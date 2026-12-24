@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { InvitationPreview } from '@vento/shared'
-import { AuthFootnote, AuthHeader } from '@/components/auth/auth-layout'
-import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
+import { AuthFootnote, AuthHeader } from '@vento/ui/components/auth/auth-layout'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 
 /** An invitation that can't be accepted any more, or a link that never worked. */
 export function InvitationClosed({ preview }: { preview: InvitationPreview | null }) {

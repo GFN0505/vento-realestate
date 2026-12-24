@@ -1,6 +1,6 @@
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CloudOffIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 
 /** One card that couldn't load; the rest of the page keeps working (spec). */
 export function CardError({

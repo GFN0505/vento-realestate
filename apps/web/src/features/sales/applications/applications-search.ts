@@ -1,5 +1,5 @@
 import { APPLICATION_CHIPS, APPLICATION_LIST_SORTS, type ApplicationChip } from '@vento/shared'
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Sales → Buyers → Applications' address (Sales slice 4 plan §8):

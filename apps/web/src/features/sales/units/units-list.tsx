@@ -1,8 +1,8 @@
 import type { UnitListSort, UnitRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Checkbox } from '@vento/ui/ui/checkbox'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
-import { Checkbox } from '@/components/ui/checkbox'
 import { naira } from '@/features/projects/costs/money-words'
-import { cn } from '@/lib/utils'
 import { UnitStatusBadge } from '../unit/unit-status-badge'
 import { sqm } from './unit-words'
 

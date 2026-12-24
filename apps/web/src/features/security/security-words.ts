@@ -1,5 +1,5 @@
 import type { SessionItem } from '@vento/shared'
-import { daysAgoInLagos, formatDate } from '@/lib/format'
+import { daysAgoInLagos, formatDate } from '@vento/ui/lib/format'
 
 /*
  * The small phrases My security builds from data (spec "UI copy"), kept pure so they're tested

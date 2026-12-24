@@ -11,7 +11,9 @@ const StandaloneNotFound = lazy(() =>
   import('./not-found-page').then((m) => ({ default: m.StandaloneNotFound })),
 )
 const ServerError = lazy(() =>
-  import('./server-error-page').then((m) => ({ default: m.ServerErrorPage })),
+  import('@vento/ui/components/errors/server-error-page').then((m) => ({
+    default: m.ServerErrorPage,
+  })),
 )
 
 export function LazyForbiddenPage(props: Parameters<typeof Forbidden>[0]) {

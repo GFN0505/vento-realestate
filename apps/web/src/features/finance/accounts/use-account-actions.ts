@@ -1,8 +1,8 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { accountTail, type CollectionAccountRow } from '@vento/shared'
+import { OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { toast } from 'sonner'
-import { OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { accountsKey } from './accounts-queries'
 

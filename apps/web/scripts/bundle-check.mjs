@@ -212,6 +212,10 @@ const OTHER_FIRST_LOADS = [
       'src/routes/console.tsx?tsr-split=component',
       'src/routes/console/index.tsx?tsr-split=component---errorComponent---loader',
     ],
+    // The customer More sheet and sidebar: the console reads the rows' looks from @vento/ui
+    // (sidebar-row, sheet-row), which keeps the customer shell out of its first load. (The nav
+    // table, features/shell/nav.ts, is in the entry every page loads, so it can't be listed.)
+    forbid: ['components/shell/more-sheet.tsx', 'components/shell/sidebar-nav.tsx'],
   },
   {
     name: 'Sign-in',
@@ -247,7 +251,8 @@ for (const first of OTHER_FIRST_LOADS) {
       continue
     }
     for (const source of map.sources ?? []) {
-      if (CUSTOMER_ONLY.some((part) => source.includes(part)))
+      const forbidden = [...CUSTOMER_ONLY, ...(first.forbid ?? [])]
+      if (forbidden.some((part) => source.includes(part)))
         stray.push(`${first.name}: ${file}: ${source.slice(source.indexOf('src/'))}`)
     }
   }

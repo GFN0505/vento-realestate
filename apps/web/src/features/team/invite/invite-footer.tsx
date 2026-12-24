@@ -1,11 +1,11 @@
 import { ORPCError } from '@orpc/client'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { errorReason, isPlanLimit } from '@vento/ui/lib/error-data'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
+import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, CircleFadingArrowUpIcon, LoaderCircleIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { PlanLimitMessage } from '@/features/plan/plan-limit-message'
 import { TalkToVentoButton } from '@/features/plan/talk-to-vento-button'
-import { apiErrorMessage } from '@/lib/api-errors'
-import { errorReason, isPlanLimit } from '@/lib/error-data'
 import { ENTITY_UNAVAILABLE } from './use-send-invitations'
 
 type Props = {

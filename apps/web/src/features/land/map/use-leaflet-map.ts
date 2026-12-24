@@ -1,8 +1,8 @@
 import type { MapTiles } from '@vento/shared'
+import { resolveTheme, useTheme } from '@vento/ui/lib/theme'
+import { useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { Control, map as createMap, DomUtil, type Map as LeafletMap, tileLayer } from 'leaflet'
 import { useEffect, useRef, useState } from 'react'
-import { resolveTheme, useTheme } from '@/lib/theme'
-import { useMediaQuery } from '@/lib/use-media-query'
 
 /*
  * Plain Leaflet (decision 0029), one map per container, through this hook rather than

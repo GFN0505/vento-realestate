@@ -1,6 +1,6 @@
 import type { DocumentVersion } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { DownloadIcon, EyeIcon, LoaderCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { canPreview } from './detail-words'
 
 export type VaultHandlers = {

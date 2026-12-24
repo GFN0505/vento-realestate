@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 /** Numbered steps from the SecuritySettings two-step panel: done (emerald), current, next. */
 export function SetupSteps({ children }: { children: ReactNode }) {

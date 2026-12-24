@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { BoqItemRow } from '@vento/shared'
+import { errorReason, OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { toast } from 'sonner'
-import { errorReason, OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { invalidateCosts } from './costs-queries'
 

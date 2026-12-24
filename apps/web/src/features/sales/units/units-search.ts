@@ -1,5 +1,5 @@
 import type { UnitListFilter, UnitListSort } from '@vento/shared'
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Sales → Units' address: `/sales/units?view=list&status=available&unit=<id>`. The project and

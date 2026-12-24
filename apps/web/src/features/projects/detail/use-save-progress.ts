@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { ProgressSave } from '@vento/shared'
+import { toastApiError } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { toastApiError } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { refreshProject } from '../projects-queries'
 import { useProjectSave } from './use-project-save'

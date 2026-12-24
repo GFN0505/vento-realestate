@@ -4,10 +4,10 @@ import {
   SITE_CONTACT_NAME_MAX,
   SITE_CONTACT_PHONE_MAX,
 } from '@vento/shared'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { todayInLagos } from '@/lib/format'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { todayInLagos } from '@vento/ui/lib/format'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import type { PoProblems } from './po-input'
 import type { PoDefaults, PoForm } from './po-values'
 

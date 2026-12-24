@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { ProjectDetail } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { bannerText } from './banner-words'
 
 const TONE = {

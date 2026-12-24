@@ -1,6 +1,6 @@
 import type { IssueRow as Row } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { areaName } from '../feed/feed-words'
 import { issueBadgeText, issueTone, openForText, resolvedText } from './issue-words'
 

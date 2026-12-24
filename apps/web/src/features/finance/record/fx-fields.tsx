@@ -5,10 +5,10 @@ import {
   type FxRateSource,
   type ReceiptDraft,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { useState } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { groupedRate } from './aml-preview'
 import { common, Field } from './field-bits'
 import type { RecordValues } from './record-values'

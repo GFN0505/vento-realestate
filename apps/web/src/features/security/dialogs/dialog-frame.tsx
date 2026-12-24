@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react'
+import { cn } from '@vento/ui/lib/utils'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@vento/ui/ui/dialog'
+import type { ReactNode } from 'react'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
-import { cn } from '@/lib/utils'
 
 type Props = {
   open: boolean

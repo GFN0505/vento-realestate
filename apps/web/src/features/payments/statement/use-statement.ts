@@ -1,8 +1,8 @@
+import { OFFLINE_SAVE_ERROR, toastApiErrorAt } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SALES_TOAST } from '@/features/sales/sales-toast'
-import { OFFLINE_SAVE_ERROR, toastApiErrorAt } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { asPdfFile, downloadFile, shareFile } from '@/lib/pdf-share'
 

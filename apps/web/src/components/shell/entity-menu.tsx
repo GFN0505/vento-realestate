@@ -1,4 +1,3 @@
-import { PlusIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,8 +6,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import { PlusIcon } from 'lucide-react'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { entityNote } from '@/features/entity/current-entity'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'

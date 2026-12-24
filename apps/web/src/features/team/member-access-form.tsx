@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { type RoleRef, type TeamMemberRow, updateMemberAccessInput } from '@vento/shared'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { CircleAlertIcon } from 'lucide-react'
 import { useRef } from 'react'
 import { Controller, type Resolver, type UseFormReturn, useForm } from 'react-hook-form'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { rolesQuery, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import {

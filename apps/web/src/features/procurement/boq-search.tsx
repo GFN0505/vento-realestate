@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { BoqItemRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Input } from '@/components/ui/input'
 import { amountText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import { orpc } from '@/lib/orpc'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
-import { cn } from '@/lib/utils'
 
 const PAGE = 8
 

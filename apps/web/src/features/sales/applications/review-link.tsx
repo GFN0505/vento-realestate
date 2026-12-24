@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ApplicationRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { keepList } from './applications-search'
 import { APPLICATIONS_COPY, applicantText } from './applications-words'
 import { preloadReview } from './review/review-lazy'

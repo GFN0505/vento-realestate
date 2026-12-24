@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { toastApiError } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { toastApiError } from '@/lib/api-errors'
 import { client, orpc } from '@/lib/orpc'
 import { invalidateCosts } from '../costs-queries'
 import { itemsText } from './import-words'

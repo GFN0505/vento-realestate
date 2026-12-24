@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
+import { OfflinePage } from '@vento/ui/components/errors/offline-page'
 import { describe, expect, it } from 'vitest'
 import { OfflineSignInNeeded } from '@/lib/site-diary-device'
-import { OfflinePage } from './offline-page'
 import { routeErrorKind } from './route-error-kind'
 
 describe('OfflinePage', () => {

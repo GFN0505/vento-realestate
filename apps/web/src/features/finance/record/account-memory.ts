@@ -1,4 +1,4 @@
-import { readJson, writeJson } from '@/lib/storage'
+import { readJson, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Record receipt remembers, on this device, the accounts last recorded into (ids only, most

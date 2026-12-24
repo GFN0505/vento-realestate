@@ -1,14 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { RESCHEDULE_WORDS } from '@vento/shared'
+import { uuidParam } from '@vento/ui/lib/search-params'
+import { Sheet } from '@vento/ui/ui/sheet'
 import { CalendarSyncIcon } from 'lucide-react'
-import { Sheet } from '@/components/ui/sheet'
 import {
   type PickerSource,
   SubscriptionPicker,
 } from '@/features/finance/record/subscription-picker'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import { subscriptionsRoute } from '../subscriptions-route'
 import type { ReschedulePickProps } from './reschedule-pick-lazy'

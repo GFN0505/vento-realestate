@@ -1,5 +1,12 @@
 import type { PlanTemplateRow } from '@vento/shared'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
+import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   EllipsisIcon,
@@ -7,13 +14,6 @@ import {
   StarIcon,
   Trash2Icon,
 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { PLANS_COPY } from './plans-words'
 import type { PlanActions } from './use-plan-actions'
 

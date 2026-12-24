@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { isNotFound } from '@vento/ui/lib/error-data'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CloudOffIcon, ContactIcon, SearchXIcon, UserXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { isNotFound } from '@/lib/error-data'
 import { CONTACTS_COPY } from './contact-words'
 
 /** Loading, in the final layout: table rows on desktop, cards on phones. */

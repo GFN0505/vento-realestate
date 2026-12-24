@@ -1,7 +1,7 @@
 import type { ReleaseStage } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { PowerOffIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { STAGE_LABEL } from '../words'
 
 const STAGES: readonly ReleaseStage[] = ['off', 'internal', 'pilot', 'on']

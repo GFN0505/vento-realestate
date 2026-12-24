@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
+import { Button } from '@vento/ui/ui/button'
 import { ArrowLeftIcon, CheckIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { NAV_COPY } from '@/features/shell/nav-copy'
 import { MODULE_HIGHLIGHTS } from './module-highlights'
 import { type NavKey, navItem } from './nav'

@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 /** A titled card, as board SetBranding draws Logo, Colours and the previews. */
 export function BrandingSection({

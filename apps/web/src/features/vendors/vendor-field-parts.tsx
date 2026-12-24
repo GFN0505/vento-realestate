@@ -1,6 +1,6 @@
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import type { ComponentProps, ReactNode } from 'react'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import type { VendorFields, VendorProblems } from './vendor-values'
 
 /** The vendor sheet's one-line text fields. */

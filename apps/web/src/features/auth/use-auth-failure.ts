@@ -1,5 +1,5 @@
+import type { AuthFailure } from '@vento/ui/lib/auth-errors'
 import { useEffect, useState } from 'react'
-import type { AuthFailure } from '@/lib/auth-errors'
 import { useCountdown } from './use-countdown'
 
 /**

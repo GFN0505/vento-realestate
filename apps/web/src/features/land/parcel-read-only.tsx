@@ -1,7 +1,7 @@
 import type { ParcelDetail } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { ArchiveIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { cn } from '@/lib/utils'
 import { readOnlyText } from './land-words'
 
 /**

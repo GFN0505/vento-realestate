@@ -1,8 +1,8 @@
 import { Decimal, type FinanceHome, type RefundDueRow } from '@vento/shared'
+import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
 import { amountText } from '@/features/sales/home/sales-home-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
-import { daysAgoInLagos, formatDayMonth } from '@/lib/format'
 
 /* Finance home copy (payments spec *Role homes*, Sales slice 7 plan §6). */
 

@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { sidebarRow } from '@/components/shell/sidebar-nav'
-import { VentoMark } from '@/components/vento-mark'
-import { cn } from '@/lib/utils'
+import { VentoMark } from '@vento/ui/components/vento-mark'
+import { cn } from '@vento/ui/lib/utils'
+import { sidebarRow } from '@vento/ui/shell/sidebar-row'
 import { CONSOLE_NAV, isCurrent, STAFF_LABEL } from './console-nav'
 import { ConsoleUserMenu } from './console-user-menu'
 

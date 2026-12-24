@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { vsBoq } from './rates-words'
 
 /**

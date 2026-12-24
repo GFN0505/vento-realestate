@@ -5,13 +5,13 @@ import {
   moneyText,
   planPercentText,
 } from '@vento/shared'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
-import { FilterChips } from '@/components/filter-chips'
 import { MoneyInput } from '@/components/money-input'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import type { Problems, Sale, SaleValues } from './sale-values'
 
 type Props = {

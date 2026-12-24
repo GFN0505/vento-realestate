@@ -1,6 +1,6 @@
 import { PRICE_SHEET_WORDS, type PriceSheetView } from '@vento/shared'
-import { formatDate } from '@/lib/format'
-import { formatDateTimeYear } from '@/lib/format-more'
+import { formatDate } from '@vento/ui/lib/format'
+import { formatDateTimeYear } from '@vento/ui/lib/format-more'
 
 /** The price sheet sheet's words (Sales spec *UI copy*, Price sheet (staff) and toasts). */
 export const PRICE_SHEET_COPY = {

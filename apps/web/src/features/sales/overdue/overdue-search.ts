@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Sales → Overdue buyers' address (Sales slice 7 plan §6): `/sales/overdue?bucket=61-90&q=tunde`,

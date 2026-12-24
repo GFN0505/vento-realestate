@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { type ComponentProps, type Ref, useId, useLayoutEffect, useRef } from 'react'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 
 /*
  * A naira amount (design-system MoneyInput). The value is a decimal string ("840000000.50"),

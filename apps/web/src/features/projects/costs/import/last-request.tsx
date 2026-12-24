@@ -1,6 +1,6 @@
 import type { BoqImportJob } from '@vento/shared'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { SeeRequest } from '../pending-parts'
 
 type LastRequest = NonNullable<BoqImportJob['lastRequest']>

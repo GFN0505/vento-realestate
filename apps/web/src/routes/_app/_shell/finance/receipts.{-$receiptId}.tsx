@@ -1,8 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { ReceiptsRoute } from '@/features/finance/receipts/receipts-door'
 import { prefetchReceipt, prefetchReceipts } from '@/features/finance/receipts/receipts-queries'
 import type { ReceiptsSearch } from '@/features/finance/receipts/receipts-search'
-import { isUuid } from '@/lib/search-params'
 
 // Finance → Receipts (payments slice 2): the list at `/finance/receipts` and a receipt at
 // `/finance/receipts/<id>`, one route with an optional id (each route adds to Home's first

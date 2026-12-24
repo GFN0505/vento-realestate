@@ -1,4 +1,4 @@
-import type { AuthClientError } from '@/lib/auth-errors'
+import type { AuthClientError } from '@vento/ui/lib/auth-errors'
 
 type Result<T> = { data: T | null; error: AuthClientError | null }
 

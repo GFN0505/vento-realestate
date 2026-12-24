@@ -28,8 +28,8 @@ vi.mock('@/lib/orpc', async () => {
   const { createTanstackQueryUtils } = await import('@orpc/tanstack-query')
   return { client: api, orpc: createTanstackQueryUtils(api as never) }
 })
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => net.online, reportNetworkFailure: () => {} },

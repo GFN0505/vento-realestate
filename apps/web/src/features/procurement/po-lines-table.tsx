@@ -1,7 +1,7 @@
 import { PHASE_LABELS, type PoDetail, type PoLine } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { amountText, quantityText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
-import { cn } from '@/lib/utils'
 import { PROCUREMENT_COPY } from './procurement-words'
 import { hasQuantity, minusQuantity } from './quantity-math'
 

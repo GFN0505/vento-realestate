@@ -1,10 +1,10 @@
 import type { SalesDocumentKind } from '@vento/shared'
+import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SALES_TOAST } from '@/features/sales/sales-toast'
-import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
-import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
 

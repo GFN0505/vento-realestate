@@ -1,11 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { createRoleInput, ROLE_NAME_MAX, type Role } from '@vento/shared'
-import { LoaderCircleIcon } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
+import { errorReason, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { hasFinePointer } from '@vento/ui/lib/pointer'
+import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -14,15 +13,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@vento/ui/ui/dialog'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { Skeleton } from '@vento/ui/ui/skeleton'
+import { LoaderCircleIcon } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { SaveErrorAlert } from '@/components/access-changed-alert'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
-import { errorReason, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
-import { hasFinePointer } from '@/lib/pointer'
 import { markJustCreated } from './just-created'
 import { StartFromSelect } from './start-from-select'
 import { cacheRoleDetail } from './use-save-role'

@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { EllipsisIcon, EyeOffIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import { EllipsisIcon, EyeOffIcon } from 'lucide-react'
 import { hideChecklist } from './checklist-visibility'
 import { checklistMenuTrigger } from './setup-checklist'
 

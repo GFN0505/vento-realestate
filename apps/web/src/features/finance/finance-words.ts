@@ -7,7 +7,7 @@ import {
   RECEIPT_STATUS_LABELS,
   type ReceiptStatus,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
+import type { StatusTone } from '@vento/ui/components/status-badge'
 
 /*
  * Finance's words (payments spec *UI copy*): Receipts, Bank accounts, Record receipt and held

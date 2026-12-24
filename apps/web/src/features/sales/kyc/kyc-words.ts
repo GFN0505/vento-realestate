@@ -5,8 +5,8 @@ import {
   type KycDetail,
   type KycStatus,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 
 // KYC's words (Sales slice 2 plan §8, spec UI copy). An ID number is only ever its mask here;
 // nothing in this file can show more (decision 0041).

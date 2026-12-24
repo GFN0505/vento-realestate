@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 // The form's tap targets (board SiteDiaryMobile): one-of chips for area, delay, time lost and
 // issue type, and the receive form's reasons. FilterChips' look, 44 px tall everywhere: these

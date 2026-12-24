@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/page-header'
+import { PageHeader } from '@vento/ui/components/page-header'
 import { SecurityCards } from '@/features/security/security-cards'
 import { useConsoleTitle } from '../shell/use-console-title'
 

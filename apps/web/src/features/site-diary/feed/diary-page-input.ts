@@ -1,5 +1,5 @@
 import type { ListDiaryInput } from '@vento/shared'
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import type { DiaryFeedFilter, DiarySearch } from './diary-search'
 
 /** What a feed shows: its filters as the page holds them. */

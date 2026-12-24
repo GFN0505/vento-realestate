@@ -4,11 +4,11 @@ import {
   type ParcelMapFeature,
   TITLE_STAGE_STATUS_LABELS,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { type ReactNode, useId } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { StatusBadge } from '@/components/status-badge'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { hectaresText, stageLabel } from './land-words'
 import { featureTone } from './map/map-colours'
 import { LEGEND, MAP_COPY } from './map/map-words'

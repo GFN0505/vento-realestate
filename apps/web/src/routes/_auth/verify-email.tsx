@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { AuthHeader, AuthLayout } from '@/components/auth/auth-layout'
+import { AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
 import { meQuery } from '@/features/account/api'
 import { RequestLinkForm } from '@/features/auth/request-link-form'
 import { VerifyEmailPanel } from '@/features/auth/verify-email-panel'

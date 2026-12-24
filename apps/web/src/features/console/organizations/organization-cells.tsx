@@ -1,5 +1,5 @@
 import type { OrganizationRow } from '@vento/shared/console'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { trialLeft } from '../words'
 
 /** "Enterprise · 9 days left" in blue, or nothing. */

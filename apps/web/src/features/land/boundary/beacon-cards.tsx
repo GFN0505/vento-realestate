@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { XIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { BeaconCell, type Cell, type GridHandlers, rowProblem } from './beacon-cell'
 import type { DraftBeacon, DraftProblems } from './boundary-values'
 import { BOUNDARY_COPY, beaconLabel } from './boundary-words'

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Avatar } from '@/components/avatar'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { Avatar } from '@vento/ui/components/avatar'
+import { TooltipProvider } from '@vento/ui/ui/tooltip'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { securityQuery, sessionsQuery } from '@/features/settings/security-queries'
 import type { SecurityIntent } from '@/features/settings/security-search'

@@ -1,5 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import type { OverdueRow } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
 import {
   DownloadIcon,
   EllipsisIcon,
@@ -7,15 +15,7 @@ import {
   LoaderCircleIcon,
   SendIcon,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useStatement } from '@/features/payments/statement/use-statement'
-import { useOnline } from '@/lib/connection'
 
 /** `tel:` keeps only what a dialler reads: digits and a leading +. */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`

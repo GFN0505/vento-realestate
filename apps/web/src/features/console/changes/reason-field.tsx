@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { useEffect, useId, useRef } from 'react'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { cn } from '@/lib/utils'
 
 type Props = {
   value: string

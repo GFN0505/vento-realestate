@@ -1,5 +1,5 @@
 import { type QueryKey, type UseQueryOptions, useQuery } from '@tanstack/react-query'
-import { errorReason, isNotFound } from '@/lib/error-data'
+import { errorReason, isNotFound } from '@vento/ui/lib/error-data'
 import { FLOW_COPY } from './import-copy'
 
 export type JobState =

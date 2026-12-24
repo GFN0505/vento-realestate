@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type Entity, entityInput } from '@vento/shared'
+import { isPlanLimit } from '@vento/ui/lib/error-data'
+import { Button } from '@vento/ui/ui/button'
+import { Switch } from '@vento/ui/ui/switch'
 import { ArchiveRestoreIcon } from 'lucide-react'
 import { useId } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
 import { PlanLimitMessage } from '@/features/plan/plan-limit-message'
-import { isPlanLimit } from '@/lib/error-data'
 import {
   CompanyFields,
   type CompanyFieldValues,

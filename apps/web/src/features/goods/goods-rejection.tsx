@@ -1,6 +1,6 @@
 import { REJECT_REASON_LABELS, REJECT_REASONS, type RejectReason } from '@vento/shared'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { ChoiceChips, FieldError } from '../site-diary/form/choice-chips'
 import { parseMilli } from './goods-quantity'
 import type { LineValues } from './goods-values'

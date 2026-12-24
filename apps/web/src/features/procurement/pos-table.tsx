@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { PoRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { naira } from '@/features/projects/costs/money-words'
-import { cn } from '@/lib/utils'
 import { DeliverBy } from './deliver-by'
 import { poLinesSummary, poStatus, receivedText } from './procurement-words'
 

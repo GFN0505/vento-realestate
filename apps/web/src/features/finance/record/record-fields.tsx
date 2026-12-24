@@ -5,12 +5,12 @@ import {
   RECORDABLE_METHODS,
   type ReceiptDraft,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 import { MoneyInput } from '@/components/money-input'
-import { NativeSelect } from '@/components/native-select'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { RadioChips } from '@/features/vendors/pick-chips'
 import { common, Field, fid, RECORD_FORM_ID } from './field-bits'
 import { FxFields } from './fx-fields'

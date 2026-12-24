@@ -1,6 +1,6 @@
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { dataString, errorReason } from '@vento/ui/lib/error-data'
 import { toast } from 'sonner'
-import { apiErrorMessage } from '@/lib/api-errors'
-import { dataString, errorReason } from '@/lib/error-data'
 
 /**
  * "There's already a request waiting for this." with **Open it** (spec acceptance criteria): the

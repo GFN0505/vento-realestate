@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { daysAgoInLagos } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { ShieldAlertIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/preview/use-effective-permissions'
-import { daysAgoInLagos } from '@/lib/format'
 import { twoStepSetupUi, useTwoStepSetupOffered } from '@/lib/two-step-setup-ui'
 
 const TurnOnSheet = lazy(() =>

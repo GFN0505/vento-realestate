@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { moneyText, RECEIPT_METHOD_LABELS, type ReceiptRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { cn } from '@/lib/utils'
 import { dayText, ngnBeside, receiptBadge } from '../finance-words'
 
 const th =

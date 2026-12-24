@@ -1,6 +1,6 @@
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { Switch } from '@vento/ui/ui/switch'
 import type { LimitDraft } from './publish-draft'
 
 /** A labelled text field with its error and help, for the Publish sheet. */

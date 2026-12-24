@@ -1,11 +1,11 @@
 import { AUTH_ERROR_CODES } from '@vento/shared'
-import { authClient } from '@/lib/auth-client'
 import {
   type AuthFailure,
   authErrorMessage,
   retryAfterHeader,
   toAuthFailure,
-} from '@/lib/auth-errors'
+} from '@vento/ui/lib/auth-errors'
+import { authClient } from '@/lib/auth-client'
 
 export type SignInResult =
   | { status: 'signed-in' }

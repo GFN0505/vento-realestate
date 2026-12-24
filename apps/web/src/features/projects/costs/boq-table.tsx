@@ -4,8 +4,8 @@ import {
   type BoqSummary,
   PHASE_LABELS,
 } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { Fragment } from 'react'
-import { cn } from '@/lib/utils'
 import { itemDetails, quantityText, usedText } from './boq-words'
 import { itemCount } from './costs-words'
 import { naira } from './money-words'

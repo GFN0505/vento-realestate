@@ -1,6 +1,6 @@
 import type { OrganizationDetail } from '@vento/shared/console'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { DetailCard, FactRow } from '../ui/detail-card'
 import { GROUP_NOTE, LIMIT_LABEL, limitState, limitText, planLabel, SHOWN_LIMITS } from '../words'
 import { useOrganizationSearch } from './use-organization-search'

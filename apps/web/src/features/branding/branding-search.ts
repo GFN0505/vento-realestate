@@ -1,4 +1,4 @@
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Settings → Branding's address: `/settings/branding` for the organization's brand,

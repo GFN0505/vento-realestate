@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { Role } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { toastApiError } from '@vento/ui/lib/api-errors'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
-import { toastApiError } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 
 type Props = {

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckIcon, SmartphoneIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
 import { useOutbox } from '../site-diary/chip/use-outbox'
 import { DIARY_TOAST } from '../site-diary/diary-toast'

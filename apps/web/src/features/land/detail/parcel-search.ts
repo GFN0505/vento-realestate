@@ -1,5 +1,5 @@
 import type { TitleStageType } from '@vento/shared'
-import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * A parcel's address: `/land/<id>?tab=activity&sheet=stage&stage=c_of_o`. Hand-written, not zod

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { possessive, type SubscriptionDetail } from '@vento/shared'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import { letterTermsQuery } from '@/features/sales/letter-terms/letter-terms-queries'
 
 /**

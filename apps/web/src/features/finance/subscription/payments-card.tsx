@@ -6,10 +6,10 @@ import {
   moneyText,
   type SubscriptionDetail,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { client, orpc } from '@/lib/orpc'

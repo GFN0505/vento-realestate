@@ -1,8 +1,8 @@
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
-import { useOnline } from '@/lib/connection'
 import { FORM_COPY } from './application-form-words'
 
 export const FORM_ID = 'application-form'

@@ -1,6 +1,6 @@
 import { REGISTRATION_BODIES, REGISTRATION_BODY_LABELS } from '@vento/shared'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { RadioChips } from './pick-chips'
 import type { RegistrationFields as Fields, RegistrationProblems } from './registration-values'
 

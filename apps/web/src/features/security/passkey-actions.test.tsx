@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { AUTH_ERROR_MESSAGES } from '@vento/shared'
+import { NETWORK_ERROR } from '@vento/ui/lib/error-copy'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { securityQuery } from '@/features/settings/security-queries'
-import { NETWORK_ERROR } from '@/lib/error-copy'
 import { ADD_FAILED, addPasskeyError, useAddPasskey } from './passkey-actions'
 import { securityUi } from './security-dialogs'
 import { testSecurity } from './test-data'
@@ -14,8 +14,8 @@ vi.mock('@/lib/passkey-client', () => ({
   passkeyAuth: { passkey: { addPasskey } },
   isPasskeyCancel: (code?: string) => code === 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY',
 }))
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => true, reportNetworkFailure: () => {} },

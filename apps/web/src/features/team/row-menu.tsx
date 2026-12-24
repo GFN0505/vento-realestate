@@ -1,5 +1,12 @@
 import type { TeamInvitationRow, TeamMemberRow } from '@vento/shared'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
+import {
   CopyIcon,
   EllipsisIcon,
   KeyRoundIcon,
@@ -8,13 +15,6 @@ import {
   UndoIcon,
   UserMinusIcon,
 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useTeamActionsContext } from './use-team-actions'
 
 const trigger =

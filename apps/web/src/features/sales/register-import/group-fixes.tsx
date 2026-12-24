@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 import { useId, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { type BannerProps, BOX, type Group, GroupBanner } from './group-banners'
 import { plural } from './register-words'
 

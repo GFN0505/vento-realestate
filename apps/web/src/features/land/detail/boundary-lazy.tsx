@@ -1,6 +1,6 @@
+import { useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lazy, Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useMediaQuery } from '@/lib/use-media-query'
 import type { BoundarySheetProps } from '../boundary/boundary-sheet'
 import type { BoundaryTabProps } from './boundary-tab'
 

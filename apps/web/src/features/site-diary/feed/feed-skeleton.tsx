@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /** Loading, in the feed's shape: a day heading and three entries. */
 export function FeedSkeleton() {

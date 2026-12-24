@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
+import { PageHeader } from '@vento/ui/components/page-header'
 import { ChevronRightIcon } from 'lucide-react'
-import { PageHeader } from '@/components/page-header'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { SECTION_COPY } from './section-copy'

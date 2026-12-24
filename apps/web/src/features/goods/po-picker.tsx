@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { useOnline } from '@vento/ui/lib/connection'
+import { formatDayMonth } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronRightIcon, PackageOpenIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { useOnline } from '@/lib/connection'
-import { formatDayMonth } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { SetupPo } from './goods-values'
 
 /** "Deliver by 5 Dec", amber when it's today, rose once it's past. */

@@ -4,8 +4,8 @@ import type { ContractRouterClient } from '@orpc/contract'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
 import type { NotFoundData } from '@vento/shared'
 import type { ConsoleContract } from '@vento/shared/console'
-import { connection } from '@/lib/connection'
-import { isNetworkFailure } from '@/lib/error-data'
+import { connection } from '@vento/ui/lib/connection'
+import { isNetworkFailure } from '@vento/ui/lib/error-data'
 import { consoleGate } from './gate/console-gate'
 
 type ConsoleRouter = { console: ConsoleContract }

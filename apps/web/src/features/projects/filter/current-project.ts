@@ -1,4 +1,4 @@
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 
 /*
  * Decision 0030: the project filter is a view filter like the company switcher (decision 0014),

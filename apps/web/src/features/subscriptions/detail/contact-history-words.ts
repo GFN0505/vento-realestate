@@ -1,5 +1,5 @@
 import { CALL_OUTCOME_LABELS, type ContactHistory } from '@vento/shared'
-import { formatDayMonth } from '@/lib/format'
+import { formatDayMonth } from '@vento/ui/lib/format'
 
 type Item = ContactHistory['items'][number]
 

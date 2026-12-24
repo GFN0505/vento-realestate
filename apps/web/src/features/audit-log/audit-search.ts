@@ -1,5 +1,12 @@
 import type { AuditModule } from '@vento/shared'
-import { dateParam, matching, oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import {
+  dateParam,
+  matching,
+  oneOf,
+  pageParam,
+  textParam,
+  uuidParam,
+} from '@vento/ui/lib/search-params'
 
 /*
  * The audit log's address: `/settings/audit-log?q=finance&module=settings&person=<user id>

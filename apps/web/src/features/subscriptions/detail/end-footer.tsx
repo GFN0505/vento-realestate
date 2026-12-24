@@ -1,9 +1,9 @@
 import type { EndKind } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon, ShieldIcon } from 'lucide-react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
 import { SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
-import { useOnline } from '@/lib/connection'
 import { CANT_END, EndNote } from './end-blocker'
 import { END_COPY, endTitle } from './ending-words'
 

@@ -20,8 +20,8 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
 }))
 // A successful save refetches `me` and the checklist, which hits the network in jsdom; on a slow
 // runner the failed fetch's health probe marks the app offline before the next test. Stay online.
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => true, reportNetworkFailure: () => {} },

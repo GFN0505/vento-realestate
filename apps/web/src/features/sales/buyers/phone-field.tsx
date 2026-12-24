@@ -1,7 +1,7 @@
 import { dialCountry } from '@vento/shared'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import type { BuyerFields } from './buyer-values'
 import { countryOptions } from './country-options'
 

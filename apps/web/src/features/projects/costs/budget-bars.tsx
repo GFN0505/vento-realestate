@@ -1,5 +1,5 @@
 import type { BudgetView } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { budgetBars } from './budget-values'
 import { isPositive, naira } from './money-words'
 

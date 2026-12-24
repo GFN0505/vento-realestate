@@ -1,5 +1,5 @@
 import type { ListEntitiesOutput } from '@vento/shared'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TalkToVentoButton } from '@/features/plan/talk-to-vento-button'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 

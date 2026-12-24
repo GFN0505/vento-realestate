@@ -1,4 +1,4 @@
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Finance → Bank accounts' address: `?archived=1` for archived accounts, `?account=new` for Add

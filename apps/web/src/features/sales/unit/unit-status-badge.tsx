@@ -1,5 +1,5 @@
 import type { UnitStatus } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { LOOK_TONE, statusWords, unitLook } from '../units/unit-words'
 
 /** The unit's status as a badge: available carries the brand outline, not a status colour. */

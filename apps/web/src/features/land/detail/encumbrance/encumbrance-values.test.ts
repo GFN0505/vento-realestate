@@ -1,5 +1,5 @@
+import { todayInLagos } from '@vento/ui/lib/format'
 import { describe, expect, it } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import { encumbranceFixture } from '../parcel.fixture'
 import {
   addDefaults,

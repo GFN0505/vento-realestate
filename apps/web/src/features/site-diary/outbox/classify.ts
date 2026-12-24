@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { errorReason, isNetworkFailure } from '@/lib/error-data'
+import { errorReason, isNetworkFailure } from '@vento/ui/lib/error-data'
 import type { GoodsLabel } from './types'
 
 // What the outbox does with a failed send (decision 0031): try again later, wait for the same

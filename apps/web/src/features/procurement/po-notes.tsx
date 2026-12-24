@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import type { PoDetail } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { Clock3Icon, LoaderCircleIcon, TriangleAlertIcon, XCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { useCancelRequest } from '@/features/approvals/use-cancel-request'
-import { useOnline } from '@/lib/connection'
-import { formatDate } from '@/lib/format'
 import { PO_APPROVE } from './procurement-queries'
 import { PROCUREMENT_COPY } from './procurement-words'
 

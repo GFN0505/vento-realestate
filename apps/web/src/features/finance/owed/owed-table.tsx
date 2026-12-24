@@ -1,6 +1,6 @@
 import type { OwedRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
-import { cn } from '@/lib/utils'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { BuyerName, type OwedActions, OwedAmount, RemindButton } from './owed-cells'
 import { nextDueBeyond, nextDueText, OWED_COPY, oldestLine, owedBadge } from './owed-words'
 

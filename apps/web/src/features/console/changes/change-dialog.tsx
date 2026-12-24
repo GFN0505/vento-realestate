@@ -1,5 +1,5 @@
+import { DialogBody, DialogFooter } from '@vento/ui/ui/dialog'
 import { useId } from 'react'
-import { DialogBody, DialogFooter } from '@/components/ui/dialog'
 import {
   DialogFrame,
   dialogBodyClass,

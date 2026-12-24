@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { moneyText } from '@vento/shared'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { hasFinePointer } from '@vento/ui/lib/pointer'
+import { Input } from '@vento/ui/ui/input'
 import { ChevronRightIcon, LoaderCircleIcon, SearchIcon } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Input } from '@/components/ui/input'
-import { apiErrorMessage } from '@/lib/api-errors'
 import { orpc } from '@/lib/orpc'
-import { hasFinePointer } from '@/lib/pointer'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 
 const MIN = 2

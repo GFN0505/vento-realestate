@@ -5,8 +5,8 @@ import {
   type RefundSummary,
   recordRefundPaymentInput,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { problemsOf } from '@/features/sales/form-parts'
-import { formatDate } from '@/lib/format'
 import { REFUND_COPY } from './refund-words'
 
 /* Record refund payment's values and checks, before the server checks them all again. */

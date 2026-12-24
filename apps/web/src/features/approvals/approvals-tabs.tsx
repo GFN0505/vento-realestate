@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ApprovalsTab } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 
 const TABS: readonly { tab: ApprovalsTab; label: string }[] = [
   { tab: 'waiting', label: 'Waiting for me' },

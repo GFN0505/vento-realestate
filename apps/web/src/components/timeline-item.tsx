@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon, XIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 /** `event`: something that happened, in a record's activity (neither good nor bad). */
 export type TimelineMark = 'done' | 'rejected' | 'now' | 'later' | 'event'

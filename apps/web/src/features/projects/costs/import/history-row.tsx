@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { StatusBadge, type StatusTone } from '@vento/ui/components/status-badge'
+import { Button, buttonVariants } from '@vento/ui/ui/button'
 import type { ReactNode } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { StatusBadge, type StatusTone } from '@/components/status-badge'
-import { Button, buttonVariants } from '@/components/ui/button'
 import { IMPORT_COPY } from './import-words'
 
 type Props = {

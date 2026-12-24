@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TeamMemberRow } from '@vento/shared'
-import { ChevronDownIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +8,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { ChevronDownIcon } from 'lucide-react'
 import { rolesQuery, useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { grantableRoles, splitRoles } from './role-notes'
 import { useTeamActionsContext } from './use-team-actions'

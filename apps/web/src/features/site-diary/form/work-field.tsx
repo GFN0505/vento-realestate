@@ -1,7 +1,7 @@
 import { DIARY_PHRASES, type DiaryPhraseKey } from '@vento/shared'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { PlusIcon } from 'lucide-react'
 import type { UseFormReturn } from 'react-hook-form'
-import { Textarea } from '@/components/ui/textarea'
 import { FieldError } from './choice-chips'
 import type { EntryFormValues } from './entry-values'
 

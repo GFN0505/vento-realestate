@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The vendors addresses: `/vendors?role=contractor&q=bua&sheet=new` and

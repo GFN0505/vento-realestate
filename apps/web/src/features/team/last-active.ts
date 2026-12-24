@@ -1,4 +1,4 @@
-import { daysAgoInLagos, formatDate } from '@/lib/format'
+import { daysAgoInLagos, formatDate } from '@vento/ui/lib/format'
 
 /** Spec: "Today", "Yesterday", "3 days ago", then "12 Nov 2026" (Lagos days). */
 export function lastActiveLabel(iso: string | null, now: Date = new Date()): string {

@@ -20,8 +20,8 @@ vi.mock('@/lib/orpc', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/orpc')>()
   return { ...real, client: { ...real.client, sales: { reschedules: { request: api.request } } } }
 })
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => net.online, reportNetworkFailure: () => {} },

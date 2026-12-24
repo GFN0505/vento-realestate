@@ -1,5 +1,5 @@
 import type { ListProjectsInput } from '@vento/shared'
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The projects list address: `/projects?filter=behind&q=gardens&sort=progress&page=2&sheet=new&parcel=…`.

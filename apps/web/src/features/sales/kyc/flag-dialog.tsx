@@ -1,6 +1,6 @@
 import { flagKycInput, type KycDetail } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { type RefObject, useRef, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { NoteField } from './note-field'
 import { useKycDecision } from './use-kyc-decision'
 

@@ -1,4 +1,4 @@
-import { oneOf, uuidParam } from '@/lib/search-params'
+import { oneOf, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Sales → Price lists' address: `/sales/price-lists?list=<id>` opens a list's sheet,

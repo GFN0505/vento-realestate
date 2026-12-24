@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { FEATURE_KEYS, featureLabel } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Input } from '@vento/ui/ui/input'
+import { Label } from '@vento/ui/ui/label'
 import { XIcon } from 'lucide-react'
 import { useId } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ACTIVITY_KINDS, type ActivitySearch } from '@/routes/console/-search'
 import { activityPeopleQuery } from './queries'
 

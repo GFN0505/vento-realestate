@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/client'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import type { VendorDetail } from '@vento/shared'
+import { OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { invalidateVendors, vendorQuery } from './vendors-queries'
 

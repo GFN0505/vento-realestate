@@ -1,4 +1,4 @@
-import { isRecord, readJson, writeItem, writeJson } from '@/lib/storage'
+import { isRecord, readJson, writeItem, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Decision 0013: each tab remembers which organization it is showing and names it on every API

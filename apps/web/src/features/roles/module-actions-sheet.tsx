@@ -5,16 +5,10 @@ import {
   type PermissionModule,
   type PermissionSet,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
+import { Switch } from '@vento/ui/ui/switch'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHandle,
-  SheetTitle,
-} from '@/components/ui/sheet'
-import { Switch } from '@/components/ui/switch'
 import { ACTION_HINTS, ACTION_LABELS, MODULE_LINES, SETTINGS_ACTIONS_LINE } from './module-lines'
 import { CEILING_REASON } from './permission-cell'
 

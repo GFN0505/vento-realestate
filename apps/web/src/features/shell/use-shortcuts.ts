@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
+import { toggleSidebar } from '@vento/ui/lib/theme'
 import { useEffect } from 'react'
-import { toggleSidebar } from '@/lib/theme'
 import { shellUi } from './shell-ui'
 import { createShortcutMatcher, PAGE_SHORTCUT_EVENT, SHORTCUTS } from './shortcuts'
 

@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { MAP_COPY } from '../map/map-words'
 import { QuietLine, RefusalLine, WarningLines } from './boundary-notices'
 import { BOUNDARY_COPY, outsideAreaOfUseLine, outsideStateLine } from './boundary-words'

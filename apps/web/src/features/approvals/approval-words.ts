@@ -6,7 +6,7 @@ import {
   type ApprovalRequestStep,
   formatAmount,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 // Plain words for the inbox, kept pure so they're tested without rendering.
 

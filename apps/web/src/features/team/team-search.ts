@@ -1,6 +1,6 @@
 import type { ListTeamInput } from '@vento/shared'
-import { pageParam, textParam, uuidParam } from '@/lib/search-params'
-import { readJson, writeJson } from '@/lib/storage'
+import { pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
+import { readJson, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * The Team page's address: `/settings/team?q=aisha&role=…&show=invited&page=2&open=<row id>`.

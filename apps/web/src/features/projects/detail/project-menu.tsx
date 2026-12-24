@@ -1,6 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import type { NextStatus } from '@vento/shared'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import {
   ArchiveIcon,
   ClipboardPlusIcon,
   EllipsisIcon,
@@ -11,14 +19,6 @@ import {
   PencilIcon,
   PlusIcon,
 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { PROJECTS_COPY } from '../project-words'
 

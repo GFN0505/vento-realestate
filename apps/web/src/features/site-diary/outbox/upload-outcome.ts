@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { errorReason, isNetworkFailure } from '@/lib/error-data'
+import { errorReason, isNetworkFailure } from '@vento/ui/lib/error-data'
 import { UploadError } from '@/lib/upload/upload-error'
 
 // A photo upload that failed, in the outbox's terms. A photo the server won't keep (metadata,

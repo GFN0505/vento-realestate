@@ -1,5 +1,5 @@
+import { Input } from '@vento/ui/ui/input'
 import type { ComponentProps } from 'react'
-import { Input } from '@/components/ui/input'
 import { FieldError } from '../site-diary/form/choice-chips'
 import type { GoodsState } from './use-goods-values'
 

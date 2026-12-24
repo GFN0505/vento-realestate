@@ -1,5 +1,5 @@
 import { PERMISSION_MODULES } from '@vento/shared'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /** The role page in its final layout while the role loads. */
 export function RoleSkeleton() {

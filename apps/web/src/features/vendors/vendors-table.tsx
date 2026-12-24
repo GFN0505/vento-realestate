@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { CONTACT_KIND_LABELS, type VendorRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
-import { cn } from '@/lib/utils'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { RegistrationCell, ScoreCell } from './vendor-cells'
 import { openPosLine, rolesLine, tradesLine, vendorStatus } from './vendor-words'
 

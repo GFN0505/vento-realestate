@@ -11,8 +11,8 @@ import {
   type TitleStageStatus,
   type TitleStageType,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 import { blockedByEncumbrancesText } from './encumbrance-words'
 import type { ParcelsFilter } from './parcels-search'
 

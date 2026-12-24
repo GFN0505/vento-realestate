@@ -1,6 +1,6 @@
 import type { ProjectDetail } from '@vento/shared'
+import { Sheet } from '@vento/ui/ui/sheet'
 import { useRef } from 'react'
-import { Sheet } from '@/components/ui/sheet'
 import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'

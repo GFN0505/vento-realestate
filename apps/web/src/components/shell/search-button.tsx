@@ -1,8 +1,8 @@
+import { modKeyLabel } from '@vento/ui/lib/platform'
+import { cn } from '@vento/ui/lib/utils'
+import { Kbd } from '@vento/ui/ui/kbd'
 import { SearchIcon } from 'lucide-react'
-import { Kbd } from '@/components/ui/kbd'
 import { preloadPalette, shellUi } from '@/features/shell/shell-ui'
-import { modKeyLabel } from '@/lib/platform'
-import { cn } from '@/lib/utils'
 
 const LABEL = 'Search or run a command'
 

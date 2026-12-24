@@ -1,8 +1,8 @@
 import { formatFileSize, type KycDetail } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { FileTextIcon, ImageIcon, LoaderCircleIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
 
 type KycFile = NonNullable<KycDetail['idScan']>
 

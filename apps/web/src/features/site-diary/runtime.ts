@@ -1,5 +1,5 @@
 import type { FilePurpose, Me } from '@vento/shared'
-import { connection } from '@/lib/connection'
+import { connection } from '@vento/ui/lib/connection'
 import { notify } from '@/lib/notify'
 import { client } from '@/lib/orpc'
 import { MultipartUpload } from '@/lib/upload/multipart-upload'

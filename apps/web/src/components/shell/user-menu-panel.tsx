@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { EyeIcon, KeyboardIcon, LockKeyholeIcon, LogOutIcon, SettingsIcon } from 'lucide-react'
+import { setTheme, type Theme, useTheme } from '@vento/ui/lib/theme'
+import { THEME_OPTIONS } from '@vento/ui/shell/theme-icons'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,16 +13,15 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Kbd } from '@/components/ui/kbd'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { Kbd } from '@vento/ui/ui/kbd'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import { EyeIcon, KeyboardIcon, LockKeyholeIcon, LogOutIcon, SettingsIcon } from 'lucide-react'
 import { canPreview, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
 import { shellUi } from '@/features/shell/shell-ui'
 import { useShellActions } from '@/features/shell/use-shell-actions'
-import { setTheme, type Theme, useTheme } from '@/lib/theme'
 import { PreviewRoles } from './preview-roles'
-import { THEME_OPTIONS } from './theme-icons'
 import { type UserMenuVariant, UserTriggerContent, userTriggerClass } from './user-menu'
 
 /** The user menu itself, loaded when its trigger is first approached (see UserMenu). */

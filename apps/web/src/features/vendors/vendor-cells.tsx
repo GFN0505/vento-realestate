@@ -1,6 +1,6 @@
 import type { RegistrationSummary, VendorScorecard } from '@vento/shared'
 import { hasHistory } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { registrationWords, scoreLine, VENDORS_COPY } from './vendor-words'
 
 const TONE_TEXT = { amber: 'text-status-amber-fg', rose: 'text-status-rose-fg' } as const

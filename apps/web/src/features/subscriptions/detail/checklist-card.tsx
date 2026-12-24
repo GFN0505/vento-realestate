@@ -1,7 +1,7 @@
 import type { SubscriptionDetail } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { CircleAlertIcon, CircleCheckIcon, CircleIcon } from 'lucide-react'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
-import { cn } from '@/lib/utils'
 
 function Item({ done, label, detail }: { done: boolean; label: string; detail: string }) {
   const Icon = done ? CircleCheckIcon : CircleIcon

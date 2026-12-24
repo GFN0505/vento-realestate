@@ -1,6 +1,6 @@
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId, useState } from 'react'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { consoleClient } from '../api'
 import { ChangeSheet } from '../changes/change-sheet'
 import { useChange } from '../changes/use-change'

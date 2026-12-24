@@ -1,7 +1,7 @@
 import type { LandBlocker } from '@vento/shared'
+import { formatDate, formatDayMonth } from '@vento/ui/lib/format'
 import { andMoreText, encumbranceLabel } from '@/features/land/encumbrance-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
-import { formatDate, formatDayMonth } from '@/lib/format'
 
 /*
  * Blocked parcels as the owner's and admins' *Needs attention* items (spec "Role homes", MD

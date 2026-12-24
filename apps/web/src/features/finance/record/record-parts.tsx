@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import type { ReceiptDraft } from '@vento/shared'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
+import { Button } from '@vento/ui/ui/button'
+import { Label } from '@vento/ui/ui/label'
+import { Switch } from '@vento/ui/ui/switch'
 import { CopyIcon, ShieldAlertIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import type { Duplicate } from './use-record'
 
 /** "RCT-0029 has the same reference and amount…" with **Record anyway** and **Open RCT-0029**. */

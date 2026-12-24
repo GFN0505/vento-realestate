@@ -6,8 +6,8 @@ import {
   type UploadDocumentInput,
   uploadDocumentInput,
 } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import type { FieldErrors, Resolver } from 'react-hook-form'
-import { todayInLagos } from '@/lib/format'
 
 /*
  * Upload document from the parcel page (`?sheet=upload`, or `&doc=<id>` for a new version of a

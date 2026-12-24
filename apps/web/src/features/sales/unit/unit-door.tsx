@@ -1,5 +1,5 @@
+import { PageSkeleton } from '@vento/ui/shell/page-skeleton'
 import { lazy, Suspense } from 'react'
-import { PageSkeleton } from '@/components/shell/page-skeleton'
 
 /* The unit page's route chunk is this door and the loader; the page follows in its own chunk. */
 

@@ -1,6 +1,6 @@
 import type { ContactMatch } from '@vento/shared'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { apiErrorMessage } from '@/lib/api-errors'
 import { DuplicatePanel } from '../buyers/duplicate-panel'
 import { SALES_TOAST } from '../sales-toast'
 import { QuickAddFields } from './quick-add-fields'

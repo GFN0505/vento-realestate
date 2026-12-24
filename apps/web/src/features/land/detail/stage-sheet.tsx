@@ -1,7 +1,7 @@
 import type { ParcelDetail, TitleStageType } from '@vento/shared'
+import { Sheet } from '@vento/ui/ui/sheet'
 import { ListChecksIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Sheet } from '@/components/ui/sheet'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import type { Guard } from '../parcel-sheet/sheet-parts'

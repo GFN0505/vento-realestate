@@ -1,5 +1,5 @@
 import type { ListEntitiesInput } from '@vento/shared'
-import { pageParam, textParam } from '@/lib/search-params'
+import { pageParam, textParam } from '@vento/ui/lib/search-params'
 
 /*
  * The Companies page address: `/settings/companies?show=archived&q=parkview&page=2`.

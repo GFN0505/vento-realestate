@@ -1,9 +1,9 @@
 import { Link, useLocation } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
 import { EllipsisIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { mobileTabs, moreItems, tabTarget } from '@/features/shell/nav'
-import { cn } from '@/lib/utils'
 import { CountPill, useApprovalsWaiting, waitingWords } from './approvals-count'
 
 // The sheet (and Radix Dialog) load on first tap, keeping them out of the first load.

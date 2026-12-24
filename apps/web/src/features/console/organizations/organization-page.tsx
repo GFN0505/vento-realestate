@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { isNotFound } from '@/lib/error-data'
+import { isNotFound } from '@vento/ui/lib/error-data'
 import { isOrganizationId } from '@/routes/console/-search'
 import { ConsoleNotFoundPage } from '../shell/console-not-found'
 import { useConsoleTitle } from '../shell/use-console-title'

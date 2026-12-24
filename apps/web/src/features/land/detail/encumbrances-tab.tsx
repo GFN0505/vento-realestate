@@ -1,6 +1,6 @@
 import type { ParcelDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { GavelIcon, PlusIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ENCUMBRANCE_COPY } from '../encumbrance-words'
 import type { VaultHandlers } from './document-actions'
 import { type CardActions, EncumbranceCard } from './encumbrance-card'

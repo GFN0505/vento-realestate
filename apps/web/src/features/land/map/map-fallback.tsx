@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode, RefObject } from 'react'
-import { cn } from '@/lib/utils'
 import { MAP_COPY } from './map-words'
 import type { StreetMap } from './use-leaflet-map'
 
