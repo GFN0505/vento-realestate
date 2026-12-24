@@ -1,7 +1,7 @@
 # 0068 · Opening balances are counted once, when sent; adjustments are typed lines only
 
 - **Date:** 2026-12-24
-- **Status:** proposed (Finance slice 3 plan, [finance-slice-3.md](../plans/finance-slice-3.md)). Refines 0057; builds on 0056, 0063 and slice 2's owner question 4.
+- **Status:** accepted by the owner, 24 Dec 2026 (Finance slice 3 plan, [finance-slice-3.md](../plans/finance-slice-3.md)). Refines 0057; builds on 0056, 0063 and slice 2's owner question 4.
 
 ## Context
 0057 says four lines of a company's opening balances are worked out from Vento Real Estate's records (buyer money held, buyer charges held, refunds payable, goods received not billed), that the request expires if they change while it waits, and that sources dated on or before the start are covered while later ones post. Two things make "dated on or before the start" not enough on its own:
