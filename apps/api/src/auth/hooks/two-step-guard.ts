@@ -16,7 +16,7 @@ import {
   type IdentityUser,
 } from '../security-store'
 import { afterSignIn, type SignInContext } from './after-sign-in'
-import { type AuthDeps, authError, errorCode, sendEmail, webUrl } from './deps'
+import { type AuthDeps, accountUrl, authError, errorCode, sendEmail } from './deps'
 import { lockAccount, lockedError, lockedResponse } from './sign-in-guard'
 
 /**
@@ -74,7 +74,15 @@ async function twoStepLockedUntil(deps: AuthDeps, userId: string): Promise<Date 
 export async function afterTwoStepVerify(
   deps: AuthDeps,
   ctx: SignInContext,
-  input: { method: 'totp' | 'backup_code'; returned: unknown },
+  input: {
+    method: 'totp' | 'backup_code'
+    returned: unknown
+    /**
+     * The instance's account-kind rule (decision 0067): the refusal when this kind signed in at
+     * the other surface's door (its session already ended), or null.
+     */
+    wrongDoor?: (user: IdentityUser) => Promise<Response | null>
+  },
 ): Promise<Response | undefined> {
   const { twoStepMode, userId, wasTwoFactorEnabled, totpStep } = requestScope().auth
   if (!userId) return
@@ -123,6 +131,9 @@ export async function afterTwoStepVerify(
   }
   if (code) return
 
+  const refused = await input.wrongDoor?.(user)
+  if (refused) return refused
+
   // A staff sign-up whose join didn't land at set-up (the hook failed): two-step is proven now,
   // so finish it (a no-op unless its invitation is still open; review minor).
   if (user.accountKind === 'staff') await joinIfStaffSignUp(deps, user.id)
@@ -133,7 +144,7 @@ export async function afterTwoStepVerify(
 /** Audits a used backup code and emails how many are left (sign-in and the console). */
 export async function onBackupCodeUsed(
   deps: Pick<AuthDeps, 'mailer' | 'api'> & { db: DbOrTx },
-  user: Pick<IdentityUser, 'id' | 'name' | 'email'>,
+  user: Pick<IdentityUser, 'id' | 'name' | 'email' | 'accountKind'>,
 ): Promise<void> {
   const { backupCodes } = await deps.api().viewBackupCodes({ body: { userId: user.id } })
   const now = new Date()
@@ -151,7 +162,7 @@ export async function onBackupCodeUsed(
       left: backupCodes.length,
       at: formatTime(now),
       on: formatDate(now),
-      resetUrl: webUrl('/forgot-password'),
+      resetUrl: accountUrl(user, '/forgot-password'),
     }),
   )
 }

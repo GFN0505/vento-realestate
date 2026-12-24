@@ -20,6 +20,10 @@ if (!isCI) {
 const apiPort = Number(process.env.E2E_API_PORT) || (isCI ? 3000 : 3193)
 const webPort = Number(process.env.E2E_WEB_PORT) || (isCI ? 5173 : 5193)
 const webOrigin = `http://localhost:${webPort}`
+// The console's own host (decision 0067). Nothing serves it until apps/admin ships; the API
+// needs it to tell the two surfaces apart. Never the same port as the web app.
+const adminPort = Number(process.env.E2E_ADMIN_PORT) || (isCI ? 5174 : 5184)
+const adminOrigin = `http://localhost:${adminPort}`
 const apiUrl = `http://localhost:${apiPort}`
 
 // Specs sign in many times from one IP, so per-IP limits are off. The dev mail
@@ -27,6 +31,7 @@ const apiUrl = `http://localhost:${apiPort}`
 const apiEnv = {
   PORT: String(apiPort),
   WEB_ORIGIN: webOrigin,
+  ADMIN_ORIGIN: adminOrigin,
   AUTH_RATE_LIMIT: 'off',
   EMAIL_TRANSPORT: 'dev',
   // Availability is read from a snapshot the API reloads on a timer; the default is 10 seconds.

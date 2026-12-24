@@ -221,7 +221,7 @@ describe('rate limits on the staff sign-up', () => {
     const app = createApp({
       db,
       mailer: createMemoryTransport(),
-      auth: createAuth({ db, mailer: createMemoryTransport() }),
+      auth: createAuth({ db, mailer: createMemoryTransport(), surface: 'app' }),
       rateLimiter: createRateLimiter(true),
     })
     const b = browser(app)

@@ -7,7 +7,7 @@ import { recordAccountEvent } from '@/modules/audit/audit.service'
 import { newDeviceToken, recordDevice } from '../known-devices'
 import { DEVICE_COOKIE_MAX_AGE_SECONDS } from '../policy'
 import { clearAttempts, type IdentityUser } from '../security-store'
-import { type AuthDeps, sendEmail, webUrl } from './deps'
+import { type AuthDeps, accountUrl, sendEmail } from './deps'
 
 export type SignInMethod = 'password' | 'totp' | 'backup_code' | 'passkey'
 
@@ -70,7 +70,7 @@ export async function checkDevice(
       place: placeOf(ctx.context.newSession?.session),
       at: formatTime(now),
       on: formatDate(now),
-      securityUrl: webUrl('/settings/security'),
+      securityUrl: accountUrl(user, '/settings/security'),
     }),
   )
 }

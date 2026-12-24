@@ -7,10 +7,11 @@ import {
 } from '@/email/templates/verify-email'
 import { logger } from '@/lib/logger'
 import { requestScope } from '@/lib/request-scope'
+import { kindFitsSurface } from '@/lib/surface'
 import { staffAccountState } from '@/platform/staff-accounts'
 import { VERIFICATION_RESEND_PER_HOUR, VERIFICATION_RESEND_PER_MINUTE } from '../policy'
 import { addAttempt, countAttempts, findUserByEmail } from '../security-store'
-import { type AuthDeps, authError, sendEmail, webUrl } from './deps'
+import { type AuthDeps, authError, consoleUrl, sendEmail, webUrl } from './deps'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -92,6 +93,11 @@ export async function sendResetPasswordEmail(
   ) {
     return
   }
+  // From the cutover a password link comes only from the person's own surface: a staff reset asked
+  // for on the customer page (or the reverse) sends nothing, and the screen says the same.
+  if (person && deps.consoleOnAdminHost && !kindFitsSurface(person.accountKind, deps.surface)) {
+    return
+  }
   const hour = await countAttempts(deps.db, 'password_reset_email', email, HOUR)
   // Stops mail-bombing one inbox; the reply on screen is the same either way. A super-admin's
   // reset (audited, with a reason) always sends.
@@ -116,7 +122,7 @@ export async function sendExistingAccountNotice(
       deps,
       user.email,
       'existing_account',
-      existingStaffAccountSignUp({ name: user.name, signInUrl: webUrl('/sign-in') }),
+      existingStaffAccountSignUp({ name: user.name, signInUrl: consoleUrl('/sign-in') }),
     )
     return
   }

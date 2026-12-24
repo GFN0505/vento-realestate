@@ -1,5 +1,5 @@
 import { accountName, email as emailSchema } from '@vento/shared'
-import { webUrl } from '@/auth/hooks/deps'
+import { consoleUrl } from '@/auth/hooks/deps'
 import { type EmailMessage, sendAll } from '@/email/mailer'
 import { superAdminsChangedEmail } from '@/email/templates/platform-notices'
 import { env } from '@/env'
@@ -158,7 +158,7 @@ async function selfResetSecurityNotice(
         sentence: `${actor.name} reset their own two-step from the command line`,
         at: `${formatTime(now)} on ${formatDate(now)}`,
         reason,
-        activityUrl: webUrl('/console/activity'),
+        activityUrl: consoleUrl('/activity'),
       }),
     },
   ]

@@ -4,7 +4,6 @@ import { listActiveMemberships } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, passkeys, sessions } from '@/db/schema'
 import { passkeyAddedAlert, passkeyCopiedAlert } from '@/email/templates/security-alert'
-import { env } from '@/env'
 import { formatDate, formatTime } from '@/lib/format'
 import { requestScope } from '@/lib/request-scope'
 import { recordAccountEvent } from '@/modules/audit/audit.service'
@@ -18,8 +17,9 @@ import { isSuspectedClone, readAssertion } from '../passkey-clone'
 import { REAUTH_WINDOW_MS } from '../policy'
 import { assertFreshFactorForSuperAdmin } from '../second-factor'
 import { findUserById, passkeyCountFor } from '../security-store'
+import { recordWrongSurface, wrongSurfaceBody } from '../wrong-surface'
 import { afterSignIn, type SignInContext } from './after-sign-in'
-import { type AuthDeps, authError, errorCode, errorResponse, sendEmail, webUrl } from './deps'
+import { type AuthDeps, accountUrl, authError, errorCode, errorResponse, sendEmail } from './deps'
 
 // Before- and after-hooks for the passkey plugin's four live endpoints (plan §4.3, §4.4). Its
 // list, update and delete endpoints are switched off: our audited procedures replace them.
@@ -31,8 +31,6 @@ export type HookSession = {
   /** The last code or passkey proven on this session (a super-admin needs it fresh). */
   secondFactorAt: Date | null
 }
-
-const webOrigin = () => new URL(env.WEB_ORIGIN).origin
 
 const unavailable = () =>
   authError(
@@ -132,9 +130,10 @@ export type SessionCookies = {
 /**
  * Audits and emails a suspected copy, at most one email an hour per passkey. The expected
  * challenge is this request's (`requestScope().auth.passkeyChallenge`); the console sets it too.
+ * `origin` is the relying party's that checked the assertion.
  */
 export async function reportSuspectedClone(
-  deps: Pick<AuthDeps, 'mailer'> & { db: DbOrTx },
+  deps: Pick<AuthDeps, 'mailer' | 'origin'> & { db: DbOrTx },
   response: unknown,
 ): Promise<void> {
   const assertion = readAssertion(response)
@@ -149,7 +148,7 @@ export async function reportSuspectedClone(
     })
     .from(passkeys)
     .where(eq(passkeys.credentialID, assertion.credentialId))
-  const expected = { challenge: requestScope().auth.passkeyChallenge, origin: webOrigin() }
+  const expected = { challenge: requestScope().auth.passkeyChallenge, origin: deps.origin }
   if (!stored || !isSuspectedClone(assertion, stored, expected)) return
   const user = await findUserById(deps.db, stored.userId)
   if (!user) return
@@ -181,8 +180,8 @@ export async function reportSuspectedClone(
       name,
       at: formatTime(now),
       on: formatDate(now),
-      securityUrl: webUrl('/settings/security'),
-      resetUrl: webUrl('/forgot-password'),
+      securityUrl: accountUrl(user, '/settings/security'),
+      resetUrl: accountUrl(user, '/forgot-password'),
     }),
   )
 }
@@ -198,6 +197,8 @@ export async function afterPasskeySignIn(
   ctx: PasskeySignInContext,
   cookies: SessionCookies,
   response: unknown,
+  /** The instance's account-kind rule (auth.ts): true when this kind is refused here. */
+  refusesKind: (kind: 'customer' | 'staff', where: string) => boolean,
 ): Promise<Response | undefined> {
   const code = errorCode(ctx.context.returned)
   if (code === AUTH_ERROR_CODES.AUTHENTICATION_FAILED) await reportSuspectedClone(deps, response)
@@ -205,14 +206,21 @@ export async function afterPasskeySignIn(
   const created = ctx.context.newSession
   if (!created) return
   const user = await findUserById(deps.db, created.user.id)
-  const refuse = async (status: 401 | 403, code: keyof typeof AUTH_ERROR_MESSAGES) => {
+  const refuseWith = async (status: 401 | 403, body: { code: string; message: string }) => {
     await deps.db.delete(sessions).where(eq(sessions.token, created.session.token))
     cookies.drop()
     ctx.context.setNewSession(null)
-    return errorResponse(status, { code, message: AUTH_ERROR_MESSAGES[code] })
+    return errorResponse(status, body)
   }
+  const refuse = (status: 401 | 403, code: keyof typeof AUTH_ERROR_MESSAGES) =>
+    refuseWith(status, { code, message: AUTH_ERROR_MESSAGES[code] })
   if (!user) return refuse(401, 'PASSKEY_NOT_RECOGNISED')
   if (user.passwordResetRequired) return refuse(403, 'PASSWORD_RESET_REQUIRED')
+  // The wrong door: a passkey proves the person as much as a password does (plan §4).
+  if (refusesKind(user.accountKind, '/passkey/verify-authentication')) {
+    await recordWrongSurface(deps.db, user, { surface: deps.surface, method: 'passkey' })
+    return refuseWith(403, wrongSurfaceBody(user.accountKind))
+  }
   // Removed from every organization reads like an unknown passkey: it reveals nothing. A Vento
   // super-admin may belong to none: they land on the console.
   if (
@@ -288,8 +296,8 @@ export async function afterPasskeyRegistration(
       name,
       at: formatTime(now),
       on: formatDate(now),
-      securityUrl: webUrl('/settings/security'),
-      resetUrl: webUrl('/forgot-password'),
+      securityUrl: accountUrl(user, '/settings/security'),
+      resetUrl: accountUrl(user, '/forgot-password'),
     }),
   )
   return

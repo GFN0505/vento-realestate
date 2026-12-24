@@ -5,7 +5,7 @@ import { verifyPassword } from 'better-auth/crypto'
 import { and, count, desc, eq, max } from 'drizzle-orm'
 import { type AuthSession, type AuthUser, loadMembership } from '@/access/context'
 import type { Auth } from '@/auth/auth'
-import { webUrl } from '@/auth/hooks/deps'
+import { accountUrl } from '@/auth/hooks/deps'
 import { lockedBody, onPasswordFailure } from '@/auth/hooks/sign-in-guard'
 import { passkeysAvailableHere } from '@/auth/passkey-availability'
 import { CONFIRM_PASSWORD_PER_MINUTE, REAUTH_WINDOW_MS } from '@/auth/policy'
@@ -205,7 +205,7 @@ export async function renamePasskey(
  */
 export async function removePasskey(
   db: DbOrTx,
-  user: Pick<AuthUser, 'id' | 'name' | 'email'>,
+  user: Pick<AuthUser, 'id' | 'name' | 'email' | 'accountKind'>,
   id: string,
 ): Promise<{ notice: string; emails: EmailMessage[] }> {
   return db.transaction(async (tx) => {
@@ -226,8 +226,8 @@ export async function removePasskey(
       name,
       at: formatTime(now),
       on: formatDate(now),
-      securityUrl: webUrl('/settings/security'),
-      resetUrl: webUrl('/forgot-password'),
+      securityUrl: accountUrl(user, '/settings/security'),
+      resetUrl: accountUrl(user, '/forgot-password'),
     })
     return {
       notice: 'Passkey removed',

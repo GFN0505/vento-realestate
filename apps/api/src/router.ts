@@ -21,7 +21,12 @@ import { teamRouter } from '@/modules/team/team.router'
 import { os } from '@/orpc'
 import { CONSOLE_PUBLIC_PROCEDURES, consoleRouter } from '@/platform/console/console.router'
 
-export const router = os.router({
+/**
+ * The app surface's router: every customer procedure. During the transition (console-own-app
+ * plan, PR 3) it still holds `console`, because the web app serves `/console` until PR 4, which
+ * removes that line together with switching on CONSOLE_ON_ADMIN_HOST.
+ */
+export const appRouter = os.router({
   health: healthRouter,
   account: accountRouter,
   onboarding: onboardingRouter,
@@ -44,7 +49,7 @@ export const router = os.router({
   finance: financeRouter,
   console: consoleRouter,
 })
-export type Router = typeof router
+export type Router = typeof appRouter
 
 /** Procedures that answer without a session. Everything else must return UNAUTHORIZED. */
 export const PUBLIC_PROCEDURES = [
@@ -55,3 +60,40 @@ export const PUBLIC_PROCEDURES = [
   'invitations.decline',
   ...CONSOLE_PUBLIC_PROCEDURES,
 ] as const
+
+/**
+ * Personal procedures the console surface also serves: My account and two-step set-up use them,
+ * and they read nothing about any organization. Add to this list deliberately; the router walk in
+ * procedure-guard.test.ts checks the console surface holds exactly these plus `console.*`.
+ */
+export const CONSOLE_SURFACE_PERSONAL = [
+  'health.check',
+  'account.me',
+  'account.passwordResetInfo',
+  'account.security',
+  'account.confirmPassword',
+  'account.updateName',
+  'account.passkeys.rename',
+  'account.passkeys.remove',
+  'account.sessions.list',
+  'account.sessions.revoke',
+  'account.sessions.revokeOthers',
+] as const
+
+/**
+ * The console surface's router (decision 0067): the console and the personal list above, and no
+ * customer procedure at all, so a session on the admin host can't reach customer data by route.
+ */
+export const consoleSurfaceRouter = {
+  health: healthRouter,
+  account: {
+    me: accountRouter.me,
+    passwordResetInfo: accountRouter.passwordResetInfo,
+    security: accountRouter.security,
+    confirmPassword: accountRouter.confirmPassword,
+    updateName: accountRouter.updateName,
+    passkeys: accountRouter.passkeys,
+    sessions: accountRouter.sessions,
+  },
+  console: consoleRouter,
+}

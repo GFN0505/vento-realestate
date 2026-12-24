@@ -15,7 +15,8 @@ import {
 import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { createRateLimiter } from '@/lib/rate-limit'
-import { PUBLIC_PROCEDURES, router } from '@/router'
+import type { Surface } from '@/lib/surface'
+import { PUBLIC_PROCEDURES, appRouter as router } from '@/router'
 import { totpFromUri } from '@/test/auth-client'
 import { countingDb } from '@/test/counting-db'
 import { withRollback } from '@/test/db'
@@ -304,9 +305,15 @@ async function storePasskey(tx: DbOrTx, user: TestUser, key: SoftAuthenticator) 
   })
 }
 
-async function passkeyAttempt(tx: DbOrTx, user: TestUser, sign: (challenge: string) => unknown) {
+async function passkeyAttempt(
+  tx: DbOrTx,
+  user: TestUser,
+  sign: (challenge: string) => unknown,
+  surface: Surface = 'console',
+) {
   // A code was proven after the passkey was added (a later one can't open the console).
   const { client } = consoleClientAs(tx, user, {
+    surface,
     window: 'closed',
     session: { secondFactorAt: new Date(Date.now() + 1000) },
   })
@@ -319,7 +326,7 @@ describe('confirming it is you with a passkey', () => {
   it('opens the window from a valid assertion and moves the counter on', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const key = softAuthenticator(env.WEB_ORIGIN)
+      const key = softAuthenticator(env.ADMIN_ORIGIN)
       await storePasskey(tx, admin, key)
       const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
         key.signIn({ challenge }),
@@ -334,7 +341,7 @@ describe('confirming it is you with a passkey', () => {
   it('refuses a replayed challenge, without counting towards a lock', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const key = softAuthenticator(env.WEB_ORIGIN)
+      const key = softAuthenticator(env.ADMIN_ORIGIN)
       await storePasskey(tx, admin, key)
       const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
         key.signIn({ challenge }),
@@ -349,8 +356,8 @@ describe('confirming it is you with a passkey', () => {
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
       const other = await createUser(tx, { twoFactorEnabled: true })
-      const theirs = softAuthenticator(env.WEB_ORIGIN)
-      await storePasskey(tx, admin, softAuthenticator(env.WEB_ORIGIN))
+      const theirs = softAuthenticator(env.ADMIN_ORIGIN)
+      await storePasskey(tx, admin, softAuthenticator(env.ADMIN_ORIGIN))
       await storePasskey(tx, other, theirs)
       const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
         theirs.signIn({ challenge }),
@@ -363,7 +370,7 @@ describe('confirming it is you with a passkey', () => {
   it('refuses an assertion without user verification', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const key = softAuthenticator(env.WEB_ORIGIN)
+      const key = softAuthenticator(env.ADMIN_ORIGIN)
       await storePasskey(tx, admin, key)
       const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
         key.signIn({ challenge }, { userVerified: false }),
@@ -376,7 +383,7 @@ describe('confirming it is you with a passkey', () => {
   it('refuses an expired challenge', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const key = softAuthenticator(env.WEB_ORIGIN)
+      const key = softAuthenticator(env.ADMIN_ORIGIN)
       await storePasskey(tx, admin, key)
       const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
         key.signIn({ challenge }),
@@ -387,10 +394,60 @@ describe('confirming it is you with a passkey', () => {
       ).rejects.toMatchObject({ data: { reason: 'passkey_failed' } })
     }))
 
+  // Each surface has its own relying party (decision 0067): a proof made for the web app's
+  // origin doesn't open the console on the admin host.
+  it("refuses a passkey proof made for the web app's origin", () =>
+    withRollback(async (tx) => {
+      const admin = await createSuperAdmin(tx)
+      const key = softAuthenticator(env.WEB_ORIGIN)
+      await storePasskey(tx, admin, key)
+      const { client, response } = await passkeyAttempt(tx, admin, (challenge) =>
+        key.signIn({ challenge }),
+      )
+      await expect(
+        client.console.access.confirm({ method: 'passkey', response }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'passkey_failed' } })
+    }))
+
+  // Until the cutover the console is used on the web app's host, against its relying party.
+  describe('on the app surface (the transition)', () => {
+    it("opens the window from a passkey made for the web app's origin", () =>
+      withRollback(async (tx) => {
+        const admin = await createSuperAdmin(tx)
+        const key = softAuthenticator(env.WEB_ORIGIN)
+        await storePasskey(tx, admin, key)
+        const { client, response } = await passkeyAttempt(
+          tx,
+          admin,
+          (challenge) => key.signIn({ challenge }),
+          'app',
+        )
+        await expect(
+          client.console.access.confirm({ method: 'passkey', response }),
+        ).resolves.toMatchObject({ window: 'open' })
+      }))
+
+    it("refuses a passkey made for the admin host's origin", () =>
+      withRollback(async (tx) => {
+        const admin = await createSuperAdmin(tx)
+        const key = softAuthenticator(env.ADMIN_ORIGIN)
+        await storePasskey(tx, admin, key)
+        const { client, response } = await passkeyAttempt(
+          tx,
+          admin,
+          (challenge) => key.signIn({ challenge }),
+          'app',
+        )
+        await expect(
+          client.console.access.confirm({ method: 'passkey', response }),
+        ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'passkey_failed' } })
+      }))
+  })
+
   it('is not offered while passkeys are switched off for everyone', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      await storePasskey(tx, admin, softAuthenticator(env.WEB_ORIGIN))
+      await storePasskey(tx, admin, softAuthenticator(env.ADMIN_ORIGIN))
       await setStage(tx, 'platform.passkeys', 'off')
       const { client } = consoleClientAs(tx, admin, { window: 'closed' })
       await expect(client.console.access.status()).resolves.toMatchObject({
@@ -427,7 +484,7 @@ describe('a password alone never makes a way into the console (audit H1)', () =>
   it('refuses a passkey added after the last code or passkey proof', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const key = softAuthenticator(env.WEB_ORIGIN)
+      const key = softAuthenticator(env.ADMIN_ORIGIN)
       await storePasskey(tx, admin, key)
       // The session proved a code before the passkey was added (it was added with a password).
       const { client } = consoleClientAs(tx, admin, {
@@ -499,6 +556,7 @@ describe('console confirm limits (L3, L4)', () => {
       mailer: createMemoryTransport(),
       rateLimiter: createRateLimiter(true),
       featureStore: liveFeatureStore(tx),
+      surface: 'console' as const,
       authApi: {
         verifyTOTP: async () => ({}),
         verifyBackupCode: async () => ({}),
@@ -511,7 +569,7 @@ describe('console confirm limits (L3, L4)', () => {
   it('counts passkey options and confirm attempts together', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      await storePasskey(tx, admin, softAuthenticator(env.WEB_ORIGIN))
+      await storePasskey(tx, admin, softAuthenticator(env.ADMIN_ORIGIN))
       const ctx = await accessContext(tx, admin)
       for (let i = 0; i < 10; i++) await access.passkeyOptions(ctx)
       await expect(access.confirm(ctx, { method: 'code', code: '123456' })).rejects.toMatchObject({

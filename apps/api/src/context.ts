@@ -2,6 +2,7 @@ import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
 import type { Mailer } from '@/email/mailer'
 import type { RateLimiter } from '@/lib/rate-limit'
+import type { Surface } from '@/lib/surface'
 import type { FeatureStore } from '@/platform/feature-store'
 import type { Storage } from '@/storage'
 
@@ -14,7 +15,12 @@ export type BaseContext = {
   headers: Headers
   /** Response headers (Set-Cookie), filled by oRPC's ResponseHeadersPlugin. */
   resHeaders?: Headers
+  /** The front door this request came through, from its Host (decision 0067). */
+  surface: Surface
+  /** The surface's own Better Auth instance (its cookies, origin and passkey relying party). */
   auth: Auth
+  /** `CONSOLE_ON_ADMIN_HOST`, or a test's override: whether the surface rules refuse. */
+  consoleOnAdminHost: boolean
   mailer: Mailer
   /** Private file storage (decision 0025); the memory driver in tests. */
   storage: Storage

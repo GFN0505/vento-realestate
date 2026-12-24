@@ -1,9 +1,15 @@
 import type { ProcedureMeta } from '@vento/shared'
 import { isFeatureKey } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
+import { CONSOLE_ON_ADMIN_HOST, originFor } from '@/lib/surface'
 import { staticFeatureStore } from '@/platform/feature-store'
 import { loadSnapshot } from '@/platform/snapshot'
-import { PUBLIC_PROCEDURES, router } from '@/router'
+import {
+  appRouter,
+  CONSOLE_SURFACE_PERSONAL,
+  consoleSurfaceRouter,
+  PUBLIC_PROCEDURES,
+} from '@/router'
 import { testApp } from './auth-client'
 import { countingDb } from './counting-db'
 import { withRollback } from './db'
@@ -48,6 +54,8 @@ const PERSONAL_PROCEDURES = [
   'onboarding.createOrganization',
 ] as const
 
+const router = appRouter
+
 const isPublic = (path: string) => (PUBLIC_PROCEDURES as readonly string[]).includes(path)
 const isPersonal = (path: string) => (PERSONAL_PROCEDURES as readonly string[]).includes(path)
 /** The Vento console has no organization at all (decision 0021); its own walk covers it. */
@@ -79,6 +87,56 @@ describe('procedure guard', () => {
       body: '{}',
     })
     expect(res.status).toBe(401)
+  })
+})
+
+describe('router per surface (decision 0067)', () => {
+  const appPaths = procedurePaths(appRouter)
+  const consolePaths = procedurePaths(consoleSurfaceRouter)
+  const anonymousOnConsole = consolePaths.filter((p) => !isPublic(p))
+  const adminHeaders = {
+    'content-type': 'application/json',
+    host: new URL(originFor('console')).host,
+    origin: originFor('console'),
+  }
+
+  it('gives the console surface the console and exactly the personal list', () => {
+    const outside = consolePaths.filter((p) => !isConsole(p))
+    expect(outside.sort()).toEqual([...CONSOLE_SURFACE_PERSONAL].sort())
+    expect(consolePaths.filter(isConsole).sort()).toEqual(appPaths.filter(isConsole).sort())
+  })
+
+  it('keeps every console-surface personal procedure free of an organization', () => {
+    for (const path of CONSOLE_SURFACE_PERSONAL) {
+      expect(isPersonal(path) || isPublic(path), path).toBe(true)
+      expect(metaAt(consoleSurfaceRouter, path).feature, path).toBeNull()
+    }
+  })
+
+  // The switch and the router land together (PR 4): with the console on its own host, the app
+  // surface holds no console procedure, not even the public staff sign-up.
+  it('holds the console on the app surface exactly while the console still lives there', () => {
+    expect(appPaths.some(isConsole)).toBe(!CONSOLE_ON_ADMIN_HOST)
+  })
+
+  it.each(anonymousOnConsole)('%s refuses an anonymous caller on the admin host', async (path) => {
+    const { app } = testApp()
+    const res = await app.request(`/rpc/${path.replaceAll('.', '/')}`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: '{}',
+    })
+    expect(res.status).toBe(401)
+  })
+
+  it('has no route for a customer procedure on the admin host', async () => {
+    const { app } = testApp()
+    const res = await app.request('/rpc/organization/get', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: '{}',
+    })
+    expect(res.status).toBe(404)
   })
 })
 

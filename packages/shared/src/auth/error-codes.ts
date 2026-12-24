@@ -47,6 +47,13 @@ export const AUTH_ERROR_CODES = {
    * password alone can't mint a new second factor that opens the console.
    */
   SECOND_FACTOR_REQUIRED: 'SECOND_FACTOR_REQUIRED',
+  /**
+   * 403 after a correct password or passkey on the customer sign-in for a Vento staff account
+   * (decision 0067). Body also has `signInAt`, the admin origin; `message` names its host.
+   */
+  STAFF_ACCOUNT_ELSEWHERE: 'STAFF_ACCOUNT_ELSEWHERE',
+  /** 403, the reverse: a customer account on the staff sign-in. `signInAt` is the web origin. */
+  CUSTOMER_ACCOUNT_ELSEWHERE: 'CUSTOMER_ACCOUNT_ELSEWHERE',
   // Better Auth's, listed so the web can map them.
   INVALID_EMAIL_OR_PASSWORD: 'INVALID_EMAIL_OR_PASSWORD',
   EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',

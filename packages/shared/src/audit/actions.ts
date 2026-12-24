@@ -29,6 +29,8 @@ export const AUDIT_ACTIONS = [
   'auth.sign_in_failed',
   'auth.two_step_failed',
   'auth.locked_out',
+  /** A correct password or passkey at the other surface's sign-in (decision 0067): refused. */
+  'auth.wrong_surface',
   'session.revoked',
   'session.revoked_others',
   'session.revoked_by_removal',
