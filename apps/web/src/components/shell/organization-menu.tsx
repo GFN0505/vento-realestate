@@ -1,3 +1,4 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { initials } from '@vento/ui/lib/format'
 import {
   DropdownMenu,
@@ -9,7 +10,6 @@ import {
 import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
 import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { OrgCardContent, orgCardClass } from './organization-switcher'
 
 /** The organization menu, loaded when the card is first approached (see OrganizationSwitcher). */

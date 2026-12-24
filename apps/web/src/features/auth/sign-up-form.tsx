@@ -1,6 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CURRENT_TERMS_VERSION } from '@vento/shared'
+import { authClient } from '@vento/ui/account/auth-client'
+import { useDesktopAutofocus } from '@vento/ui/account/sign-in/use-desktop-autofocus'
 import { AuthFootnote, AuthHeader } from '@vento/ui/components/auth/auth-layout'
+import { EmailSuggestion, useEmailSuggestion } from '@vento/ui/components/auth/email-suggestion'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { NewPasswordFields } from '@vento/ui/components/auth/new-password-fields'
 import { type AuthClientError, authErrorMessage, passwordIssues } from '@vento/ui/lib/auth-errors'
@@ -9,10 +12,7 @@ import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { Input } from '@vento/ui/ui/input'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { EmailSuggestion, useEmailSuggestion } from '@/components/auth/email-suggestion'
-import { authClient } from '@/lib/auth-client'
 import { TermsCheckbox } from './terms-checkbox'
-import { useDesktopAutofocus } from './use-desktop-autofocus'
 
 type Values = {
   name: string

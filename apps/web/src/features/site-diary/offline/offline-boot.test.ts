@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { QueryClient } from '@tanstack/react-query'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { meQuery } from '@/features/account/api'
 import {
@@ -9,7 +10,6 @@ import {
   OfflineSignInNeeded,
   startsOffline,
 } from '@/lib/site-diary-device'
-import { testMe } from '@/test/me'
 import { listEntries, saveEntry } from '../outbox/outbox'
 import { freshPhone, HALIMA, newEntry } from '../outbox/outbox.test-helpers'
 import { cachedSetup, forgetOfflineStart, forgetOtherPeople, saveSetup } from '../setup/setup-cache'

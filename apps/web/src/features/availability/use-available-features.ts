@@ -1,5 +1,6 @@
 import type { FeatureKey } from '@vento/shared'
-import { featuresOf, useMe } from '@/features/preview/use-effective-permissions'
+import { useMe } from '@vento/ui/account/use-me'
+import { featuresOf } from '@/features/preview/use-effective-permissions'
 
 /**
  * The organization's available features, for screens that list things by feature (settings

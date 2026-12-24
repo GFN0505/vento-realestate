@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { cn } from '@vento/ui/lib/utils'
 import { Badge } from '@vento/ui/ui/badge'
 import { buttonVariants } from '@vento/ui/ui/button'
 import { BadgeCheckIcon } from 'lucide-react'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
 
 /*

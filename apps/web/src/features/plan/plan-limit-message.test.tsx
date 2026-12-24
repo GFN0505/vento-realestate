@@ -1,9 +1,9 @@
 import { ORPCError } from '@orpc/client'
 import { screen } from '@testing-library/react'
 import type { Role } from '@vento/shared'
+import { testMe, testRoles } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearPreview, startPreview } from '@/features/preview/preview-role'
-import { testMe, testRoles } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { PlanLimitMessage } from './plan-limit-message'
 

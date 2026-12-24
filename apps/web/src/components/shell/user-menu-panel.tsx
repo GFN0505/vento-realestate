@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { setTheme, type Theme, useTheme } from '@vento/ui/lib/theme'
 import { THEME_OPTIONS } from '@vento/ui/shell/theme-icons'
 import {
@@ -17,7 +18,7 @@ import {
 import { Kbd } from '@vento/ui/ui/kbd'
 import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
 import { EyeIcon, KeyboardIcon, LockKeyholeIcon, LogOutIcon, SettingsIcon } from 'lucide-react'
-import { canPreview, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { canPreview, useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
 import { shellUi } from '@/features/shell/shell-ui'
 import { useShellActions } from '@/features/shell/use-shell-actions'

@@ -1,9 +1,9 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { authClient } from '@vento/ui/account/auth-client'
+import { RequestLinkForm } from '@vento/ui/account/sign-in/request-link-form'
 import { AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
 import { meQuery } from '@/features/account/api'
-import { RequestLinkForm } from '@/features/auth/request-link-form'
 import { VerifyEmailPanel } from '@/features/auth/verify-email-panel'
-import { authClient } from '@/lib/auth-client'
 
 type Search = { email?: string; error?: string }
 

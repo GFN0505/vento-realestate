@@ -1,5 +1,6 @@
-import { type QueryClient, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
 import type { FeatureKey, Me, PermissionSet, Role, SystemRoleKey } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { useEffect } from 'react'
 import { meQuery } from '@/features/account/api'
 import type { NavAccess } from '@/features/shell/nav'
@@ -94,11 +95,6 @@ export function effectiveAccessFrom(queryClient: QueryClient): EffectiveAccess |
   if (!me) return null
   const roles = queryClient.getQueryData(rolesQuery().queryKey)?.items
   return effectiveAccess(me, roles, getPreview(me.organization?.id))
-}
-
-/** The signed-in person. The `_app` guard has always loaded it before the shell renders. */
-export function useMe(): Me {
-  return useSuspenseQuery(meQuery()).data
 }
 
 export function useEffectiveAccess(): EffectiveAccess {

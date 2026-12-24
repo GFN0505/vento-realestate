@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { PROJECT_STATUS_LABELS } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   Building2Icon,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { PoCommands, ProcurementCommands } from '@/features/procurement/po-commands'
 import { canView, canViewModule, navItem } from '@/features/shell/nav'
 import { canAddDiary, canViewDiary } from '@/features/site-diary/feed/diary-access'

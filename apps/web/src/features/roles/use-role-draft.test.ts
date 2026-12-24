@@ -1,6 +1,6 @@
 import { toggleCell } from '@vento/shared'
+import { testCustomRole } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
-import { testCustomRole } from '@/test/me'
 import { draftFrom, draftState, updateFrom } from './use-role-draft'
 
 const role = testCustomRole()

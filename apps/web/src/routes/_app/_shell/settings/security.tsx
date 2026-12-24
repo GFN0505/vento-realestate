@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { securityQuery, sessionsQuery } from '@vento/ui/account/security-queries'
+import { validateSecuritySearch } from '@vento/ui/account/security-search'
 import { useCallback } from 'react'
 import { SecurityPage } from '@/features/security/security-page'
-import { securityQuery, sessionsQuery } from '@/features/settings/security-queries'
-import { validateSecuritySearch } from '@/features/settings/security-search'
+import { orpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/_app/_shell/settings/security')({
   // Your account is the same in every company: the company switcher hides (spec). Personal, so
@@ -11,8 +12,8 @@ export const Route = createFileRoute('/_app/_shell/settings/security')({
   validateSearch: validateSecuritySearch,
   loader: ({ context: { queryClient } }) => {
     // In parallel, never awaited one after the other; each card fails and retries on its own.
-    void queryClient.prefetchQuery(sessionsQuery())
-    return queryClient.prefetchQuery(securityQuery())
+    void queryClient.prefetchQuery(sessionsQuery(orpc))
+    return queryClient.prefetchQuery(securityQuery(orpc))
   },
   component: SecurityRoute,
 })

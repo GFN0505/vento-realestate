@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
+import { authClient } from '@vento/ui/account/auth-client'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { forgetOfflineStart } from '@/features/site-diary/setup/setup-cache'
-import { authClient } from '@/lib/auth-client'
 import { orpc } from '@/lib/orpc'
-import { testMe } from '@/test/me'
 import { signOut } from './sign-out'
 
-vi.mock('@/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }))
+vi.mock('@vento/ui/account/auth-client', () => ({ authClient: { signOut: vi.fn() } }))
 vi.mock('@/features/site-diary/setup/setup-cache', () => ({ forgetOfflineStart: vi.fn() }))
 
 beforeEach(() => {

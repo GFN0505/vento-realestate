@@ -1,5 +1,6 @@
 import type { SuperAdminRow } from '@vento/shared/console'
 import { formatDate } from '@vento/ui/lib/format'
+import { lastActiveLabel } from '@vento/ui/team/last-active'
 import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
@@ -8,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from '@vento/ui/ui/dropdown-menu'
 import { EllipsisIcon } from 'lucide-react'
-import { lastActiveLabel } from '@/features/team/last-active'
 import { td, th } from '../ui/back-link'
 
 type Props = {

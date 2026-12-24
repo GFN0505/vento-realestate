@@ -1,6 +1,6 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { cn } from '@vento/ui/lib/utils'
 import { lazy, Suspense, useState } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { chipWords } from './queue-words'
 import { useOutbox } from './use-outbox'
 

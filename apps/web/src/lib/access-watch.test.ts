@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
+import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
 import { orpc } from '@/lib/orpc'
-import { testMe } from '@/test/me'
 import { watchAccess } from './access-watch'
 
 const ME = orpc.account.me.queryKey()

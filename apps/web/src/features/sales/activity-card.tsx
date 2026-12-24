@@ -1,11 +1,11 @@
 import type { Currency, SalesTimelineEvent } from '@vento/shared'
+import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { LoaderCircleIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TimelineItem } from '@/components/timeline-item'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
-import { TeamPagination } from '@/features/team/team-pagination'
 import { tidyChanges } from './activity-changes'
 
 type Page<E> = { items: E[]; total: number }

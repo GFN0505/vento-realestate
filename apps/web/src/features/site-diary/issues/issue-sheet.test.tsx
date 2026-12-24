@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import type { IssueRow } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { diaryEntryQuery, issueQuery } from '../feed/diary-queries'
 import { entryFixture } from '../feed/entry.fixture'

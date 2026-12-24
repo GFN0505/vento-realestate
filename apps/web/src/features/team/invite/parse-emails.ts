@@ -1,5 +1,5 @@
 import { MAX_INVITATIONS_PER_BATCH } from '@vento/shared'
-import { suggestEmail } from '@/lib/email-typo'
+import { suggestEmail } from '@vento/ui/lib/email-typo'
 
 /*
  * Turns whatever people paste into invite rows: a column from Excel (new lines or tabs), a

@@ -1,3 +1,4 @@
+import { useMe } from '@vento/ui/account/use-me'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,7 @@ import { PlusIcon } from 'lucide-react'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { entityNote } from '@/features/entity/current-entity'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { preloadCompanySheet } from '@/features/shell/shell-ui'
 import {
   EntityTriggerContent,

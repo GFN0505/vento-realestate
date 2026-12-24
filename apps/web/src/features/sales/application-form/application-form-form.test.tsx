@@ -6,8 +6,8 @@ import {
   DEFAULT_APPLICATION_DECLARATION,
   NO_APPLICATION_QUESTIONS,
 } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { ApplicationFormForm } from './application-form-form'
 

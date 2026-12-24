@@ -1,10 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cannotApproveInModuleText, type Role } from '@vento/shared'
+import { testMe, testRoles } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { client } from '@/lib/orpc'
-import { testMe, testRoles } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { RuleSheet } from './rule-sheet'
 

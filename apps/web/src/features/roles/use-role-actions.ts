@@ -1,7 +1,8 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { Role } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { startPreview } from '@/features/preview/preview-role'
-import { canPreview, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { canPreview, useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orgWideRefusal } from '@/features/settings/org-wide-access'
 
 /**

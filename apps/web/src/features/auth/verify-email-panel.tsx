@@ -1,5 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { authClient } from '@vento/ui/account/auth-client'
+import { resetForNewSession } from '@vento/ui/account/me-query'
+import { formatCountdown, useCountdown } from '@vento/ui/account/sign-in/use-countdown'
 import { AuthFootnote, AuthHeader } from '@vento/ui/components/auth/auth-layout'
 import { CodeInput } from '@vento/ui/components/auth/code-input'
 import { authErrorMessage, retryAfterSeconds } from '@vento/ui/lib/auth-errors'
@@ -8,9 +11,6 @@ import { FieldError } from '@vento/ui/ui/field'
 import { MailIcon } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
 import { toast } from 'sonner'
-import { resetForNewSession } from '@/features/account/api'
-import { authClient } from '@/lib/auth-client'
-import { formatCountdown, useCountdown } from './use-countdown'
 
 const RESEND_GAP_MS = 60_000
 

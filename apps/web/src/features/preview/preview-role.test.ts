@@ -1,6 +1,6 @@
 import type { Role } from '@vento/shared'
+import { testMe, testRoles } from '@vento/ui/test/me'
 import { afterEach, describe, expect, it } from 'vitest'
-import { testMe, testRoles } from '@/test/me'
 import { clearPreview, getPreview, resetPreviewForTests, startPreview } from './preview-role'
 import { effectiveAccess } from './use-effective-permissions'
 

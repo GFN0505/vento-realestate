@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button } from '@vento/ui/ui/button'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import type { RefObject } from 'react'
 import { ReserveForm } from '@/features/sales/reserve/reserve-form'
 import { unitQuery } from '@/features/sales/units/units-queries'
-import { SheetFrame } from '@/features/team/sheet-frame'
 
 type Props = {
   open: boolean

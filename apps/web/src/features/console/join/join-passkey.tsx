@@ -1,3 +1,4 @@
+import { addPasskeyError } from '@vento/ui/account/security/passkey-actions'
 import { AuthHeader } from '@vento/ui/components/auth/auth-layout'
 import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { browserSupportsPasskeys } from '@vento/ui/lib/passkey-support'
@@ -5,7 +6,6 @@ import { Button } from '@vento/ui/ui/button'
 import { PendingLabel } from '@vento/ui/ui/pending-label'
 import { FingerprintIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { addPasskeyError } from '@/features/security/passkey-actions'
 
 /**
  * Step 4 (spec §1): "Add a passkey?", or skip. A device that can't make passkeys skips it by
@@ -24,7 +24,7 @@ export function JoinPasskey({ onDone }: { onDone: () => void }) {
     setPending(true)
     setError(null)
     try {
-      const { passkeyAuth, isPasskeyCancel } = await import('@/lib/passkey-client')
+      const { passkeyAuth, isPasskeyCancel } = await import('@vento/ui/account/passkey-client')
       const result = await passkeyAuth.passkey.addPasskey()
       if (!result.error) return onDone()
       const code =
