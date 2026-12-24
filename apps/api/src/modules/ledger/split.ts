@@ -78,6 +78,21 @@ export async function receiptSplit(
   return split
 }
 
+/** Several receipts' splits (a register import's openings), by receipt id. */
+export async function receiptSplits(
+  tx: DbOrTx,
+  organizationId: string,
+  receiptIds: readonly string[],
+): Promise<Map<string, ReceiptSplit>> {
+  if (receiptIds.length === 0) return new Map()
+  const list = sql.join(
+    receiptIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )
+  const splits = await read(tx, organizationId, sql`r.id in (${list})`)
+  return new Map(splits.map((s) => [s.id, s]))
+}
+
 /** The sale's counted receipts (not reversed; openings included), as its refund counts them. */
 export function countedSplits(
   tx: DbOrTx,

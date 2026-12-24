@@ -12,6 +12,13 @@ import { refundsWorld } from '../payments/refunds/refunds.test-world'
 // read each company's ledger back as plain lines: "Dr 2200 25500000.00", foreign lines with their
 // currency amount and rate.
 
+/** The last day of `iso`'s month: locking it locks that day. */
+export function monthEndOf(iso: string): string {
+  const [y = 0, m = 0] = iso.split('-').map(Number)
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+  return addDays(next, -1)
+}
+
 /** The day before the books in Vento Real Estate: a month before the receipts. */
 export const START = addDays(TODAY, -30)
 

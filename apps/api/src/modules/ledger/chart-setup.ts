@@ -13,11 +13,12 @@ import { addBankChildren } from './bank-children'
 /** Who opened Accounting (or the seed): written on the chart and its audit event. */
 export type LedgerActor = { organizationId: string; userId: string | null; name: string }
 
-type SetupState = { has_chart: boolean; companies: number; banks: number }
+type SetupState = { has_chart: boolean; companies: number; banks: number; gaps: boolean }
 
 /**
  * One query when there is nothing to do: the chart exists, every live company has its books row
- * and every bank account in a live company has its ledger account.
+ * and every ordinary account on or off in it, and every bank account in a live company has its
+ * ledger account.
  */
 async function setupState(tx: DbOrTx, organizationId: string): Promise<SetupState> {
   const result = await tx.execute<SetupState>(sql`
@@ -31,7 +32,19 @@ async function setupState(tx: DbOrTx, organizationId: string): Promise<SetupStat
         join entities e on e.organization_id = ca.organization_id and e.id = ca.entity_id
         where ca.organization_id = ${organizationId} and e.archived_at is null
           and not exists (select 1 from ledger_accounts a
-            where a.organization_id = ca.organization_id and a.collection_account_id = ca.id)) as banks
+            where a.organization_id = ca.organization_id and a.collection_account_id = ca.id)) as banks,
+      -- An account added while a company was being set up (or restored) can lack its row there.
+      -- Counted, not probed pair by pair: each company has one row per ordinary account and one
+      -- per bank account of its own, so fewer rows than that is a gap (index-only counts).
+      exists (
+        with ordinary as (select count(*) as n from ledger_accounts a
+          where a.organization_id = ${organizationId} and a.collection_account_id is null)
+        select 1 from entities e, ordinary
+        where e.organization_id = ${organizationId} and e.archived_at is null
+          and (select count(*) from ledger_account_companies c
+            where c.organization_id = e.organization_id and c.entity_id = e.id)
+            < ordinary.n + (select count(*) from ledger_accounts b
+              where b.organization_id = e.organization_id and b.entity_id = e.id)) as gaps
   `)
   const row = result.rows[0]
   if (!row) throw new Error('ledger setup state returned nothing')
@@ -87,12 +100,13 @@ async function copyTemplate(tx: DbOrTx, actor: LedgerActor): Promise<boolean> {
 }
 
 /**
- * Every live company without a books row gets the chart switched on (bank accounts' own ledger
- * accounts excepted: each is on only in its own company) and an empty books row, which marks the
- * company as set up. Archived accounts get their row too, so restoring one needs no switching on.
- * Idempotent and safe to race: both inserts skip what exists, and only the transaction whose
- * books row lands writes the company's `finance.account.switched_on` event (one per company,
- * with the count, not one per account).
+ * Every live company gets each ordinary account it lacks switched on (bank accounts' own ledger
+ * accounts excepted: each is on only in its own company); a company without a books row also gets
+ * an empty one, which marks it as set up. Filling every live company, not only new ones, closes a
+ * create racing a company's setup and a company restored after an account was added. Archived
+ * accounts get their row too, so restoring one needs no switching on. Idempotent and safe to
+ * race: both inserts skip what exists, and only the transaction whose books row lands writes the
+ * company's `finance.account.switched_on` event (one per company, with the count).
  */
 async function switchOnNewCompanies(tx: DbOrTx, actor: LedgerActor): Promise<void> {
   const { organizationId } = actor
@@ -104,8 +118,6 @@ async function switchOnNewCompanies(tx: DbOrTx, actor: LedgerActor): Promise<voi
       join ledger_accounts a on a.organization_id = e.organization_id
         and a.collection_account_id is null
       where e.organization_id = ${organizationId} and e.archived_at is null
-        and not exists (select 1 from books_settings b
-          where b.organization_id = e.organization_id and b.entity_id = e.id)
       on conflict do nothing
       returning entity_id
     )
@@ -147,7 +159,9 @@ export async function ensureLedgerReady(
   actor: LedgerActor,
 ): Promise<{ setUpNow: boolean }> {
   const state = await setupState(tx, actor.organizationId)
-  if (state.has_chart && state.companies === 0 && state.banks === 0) return { setUpNow: false }
+  if (state.has_chart && state.companies === 0 && state.banks === 0 && !state.gaps) {
+    return { setUpNow: false }
+  }
   const setUpNow = !state.has_chart && (await copyTemplate(tx, actor))
   await switchOnNewCompanies(tx, actor)
   await addBankChildren(tx, actor)

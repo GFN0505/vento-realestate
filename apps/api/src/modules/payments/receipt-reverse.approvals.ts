@@ -22,9 +22,10 @@ import {
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { holdBooks } from '@/modules/ledger/seam'
 import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { notMovedSql } from './allocations-sql'
-import { ledgerPost } from './ledger-seam'
+import { booksOpenOrStale, closedOr, ledgerPost } from './ledger-seam'
 import { moneyScope, RECEIPT_TARGET } from './receipt-access'
 
 // "Reverse a receipt" (finance.receipt.reverse, payments plan §6, spec *Reversal*): never on one
@@ -110,6 +111,19 @@ async function facts(
 
 export type ReverseResult = ExecuteResult & { receiptId: string }
 
+/** The reversal row; 0091's open-date guard refusing it expires the request in the same words. */
+async function insertReversal(tx: DbOrTx, values: typeof receiptReversals.$inferInsert) {
+  try {
+    const [made] = await tx
+      .insert(receiptReversals)
+      .values(values)
+      .returning({ id: receiptReversals.id })
+    return made
+  } catch (error) {
+    throw closedOr(error, true)
+  }
+}
+
 export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult> = {
   key: 'finance.receipt.reverse',
   permission: { module: 'finance', action: 'edit' },
@@ -158,6 +172,8 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       organizationId: ctx.organizationId,
       actor: { userId: ctx.user.id, name: ctx.user.name },
     }
+    // The company's posting lock and the project first (plan §10 Lock rules).
+    await holdBooks(tx, ctx.organizationId, seen.entityId, seen.projectId)
     // Lock order (decision 0042): the subscription before the receipt.
     await lockForMoney(tx, seam, [seen.subscriptionId])
     const [now] = await tx
@@ -176,18 +192,21 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       })
     }
     if (!meta.approvalRequestId) throw new Error('A reversal always runs through a request')
-    const [reversal] = await tx
-      .insert(receiptReversals)
-      .values({
-        organizationId: ctx.organizationId,
-        receiptId: p.receiptId,
-        reason: p.reason,
-        note: p.note,
-        requestedByUserId: ctx.user.id,
-        approvalRequestId: meta.approvalRequestId,
-        approvedBy: meta.approvedBy,
-      })
-      .returning({ id: receiptReversals.id })
+    // Dated the Lagos day it is written; a closed day expires the request in the books' words.
+    await booksOpenOrStale(
+      tx,
+      { organizationId: ctx.organizationId, entityId: seen.entityId, on: lagosTodayIso() },
+      true,
+    )
+    const reversal = await insertReversal(tx, {
+      organizationId: ctx.organizationId,
+      receiptId: p.receiptId,
+      reason: p.reason,
+      note: p.note,
+      requestedByUserId: ctx.user.id,
+      approvalRequestId: meta.approvalRequestId,
+      approvedBy: meta.approvedBy,
+    })
     if (!reversal) throw new Error('reversal insert returned nothing')
     await tx
       .update(receipts)

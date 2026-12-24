@@ -27,6 +27,7 @@ import { goodsReceiptLines, goodsReceiptPhotos, goodsReceipts, purchaseOrders } 
 import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { holdBooks, post } from '@/modules/ledger/seam'
 import { lockWritable } from './boq-change-apply'
 import { attachPhotos, isFileUnavailable, keepPhotos } from './diary-photos'
 import { isBilled } from './goods-billing'
@@ -44,6 +45,11 @@ import { projectTarget } from './project-access'
 // receipt is rounded to the kobo, the receipts of a line can differ from its amount by a few kobo
 // (Finance billing settles that, plan §15). Reversals are evidential and audited; they need no
 // approval (spec question 9).
+//
+// The ledger (Finance slice 2 plan §2, decision 0063): each receipt and reversal posts in its
+// own transaction once the company's books have started, and is never refused for its date: a
+// delivery dated in a locked month or before the books posts on the first open day. The
+// company's posting lock is taken before the project (one order everywhere, plan §10).
 
 type ReceiveInput = z.output<typeof receiveGoodsInput>
 type ReceiveLine = ReceiveInput['lines'][number]
@@ -212,6 +218,21 @@ async function keepOrReplay(
   }
 }
 
+/** The delivery's posting key, in its transaction: a failure rolls the delivery back. */
+async function postGoods(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  receiptId: string,
+  event: 'received' | 'reversed',
+) {
+  const actor = actorOf(ctx)
+  await post(
+    tx,
+    { organizationId: ctx.organizationId, ...actor },
+    { source: 'grn', id: receiptId, event },
+  )
+}
+
 /** Moves the PO's status to match what's accepted, when it changed. */
 async function settlePoStatus(
   tx: DbOrTx,
@@ -270,6 +291,7 @@ export async function receiveGoods(
   const raced = await keepOrReplay(ctx, input)
   if (raced) return raced
   return ctx.db.transaction(async (tx) => {
+    await holdBooks(tx, ctx.organizationId, unlocked.entityId)
     const p = await lockWritable(tx, ctx, projectId)
     const po = await lockPo(tx, ctx, p.id, input.purchaseOrderId)
     // A concurrent save of the same receipt committed while we waited for the lock.
@@ -333,6 +355,7 @@ export async function receiveGoods(
       })),
     )
     const poStatus = await settlePoStatus(tx, ctx, po)
+    await postGoods(tx, ctx, receipt.id, 'received')
     const value = sumMoney(lines.map((l) => l.value))
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
@@ -372,8 +395,9 @@ export async function reverseGoods(
   input: z.output<typeof reverseGoodsInput>,
   now: Date = new Date(),
 ): Promise<ReverseGoodsOutput> {
-  const { projectId, poId } = await receiptScope(ctx.db, ctx, input.id)
+  const { projectId, poId, entityId } = await receiptScope(ctx.db, ctx, input.id)
   return ctx.db.transaction(async (tx) => {
+    await holdBooks(tx, ctx.organizationId, entityId)
     const p = await lockWritable(tx, ctx, projectId)
     const po = await lockPo(tx, ctx, p.id, poId)
     const [receipt] = await tx
@@ -411,6 +435,7 @@ export async function reverseGoods(
         and(eq(goodsReceipts.organizationId, ctx.organizationId), eq(goodsReceipts.id, receipt.id)),
       )
     const poStatus = await settlePoStatus(tx, ctx, po)
+    await postGoods(tx, ctx, receipt.id, 'reversed')
     await recordAudit(tx, {
       organizationId: ctx.organizationId,
       action: 'projects.goods.reversed',

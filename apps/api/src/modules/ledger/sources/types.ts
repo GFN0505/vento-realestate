@@ -1,5 +1,6 @@
 import type { LedgerEvent, LedgerSource } from '@vento/shared'
 import type { DbOrTx } from '@/db/client'
+import type { Books } from '../books'
 import type { DraftLine } from '../lines'
 
 /** A posting key: each posts once (decision 0056). */
@@ -20,10 +21,13 @@ export type Built =
       lines: DraftLine[]
     }
 
-/** One source type: the table its company is read from, and its builder. */
+/**
+ * One source type: the table its company is read from, and its builder. The builder gets the
+ * company's books (read FOR SHARE, started): goods received date themselves from them (0063).
+ */
 export type LedgerSourceDef = {
   table: string
-  build(tx: DbOrTx, organizationId: string, key: LedgerKey): Promise<Built>
+  build(tx: DbOrTx, organizationId: string, key: LedgerKey, books: Books): Promise<Built>
 }
 
 /** The fields an entry made fresh from its source carries besides its lines. */

@@ -36,9 +36,10 @@ import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { brandFor } from '@/modules/branding/brand-for'
+import { assertOpen, holdBooks } from '@/modules/ledger/seam'
 import { fxTolerancePercent, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { cashHold, ngnOrRefuse, type PayerKind } from './aml-cash'
-import { ledgerPost } from './ledger-seam'
+import { closedOr, ledgerPost } from './ledger-seam'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import {
   type MoneySubscription,
@@ -344,7 +345,7 @@ export async function recordReceipt(
   } catch (error) {
     // Two sends of one key on different subscriptions don't share a lock: the index decides.
     if (isUniqueViolation(error, 'receipts_org_request_key_unique')) throw keyReused()
-    throw error
+    throw closedOr(error)
   }
 }
 
@@ -356,6 +357,9 @@ async function record(
   return ctx.db.transaction(async (tx) => {
     // Scope first (NOT_FOUND outside it), then the lock, then everything else reads committed.
     const scoped = await subscriptionInScope(tx, ctx, input.subscriptionId)
+    // The company's posting lock and the project before any row lock (plan §10 Lock rules); the
+    // date is checked once a repeat has had its answer.
+    await holdBooks(tx, ctx.organizationId, scoped.entityId, scoped.projectId)
     // The receipt row's foreign key to the buyer takes KEY SHARE on buyer_profiles. KYC verify
     // holds the buyer FOR UPDATE and then locks the subscription to activate it, so taking the
     // buyer's share lock only after the subscription would deadlock (found by the receipt + KYC
@@ -372,6 +376,11 @@ async function record(
     const s = await subscriptionNow(tx, ctx.organizationId, input.subscriptionId)
     assertTakesMoney(s)
     checkInput(s, input, today)
+    await assertOpen(tx, {
+      organizationId: ctx.organizationId,
+      entityId: s.entityId,
+      on: input.receivedOn,
+    })
     const account = await accountFor(tx, ctx, s, input.collectionAccountId)
     const rows = await scheduleOf(tx, ctx.organizationId, s.id, today)
     const allocation = allocate(allocatable(rows), input.amount)

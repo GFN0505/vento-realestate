@@ -252,9 +252,13 @@ export async function receiptScope(
   db: DbOrTx,
   ctx: ReadCtx,
   receiptId: string,
-): Promise<{ projectId: string; poId: string }> {
+): Promise<{ projectId: string; poId: string; entityId: string }> {
   const [row] = await db
-    .select({ projectId: goodsReceipts.projectId, poId: goodsReceipts.purchaseOrderId })
+    .select({
+      projectId: goodsReceipts.projectId,
+      poId: goodsReceipts.purchaseOrderId,
+      entityId: goodsReceipts.entityId,
+    })
     .from(goodsReceipts)
     .innerJoin(
       projects,
