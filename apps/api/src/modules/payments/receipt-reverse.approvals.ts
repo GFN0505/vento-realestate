@@ -215,6 +215,7 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       source: 'receipt_reversal',
       id: reversal.id,
       organizationId: ctx.organizationId,
+      actor: { userId: ctx.user.id, name: ctx.user.name },
     })
     // Sales never moves a subscription back; it reads the money and warns.
     await onMoneyChanged(tx, seam, [seen.subscriptionId], lagosTodayIso())

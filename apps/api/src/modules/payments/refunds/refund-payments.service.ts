@@ -285,6 +285,7 @@ async function record(
       source: 'refund_payment',
       id: made.id,
       organizationId: ctx.organizationId,
+      actor: actorOf(ctx),
     })
     return { paymentId: made.id, refundId: refund.id, subscriptionId: refund.subscriptionId }
   })

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Decision 0042: Sales and Payments meet only at their seams. Each module's code may import the
@@ -33,6 +33,33 @@ describe('module boundaries', () => {
 
   it('Payments imports only the Sales seam', () => {
     expect(crossImports('payments', 'sales', ['seam'])).toEqual([])
+  })
+
+  // Finance slice 2 (plan §8): the ledger is reached only through its seam, and it depends on
+  // no other module but the audit trail (decision 0056).
+  it('every other module imports only the ledger seam', () => {
+    const others = readdirSync(modules).filter(
+      (name) => name !== 'ledger' && statSync(join(modules, name)).isDirectory(),
+    )
+    expect(others.flatMap((name) => crossImports(name, 'ledger', ['seam']))).toEqual([])
+  })
+
+  it('the ledger imports only the audit service from other modules', () => {
+    const ledger = join(modules, 'ledger')
+    const found = sources(ledger).flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/from '((?:@\/modules\/|\.)[^']+)'/g)]
+        .map((m) => m[1] ?? '')
+        .map((spec) =>
+          spec.startsWith('@/modules/')
+            ? join(modules, spec.slice('@/modules/'.length))
+            : resolve(dirname(path), spec),
+        )
+        .filter((target) => target.startsWith(modules) && !target.startsWith(`${ledger}${sep}`))
+        .map((target) => target.slice(modules.length + 1))
+        .filter((target) => target !== join('audit', 'audit.service'))
+        .map((target) => `${path.slice(modules.length + 1)} → ${target}`),
+    )
+    expect(found).toEqual([])
   })
 
   // Sales slice 4 (plan §12): files held for review are reached only through the records API.

@@ -96,6 +96,11 @@ export async function recordRefundDue(
       due: quote.due,
     },
   })
-  await ledgerPost(tx, { source: 'refund_due', id: made.id, organizationId: ctx.organizationId })
+  await ledgerPost(tx, {
+    source: 'refund_due',
+    id: made.id,
+    organizationId: ctx.organizationId,
+    actor: ctx.actor,
+  })
   return { refundId: made.id }
 }

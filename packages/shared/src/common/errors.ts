@@ -629,6 +629,13 @@ export const conflictReason = z.enum([
   /** Clearing a receipt that isn't held (cleared or reversed meanwhile). */
   'not_held',
   'request_key_reused',
+  // Finance slice 2: the ledger (decisions 0057 and 0063).
+  /** Dated on or before the company's `locked_through` ("The books are locked through 30 Nov…"). */
+  'books_locked',
+  /** Dated on or before the books' start once the opening balances are sent. */
+  'books_before_start',
+  /** A bank account's own ledger account was archived in the chart; restore it to post. */
+  'ledger_account_archived',
   /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
   'quiet_hours',
   // Sales slice 7: statements of account.
