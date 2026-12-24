@@ -71,5 +71,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0063](0063-books-are-locked-through-a-date-and-refused-at-the-source.md) | Books are locked through a date per company, refused at the source by service and trigger; goods received post on the first open day | accepted (23 Dec 2026) |
 | [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | accepted (23 Dec 2026) |
 | [0065](0065-journals-bills-and-credit-notes-are-numbered-per-company.md) | Journals, bills and WHT credit notes are numbered per company | accepted (23 Dec 2026) |
+| [0066](0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) | Journal lines name sales and buyers without a foreign key, so a late import can still be undone; amends 0012 for two columns | accepted (24 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)
