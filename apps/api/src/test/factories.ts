@@ -57,6 +57,7 @@ import {
   approvalRuleStepRoles,
   approvalRuleSteps,
   approvalRules,
+  booksSettings,
   boqItems,
   buyerKyc,
   buyerKycDocuments,
@@ -123,6 +124,7 @@ import { nextNumber } from '@/lib/counters'
 import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
+import { ensureLedgerReady } from '@/modules/ledger/chart-setup'
 import { baselineBudget, refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
 import { applyPoApproval } from '@/modules/projects/po-approve'
 import { sealIdNumber } from '@/pii/id-numbers'
@@ -2369,4 +2371,39 @@ export async function forceUnitStatus(
   await db.execute(sql`set local session_replication_role = replica`)
   await db.update(units).set({ status }).where(where)
   await db.execute(sql`set local session_replication_role = origin`)
+}
+
+/** The organization's ledger set up as the owner's first Accounting open would (chart-setup.ts). */
+export async function ledgerReady(db: DbOrTx, org: TestOrg) {
+  return ensureLedgerReady(db, {
+    organizationId: org.id,
+    userId: org.owner.id,
+    name: org.owner.name,
+  })
+}
+
+/**
+ * A company's books started on `startOn` (the last day before the books), written directly: slice
+ * 3's opening-balance approval replaces this. Sets up the ledger first if it isn't.
+ */
+export async function startBooks(
+  db: DbOrTx,
+  org: TestOrg,
+  entityId: string,
+  options: { startOn: string; lockedThrough?: string },
+) {
+  await ledgerReady(db, org)
+  const values = {
+    ledgerStartOn: options.startOn,
+    openingSentAt: new Date(),
+    startedAt: new Date(),
+    lockedThrough: options.lockedThrough ?? null,
+  }
+  await db
+    .insert(booksSettings)
+    .values({ organizationId: org.id, entityId, ...values })
+    .onConflictDoUpdate({
+      target: [booksSettings.organizationId, booksSettings.entityId],
+      set: values,
+    })
 }

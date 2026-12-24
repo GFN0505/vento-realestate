@@ -309,9 +309,10 @@ describe('sidebar footer', () => {
 })
 
 describe('registry', () => {
-  it('maps every permission module to exactly one entry', () => {
+  // Accounting is a tab inside Finance, not an area of its own (decisions 0055 and 0060).
+  it('maps every permission module but Accounting to exactly one entry', () => {
     const modules = NAV.flatMap((i) => (i.module && !i.sub ? [i.module] : []))
-    expect(modules.sort()).toEqual([...PERMISSION_MODULES].sort())
+    expect(modules.sort()).toEqual(PERMISSION_MODULES.filter((m) => m !== 'accounting').sort())
   })
 
   it('uses only feature keys the catalog knows', () => {

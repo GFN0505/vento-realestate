@@ -68,15 +68,16 @@ export const FEATURES = {
   'platform.ekyc': feature('Identity checks (e-KYC)'),
   'platform.passkeys': feature('Passkeys', [], true),
 
-  // Finance
+  // Finance. The ledger is its own key (decision 0060); the parts built on it need it.
+  'finance.ledger': feature('Accounting', ['finance']),
   'finance.paystack': feature('Paystack payments', ['finance']),
   'finance.bank_import': feature('Bank statement import', ['finance']),
-  'finance.vendor_bills': feature('Vendor bills', ['finance']),
-  'finance.close': feature('Period close', ['finance']),
-  'finance.facilities': feature('Construction finance', ['finance']),
-  'finance.revenue_recognition': feature('Revenue recognition (IFRS 15)', ['finance']),
-  'finance.intercompany': feature('Intercompany', ['finance']),
-  'finance.tax': feature('Tax summary', ['finance']),
+  'finance.vendor_bills': feature('Vendor bills', ['finance.ledger']),
+  'finance.close': feature('Period close', ['finance.ledger']),
+  'finance.facilities': feature('Construction finance', ['finance.ledger']),
+  'finance.revenue_recognition': feature('Revenue recognition (IFRS 15)', ['finance.ledger']),
+  'finance.intercompany': feature('Intercompany', ['finance.ledger']),
+  'finance.tax': feature('Taxes', ['finance.ledger']),
 
   // Projects and site work
   'projects.costs': feature('BoQ and budget', ['projects']),

@@ -123,6 +123,13 @@ describe('discarding unfinished staff accounts', () => {
           'import_jobs.imported_by_user_id',
           'import_jobs.undone_by_user_id',
           'invitations.invited_by_user_id',
+          // The ledger (Finance slice 2): set up, changed and posted to only inside `member`
+          // procedures (and the seed), never by a staff account.
+          'journal_entries.posted_by_user_id',
+          'ledger_account_companies.switched_off_by_user_id',
+          'ledger_accounts.archived_by_user_id',
+          'ledger_accounts.created_by_user_id',
+          'ledger_charts.created_by_user_id',
           'material_rates.entered_by_user_id',
           'material_rates.withdrawn_by_user_id',
           // Requests and POs (slice 4), like the rest of Projects, only through `member` procedures.

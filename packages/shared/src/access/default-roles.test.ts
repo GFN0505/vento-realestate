@@ -44,12 +44,13 @@ describe('default roles', () => {
     expect(settings).toEqual(['owner', 'admin'])
   })
 
-  it('lets finance approve in Land & title (encumbrances), Projects (POs), Sales, Finance and HR', () => {
+  it('lets finance approve in Land & title (encumbrances), Projects (POs), Sales, Finance, Accounting and HR', () => {
     expect(approvableModules(defaultPermissions(defaultRole('finance')))).toEqual([
       'land',
       'projects',
       'sales',
       'finance',
+      'accounting',
       'hr',
     ])
   })
@@ -75,6 +76,23 @@ describe('default roles', () => {
         .flat()
         .every((a) => a === 'view'),
     ).toBe(true)
+  })
+
+  // Decision 0060: the ledger is its own module. Owners, admins and finance get all of it;
+  // every other built-in role, Viewer included, gets none.
+  it('gives Accounting only to owners, admins and finance, in full', () => {
+    const full = SYSTEM_ROLE_KEYS.filter((k) => defaultRoleAllows(k, 'accounting', 'view'))
+    expect(full).toEqual(['owner', 'admin', 'finance'])
+    for (const key of full) {
+      expect(defaultPermissions(defaultRole(key)).accounting).toEqual([
+        'view',
+        'create',
+        'edit',
+        'delete',
+        'export',
+        'approve',
+      ])
+    }
   })
 
   it('gives HR full HR & payroll and view of documents only', () => {

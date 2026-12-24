@@ -82,12 +82,28 @@ describe('feature catalog', () => {
     expect(new Set(labels).size).toBe(labels.length)
   })
 
-  it('has a module flag for every permission module except settings', () => {
+  it('has a module flag for every permission module except settings and accounting', () => {
     for (const m of PERMISSION_MODULES) {
-      if (m === 'settings') continue
+      if (m === 'settings' || m === 'accounting') continue
       expect(isFeatureKey(m), m).toBe(true)
       expect(FEATURES[m as FeatureKey].kind).toBe('module')
     }
+  })
+
+  // Decision 0060: Accounting is a permission module released as a part of Finance.
+  it('releases Accounting as finance.ledger, which the ledger-built parts of Finance need', () => {
+    expect(FEATURES['finance.ledger']).toMatchObject({ kind: 'feature', requires: ['finance'] })
+    for (const key of [
+      'finance.close',
+      'finance.vendor_bills',
+      'finance.tax',
+      'finance.intercompany',
+      'finance.revenue_recognition',
+      'finance.facilities',
+    ] as const) {
+      expect(prerequisitesOf(key), key).toEqual(['finance.ledger'])
+    }
+    expect(FEATURES['finance.tax'].label).toBe('Taxes')
   })
 
   it('points each add-on at a known limit', () => {

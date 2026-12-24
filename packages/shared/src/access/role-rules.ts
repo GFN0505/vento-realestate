@@ -73,13 +73,15 @@ const SETTINGS_CHANGES: readonly PermissionAction[] = ['create', 'edit', 'delete
 
 /**
  * Two-step is required for a role that can change settings (people's access), do more than
- * view in Finance or HR (money and payroll), or approve anything (decision 0024: approvers are
+ * view in Finance, Accounting or HR (money, the ledger and payroll; decision 0060), or approve anything (decision 0024: approvers are
  * the second person, so their sign-in must be strong). Matches every built-in role (tested).
  */
 export function roleNeedsTwoStep(set: PermissionSet): boolean {
   if ((set.settings ?? []).some((a) => SETTINGS_CHANGES.includes(a))) return true
   if (PERMISSION_MODULES.some((m) => (set[m] ?? []).includes('approve'))) return true
-  return (['finance', 'hr'] as const).some((m) => (set[m] ?? []).some((a) => a !== 'view'))
+  return (['finance', 'accounting', 'hr'] as const).some((m) =>
+    (set[m] ?? []).some((a) => a !== 'view'),
+  )
 }
 
 /** Per module, actions added and removed: the audit before → after, and the save bar's "3 changes". */

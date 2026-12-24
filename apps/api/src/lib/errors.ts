@@ -261,6 +261,20 @@ export type GuardName =
   | 'schedule_rows_rescheduled'
   | 'schedule_reschedules_flow'
   | 'schedule_reschedules_rows'
+  // Finance slice 2 (0090): the ledger.
+  | 'ledger_append_only'
+  | 'journal_entries_balanced'
+  | 'journal_lines_valid'
+  | 'journal_entries_reversal'
+  | 'ledger_books_not_started'
+  | 'ledger_period_locked'
+  | 'ledger_before_start'
+  | 'ledger_accounts_frozen'
+  | 'ledger_roles_kept'
+  | 'ledger_chart_kept'
+  | 'books_settings_flow'
+  | 'entity_record_counters_forward'
+  | 'ledger_no_truncate'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

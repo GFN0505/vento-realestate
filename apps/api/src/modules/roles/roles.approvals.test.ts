@@ -100,6 +100,33 @@ describe('access.role.update: changing a held role’s permissions', () => {
       )
     }))
 
+  // Accounting (decision 0060) is new in this release: a request saved before it has no
+  // `accounting` key, and still approves, as no Accounting.
+  it('approves a request saved before Accounting existed, as no Accounting', () =>
+    withRollback(async (tx) => {
+      const { org, ope, role } = await world(tx)
+      const sent = await clientAs(tx, ope.user).client.roles.update({
+        id: role.id,
+        version: 1,
+        permissions: withApprove(),
+        requiresTwoStep: true,
+        reason: 'Halima signs off site POs now',
+      })
+      if (sent.outcome?.ran !== false) throw new Error('expected a request')
+      await tx.execute(sql`update approval_requests
+        set payload = payload #- '{permissions,accounting}' where id = ${sent.outcome.requestId}`)
+      const done = await clientAs(tx, org.owner).client.approvals.decide({
+        requestId: sent.outcome.requestId,
+        decision: 'approve',
+      })
+      expect(done.ran).toBe(true)
+      const saved = await clientAs(tx, org.owner).client.roles.get({ id: role.id })
+      expect(saved.permissions).toMatchObject({
+        projects: ['view', 'create', 'approve'],
+        accounting: [],
+      })
+    }))
+
   it('asks for a reason before anything is saved', () =>
     withRollback(async (tx) => {
       const { ope, role } = await world(tx)
