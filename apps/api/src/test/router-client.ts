@@ -5,8 +5,9 @@ import type { BaseContext } from '@/context'
 import type { DbOrTx } from '@/db/client'
 import { createMemoryTransport, type MemoryMailer } from '@/email/transports/memory'
 import { createRateLimiter } from '@/lib/rate-limit'
+import { CONSOLE_ON_ADMIN_HOST, originFor, type Surface } from '@/lib/surface'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
-import { router } from '@/router'
+import { appRouter, consoleSurfaceRouter } from '@/router'
 import { createMemoryStorage, type MemoryStorage } from '@/storage/memory-driver'
 import type { TestUser } from './factories'
 
@@ -33,6 +34,13 @@ export function clientAs(
     storage?: MemoryStorage
     /** The request's clock (`context.now`), e.g. 10:00 or 21:00 Lagos; the real one by default. */
     now?: Date
+    /**
+     * The front door (decision 0067): `console` calls the console surface's router, with that
+     * host's Host and Origin headers. `app` by default.
+     */
+    surface?: Surface
+    /** Whether the surface rules refuse; CONSOLE_ON_ADMIN_HOST by default. */
+    consoleOnAdminHost?: boolean
     /** Session fields beyond the defaults (a fresh session entered now, never confirmed). */
     session?: {
       createdAt?: Date
@@ -45,12 +53,21 @@ export function clientAs(
   } = {},
 ) {
   const context = testContext(db, user, options)
+  // Typed as the app router's client for both: the console surface's is a subset of it, and a
+  // path it doesn't hold fails as a missing route, which is what the tests check.
+  const client =
+    context.surface === 'console'
+      ? (createRouterClient(consoleSurfaceRouter, { context }) as unknown as AppClient)
+      : appClient(context)
   return {
-    client: createRouterClient(router, { context }),
+    client,
     mailer: context.mailer as MemoryMailer,
     storage: context.storage as MemoryStorage,
   }
 }
+
+const appClient = (context: BaseContext) => createRouterClient(appRouter, { context })
+type AppClient = ReturnType<typeof appClient>
 
 /** The context `clientAs` passes, for test-only routers (the feature probe). */
 export function testContext(
@@ -84,15 +101,21 @@ export function testContext(
     },
   } as unknown as Auth
   const mailer = createMemoryTransport()
+  const surface = options.surface ?? 'app'
+  const origin = originFor(surface)
   return {
     db,
     requestId: 'test',
-    headers: new Headers(
-      options.expectedOrganizationId === undefined
-        ? {}
-        : { [ORGANIZATION_HEADER]: options.expectedOrganizationId },
-    ),
+    headers: new Headers({
+      host: new URL(origin).host,
+      origin,
+      ...(options.expectedOrganizationId !== undefined && {
+        [ORGANIZATION_HEADER]: options.expectedOrganizationId,
+      }),
+    }),
+    surface,
     auth,
+    consoleOnAdminHost: options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST,
     mailer,
     storage: options.storage ?? createMemoryStorage(),
     rateLimiter: createRateLimiter(options.rateLimit ?? false),
@@ -120,7 +143,7 @@ function windowFields(state: ConsoleWindowState, now: number) {
   }
 }
 
-/** `clientAs` for the Vento console, with the window open by default. */
+/** `clientAs` for the Vento console, on the console surface, with the window open by default. */
 export function consoleClientAs(
   db: DbOrTx,
   user: TestUser | null,
@@ -128,6 +151,7 @@ export function consoleClientAs(
 ) {
   const { window = 'open', ...rest } = options
   return clientAs(db, user, {
+    surface: 'console',
     ...rest,
     session: { ...windowFields(window, Date.now()), ...rest.session },
   })

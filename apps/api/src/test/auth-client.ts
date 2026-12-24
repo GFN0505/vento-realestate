@@ -3,25 +3,39 @@ import { createApp } from '@/app'
 import { createAuth } from '@/auth/auth'
 import { db } from '@/db/client'
 import { createMemoryTransport } from '@/email/transports/memory'
-import { env } from '@/env'
+import { CONSOLE_ON_ADMIN_HOST, originFor, type Surface } from '@/lib/surface'
 import type { FeatureStore } from '@/platform/feature-store'
 
-/** A real app (Better Auth included) with emails kept in memory. */
-export function testApp(options: { rateLimit?: boolean; features?: FeatureStore } = {}) {
+/**
+ * A real app (both surfaces' Better Auth instances included) with emails kept in memory.
+ * `consoleOnAdminHost` turns the surface rules on (CONSOLE_ON_ADMIN_HOST by default).
+ */
+export function testApp(
+  options: { rateLimit?: boolean; features?: FeatureStore; consoleOnAdminHost?: boolean } = {},
+) {
   const mailer = createMemoryTransport()
   const { features } = options
-  const auth = createAuth({ db, mailer, rateLimit: options.rateLimit ?? false, features })
-  const app = createApp({ db, mailer, auth, features })
-  return { app, mailer, auth }
+  const consoleOnAdminHost = options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
+  const rateLimit = options.rateLimit ?? false
+  const common = { db, mailer, rateLimit, features, consoleOnAdminHost }
+  const auth = createAuth({ ...common, surface: 'app' })
+  const consoleAuth = createAuth({ ...common, surface: 'console' })
+  const app = createApp({ db, mailer, auth, consoleAuth, features, consoleOnAdminHost })
+  return { app, mailer, auth, consoleAuth }
 }
 
 type App = ReturnType<typeof testApp>['app']
 
-/** One browser: keeps cookies between calls, sends the web origin like a real page would. */
+/**
+ * One browser: keeps cookies between calls and sends its host's Host and Origin like a real page
+ * would. `surface: 'console'` is a page on the admin host (decision 0067); the web app's otherwise.
+ */
 export function browser(
   app: App,
   userAgent = 'Mozilla/5.0 (Macintosh) Chrome/131.0 Safari/537.36',
+  options: { surface?: Surface } = {},
 ) {
+  const origin = originFor(options.surface ?? 'app')
   const jar = new Map<string, string>()
   const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
 
@@ -33,7 +47,8 @@ export function browser(
       method: init.method ?? 'POST',
       headers: {
         'content-type': 'application/json',
-        origin: env.WEB_ORIGIN,
+        host: new URL(origin).host,
+        origin,
         'user-agent': userAgent,
         cookie: cookieHeader(),
         ...init.headers,

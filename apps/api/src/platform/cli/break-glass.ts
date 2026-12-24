@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm'
-import { webUrl } from '@/auth/hooks/deps'
+import { consoleUrl } from '@/auth/hooks/deps'
 import { organizations, platformAuditEvents, users } from '@/db/schema'
 import { type EmailMessage, sendAll } from '@/email/mailer'
 import { breakGlassEmail } from '@/email/templates/platform-notices'
@@ -61,7 +61,7 @@ export async function breakGlassMessages(
     host: hostOf(change.actor.operator),
     at: `${formatTime(now)} on ${formatDate(now)}`,
     reason: first.reason,
-    activityUrl: webUrl('/console/activity'),
+    activityUrl: consoleUrl('/activity'),
   }
   const notice = breakGlassEmail(words)
   const actorId = change.actor.userId

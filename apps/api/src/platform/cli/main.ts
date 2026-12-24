@@ -3,6 +3,7 @@ import { db, pool } from '@/db/client'
 import { createMailer } from '@/email/mailer'
 import { env } from '@/env'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
+import { CONSOLE_ON_ADMIN_HOST } from '@/lib/surface'
 import { createStorage } from '@/storage'
 import { terminalIo } from './io'
 import { operatorIdentity } from './operator'
@@ -14,7 +15,9 @@ import { runCommand } from './run'
 const [group = '', ...args] = process.argv.slice(2)
 const operator = operatorIdentity()
 const mailer = createMailer(env)
-const auth = createAuth({ db, mailer })
+// The command line resets only staff passwords, so its links go where staff sign in: the admin
+// host once the console moves there (decision 0067), the web app until then.
+const auth = createAuth({ db, mailer, surface: CONSOLE_ON_ADMIN_HOST ? 'console' : 'app' })
 
 /** A super-admin's reset: Better Auth's own single-use link, outside the inbox's hourly cap. */
 async function requestPasswordReset(email: string): Promise<void> {

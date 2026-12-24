@@ -23,6 +23,14 @@ import { CLIENT_IP_HEADER, maskIp } from '@/lib/client-ip'
 import { logger } from '@/lib/logger'
 import { lookupPlace } from '@/lib/place'
 import { requestScope } from '@/lib/request-scope'
+import {
+  CONSOLE_ON_ADMIN_HOST,
+  COOKIE_PREFIX,
+  kindFitsSurface,
+  originFor,
+  type Surface,
+  surfaceRefuses,
+} from '@/lib/surface'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { discardIfUnfinished, staffAccountState } from '@/platform/staff-accounts'
 import { checkDevice } from './hooks/after-sign-in'
@@ -77,6 +85,7 @@ import {
   userIdForResetToken,
 } from './security-store'
 import { webAuthnSettings } from './webauthn-settings'
+import { recordWrongSurface, wrongSurfaceBody } from './wrong-surface'
 
 /**
  * Better Auth routes we switch off: passwordless sign-ins that would skip two-step, and
@@ -122,6 +131,9 @@ export const DISABLED_AUTH_PATHS = [
   '/get-access-token',
   '/refresh-token',
 ]
+
+/** Switched off on the console instance only (decision 0067). */
+export const CONSOLE_DISABLED_AUTH_PATHS = ['/sign-up/email', '/send-verification-email']
 
 /** The passkey plugin's live endpoints, each limited to 10 a minute per IP. */
 const PASSKEY_PATHS = [
@@ -192,6 +204,13 @@ async function staffMaySignIn(db: Db, userId: string): Promise<boolean> {
 export type CreateAuthOptions = {
   db: Db
   mailer: Mailer
+  /**
+   * The front door this instance serves (decision 0067): its baseURL, trusted origin, cookie
+   * prefix and passkey relying party, all fixed here and never taken from a request.
+   */
+  surface: Surface
+  /** Whether the surface rules refuse; defaults to CONSOLE_ON_ADMIN_HOST (lib/surface.ts). */
+  consoleOnAdminHost?: boolean
   /** Defaults to AUTH_RATE_LIMIT. */
   rateLimit?: boolean
   /** Availability for `platform.passkeys`; defaults to reading the database on every call. */
@@ -271,7 +290,9 @@ function hookSession(found: {
 }
 
 export function createAuth(options: CreateAuthOptions) {
-  const { db } = options
+  const { db, surface } = options
+  const origin = originFor(surface)
+  // Per instance, never shared: the hooks call back into this instance's own API (plan risk 2).
   let api: AuthServerApi | undefined
   const deps: AuthDeps = {
     db,
@@ -281,14 +302,31 @@ export function createAuth(options: CreateAuthOptions) {
       return api
     },
     features: options.features ?? liveFeatureStore(db),
+    surface,
+    origin,
+    consoleOnAdminHost: options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST,
   }
 
-  const webauthn = webAuthnSettings()
+  /**
+   * A correct password or passkey for an account that belongs to the other surface: the new
+   * session is deleted and the answer names the right address (plan §4). Logs only until the
+   * cutover.
+   */
+  const refusesKind = (kind: 'customer' | 'staff', where: string) =>
+    surfaceRefuses({
+      fits: kindFitsSurface(kind, surface),
+      enforce: deps.consoleOnAdminHost,
+      rule: 'kind',
+      where,
+      surface,
+    })
+
+  const webauthn = webAuthnSettings(origin)
   const auth = betterAuth({
     appName: 'Vento Real Estate',
     basePath: AUTH_BASE_PATH,
-    baseURL: env.WEB_ORIGIN,
-    trustedOrigins: [env.WEB_ORIGIN],
+    baseURL: origin,
+    trustedOrigins: [origin],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, {
       provider: 'pg',
@@ -296,11 +334,17 @@ export function createAuth(options: CreateAuthOptions) {
       usePlural: true,
       transaction: true,
     }),
-    disabledPaths: DISABLED_AUTH_PATHS,
+    // Staff accounts are made only by the staff sign-up (join.service.ts), so the console has no
+    // sign-up and no verification resend; its sign-ins are by verified staff only.
+    disabledPaths:
+      surface === 'console'
+        ? [...DISABLED_AUTH_PATHS, ...CONSOLE_DISABLED_AUTH_PATHS]
+        : DISABLED_AUTH_PATHS,
     advanced: {
       // Leaves ids to Postgres: uuidv7() defaults on every table (decision 0012).
       database: { generateId: 'uuid' },
-      cookiePrefix: 'vento',
+      // Host-only cookies (no crossSubDomainCookies), named per surface.
+      cookiePrefix: COOKIE_PREFIX[surface],
       useSecureCookies: env.NODE_ENV === 'production',
       // Set by our middleware from the socket or a trusted proxy; client values are stripped.
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
@@ -592,6 +636,14 @@ export function createAuth(options: CreateAuthOptions) {
                 message: AUTH_ERROR_MESSAGES.INVALID_EMAIL_OR_PASSWORD,
               })
             }
+            // The wrong door, after a correct password only, so it reveals nothing to a guesser.
+            if (refusesKind(user.accountKind, ctx.path)) {
+              await db.delete(sessions).where(eq(sessions.token, signedIn.session.token))
+              deleteSessionCookie(ctx)
+              ctx.context.setNewSession(null)
+              await recordWrongSurface(db, user, { surface, method: 'password' })
+              return errorResponse(403, wrongSurfaceBody(user.accountKind))
+            }
             await onPasswordSuccess(deps, ctx, user)
             return
           }
@@ -601,6 +653,17 @@ export function createAuth(options: CreateAuthOptions) {
             return afterTwoStepVerify(deps, ctx, {
               method: ctx.path === '/two-factor/verify-totp' ? 'totp' : 'backup_code',
               returned,
+              wrongDoor: async (user) => {
+                if (!refusesKind(user.accountKind, ctx.path)) return null
+                const created = ctx.context.newSession
+                if (created)
+                  await db.delete(sessions).where(eq(sessions.token, created.session.token))
+                deleteSessionCookie(ctx)
+                ctx.context.setNewSession(null)
+                const method = ctx.path === '/two-factor/verify-totp' ? 'totp' : 'backup_code'
+                await recordWrongSurface(db, user, { surface, method })
+                return errorResponse(403, wrongSurfaceBody(user.accountKind))
+              },
             })
           case '/passkey/verify-authentication':
             return afterPasskeySignIn(
@@ -608,6 +671,7 @@ export function createAuth(options: CreateAuthOptions) {
               ctx as unknown as PasskeySignInContext,
               sessionCookies(ctx),
               bodyField(ctx.body, 'response'),
+              refusesKind,
             )
           case '/passkey/verify-registration':
             return afterPasskeyRegistration(deps, ctx.context.session?.user.id, returned)
@@ -674,7 +738,7 @@ export function createAuth(options: CreateAuthOptions) {
         accountLockout: { maxFailedAttempts: 5, durationSeconds: 900 },
         twoFactorCookieMaxAge: 600,
       }),
-      // Decision 0019: bound to the web app's own host; every passkey must check the person
+      // Decisions 0019 and 0067: bound to this surface's own host; every passkey must check the person
       // (user verification) and be findable without an email (resident key).
       passkey({
         rpID: webauthn.rpID,

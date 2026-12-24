@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, members } from '@/db/schema'
 import { lagosIsoDate } from '@/lib/format'
-import { router } from '@/router'
+import { appRouter as router } from '@/router'
 import { withRollback } from '@/test/db'
 import {
   createEntity,

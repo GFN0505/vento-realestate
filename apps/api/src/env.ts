@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { resolveAdminOrigin } from './lib/admin-origin'
 import { loadLocalEnvFile } from './lib/repo-root'
 import { kekProblems } from './pii/kek-format'
 import { localCredentialProblems } from './storage/local'
@@ -17,6 +18,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   WEB_ORIGIN: z.url(),
+  /**
+   * The Vento console's own host (decision 0067). Required in production; outside it, unset means
+   * `http://localhost:5174` (lib/admin-origin.ts), so a local .env without it keeps working.
+   */
+  ADMIN_ORIGIN: optionalText.pipe(z.url().optional()),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   BETTER_AUTH_SECRET: z
@@ -82,7 +88,7 @@ const envSchema = z.object({
   ),
 })
 
-export type Env = z.infer<typeof envSchema>
+export type Env = Omit<z.infer<typeof envSchema>, 'ADMIN_ORIGIN'> & { ADMIN_ORIGIN: string }
 
 // Fail fast at startup with a readable list instead of failing later on first use.
 const parsed = envSchema.safeParse(process.env)
@@ -98,6 +104,12 @@ if (
   new URL(parsed.data.WEB_ORIGIN).protocol !== 'https:'
 ) {
   console.error('Invalid environment variables (see .env.example):\n  - WEB_ORIGIN: Use https://')
+  process.exit(1)
+}
+
+const adminOrigin = resolveAdminOrigin(parsed.data)
+if (adminOrigin.problem !== undefined) {
+  console.error(`Invalid environment variables (see .env.example):\n  - ${adminOrigin.problem}`)
   process.exit(1)
 }
 
@@ -161,7 +173,7 @@ if (parsed.data.NODE_ENV === 'production') {
   }
 }
 
-export const env: Env = parsed.data
+export const env: Env = { ...parsed.data, ADMIN_ORIGIN: adminOrigin.origin }
 
 /** The map's tiles from configuration, or null when none are set (decision 0029). */
 export function mapTilesConfig(): {

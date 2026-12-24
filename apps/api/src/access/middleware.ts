@@ -5,6 +5,7 @@ import { applySessionPolicy, toPolicySession } from '@/auth/session-policy'
 import type { BaseContext } from '@/context'
 import { forbidden, notFound, organizationChanged } from '@/lib/errors'
 import { requestScope } from '@/lib/request-scope'
+import { hasSessionCookie, kindFitsSurface, surfaceRefuses } from '@/lib/surface'
 import { type OrganizationAvailability, organizationAvailability } from '@/platform/availability'
 import {
   type AuthSession,
@@ -17,8 +18,6 @@ import {
 import { allEntitiesMessage } from './role-refusals'
 import { enteredAtFor, memberTwoStepGate } from './two-step-gate'
 import { firstOwner, whoCanGrant } from './who-can-grant'
-
-const SESSION_COOKIE = /(?:^|;\s*)(?:__Secure-)?vento\.session_token=/
 
 /** Better Auth hands additional date fields back as Date or ISO text. */
 function optionalDate(value: Date | string | null | undefined): Date | null {
@@ -41,9 +40,9 @@ function unauthorized(reason: 'signed_out' | 'session_expired') {
  * so the web can show the dialog and keep the page underneath.
  */
 export async function authenticate(
-  context: Pick<BaseContext, 'auth' | 'db' | 'headers'>,
+  context: Pick<BaseContext, 'auth' | 'db' | 'headers' | 'surface' | 'consoleOnAdminHost'>,
 ): Promise<{ user: AuthUser; session: AuthSession }> {
-  const hadCookie = SESSION_COOKIE.test(context.headers.get('cookie') ?? '')
+  const hadCookie = hasSessionCookie(context.headers.get('cookie'), context.surface)
   const result = await context.auth.api.getSession({ headers: context.headers })
   if (!result) throw unauthorized(hadCookie ? 'session_expired' : 'signed_out')
   const s = result.session
@@ -69,6 +68,16 @@ export async function authenticate(
     companyName: u.companyName ?? null,
     accountKind: u.accountKind === 'staff' ? 'staff' : 'customer',
   }
+  // Staff only in the console, customers only in the app (decision 0067). The cookie names
+  // already keep the two apart; this holds even for a session that crossed somehow.
+  const refused = surfaceRefuses({
+    fits: kindFitsSurface(user.accountKind, context.surface),
+    enforce: context.consoleOnAdminHost,
+    rule: 'kind',
+    where: 'authed',
+    surface: context.surface,
+  })
+  if (refused) throw unauthorized('signed_out')
   requestScope().auth.userId = user.id
   return { user, session }
 }

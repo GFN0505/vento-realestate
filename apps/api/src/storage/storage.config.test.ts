@@ -62,6 +62,7 @@ describe('production environment for storage', () => {
   const production = {
     NODE_ENV: 'production',
     WEB_ORIGIN: 'https://app.example.com',
+    ADMIN_ORIGIN: 'https://admin.example.com',
     BETTER_AUTH_SECRET: 'x'.repeat(40),
     SUPPORT_EMAIL: 'help@example.com',
     TRUSTED_IP_HEADER: 'x-real-ip',
