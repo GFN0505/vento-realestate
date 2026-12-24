@@ -10,9 +10,13 @@ import { renderWithMe } from '@/test/render-with-me'
 import { SendReminderSheet } from './send-reminder-sheet'
 
 const api = vi.hoisted(() => ({ send: vi.fn() }))
+const financeApi = vi.hoisted(() => ({ send: vi.fn() }))
 vi.mock('@/lib/orpc', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/orpc')>()
-  return { ...real, client: { ...real.client, sales: { reminders: api } } }
+  return {
+    ...real,
+    client: { ...real.client, sales: { reminders: api }, finance: { reminders: financeApi } },
+  }
 })
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
@@ -23,6 +27,7 @@ const lagos = (time: string) => new Date(`2026-12-15T${time}:00+01:00`)
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: lagos('10:00') })
   api.send.mockReset()
+  financeApi.send.mockReset()
   toast.success.mockReset()
 })
 afterEach(() => vi.useRealTimers())
@@ -41,16 +46,20 @@ const item = (n: number, patch: Partial<ReminderPreviewItem> = {}): ReminderPrev
   ...patch,
 })
 
-function open(items: ReminderPreviewItem[], onSent = vi.fn()) {
+function open(items: ReminderPreviewItem[], onSent = vi.fn(), via: 'sales' | 'finance' = 'sales') {
   const ids = items.map((i) => i.subscriptionId)
+  const key = { input: { subscriptionIds: ids } }
   renderWithMe(
-    <SendReminderSheet open subscriptionIds={ids} onSent={onSent} onClose={vi.fn()} />,
-    testMe('sales'),
+    <SendReminderSheet open subscriptionIds={ids} onSent={onSent} onClose={vi.fn()} via={via} />,
+    testMe(via === 'finance' ? 'finance' : 'sales'),
     undefined,
     (qc) =>
-      qc.setQueryData(orpc.sales.reminders.preview.queryKey({ input: { subscriptionIds: ids } }), {
-        items,
-      } satisfies ReminderPreview),
+      qc.setQueryData(
+        via === 'finance'
+          ? orpc.finance.reminders.preview.queryKey(key)
+          : orpc.sales.reminders.preview.queryKey(key),
+        { items } satisfies ReminderPreview,
+      ),
   )
   return onSent
 }
@@ -136,5 +145,19 @@ describe('Send reminder', () => {
       screen.getByText('Tunde promised to pay on 15 Dec. This reminder will still go.'),
     ).toBeVisible()
     expect(screen.queryByText(/Ada promised/)).toBeNull()
+  })
+
+  it('sends through Finance’s procedures from Buyers who owe, never Sales’', async () => {
+    financeApi.send.mockResolvedValue({ sent: 1, failed: 0, unknown: 0, skipped: [] })
+    const onSent = open([item(1)], vi.fn(), 'finance')
+    expect(screen.getByRole('article', { name: 'Reminder to Tunde Bakare' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Send 1 reminder' }))
+    expect(financeApi.send).toHaveBeenCalledWith({
+      subscriptionIds: [id(1)],
+      requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    })
+    expect(api.send).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('Reminder sent to Tunde Bakare', expect.anything())
+    expect(onSent).toHaveBeenCalled()
   })
 })

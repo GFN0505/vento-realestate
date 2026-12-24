@@ -1,6 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
-import { LandmarkIcon, LoaderCircleIcon, ReceiptIcon, ReceiptTextIcon } from 'lucide-react'
+import {
+  CalendarClockIcon,
+  LandmarkIcon,
+  LoaderCircleIcon,
+  ReceiptIcon,
+  ReceiptTextIcon,
+} from 'lucide-react'
 import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
@@ -11,7 +17,12 @@ import { canViewModule } from './nav'
 const MIN_SEARCH = 2
 const FOUND = 5
 /** The pages Finance's Go to commands open (⌘K leaves them out of Recently opened). */
-export const FINANCE_GO_PATHS = ['/finance/receipts', '/finance/bank-accounts'] as const
+export const FINANCE_GO_PATHS = [
+  '/finance',
+  '/finance/buyers-who-owe',
+  '/finance/receipts',
+  '/finance/bank-accounts',
+] as const
 const SUBSCRIPTION_ROUTE = '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
 
 /** The subscription's id when ⌘K was opened on one: Record receipt then opens there, filled. */
@@ -23,8 +34,9 @@ function useSubscriptionPageId(): string | undefined {
 
 /**
  * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
- * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to
- * Receipts**, **Go to Bank accounts**, **Add bank account** (Finance edit) and receipts the server
+ * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
+ * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
+ * **Go to Bank accounts**, **Add bank account** (Finance edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
  */
@@ -83,6 +95,22 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             Record receipt
           </CommandItem>
         )}
+        <CommandItem
+          value="finance:buyers-who-owe"
+          keywords={[
+            'Go to Buyers who owe',
+            'owed overdue due this week debtors late payments chase',
+          ]}
+          onSelect={go(() =>
+            router.navigate({
+              to: '/finance/buyers-who-owe',
+              search: (prev) => ({ entity: prev.entity, project: prev.project }),
+            }),
+          )}
+        >
+          <CalendarClockIcon aria-hidden />
+          Go to Buyers who owe
+        </CommandItem>
         <CommandItem
           value="finance:receipts"
           keywords={['Go to Receipts', 'finance payments RCT held reversed']}

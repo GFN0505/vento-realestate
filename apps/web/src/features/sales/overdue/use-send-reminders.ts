@@ -14,13 +14,21 @@ import { SALES_TOAST } from '../sales-toast'
 import { invalidateChase } from './overdue-queries'
 import { sentToast } from './reminder-words'
 
+/** Which page's procedures send: Sales' (Sales edit) or Finance's (Finance create, Q1). */
+export type RemindersVia = 'sales' | 'finance'
+
 /**
- * Send reminder's preview and send. One request key for as long as the sheet is open, so a
+ * Send reminder's preview and send, through Sales' or Finance's procedures (the same payments
+ * service behind both, so the once-a-day rule and quiet hours are shared). One request key for as long as the sheet is open, so a
  * double tap or a retry after a dropped connection sends nothing twice (the server answers the
  * same key with its first answer). Quiet hours in Lagos are a notice, not an error; other
  * refusals stay in the sheet.
  */
-export function useSendReminders(subscriptionIds: readonly string[], onSent: () => void) {
+export function useSendReminders(
+  subscriptionIds: readonly string[],
+  onSent: () => void,
+  via: RemindersVia = 'sales',
+) {
   const queryClient = useQueryClient()
   const [requestKey] = useState(() => crypto.randomUUID())
   const [pending, setPending] = useState(false)
@@ -28,14 +36,17 @@ export function useSendReminders(subscriptionIds: readonly string[], onSent: () 
   // Lagos quiet hours said up front, by the shared rule as the sheet opens; the server stays the
   // authority, and its own quiet_hours answer turns this on too.
   const [quiet, setQuiet] = useState(() => inQuietHours())
+  const options = {
+    input: { subscriptionIds: [...subscriptionIds] },
+    // Always today's words and skips: a reminder may have gone since the sheet last opened.
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+  }
   const preview = useQuery(
-    orpc.sales.reminders.preview.queryOptions({
-      input: { subscriptionIds: [...subscriptionIds] },
-      // Always today's words and skips: a reminder may have gone since the sheet last opened.
-      staleTime: 0,
-      gcTime: 0,
-      retry: 1,
-    }),
+    via === 'finance'
+      ? orpc.finance.reminders.preview.queryOptions(options)
+      : orpc.sales.reminders.preview.queryOptions(options),
   )
   const items: readonly ReminderPreviewItem[] = preview.data?.items ?? []
   const sendable = items.filter((i) => i.skip === null)
@@ -49,11 +60,11 @@ export function useSendReminders(subscriptionIds: readonly string[], onSent: () 
     setPending(true)
     setRefusal(null)
     try {
-      const out = await client.sales.reminders.send({
-        subscriptionIds: [...subscriptionIds],
-        requestKey,
-      })
+      const reminders = via === 'finance' ? client.finance.reminders : client.sales.reminders
+      const out = await reminders.send({ subscriptionIds: [...subscriptionIds], requestKey })
+      // Both pages that list who owes: a reminder shows on either.
       invalidateChase(queryClient)
+      void queryClient.invalidateQueries({ queryKey: orpc.finance.owed.key() })
       const said = sentToast(out, sendable)
       if (said.ok) toast.success(said.text, SALES_TOAST)
       else toast.error(said.text, SALES_TOAST)

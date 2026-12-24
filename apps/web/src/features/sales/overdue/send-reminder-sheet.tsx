@@ -9,7 +9,7 @@ import { useOnline } from '@/lib/connection'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { ReminderPreviewCard } from './reminder-preview-card'
 import { REMINDER_COPY, sendLabel } from './reminder-words'
-import { useSendReminders } from './use-send-reminders'
+import { type RemindersVia, useSendReminders } from './use-send-reminders'
 
 export type SendReminderSheetProps = {
   open: boolean
@@ -17,6 +17,8 @@ export type SendReminderSheetProps = {
   /** Sent (or every one skipped): the page lets the picked buyers go. */
   onSent: () => void
   onClose: () => void
+  /** Whose procedures send: Sales' Overdue buyers (default) or Finance's Buyers who owe. */
+  via?: RemindersVia
 }
 
 /**
@@ -29,6 +31,7 @@ export function SendReminderSheet({
   subscriptionIds,
   onSent,
   onClose,
+  via = 'sales',
 }: SendReminderSheetProps) {
   const ready = open && subscriptionIds.length > 0
   // While a send is on its way the sheet stays: closing mid-send would hide how it ended.
@@ -39,6 +42,7 @@ export function SendReminderSheet({
         {ready && (
           <Preview
             busy={busy}
+            via={via}
             subscriptionIds={subscriptionIds}
             onSent={() => {
               onSent()
@@ -66,15 +70,17 @@ async function shareMessage(item: ReminderPreviewItem) {
 
 function Preview({
   busy,
+  via,
   subscriptionIds,
   onSent,
   onClose,
 }: Pick<SendReminderSheetProps, 'subscriptionIds' | 'onSent' | 'onClose'> & {
   busy: RefObject<boolean>
+  via: RemindersVia
 }) {
   const online = useOnline()
   const phone = useMediaQuery(PHONE_QUERY)
-  const r = useSendReminders(subscriptionIds, onSent)
+  const r = useSendReminders(subscriptionIds, onSent, via)
   useEffect(() => {
     busy.current = r.pending
   }, [busy, r.pending])

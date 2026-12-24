@@ -1,0 +1,75 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, useSearch } from '@tanstack/react-router'
+import { PlusIcon } from 'lucide-react'
+import { PageHeader } from '@/components/page-header'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { LoadError } from '@/features/contacts/contacts-states'
+import { useCurrentEntity } from '@/features/entity/use-current-entity'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { usePageTitle } from '@/features/shell/use-page-title'
+import { can } from '@/lib/permissions'
+import { uuidParam } from '@/lib/search-params'
+import { overviewQuery } from './overview-queries'
+import { OverviewTiles, OverviewTilesSkeleton } from './overview-tiles'
+import { OVERVIEW_COPY } from './overview-words'
+
+/**
+ * Finance → Overview (decision 0055, Finance slice 1, boards Finance and FinanceMobile: the header
+ * and KPI strip): where the money stands for the top bar's company or all companies. Collected
+ * this month and Owed to you, each opening the page behind it. **Record receipt** for Finance
+ * create. Follows the shell's company only (no project filter, as Receipts).
+ */
+export function OverviewPage() {
+  usePageTitle(OVERVIEW_COPY.title, { module: 'finance' })
+  const canRecord = can(useEffectiveAccess().permissions, 'finance', 'create')
+  const current = useCurrentEntity()
+  // The address's company, as the loader read it, so the page uses the loader's request.
+  const entity = useSearch({ from: '/_app/_shell', select: (s) => s.entity })
+  const overview = useQuery(overviewQuery(entity))
+  const data = overview.data
+  // One company names itself under the title; All companies says nothing (the switcher says
+  // it). The skeleton only holds a name's place while one is coming.
+  const company =
+    current.entity?.name ??
+    (current.status === 'pending' && uuidParam(entity) ? (
+      <Skeleton className="inline-block h-3.5 w-28 align-middle" />
+    ) : undefined)
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title={OVERVIEW_COPY.title}
+        description={company}
+        actions={
+          canRecord && (
+            <Button asChild className="max-md:h-11">
+              <Link
+                to="/finance/receipts/{-$receiptId}"
+                params={{ receiptId: undefined }}
+                search={(prev) => ({ entity: prev.entity, sheet: 'record-receipt' })}
+                preload="intent"
+              >
+                <PlusIcon aria-hidden />
+                {OVERVIEW_COPY.record}
+              </Link>
+            </Button>
+          )
+        }
+      />
+      <section aria-label="Overview" aria-busy={overview.isFetching || undefined}>
+        {data ? (
+          <OverviewTiles overview={data} canRecord={canRecord} />
+        ) : overview.isError ? (
+          <LoadError
+            message={`${OVERVIEW_COPY.loadError} Check your connection and try again.`}
+            onRetry={() => void overview.refetch()}
+            retrying={overview.isFetching}
+          />
+        ) : (
+          <OverviewTilesSkeleton />
+        )}
+      </section>
+    </div>
+  )
+}

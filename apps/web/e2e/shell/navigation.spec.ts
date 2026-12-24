@@ -287,7 +287,7 @@ test('the entity filter survives navigation, back, forward and a pasted link', a
   await expect(page.getByRole('button', { name: new RegExp(escapeRegExp(name)) })).toBeVisible()
 
   if (isMobile(testInfo)) {
-    // Owners' third tab is Approvals now, so Finance is in More. `/finance` opens Receipts.
+    // Owners' third tab is Approvals now, so Finance is in More. `/finance` is the overview.
     const sheet = await openMore(page)
     await sheet.getByRole('link', { name: /^Finance/ }).click()
   } else {
@@ -296,12 +296,12 @@ test('the entity filter survives navigation, back, forward and a pasted link', a
       .getByRole('link', { name: /^Finance/ })
       .click()
   }
-  await expect(page).toHaveURL(new RegExp(`/finance/receipts\\?entity=${id}$`))
+  await expect(page).toHaveURL(new RegExp(`/finance\\?entity=${id}$`))
 
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/\\?entity=${id}$`))
   await page.goForward()
-  await expect(page).toHaveURL(new RegExp(`/finance/receipts\\?entity=${id}$`))
+  await expect(page).toHaveURL(new RegExp(`/finance\\?entity=${id}$`))
 
   await page.goto(`/documents?entity=${id}`)
   await expect(page.getByRole('button', { name: new RegExp(escapeRegExp(name)) })).toBeVisible()

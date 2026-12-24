@@ -19,6 +19,8 @@ export function receiptsListInput(search: ReceiptsSearch & Shell) {
     pageSize: RECEIPTS_PAGE_SIZE,
     q: search.q,
     status: search.status,
+    from: search.from,
+    to: search.to,
     entityId: uuidParam(search.entity),
     sort: 'newest' as const,
   }
