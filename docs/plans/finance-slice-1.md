@@ -1,6 +1,6 @@
 # Plan: Finance, slice 1 (the Finance overview and Buyers who owe)
 
-- **Status:** approved (owner, 23 Dec 2026: all three [questions](#12-questions-for-the-owner) answered as recommended). Next: PR 1 `feat/finance-overview-api`.
+- **Status:** built, awaiting review (owner approved 23 Dec 2026: all three [questions](#12-questions-for-the-owner) answered as recommended). PR 1 `feat/finance-overview-api` merged; PR 2 `feat/finance-overview-web` built.
 - **Spec:** [finance.md](../specs/finance.md) (approved 23 Dec 2026): *Slices* (row 1), *The overview*, *Permissions* (first row), *Acceptance criteria → Overview*, *UI copy* (Overview, Buyers who owe), *Departures*, *Screens*.
 - **Payments:** [payments-and-collections.md](../specs/payments-and-collections.md) slice 4 (ageing, reminders, `subscriptionMoney`). Ageing stays payments' read (decision 0042); this slice adds its "due this week" twin beside it.
 - **Journeys:** J-FIN-12 *See where the money stands* (`docs/journeys/05-finance.md`, `draft` → `built (slice 1)`); J-SAL-04 is unchanged (Sales' *Overdue buyers* keeps its page). Test: `apps/web/e2e/finance/finance-overview.spec.ts`.
