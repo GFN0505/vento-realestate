@@ -62,7 +62,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
 | [0055](0055-finance-opens-on-an-overview-accounting-one-level-down.md) | Finance opens on an overview (this month, cash, owed to you, you owe, taxes); accounting is a sub-menu one level down | accepted (14 Dec 2026; numbered 0055 on 22 Dec) |
 | [0056](0056-the-ledger-is-its-own-module-and-posts-once-per-source-and-event.md) | The ledger is its own module and posts once per source and event; guards in the database, posting by role, NGN functional | accepted (23 Dec 2026) |
-| [0067](0067-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
 | [0057](0057-books-start-on-a-date-and-earlier-money-is-covered-by-opening-balances.md) | Books start on a date; earlier money is covered by the opening balances; the catch-up posts the rest once; refines 0043, amends 0048 | accepted (23 Dec 2026) |
 | [0058](0058-off-plan-revenue-waits-for-handover.md) | Off-plan revenue waits for handover; buyers' money is held, no receivable for instalments, refund due from the refund row; amends 0055 | accepted (23 Dec 2026) |
 | [0059](0059-one-chart-of-accounts-per-organization.md) | One chart of accounts per organization, switched on per company, copied from the Vento template | accepted (23 Dec 2026) |
@@ -73,5 +72,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | accepted (23 Dec 2026) |
 | [0065](0065-journals-bills-and-credit-notes-are-numbered-per-company.md) | Journals, bills and WHT credit notes are numbered per company | accepted (23 Dec 2026) |
 | [0066](0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) | Journal lines name sales and buyers without a foreign key, so a late import can still be undone; amends 0012 for two columns | accepted (24 Dec 2026) |
+| [0067](0067-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
 
 Template: [0000-template.md](0000-template.md)
