@@ -12,13 +12,17 @@ import { formatDate, formatTime } from '@/lib/format'
 import { recordAccountEvent } from '@/modules/audit/audit.service'
 import { activeSuperAdmin, otherSuperAdmins } from '@/platform/super-admins'
 import { type IdentityUser, rememberCurrentPassword } from '../security-store'
-import { type AuthDeps, sendEmail, webUrl } from './deps'
+import { type AuthDeps, accountUrl, consoleUrl, sendEmail } from './deps'
 
 // Account changes made through Better Auth endpoints: written after Better Auth commits.
 
-function stamp() {
+function stamp(user: IdentityUser) {
   const now = new Date()
-  return { at: formatTime(now), on: formatDate(now), resetUrl: webUrl('/forgot-password') }
+  return {
+    at: formatTime(now),
+    on: formatDate(now),
+    resetUrl: accountUrl(user, '/forgot-password'),
+  }
 }
 
 export async function onPasswordChanged(
@@ -36,7 +40,7 @@ export async function onPasswordChanged(
     deps,
     user.email,
     'security_alert',
-    passwordChangedAlert({ ...stamp(), viaReset: via === 'reset' }),
+    passwordChangedAlert({ ...stamp(user), viaReset: via === 'reset' }),
   )
 }
 
@@ -46,7 +50,7 @@ export async function onTwoStepDisabled(deps: AuthDeps, user: IdentityUser): Pro
     action: 'two_step.disabled',
     actor: { userId: user.id, name: user.name },
   })
-  await sendEmail(deps, user.email, 'security_alert', twoStepDisabledAlert(stamp()))
+  await sendEmail(deps, user.email, 'security_alert', twoStepDisabledAlert(stamp(user)))
 }
 
 /**
@@ -75,14 +79,14 @@ export async function onBackupCodesRegenerated(
     {
       to: user.email,
       tag: 'security_alert',
-      ...backupCodesRegeneratedAlert({ at, on, resetUrl: webUrl('/forgot-password') }),
+      ...backupCodesRegeneratedAlert({ at, on, resetUrl: accountUrl(user, '/forgot-password') }),
     },
   ]
   if (await activeSuperAdmin(deps.db, user.id)) {
     const notice = superAdminBackupCodesEmail({
       name: user.name,
       at: `${at} on ${on}`,
-      activityUrl: webUrl('/console/activity'),
+      activityUrl: consoleUrl('/activity'),
     })
     for (const other of await otherSuperAdmins(deps.db, [user.id])) {
       messages.push({ to: other.email, tag: 'platform_notice', ...notice })

@@ -10,6 +10,7 @@ import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { type Auth, createAuth } from '@/auth/auth'
 import { applySessionPolicy } from '@/auth/session-policy'
+import type { BaseContext } from '@/context'
 import type { Db } from '@/db/client'
 import { createMailer, type Mailer } from '@/email/mailer'
 import { env } from '@/env'
@@ -20,19 +21,34 @@ import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
+import {
+  CONSOLE_ON_ADMIN_HOST,
+  hasSessionCookie,
+  kindFitsSurface,
+  originFor,
+  type Surface,
+  surfaceOf,
+  surfaceRefuses,
+  withoutSessionCookie,
+} from '@/lib/surface'
 import { requestClock, testClockEnabled } from '@/lib/test-clock'
 import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { applicationRoutes } from '@/public/application.routes'
 import { loggedPath, priceSheetRoutes } from '@/public/price-sheet.routes'
-import { router } from '@/router'
+import { appRouter, consoleSurfaceRouter } from '@/router'
 import { createStorage, type Storage } from '@/storage'
 
 export type AppDeps = {
   db: Db
   mailer?: Mailer
   storage?: Storage
+  /** The app surface's Better Auth instance (decision 0067). */
   auth?: Auth
+  /** The console surface's instance: its own cookies, origin and passkey relying party. */
+  consoleAuth?: Auth
+  /** Whether the surface rules refuse; defaults to CONSOLE_ON_ADMIN_HOST (lib/surface.ts). */
+  consoleOnAdminHost?: boolean
   rateLimiter?: RateLimiter
   /**
    * The public pages' limiter (/p and /apply): its own map, so traffic there can't evict sign-in
@@ -69,18 +85,11 @@ function trustedHeaders(c: Context): Headers {
   return headers
 }
 
-export function createApp(deps: AppDeps): Hono {
-  const { db } = deps
-  const mailer = deps.mailer ?? createMailer(env)
-  const storage = deps.storage ?? createStorage(env)
-  const auth = deps.auth ?? createAuth({ db, mailer })
-  const rateLimiter = deps.rateLimiter ?? createRateLimiter()
-  const publicRateLimiter = deps.publicRateLimiter ?? deps.rateLimiter ?? createRateLimiter()
-  const features = deps.features ?? liveFeatureStore(db)
-  // Throws at boot when TEST_CLOCK_HEADER=on in production or against a non-local database.
-  const testClock = deps.testClock ?? testClockEnabled({ ...env, CI: process.env.CI })
-
-  const rpc = new RPCHandler(router, {
+/** The same error handling for both surfaces' procedure handlers. */
+function rpcHandler(
+  router: ConstructorParameters<typeof RPCHandler<BaseContext>>[0],
+): RPCHandler<BaseContext> {
+  return new RPCHandler(router, {
     plugins: [new ResponseHeadersPlugin()],
     // Inside the procedure call, so the converted error is checked against the shared error map.
     clientInterceptors: [
@@ -116,6 +125,30 @@ export function createApp(deps: AppDeps): Hono {
       }),
     ],
   })
+}
+
+export function createApp(deps: AppDeps): Hono {
+  const { db } = deps
+  const mailer = deps.mailer ?? createMailer(env)
+  const storage = deps.storage ?? createStorage(env)
+  const consoleOnAdminHost = deps.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
+  const features = deps.features ?? liveFeatureStore(db)
+  // One instance per surface over the same identity tables, each with its own hooks (plan §7).
+  const auths: Record<Surface, Auth> = {
+    app: deps.auth ?? createAuth({ db, mailer, surface: 'app', consoleOnAdminHost }),
+    console: deps.consoleAuth ?? createAuth({ db, mailer, surface: 'console', consoleOnAdminHost }),
+  }
+  const rateLimiter = deps.rateLimiter ?? createRateLimiter()
+  const publicRateLimiter = deps.publicRateLimiter ?? deps.rateLimiter ?? createRateLimiter()
+  // Throws at boot when TEST_CLOCK_HEADER=on in production or against a non-local database.
+  const testClock = deps.testClock ?? testClockEnabled({ ...env, CI: process.env.CI })
+
+  // The console router isn't mounted on the app surface's handler after the cutover, nor any
+  // customer procedure on the console's: a call there gets oRPC's "no such route" (decision 0067).
+  const rpc: Record<Surface, RPCHandler<BaseContext>> = {
+    app: rpcHandler(appRouter),
+    console: rpcHandler(consoleSurfaceRouter),
+  }
 
   const app = new Hono()
   // Always our own id: a client-chosen one could collide with, or impersonate, another request's
@@ -130,6 +163,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Request id, masked client IP and device for logs, audit rows and Better Auth hooks.
   app.use('*', async (c, next) => {
+    const surface = surfaceOf(c.req.raw.headers)
     const ip = resolveClientIp(
       c.req.raw.headers,
       socketAddress(c),
@@ -152,12 +186,21 @@ export function createApp(deps: AppDeps): Hono {
       logger.info('request', {
         requestId: scope.requestId,
         method: c.req.method,
+        surface,
         path: loggedPath(c.req.path),
         status: c.res.status,
         ms: Math.round(performance.now() - started),
       })
     })
   })
+
+  // Buyers' public pages live on the customer host only; the admin host never serves them.
+  const customerOnly = async (c: Context, next: () => Promise<void>) => {
+    if (surfaceOf(c.req.raw.headers) === 'console') return c.notFound()
+    await next()
+  }
+  app.use('/p/*', customerOnly)
+  app.use('/apply/*', customerOnly)
 
   // The public price sheet (decision 0044): before Better Auth, so it never reads a session.
   app.route(
@@ -194,11 +237,30 @@ export function createApp(deps: AppDeps): Hono {
   // Better Auth: sign-up, sign-in, verify, two-step, reset (decision 0009: same origin).
   app.use(`${AUTH_BASE_PATH}/*`, bodyLimit({ maxSize: 64 * 1024 }))
   app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, async (c) => {
+    const surface = surfaceOf(c.req.raw.headers)
+    const auth = auths[surface]
     const headers = trustedHeaders(c)
     // Apply our idle and 12-hour rules first, so Better Auth never serves an expired session.
-    if (/vento\.session_token=/.test(headers.get('cookie') ?? '')) {
+    const cookie = headers.get('cookie')
+    if (hasSessionCookie(cookie, surface)) {
       const current = await auth.api.getSession({ headers })
       if (current) await applySessionPolicy(db, current.session)
+      // A session of the other surface's kind counts as none here, except to sign it out.
+      const kind = current?.user.accountKind === 'staff' ? 'staff' : 'customer'
+      if (
+        current &&
+        cookie &&
+        !c.req.path.endsWith('/sign-out') &&
+        surfaceRefuses({
+          fits: kindFitsSurface(kind, surface),
+          enforce: consoleOnAdminHost,
+          rule: 'kind',
+          where: 'auth_handler',
+          surface,
+        })
+      ) {
+        headers.set('cookie', withoutSessionCookie(cookie, surface))
+      }
     }
     return auth.handler(new Request(c.req.raw, { headers }))
   })
@@ -206,13 +268,14 @@ export function createApp(deps: AppDeps): Hono {
   // JSON calls are small; file uploads get their own endpoints with their own limits.
   app.use('/rpc/*', bodyLimit({ maxSize: 1024 * 1024 }))
 
-  // Only the web app's own pages may call procedures from a browser (audit M3). Better Auth checks
-  // its own routes against trustedOrigins.
+  // Only the surface's own pages may call its procedures from a browser (audit M3): the admin
+  // host and the web app are other sites to each other. Better Auth checks its own routes against
+  // each instance's trustedOrigins.
   app.use('/rpc/*', async (c, next) => {
     if (
       c.req.method !== 'GET' &&
       c.req.method !== 'HEAD' &&
-      isCrossSite(c.req.raw.headers, env.WEB_ORIGIN)
+      isCrossSite(c.req.raw.headers, originFor(surfaceOf(c.req.raw.headers)))
     ) {
       logger.warn('Refused a cross-site call', { requestId: c.get('requestId'), path: c.req.path })
       return c.json({ message: "This request didn't come from Vento Real Estate." }, 403)
@@ -221,13 +284,16 @@ export function createApp(deps: AppDeps): Hono {
   })
 
   app.use('/rpc/*', async (c, next) => {
-    const { matched, response } = await rpc.handle(c.req.raw, {
+    const surface = surfaceOf(c.req.raw.headers)
+    const { matched, response } = await rpc[surface].handle(c.req.raw, {
       prefix: '/rpc',
       context: {
         db,
         requestId: c.get('requestId'),
         headers: trustedHeaders(c),
-        auth,
+        surface,
+        auth: auths[surface],
+        consoleOnAdminHost,
         mailer,
         storage,
         rateLimiter,

@@ -16,6 +16,7 @@
       "passThroughEnv": [
         "PORT",
         "WEB_ORIGIN",
+        "ADMIN_ORIGIN",
         "LOG_LEVEL",
         "TEST_LOG_LEVEL",
         "CI",
@@ -37,6 +38,7 @@
         "VITE_API_PROXY",
         "PORT",
         "WEB_ORIGIN",
+        "ADMIN_ORIGIN",
         "DATABASE_URL",
         "LOG_LEVEL",
         "BETTER_AUTH_SECRET",
