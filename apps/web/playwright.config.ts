@@ -20,10 +20,17 @@ if (!isCI) {
 const apiPort = Number(process.env.E2E_API_PORT) || (isCI ? 3000 : 3193)
 const webPort = Number(process.env.E2E_WEB_PORT) || (isCI ? 5173 : 5193)
 const webOrigin = `http://localhost:${webPort}`
-// The console's own host (decision 0067). Nothing serves it until apps/admin ships; the API
-// needs it to tell the two surfaces apart. Never the same port as the web app.
+// The console's own host (decision 0067), served by apps/admin; the API tells the two surfaces
+// apart by it. Never the same port as the web app. Specs under e2e/admin/ run against it.
 const adminPort = Number(process.env.E2E_ADMIN_PORT) || (isCI ? 5174 : 5184)
 const adminOrigin = `http://localhost:${adminPort}`
+// For specs that cross hosts (e2e/admin/hosts.spec.ts and the admin specs' customer steps).
+process.env.E2E_WEB_ORIGIN = webOrigin
+process.env.E2E_ADMIN_ORIGIN = adminOrigin
+// The fixture commands (support/fixtures.ts) inherit this environment and write links (staff
+// invitations) with the API's own origin rules, so they must name the same hosts as the API.
+process.env.WEB_ORIGIN = webOrigin
+process.env.ADMIN_ORIGIN = adminOrigin
 const apiUrl = `http://localhost:${apiPort}`
 
 // Specs sign in many times from one IP, so per-IP limits are off. The dev mail
@@ -59,9 +66,20 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'desktop', testIgnore: /e2e\/admin\//, use: { ...devices['Desktop Chrome'] } },
     // Site and sales users work on mid-range Android phones.
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testIgnore: /e2e\/admin\//, use: { ...devices['Pixel 7'] } },
+    // The Vento Real Estate console, on its own host. Staff use it on phones too (J-ADM).
+    {
+      name: 'admin-desktop',
+      testMatch: /e2e\/admin\//,
+      use: { ...devices['Desktop Chrome'], baseURL: adminOrigin },
+    },
+    {
+      name: 'admin-mobile',
+      testMatch: /e2e\/admin\//,
+      use: { ...devices['Pixel 7'], baseURL: adminOrigin },
+    },
   ],
   // Locally: dev servers on the e2e ports. In CI: the production builds from `pnpm build`, so
   // the bundled API and static web app are what gets tested.
@@ -83,6 +101,17 @@ export default defineConfig({
         ? `pnpm --filter @vento/web preview --port ${webPort} --strictPort`
         : `pnpm --filter @vento/web dev --port ${webPort} --strictPort`,
       url: webOrigin,
+      reuseExistingServer: !isCI,
+      env: { VITE_API_PROXY: apiUrl, VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+      timeout: 60_000,
+    },
+    {
+      // The admin app keeps the Host header on its proxy, so the API sees this port's host and
+      // serves the console surface (apps/admin/vite.config.ts).
+      command: serveBuild
+        ? `pnpm --filter @vento/admin preview --port ${adminPort} --strictPort`
+        : `pnpm --filter @vento/admin dev --port ${adminPort} --strictPort`,
+      url: adminOrigin,
       reuseExistingServer: !isCI,
       env: { VITE_API_PROXY: apiUrl, VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
       timeout: 60_000,

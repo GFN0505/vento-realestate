@@ -58,6 +58,7 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Approved Claude Design export (419 boards) with design notes, tokens and a screen inventory linked to each board.
 
 ### Changed
+- Vento Real Estate staff now sign in to the console at its own address, admin.realestate.ventoerp.com, with their own sign-in, password reset and two-step pages. Console pages lose `/console` from their address (the Dashboard is the address itself), and realestate.ventoerp.com/console is now an ordinary page not found. When a staff account's correct password is typed on the customer sign-in, the page says where to sign in instead.
 - Companies: archiving a company whose parcels have an active encumbrance is refused straight away, saying how many parcels need clearing first.
 - Approvals: approval steps list the specific roles first and Admin last ("Land & legal, Finance or Admin").
 - Send for approval says so when you're offline, and keeps what you typed.

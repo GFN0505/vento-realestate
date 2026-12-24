@@ -9,8 +9,6 @@ describe('service worker routing', () => {
     '/rpc/projects/diary/create',
     '/api/auth/session',
     '/health',
-    '/console',
-    '/console/customers',
     '/p/abcDEF0123456789abcdef',
     '/p/abcDEF0123456789abcdef/pdf',
     '/apply/abcDEF0123456789abcdef',
@@ -23,6 +21,10 @@ describe('service worker routing', () => {
   it('sends app navigations to the network, with the cached app as the fallback', () => {
     expect(routeFor(get('/diary/new', 'navigate'), origin)).toBe('navigation')
     expect(routeFor(get('/', 'navigate'), origin)).toBe('navigation')
+  })
+
+  it('treats /console as an ordinary app address, now that the console has its own host', () => {
+    expect(routeFor(get('/console', 'navigate'), origin)).toBe('navigation')
   })
 
   it('serves hashed build files cache first', () => {

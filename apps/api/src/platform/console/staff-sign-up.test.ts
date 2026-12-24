@@ -12,7 +12,7 @@ import {
 } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { createRateLimiter } from '@/lib/rate-limit'
-import { browser, testApp, totpFromUri } from '@/test/auth-client'
+import { browser, staffBrowser, testApp, totpFromUri } from '@/test/auth-client'
 import { uniqueEmail } from '@/test/db'
 import { createStaffInvitation, createSuperAdmin, TEST_PASSWORD } from '@/test/factories'
 import { joinAsStaff, signIn } from '@/test/flows'
@@ -33,7 +33,7 @@ async function closeInvitation(id: string) {
 describe('joining as a super-admin', () => {
   it('makes a super-admin only once the code is verified, and lands on the console', async () => {
     const { app } = testApp()
-    const b = browser(app)
+    const b = staffBrowser(app)
     const { email, userId, invitationId } = await joinAsStaff(b, 'Tunde Bello')
     const [user] = await db.select().from(users).where(eq(users.id, userId))
     expect(user).toMatchObject({ accountKind: 'staff', emailVerified: true, termsVersion: null })
@@ -70,7 +70,7 @@ describe('joining as a super-admin', () => {
     const email = uniqueEmail('resume')
     const invitation = await createStaffInvitation(db, { email })
     try {
-      const first = browser(app)
+      const first = staffBrowser(app)
       const started = await first.rpc('console/join/start', {
         token: invitation.token,
         name: 'Kemi Ojo',
@@ -84,7 +84,7 @@ describe('joining as a super-admin', () => {
           .from(platformAdmins)
           .where(eq(platformAdmins.userId, user?.id ?? '')),
       ).toEqual([])
-      const again = browser(app)
+      const again = staffBrowser(app)
       expect((await again.rpc('console/join/get', { token: invitation.token })).body).toMatchObject(
         {
           resume: true,
@@ -114,7 +114,7 @@ describe('joining as a super-admin', () => {
     const { app } = testApp()
     const email = uniqueEmail('lockout')
     const invitation = await createStaffInvitation(db, { email })
-    const b = browser(app)
+    const b = staffBrowser(app)
     await b.rpc('console/join/start', {
       token: invitation.token,
       name: 'Kemi Ojo',
@@ -141,7 +141,7 @@ describe('joining as a super-admin', () => {
     const { app } = testApp()
     const email = uniqueEmail('withdrawn')
     const invitation = await createStaffInvitation(db, { email })
-    const b = browser(app)
+    const b = staffBrowser(app)
     await b.rpc('console/join/start', {
       token: invitation.token,
       name: 'Kemi Ojo',
@@ -169,7 +169,7 @@ describe('signing in as an unfinished staff account', () => {
     const { app } = testApp()
     const email = uniqueEmail('expired')
     const invitation = await createStaffInvitation(db, { email })
-    await browser(app).rpc('console/join/start', {
+    await staffBrowser(app).rpc('console/join/start', {
       token: invitation.token,
       name: 'Kemi Ojo',
       password: TEST_PASSWORD,
@@ -178,7 +178,7 @@ describe('signing in as an unfinished staff account', () => {
       .update(staffInvitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(staffInvitations.id, invitation.id))
-    const res = await signIn(browser(app), email)
+    const res = await signIn(staffBrowser(app), email)
     expect(res.status).toBe(401)
     expect(res.json.code).toBe('INVALID_EMAIL_OR_PASSWORD')
     expect(await db.select().from(users).where(eq(users.email, email))).toEqual([])
@@ -189,12 +189,15 @@ describe('signing in as an unfinished staff account', () => {
     const email = uniqueEmail('noreset')
     const invitation = await createStaffInvitation(db, { email })
     try {
-      await browser(app).rpc('console/join/start', {
+      await staffBrowser(app).rpc('console/join/start', {
         token: invitation.token,
         name: 'Kemi Ojo',
         password: TEST_PASSWORD,
       })
-      await browser(app).auth('/request-password-reset', { email, redirectTo: '/reset-password' })
+      await staffBrowser(app).auth('/request-password-reset', {
+        email,
+        redirectTo: '/reset-password',
+      })
       expect(mailer.to(email).filter((m) => m.tag === 'reset_password')).toEqual([])
     } finally {
       await closeInvitation(invitation.id)
@@ -224,7 +227,7 @@ describe('rate limits on the staff sign-up', () => {
       auth: createAuth({ db, mailer: createMemoryTransport(), surface: 'app' }),
       rateLimiter: createRateLimiter(true),
     })
-    const b = browser(app)
+    const b = staffBrowser(app)
     const token = 'x'.repeat(43)
     for (let i = 0; i < 20; i++)
       expect((await b.rpc('console/join/get', { token })).status).toBe(200)

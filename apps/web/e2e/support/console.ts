@@ -5,11 +5,26 @@ import { nextTotpCode, totpCode } from './totp'
 export const STAFF_LABEL = 'Vento Real Estate staff · all customers'
 export const STAFF_LABEL_SHORT = 'Staff · all customers'
 
+/*
+ * The console is its own app on its own host (decision 0067): the admin projects' baseURL is the
+ * admin origin, so `page.goto('/releases')` opens the console. Steps on the customer app use
+ * these origins explicitly (playwright.config.ts sets them).
+ */
+export const webOrigin = () => required('E2E_WEB_ORIGIN')
+export const adminOrigin = () => required('E2E_ADMIN_ORIGIN')
+const required = (name: string) => {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set; run e2e through playwright.config.ts`)
+  return value
+}
+/** The Dashboard, `/` on the admin host. */
+export const DASHBOARD_URL = /^https?:\/\/[^/]+\/?$/
+
 /** Signs in with a code (which counts as fresh proof) and opens the console without a prompt. */
 export async function signInToConsole(
   page: Page,
   admin: { email: string; password: string; totpSecret: string },
-  path = '/console/organizations',
+  path = '/organizations',
 ) {
   await page.goto('/sign-in')
   await page.getByLabel('Work email').fill(admin.email)
@@ -17,8 +32,7 @@ export async function signInToConsole(
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Two-step check' })).toBeVisible()
   await page.getByLabel('6-digit code').fill(totpCode(admin.totpSecret))
-  // A person with an organization lands on Home; one without lands on the console.
-  await expect(page).toHaveURL(/\/(console|$)/)
+  await expect(page).toHaveURL(DASHBOARD_URL)
   await page.goto(path)
   await expectStaffLabel(page)
 }
@@ -34,8 +48,8 @@ export const expectStaffLabel = (page: Page) =>
   ).toBeVisible()
 
 /**
- * Staff sign in on the normal sign-in page and land on the console Dashboard: the code just typed
- * is fresh proof, so no "Confirm it's you" (admin-console plan §1b.6).
+ * Staff sign in on the staff sign-in page (the admin host) and land on the console Dashboard: the
+ * code just typed is fresh proof, so no "Confirm it's you" (admin-console plan §1b.6).
  */
 export async function signInAsStaff(
   page: Page,
@@ -47,12 +61,13 @@ export async function signInAsStaff(
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Two-step check' })).toBeVisible()
   await page.getByLabel('6-digit code').fill(totpCode(admin.totpSecret))
-  await expect(page).toHaveURL(/\/console\/?$/)
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?$/)
 }
 
-/** Opens a staff invitation link (from the fixture or the mailbox) on this web origin. */
+/** Opens a staff invitation link (from the fixture or the mailbox), which names the admin host. */
 export async function openStaffInvitation(page: Page, link: string) {
   const url = new URL(link)
+  expect(url.origin).toBe(adminOrigin())
   await page.goto(`${url.pathname}${url.search}`)
 }
 
@@ -112,12 +127,12 @@ export async function openOrganization(
   org: { organizationName: string; organizationId: string },
 ) {
   const { organizationName: name, organizationId: id } = org
-  await page.goto('/console/organizations')
+  await page.goto('/organizations')
   const search = page.getByRole('searchbox', { name: /Search by organization/ })
   await expect(search).toBeVisible()
   await expect(page.getByRole('link', { name: /\S/ }).first()).toBeVisible()
   await search.fill(name)
-  const link = page.locator(`a[href$="/console/organizations/${id}"]`)
+  const link = page.locator(`a[href$="/organizations/${id}"]`)
   await expect(link).toHaveCount(1, { timeout: 20_000 })
   await expect(async () => {
     await link.click({ timeout: 3_000 })

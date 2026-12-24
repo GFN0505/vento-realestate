@@ -1,6 +1,7 @@
 import { createFileRoute, notFound, Outlet, redirect, rootRouteId } from '@tanstack/react-router'
 import { isUnauthorized } from '@vento/ui/account/me-query'
 import { meQuery, NEXT_STEP_PATH } from '@/features/account/api'
+import { sendStaffElsewhere } from '@/features/account/staff-elsewhere'
 import { clearPreview, getPreview } from '@/features/preview/preview-role'
 import { canPreview, rolesQuery } from '@/features/preview/use-effective-permissions'
 import { NAV_PATHS, PAGE_PATHS } from '@/features/shell/nav-paths'
@@ -39,6 +40,9 @@ export const Route = createFileRoute('/_app')({
         }
         throw error
       })
+    // Staff sign in on the admin host only (decision 0067). Unreachable today: the API answers a
+    // staff session here as signed out. Kept as defence in depth.
+    if (me.nextStep === 'console') return sendStaffElsewhere(context.queryClient)
     // Decision 0013: bind this tab to the session's organization, or reload if it moved.
     syncTabOrganization(me)
     // The server decides the next step; the app only follows it.

@@ -8,7 +8,7 @@ import {
   createSuperAdmin,
   setStage,
 } from '@/test/factories'
-import { clientAs } from '@/test/router-client'
+import { clientAs, consoleClientAs } from '@/test/router-client'
 
 // What `account.me` tells staff and customers (admin-console plan §4.5 and §1b.6).
 
@@ -21,19 +21,19 @@ describe('me.console', () => {
         activeOrganizationId: org.id,
       }).client.account.me()
       expect(ownerMe.console).toBeNull()
-      expect((await clientAs(tx, revoked).client.account.me()).console).toBeNull()
+      expect((await consoleClientAs(tx, revoked).client.account.me()).console).toBeNull()
     }))
 
   it('sends an active super-admin to the console, and one without two-step to set it up', () =>
     withRollback(async (tx) => {
       const tunde = await createSuperAdmin(tx, { name: 'Tunde Ola' })
       const noTwoStep = await createSuperAdmin(tx, { twoFactorEnabled: false })
-      await expect(clientAs(tx, tunde).client.account.me()).resolves.toMatchObject({
+      await expect(consoleClientAs(tx, tunde).client.account.me()).resolves.toMatchObject({
         nextStep: 'console',
         organization: null,
         console: { twoStepOn: true },
       })
-      await expect(clientAs(tx, noTwoStep).client.account.me()).resolves.toMatchObject({
+      await expect(consoleClientAs(tx, noTwoStep).client.account.me()).resolves.toMatchObject({
         nextStep: 'two_step_setup',
         console: { twoStepOn: false },
       })
@@ -42,7 +42,7 @@ describe('me.console', () => {
   it('never sends a staff account to onboarding, even mid-way through its sign-up', () =>
     withRollback(async (tx) => {
       const joining = await createStaffAccount(tx, { state: 'joining' })
-      await expect(clientAs(tx, joining).client.account.me()).resolves.toMatchObject({
+      await expect(consoleClientAs(tx, joining).client.account.me()).resolves.toMatchObject({
         nextStep: 'two_step_setup',
         console: null,
       })
@@ -51,7 +51,7 @@ describe('me.console', () => {
   it('says two-step is required for Vento Real Estate staff', () =>
     withRollback(async (tx) => {
       const ada = await createSuperAdmin(tx)
-      const me = await clientAs(tx, ada).client.account.me()
+      const me = await consoleClientAs(tx, ada).client.account.me()
       expect(me.twoStepRequiredBy).toEqual({
         reason: 'super_admin',
         organizationName: 'Vento Real Estate',

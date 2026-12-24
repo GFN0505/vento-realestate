@@ -22,13 +22,11 @@ import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
 import {
-  CONSOLE_ON_ADMIN_HOST,
   hasSessionCookie,
   kindFitsSurface,
   originFor,
   type Surface,
   surfaceOf,
-  surfaceRefuses,
   withoutSessionCookie,
 } from '@/lib/surface'
 import { requestClock, testClockEnabled } from '@/lib/test-clock'
@@ -47,8 +45,6 @@ export type AppDeps = {
   auth?: Auth
   /** The console surface's instance: its own cookies, origin and passkey relying party. */
   consoleAuth?: Auth
-  /** Whether the surface rules refuse; defaults to CONSOLE_ON_ADMIN_HOST (lib/surface.ts). */
-  consoleOnAdminHost?: boolean
   rateLimiter?: RateLimiter
   /**
    * The public pages' limiter (/p and /apply): its own map, so traffic there can't evict sign-in
@@ -131,20 +127,19 @@ export function createApp(deps: AppDeps): Hono {
   const { db } = deps
   const mailer = deps.mailer ?? createMailer(env)
   const storage = deps.storage ?? createStorage(env)
-  const consoleOnAdminHost = deps.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
   const features = deps.features ?? liveFeatureStore(db)
   // One instance per surface over the same identity tables, each with its own hooks (plan §7).
   const auths: Record<Surface, Auth> = {
-    app: deps.auth ?? createAuth({ db, mailer, surface: 'app', consoleOnAdminHost }),
-    console: deps.consoleAuth ?? createAuth({ db, mailer, surface: 'console', consoleOnAdminHost }),
+    app: deps.auth ?? createAuth({ db, mailer, surface: 'app' }),
+    console: deps.consoleAuth ?? createAuth({ db, mailer, surface: 'console' }),
   }
   const rateLimiter = deps.rateLimiter ?? createRateLimiter()
   const publicRateLimiter = deps.publicRateLimiter ?? deps.rateLimiter ?? createRateLimiter()
   // Throws at boot when TEST_CLOCK_HEADER=on in production or against a non-local database.
   const testClock = deps.testClock ?? testClockEnabled({ ...env, CI: process.env.CI })
 
-  // The console router isn't mounted on the app surface's handler after the cutover, nor any
-  // customer procedure on the console's: a call there gets oRPC's "no such route" (decision 0067).
+  // The console router isn't mounted on the app surface's handler, nor any customer procedure on
+  // the console's: a call there gets oRPC's "no such route" (decision 0067).
   const rpc: Record<Surface, RPCHandler<BaseContext>> = {
     app: rpcHandler(appRouter),
     console: rpcHandler(consoleSurfaceRouter),
@@ -251,13 +246,7 @@ export function createApp(deps: AppDeps): Hono {
         current &&
         cookie &&
         !c.req.path.endsWith('/sign-out') &&
-        surfaceRefuses({
-          fits: kindFitsSurface(kind, surface),
-          enforce: consoleOnAdminHost,
-          rule: 'kind',
-          where: 'auth_handler',
-          surface,
-        })
+        !kindFitsSurface(kind, surface)
       ) {
         headers.set('cookie', withoutSessionCookie(cookie, surface))
       }
@@ -293,7 +282,6 @@ export function createApp(deps: AppDeps): Hono {
         headers: trustedHeaders(c),
         surface,
         auth: auths[surface],
-        consoleOnAdminHost,
         mailer,
         storage,
         rateLimiter,

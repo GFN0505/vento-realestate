@@ -23,14 +23,7 @@ import { CLIENT_IP_HEADER, maskIp } from '@/lib/client-ip'
 import { logger } from '@/lib/logger'
 import { lookupPlace } from '@/lib/place'
 import { requestScope } from '@/lib/request-scope'
-import {
-  CONSOLE_ON_ADMIN_HOST,
-  COOKIE_PREFIX,
-  kindFitsSurface,
-  originFor,
-  type Surface,
-  surfaceRefuses,
-} from '@/lib/surface'
+import { COOKIE_PREFIX, kindFitsSurface, originFor, type Surface } from '@/lib/surface'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { discardIfUnfinished, staffAccountState } from '@/platform/staff-accounts'
 import { checkDevice } from './hooks/after-sign-in'
@@ -209,8 +202,6 @@ export type CreateAuthOptions = {
    * prefix and passkey relying party, all fixed here and never taken from a request.
    */
   surface: Surface
-  /** Whether the surface rules refuse; defaults to CONSOLE_ON_ADMIN_HOST (lib/surface.ts). */
-  consoleOnAdminHost?: boolean
   /** Defaults to AUTH_RATE_LIMIT. */
   rateLimit?: boolean
   /** Availability for `platform.passkeys`; defaults to reading the database on every call. */
@@ -304,22 +295,13 @@ export function createAuth(options: CreateAuthOptions) {
     features: options.features ?? liveFeatureStore(db),
     surface,
     origin,
-    consoleOnAdminHost: options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST,
   }
 
   /**
    * A correct password or passkey for an account that belongs to the other surface: the new
-   * session is deleted and the answer names the right address (plan §4). Logs only until the
-   * cutover.
+   * session is deleted and the answer names the right address (plan §4).
    */
-  const refusesKind = (kind: 'customer' | 'staff', where: string) =>
-    surfaceRefuses({
-      fits: kindFitsSurface(kind, surface),
-      enforce: deps.consoleOnAdminHost,
-      rule: 'kind',
-      where,
-      surface,
-    })
+  const belongsElsewhere = (kind: 'customer' | 'staff'): boolean => !kindFitsSurface(kind, surface)
 
   const webauthn = webAuthnSettings(origin)
   const auth = betterAuth({
@@ -637,7 +619,7 @@ export function createAuth(options: CreateAuthOptions) {
               })
             }
             // The wrong door, after a correct password only, so it reveals nothing to a guesser.
-            if (refusesKind(user.accountKind, ctx.path)) {
+            if (belongsElsewhere(user.accountKind)) {
               await db.delete(sessions).where(eq(sessions.token, signedIn.session.token))
               deleteSessionCookie(ctx)
               ctx.context.setNewSession(null)
@@ -654,7 +636,7 @@ export function createAuth(options: CreateAuthOptions) {
               method: ctx.path === '/two-factor/verify-totp' ? 'totp' : 'backup_code',
               returned,
               wrongDoor: async (user) => {
-                if (!refusesKind(user.accountKind, ctx.path)) return null
+                if (!belongsElsewhere(user.accountKind)) return null
                 const created = ctx.context.newSession
                 if (created)
                   await db.delete(sessions).where(eq(sessions.token, created.session.token))
@@ -671,7 +653,6 @@ export function createAuth(options: CreateAuthOptions) {
               ctx as unknown as PasskeySignInContext,
               sessionCookies(ctx),
               bodyField(ctx.body, 'response'),
-              refusesKind,
             )
           case '/passkey/verify-registration':
             return afterPasskeyRegistration(deps, ctx.context.session?.user.id, returned)

@@ -35,6 +35,23 @@ describe('toAuthFailure', () => {
 
     expect(failure).toMatchObject({ kind: 'wrong-password', until: null })
   })
+
+  it("names the admin address for a staff account's right password at the customer door", () => {
+    const failure = toAuthFailure(
+      {
+        status: 403,
+        code: 'STAFF_ACCOUNT_ELSEWHERE',
+        message: 'This is a Vento Real Estate staff account. Sign in at admin.example.ng.',
+        signInAt: 'https://admin.example.ng',
+      },
+      'sign-in',
+    )
+
+    expect(failure).toMatchObject({
+      kind: 'wrong-door',
+      door: { account: 'staff', signInAt: 'https://admin.example.ng/sign-in' },
+    })
+  })
 })
 
 describe('retryAfterHeader', () => {

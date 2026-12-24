@@ -11,6 +11,7 @@ import {
   users,
 } from '@/db/schema'
 import { env } from '@/env'
+import type { Surface } from '@/lib/surface'
 import type { Snapshot } from '@/platform/availability'
 import { staticFeatureStore } from '@/platform/feature-store'
 import { loadSnapshot } from '@/platform/snapshot'
@@ -57,8 +58,13 @@ async function addPasskey(b: Browser, key = softAuthenticator(env.WEB_ORIGIN), n
   return { key, res }
 }
 
-async function passkeySignIn(app: App, key: SoftAuthenticator, headers?: Record<string, string>) {
-  const b = browser(app)
+async function passkeySignIn(
+  app: App,
+  key: SoftAuthenticator,
+  headers?: Record<string, string>,
+  surface: Surface = 'app',
+) {
+  const b = browser(app, undefined, { surface })
   const options = await b.authGet('/passkey/generate-authenticate-options')
   const res = await b.auth(
     '/passkey/verify-authentication',
@@ -257,10 +263,11 @@ describe('signing in with a passkey', () => {
 
   it('lets a super-admin (a staff account, no organization) in, to land on the console', async () => {
     const { app } = testApp()
-    const b = browser(app)
+    // Staff sign in on the admin host, with a passkey bound to it (decision 0067).
+    const b = browser(app, undefined, { surface: 'console' })
     await joinAsStaff(b)
-    const { key } = await addPasskey(b)
-    const { b: signedIn, res } = await passkeySignIn(app, key)
+    const { key } = await addPasskey(b, softAuthenticator(env.ADMIN_ORIGIN))
+    const { b: signedIn, res } = await passkeySignIn(app, key, undefined, 'console')
     expect(res.status).toBe(200)
     expect((await signedIn.rpc('account/me')).body).toMatchObject({
       nextStep: 'console',

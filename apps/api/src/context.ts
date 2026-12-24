@@ -19,8 +19,6 @@ export type BaseContext = {
   surface: Surface
   /** The surface's own Better Auth instance (its cookies, origin and passkey relying party). */
   auth: Auth
-  /** `CONSOLE_ON_ADMIN_HOST`, or a test's override: whether the surface rules refuse. */
-  consoleOnAdminHost: boolean
   mailer: Mailer
   /** Private file storage (decision 0025); the memory driver in tests. */
   storage: Storage

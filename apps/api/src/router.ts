@@ -1,3 +1,6 @@
+import { implement } from '@orpc/server'
+import { contract } from '@vento/shared'
+import type { BaseContext } from '@/context'
 import { accessRouter } from '@/modules/access/access.router'
 import { accountRouter } from '@/modules/account/account.router'
 import { approvalRulesRouter } from '@/modules/approval-rules/approval-rules.router'
@@ -18,15 +21,14 @@ import { projectsRouter } from '@/modules/projects/projects.router'
 import { rolesRouter } from '@/modules/roles/roles.router'
 import { salesRouter } from '@/modules/sales/sales.router'
 import { teamRouter } from '@/modules/team/team.router'
-import { os } from '@/orpc'
 import { CONSOLE_PUBLIC_PROCEDURES, consoleRouter } from '@/platform/console/console.router'
 
 /**
- * The app surface's router: every customer procedure. During the transition (console-own-app
- * plan, PR 3) it still holds `console`, because the web app serves `/console` until PR 4, which
- * removes that line together with switching on CONSOLE_ON_ADMIN_HOST.
+ * The app surface's router: every customer procedure. The console lives only on the console
+ * surface's router (decision 0067), so a console call on the customer host is "no such route".
+ * Checked against the customer contract alone, which has no `console`.
  */
-export const appRouter = os.router({
+export const appRouter = implement(contract).$context<BaseContext>().router({
   health: healthRouter,
   account: accountRouter,
   onboarding: onboardingRouter,
@@ -47,11 +49,15 @@ export const appRouter = os.router({
   projects: projectsRouter,
   sales: salesRouter,
   finance: financeRouter,
-  console: consoleRouter,
 })
 export type Router = typeof appRouter
 
-/** Procedures that answer without a session. Everything else must return UNAUTHORIZED. */
+/**
+ * Procedures that answer without a session, across both surfaces (decision 0067): the app
+ * router's, plus the console surface's public staff sign-up (`console.join.get` and
+ * `console.join.start`, which only the admin host serves). Everything else must return
+ * UNAUTHORIZED.
+ */
 export const PUBLIC_PROCEDURES = [
   'health.check',
   'account.passwordResetInfo',

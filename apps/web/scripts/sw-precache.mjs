@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { chunkClosure, keysFor } from './chunk-closure.mjs'
+import { chunkClosure, keysFor } from '../../../scripts/bundle/chunk-closure.mjs'
 
 const out = (text) => process.stdout.write(`${text}\n`)
 const fail = (text) => {

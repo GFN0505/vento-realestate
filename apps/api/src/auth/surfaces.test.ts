@@ -1,3 +1,4 @@
+import { createRouterClient } from '@orpc/server'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { accountUrl, consoleUrl } from '@/auth/hooks/deps'
@@ -5,6 +6,7 @@ import { db } from '@/db/client'
 import { passkeys, platformAuditEvents, sessions } from '@/db/schema'
 import { env } from '@/env'
 import { originFor, type Surface } from '@/lib/surface'
+import { consoleSurfaceRouter } from '@/router'
 import { browser, linkFromEmail, testApp, totpFromUri } from '@/test/auth-client'
 import { countingDb } from '@/test/counting-db'
 import { uniqueEmail, withRollback } from '@/test/db'
@@ -17,12 +19,12 @@ import {
   type TestUser,
 } from '@/test/factories'
 import { joinAsStaff, signIn, signUp } from '@/test/flows'
-import { clientAs, consoleClientAs } from '@/test/router-client'
+import { clientAs, consoleClientAs, testContext } from '@/test/router-client'
 import { softAuthenticator } from '@/test/soft-authenticator'
 
 // Two front doors over one identity store (decision 0067, console-own-app plan §7, §11): each
-// surface has its own Better Auth instance, cookies, origin and router, and from the cutover an
-// account works only at its own kind's door. These commit, so each makes its own people.
+// surface has its own Better Auth instance, cookies, origin and router, and an account works only
+// at its own kind's door. These commit, so each makes its own people.
 
 type App = ReturnType<typeof testApp>['app']
 type Browser = ReturnType<typeof browser>
@@ -41,6 +43,16 @@ async function liveSessions(user: TestUser): Promise<number> {
 /** The same cookies, sent from another host (as a sibling host, or localhost on another port). */
 function carry(from: Browser, to: Browser): Browser {
   for (const [name, value] of from.jar) to.jar.set(name, value)
+  return to
+}
+
+/**
+ * The console's cookies renamed to the app's (`vento_console.*` → `vento.*`). Both instances sign
+ * with the same secret, so this is a staff cookie the app instance would accept: what's left to
+ * refuse it is the account-kind rule.
+ */
+function renamedToApp(from: Browser, to: Browser): Browser {
+  for (const [name, value] of from.jar) to.jar.set(name.replace('vento_console.', 'vento.'), value)
   return to
 }
 
@@ -156,19 +168,21 @@ describe('the console surface', () => {
       expect(await res.text()).toBe('404 Not Found')
     },
   )
+})
 
-  it('still serves the console on the app host during the transition', async () => {
-    const { app } = testApp({ consoleOnAdminHost: false })
-    const admin = await staff()
+describe('the app surface', () => {
+  it('has no route for a console procedure, not even the public staff sign-up', async () => {
+    const { app } = testApp()
     const b = at(app, 'app')
-    expect((await signIn(b, admin.email)).status).toBe(200)
-    expect((await b.rpc('console/access/status')).status).toBe(200)
+    expect((await b.rpc('console/dashboard/get')).status).toBe(404)
+    expect((await b.rpc('console/access/status')).status).toBe(404)
+    expect((await b.rpc('console/join/get', { token: 't0k' })).status).toBe(404)
   })
 })
 
-describe('wrong door at sign-in, with the switch on', () => {
+describe('wrong door at sign-in', () => {
   it('sends a staff account to the admin host after a correct password', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     const admin = await staff()
     const b = at(app, 'app')
     const res = await signIn(b, admin.email)
@@ -183,13 +197,12 @@ describe('wrong door at sign-in, with the switch on', () => {
     expect(await wrongSurfaceEvents(admin)).toEqual([{ surface: 'app', method: 'password' }])
   })
 
-  it('refuses at the two-step code a sign-in that began before the switch', async () => {
-    const off = testApp({ consoleOnAdminHost: false })
-    const on = testApp({ consoleOnAdminHost: true })
-    const { email, userId, totpURI } = await joinAsStaff(at(off.app, 'app'))
-    const started = at(off.app, 'app')
+  it('refuses at the two-step code a sign-in begun at the other door', async () => {
+    const { app } = testApp()
+    const { email, userId, totpURI } = await joinAsStaff(at(app, 'console'))
+    const started = at(app, 'console')
     expect((await signIn(started, email)).json).toMatchObject({ twoFactorRedirect: true })
-    const b = carry(started, at(on.app, 'app'))
+    const b = renamedToApp(started, at(app, 'app'))
     const before = await liveSessions({ id: userId } as TestUser)
     const res = await b.auth('/two-factor/verify-totp', { code: totpFromUri(totpURI) })
     expect(res.status).toBe(403)
@@ -201,7 +214,7 @@ describe('wrong door at sign-in, with the switch on', () => {
   })
 
   it('refuses staff with two-step on at the password, before the code', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     const admin = await createStaffAccount(db)
     const res = await signIn(at(app, 'app'), admin.email)
     expect(res.json.code).toBe('STAFF_ACCOUNT_ELSEWHERE')
@@ -209,19 +222,21 @@ describe('wrong door at sign-in, with the switch on', () => {
   })
 
   it('sends a customer account to the web app', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     const person = await customer()
-    const res = await signIn(at(app, 'console'), person.email)
+    const b = at(app, 'console')
+    const res = await signIn(b, person.email)
     expect(res.status).toBe(403)
     expect(res.json).toMatchObject({
       code: 'CUSTOMER_ACCOUNT_ELSEWHERE',
       signInAt: originFor('app'),
     })
     expect(await liveSessions(person)).toBe(0)
+    expect(cookieNames(b)).toEqual([])
   })
 
   it('gives a wrong password the usual answer on either door, so it reveals no kind', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     const admin = await staff()
     const person = await customer()
     const wrong = 'Wrong-password-99'
@@ -236,13 +251,13 @@ describe('wrong door at sign-in, with the switch on', () => {
   })
 
   it('lets each kind in at its own door', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     expect((await signIn(at(app, 'console'), (await staff()).email)).status).toBe(200)
     expect((await signIn(at(app, 'app'), (await customer()).email)).status).toBe(200)
   })
 
   it('refuses a passkey sign-in at the wrong door the same way', async () => {
-    const { app } = testApp({ consoleOnAdminHost: true })
+    const { app } = testApp()
     const org = await createOrganization(db)
     const key = softAuthenticator(env.ADMIN_ORIGIN)
     await db.insert(passkeys).values({
@@ -263,104 +278,77 @@ describe('wrong door at sign-in, with the switch on', () => {
     expect(res.status).toBe(403)
     expect(res.json.code).toBe('CUSTOMER_ACCOUNT_ELSEWHERE')
     expect(await liveSessions(org.owner)).toBe(0)
-  })
-})
-
-describe('the switch off (until the cutover)', () => {
-  it('lets staff sign in on the app host and customers on the admin host, as today', async () => {
-    const { app } = testApp({ consoleOnAdminHost: false })
-    expect((await signIn(at(app, 'app'), (await staff()).email)).status).toBe(200)
-    expect((await signIn(at(app, 'console'), (await customer()).email)).status).toBe(200)
+    expect(cookieNames(b)).toEqual([])
   })
 })
 
 describe('a session of the wrong kind', () => {
-  it('reads as no session on /api/auth with the switch on, but can still sign out', async () => {
-    const off = testApp({ consoleOnAdminHost: false })
-    const on = testApp({ consoleOnAdminHost: true })
+  it('reads as no session on /api/auth, but can still sign out', async () => {
+    const { app } = testApp()
     const admin = await staff()
-    const signedIn = at(off.app, 'app')
+    const signedIn = at(app, 'console')
     await signIn(signedIn, admin.email)
-    const b = carry(signedIn, at(on.app, 'app'))
+    const b = renamedToApp(signedIn, at(app, 'app'))
     expect((await b.authGet('/get-session')).json).toBeNull()
     expect((await b.rpc('account/me')).status).toBe(401)
     expect((await b.auth('/sign-out')).status).toBe(200)
     expect(await liveSessions(admin)).toBe(0)
   })
 
-  it('is UNAUTHORIZED from authed with the switch on, and goes ahead with it off', () =>
+  it('is UNAUTHORIZED from authed, and the right kind goes ahead', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
       const org = await createOrganization(tx)
-      const staffOnApp = (consoleOnAdminHost: boolean) =>
-        clientAs(tx, admin, { surface: 'app', consoleOnAdminHost }).client.account.me()
-      const customerOnConsole = (consoleOnAdminHost: boolean) =>
-        clientAs(tx, org.owner, { surface: 'console', consoleOnAdminHost }).client.account.me()
-      await expect(staffOnApp(true)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-      await expect(customerOnConsole(true)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-      await expect(staffOnApp(false)).resolves.toBeDefined()
-      await expect(customerOnConsole(false)).resolves.toBeDefined()
+      const me = (user: TestUser, surface: Surface) =>
+        clientAs(tx, user, { surface }).client.account.me()
+      await expect(me(admin, 'app')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(me(org.owner, 'console')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(me(admin, 'console')).resolves.toBeDefined()
+      await expect(me(org.owner, 'app')).resolves.toBeDefined()
     }))
 })
 
 describe('console procedures off the console surface', () => {
   // Staff off the console are already UNAUTHORIZED (the kind rule); this is the next wall.
-  it('are a plain NOT_FOUND on the app surface with the switch on, before any read', () =>
+  // The app router doesn't hold the console, so this calls the console router directly with an
+  // app-surface context: the middleware's own assert, should a router ever mount it there again.
+  it('are a plain NOT_FOUND on the app surface, before any read', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
-      const status = (consoleOnAdminHost: boolean) => {
-        const counted = countingDb(tx)
-        const { client } = consoleClientAs(counted.db, org.owner, {
-          surface: 'app',
-          consoleOnAdminHost,
-        })
-        return { call: client.console.access.status(), calls: counted.calls }
-      }
-      const on = status(true)
-      await expect(on.call).rejects.toMatchObject(plainNotFound)
-      expect(on.calls).toEqual([])
-      const off = status(false)
-      await expect(off.call).rejects.toMatchObject(plainNotFound)
-      expect(off.calls).toEqual(['select'])
+      const counted = countingDb(tx)
+      const context = testContext(counted.db, org.owner, { surface: 'app' })
+      const client = createRouterClient(consoleSurfaceRouter, { context })
+      await expect(client.console.access.status()).rejects.toMatchObject(plainNotFound)
+      expect(counted.calls).toEqual([])
     }))
 
-  it('answer a super-admin on the console surface with the switch on', () =>
+  it('answer a super-admin on the console surface', () =>
     withRollback(async (tx) => {
       const admin = await createSuperAdmin(tx)
-      const { client } = consoleClientAs(tx, admin, { consoleOnAdminHost: true })
+      const { client } = consoleClientAs(tx, admin)
       await expect(client.console.access.status()).resolves.toMatchObject({ window: 'open' })
     }))
 })
 
 describe('staff links', () => {
-  it("point at the web app's console pages until the cutover", () => {
-    expect(consoleUrl('/activity', false)).toBe(new URL('/console/activity', env.WEB_ORIGIN).href)
-    expect(consoleUrl('/account', false)).toBe(new URL('/console/account', env.WEB_ORIGIN).href)
-    expect(consoleUrl('/staff-invitation/t0k', false)).toBe(
-      new URL('/staff-invitation/t0k', env.WEB_ORIGIN).href,
-    )
-    expect(consoleUrl('/forgot-password', false)).toBe(
-      new URL('/forgot-password', env.WEB_ORIGIN).href,
-    )
-  })
-
-  it('point at the admin host after it', () => {
-    expect(consoleUrl('/activity', true)).toBe(new URL('/activity', env.ADMIN_ORIGIN).href)
-    expect(consoleUrl('/staff-invitation/t0k', true)).toBe(
+  it('point at the admin host', () => {
+    expect(consoleUrl('/activity')).toBe(new URL('/activity', env.ADMIN_ORIGIN).href)
+    expect(consoleUrl('/staff-invitation/t0k')).toBe(
       new URL('/staff-invitation/t0k', env.ADMIN_ORIGIN).href,
     )
+    expect(consoleUrl('/forgot-password')).toBe(new URL('/forgot-password', env.ADMIN_ORIGIN).href)
   })
 
   it("send staff to the console's My account and customers to My security", () => {
     const staffer = { accountKind: 'staff' } as const
     const person = { accountKind: 'customer' } as const
-    expect(accountUrl(staffer, '/settings/security', true)).toBe(
+    expect(accountUrl(staffer, '/settings/security')).toBe(
       new URL('/account', env.ADMIN_ORIGIN).href,
     )
-    expect(accountUrl(staffer, '/forgot-password', true)).toBe(
+    expect(accountUrl(staffer, '/forgot-password')).toBe(
       new URL('/forgot-password', env.ADMIN_ORIGIN).href,
     )
-    expect(accountUrl(person, '/settings/security', true)).toBe(
+    expect(accountUrl(person, '/settings/security')).toBe(
       new URL('/settings/security', env.WEB_ORIGIN).href,
     )
   })
@@ -376,14 +364,14 @@ describe('what the console instance never does', () => {
   })
 })
 
-describe('password links per surface, with the switch on', () => {
+describe('password links per surface', () => {
   const ask = (app: App, surface: Surface, email: string) =>
     at(app, surface).auth('/request-password-reset', { email, redirectTo: '/reset-password' })
   const links = (mailer: ReturnType<typeof testApp>['mailer'], email: string) =>
     mailer.to(email).filter((m) => m.tag === 'reset_password').length
 
   it("sends a link only from the person's own door, with the same answer either way", async () => {
-    const { app, mailer } = testApp({ consoleOnAdminHost: true })
+    const { app, mailer } = testApp()
     const admin = await staff()
     const person = await customer()
     const refusedStaff = await ask(app, 'app', admin.email)
@@ -399,13 +387,6 @@ describe('password links per surface, with the switch on', () => {
     expect(new URL(linkFromEmail(mailer, person.email, 'reset_password')).origin).toBe(
       originFor('app'),
     )
-  })
-
-  it('still sends a staff link from the customer page with the switch off', async () => {
-    const { app, mailer } = testApp({ consoleOnAdminHost: false })
-    const admin = await staff()
-    await ask(app, 'app', admin.email)
-    expect(links(mailer, admin.email)).toBe(1)
   })
 })
 

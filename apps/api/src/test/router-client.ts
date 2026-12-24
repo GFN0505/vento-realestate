@@ -1,11 +1,12 @@
-import { createRouterClient } from '@orpc/server'
+import { createRouterClient, type RouterClient } from '@orpc/server'
 import { ORGANIZATION_HEADER } from '@vento/shared'
 import type { Auth } from '@/auth/auth'
 import type { BaseContext } from '@/context'
 import type { DbOrTx } from '@/db/client'
 import { createMemoryTransport, type MemoryMailer } from '@/email/transports/memory'
 import { createRateLimiter } from '@/lib/rate-limit'
-import { CONSOLE_ON_ADMIN_HOST, originFor, type Surface } from '@/lib/surface'
+import { originFor, type Surface } from '@/lib/surface'
+import type { consoleRouter } from '@/platform/console/console.router'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { appRouter, consoleSurfaceRouter } from '@/router'
 import { createMemoryStorage, type MemoryStorage } from '@/storage/memory-driver'
@@ -39,8 +40,6 @@ export function clientAs(
      * host's Host and Origin headers. `app` by default.
      */
     surface?: Surface
-    /** Whether the surface rules refuse; CONSOLE_ON_ADMIN_HOST by default. */
-    consoleOnAdminHost?: boolean
     /** Session fields beyond the defaults (a fresh session entered now, never confirmed). */
     session?: {
       createdAt?: Date
@@ -53,12 +52,10 @@ export function clientAs(
   } = {},
 ) {
   const context = testContext(db, user, options)
-  // Typed as the app router's client for both: the console surface's is a subset of it, and a
-  // path it doesn't hold fails as a missing route, which is what the tests check.
-  const client =
-    context.surface === 'console'
-      ? (createRouterClient(consoleSurfaceRouter, { context }) as unknown as AppClient)
-      : appClient(context)
+  // Typed as both surfaces together, so a test can try any path on either; each surface's client
+  // holds only its own router, and a path it doesn't hold is simply absent.
+  const router = context.surface === 'console' ? consoleSurfaceRouter : appRouter
+  const client = createRouterClient(router, { context }) as unknown as AnyClient
   return {
     client,
     mailer: context.mailer as MemoryMailer,
@@ -66,8 +63,11 @@ export function clientAs(
   }
 }
 
-const appClient = (context: BaseContext) => createRouterClient(appRouter, { context })
-type AppClient = ReturnType<typeof appClient>
+/** The customer procedures and the console's: what a test may call on either surface. */
+type AnyClient = RouterClient<
+  typeof appRouter & { console: typeof consoleRouter },
+  Record<never, never>
+>
 
 /** The context `clientAs` passes, for test-only routers (the feature probe). */
 export function testContext(
@@ -115,7 +115,6 @@ export function testContext(
     }),
     surface,
     auth,
-    consoleOnAdminHost: options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST,
     mailer,
     storage: options.storage ?? createMemoryStorage(),
     rateLimiter: createRateLimiter(options.rateLimit ?? false),

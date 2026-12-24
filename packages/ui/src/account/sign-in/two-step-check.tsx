@@ -18,10 +18,21 @@ type Props = {
   onBack?: () => void
   /** Smaller heading inside the session-expired dialog. */
   compact?: boolean
+  /** Who resets a lost authenticator: owners and admins for customers, other super-admins for staff. */
+  resetBy?: string
 }
 
+const CUSTOMER_RESET_BY = 'an owner or admin'
+
 /** Board SignIn2FA: the code from the authenticator app, or a backup code. */
-export function TwoStepCheck({ email, onSignedIn, onRestart, onBack, compact = false }: Props) {
+export function TwoStepCheck({
+  email,
+  onSignedIn,
+  onRestart,
+  onBack,
+  compact = false,
+  resetBy = CUSTOMER_RESET_BY,
+}: Props) {
   const [kind, setKind] = useState<'totp' | 'backup'>('totp')
   const [code, setCode] = useState('')
   // Typing mistakes ("Enter all 6 digits") are local; server failures can carry a wait.
@@ -122,20 +133,26 @@ export function TwoStepCheck({ email, onSignedIn, onRestart, onBack, compact = f
             : 'Verify'}
       </Button>
       <AuthFootnote>
-        <button type="button" onClick={switchKind}>
-          {kind === 'totp' ? 'Use a backup code' : 'Use your authenticator app instead'}
-        </button>
-        {onBack && !compact && (
-          <>
-            {' · '}
-            <button type="button" onClick={onBack}>
-              Back to sign in
-            </button>
-          </>
-        )}
-        <br />
-        Lost your phone? Use a passkey on another device or a backup code, or ask an owner or admin
-        to reset two-step.
+        {/* Phones: two 44 px targets side by side with room between, no dot to aim around. */}
+        <span className="max-lg:flex max-lg:flex-wrap max-lg:gap-x-6">
+          <button type="button" onClick={switchKind}>
+            {kind === 'totp' ? 'Use a backup code' : 'Use your authenticator app instead'}
+          </button>
+          {onBack && !compact && (
+            <>
+              <span aria-hidden className="max-lg:hidden">
+                {' · '}
+              </span>
+              <button type="button" onClick={onBack}>
+                Back to sign in
+              </button>
+            </>
+          )}
+        </span>
+        <span className="block max-lg:mt-1">
+          Lost your phone? Use a passkey on another device or a backup code, or ask {resetBy} to
+          reset two-step.
+        </span>
       </AuthFootnote>
     </form>
   )

@@ -1063,12 +1063,13 @@ async function createSuperAdminFixture(state: string | undefined) {
   const { db } = await import('@/db/client')
   const { platformAdmins } = await import('@/db/schema')
   const { eq } = await import('drizzle-orm')
-  const { testApp, browser } = await import('./auth-client')
+  const { testApp, staffBrowser } = await import('./auth-client')
   const { joinAsStaff } = await import('./flows')
   const { TEST_PASSWORD } = await import('./factories')
   const { closeStaffAccount } = await import('@/platform/staff-accounts')
   const { clearSecondFactors } = await import('@/auth/clear-second-factors')
-  const b = browser(testApp().app)
+  // The staff sign-up runs on the admin host (decision 0067).
+  const b = staffBrowser(testApp().app)
   const joined = await joinAsStaff(b, 'Ada Okafor')
   const totpSecret = new URL(joined.totpURI).searchParams.get('secret') ?? ''
   if (state === 'revoked') {

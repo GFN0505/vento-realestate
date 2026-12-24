@@ -4,15 +4,14 @@ import { CONSOLE_ADMIN_ACTIVITY_WRITE_MS } from '@/auth/policy'
 import type { BaseContext } from '@/context'
 import { platformAdmins, sessions } from '@/db/schema'
 import { conflict, notFound } from '@/lib/errors'
-import { surfaceRefuses } from '@/lib/surface'
 import { PlatformError } from '@/platform/platform-error'
 import { type ActiveSuperAdmin, activeSuperAdmin } from '@/platform/super-admins'
 import { consoleWindow } from './console-window'
 import type { AuthSession, AuthUser } from './context'
 
 // The Vento console chain (admin-console plan §4.4): authed → superAdmin → consoleWindow →
-// platformErrors. The console carries no organization: the tab header is never read here. From
-// the cutover it answers only on the console surface (decision 0067).
+// platformErrors. The console carries no organization: the tab header is never read here. It
+// answers only on the console surface (decision 0067).
 
 type AuthedContext = BaseContext & { user: AuthUser; session: AuthSession }
 export type SuperAdminContext = AuthedContext & { admin: ActiveSuperAdmin }
@@ -30,15 +29,8 @@ function consoleNotFound(reason: 'console_window_closed' | 'console_two_step_req
  */
 export function superAdminMiddleware(options: { allowWithoutTwoStep?: boolean } = {}) {
   return baseOs.$context<AuthedContext>().middleware(async ({ context, next }) => {
-    // Defence in depth: the app surface's router won't hold the console after the cutover.
-    const offSurface = surfaceRefuses({
-      fits: context.surface === 'console',
-      enforce: context.consoleOnAdminHost,
-      rule: 'console_surface',
-      where: 'superAdmin',
-      surface: context.surface,
-    })
-    if (offSurface) throw notFound()
+    // Defence in depth: the app surface's router doesn't hold the console.
+    if (context.surface !== 'console') throw notFound()
     const admin = await activeSuperAdmin(context.db, context.user.id)
     if (!admin) throw notFound()
     if (!admin.twoFactorEnabled && !options.allowWithoutTwoStep) {

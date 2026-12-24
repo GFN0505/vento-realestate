@@ -8,7 +8,7 @@ description: Performance budgets and techniques for a fast app on mid-range Andr
 ## Budgets (enforced in CI where possible)
 | Metric | Budget |
 |---|---|
-| Web first-load JS (gzip) | ≤ 200 KB |
+| Web first-load JS (gzip), Home and the admin app's Dashboard | ≤ 200 KB (each app has its own `bundle:check`) |
 | Per-route chunk | ≤ 80 KB |
 | LCP (Moto G-class device, Fast 4G throttle) | ≤ 2.5 s |
 | INP | ≤ 200 ms |

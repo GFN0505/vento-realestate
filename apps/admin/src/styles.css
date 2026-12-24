@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@vento/ui/styles/tokens.css";
+@import "@vento/ui/styles/base.css";
+
+/* Tailwind only scans this app by itself: the shared components' classes live in the package. */
+@source "../../../packages/ui/src";

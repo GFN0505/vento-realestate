@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { Me } from '@vento/shared'
-import { authClient } from '@vento/ui/account/auth-client'
-import { resetForNewSession } from '@vento/ui/account/me-query'
+import { endSession } from '@vento/ui/account/sign-out'
 import { removeByPrefix } from '@vento/ui/lib/storage'
 import { clearPreview } from '@/features/preview/preview-role'
 import { clearRecentPages } from '@/features/shell/recent-pages'
@@ -22,19 +21,19 @@ export const forgetDiaryOfflineStart = () =>
 export async function signOut(queryClient: QueryClient) {
   const me = queryClient.getQueryData<Me>(orpc.account.me.queryKey())
   try {
-    await authClient.signOut()
-    // Office PCs are shared: page titles and entity choices shouldn't outlive the session.
-    if (me) clearRecentPages(me.user.id)
-    removeByPrefix('vento-entity:')
-    // Land & title memory (last parcel filed into, last lawyer, Add parcel's state and company).
-    removeByPrefix('vento:land:')
-    // The diary form's memory (last project and area).
-    removeByPrefix('vento:diary:')
-    // Record receipt's last account (ids only).
-    removeByPrefix('vento:finance:')
-    clearPreview()
-    forgetTabOrganization()
-    resetForNewSession(queryClient)
+    await endSession(queryClient, () => {
+      // Office PCs are shared: page titles and entity choices shouldn't outlive the session.
+      if (me) clearRecentPages(me.user.id)
+      removeByPrefix('vento-entity:')
+      // Land & title memory (last parcel filed into, last lawyer, Add parcel's state and company).
+      removeByPrefix('vento:land:')
+      // The diary form's memory (last project and area).
+      removeByPrefix('vento:diary:')
+      // Record receipt's last account (ids only).
+      removeByPrefix('vento:finance:')
+      clearPreview()
+      forgetTabOrganization()
+    })
   } finally {
     await forgetDiaryOfflineStart()
   }

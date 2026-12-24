@@ -5,14 +5,26 @@ import { usePanelMotion } from './use-panel-motion'
 /** The privacy notice and terms pages are published outside the app (not built yet). */
 export const LEGAL_LINKS = { privacy: '/privacy', terms: '/terms' } as const
 
-const HEADLINE = 'Command every development, from title to handover.'
+/** What the panel says. Each app's front door has its own (the console's names its staff). */
+export type BrandCopy = {
+  headline: string
+  line: string
+  /** Privacy and Terms links in the footer: for customers, who agree to them at sign-up. */
+  legal: boolean
+}
+
+export const CUSTOMER_BRAND: BrandCopy = {
+  headline: 'Command every development, from title to handover.',
+  line: 'Everything your development business runs on, in one calm, secure place.',
+  legal: true,
+}
 
 /**
  * The navy panel beside every auth form on desktop. It moves, calmly: a drifting aurora, the V
  * drawing itself, a pointer spotlight and a one-off headline entrance. All of it is behind
  * `motion-safe:` (reduced motion gets the finished, still panel) and pauses in hidden tabs.
  */
-export function BrandPanel() {
+export function BrandPanel({ brand = CUSTOMER_BRAND }: { brand?: BrandCopy }) {
   const ref = useRef<HTMLElement>(null)
   usePanelMotion(ref)
 
@@ -26,8 +38,8 @@ export function BrandPanel() {
       <div>
         <p className="max-w-[560px] text-balance font-heading font-semibold text-[40px] leading-[1.1] tracking-[-0.03em] xl:text-[48px]">
           {/* Screen readers get the sentence whole, not word by word. */}
-          <span className="sr-only">{HEADLINE}</span>
-          {HEADLINE.split(' ').map((word, index) => (
+          <span className="sr-only">{brand.headline}</span>
+          {brand.headline.split(' ').map((word, index) => (
             <span key={word} aria-hidden="true">
               <span
                 className="inline-block motion-safe:animate-auth-word"
@@ -39,10 +51,10 @@ export function BrandPanel() {
           ))}
         </p>
         <p className="mt-5 max-w-[460px] text-pretty text-auth-panel-muted text-base leading-relaxed motion-safe:animate-auth-word motion-safe:[animation-delay:420ms] xl:text-lg">
-          Everything your development business runs on, in one calm, secure place.
+          {brand.line}
         </p>
       </div>
-      <AuthFooter />
+      <AuthFooter legal={brand.legal} />
     </aside>
   )
 }
@@ -82,16 +94,20 @@ function PanelBackdrop() {
   )
 }
 
-function AuthFooter() {
+function AuthFooter({ legal }: { legal: boolean }) {
   return (
     <div className="flex flex-wrap gap-4 text-auth-panel-muted text-xs">
       <span>© 2026 Vento Real Estate</span>
-      <a href={LEGAL_LINKS.privacy} className="hover:text-sidebar-foreground hover:underline">
-        Privacy
-      </a>
-      <a href={LEGAL_LINKS.terms} className="hover:text-sidebar-foreground hover:underline">
-        Terms
-      </a>
+      {legal && (
+        <>
+          <a href={LEGAL_LINKS.privacy} className="hover:text-sidebar-foreground hover:underline">
+            Privacy
+          </a>
+          <a href={LEGAL_LINKS.terms} className="hover:text-sidebar-foreground hover:underline">
+            Terms
+          </a>
+        </>
+      )}
     </div>
   )
 }

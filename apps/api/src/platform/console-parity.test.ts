@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { type DbOrTx, db as pool } from '@/db/client'
 import { auditEvents, platformAuditEvents } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
-import { appRouter as router } from '@/router'
+import { consoleSurfaceRouter as router } from '@/router'
 import { uniqueEmail, withRollback } from '@/test/db'
 import {
   addAddOnRow,
