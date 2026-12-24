@@ -1,5 +1,5 @@
 import type { PoRow } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { deliverByCell } from './procurement-words'
 
 const tones = {

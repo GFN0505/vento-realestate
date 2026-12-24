@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { CONTACT_KIND_LABELS, type ContactRow, countryName, segmentLabel } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { phoneText } from './contact-words'
 import { RoleChips } from './role-chips'
 

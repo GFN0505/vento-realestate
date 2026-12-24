@@ -1,9 +1,9 @@
 import type { SubscriptionDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { DownloadIcon, LoaderCircleIcon, MailIcon, Share2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
 import type { useLetterActions } from './use-letter-actions'
 
 type Letter = SubscriptionDetail['letters'][number]

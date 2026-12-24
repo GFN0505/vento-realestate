@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { LandHomeError as HomeError } from '@/features/land/home/land-home-error'
 import { landBlockersQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -7,7 +8,6 @@ import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { projectsHomeQuery } from '@/features/projects/projects-queries'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
 import { canViewModule } from '@/features/shell/nav'
-import { todayInLagos } from '@/lib/format'
 import { attentionRows } from './attention-sources'
 
 const TITLE = 'Needs attention'

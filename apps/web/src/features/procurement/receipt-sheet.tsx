@@ -1,24 +1,24 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GrnRow, PoDetail } from '@vento/shared'
-import { EllipsisIcon, Undo2Icon } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Sheet } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@vento/ui/ui/dropdown-menu'
+import { Sheet } from '@vento/ui/ui/sheet'
+import { Skeleton } from '@vento/ui/ui/skeleton'
+import { EllipsisIcon, Undo2Icon } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { amountText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import { SheetFrame } from '@/features/team/sheet-frame'
-import { formatDate } from '@/lib/format'
 import { client, orpc } from '@/lib/orpc'
-import { cn } from '@/lib/utils'
 import { invalidateProcurement, poQuery } from './procurement-queries'
 import { hasQuantity } from './quantity-math'
 import { ReasonDialog } from './reason-dialog'

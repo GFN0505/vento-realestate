@@ -1,7 +1,7 @@
 import type { SubscriptionDetail } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { CircleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { client } from '@/lib/orpc'
 import {
   allocatedToast,

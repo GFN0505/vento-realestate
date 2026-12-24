@@ -1,4 +1,4 @@
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 import { type PosListSearch, validatePosListSearch } from './pos-list-search'
 
 /*

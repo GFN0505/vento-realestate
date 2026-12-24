@@ -1,5 +1,5 @@
 import type { EndKind, SubscriptionDetail } from '@vento/shared'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { confirmWords, END_COPY } from './ending-words'
 
 type Props = {

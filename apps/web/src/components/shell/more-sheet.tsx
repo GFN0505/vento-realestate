@@ -1,4 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { Avatar } from '@vento/ui/components/avatar'
+import { cn } from '@vento/ui/lib/utils'
+import { sheetRow } from '@vento/ui/shell/sheet-row'
+import { ThemeSegments } from '@vento/ui/shell/theme-segments'
+import { Badge } from '@vento/ui/ui/badge'
+import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -8,30 +14,16 @@ import {
   LogOutIcon,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { Avatar } from '@/components/avatar'
-import { Badge } from '@/components/ui/badge'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHandle,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { canPreview, useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { moreItems, type NavTag, navTag } from '@/features/shell/nav'
 import { navHref } from '@/features/shell/nav-paths'
 import { shellUi } from '@/features/shell/shell-ui'
 import { useShellActions } from '@/features/shell/use-shell-actions'
-import { cn } from '@/lib/utils'
 import { CountPill, useApprovalsWaiting, waitingWords } from './approvals-count'
 import { PreviewRolesSheet } from './preview-roles-sheet'
-import { ThemeSegments } from './theme-segments'
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void }
-
-export const sheetRow =
-  'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] outline-hidden transition-colors active:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground'
 
 /** Phones: the rest of the role's modules and the account menu (spec "More"). */
 export function MoreSheet({ open, onOpenChange }: Props) {

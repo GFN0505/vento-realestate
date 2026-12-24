@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import type { DraftBeacon, DraftProblems } from './boundary-values'
 import { beaconLabel } from './boundary-words'
 

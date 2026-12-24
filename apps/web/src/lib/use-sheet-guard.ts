@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router'
+import { isReloading } from '@vento/ui/lib/reload'
 import { useEffect, useRef, useState } from 'react'
-import { isReloading } from './reload'
 
 const paramOf = (search: unknown, param: string) =>
   (search as Record<string, unknown> | undefined)?.[param]

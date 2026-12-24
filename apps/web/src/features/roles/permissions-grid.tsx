@@ -6,10 +6,10 @@ import {
   type PermissionModule,
   type PermissionSet,
 } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { InfoIcon, LockIcon } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import { ACTION_LABELS, APPROVE_TOOLTIP, MODULE_LINES, SETTINGS_ACTIONS_LINE } from './module-lines'
 import { CEILING_REASON, CEILING_REASON_ID, PermissionCell } from './permission-cell'
 

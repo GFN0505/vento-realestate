@@ -1,6 +1,6 @@
 import { type GrnLine, type GrnRow, REJECT_REASON_LABELS } from '@vento/shared'
+import { formatDayMonth } from '@vento/ui/lib/format'
 import { amountText, quantityText } from '@/features/projects/costs/boq-words'
-import { formatDayMonth } from '@/lib/format'
 import { hasQuantity } from './quantity-math'
 
 /*

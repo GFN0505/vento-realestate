@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/page-header'
+import { PageHeader } from '@vento/ui/components/page-header'
 import type { SecurityIntent } from '@/features/settings/security-search'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { SecurityCards } from './security-cards'

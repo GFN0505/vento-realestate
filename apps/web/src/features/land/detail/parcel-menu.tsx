@@ -1,4 +1,12 @@
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import {
   ArchiveIcon,
   EllipsisIcon,
   FolderPlusIcon,
@@ -8,14 +16,6 @@ import {
   PencilIcon,
   UploadIcon,
 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
 import { ENCUMBRANCE_COPY } from '../encumbrance-words'
 import { LAND_COPY } from '../land-words'
 import { DETAIL_COPY } from './detail-words'

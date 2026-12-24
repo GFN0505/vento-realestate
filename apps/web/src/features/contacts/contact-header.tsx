@@ -1,4 +1,8 @@
 import { type ContactDetail, segmentLabel } from '@vento/shared'
+import { Avatar } from '@vento/ui/components/avatar'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { Button } from '@vento/ui/ui/button'
+import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import {
   ArchiveRestoreIcon,
   EllipsisIcon,
@@ -9,10 +13,6 @@ import {
   UserPlusIcon,
 } from 'lucide-react'
 import { type ComponentType, useCallback, useRef } from 'react'
-import { Avatar } from '@/components/avatar'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { preloadNewSubscription } from '@/features/subscriptions/new/new-subscription-lazy'
 import type { ContactMenuActions } from './contact-menu'

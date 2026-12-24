@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ListTeamOutput, TeamMemberRow } from '@vento/shared'
+import { resetConnectionForTests } from '@vento/ui/lib/connection'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resetConnectionForTests } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { useChangeRole } from './use-change-role'
 

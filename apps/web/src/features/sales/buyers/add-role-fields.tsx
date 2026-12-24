@@ -1,6 +1,6 @@
 import type { ContactDetail } from '@vento/shared'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import type { BuyerFields, BuyerProblems } from './buyer-values'
 import { CountryField } from './country-field'
 

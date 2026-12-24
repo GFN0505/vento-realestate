@@ -1,9 +1,9 @@
 import { addDays, DIARY_BACK_DAYS } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { formatDayMonth } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
 import { Controller, type UseFormReturn } from 'react-hook-form'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import { formatDayMonth } from '@/lib/format'
 import { FieldError } from './choice-chips'
 import type { EntryFormValues } from './entry-values'
 

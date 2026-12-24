@@ -1,18 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { isApplePlatform } from '@vento/ui/lib/platform'
+import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { Button } from '@vento/ui/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHandle,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { notify } from '@/lib/notify'
-import { isApplePlatform } from '@/lib/platform'
 import { sessionExpired } from '@/lib/session-expired'
-import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { kindsWords } from '../outbox/kind-words'
 import {
   countKinds,

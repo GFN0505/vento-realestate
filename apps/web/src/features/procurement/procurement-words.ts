@@ -1,5 +1,5 @@
 import type { PoRow, RequestRow } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
+import type { StatusTone } from '@vento/ui/components/status-badge'
 import { amountText, quantityText } from '@/features/projects/costs/boq-words'
 import { naira } from '@/features/projects/costs/money-words'
 import type { PoChip } from '@/features/projects/detail/project-search'

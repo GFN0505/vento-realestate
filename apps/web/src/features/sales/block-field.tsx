@@ -1,5 +1,5 @@
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { describedBy } from './form-parts'
 
 type Props = {

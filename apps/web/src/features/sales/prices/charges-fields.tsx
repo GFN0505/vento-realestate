@@ -4,11 +4,11 @@ import {
   PRICE_CHARGE_DUES,
   type PriceChargeDue,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Button } from '@vento/ui/ui/button'
+import { Input } from '@vento/ui/ui/input'
 import { PlusIcon, XIcon } from 'lucide-react'
 import { MoneyInput } from '@/components/money-input'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { describedBy, LabeledField } from '../form-parts'
 import { blankCharge, type ChargeFields, type ListProblems } from './price-list-values'
 

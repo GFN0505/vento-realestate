@@ -1,8 +1,8 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 import { type OwedSearch, validateOwedSearch } from './owed-search'
 
 /*

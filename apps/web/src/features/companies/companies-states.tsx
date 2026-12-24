@@ -1,9 +1,9 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ArchiveIcon, Building2Icon, CloudOffIcon, PlusIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { preloadCompanySheet } from '@/features/shell/shell-ui'
-import { cn } from '@/lib/utils'
 
 /** Loading, in the final layout: rows on desktop, cards on phones. */
 export function CompaniesSkeleton({ phone }: { phone: boolean }) {

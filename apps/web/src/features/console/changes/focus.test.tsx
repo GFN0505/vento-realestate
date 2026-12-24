@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import { describe, expect, it } from 'vitest'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { focusFirstField, rememberOpener, useReturnFocus } from './focus'
 
 function openOn(panel: HTMLElement) {

@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import type { ContractDownload } from './use-contract-actions'
 
 /** Remove is quiet until pointed at: muted, destructive on hover and focus (ghost's -ml-2). */

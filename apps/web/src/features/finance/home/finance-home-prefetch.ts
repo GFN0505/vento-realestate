@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { financeHomeQuery } from './finance-home-queries'
 
 /** Home's loader starts `finance.home` through this small chunk, beside the page's own code. */

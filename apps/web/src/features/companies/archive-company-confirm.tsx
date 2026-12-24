@@ -1,5 +1,5 @@
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { useRef } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { dependantsLine } from './archive-words'
 import type { ArchiveActions } from './use-archive-company'
 

@@ -4,7 +4,7 @@ import {
   HIDDEN_OVERLAP_MESSAGE,
   type OverlapResult,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 import { hectaresText } from '../land-words'
 
 /*

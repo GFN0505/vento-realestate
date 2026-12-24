@@ -1,4 +1,4 @@
-import { dateParam, oneOf, pageParam, uuidParam } from '@/lib/search-params'
+import { dateParam, oneOf, pageParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The Site diary page's address: `/diary?filter=delays&entry=<id>`. Hand-written, not zod: route

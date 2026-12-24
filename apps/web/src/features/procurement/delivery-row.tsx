@@ -1,7 +1,7 @@
 import type { GrnRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import { naira } from '@/features/projects/costs/money-words'
-import { cn } from '@/lib/utils'
 import { receiptMeta, receiptSummary } from './receipt-words'
 
 /**

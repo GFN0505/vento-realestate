@@ -1,11 +1,11 @@
 import type { Encumbrance, EncumbranceFile } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { FileTextIcon, PencilIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
 import { WaitingForApproval } from '@/features/approvals/send/waiting-for-approval'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import {
   blocksSalesText,
   clearedLine,

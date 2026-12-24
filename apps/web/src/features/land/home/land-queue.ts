@@ -6,10 +6,10 @@ import {
   TITLE_DOCUMENTS,
   type TitleStageType,
 } from '@vento/shared'
+import { formatDate, formatDayMonth } from '@vento/ui/lib/format'
 import { encumbranceLabel } from '@/features/land/encumbrance-words'
 import { stageLabel } from '@/features/land/land-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
-import { formatDate, formatDayMonth } from '@/lib/format'
 
 /*
  * The Land & legal queue in words (spec "Role homes"): a registry query to answer, a follow-up

@@ -1,5 +1,5 @@
 import { AUDIT_MODULE_LABELS, type AuditRow } from '@vento/shared'
-import { Avatar } from '@/components/avatar'
+import { Avatar } from '@vento/ui/components/avatar'
 import { changeText, whenText, whereText, whoAndWhat } from './audit-words'
 
 const th =

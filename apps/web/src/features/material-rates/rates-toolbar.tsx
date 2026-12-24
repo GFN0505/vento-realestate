@@ -1,5 +1,5 @@
-import { FilterChips } from '@/components/filter-chips'
-import { SearchField } from '@/components/search-field'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { SearchField } from '@vento/ui/components/search-field'
 import { CHIP_ROW } from '@/features/projects/costs/chip-row'
 import type { RatesSearch } from './rates-search'
 import { RATES_CHIPS, RATES_COPY, type RatesChip } from './rates-words'

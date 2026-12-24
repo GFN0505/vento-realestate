@@ -7,7 +7,7 @@ import {
   type TitleStage,
   type TitleStageStatus,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 import { stageLabel } from '../land-words'
 
 /*

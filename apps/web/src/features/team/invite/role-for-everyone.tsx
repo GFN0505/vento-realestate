@@ -1,8 +1,8 @@
 import type { Role } from '@vento/shared'
+import { FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@vento/ui/ui/select'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { type Ref, useId } from 'react'
-import { FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { RoleOptions } from '@/features/roles/start-from-select'
 import { approveNote, twoStepNote } from '../role-notes'
 

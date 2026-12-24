@@ -1,6 +1,8 @@
 import { useMatches } from '@tanstack/react-router'
+import { InShellContext } from '@vento/ui/components/errors/error-state'
+import { OfflineBanner } from '@vento/ui/shell/offline-banner'
+import { useRouteFocus } from '@vento/ui/shell/use-route-focus'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
-import { InShellContext } from '@/components/errors/error-state'
 import { LazyForbiddenPage } from '@/components/errors/lazy-pages'
 import { passkeyOfferPending } from '@/features/auth/passkey-offer-flag'
 import { useFeatureLoss, useNotFoundRefetch } from '@/features/availability/use-availability-sync'
@@ -15,11 +17,9 @@ import {
   preloadPalette,
   useOverlay,
 } from '@/features/shell/shell-ui'
-import { useRouteFocus } from '@/features/shell/use-route-focus'
 import { useShellSync } from '@/features/shell/use-shell-sync'
 import { useShortcuts } from '@/features/shell/use-shortcuts'
 import { MobileTabs } from './mobile-tabs'
-import { OfflineBanner } from './offline-banner'
 import { PreviewBanner } from './preview-banner'
 import { Sidebar } from './sidebar'
 import { TopBar } from './top-bar'

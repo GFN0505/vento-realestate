@@ -1,7 +1,7 @@
+import { VentoMark } from '@vento/ui/components/vento-mark'
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { VentoMark } from '@/components/vento-mark'
-import { cn } from '@/lib/utils'
 
 const ALL_STEPS = [
   { label: 'Organization', hint: 'Name, state, financial year' },

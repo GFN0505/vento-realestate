@@ -1,5 +1,5 @@
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import type { BuyerField, BuyerFields, BuyerProblems } from '../buyers/buyer-values'
 import { CountryField } from '../buyers/country-field'
 import { PhoneField } from '../buyers/phone-field'

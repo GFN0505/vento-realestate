@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { moneyText, type SubscriptionRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { cn } from '@/lib/utils'
 import { ngnBeside, statusBadge } from '../subscription-words'
 import { PaidMeter } from './paid-meter'
 

@@ -1,7 +1,7 @@
 import type { ApplicationForm } from '@vento/shared'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
+import { Button } from '@vento/ui/ui/button'
 import { RotateCcwIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { type FormValues, formDifferences, valuesFrom } from './application-form-values'
 import { FORM_COPY } from './application-form-words'
 

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '@vento/ui/ui/button'
 import { FlagIcon, PackagePlusIcon, PlusIcon, TrendingUpIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { AddEntryLink } from '@/features/site-diary/feed/add-entry-link'
 import { ImportBoqLink } from '../costs/boq-states'
 import { boqListQuery } from '../costs/costs-queries'

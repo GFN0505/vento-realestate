@@ -1,8 +1,8 @@
 import { FINISH_STATE_LABELS, FINISH_STATES, type FinishState } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { type ReactNode, useId } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { describedBy, LabeledField } from '../form-parts'
 import type { SettingsKey } from './sales-settings-values'
 

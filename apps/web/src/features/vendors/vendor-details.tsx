@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { type PoRow, PURCHASE_ORDER_STATUS_LABELS, type VendorDetail } from '@vento/shared'
+import { StatusBadge, type StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { ClipboardListIcon, PlusIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge, type StatusTone } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
 import { phoneText } from '@/features/contacts/contact-words'
 import { compactNaira, naira } from '@/features/projects/costs/money-words'
-import { formatDate } from '@/lib/format'
 
 const link =
   'font-medium text-link underline-offset-4 hover:underline max-md:-my-3 max-md:inline-block max-md:py-3'

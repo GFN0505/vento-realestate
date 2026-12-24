@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import { useEffect, useRef } from 'react'
-import { cn } from '@/lib/utils'
 import type { ProjectTab } from './project-search'
 
 const LABELS: Record<ProjectTab, string> = {

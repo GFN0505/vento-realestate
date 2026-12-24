@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { ApplicationInterest, KycStatus } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckIcon, FileSignatureIcon, LockIcon, UserIcon } from 'lucide-react'
 import { type RefObject, useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
 import { doneLine, REVIEW_COPY } from './review-words'
 
 type Props = {

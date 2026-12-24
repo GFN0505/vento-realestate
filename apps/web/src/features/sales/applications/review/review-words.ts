@@ -7,7 +7,7 @@ import {
   CONTACT_ROLE_LABELS,
   type KycStatus,
 } from '@vento/shared'
-import { formatDate, formatDayMonth } from '@/lib/format'
+import { formatDate, formatDayMonth } from '@vento/ui/lib/format'
 
 // The application review's words (Sales spec UI copy "Application review", slice 4 plan §8).
 // An ID number is only ever its mask here (decision 0041).

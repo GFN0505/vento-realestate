@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { AuthHeader, AuthLayout } from '@/components/auth/auth-layout'
-import { Button } from '@/components/ui/button'
+import { AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
+import { Button } from '@vento/ui/ui/button'
 
 /**
  * Someone removed from their only organization: "You no longer have access to Vento Homes Ltd."

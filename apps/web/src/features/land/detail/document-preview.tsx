@@ -1,15 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
-import { CloudOffIcon, DownloadIcon, ExternalLinkIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@vento/ui/ui/dialog'
+import { Skeleton } from '@vento/ui/ui/skeleton'
+import { CloudOffIcon, DownloadIcon, ExternalLinkIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { fetchDocumentLink, linkErrorText } from './use-document-link'
 
 export type PreviewVersion = {

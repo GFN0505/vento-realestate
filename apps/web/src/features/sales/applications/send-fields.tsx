@@ -1,6 +1,6 @@
 import type { OfferedPlanTemplate } from '@vento/shared'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Button } from '@vento/ui/ui/button'
 import { describedBy, LabeledField } from '../form-parts'
 import type { InterestOption } from './use-send-options'
 

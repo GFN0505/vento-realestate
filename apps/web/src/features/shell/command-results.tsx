@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router'
+import { browserSupportsPasskeys } from '@vento/ui/lib/passkey-support'
+import { setTheme, useTheme } from '@vento/ui/lib/theme'
+import { THEME_OPTIONS } from '@vento/ui/shell/theme-icons'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   Building2Icon,
   BuildingIcon,
@@ -27,8 +31,6 @@ import {
   WorkflowIcon,
 } from 'lucide-react'
 import { PreviewRoles } from '@/components/shell/preview-roles'
-import { THEME_OPTIONS } from '@/components/shell/theme-icons'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useFeature } from '@/features/availability/use-available-features'
 import { checklistQuery } from '@/features/checklist/checklist-queries'
 import { showChecklist } from '@/features/checklist/checklist-visibility'
@@ -50,9 +52,7 @@ import { SECTION_COPY } from '@/features/settings/section-copy'
 import { type SettingsKey, type SettingsPath, visibleSections } from '@/features/settings/sections'
 import type { SecurityIntent } from '@/features/settings/security-search'
 import { NAV_COPY } from '@/features/shell/nav-copy'
-import { browserSupportsPasskeys } from '@/lib/passkey-support'
 import { can } from '@/lib/permissions'
-import { setTheme, useTheme } from '@/lib/theme'
 import { FINANCE_GO_PATHS, FinanceCommands } from './finance-commands'
 import { canView, type NavPath, navItemForModule, navTag, visibleNav } from './nav'
 import { readRecentPages } from './recent-pages'

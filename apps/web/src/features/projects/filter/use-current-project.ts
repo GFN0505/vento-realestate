@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { useEffect, useRef } from 'react'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { notify } from '@/lib/notify'
-import { uuidParam } from '@/lib/search-params'
 import { projectOptionsQuery, projectQuery } from '../projects-queries'
 import {
   PROJECT_NOT_AVAILABLE,

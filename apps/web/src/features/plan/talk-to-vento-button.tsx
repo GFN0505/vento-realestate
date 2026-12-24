@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { talkToVentoHref } from './talk-to-vento'
 

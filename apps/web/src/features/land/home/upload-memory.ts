@@ -1,4 +1,4 @@
-import { readJson, writeJson } from '@/lib/storage'
+import { readJson, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Upload document remembers, per organization on this device, the parcel last filed into: on a

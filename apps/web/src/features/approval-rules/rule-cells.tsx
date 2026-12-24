@@ -1,6 +1,6 @@
 import type { ApprovalRuleRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { TriangleAlertIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 /** Every company the rule names is archived: kept, greyed, and applies again on restore. */
 export function allArchived(row: Pick<ApprovalRuleRow, 'entities'>): boolean {

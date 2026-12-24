@@ -8,8 +8,8 @@ import {
   REVERSAL_REASON_LABELS,
   type ReceiptDetail,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { rateWords } from '@/features/subscriptions/subscription-words'
-import { formatDate } from '@/lib/format'
 
 /** "RCT-0031 · ₦29,750,000.00". */
 export function receiptTitle(r: Pick<ReceiptDetail, 'number' | 'amount' | 'currency'>): string {

@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam } from '@vento/ui/lib/search-params'
 
 /*
  * Sales → Buyers' address (Sales slice 2 plan §8): `/sales/buyers?kyc=pending&segment=diaspora_uk`

@@ -1,4 +1,4 @@
-import { connection } from '@/lib/connection'
+import { connection } from '@vento/ui/lib/connection'
 import { notify } from '@/lib/notify'
 import { DIARY_TOAST } from '../diary-toast'
 import { removeEntry, saveEntry } from '../outbox/outbox'

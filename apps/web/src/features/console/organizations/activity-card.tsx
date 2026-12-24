@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ActivityItem } from '../activity/activity-item'
 import { CardNote, DetailCard } from '../ui/detail-card'
 import { organizationActivityQuery } from './queries'

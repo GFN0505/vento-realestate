@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
 }))
-vi.mock('@/lib/passkey-support', () => ({
+vi.mock('@vento/ui/lib/passkey-support', () => ({
   browserSupportsPasskeys: () => true,
   supportsPasskeyAutofill: async () => false,
 }))

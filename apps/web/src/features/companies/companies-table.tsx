@@ -1,7 +1,7 @@
 import type { Entity } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
 import { companyTypeLabel, NOT_ADDED } from './company-rights'
 
 const th =

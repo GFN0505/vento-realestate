@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { ErrorState, ErrorText } from '@vento/ui/components/errors/error-state'
+import { Button } from '@vento/ui/ui/button'
 import { CircleHelpIcon } from 'lucide-react'
-import { ErrorState, ErrorText } from '@/components/errors/error-state'
-import { Button } from '@/components/ui/button'
 import { ConsoleShell } from './console-shell'
 import { useConsoleTitle } from './use-console-title'
 

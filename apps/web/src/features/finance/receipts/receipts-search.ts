@@ -1,4 +1,4 @@
-import { dateParam, oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { dateParam, oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Finance → Receipts' address (payments plan §8): `/finance/receipts?status=held&q=ada` and a

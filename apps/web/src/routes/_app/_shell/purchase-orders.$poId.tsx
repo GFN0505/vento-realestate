@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { PoRoute } from '@/features/procurement/po-pages'
 import { validatePoSearch } from '@/features/procurement/po-search'
 import { poQuery } from '@/features/procurement/procurement-queries'
 import { moduleGuard } from '@/features/shell/module-route'
-import { isUuid } from '@/lib/search-params'
 
 // Purchase orders (Projects slice 4), behind `projects.procurement` (a 404 without it, through
 // the Purchase orders entry's guard): `/purchase-orders/new` drafts one, `/purchase-orders/<id>`

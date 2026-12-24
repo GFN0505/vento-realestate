@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TimelineItem, type TimelineMark } from '@/components/timeline-item'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
 import { TeamPagination } from '@/features/team/team-pagination'
-import { cn } from '@/lib/utils'
 import { ACTIVITY_PAGE_SIZE, projectActivityQuery } from '../projects-queries'
 
 type Event = NonNullable<ReturnType<typeof useActivity>['data']>['items'][number]

@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { ParcelDetail } from '@vento/shared'
+import { apiErrorMessage, errorReason } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { apiErrorMessage, errorReason } from '@/lib/api-errors'
 import { parcelQuery, refreshParcel } from '../../parcels-queries'
 
 /**

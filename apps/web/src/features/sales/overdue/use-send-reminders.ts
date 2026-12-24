@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { inQuietHours, type ReminderPreviewItem } from '@vento/shared'
-import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   apiErrorMessage,
   errorReason,
   isHandledElsewhere,
   OFFLINE_SAVE_ERROR,
-} from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
+} from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { useState } from 'react'
+import { toast } from 'sonner'
 import { client, orpc } from '@/lib/orpc'
 import { SALES_TOAST } from '../sales-toast'
 import { invalidateChase } from './overdue-queries'

@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type RateRow, withdrawRateInput } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { type RefObject, useId, useRef, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
 import { withdrawRate } from './material-changes'
 import { naira } from './rates-words'
 

@@ -1,11 +1,11 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { SubscriptionsRoute } from '@/features/subscriptions/subscriptions-door'
 import {
   prefetchSubscription,
   prefetchSubscriptions,
 } from '@/features/subscriptions/subscriptions-queries'
 import type { SubscriptionsSearch } from '@/features/subscriptions/subscriptions-search'
-import { isUuid } from '@/lib/search-params'
 
 // Sales → Subscriptions (slice 3 plan §8): the list at `/sales/subscriptions` and a subscription at
 // `/sales/subscriptions/<id>`, one route with an optional id (each route adds to Home's first

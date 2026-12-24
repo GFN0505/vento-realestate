@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { type BuyerRow, CONTACT_KIND_LABELS, countryName, segmentLabel } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { phoneText } from '@/features/contacts/contact-words'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { kycBadge, OUTLINE_BADGE } from '../kyc/kyc-words'
 import type { BuyersSearch } from './buyers-search'
 

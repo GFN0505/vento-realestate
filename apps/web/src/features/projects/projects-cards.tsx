@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ProjectRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { compactNaira, isPositive } from './costs/money-words'
 import { NextMilestone } from './next-milestone'
 import { ProgressBar } from './progress-bar'

@@ -5,10 +5,10 @@ import {
   type NigerianState,
   stateLabel,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { useId } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 
 /*
  * State and LGA, both native selects (phones open their own picker; 37 states and up to 44 LGAs

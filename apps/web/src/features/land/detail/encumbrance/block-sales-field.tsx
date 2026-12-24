@@ -1,8 +1,8 @@
 import { alwaysBlocksMessage } from '@vento/shared'
+import { Switch } from '@vento/ui/ui/switch'
 import { LockIcon } from 'lucide-react'
 import { useId } from 'react'
 import { Controller, type UseFormReturn, useWatch } from 'react-hook-form'
-import { Switch } from '@/components/ui/switch'
 import {
   blocksSales,
   type EncumbranceContext,

@@ -6,7 +6,7 @@ import {
   PHASE_LABELS,
   type ProjectPhase,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 import { quantityText } from './boq-words'
 import { naira, signedNaira } from './money-words'
 

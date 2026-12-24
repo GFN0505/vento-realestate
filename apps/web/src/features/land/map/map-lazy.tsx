@@ -1,6 +1,6 @@
 import './map-frame.css'
+import { cn } from '@vento/ui/lib/utils'
 import { lazy, Suspense } from 'react'
-import { cn } from '@/lib/utils'
 import type { BoundaryMapProps, LandMapProps } from './land-map'
 
 /*

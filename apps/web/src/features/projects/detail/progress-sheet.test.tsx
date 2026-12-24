@@ -2,8 +2,8 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ProjectDetail } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { DetailSheets } from './detail-sheets'
@@ -24,8 +24,8 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/orpc')>()),
   client: { projects: { progress: api, get: getProject } },
 }))
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => net.online, reportNetworkFailure: () => {} },

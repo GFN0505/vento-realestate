@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from '@tanstack/react-router'
 import type { Dashboard } from '@vento/shared/console'
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { count, plural } from '../words'
 
 function NumberTile({

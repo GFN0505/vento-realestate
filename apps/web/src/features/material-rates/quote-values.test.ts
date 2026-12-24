@@ -1,5 +1,5 @@
+import { todayInLagos } from '@vento/ui/lib/format'
 import { describe, expect, it } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import { blankQuote, quoteInput } from './quote-values'
 
 const cement = { id: '0193a000-0000-7000-8000-000000000600', name: 'Cement 42.5R', unit: 'bag' }

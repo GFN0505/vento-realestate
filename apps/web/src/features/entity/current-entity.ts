@@ -1,5 +1,5 @@
 import type { Entity } from '@vento/shared'
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 
 /*
  * Decision 0014: the current entity is a view filter held in the page address (`?entity=`) and

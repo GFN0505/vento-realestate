@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { InfoIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import { orpc } from '@/lib/orpc'
-import { cn } from '@/lib/utils'
 import { type OrgWideRefusal, orgWideRefusalText } from './org-wide-access'
 
 /** A calm line above something the viewer can see but not change, saying who can. */

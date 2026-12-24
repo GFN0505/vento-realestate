@@ -1,5 +1,5 @@
 import { type Beacon, beaconName, type ParcelBoundary, sideLengths } from '@vento/shared'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { BOUNDARY_COPY, closingSideLine } from '../boundary/boundary-words'
 
 /** Below this the beacons are cards: a table would scroll sideways (UI review). */

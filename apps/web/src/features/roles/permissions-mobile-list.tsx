@@ -1,7 +1,7 @@
 import { MODULE_LABELS, PERMISSION_MODULES, type PermissionModule } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 import { ModuleActionsSheet } from './module-actions-sheet'
 import { actionsInWords } from './module-lines'
 import type { GridProps } from './permissions-grid'

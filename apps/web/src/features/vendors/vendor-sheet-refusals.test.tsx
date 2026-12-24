@@ -15,8 +15,8 @@ const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 const online = vi.hoisted(() => ({ value: true }))
 
 vi.mock('sonner', () => ({ toast: toasts }))
-vi.mock('@/lib/connection', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/connection')>()),
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vento/ui/lib/connection')>()),
   useOnline: () => online.value,
   connection: { isOnline: () => online.value },
 }))

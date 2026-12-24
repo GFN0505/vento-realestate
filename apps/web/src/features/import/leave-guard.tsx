@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { FLOW_COPY } from './import-copy'
 
 /** Where the person is and where they're going: the path and the address's search. */

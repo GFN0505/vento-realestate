@@ -1,7 +1,7 @@
 import { isLimitKey, type LimitKey } from '@vento/shared'
+import { dataString, isPlanLimit } from '@vento/ui/lib/error-data'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { CircleFadingArrowUpIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { dataString, isPlanLimit } from '@/lib/error-data'
 import { TalkToVentoButton } from './talk-to-vento-button'
 
 const ABOUT: Record<LimitKey, string> = {

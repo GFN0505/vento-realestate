@@ -6,13 +6,13 @@ import {
   type PermissionModule,
   RULE_ACTION_KEYS,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Checkbox } from '@vento/ui/ui/checkbox'
+import { FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import { LockIcon } from 'lucide-react'
 import { Controller, type UseFormReturn } from 'react-hook-form'
-import { NativeSelect } from '@/components/native-select'
-import { Checkbox } from '@/components/ui/checkbox'
-import { FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { entitiesQuery } from '@/features/entity/use-current-entity'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
 import { EntityAccessField } from '@/features/team/entity-access-field'

@@ -1,10 +1,19 @@
 import { type ErrorComponentProps, useRouter } from '@tanstack/react-router'
+import { OfflinePage } from '@vento/ui/components/errors/offline-page'
+import {
+  chunkFailureAction,
+  lastChunkReloadAt,
+  reloadForNewVersion,
+} from '@vento/ui/lib/chunk-errors'
+import { connection } from '@vento/ui/lib/connection'
+import {
+  errorReference,
+  isChunkLoadFailure,
+  isNetworkFailure,
+  isNotFound,
+} from '@vento/ui/lib/error-data'
 import { useCallback, useEffect } from 'react'
 import { LazyServerErrorPage } from '@/components/errors/lazy-pages'
-import { OfflinePage } from '@/components/errors/offline-page'
-import { chunkFailureAction, lastChunkReloadAt, reloadForNewVersion } from '@/lib/chunk-errors'
-import { connection } from '@/lib/connection'
-import { errorReference, isChunkLoadFailure, isNetworkFailure, isNotFound } from '@/lib/error-data'
 import { ConsoleNotFoundPage } from './console-not-found'
 import { ConsoleShell } from './console-shell'
 

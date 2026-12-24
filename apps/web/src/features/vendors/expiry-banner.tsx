@@ -1,7 +1,7 @@
 import type { VendorDetail } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { Clock3Icon, TriangleAlertIcon, UploadIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { expiryBanner } from './vendor-words'
 
 const TONE = {

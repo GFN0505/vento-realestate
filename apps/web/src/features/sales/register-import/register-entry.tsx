@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { EllipsisIcon, FileSpreadsheetIcon, HistoryIcon } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon, FileSpreadsheetIcon, HistoryIcon } from 'lucide-react'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
-import { cn } from '@/lib/utils'
 import { preloadRegisterHistory } from './register-history'
 
 const item = 'max-md:min-h-11'

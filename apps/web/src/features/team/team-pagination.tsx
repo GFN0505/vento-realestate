@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 type Props = { page: number; pageSize: number; total: number; onPage: (page: number) => void }
 

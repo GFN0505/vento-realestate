@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import { PageHeader } from '@vento/ui/components/page-header'
 import { useEffect, useRef, useState } from 'react'
-import { PageHeader } from '@/components/page-header'
 import { JobGone, RecheckDialog } from '@/features/import/flow-notices'
 import { ImportSteps } from '@/features/import/import-steps'
 import { LeaveGuard } from '@/features/import/leave-guard'

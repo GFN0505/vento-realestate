@@ -1,5 +1,5 @@
 import type { ProjectRow } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { percentText, phaseText } from './project-words'
 
 /**

@@ -1,11 +1,11 @@
 import { PROCUREMENT_REASON_MAX, PROCUREMENT_REASON_MIN } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 
 type Props = {
   open: boolean

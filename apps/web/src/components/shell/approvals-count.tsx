@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
+import { Badge } from '@vento/ui/ui/badge'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { BadgeCheckIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
-import { cn } from '@/lib/utils'
 
 /*
  * The Approvals count (spec: in the top bar and sidebar, no bell). It comes from `me`, which is

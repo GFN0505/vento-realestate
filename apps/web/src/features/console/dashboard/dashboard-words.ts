@@ -1,5 +1,5 @@
 import type { AttentionItem, Dashboard, FeedRow } from '@vento/shared/console'
-import { daysAgoInLagos, daysUntilInLagos, formatDate } from '@/lib/format'
+import { daysAgoInLagos, daysUntilInLagos, formatDate } from '@vento/ui/lib/format'
 import { count, LIMIT_LABEL, plural } from '../words'
 
 export type Tone = 'rose' | 'amber' | 'slate'

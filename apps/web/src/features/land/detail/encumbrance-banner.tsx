@@ -1,10 +1,10 @@
 import { type Encumbrance, mostSerious, type ParcelDetail } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { Clock3Icon, LandmarkIcon, TriangleAlertIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { WaitingForApproval } from '@/features/approvals/send/waiting-for-approval'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
-import { cn } from '@/lib/utils'
 import {
   andMoreText,
   BLOCKS_SALES_LINE,

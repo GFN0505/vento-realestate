@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lazy, Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import { checklistQuery } from './checklist-queries'
 
 // The card's code loads only for people who see it; Home's first load carries just this.

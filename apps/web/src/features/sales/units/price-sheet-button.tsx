@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { FileTextIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { preloadPriceSheet } from '../price-sheet/price-sheet-lazy'
 import { UNITS_COPY } from './unit-words'
 

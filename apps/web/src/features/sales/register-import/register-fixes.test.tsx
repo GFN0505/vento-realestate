@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { describe, expect, it } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import { BUYER, fixesFixture, rowFixture } from './register.fixture'
 import { RowFixes } from './register-fixes'
 

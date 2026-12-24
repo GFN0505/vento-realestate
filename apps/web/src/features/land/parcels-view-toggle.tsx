@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ListIcon, MapIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { preloadMapView } from './parcels-map-view-lazy'
 
 type Props = {

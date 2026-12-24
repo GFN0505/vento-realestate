@@ -6,7 +6,7 @@ import {
   type ReleaseGroup,
   type ReleaseStage,
 } from '@vento/shared'
-import { daysUntilInLagos } from '@/lib/format'
+import { daysUntilInLagos } from '@vento/ui/lib/format'
 
 /*
  * The console's small sentences, shared by its pages. Plain words only (spec UI copy); no keys,

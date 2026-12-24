@@ -1,5 +1,5 @@
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import type { UnsavedGuard } from '@/lib/use-unsaved-guard'
-import { ConfirmDialog } from './confirm-dialog'
 
 /** The leave-with-changes confirm for a page guarded by `useUnsavedGuard`. */
 export function UnsavedChangesDialog({

@@ -6,9 +6,9 @@ import {
   type OwedList,
   type OwedRow,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDayMonth } from '@vento/ui/lib/format'
 import { bucketBadge, plural, wholeNaira } from '@/features/sales/overdue/overdue-words'
-import { formatDayMonth } from '@/lib/format'
 import type { OwedSearch } from './owed-search'
 
 /*

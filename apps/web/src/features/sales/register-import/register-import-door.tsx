@@ -1,15 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import { uuidParam } from '@vento/ui/lib/search-params'
+import { PageSkeleton } from '@vento/ui/shell/page-skeleton'
 import { lazy, Suspense } from 'react'
 import { LazyNotFoundPage } from '@/components/errors/lazy-pages'
-import { PageSkeleton } from '@/components/shell/page-skeleton'
 import {
   type EffectiveAccess,
   useEffectiveAccess,
 } from '@/features/preview/use-effective-permissions'
 import { projectQuery } from '@/features/projects/projects-queries'
 import { can } from '@/lib/permissions'
-import { uuidParam } from '@/lib/search-params'
 
 /*
  * The import route's own chunk is this door: the 404 for anyone who may not import (owner, 14 Dec

@@ -12,8 +12,8 @@ import {
   type TitleStageType,
   type UpdateParcelInput,
 } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import type { FieldErrors, Resolver, UseFormReturn } from 'react-hook-form'
-import { todayInLagos } from '@/lib/format'
 
 /*
  * What Add / Edit parcel holds while typing: strings for every field ('' = none), so inputs stay

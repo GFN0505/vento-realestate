@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { InvitationPreview, Me } from '@vento/shared'
-import { FormAlert } from '@/components/auth/form-alert'
-import { Button } from '@/components/ui/button'
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { Button } from '@vento/ui/ui/button'
 import { signOut } from '@/features/account/sign-out'
-import { apiErrorMessage } from '@/lib/api-errors'
 import { orpc } from '@/lib/orpc'
 
 type Props = { token: string; preview: InvitationPreview; me: Me; onAccepted: () => void }

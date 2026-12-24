@@ -1,13 +1,13 @@
 import type { ApprovalRuleRow, ApprovalRulesList } from '@vento/shared'
-import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react'
-import { Fragment } from 'react'
+import { cn } from '@vento/ui/lib/utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react'
+import { Fragment } from 'react'
 import { ApprovedByCell, allArchived, archivedText, CompaniesCell } from './rule-cells'
 
 const th =

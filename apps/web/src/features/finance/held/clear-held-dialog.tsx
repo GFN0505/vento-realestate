@@ -7,14 +7,14 @@ import {
   type HoldReason,
   moneyText,
 } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client, orpc } from '@/lib/orpc'
 
 /** What the dialog says about the held receipt: from the receipt or Compliance's held row. */

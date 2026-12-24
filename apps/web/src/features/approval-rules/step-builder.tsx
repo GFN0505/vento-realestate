@@ -7,13 +7,13 @@ import {
   type Role,
   stepText,
 } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { FieldError } from '@vento/ui/ui/field'
+import { Skeleton } from '@vento/ui/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { FieldError } from '@/components/ui/field'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 
 type Props = {
   roles: readonly Role[] | undefined

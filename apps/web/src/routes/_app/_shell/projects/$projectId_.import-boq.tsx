@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 import { BoqImportPage } from '@/features/projects/costs/import/boq-import-page'
 import type { ImportSearch } from '@/features/projects/costs/import/import-search'
 import { projectQuery } from '@/features/projects/projects-queries'
-import { isUuid } from '@/lib/search-params'
 
 // Import BoQ (Projects slice 3, decision 0033): a full page beside the project, not inside it
 // (`_` keeps the project page out). Needs BoQ and budget and Excel import (question 4): either

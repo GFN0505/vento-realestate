@@ -1,8 +1,8 @@
 import type { ParcelDetail, TitleStage, TitleStageType } from '@vento/shared'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon, ChevronRightIcon, FileTextIcon, XIcon } from 'lucide-react'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { STAGE_STATUS_TONE, stageCountText, stageLabel, stageStatusText } from '../land-words'
 import { DETAIL_COPY, versionLine } from './detail-words'
 

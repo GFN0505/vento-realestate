@@ -1,5 +1,5 @@
 import type { MePlan } from '@vento/shared'
-import { daysUntilInLagos, formatDate } from '@/lib/format'
+import { daysUntilInLagos, formatDate } from '@vento/ui/lib/format'
 
 type Trial = NonNullable<MePlan['trial']>
 

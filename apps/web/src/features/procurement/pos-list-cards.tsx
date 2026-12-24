@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { PoRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { naira } from '@/features/projects/costs/money-words'
 import { DeliverBy } from './deliver-by'
 import { deliverByCell, poLinesSummary, poStatus, receivedText } from './procurement-words'

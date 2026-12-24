@@ -1,14 +1,14 @@
 import type { RegisterRow } from '@vento/shared'
-import { EllipsisIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon } from 'lucide-react'
 import { focusAfterFix } from '@/features/import/fix-focus'
-import { cn } from '@/lib/utils'
 import type { RegisterFixes } from './use-register-fixes'
 
 const linkButton =

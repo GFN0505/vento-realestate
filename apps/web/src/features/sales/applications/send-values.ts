@@ -4,8 +4,8 @@ import {
   sendApplicationInput,
   toE164,
 } from '@vento/shared'
+import { isRecord, readJson, writeJson } from '@vento/ui/lib/storage'
 import { type Issues, problemsOf } from '@/features/sales/form-parts'
-import { isRecord, readJson, writeJson } from '@/lib/storage'
 
 /*
  * The Send application form sheet's values (Sales slice 4 plan §8): the project, the prospect's

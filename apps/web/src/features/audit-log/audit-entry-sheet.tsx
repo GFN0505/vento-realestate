@@ -5,11 +5,11 @@ import {
   type AuditRow,
   NO_APPROVER_NOTE,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Sheet } from '@vento/ui/ui/sheet'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { useRef } from 'react'
 import { HrefLink } from '@/components/href-link'
-import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
 import { ChangesTable } from '@/features/approvals/changes-table'
 import { SheetFrame } from '@/features/team/sheet-frame'
 import { auditEntryQuery } from './audit-queries'

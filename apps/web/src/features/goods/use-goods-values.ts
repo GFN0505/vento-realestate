@@ -1,5 +1,5 @@
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 import { useMemo, useState } from 'react'
-import { readItem, writeItem } from '@/lib/storage'
 import { type GoodsValues, goodsProblems, type LineValues, type SetupPo } from './goods-values'
 
 // The receive form's state (slice 4): values, what's wrong with them, and which problems show.

@@ -6,9 +6,9 @@ import {
   RESCHEDULE_WORDS,
   type RescheduleShownRow,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { scheduleWindow } from '@/features/payments/schedule-window'
 
 const LIMIT = 6

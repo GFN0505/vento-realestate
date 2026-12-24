@@ -1,11 +1,11 @@
 import { type ApprovalRequestDetail, RESCHEDULE_WORDS } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { RotateCcwIcon } from 'lucide-react'
 import { HrefLink } from '@/components/href-link'
-import { buttonVariants } from '@/components/ui/button'
 import { useFeature } from '@/features/availability/use-available-features'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
-import { cn } from '@/lib/utils'
 import { LazyRescheduleCompare } from './reschedule-compare-lazy'
 
 type Detail = Pick<ApprovalRequestDetail, 'id' | 'status' | 'summary'>

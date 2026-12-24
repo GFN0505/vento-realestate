@@ -1,16 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type ErrorComponentProps, useMatches, useRouter } from '@tanstack/react-router'
+import { useInShell } from '@vento/ui/components/errors/error-state'
+import { OfflinePage } from '@vento/ui/components/errors/offline-page'
+import {
+  chunkFailureAction,
+  lastChunkReloadAt,
+  reloadForNewVersion,
+} from '@vento/ui/lib/chunk-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReference } from '@vento/ui/lib/error-data'
 import { useCallback, useEffect } from 'react'
 import { meQuery } from '@/features/account/api'
 import { ModuleForbiddenError } from '@/features/shell/module-forbidden-error'
 import { routeModule } from '@/features/shell/route-module'
-import { chunkFailureAction, lastChunkReloadAt, reloadForNewVersion } from '@/lib/chunk-errors'
-import { connection } from '@/lib/connection'
-import { errorReference } from '@/lib/error-data'
 import { OfflineSignInNeeded } from '@/lib/site-diary-device'
-import { useInShell } from './error-state'
 import { LazyForbiddenPage, LazyNotFoundPage, LazyServerErrorPage } from './lazy-pages'
-import { OfflinePage } from './offline-page'
 import { routeErrorKind } from './route-error-kind'
 
 /**
@@ -47,7 +51,7 @@ export function ShellRouteError({ error, reset }: ErrorComponentProps) {
     }
     if (staleAction === 'reload') reloadForNewVersion()
     if (kind === 'toast') {
-      void import('@/lib/api-errors').then((m) => m.toastApiError(error))
+      void import('@vento/ui/lib/api-errors').then((m) => m.toastApiError(error))
     }
   }, [kind, inShell, staleAction, error, queryClient, router])
 

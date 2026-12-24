@@ -1,5 +1,5 @@
-import { FilterChips } from '@/components/filter-chips'
-import { SearchField } from '@/components/search-field'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { SearchField } from '@vento/ui/components/search-field'
 import { PROJECT_FILTER_CHIPS, PROJECTS_COPY } from './project-words'
 import type { ProjectsSearch } from './projects-search'
 

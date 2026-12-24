@@ -12,7 +12,7 @@ const SessionExpiredDialog = lazy(() =>
 
 // Mounted once the page is idle. Sonner replays toasts raised before it subscribes, so a toast
 // from a guard or the first render is shown, not lost.
-const Toaster = lazy(() => import('@/components/ui/sonner').then((m) => ({ default: m.Toaster })))
+const Toaster = lazy(() => import('@vento/ui/ui/sonner').then((m) => ({ default: m.Toaster })))
 
 function useIdle(): boolean {
   const [idle, setIdle] = useState(false)

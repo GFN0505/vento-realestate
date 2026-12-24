@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { GavelIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 /**
  * ⌘K's *Add encumbrance…* from outside a parcel lands here: one quiet line says what to do, and

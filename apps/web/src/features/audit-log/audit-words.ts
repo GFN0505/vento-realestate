@@ -1,5 +1,5 @@
 import { type AuditRow, OTHER_DETAILS_CHANGED } from '@vento/shared'
-import { formatDateTime } from '@/lib/format-more'
+import { formatDateTime } from '@vento/ui/lib/format-more'
 
 const full = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',

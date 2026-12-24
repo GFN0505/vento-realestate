@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { ApplicationForBuyer } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { AnswersFacts, hasAnswers } from '@/features/sales/applications/answers-facts'
 import { Fact, FactCard, Facts } from '@/features/sales/applications/facts'
-import { formatDate } from '@/lib/format'
 
 const link =
   'rounded-sm font-semibold text-link tabular-nums underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'

@@ -1,7 +1,7 @@
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { CircleCheckIcon, FileSpreadsheetIcon, LoaderCircleIcon } from 'lucide-react'
 import { type DragEvent, type ReactNode, useId, useState } from 'react'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { FILE_ACCEPT } from './read-file'
 
 type Props = {

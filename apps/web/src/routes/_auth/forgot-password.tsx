@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { AuthFootnote, AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
 import { useState } from 'react'
-import { AuthFootnote, AuthHeader, AuthLayout } from '@/components/auth/auth-layout'
-import { FormAlert } from '@/components/auth/form-alert'
 import { RequestLinkForm } from '@/features/auth/request-link-form'
 import { authClient } from '@/lib/auth-client'
 

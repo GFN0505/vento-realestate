@@ -12,7 +12,7 @@ import {
   pageParam as page,
   textParam as text,
   uuidParam as uuid,
-} from '@/lib/search-params'
+} from '@vento/ui/lib/search-params'
 
 type Raw = Record<string, unknown>
 

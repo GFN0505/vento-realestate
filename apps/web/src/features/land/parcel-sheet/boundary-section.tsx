@@ -1,9 +1,9 @@
 import { type SizeEntry, toSqm } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronDownIcon } from 'lucide-react'
 import { type ClipboardEvent, lazy, Suspense, useCallback, useId, useRef, useState } from 'react'
 import { useWatch } from 'react-hook-form'
-import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
 import type { AddParcelBoundaryHandle } from '../boundary/add-parcel-boundary'
 import type { ParcelForm } from './parcel-values'
 

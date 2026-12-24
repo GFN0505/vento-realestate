@@ -1,5 +1,5 @@
 import { type Currency, moneyText, type SubscriptionDraft } from '@vento/shared'
-import { FilterChips } from '@/components/filter-chips'
+import { FilterChips } from '@vento/ui/components/filter-chips'
 import { DiscountField } from './discount-field'
 import { listLine } from './flow-words'
 import { FxBlock } from './fx-block'
