@@ -54,7 +54,9 @@ import { Route as ConsoleReleasesKeyRouteImport } from './routes/console/release
 import { Route as AppShellContactsChar123ContactIdChar125RouteImport } from './routes/_app/_shell/contacts.{-$contactId}'
 import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
 import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
+import { Route as AppShellFinanceIndexRouteImport } from './routes/_app/_shell/finance/index'
 import { Route as AppShellFinanceBankAccountsRouteImport } from './routes/_app/_shell/finance/bank-accounts'
+import { Route as AppShellFinanceBuyersWhoOweRouteImport } from './routes/_app/_shell/finance/buyers-who-owe'
 import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
@@ -315,10 +317,21 @@ const AppShellDiaryNewRoute = AppShellDiaryNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppShellDiaryRoute,
 } as any)
+const AppShellFinanceIndexRoute = AppShellFinanceIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellFinanceRoute,
+} as any)
 const AppShellFinanceBankAccountsRoute =
   AppShellFinanceBankAccountsRouteImport.update({
     id: '/bank-accounts',
     path: '/bank-accounts',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
+const AppShellFinanceBuyersWhoOweRoute =
+  AppShellFinanceBuyersWhoOweRouteImport.update({
+    id: '/buyers-who-owe',
+    path: '/buyers-who-owe',
     getParentRoute: () => AppShellFinanceRoute,
   } as any)
 const AppShellGoodsNewRoute = AppShellGoodsNewRouteImport.update({
@@ -544,6 +557,7 @@ export interface FileRoutesByFullPath {
   '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/diary/new': typeof AppShellDiaryNewRoute
   '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -566,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/settings/team': typeof AppShellSettingsTeamRoute
   '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/diary/': typeof AppShellDiaryIndexRoute
+  '/finance/': typeof AppShellFinanceIndexRoute
   '/land/': typeof AppShellLandIndexRoute
   '/projects/': typeof AppShellProjectsIndexRoute
   '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
@@ -597,7 +612,6 @@ export interface FileRoutesByTo {
   '/compliance': typeof AppShellComplianceRoute
   '/documents': typeof AppShellDocumentsRoute
   '/estates': typeof AppShellEstatesRoute
-  '/finance': typeof AppShellFinanceRouteWithChildren
   '/help': typeof AppShellHelpRoute
   '/hr': typeof AppShellHrRoute
   '/material-rates': typeof AppShellMaterialRatesRoute
@@ -616,6 +630,7 @@ export interface FileRoutesByTo {
   '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/diary/new': typeof AppShellDiaryNewRoute
   '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -637,6 +652,7 @@ export interface FileRoutesByTo {
   '/settings/team': typeof AppShellSettingsTeamRoute
   '/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/diary': typeof AppShellDiaryIndexRoute
+  '/finance': typeof AppShellFinanceIndexRoute
   '/land': typeof AppShellLandIndexRoute
   '/projects': typeof AppShellProjectsIndexRoute
   '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
@@ -696,6 +712,7 @@ export interface FileRoutesById {
   '/_app/_shell/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
   '/_app/_shell/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
+  '/_app/_shell/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -718,6 +735,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/team': typeof AppShellSettingsTeamRoute
   '/_app/_shell/vendors/{-$vendorId}': typeof AppShellVendorsChar123VendorIdChar125Route
   '/_app/_shell/diary/': typeof AppShellDiaryIndexRoute
+  '/_app/_shell/finance/': typeof AppShellFinanceIndexRoute
   '/_app/_shell/land/': typeof AppShellLandIndexRoute
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
   '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
@@ -775,6 +793,7 @@ export interface FileRouteTypes {
     | '/contacts/{-$contactId}'
     | '/diary/new'
     | '/finance/bank-accounts'
+    | '/finance/buyers-who-owe'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
@@ -797,6 +816,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/vendors/{-$vendorId}'
     | '/diary/'
+    | '/finance/'
     | '/land/'
     | '/projects/'
     | '/purchase-orders/'
@@ -828,7 +848,6 @@ export interface FileRouteTypes {
     | '/compliance'
     | '/documents'
     | '/estates'
-    | '/finance'
     | '/help'
     | '/hr'
     | '/material-rates'
@@ -847,6 +866,7 @@ export interface FileRouteTypes {
     | '/contacts/{-$contactId}'
     | '/diary/new'
     | '/finance/bank-accounts'
+    | '/finance/buyers-who-owe'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
@@ -868,6 +888,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/vendors/{-$vendorId}'
     | '/diary'
+    | '/finance'
     | '/land'
     | '/projects'
     | '/purchase-orders'
@@ -926,6 +947,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/contacts/{-$contactId}'
     | '/_app/_shell/diary/new'
     | '/_app/_shell/finance/bank-accounts'
+    | '/_app/_shell/finance/buyers-who-owe'
     | '/_app/_shell/goods/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
@@ -948,6 +970,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/team'
     | '/_app/_shell/vendors/{-$vendorId}'
     | '/_app/_shell/diary/'
+    | '/_app/_shell/finance/'
     | '/_app/_shell/land/'
     | '/_app/_shell/projects/'
     | '/_app/_shell/purchase-orders/'
@@ -1285,11 +1308,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellDiaryNewRouteImport
       parentRoute: typeof AppShellDiaryRoute
     }
+    '/_app/_shell/finance/': {
+      id: '/_app/_shell/finance/'
+      path: '/'
+      fullPath: '/finance/'
+      preLoaderRoute: typeof AppShellFinanceIndexRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
     '/_app/_shell/finance/bank-accounts': {
       id: '/_app/_shell/finance/bank-accounts'
       path: '/bank-accounts'
       fullPath: '/finance/bank-accounts'
       preLoaderRoute: typeof AppShellFinanceBankAccountsRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
+    '/_app/_shell/finance/buyers-who-owe': {
+      id: '/_app/_shell/finance/buyers-who-owe'
+      path: '/buyers-who-owe'
+      fullPath: '/finance/buyers-who-owe'
+      preLoaderRoute: typeof AppShellFinanceBuyersWhoOweRouteImport
       parentRoute: typeof AppShellFinanceRoute
     }
     '/_app/_shell/goods/new': {
@@ -1535,11 +1572,15 @@ const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
 
 interface AppShellFinanceRouteChildren {
   AppShellFinanceBankAccountsRoute: typeof AppShellFinanceBankAccountsRoute
+  AppShellFinanceBuyersWhoOweRoute: typeof AppShellFinanceBuyersWhoOweRoute
+  AppShellFinanceIndexRoute: typeof AppShellFinanceIndexRoute
   AppShellFinanceReceiptsChar123ReceiptIdChar125Route: typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
 }
 
 const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
   AppShellFinanceBankAccountsRoute: AppShellFinanceBankAccountsRoute,
+  AppShellFinanceBuyersWhoOweRoute: AppShellFinanceBuyersWhoOweRoute,
+  AppShellFinanceIndexRoute: AppShellFinanceIndexRoute,
   AppShellFinanceReceiptsChar123ReceiptIdChar125Route:
     AppShellFinanceReceiptsChar123ReceiptIdChar125Route,
 }

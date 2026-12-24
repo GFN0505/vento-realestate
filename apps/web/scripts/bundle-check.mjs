@@ -475,6 +475,24 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/sales/overdue/send-reminder-sheet.tsx'],
     kb: 12,
   },
+  // Finance slice 1 plan §6 (PR 2): the overview ≤ 20 KB and Buyers who owe ≤ 30 KB (each the
+  // route's door and loader, and the page behind it); Send reminder rides its own chunk.
+  {
+    name: 'Finance overview',
+    roots: [
+      'src/routes/_app/_shell/finance/index.tsx?tsr-split=component---loader',
+      'src/features/finance/overview/overview-page.tsx',
+    ],
+    kb: 20,
+  },
+  {
+    name: 'Buyers who owe',
+    roots: [
+      'src/routes/_app/_shell/finance/buyers-who-owe.tsx?tsr-split=component---loader',
+      'src/features/finance/owed/owed-page.tsx',
+    ],
+    kb: 30,
+  },
   // Sales slice 7 plan §6 (PR 7): Record refund payment (Record receipt's layout) in its own chunk,
   // and Finance's part of Home behind its door.
   {

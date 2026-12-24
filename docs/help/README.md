@@ -75,6 +75,7 @@ docs/help/
 | [Upload a signed contract of sale](sales/upload-a-signed-contract.md) | J-SAL-07 (step 1b) | written |
 | [Chase overdue buyers](sales/chase-overdue-buyers.md) | J-SAL-04 | written |
 | [Set up payment plans](finance/set-up-payment-plans.md) | J-FIN-09 (plans) | written |
+| [See where the money stands](finance/see-where-the-money-stands.md) | J-FIN-12 (slice 1) | written |
 | [Record a receipt](finance/record-a-receipt.md) | J-FIN-01, J-FIN-04 | written |
 | [Reverse a receipt](finance/reverse-a-receipt.md) | J-FIN-05 | written |
 | [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |

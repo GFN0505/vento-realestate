@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { lagosTodayIso } from '@vento/shared'
 import { ReceiptTextIcon, SearchXIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { EmptyState } from '@/components/empty-state'
@@ -14,8 +15,9 @@ import { TeamPagination } from '@/features/team/team-pagination'
 import { can } from '@/lib/permissions'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import { monthLine, RECEIPT_CHIPS, RECEIPTS_COPY } from '../finance-words'
+import { isThisMonthRange, monthLine, RECEIPT_CHIPS, RECEIPTS_COPY } from '../finance-words'
 import { RecordButton } from '../record/record-button'
+import { DayRangeChip } from './day-range-chip'
 import { RECEIPTS_PAGE_SIZE, receiptsListInput, receiptsListQuery } from './receipts-queries'
 import type { ReceiptsSearch } from './receipts-search'
 import { ReceiptsCards, ReceiptsTable } from './receipts-table'
@@ -36,7 +38,7 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
   const input = receiptsListInput(search)
   const list = useQuery(receiptsListQuery(input))
   const data = list.data
-  const filtered = Boolean(search.q || search.status)
+  const filtered = Boolean(search.q || search.status || search.from || search.to)
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
   useEffect(() => {
     if (pastEnd && search.page) address.filter({})
@@ -48,11 +50,12 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
       <PageHeader
         title={RECEIPTS_COPY.title}
         description={
-          data ? (
+          // The month line is this month's total: shown only when the days are this month's.
+          data && isThisMonthRange(search, lagosTodayIso()) ? (
             <span className="tabular-nums">
               {monthLine(data.monthTotalNgn, data.monthCount, data.monthHeldNgn)}
             </span>
-          ) : (
+          ) : data ? undefined : (
             <span className="invisible">Loading</span>
           )
         }
@@ -73,6 +76,11 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
           value={search.status ?? 'all'}
           onChange={(chip) => address.filter({ status: chip === 'all' ? undefined : chip })}
           className={CHIP_ROW}
+        />
+        <DayRangeChip
+          from={search.from}
+          to={search.to}
+          onRemove={() => address.filter({ from: undefined, to: undefined })}
         />
       </div>
       <div
@@ -97,7 +105,14 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
               action={
                 <Button
                   variant="outline"
-                  onClick={() => address.filter({ q: undefined, status: undefined })}
+                  onClick={() =>
+                    address.filter({
+                      q: undefined,
+                      status: undefined,
+                      from: undefined,
+                      to: undefined,
+                    })
+                  }
                   className="max-md:h-11"
                 >
                   {RECEIPTS_COPY.clearFilters}

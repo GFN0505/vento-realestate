@@ -17,7 +17,7 @@ type Props = { label: string; icon: ReactNode }
 
 /**
  * Home's live Finance numbers (Sales slice 7): *Overdue* on the Finance home, the same figures as
- * Overdue buyers (it opens them for those who see Sales), and the MD's *Collected this month*
+ * Overdue buyers (it opens Finance's Buyers who owe on *Overdue*, Finance slice 1), and the MD's *Collected this month*
  * (it opens Receipts). One read for both; Home's filter applies.
  */
 export function FinanceTile({ live, ...props }: Props & { live: LiveKpi }) {
@@ -53,6 +53,20 @@ export function FinanceTile({ live, ...props }: Props & { live: LiveKpi }) {
             className="w-full group-hover:border-input-hover"
           />
         )
+        // The Finance home's Overdue opens Finance's own page (owner, 23 Dec 2026, Q3), on its
+        // Overdue chip so the page's figure is the tile's.
+        if (can(perms, 'finance', 'view')) {
+          return (
+            <Link
+              to="/finance/buyers-who-owe"
+              search={(prev) => ({ entity: prev.entity, project: prev.project, show: 'overdue' })}
+              preload="intent"
+              className={tileLink}
+            >
+              {card}
+            </Link>
+          )
+        }
         if (!can(perms, 'sales', 'view')) return card
         return (
           <Link
