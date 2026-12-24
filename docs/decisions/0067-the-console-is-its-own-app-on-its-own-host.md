@@ -1,4 +1,4 @@
-# 0066 · The console is its own app on its own host
+# 0067 · The console is its own app on its own host
 
 - **Date:** 2026-12-24
 - **Status:** accepted (owner, 24 Dec 2026: asked for the console as its own app, and chose admin.realestate.ventoerp.com, no /console redirect, a wrong-door hint after a correct password, and admin.staging.realestate.ventoerp.com with a network lock later). Amends 0021 (same origin), 0009 (one origin), 0019 (one passkey host) and 0023 (where staff sign in).

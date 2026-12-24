@@ -309,7 +309,7 @@ Smallest sound size: about 90 files moved with `git mv` plus a scripted import r
 2. PR 4 after all three. Inside it, the backend switch-on (drop `console` from `appRouter`, turn on refusals) and the frontend move (admin app, e2e) are built together on one branch, because the e2e only passes with both.
 
 ## 13. Docs
-- **Decision 0066** (full text below). Add amendment lines to 0021 (host), 0019 (staff passkeys bound to the admin host), 0023 (staff sign in on the admin host; its rejected "separate Better Auth instance" is answered in 0066) and 0009 (one origin per host, two hosts).
+- **Decision 0067** (full text below). Add amendment lines to 0021 (host), 0019 (staff passkeys bound to the admin host), 0023 (staff sign in on the admin host; its rejected "separate Better Auth instance" is answered in 0067) and 0009 (one origin per host, two hosts).
 - `docs/ARCHITECTURE.md`:
   - layout gains `apps/admin` and `packages/ui`
   - web section loses the console lines
@@ -321,13 +321,13 @@ Smallest sound size: about 90 files moved with `git mv` plus a scripted import r
 - `docs/design/SCREENS.md` §15: routes updated and the 4 new rows (§6). `docs/design/CHANGES.md`: one entry, "Console moved to its own host; routes lose `/console`; staff sign-in is its own page" (a deliberate departure from the single-origin console boards; visuals unchanged).
 - `docs/journeys/12-vento-admin.md`: host and paths in every J-ADM step ("Ada opens admin.realestate.ventoerp.com and signs in"); a new short step in J-ADM staff sign-in for "used the customer sign-in by mistake". `docs/journeys/01-onboarding-and-access.md`: the staff-email paths (customer sign-in refusal). `docs/help/README.md`: the console link.
 - `docs/DOMAIN.md`: add **Surface** (customer app or Vento Real Estate console; a staff account works only in the console, a customer account only in the app) and **Admin host**.
-- `docs/specs/admin-console.md`: note pointing to 0066 for the host.
+- `docs/specs/admin-console.md`: note pointing to 0067 for the host.
 - `CHANGELOG.md`: "The Vento Real Estate console moved to its own address, admin.realestate.ventoerp.com. Staff sign in there; the customer sign-in points staff to it."
 - `CLAUDE.md`: monorepo line `apps/web`, `apps/admin`, `apps/api`, `packages/shared`, `packages/ui`; `pnpm dev` runs admin (:5174) too. `.claude/skills/add-module` §10 and the `design-system` skill: the console lives in `apps/admin`, shared UI in `@vento/ui`.
 
 ### Decision record
 
-Committed as [0066](../decisions/0066-the-console-is-its-own-app-on-its-own-host.md).
+Committed as [0067](../decisions/0067-the-console-is-its-own-app-on-its-own-host.md).
 
 
 ## 14. Risks
@@ -337,7 +337,7 @@ Committed as [0066](../decisions/0066-the-console-is-its-own-app-on-its-own-host
 4. **Bundle regressions.** Moving `sidebarRow` and `sheetRow` out of their parents changes chunking. `SHELL_COMMON_FILES` `requireMatches` and both bundle checks catch it. Report numbers before and after.
 5. **e2e flakiness from a third web server.** Fixtures must send the right Origin per host. The first CI runs on PR 4 confirm the shard times.
 6. **Dev cookie collision on localhost** (ports share cookies). Covered by the distinct prefix and tested.
-7. **0023 alternative wording.** 0023 rejected "a separate Better Auth instance for staff". 0066 is one identity store with two front doors and must say so explicitly, or the reviewer will flag it as a reversal.
+7. **0023 alternative wording.** 0023 rejected "a separate Better Auth instance for staff". 0067 is one identity store with two front doors and must say so explicitly, or the reviewer will flag it as a reversal.
 
 ## 15. Owner answers (24 Dec 2026)
 1. **Admin address:** `admin.realestate.ventoerp.com`, as recommended.

@@ -14,7 +14,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0006](0006-maker-checker-and-audit.md) | Maker-checker approvals and append-only audit | accepted |
 | [0007](0007-ai-optional-add-on.md) | AI is an optional, suggest-only add-on, cheapest model that passes | accepted |
 | [0008](0008-public-repository.md) | The repository is public | accepted |
-| [0009](0009-same-origin-web-and-api.md) | Web and API on the same origin | accepted (per host since 0066) |
+| [0009](0009-same-origin-web-and-api.md) | Web and API on the same origin | accepted (per host since 0067) |
 | [0010](0010-better-auth-identity-own-access.md) | Better Auth for identity; organizations and access are ours | accepted |
 | [0011](0011-append-only-audit-events.md) | Audit events: one append-only table, written in the caller's transaction | accepted |
 | [0012](0012-uuidv7-and-same-organization-keys.md) | Database-generated UUID v7 ids and same-organization foreign keys | accepted |
@@ -24,11 +24,11 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0016](0016-feature-availability-declared-in-the-contract-enforced-in-me.md) | Feature availability: declared in the contract, enforced in member, read from memory | accepted |
 | [0017](0017-transactional-email-through-postmark-with-delivery-tracked-o.md) | Transactional email through Postmark, with delivery tracked on invitations | accepted |
 | [0018](0018-entities-are-called-companies-on-screen.md) | Entities are called companies on screen; code keeps "entity" | accepted |
-| [0019](0019-passkeys-count-as-two-step.md) | Passkeys count as two-step; the authenticator app stays the fallback | accepted (host updated by 0022; console passkeys on the admin host by 0066) |
+| [0019](0019-passkeys-count-as-two-step.md) | Passkeys count as two-step; the authenticator app stays the fallback | accepted (host updated by 0022; console passkeys on the admin host by 0067) |
 | [0020](0020-approximate-place-from-an-offline-ip-database.md) | Approximate place from an offline IP database, looked up once at sign-in | accepted |
-| [0021](0021-the-console-is-a-separate-area-behind-fresh-two-step.md) | The console is a separate area on the same origin, behind fresh two-step | accepted (amends 0015's trust model; entry path amended by 0023, host by 0022; own app and host by 0066) |
+| [0021](0021-the-console-is-a-separate-area-behind-fresh-two-step.md) | The console is a separate area on the same origin, behind fresh two-step | accepted (amends 0015's trust model; entry path amended by 0023, host by 0022; own app and host by 0067) |
 | [0022](0022-the-product-is-always-called-vento-real-estate.md) | The product is always called Vento Real Estate | accepted |
-| [0023](0023-staff-accounts-are-separate-from-customer-accounts.md) | Staff accounts are separate from customer accounts and join by invitation | accepted (amends 0015 and 0021; staff sign-in on the admin host by 0066) |
+| [0023](0023-staff-accounts-are-separate-from-customer-accounts.md) | Staff accounts are separate from customer accounts and join by invitation | accepted (amends 0015 and 0021; staff sign-in on the admin host by 0067) |
 | [0024](0024-one-approvals-engine-request-approve-execute.md) | One approvals engine: request, approve, execute | accepted (no-rule behaviour amended by 0026) |
 | [0025](0025-private-file-storage.md) | Private file storage: one S3-compatible bucket, direct multipart uploads, short-lived signed links | accepted |
 | [0026](0026-an-approvable-action-can-require-a-rule.md) | An approvable action can require a rule | accepted (amends 0024 for actions that declare it) |
@@ -62,7 +62,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0054](0054-a-part-paid-row-is-split-by-moving-its-allocation.md) | A part-paid row is split by moving its allocation | accepted (20 Dec 2026) |
 | [0055](0055-finance-opens-on-an-overview-accounting-one-level-down.md) | Finance opens on an overview (this month, cash, owed to you, you owe, taxes); accounting is a sub-menu one level down | accepted (14 Dec 2026; numbered 0055 on 22 Dec) |
 | [0056](0056-the-ledger-is-its-own-module-and-posts-once-per-source-and-event.md) | The ledger is its own module and posts once per source and event; guards in the database, posting by role, NGN functional | accepted (23 Dec 2026) |
-| [0066](0066-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
+| [0067](0067-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
 | [0057](0057-books-start-on-a-date-and-earlier-money-is-covered-by-opening-balances.md) | Books start on a date; earlier money is covered by the opening balances; the catch-up posts the rest once; refines 0043, amends 0048 | accepted (23 Dec 2026) |
 | [0058](0058-off-plan-revenue-waits-for-handover.md) | Off-plan revenue waits for handover; buyers' money is held, no receivable for instalments, refund due from the refund row; amends 0055 | accepted (23 Dec 2026) |
 | [0059](0059-one-chart-of-accounts-per-organization.md) | One chart of accounts per organization, switched on per company, copied from the Vento template | accepted (23 Dec 2026) |
