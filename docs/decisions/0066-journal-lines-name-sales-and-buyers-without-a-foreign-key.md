@@ -1,7 +1,7 @@
 # 0066 · Journal lines name sales and buyers without a foreign key, so a late import can still be undone
 
 - **Date:** 2026-12-24
-- **Status:** proposed (architect, [Finance slice 2 plan](../plans/finance-slice-2.md), owner question 1). Amends 0012 for two columns of `journal_lines`; keeps 0057's "the import's Undo posts the mirror".
+- **Status:** accepted by the owner, 24 Dec 2026 (proposed by the architect, [Finance slice 2 plan](../plans/finance-slice-2.md), owner question 1). Amends 0012 for two columns of `journal_lines`; keeps 0057's "the import's Undo posts the mirror".
 
 ## Context
 Decision 0012 says organization-scoped tables reference each other with composite foreign keys. Journal lines carry dimensions: project, phase, subscription, contact (buyer or vendor), counterparty company and bank account. Decision 0057 says a sales register import into a company whose books have started posts its opening positions (Dr 3200 / Cr 2200 per subscription), and that the import's Undo posts the mirror. Sales' Undo (decision 0048, `register-import/undo.ts`) hard-deletes the subscriptions, buyers and opening receipts it created, within 7 days and only while nothing else depends on them. Journal lines can never be deleted (0056). With a foreign key from `journal_lines.subscription_id` or `contact_id`, the Undo's deletes would fail as soon as the opening positions had posted, so 0057's Undo could never run.

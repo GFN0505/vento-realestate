@@ -1,7 +1,7 @@
 # 0012 · Database-generated UUID v7 ids and same-organization foreign keys
 
 - **Date:** 2026-11-25
-- **Status:** accepted
+- **Status:** accepted. Amended by [0066](0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) for `journal_lines` sale and buyer columns (24 Dec 2026)
 
 ## Context
 Non-negotiable 7 asks for UUID v7 ids. Better Auth leaves ids to the database on Postgres when configured for uuid. Separately, a member's role, an invitation's entities and similar references must never point into another organization, and a service check alone can be missed.

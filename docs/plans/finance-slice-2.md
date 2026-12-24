@@ -1,8 +1,8 @@
 # Plan: Finance, slice 2 (the ledger engine and the chart of accounts)
 
-- **Status:** proposed (architect, 24 Dec 2026). Waits on the owner for the four [questions](#13-questions-for-the-owner).
+- **Status:** approved by the owner, 24 Dec 2026: the four [questions](#13-questions-for-the-owner) answered as recommended; 0066 accepted.
 - **Spec:** [finance.md](../specs/finance.md) (approved 23 Dec 2026): *Slices* (row 2), *The ledger (slice 2)*, *Sources and events (slice 2)*, *Postings* (the rows for receipts, reversals, refund due, refund payment, goods received and opening positions), *Chart template (slice 2)*, *Permissions*, *Acceptance criteria → Ledger and books*, *Behind the scenes*.
-- **Decisions relied on:** 0004, 0011, 0012, 0014, 0016, 0030, 0043, 0048, 0051, 0054, **0056** (ledger module, key, guards), **0057** (books start; nothing posts before), **0058** (buyer money held, refund due from the refund row), **0059** (one chart, per-company activation, roles, bank children), **0060** (Accounting permission, `finance.ledger`), **0063** (lock and start triggers at the source, the GRN exception), **0065** (per-company counters). **New:** [0066](../decisions/0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) (proposed, Q1).
+- **Decisions relied on:** 0004, 0011, 0012, 0014, 0016, 0030, 0043, 0048, 0051, 0054, **0056** (ledger module, key, guards), **0057** (books start; nothing posts before), **0058** (buyer money held, refund due from the refund row), **0059** (one chart, per-company activation, roles, bank children), **0060** (Accounting permission, `finance.ledger`), **0063** (lock and start triggers at the source, the GRN exception), **0065** (per-company counters). **New:** [0066](../decisions/0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) (accepted 24 Dec 2026, Q1).
 - **Journeys:** none change status. Nothing posts in production until slice 3 starts a company's books; J-FIN-01, J-FIN-05 and J-FIN-10 move with slice 3. The Chart of accounts gets a help article.
 - **Flags:** new `finance.ledger` ("Accounting", needs `finance`, stage `internal`, no release row, no plan version yet). Every Accounting procedure is built on `forFeature('finance.ledger')`. Posting is gated by the company's books having started, not by the flag (Q3).
 - **Branches:** five PRs (§10). Migrations start at `0088` (latest on main: `0087_schedule_reschedules_guards`).
@@ -396,6 +396,8 @@ A no-op run is one query (counts of companies without books rows and accounts wi
 - **Stacked web PR.** PR 5 edits `finance-layout.tsx`, which #100 also changes; it waits for #100 to merge.
 
 ## 13. Questions for the owner
+
+**Decided 24 Dec 2026:** the owner accepted all four recommendations below.
 
 1. **Can a sales register import still be undone after a company's books have started?** Undo deletes the imported sales and buyers, but by then their money has posted to the ledger, which can't be deleted. **Recommend:** yes, keep Undo (within its 7 days, as now): it posts the reverse entry first, and journal lines name the sale and buyer without a database link to them so the delete can go ahead (decision 0066). *Why:* a late import with mistakes would otherwise have to be ended sale by sale, which creates refunds that never happened. The alternative is to refuse Undo once the import has posted.
 2. **Who can change the group's chart?** The chart is shared by every company. **Recommend:** adding, renaming and archiving accounts needs Accounting edit and access to all companies; switching an account on or off needs Accounting edit in that company only. *Why:* an outside accountant given one SPV shouldn't rename accounts in the holding company's books.
