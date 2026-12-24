@@ -1,6 +1,6 @@
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { apiErrorMessage } from '@/lib/api-errors'
 import { asPdfFile, downloadFile, shareFile } from '@/lib/pdf-share'
 import { SALES_TOAST } from '../sales-toast'
 

@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router'
+import { isReloading } from '@vento/ui/lib/reload'
 import { useEffect, useRef } from 'react'
-import { isReloading } from './reload'
 
 export type UnsavedGuard = {
   /** True while a navigation waits for the person to choose. */

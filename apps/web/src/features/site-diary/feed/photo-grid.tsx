@@ -1,6 +1,6 @@
 import type { DiaryDetail } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { EyeOffIcon } from 'lucide-react'
-import { formatDate } from '@/lib/format'
 import { coordinatesText } from '../location/use-location'
 import { photoAlt } from './feed-words'
 

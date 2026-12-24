@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
 import { EllipsisIcon } from 'lucide-react'
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 import { ConsoleMoreSheet } from './console-more-sheet'
 import { CONSOLE_MORE, CONSOLE_TABS, isCurrent } from './console-nav'
 

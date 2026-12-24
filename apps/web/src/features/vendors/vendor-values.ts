@@ -10,7 +10,7 @@ import {
   type VendorRole,
   type VendorTrade,
 } from '@vento/shared'
-import { errorReason } from '@/lib/error-data'
+import { errorReason } from '@vento/ui/lib/error-data'
 
 /** The vendor sheet's fields as typed; checked with the shared schemas before sending. */
 export type VendorFields = {

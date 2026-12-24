@@ -5,11 +5,11 @@ import {
   priceChangeWords,
   type SubscriptionDraft,
 } from '@vento/shared'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
-import { FilterChips } from '@/components/filter-chips'
 import { MoneyInput } from '@/components/money-input'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { ScheduleTable } from '@/features/payments/schedule-table'
 import { PlanCards } from './plan-cards'
 import { type Problems, type Sale, type SaleValues, withPlan } from './sale-values'

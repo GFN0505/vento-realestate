@@ -1,6 +1,6 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
 import { CloudOffIcon, NotebookPenIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
 import { AddEntryLink } from './add-entry-link'
 import type { DiaryFeedFilter } from './diary-search'
 import { DIARY_COPY } from './feed-words'

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
+import { Badge } from '@vento/ui/ui/badge'
 import { ArrowRightIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
 import { type NavAccess, type NavItem, navTag } from './nav'
 import { navHref } from './nav-paths'
 

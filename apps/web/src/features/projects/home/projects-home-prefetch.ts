@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { type HomeAccess, homeKpis, showsProjectsSection } from '@/features/shell/home-kpis'
-import { uuidParam } from '@/lib/search-params'
 import { projectsHomeQuery } from '../projects-queries'
 
 /**

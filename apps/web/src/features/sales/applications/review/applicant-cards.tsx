@@ -5,10 +5,10 @@ import {
   idTypeExpires,
   KYC_ID_TYPE_LABELS,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { LockIcon } from 'lucide-react'
 import { phoneText } from '@/features/contacts/contact-words'
 import { pepText, sourceText } from '@/features/sales/kyc/kyc-words'
-import { formatDate } from '@/lib/format'
 import { Fact, FactCard, Facts } from '../facts'
 import { REVIEW_COPY } from './review-words'
 import { ScanTiles } from './scan-tiles'

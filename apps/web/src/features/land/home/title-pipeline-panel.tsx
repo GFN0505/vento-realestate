@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { LandHome } from '@vento/shared'
-import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { stageLabel } from '@/features/land/land-words'
 import { HomePanel, HomePanelNote } from '@/features/shell/home-panel'
-import { cn } from '@/lib/utils'
 import { LAND_HOME_COPY, parcelsCount, sinceText } from './land-home-words'
 
 type Props = Pick<LandHome, 'pipeline' | 'titledCount' | 'hasParcels'>

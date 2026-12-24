@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { Role } from '@vento/shared'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { splitRoles } from '@/features/team/role-notes'
 import { peopleLine } from './role-people'
 

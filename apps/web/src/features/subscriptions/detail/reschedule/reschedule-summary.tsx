@@ -1,5 +1,5 @@
 import { type Currency, displayAmountNgn, moneyText, type RescheduleTotals } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { SHEET_COPY, W } from './reschedule-words'
 
 /** "Monthly ₦4,200,000.00 → ₦2,450,000.00" → ["Monthly", "₦4,200,000.00 → ₦2,450,000.00"]. */

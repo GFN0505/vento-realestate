@@ -1,7 +1,7 @@
 import { unitFor } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { MinusIcon, PlusIcon } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { chipClass, FieldError } from '../site-diary/form/choice-chips'
 import {
   milliToPercent,

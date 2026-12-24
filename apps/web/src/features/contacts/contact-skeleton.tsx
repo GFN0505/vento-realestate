@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /** The profile's final layout in grey: header, then the main column beside the side cards. */
 export function ContactSkeleton() {

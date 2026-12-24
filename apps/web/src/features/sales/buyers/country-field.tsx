@@ -1,6 +1,6 @@
 import { defaultCurrency, needsTimeZone, segmentLabel, segmentOf, zonesFor } from '@vento/shared'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { countryOptions, zoneLabel } from './country-options'
 
 type Props = {

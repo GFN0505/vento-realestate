@@ -1,9 +1,9 @@
+import { Avatar } from '@vento/ui/components/avatar'
+import { cn } from '@vento/ui/lib/utils'
+import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import { ChevronsUpDownIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { Avatar } from '@/components/avatar'
-import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { useMe } from '@/features/preview/use-effective-permissions'
-import { cn } from '@/lib/utils'
 
 /** "Olumide Bankole" → "Olumide B." (board ExecutiveHome account button). */
 export function shortName(name: string): string {

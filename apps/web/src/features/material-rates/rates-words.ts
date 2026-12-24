@@ -4,6 +4,7 @@ import {
   type MaterialRow,
   RATE_SOURCE_LABELS,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import {
   changeWords,
   compareMoney,
@@ -12,7 +13,6 @@ import {
   signedPercent,
   wholeNaira,
 } from '@/features/projects/costs/money-words'
-import { formatDate } from '@/lib/format'
 import { RATES_GROUPS } from './rates-search'
 
 export { naira }

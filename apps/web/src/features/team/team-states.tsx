@@ -1,10 +1,10 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CloudOffIcon, SearchXIcon, UserPlusIcon, UsersIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { preloadInvite, shellUi } from '@/features/shell/shell-ui'
-import { cn } from '@/lib/utils'
 import type { TeamShow } from './team-search'
 
 /** Loading, in the final layout: rows on desktop, cards on phones. */

@@ -1,6 +1,6 @@
 import type { PoDetail } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { TimelineItem, type TimelineMark } from '@/components/timeline-item'
-import { formatDate } from '@/lib/format'
 
 type Event = {
   key: string

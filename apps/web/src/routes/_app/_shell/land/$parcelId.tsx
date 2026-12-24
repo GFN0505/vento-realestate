@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { preloadBoundarySheet, preloadBoundaryTab } from '@/features/land/detail/boundary-lazy'
 import { ParcelPage } from '@/features/land/detail/parcel-page'
 import { validateParcelSearch } from '@/features/land/detail/parcel-search'
 import { boundaryQuery, mapSetupQuery, parcelQuery } from '@/features/land/parcels-queries'
-import { isUuid } from '@/lib/search-params'
 
 export const Route = createFileRoute('/_app/_shell/land/$parcelId')({
   codeSplitGroupings: [['loader', 'component']],

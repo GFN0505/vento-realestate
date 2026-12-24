@@ -24,8 +24,8 @@ const route = vi.hoisted(() => ({
 
 vi.mock('@/features/shell/use-page-title', () => ({ usePageTitle: () => {} }))
 // A fixed Lagos day: nothing here depends on the time the tests run.
-vi.mock('@/lib/format', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/format')>()),
+vi.mock('@vento/ui/lib/format', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vento/ui/lib/format')>()),
   todayInLagos: () => TODAY,
 }))
 vi.mock('./pos-list-route', () => ({

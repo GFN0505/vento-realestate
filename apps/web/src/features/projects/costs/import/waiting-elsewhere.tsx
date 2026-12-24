@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BoqWaitingImport } from '@vento/shared'
+import { formatDateTimeYear } from '@vento/ui/lib/format-more'
 import { useState } from 'react'
-import { formatDateTimeYear } from '@/lib/format-more'
 import { CancelImportDialog, HistoryRow, WaitingActions } from './history-row'
 import { discardImport } from './import-actions'
 import { waitingImportsQuery } from './import-queries'

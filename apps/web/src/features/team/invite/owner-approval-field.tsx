@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { APPROVAL_COPY, APPROVAL_TEXT_MAX, type Role } from '@vento/shared'
+import { errorReason } from '@vento/ui/lib/error-data'
+import { FieldError } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { InfoIcon } from 'lucide-react'
 import { useId } from 'react'
-import { FieldError } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
 import { approvalRulesQuery } from '@/features/approval-rules/rules-queries'
-import { errorReason } from '@/lib/error-data'
 import type { InviteRow } from './use-invite-draft'
 
 type Props = {

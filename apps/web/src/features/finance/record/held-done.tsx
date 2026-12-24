@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { HOLD_REASON_LABELS, moneyText, type RecordReceiptOutput } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { ShieldAlertIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { firstName } from '../receipts/receipt-words'
 
 /**

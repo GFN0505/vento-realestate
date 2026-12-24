@@ -1,6 +1,6 @@
 import { type InvitationPreview, projectAccessText } from '@vento/shared'
-import { AuthHeader } from '@/components/auth/auth-layout'
-import { formatDate, initials } from '@/lib/format'
+import { AuthHeader } from '@vento/ui/components/auth/auth-layout'
+import { formatDate, initials } from '@vento/ui/lib/format'
 
 /** "Only Victoria Gardens Phase 2" for a project limit (decision 0030), else the companies. */
 export function accessWords(preview: Pick<InvitationPreview, 'entities' | 'projects'>): string {

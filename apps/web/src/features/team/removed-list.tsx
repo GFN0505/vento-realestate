@@ -1,8 +1,8 @@
 import type { TeamRemovedRow } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { UserPlusIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { preloadInvite, shellUi } from '@/features/shell/shell-ui'
-import { formatDate } from '@/lib/format'
 import { PersonAvatar } from './team-cells'
 import { td, th } from './team-table'
 

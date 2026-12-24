@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 
 /**
  * The sheets' pick chips (kind, roles, trades, body): the site diary form's ChoiceChips look,

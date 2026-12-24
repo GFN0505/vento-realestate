@@ -5,7 +5,7 @@ import {
   formatPhone,
   phoneKey,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 // Contacts' words (Sales slice 2 plan §8, ux-writing). Kept apart from the components so tests
 // read them, and the API's values never reach the screen as codes.

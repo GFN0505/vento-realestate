@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 
 /* Bank accounts' reads: the page, the Record receipt sheet's hint and ⌘K. No zod, no copy. */
 

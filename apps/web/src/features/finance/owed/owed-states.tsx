@@ -1,6 +1,6 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckBigIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
 import type { OwedSearch } from './owed-search'
 import { OWED_COPY } from './owed-words'
 

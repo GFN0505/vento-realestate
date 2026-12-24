@@ -6,8 +6,8 @@ import {
   type ProjectRow,
   type ProjectStatus,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate, formatDayMonth } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate, formatDayMonth } from '@vento/ui/lib/format'
 import type { ProjectsFilter } from './projects-search'
 
 /*

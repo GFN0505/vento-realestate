@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRouter } from '@tanstack/react-router'
 import type { PermissionModule } from '@vento/shared'
+import { PageSkeleton } from '@vento/ui/shell/page-skeleton'
 import { ShellRouteError } from '@/components/errors/shell-route-error'
-import { PageSkeleton } from '@/components/shell/page-skeleton'
 import { routeTree } from './routeTree.gen'
 
 export type RouterContext = { queryClient: QueryClient }
@@ -36,10 +36,6 @@ declare module '@tanstack/react-router' {
     orgWide?: boolean
     /** Home and pages about one project: the top bar adds the project filter (decision 0030). */
     projectFilter?: boolean
-    /**
-     * The page says what happens offline itself (the diary and receive forms): the shell's banner
-     * stays out, and the strip names what saves on the phone (`deliveries` on the receive form).
-     */
-    ownOfflineBanner?: true | 'deliveries'
+    // `ownOfflineBanner` is declared beside the banner that reads it (@vento/ui/shell/offline-banner).
   }
 }

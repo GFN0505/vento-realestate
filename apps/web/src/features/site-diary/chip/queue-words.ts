@@ -1,4 +1,4 @@
-import { daysAgoInLagos, formatDayMonth } from '@/lib/format'
+import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { kindsWords } from '../outbox/kind-words'
 import { countKinds } from '../outbox/outbox'
 import type { SendProgress } from '../outbox/progress'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findBareVento, stripComments } from './bare-vento'
 
-const MARK = 'apps/web/src/components/vento-mark.tsx'
+const MARK = 'packages/ui/src/components/vento-mark.tsx'
 
 describe('findBareVento', () => {
   it('finds "Vento" on its own, with the line it is on', () => {

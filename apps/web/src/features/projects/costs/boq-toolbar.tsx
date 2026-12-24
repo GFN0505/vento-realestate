@@ -1,6 +1,6 @@
 import { type BoqSummary, PHASE_LABELS } from '@vento/shared'
-import { FilterChips } from '@/components/filter-chips'
-import { SearchField } from '@/components/search-field'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { SearchField } from '@vento/ui/components/search-field'
 import { CHIP_ROW } from './chip-row'
 import { COSTS_COPY } from './costs-words'
 import { compactNaira } from './money-words'

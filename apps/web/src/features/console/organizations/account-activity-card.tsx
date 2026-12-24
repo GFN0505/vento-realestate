@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lastActiveLabel } from '@/features/team/last-active'
 import { FeedRow } from '../dashboard/feed-row'
 import { accountActivityQuery } from '../dashboard/queries'

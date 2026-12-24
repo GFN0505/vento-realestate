@@ -23,6 +23,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "@vento/shared": "workspace:*",
+    "@vento/ui": "workspace:*",
     "better-auth": "1.7.28",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

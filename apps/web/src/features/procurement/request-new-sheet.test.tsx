@@ -15,8 +15,8 @@ import { RequestNewForm } from './request-new-sheet'
 const t = vi.hoisted(() => ({ create: vi.fn(), online: true, toast: vi.fn() }))
 
 vi.mock('sonner', () => ({ toast: { success: t.toast, error: vi.fn() } }))
-vi.mock('@/lib/connection', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/connection')>()),
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vento/ui/lib/connection')>()),
   useOnline: () => t.online,
   connection: {
     isOnline: () => t.online,

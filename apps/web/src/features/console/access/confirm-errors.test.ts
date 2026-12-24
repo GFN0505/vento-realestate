@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
+import { COPY } from '@vento/ui/lib/auth-errors'
+import { NETWORK_ERROR } from '@vento/ui/lib/error-copy'
 import { describe, expect, it } from 'vitest'
-import { COPY } from '@/lib/auth-errors'
-import { NETWORK_ERROR } from '@/lib/error-copy'
 import { confirmFailure, PASSKEY_FAILED } from './confirm-errors'
 
 const wrongCode = new ORPCError('BAD_REQUEST', { data: { reason: 'wrong_code' } })

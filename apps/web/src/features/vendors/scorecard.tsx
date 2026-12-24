@@ -1,5 +1,5 @@
 import { hasHistory, priceWords, SCORECARD_MIN_POS, type VendorScorecard } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { basedOn, wholePercent } from './vendor-words'
 
 type Measure = { label: string; value: string | null; bar: number | null; words: string }

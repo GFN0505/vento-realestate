@@ -6,10 +6,10 @@ import {
   rcNumberWarning,
   tinWarning,
 } from '@vento/shared'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { type ComponentProps, useId } from 'react'
 import { Controller, type UseFormReturn } from 'react-hook-form'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { EntityTypePicker } from '@/features/onboarding/entity-type-picker'
 
 /** What the company form holds (the shared schema's input) and hands on once valid (its output). */

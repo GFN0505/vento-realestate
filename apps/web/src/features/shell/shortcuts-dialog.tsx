@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { isApplePlatform } from '@vento/ui/lib/platform'
 import {
   Dialog,
   DialogBody,
@@ -6,9 +6,9 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Kbd } from '@/components/ui/kbd'
-import { isApplePlatform } from '@/lib/platform'
+} from '@vento/ui/ui/dialog'
+import { Kbd } from '@vento/ui/ui/kbd'
+import { Fragment } from 'react'
 import { shellUi, useOverlay } from './shell-ui'
 import { CLOSE_SHORTCUT, SHORTCUTS } from './shortcuts'
 

@@ -6,8 +6,8 @@ import {
   moneyText,
   type SubscriptionDraft,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckIcon, Clock3Icon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { useLetterActions } from '../detail/use-letter-actions'
 
 type Props = {

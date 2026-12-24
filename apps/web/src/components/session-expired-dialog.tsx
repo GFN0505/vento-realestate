@@ -1,11 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import type { Me } from '@vento/shared'
-import { FingerprintIcon, LoaderCircleIcon } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
-import { FormAlert } from '@/components/auth/form-alert'
-import { PasswordInput } from '@/components/auth/password-input'
-import { Button } from '@/components/ui/button'
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
+import { PasswordInput } from '@vento/ui/components/auth/password-input'
+import { NETWORK_ERROR } from '@vento/ui/lib/error-copy'
+import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -14,8 +13,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldLabel } from '@/components/ui/field'
+} from '@vento/ui/ui/dialog'
+import { Field, FieldLabel } from '@vento/ui/ui/field'
+import { FingerprintIcon, LoaderCircleIcon } from 'lucide-react'
+import { type FormEvent, useId, useState } from 'react'
 import { AuthFailureText } from '@/features/auth/auth-failure-text'
 import { TwoStepCheck } from '@/features/auth/two-step-check'
 import { useAuthFailure } from '@/features/auth/use-auth-failure'
@@ -23,7 +24,6 @@ import { formatCountdown } from '@/features/auth/use-countdown'
 import { usePasskeySignIn } from '@/features/auth/use-passkey-sign-in'
 import { signInWithPassword } from '@/features/auth/use-sign-in'
 import { whoSignedIn } from '@/features/auth/who-signed-in'
-import { NETWORK_ERROR } from '@/lib/error-copy'
 import { orpc } from '@/lib/orpc'
 import { sessionExpired, useSessionExpired } from '@/lib/session-expired'
 import { forgetTabOrganization } from '@/lib/tab-organization'

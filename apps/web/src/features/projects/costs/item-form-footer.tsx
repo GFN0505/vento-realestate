@@ -1,8 +1,8 @@
+import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { useOnline } from '@/lib/connection'
 import { ItemSaveProblem } from './item-save-problem'
 import type { ItemSave } from './use-item-save'
 

@@ -1,6 +1,6 @@
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { type ComponentType, lazy, type ReactNode, Suspense, useState } from 'react'
 import { StatCard } from '@/components/stat-card'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { LiveKpi } from './home-kpis'
 
 /*

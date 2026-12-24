@@ -1,6 +1,6 @@
 import type { MaterialRow } from '@vento/shared'
-import { formatDayMonth } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { formatDayMonth } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { boqAverage, naira, trendWords } from './rates-words'
 
 type History = MaterialRow['history']

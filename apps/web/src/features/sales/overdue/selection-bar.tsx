@@ -1,6 +1,6 @@
 import { MANUAL_REMINDERS_MAX } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { SendIcon, XIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { OVERDUE_COPY } from './overdue-words'
 import { preloadSendReminder } from './send-reminder-lazy'
 import type { OverdueSelection } from './use-overdue-selection'

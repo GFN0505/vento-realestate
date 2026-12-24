@@ -1,7 +1,7 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
 import type { Bbox, ParcelDetail, ParcelsMapInput } from '@vento/shared'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 import { parcelsListInput } from './parcels-list'
 import type { ParcelsSearch } from './parcels-search'
 

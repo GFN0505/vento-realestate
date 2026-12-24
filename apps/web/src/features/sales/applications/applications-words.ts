@@ -9,7 +9,7 @@ import {
   applicationExpiryText,
   firstName,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 // Applications' words (Sales spec UI copy, slice 4 plan §8). Fixed sentences the API, the public
 // page and the PDF share come from APPLICATION_WORDS.

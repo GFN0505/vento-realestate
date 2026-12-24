@@ -2,8 +2,8 @@ import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { ContractRouterClient } from '@orpc/contract'
 import type { ConsoleContract } from '@vento/shared/console'
-import { connection } from '@/lib/connection'
-import { isNetworkFailure } from '@/lib/error-data'
+import { connection } from '@vento/ui/lib/connection'
+import { isNetworkFailure } from '@vento/ui/lib/error-data'
 
 type JoinRouter = { console: { join: ConsoleContract['join'] } }
 

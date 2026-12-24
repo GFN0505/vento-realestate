@@ -1,5 +1,5 @@
 import type { ProjectDetail } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { ganttOf } from './gantt-values'
 
 /**

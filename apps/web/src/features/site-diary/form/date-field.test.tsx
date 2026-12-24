@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { useForm } from 'react-hook-form'
 import { describe, expect, it } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import { DateField, dateChoices } from './date-field'
 import { type EntryFormValues, entryResolver, newEntryValues } from './entry-values'
 

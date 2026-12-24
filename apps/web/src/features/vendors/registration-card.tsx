@@ -1,7 +1,7 @@
 import type { VendorDetail, VendorRegistration } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronDownIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { RegistrationRow } from './registration-row'
 
 type Props = {

@@ -1,8 +1,6 @@
 import { type Beacon, parsePastedBeacons } from '@vento/shared'
-import { XIcon } from 'lucide-react'
-import { useId, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -12,9 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+} from '@vento/ui/ui/dialog'
+import { Label } from '@vento/ui/ui/label'
+import { Textarea } from '@vento/ui/ui/textarea'
+import { XIcon } from 'lucide-react'
+import { useId, useState } from 'react'
 import {
   BOUNDARY_COPY,
   foundLine,

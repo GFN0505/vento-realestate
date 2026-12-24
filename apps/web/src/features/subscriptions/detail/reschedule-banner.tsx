@@ -1,7 +1,7 @@
 import type { ApprovalActionKey, SubscriptionDetail } from '@vento/shared'
+import { lagosDay } from '@vento/ui/lib/format'
 import { WaitingForApproval } from '@/features/approvals/send/waiting-for-approval'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { lagosDay } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { RESCHEDULE_PAGE_WORDS } from './reschedule/page-words'
 

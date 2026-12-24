@@ -1,8 +1,8 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { Building2Icon, SearchXIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { UNITS_COPY } from './unit-words'
 
 const BLOCKS = [12, 8] as const

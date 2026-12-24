@@ -1,5 +1,5 @@
 import { CONTACT_ROLE_LABELS, type ContactMatch } from '@vento/shared'
-import { formatDayMonth } from '@/lib/format'
+import { formatDayMonth } from '@vento/ui/lib/format'
 
 // The duplicate panel's words (spec UI copy, board AddLead): what matched, whose it is, and
 // what the person can do about it. A match the viewer can't open stays unnamed (security M2).

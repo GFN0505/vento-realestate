@@ -1,5 +1,5 @@
+import { PageSkeleton } from '@vento/ui/shell/page-skeleton'
 import { lazy, Suspense } from 'react'
-import { PageSkeleton } from '@/components/shell/page-skeleton'
 
 /*
  * The contacts route's own chunk is this door and the loader; the pages come in the next chunk.

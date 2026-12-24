@@ -1,6 +1,6 @@
-import { LEGAL_LINKS } from '@/components/auth/auth-layout'
-import { Checkbox } from '@/components/ui/checkbox'
-import { FieldError } from '@/components/ui/field'
+import { LEGAL_LINKS } from '@vento/ui/components/auth/auth-layout'
+import { Checkbox } from '@vento/ui/ui/checkbox'
+import { FieldError } from '@vento/ui/ui/field'
 
 type Props = {
   id: string

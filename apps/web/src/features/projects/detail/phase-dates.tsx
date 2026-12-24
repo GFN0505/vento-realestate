@@ -1,7 +1,7 @@
 import { PHASE_LABELS } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
-import { Input } from '@/components/ui/input'
-import { formatDate } from '@/lib/format'
 import type { PhaseRow } from './phases-values'
 
 type Props = {

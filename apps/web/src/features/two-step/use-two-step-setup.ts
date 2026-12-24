@@ -1,6 +1,6 @@
+import { authErrorMessage, isLocked } from '@vento/ui/lib/auth-errors'
 import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
-import { authErrorMessage, isLocked } from '@/lib/auth-errors'
 
 type Stage =
   | { name: 'password' }

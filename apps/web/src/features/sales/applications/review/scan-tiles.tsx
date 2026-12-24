@@ -3,12 +3,12 @@ import {
   KYC_DOCUMENT_KIND_LABELS,
   type KycDocumentKind,
 } from '@vento/shared'
+import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection, useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import { FileDownIcon, FileTextIcon, LoaderCircleIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection, useOnline } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { SALES_TOAST } from '../../sales-toast'
 import { REVIEW_COPY } from './review-words'

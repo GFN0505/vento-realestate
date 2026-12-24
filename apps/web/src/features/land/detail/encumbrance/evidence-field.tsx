@@ -1,7 +1,7 @@
+import { FieldError } from '@vento/ui/ui/field'
 import { CircleAlertIcon } from 'lucide-react'
 import { useId } from 'react'
 import { FileDrop } from '@/components/file-drop'
-import { FieldError } from '@/components/ui/field'
 import { failedUploadsLine } from '@/lib/upload/upload-item'
 import type { FileUploads } from '@/lib/upload/use-file-upload'
 

@@ -1,5 +1,5 @@
 import { type Currency, moneyText } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 /**
  * Import sales register's words (Sales slice 5 plan §6; ux-writing). The steps' shared words

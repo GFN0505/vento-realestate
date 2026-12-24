@@ -1,10 +1,10 @@
 import type { BoqImportRow } from '@vento/shared'
 import { PHASE_LABELS, type ProjectDetail, type ProjectPhase } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { useId, useState } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
 import { focusAfterFix } from '@/features/import/fix-focus'
-import { cn } from '@/lib/utils'
 import { leftUnlinked, linkedTo, needsArea, needsPhase, rowActions } from './row-actions'
 import type { ImportFixes, RowSet } from './use-fixes'
 

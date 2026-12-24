@@ -1,7 +1,7 @@
 import type { MaterialRow } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { ChevronRightIcon } from 'lucide-react'
 import { compactNaira } from '@/features/projects/costs/money-words'
-import { formatDate } from '@/lib/format'
 import { boqAverage, sourceName } from './rates-words'
 import { VsBoq } from './vs-boq'
 

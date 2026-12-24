@@ -1,6 +1,6 @@
 import type { PlanTemplateRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
 import {
   changeText,
   depositText,

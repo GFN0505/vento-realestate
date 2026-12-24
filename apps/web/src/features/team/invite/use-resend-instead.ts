@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { toastApiError } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { toastApiError } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { teamListKey } from '../team-queries'
 import { inviteDraft } from './use-invite-draft'

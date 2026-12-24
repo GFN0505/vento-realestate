@@ -1,6 +1,6 @@
 import { CONTACT_ROLE_LABELS, type ContactRole } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 const CHIP =
   'inline-flex items-center rounded-full border bg-muted/60 px-2 py-px font-semibold text-muted-foreground text-xs leading-5'

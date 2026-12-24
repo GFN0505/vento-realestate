@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ApplicationDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { formatNaira } from '@vento/ui/lib/format-more'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { unitQuery } from '@/features/sales/units/units-queries'
-import { formatDate } from '@/lib/format'
-import { formatNaira } from '@/lib/format-more'
 import { AnswersFacts, hasAnswers } from '../answers-facts'
 import { Fact, FactCard, Facts } from '../facts'
 

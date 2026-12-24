@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { RegisterCountsOutput, RegisterRow, RegisterRowFix } from '@vento/shared'
+import { apiErrorMessage, errorReason } from '@vento/ui/lib/api-errors'
 import { useRef, useState } from 'react'
 import { isRetryable, retryDelay } from '@/features/import/send-rows'
-import { apiErrorMessage, errorReason } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { registerCountsQuery, registerRowsKey } from './register-queries'
 

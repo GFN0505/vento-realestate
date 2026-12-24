@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { hasHistory, type VendorRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { RegistrationCell, ScoreCell } from './vendor-cells'
 import { openPosLine, rolesLine, tradesLine, vendorStatus } from './vendor-words'
 

@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 
 type Props = {
   label: string

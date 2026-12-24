@@ -1,7 +1,7 @@
 import { KYC_NOTE_MIN, type KycDetail } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { CheckIcon, MinusIcon } from 'lucide-react'
 import { type RefObject, useRef, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { idLine, pepText, sourceText } from './kyc-words'
 import { NoteField } from './note-field'
 import { useKycDecision } from './use-kyc-decision'

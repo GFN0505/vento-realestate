@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
 import { financeHomeQuery } from './finance-home-queries'

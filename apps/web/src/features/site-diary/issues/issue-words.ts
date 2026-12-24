@@ -1,6 +1,6 @@
 import { ISSUE_TYPE_LABELS, type IssueStatus, type IssueType } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 
 /*
  * Issues' words (spec UI copy, Issues): "Safety", "Quality", "Other" (always with their words,

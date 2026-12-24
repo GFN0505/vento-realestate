@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 
 export const STAGE_FORM_ID = 'stage-form'
 const FORM_ID = STAGE_FORM_ID

@@ -1,23 +1,23 @@
 import { ORPCError } from '@orpc/client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DIARY_PHRASE_KEYS, type DiaryDetail } from '@vento/shared'
-import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
-import { useDiscard } from '@/features/projects/detail/use-discard'
-import { projectQuery } from '@/features/projects/projects-queries'
+import { NativeSelect } from '@vento/ui/components/native-select'
 import {
   apiErrorMessage,
   isAccessChanged,
   isHandledElsewhere,
   OFFLINE_SAVE_ERROR,
   toastApiErrorAt,
-} from '@/lib/api-errors'
-import { connection, useOnline } from '@/lib/connection'
-import { formatDate } from '@/lib/format'
+} from '@vento/ui/lib/api-errors'
+import { connection, useOnline } from '@vento/ui/lib/connection'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
+import { useEffect, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
+import { useDiscard } from '@/features/projects/detail/use-discard'
+import { projectQuery } from '@/features/projects/projects-queries'
 import { client } from '@/lib/orpc'
 import { DIARY_TOAST } from '../diary-toast'
 import { ChoiceChips, FieldError } from '../form/choice-chips'

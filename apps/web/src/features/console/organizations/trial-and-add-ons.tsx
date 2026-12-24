@@ -1,6 +1,6 @@
 import type { OrganizationDetail } from '@vento/shared/console'
-import { Button } from '@/components/ui/button'
-import { daysUntilInLagos, formatDate, formatDayMonth } from '@/lib/format'
+import { daysUntilInLagos, formatDate, formatDayMonth } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { CardNote, DetailCard, FactRow } from '../ui/detail-card'
 import { naira } from '../words'
 import { useOrganizationSearch } from './use-organization-search'

@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { BOUNDARY_COPY, removeBody, removeTitle } from './boundary-words'
 
 type Props = {

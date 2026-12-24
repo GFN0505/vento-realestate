@@ -4,9 +4,9 @@ import {
   type BoqSummary,
   PHASE_LABELS,
 } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon, Clock3Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { itemDetails, usedText, workingLine } from './boq-words'
 import { editLine, itemWaitingLine } from './budget-change-words'
 import { naira } from './money-words'

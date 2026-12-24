@@ -6,7 +6,7 @@ import {
   SITE_WIDE_AREA,
   timeLostText,
 } from '@vento/shared'
-import { formatDate, formatDayMonth, lagosDay } from '@/lib/format'
+import { formatDate, formatDayMonth, lagosDay } from '@vento/ui/lib/format'
 import { clockTime } from '../chip/queue-words'
 
 /*

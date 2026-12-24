@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   CalendarClockIcon,
   LandmarkIcon,
@@ -7,7 +8,6 @@ import {
   ReceiptIcon,
   ReceiptTextIcon,
 } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'

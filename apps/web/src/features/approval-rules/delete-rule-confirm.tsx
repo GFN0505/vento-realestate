@@ -1,6 +1,6 @@
 import { APPROVAL_ACTIONS, type ApprovalRuleRow } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import { useRef } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useDeleteRule } from './use-save-rule'
 
 /** "Delete this rule?" A permanent delete confirms (design-system); Undo still puts it back. */

@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 const STEPS = ['Material request', 'Purchase order', 'Goods received', 'Bill and pay'] as const
 

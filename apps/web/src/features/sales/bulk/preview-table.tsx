@@ -1,5 +1,5 @@
 import type { UnitRunPreview } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { naira } from '@/features/projects/costs/money-words'
 import { sqm } from '../units/unit-words'
 

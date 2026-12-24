@@ -1,7 +1,7 @@
 import { MAX_DIARY_WORKERS } from '@vento/shared'
+import { daysUntilInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { MinusIcon, PlusIcon } from 'lucide-react'
 import { Controller, type UseFormReturn } from 'react-hook-form'
-import { daysUntilInLagos, formatDayMonth } from '@/lib/format'
 import { FieldError } from './choice-chips'
 import type { EntryFormValues } from './entry-values'
 

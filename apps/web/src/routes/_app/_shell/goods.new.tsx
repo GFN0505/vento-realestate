@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { GoodsPage, type GoodsSearch } from '@/features/goods/goods-page'
 import { loadGoodsSetup } from '@/features/goods/goods-setup'
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 import { ModuleForbiddenError, moduleGuard } from '@/features/shell/module-route'
 import { can } from '@/lib/permissions'
-import { uuidParam } from '@/lib/search-params'
 
 const guard = moduleGuard('vendors')
 

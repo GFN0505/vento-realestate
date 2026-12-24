@@ -1,4 +1,4 @@
-import { lagosDay } from '@/lib/format'
+import { lagosDay } from '@vento/ui/lib/format'
 
 /**
  * The first day a refund payment may be dated: the later of the day the ending took effect and the

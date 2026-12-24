@@ -4,8 +4,8 @@ import {
   type SubscriptionActivityEvent,
   type SubscriptionDetail,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { RotateCcwIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { ActivityCard, type ActivityLine } from '@/features/sales/activity-card'
 import { orpc } from '@/lib/orpc'

@@ -1,7 +1,7 @@
 import { countryName, zonesFor } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import type { RefObject } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { zoneLabel } from '@/features/sales/buyers/country-options'
 
 type Props = {

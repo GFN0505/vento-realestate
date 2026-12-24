@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { PARCEL_STATUS_LABELS, type ProjectDetail } from '@vento/shared'
-import { EllipsisIcon, MapPinIcon, PlusIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon, MapPinIcon, PlusIcon } from 'lucide-react'
 
 type Props = {
   project: ProjectDetail

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type { GrnRow } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { useRef } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useOnline } from '@/lib/connection'
 import { orpc } from '@/lib/orpc'
 
 /** Links last 5 minutes; read them again a little before. */

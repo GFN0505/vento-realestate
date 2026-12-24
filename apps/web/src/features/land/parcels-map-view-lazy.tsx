@@ -1,6 +1,6 @@
+import { PHONE_QUERY, useHeightToBottomBar, useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lazy, Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
-import { PHONE_QUERY, useHeightToBottomBar, useMediaQuery } from '@/lib/use-media-query'
 import type { ParcelsMapViewProps } from './parcels-map-view'
 
 /*

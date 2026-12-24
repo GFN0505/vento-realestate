@@ -1,6 +1,6 @@
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
 import { hasOrHave, kindsWords } from '../outbox/kind-words'
 import type { KindCounts } from '../outbox/outbox'
 

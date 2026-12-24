@@ -1,9 +1,9 @@
 import { countryName, type KycDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, CircleCheckIcon, FlagIcon, PencilIcon, PlusIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { KycFileTile } from './kyc-file-tile'
 import {
   decisionLine,

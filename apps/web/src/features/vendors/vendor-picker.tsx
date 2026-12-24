@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { Input } from '@vento/ui/ui/input'
 import { ClipboardCheckIcon, XIcon } from 'lucide-react'
-import { Input } from '@/components/ui/input'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { vendorOptionsQuery } from './vendors-queries'
 

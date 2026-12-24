@@ -7,8 +7,8 @@ import {
   type UpdateStageInput,
   updateStageInput,
 } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import type { FieldErrors, Resolver } from 'react-hook-form'
-import { todayInLagos } from '@/lib/format'
 import { stageLabel } from '../land-words'
 
 /*

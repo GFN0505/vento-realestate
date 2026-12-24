@@ -5,11 +5,11 @@ import {
   type InstalmentStatus,
   moneyText,
 } from '@vento/shared'
+import { StatusBadge, type StatusTone } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
-import { StatusBadge, type StatusTone } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { scheduleWindow } from './schedule-window'
 
 /** One row: the plan step's preview (no status) or a stored schedule's (derived status). */

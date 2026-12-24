@@ -6,10 +6,10 @@ import {
   RESCHEDULE_START_WITHIN_MONTHS,
   type RescheduleReason,
 } from '@vento/shared'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { formatDate } from '@vento/ui/lib/format'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
-import { formatDate } from '@/lib/format'
 import { ReasonChoices } from '../end-reason'
 import type { RescheduleDraft, RescheduleField, RescheduleProblems } from './reschedule-values'
 import { SHEET_COPY, W } from './reschedule-words'

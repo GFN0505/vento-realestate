@@ -5,11 +5,11 @@ import {
   moneyText,
   type SubscriptionDraft,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Switch } from '@vento/ui/ui/switch'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { type ReactNode, useId } from 'react'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { rateWords } from '../subscription-words'
 import { planChangeLine } from './plan-step'
 import type { Problems, Sale, SaleValues, Step } from './sale-values'

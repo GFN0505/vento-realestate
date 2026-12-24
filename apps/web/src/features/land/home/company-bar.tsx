@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 
 /** Segment shades for the per-company bar, in the bar's order; the legend names each. */
 const SHADES = ['bg-brand', 'bg-brand/60', 'bg-brand/35', 'bg-status-slate'] as const

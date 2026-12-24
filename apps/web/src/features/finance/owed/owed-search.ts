@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Buyers who owe's address (Finance slice 1 plan §6): `/finance/buyers-who-owe?show=overdue&q=tunde`

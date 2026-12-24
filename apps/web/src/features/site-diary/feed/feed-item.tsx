@@ -1,5 +1,5 @@
 import type { DiaryRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { issueBadgeText, issueTone } from '../issues/issue-words'
 import {
   delayText,

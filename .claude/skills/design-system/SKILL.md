@@ -73,7 +73,7 @@ The owner's standard is **the best experience imaginable**, everywhere in the ap
 **Words**
 - Short, specific, in the domain's language, and in the owner's voice (`ux-writing` skill). One idea per line; no jargon.
 
-## Tokens (defined in `apps/web/src/styles.css`, consumed via Tailwind)
+## Tokens (defined in `packages/ui/src/styles/tokens.css`, consumed via Tailwind)
 | Purpose | Token / class |
 |---|---|
 | Primary action (buttons, links) | `bg-primary text-primary-foreground` (action fill `#5B5CE0`; white on the lighter brand violet fails contrast) |
@@ -86,10 +86,10 @@ The owner's standard is **the best experience imaginable**, everywhere in the ap
 | Status colours | `status-{emerald,amber,blue,rose,slate}` with `-fg` (dark text shade) and `-bg` / `-border` tints, values in DESIGN-NOTES |
 | Radius | `--radius: 0.625rem` (10px) for cards, inputs and buttons; `rounded-full` for badges and avatars. Subtle borders over shadows |
 
-**Never** write hex, rgb or arbitrary colour values in components. If a colour is missing, add a token in `styles.css`.
+**Never** write hex, rgb or arbitrary colour values in components. If a colour is missing, add a token in `packages/ui/src/styles/tokens.css`.
 
 ## Typography
-**Geist** for headings and the wordmark (`font-heading`, one token in styles.css); **Inter** for body, labels, tables and all numbers (`font-sans`). Both self-hosted via `@fontsource` (never load fonts from third-party servers; check a font's licence allows a public repo before adding it). Scale:
+**Geist** for headings and the wordmark (`font-heading`, one token in tokens.css); **Inter** for body, labels, tables and all numbers (`font-sans`). Both self-hosted via `@fontsource` (never load fonts from third-party servers; check a font's licence allows a public repo before adding it). Scale:
 - Display `font-heading text-[40px] font-semibold tracking-[-0.03em]` (hero and executive numbers only), page title `font-heading text-2xl font-semibold tracking-[-0.02em]`, section title `font-heading text-lg font-semibold`
 - Body `text-sm`, secondary `text-sm text-muted-foreground`, label `text-xs font-semibold uppercase tracking-wide`, caption `text-xs text-muted-foreground`
 - Money and numbers: `tabular-nums font-medium`
@@ -101,7 +101,7 @@ The owner's standard is **the best experience imaginable**, everywhere in the ap
 - Max content width `max-w-7xl` for forms and detail pages. Lists use the full width.
 - Forms: one column on mobile, two columns from `md`, using container queries inside dialogs.
 
-## Components (shadcn only, from `@/components/ui`)
+## Components (shadcn only, from `@vento/ui/ui/<name>`)
 Button (`default`, `secondary`, `outline`, `ghost`, `destructive`; sizes `sm`, `default`, `icon`), Input, Select, Combobox (Command + Popover), DatePicker (Calendar + Popover), Dialog, Sheet, DropdownMenu, Tabs, Table, Badge, Card, Skeleton, Tooltip, Sonner.
 App-level: PageHeader, DataTable, DataTableToolbar, StatusBadge, EmptyState, ConfirmDialog, MoneyInput, EntityCombobox, StatCard.
 From the designs: CodeInput (one box per digit, paste, error state), PasswordRules, SettingsNav (left sub-navigation for all settings), ChecklistRow (tick-off with owner and detail), PermissionCell (allowed / up to a limit / not allowed), DocumentLetterhead (developer's brand on PDFs and emails), ApprovalRow, TimelineItem (event / before → after / with approver; initials, not photos), ImportSteps, PlotShape (site plan), AiMarker (star + "AI", only on AI-produced content), ConfidenceMeter (bars and a word), AiSuggestionField (accept / edit / reject on a faint violet surface), UsageMeter, MaskedId (with e-KYC states).

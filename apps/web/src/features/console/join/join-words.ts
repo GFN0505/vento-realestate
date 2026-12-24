@@ -1,5 +1,5 @@
 import type { StaffJoinPreview } from '@vento/shared/console'
-import { COPY } from '@/lib/auth-errors'
+import { COPY } from '@vento/ui/lib/auth-errors'
 
 export const STAFF_WRONG_CODE = "That code didn't work. Check the time on your phone and try again."
 

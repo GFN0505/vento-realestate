@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { landHomeQuery } from '@/features/land/parcels-queries'
-import { uuidParam } from '@/lib/search-params'
 
 /**
  * Home's loader starts Land & legal's read (`land.home`, also behind any live land tile)

@@ -1,5 +1,5 @@
+import { isRecord, readJson, writeJson } from '@vento/ui/lib/storage'
 import { useSyncExternalStore } from 'react'
-import { isRecord, readJson, writeJson } from '@/lib/storage'
 
 /*
  * Preview as role (owners and admins): the navigation, tabs and Home become another role's.

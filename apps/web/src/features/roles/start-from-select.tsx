@@ -1,5 +1,4 @@
 import type { Role } from '@vento/shared'
-import type { Ref } from 'react'
 import {
   Select,
   SelectContent,
@@ -9,7 +8,8 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@vento/ui/ui/select'
+import type { Ref } from 'react'
 import { splitRoles } from '@/features/team/role-notes'
 
 type Props = {

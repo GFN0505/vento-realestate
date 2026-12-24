@@ -1,12 +1,12 @@
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
+import type { AuthClientError } from '@vento/ui/lib/auth-errors'
+import { authErrorMessage } from '@vento/ui/lib/auth-errors'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { EmailSuggestion, useEmailSuggestion } from '@/components/auth/email-suggestion'
-import { FormAlert } from '@/components/auth/form-alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import type { AuthClientError } from '@/lib/auth-errors'
-import { authErrorMessage } from '@/lib/auth-errors'
 import { useDesktopAutofocus } from './use-desktop-autofocus'
 
 type Props = {

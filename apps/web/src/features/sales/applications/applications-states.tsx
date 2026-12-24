@@ -1,7 +1,7 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { FileUserIcon, SearchXIcon, SendIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { APPLICATIONS_COPY } from './applications-words'
 import { preloadSendSheet } from './send-sheet-lazy'
 

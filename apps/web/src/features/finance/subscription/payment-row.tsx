@@ -7,10 +7,10 @@ import {
   RECEIPT_METHOD_LABELS,
   type SubscriptionReceipt,
 } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { DownloadIcon, LoaderCircleIcon, Share2Icon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { receiptBadge } from '../finance-words'
 import type { useReceiptPdf } from '../receipts/use-receipt-pdf'
 

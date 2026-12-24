@@ -1,5 +1,5 @@
+import { formatDate } from '@vento/ui/lib/format'
 import { FLOW_COPY, IMPORT_STEP_LABELS, rowsText } from '@/features/import/import-copy'
-import { formatDate } from '@/lib/format'
 import { naira } from '../money-words'
 
 /** Import BoQ's words (plan §9 import page; spec UI copy). */

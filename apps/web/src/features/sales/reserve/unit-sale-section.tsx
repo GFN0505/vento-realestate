@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { UnitDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { preloadNewSubscription } from '@/features/subscriptions/new/new-subscription-lazy'
 import { can } from '@/lib/permissions'

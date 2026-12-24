@@ -1,4 +1,4 @@
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@vento/ui/ui/sheet'
 import { SidebarHeader } from './sidebar'
 import { SidebarFooterNav, SidebarNav } from './sidebar-nav'
 

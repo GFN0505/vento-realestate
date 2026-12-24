@@ -1,6 +1,6 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckBigIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
 import { OVERDUE_COPY } from './overdue-words'
 
 /** No rows: the filters matched nothing, or nobody is behind (a good day, said plainly). */

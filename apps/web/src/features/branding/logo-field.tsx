@@ -1,6 +1,6 @@
+import { Button } from '@vento/ui/ui/button'
 import { useEffect, useMemo, useState } from 'react'
 import { FileDrop } from '@/components/file-drop'
-import { Button } from '@/components/ui/button'
 import { prepareLogoFile } from '@/lib/upload/prepare-logo'
 import type { FileUploads } from '@/lib/upload/use-file-upload'
 import { BRANDING_COPY } from './branding-words'
