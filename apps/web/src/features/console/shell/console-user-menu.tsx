@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { Avatar } from '@vento/ui/components/avatar'
 import { setTheme, type Theme, useTheme } from '@vento/ui/lib/theme'
 import { cn } from '@vento/ui/lib/utils'
@@ -14,7 +15,6 @@ import {
   DropdownMenuTrigger,
 } from '@vento/ui/ui/dropdown-menu'
 import { ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from 'lucide-react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { useLeaveConsole } from './use-leave-console'
 
 type Props = { variant: 'sidebar' | 'topbar' }

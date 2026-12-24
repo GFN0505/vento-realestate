@@ -5,13 +5,13 @@ import {
   type AuditRow,
   NO_APPROVER_NOTE,
 } from '@vento/shared'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button } from '@vento/ui/ui/button'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { useRef } from 'react'
 import { HrefLink } from '@/components/href-link'
 import { ChangesTable } from '@/features/approvals/changes-table'
-import { SheetFrame } from '@/features/team/sheet-frame'
 import { auditEntryQuery } from './audit-queries'
 import { fullWhenText, whereText } from './audit-words'
 

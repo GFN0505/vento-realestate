@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { resetForNewSession } from '@vento/ui/account/me-query'
+import { offerPasskeyAfterSignIn } from '@vento/ui/account/sign-in/passkey-offer-flag'
+import { PasswordStep } from '@vento/ui/account/sign-in/password-step'
+import { TwoStepCheck } from '@vento/ui/account/sign-in/two-step-check'
 import { AuthLayout } from '@vento/ui/components/auth/auth-layout'
+import { readRememberedEmail, rememberEmail } from '@vento/ui/lib/remembered-email'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { resetForNewSession } from '@/features/account/api'
-import { offerPasskeyAfterSignIn } from '@/features/auth/passkey-offer-flag'
-import { PasswordStep } from '@/features/auth/password-step'
-import { TwoStepCheck } from '@/features/auth/two-step-check'
-import { readRememberedEmail, rememberEmail } from '@/lib/remembered-email'
 import { safeRedirect } from '@/lib/safe-redirect'
 
 type Search = { redirect?: string; email?: string }

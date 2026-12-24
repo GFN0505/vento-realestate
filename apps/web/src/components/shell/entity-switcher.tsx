@@ -1,10 +1,11 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { cn } from '@vento/ui/lib/utils'
 import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronDownIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
 
 /** "+ Add company" in the menu: the server's answer, narrowed by a preview (spec). */

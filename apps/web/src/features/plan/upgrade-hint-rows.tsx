@@ -1,6 +1,6 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import { CircleFadingArrowUpIcon } from 'lucide-react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { availableOnText, openTalkToVento, talkToVentoHref } from './talk-to-vento'
 
 /** Hints wait for a real search: owners looking for something, not browsing a price list. */

@@ -1,9 +1,9 @@
+import { useMe } from '@vento/ui/account/use-me'
 import { Avatar } from '@vento/ui/components/avatar'
 import { cn } from '@vento/ui/lib/utils'
 import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import { ChevronsUpDownIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
 
 /** "Olumide Bankole" → "Olumide B." (board ExecutiveHome account button). */
 export function shortName(name: string): string {

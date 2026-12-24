@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useMe } from '@vento/ui/account/use-me'
 import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
 } from '@vento/ui/ui/dialog'
 import { CircleFadingArrowUpIcon } from 'lucide-react'
 import { talkToVentoHref } from '@/features/plan/talk-to-vento'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { shellUi, useOverlay } from '@/features/shell/shell-ui'
 
 /**

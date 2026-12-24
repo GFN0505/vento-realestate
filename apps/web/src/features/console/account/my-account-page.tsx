@@ -1,5 +1,5 @@
+import { SecurityCards } from '@vento/ui/account/security/security-cards'
 import { PageHeader } from '@vento/ui/components/page-header'
-import { SecurityCards } from '@/features/security/security-cards'
 import { useConsoleTitle } from '../shell/use-console-title'
 
 /**

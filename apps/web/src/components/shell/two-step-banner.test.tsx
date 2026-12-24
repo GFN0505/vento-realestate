@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
+import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { TwoStepBanner } from './two-step-banner'
 

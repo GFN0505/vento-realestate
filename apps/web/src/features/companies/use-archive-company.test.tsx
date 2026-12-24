@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Entity, EntityArchivePreview } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { useArchiveCompany } from './use-archive-company'
 

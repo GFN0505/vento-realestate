@@ -1,9 +1,9 @@
 import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { useVisualViewportHeight } from '@vento/ui/lib/use-visual-viewport'
+import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Sheet } from '@vento/ui/ui/sheet'
 import type { LucideIcon } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
-import { SheetFrame } from '@/features/team/sheet-frame'
-import { useVisualViewportHeight } from '@/lib/use-visual-viewport'
 import type { Guard } from '../../parcel-sheet/sheet-parts'
 
 type Props = {

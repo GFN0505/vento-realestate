@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import type { ParcelCandidate } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it } from 'vitest'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { parcelCandidatesQuery } from '../projects-queries'
 import { LinkParcelForm } from './link-parcel-form'

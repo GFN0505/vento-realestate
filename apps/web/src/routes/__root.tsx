@@ -1,13 +1,16 @@
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router'
+import { useSessionExpired } from '@vento/ui/account/session-expired'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { LazyStandaloneNotFound } from '@/components/errors/lazy-pages'
 import { ShellRouteError } from '@/components/errors/shell-route-error'
-import { useSessionExpired } from '@/lib/session-expired'
+import { forgetTabOrganization } from '@/lib/tab-organization'
 import type { RouterContext } from '@/router'
 
 // Rarely needed, so its dialog and code input only load when a session actually ends.
 const SessionExpiredDialog = lazy(() =>
-  import('@/components/session-expired-dialog').then((m) => ({ default: m.SessionExpiredDialog })),
+  import('@vento/ui/account/session-expired-dialog').then((m) => ({
+    default: m.SessionExpiredDialog,
+  })),
 )
 
 // Mounted once the page is idle. Sonner replays toasts raised before it subscribes, so a toast
@@ -38,7 +41,7 @@ function RootLayout() {
       <Outlet />
       {sessionEnded && (
         <Suspense>
-          <SessionExpiredDialog />
+          <SessionExpiredDialog onSomeoneElse={forgetTabOrganization} />
         </Suspense>
       )}
       {idle && (

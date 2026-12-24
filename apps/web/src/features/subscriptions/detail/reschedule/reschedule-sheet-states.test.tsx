@@ -9,10 +9,10 @@ import {
   type RescheduleStart,
   type SystemRoleKey,
 } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { orpc } from '@/lib/orpc'
 import { holdNetwork } from '@/test/hold-network'
-import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { subscriptionFixture } from '../subscription.fixture'
 import { chidiStart, tundeStart } from './reschedule.fixture'

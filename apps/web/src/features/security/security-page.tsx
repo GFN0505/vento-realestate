@@ -1,7 +1,7 @@
+import { SecurityCards } from '@vento/ui/account/security/security-cards'
+import type { SecurityIntent } from '@vento/ui/account/security-search'
 import { PageHeader } from '@vento/ui/components/page-header'
-import type { SecurityIntent } from '@/features/settings/security-search'
 import { usePageTitle } from '@/features/shell/use-page-title'
-import { SecurityCards } from './security-cards'
 
 type Props = {
   intent: SecurityIntent | undefined

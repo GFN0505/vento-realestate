@@ -1,14 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import {
+  twoStepSetupUi,
+  useTwoStepSetupOffered,
+} from '@vento/ui/account/two-step/two-step-setup-ui'
+import { useMe } from '@vento/ui/account/use-me'
 import { daysAgoInLagos } from '@vento/ui/lib/format'
 import { Button } from '@vento/ui/ui/button'
 import { ShieldAlertIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
-import { useMe } from '@/features/preview/use-effective-permissions'
-import { twoStepSetupUi, useTwoStepSetupOffered } from '@/lib/two-step-setup-ui'
 
 const TurnOnSheet = lazy(() =>
-  import('@/features/security/dialogs/turn-on-sheet').then((m) => ({ default: m.TurnOnSheet })),
+  import('@/features/security/shell-turn-on-sheet').then((m) => ({ default: m.ShellTurnOnSheet })),
 )
 
 /**

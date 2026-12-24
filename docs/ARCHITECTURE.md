@@ -173,7 +173,8 @@ apps/
       lib/upload/          multipart uploads, and the photo re-encoder shared by the site diary and KYC
                            (resize-photo.ts, jpeg-clean.ts; prepare-photo.ts writes a JPEG without metadata)
       components/          this app's own UI (the shell, domain pieces); the generic layer is @vento/ui
-      lib/orpc.ts          typed API client + TanStack Query helpers
+      lib/orpc.ts          typed API client + TanStack Query helpers (with this tab's organization header);
+                           main.tsx hands it to @vento/ui's VentoClientProvider
       styles.css           Tailwind, @vento/ui's tokens (@import) and an @source for the package
     e2e/                   Playwright journeys (one spec per journey in docs/journeys)
 packages/
@@ -193,11 +194,21 @@ packages/
       shell/               shell leaves: offline banner, page skeleton, theme segments and icons,
                            sidebar-row and sheet-row (the rows' looks), use-route-focus
       lib/                 leaves: cn, format, theme, storage, connection, error copy and data, api and
-                           auth errors, media query, pointer, platform, passkey support, chunk errors
+                           auth errors, media query, pointer, platform, passkey support, chunk errors,
+                           visual viewport, email typo help, remembered email
+      account/             the personal layer: client-context (VentoClientProvider, useVentoClient), the me
+                           query (meQuery(orpc)) and useMe, the Better Auth and passkey clients, the query
+                           client factory, Session expired and its dialog, security/ (My security's cards
+                           and dialogs), two-step/ (setup) and sign-in/ (password step, two-step check,
+                           passkey sign-in, request-link and reset forms). It calls the API only through
+                           the client the app provides; the app passes app-only behaviour in (watchers,
+                           sign-out, what to forget for another person)
+      team/                pagination, last-active, sheet-frame
+      test/                testMe and the generic renderWithMe (dev only)
       styles/tokens.css    the design tokens (colours, fonts, radius, status colours), one copy for all apps
 ```
 
-Apps import `@vento/ui/<dir>/<name>` (the package's `exports`); Tailwind sees the package's classes through the `@source` line in each app's CSS. New shadcn components: run `pnpm dlx shadcn@latest add <name>` from `apps/web`; shadcn writes them into `packages/ui/src/ui` (both `components.json` files point there), then make their imports relative, as the rest of the package's are. Anything that reads the API, the session or the customer nav stays in the app.
+Apps import `@vento/ui/<dir>/<name>` (the package's `exports`); Tailwind sees the package's classes through the `@source` line in each app's CSS. New shadcn components: run `pnpm dlx shadcn@latest add <name>` from `apps/web`; shadcn writes them into `packages/ui/src/ui` (both `components.json` files point there), then make their imports relative, as the rest of the package's are. Anything that reads the customer nav, recent pages or a customer-only procedure stays in the app; the account layer reads the API only through `useVentoClient()` (or, outside React, the client the app passes, as in `meQuery(orpc)`).
 
 ## A request, end to end
 1. A component calls `useQuery(orpc.account.me.queryOptions())`. The client and its types come from the shared contract, so a mismatch is a compile error.

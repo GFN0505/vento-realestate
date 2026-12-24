@@ -1,10 +1,10 @@
 import { useMatches } from '@tanstack/react-router'
+import { passkeyOfferPending } from '@vento/ui/account/sign-in/passkey-offer-flag'
 import { InShellContext } from '@vento/ui/components/errors/error-state'
 import { OfflineBanner } from '@vento/ui/shell/offline-banner'
 import { useRouteFocus } from '@vento/ui/shell/use-route-focus'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
 import { LazyForbiddenPage } from '@/components/errors/lazy-pages'
-import { passkeyOfferPending } from '@/features/auth/passkey-offer-flag'
 import { useFeatureLoss, useNotFoundRefetch } from '@/features/availability/use-availability-sync'
 import { useEntitySync } from '@/features/entity/use-current-entity'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -30,7 +30,7 @@ const InviteSheet = lazy(() => loadInvite().then((m) => ({ default: m.InviteShee
 const CompanyOverlays = lazy(() => loadCompanySheet().then((m) => ({ default: m.CompanyOverlays })))
 // After a password sign-in only; its code (and the passkey library) never loads otherwise.
 const PasskeyOffer = lazy(() =>
-  import('@/features/security/passkey-offer').then((m) => ({ default: m.PasskeyOffer })),
+  import('@vento/ui/account/security/passkey-offer').then((m) => ({ default: m.PasskeyOffer })),
 )
 const ShortcutsDialog = lazy(() =>
   import('@/features/shell/shortcuts-dialog').then((m) => ({ default: m.ShortcutsDialog })),

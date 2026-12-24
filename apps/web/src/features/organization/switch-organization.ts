@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
+import { useMe } from '@vento/ui/account/use-me'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { NEXT_STEP_PATH } from '@/features/account/api'
 import { clearPreview } from '@/features/preview/preview-role'
-import { useMe } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 import { reloadIntoOrganization, setSwitchingOrganization } from '@/lib/tab-organization'
 
