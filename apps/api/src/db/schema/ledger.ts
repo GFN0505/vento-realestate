@@ -341,6 +341,10 @@ export const journalEntries = pgTable(
     uniqueIndex('journal_entries_reverses_unique')
       .on(t.reversesEntryId)
       .where(sql`${t.reversesEntryId} is not null`),
+    // A record is reversed once: mirrored or posted fresh, never both (plan §10, PR 3).
+    uniqueIndex('journal_entries_one_reversal')
+      .on(t.organizationId, t.sourceType, t.sourceId)
+      .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
     foreignKey({
       name: 'journal_entries_entity_fk',
       columns: [t.organizationId, t.entityId],
@@ -535,6 +539,9 @@ export const postingLinks = pgTable(
   (t) => [
     unique('posting_links_org_id_unique').on(t.organizationId, t.id),
     unique('posting_links_key_unique').on(t.organizationId, t.sourceType, t.sourceId, t.event),
+    uniqueIndex('posting_links_one_reversal')
+      .on(t.organizationId, t.sourceType, t.sourceId)
+      .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
     foreignKey({
       name: 'posting_links_entity_fk',
       columns: [t.organizationId, t.entityId],

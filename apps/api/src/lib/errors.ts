@@ -275,6 +275,8 @@ export type GuardName =
   | 'books_settings_flow'
   | 'entity_record_counters_forward'
   | 'ledger_no_truncate'
+  // Finance slice 2 PR 3 (0091): the open-date guards on the sources.
+  | 'ledger_source_open'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -283,6 +285,12 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** A guard's DETAIL and HINT (0091's `ledger_source_open` puts its reason and day there). */
+export function guardDetail(error: unknown): { detail?: string; hint?: string } {
+  const e = findPgError(error)
+  return { detail: e?.detail, hint: e?.hint }
 }
 
 /** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
@@ -296,7 +304,7 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
   return e?.code === '23514' && e.constraint === constraint
 }
 
-type PgError = { code?: string; constraint?: string }
+type PgError = { code?: string; constraint?: string; detail?: string; hint?: string }
 
 // Drizzle wraps driver errors; the pg error is on `cause`.
 function findPgError(error: unknown): PgError | undefined {

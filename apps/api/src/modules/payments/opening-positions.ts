@@ -3,6 +3,7 @@ import {
   amountNgn,
   type Currency,
   Decimal,
+  dueDateText,
   lagosTodayIso,
   type ScheduleInputParsed,
   type ScheduleResult,
@@ -16,6 +17,7 @@ import type { DbOrTx } from '@/db/client'
 import { importJobs, projects, receiptAllocations, receipts, subscriptions } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { booksStartOn, holdBooks, isBooksClosed, postOpenings } from '@/modules/ledger/seam'
 import { projectTarget } from '@/modules/projects/project-access'
 import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { schedulesOf } from './money-read'
@@ -30,9 +32,12 @@ import {
 // Opening positions (payments slice 3, decision 0048): what a sale imported from a sales register
 // was paid before Vento Real Estate, as at a date. One `opening` receipt per subscription, in the
 // plan's currency at the sale's own rate, allocated oldest due first with the shared rule. No
-// number, method, account, PDF or email, and never posted to the ledger: the money arrived before
-// Vento Real Estate and its books. Called by Sales' import inside its own transaction, after the
-// subscriptions and schedules exist; the subscriptions are locked here first (the lock order).
+// number, method, account, PDF or email. The money arrived before Vento Real Estate: imported
+// before the company's books start, it is part of the opening balances and posts nothing; imported
+// after, each opening posts against opening balance equity, dated the start (Finance slice 2 plan
+// §2), and Undo posts the mirror before it deletes them (decision 0066, owner Q1). Called by
+// Sales' import inside its own transaction, after the subscriptions and schedules exist; the
+// company's posting lock, then the subscriptions, are locked here first (the lock order).
 
 type Ctx = Pick<ServiceContext, 'organizationId' | 'user'>
 
@@ -67,6 +72,50 @@ function totalsOf(rows: readonly { amount: string; currency: string }[]): Openin
     })),
   }
 }
+
+/**
+ * Openings are dated the books' start (0090), so once that month is locked an import with paid
+ * to date, or its Undo, can't post: refused in words that say what to do (owner to confirm).
+ */
+async function startLocked(tx: DbOrTx, ctx: Ctx, entityId: string, undo: boolean) {
+  const start = await booksStartOn(tx, ctx.organizationId, entityId)
+  const on = start ? dueDateText(start) : 'the start date'
+  return conflict(
+    'books_locked',
+    undo
+      ? `Paid to date came into the books on their start, ${on}, and that month is locked. Ask Finance to reopen it to undo this import.`
+      : `Paid to date goes into the books on their start, ${on}, and that month is locked. Ask Finance to reopen it to import.`,
+  )
+}
+
+/**
+ * Posts every opening's key in one batch (the ledger's postOpenings): nothing while the books
+ * haven't started, and the start-locked refusal in words for the import or its Undo.
+ */
+async function postAll(
+  tx: DbOrTx,
+  ctx: Ctx,
+  entityId: string,
+  event: 'imported' | 'undone',
+  receiptIds: readonly string[],
+): Promise<void> {
+  try {
+    await postOpenings(
+      tx,
+      { organizationId: ctx.organizationId, ...actorOf(ctx) },
+      event,
+      receiptIds,
+    )
+  } catch (error) {
+    // The ledger's own refusal (no database error), so the transaction can still read.
+    if (isBooksClosed(error) && reasonOf(error) === 'books_locked') {
+      throw await startLocked(tx, ctx, entityId, event === 'undone')
+    }
+    throw error
+  }
+}
+
+const reasonOf = (error: unknown) => (error as { data?: { reason?: string } }).data?.reason
 
 /** The job's project, for the audit target (NOT_FOUND unless it's this organization's). */
 async function jobProject(tx: DbOrTx, ctx: Ctx, jobId: string) {
@@ -136,6 +185,8 @@ export async function importOpeningPositions(
   if (new Set(ids).size !== ids.length) {
     throw badRequest('opening_invalid', 'Each sale takes one paid-to-date figure.')
   }
+  const p = await jobProject(tx, ctx, jobId)
+  await holdBooks(tx, ctx.organizationId, p.entityId)
   await lockForMoney(tx, seam, ids)
   const sales = await tx
     .select()
@@ -201,8 +252,14 @@ export async function importOpeningPositions(
     }))
   })
   await eachChunk(allocations, (batch) => tx.insert(receiptAllocations).values(batch), options)
+  await postAll(
+    tx,
+    ctx,
+    p.entityId,
+    'imported',
+    made.map((m) => m.id),
+  )
   const totals = totalsOf(rows)
-  const p = await jobProject(tx, ctx, jobId)
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'finance.opening_position.imported',
@@ -210,15 +267,15 @@ export async function importOpeningPositions(
     target: projectTarget(p),
     metadata: { jobId, projectId: p.id, entityId: p.entityId, ...totals },
   })
-  // Never ledgerPost: an opening isn't money received into Vento Real Estate's books (0048).
   const moved = await onMoneyChanged(tx, seam, ids, today)
   return { ...totals, completed: moved.completed }
 }
 
 /**
  * Removes the job's opening positions and their allocations, inside the transaction that sets the
- * job `undone` with undone_at = now() (the database refuses the deletes anywhere else). Sales'
- * Undo has already refused when anything depends on the import.
+ * job `undone` with undone_at = now() (the database refuses the deletes anywhere else), after
+ * posting each one's mirror when the company's books have started. Sales' Undo has already
+ * refused when anything depends on the import, journal lines included (`postedNaming`).
  */
 export async function undoOpeningPositions(
   tx: DbOrTx,
@@ -243,8 +300,12 @@ export async function undoOpeningPositions(
     )
     .orderBy(asc(receipts.subscriptionId))
   if (openings.length === 0) return { count: 0, totals: [] }
+  const p = await jobProject(tx, ctx, jobId)
+  await holdBooks(tx, ctx.organizationId, p.entityId)
   await lockForMoney(tx, seamOf(ctx), [...new Set(openings.map((o) => o.subscriptionId))])
   const ids = openings.map((o) => o.id)
+  // The mirror first, while the sale and buyer it names still exist (0066's insert guard).
+  await postAll(tx, ctx, p.entityId, 'undone', ids)
   await tx
     .delete(receiptAllocations)
     .where(
@@ -257,7 +318,6 @@ export async function undoOpeningPositions(
     .delete(receipts)
     .where(and(eq(receipts.organizationId, ctx.organizationId), inArray(receipts.id, ids)))
   const totals = totalsOf(openings)
-  const p = await jobProject(tx, ctx, jobId)
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'finance.opening_position.undone',

@@ -1,17 +1,18 @@
 import { type LedgerEvent, type LedgerSource, OPENING_SOURCES } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { journalEntries, journalLines, postingLinks } from '@/db/schema'
-import { nextEntityNumber } from '@/lib/counters'
+import { postingLinks } from '@/db/schema'
 import { booksClosedError, closedFor, companyLockKey, readBooks } from './books'
 import type { LedgerActor } from './chart-setup'
-import { type DraftLine, signedAmount } from './lines'
 import { readLink } from './links'
 import { resolveAccounts } from './roles'
+import { grnSource } from './sources/grn'
+import { openingPositionSource } from './sources/opening-position'
 import { receiptSource } from './sources/receipt'
 import { refundDueSource } from './sources/refund-due'
 import { refundPaymentSource } from './sources/refund-payment'
-import type { Built, LedgerKey, LedgerSourceDef } from './sources/types'
+import type { LedgerKey, LedgerSourceDef } from './sources/types'
+import { writeEntries } from './write'
 
 // Posting (Finance slice 2 plan §4–§5, decisions 0056, 0057 and 0065). Always inside the source's
 // own transaction, after its rows are written, so a failed posting rolls the source back with it.
@@ -33,6 +34,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   receipt: receiptSource,
   refund: refundDueSource,
   refund_payment: refundPaymentSource,
+  grn: grnSource,
+  opening_position: openingPositionSource,
 }
 
 /** A reversal's key is one record either way: mirrored or posted fresh. */
@@ -60,68 +63,6 @@ async function lockCompany(
   return row.entity_id
 }
 
-type Entry = Extract<Built, { kind: 'entry' }>
-
-async function write(
-  tx: DbOrTx,
-  ctx: PostCtx,
-  entityId: string,
-  key: LedgerKey,
-  built: Entry,
-  accounts: readonly string[],
-) {
-  const { organizationId } = ctx
-  const number = await nextEntityNumber(tx, organizationId, entityId, 'journal_entry')
-  const [entry] = await tx
-    .insert(journalEntries)
-    .values({
-      organizationId,
-      entityId,
-      number,
-      entryDate: built.entryDate,
-      sourceType: key.source,
-      sourceId: key.id,
-      event: built.event,
-      description: built.description,
-      reversesEntryId: built.reversesEntryId,
-      reason: built.reason,
-      postedByUserId: ctx.userId,
-      approvalRequestId: built.approvalRequestId,
-      lineCount: built.lines.length,
-    })
-    .returning({ id: journalEntries.id })
-  if (!entry) throw new Error('journal entry insert returned nothing')
-  await tx.insert(journalLines).values(
-    built.lines.map((l: DraftLine, i) => ({
-      organizationId,
-      entityId,
-      entryId: entry.id,
-      entryDate: built.entryDate,
-      position: i + 1,
-      accountId: accounts[i] ?? '',
-      debit: l.side === 'debit' ? l.ngn : '0',
-      credit: l.side === 'credit' ? l.ngn : '0',
-      currency: l.currency,
-      currencyAmount: signedAmount(l),
-      fxRate: l.fx?.rate ?? null,
-      fxRateSource: l.fx?.source ?? null,
-      fxRateDate: l.fx?.date ?? null,
-      ...l.dims,
-      memo: l.memo ?? null,
-    })),
-  )
-  await tx.insert(postingLinks).values({
-    organizationId,
-    entityId,
-    sourceType: key.source,
-    sourceId: key.id,
-    event: built.event,
-    outcome: 'posted',
-    entryId: entry.id,
-  })
-  return { entryId: entry.id, number }
-}
-
 /** Posts one key in the source's transaction. See the steps above. */
 export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<PostResult> {
   const source = SOURCES[key.source]
@@ -132,7 +73,7 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   if (!books?.startedAt) return { outcome: 'not_started' }
   const events = SAME_KEY[key.event] ?? [key.event]
   if (await readLink(tx, organizationId, key.source, key.id, events)) return { outcome: 'already' }
-  const built = await source.build(tx, organizationId, key)
+  const built = await source.build(tx, organizationId, key, books)
   if (built.kind === 'empty') {
     await tx.insert(postingLinks).values({
       organizationId,
@@ -148,5 +89,7 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   const closed = closedFor(books, built.entryDate, opening)
   if (closed) throw booksClosedError(books, closed)
   const accounts = await resolveAccounts(tx, ctx, built.lines)
-  return { outcome: 'posted', ...(await write(tx, ctx, entityId, key, built, accounts)) }
+  const [written] = await writeEntries(tx, ctx, entityId, [{ key, built, accounts }])
+  if (!written) throw new Error('ledger: the entry was not written')
+  return { outcome: 'posted', ...written }
 }

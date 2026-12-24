@@ -97,6 +97,30 @@ export async function nextEntityNumber(
   return Number(value)
 }
 
+/**
+ * Takes `count` consecutive numbers of this kind in this company in one upsert (a register
+ * import's openings): returns the first. Same queueing and rollback as nextEntityNumber.
+ */
+export async function nextEntityNumbers(
+  tx: DbOrTx,
+  organizationId: string,
+  entityId: string,
+  kind: EntityCounterKind,
+  count: number,
+): Promise<number> {
+  if (count < 1) throw new Error('nextEntityNumbers: count must be at least 1')
+  const result = await tx.execute<{ last_value: number }>(sql`
+    insert into entity_record_counters (organization_id, entity_id, kind, last_value)
+    values (${organizationId}, ${entityId}, ${kind}, ${count})
+    on conflict (organization_id, entity_id, kind)
+      do update set last_value = entity_record_counters.last_value + ${count}, updated_at = now()
+    returning last_value
+  `)
+  const value = result.rows[0]?.last_value
+  if (value === undefined) throw new Error('entity_record_counters upsert returned nothing')
+  return Number(value) - count + 1
+}
+
 /** Moves a company's counter up to at least `value` (seeds that insert numbered records). */
 export async function raiseEntityCounter(
   tx: DbOrTx,

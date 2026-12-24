@@ -8,11 +8,13 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { badRequest, conflict, forbidden, notFound } from '@/lib/errors'
 import { assertOwnStaged, type ImportJob, loadJob } from '@/modules/imports/import-jobs'
+import { holdBooks } from '@/modules/ledger/seam'
 import { loadProject } from '@/modules/projects/project-access'
 
 // Who may run a sales register import, and the locks every step takes (Sales slice 5 plan §5,
-// §6; decision 0048). Lock order, as every sale: the project, then the job, then (commit) the
-// contact keys; Undo goes on to units, buyers, their KYC and the subscriptions.
+// §6; decision 0048). Lock order, as every sale: the company's posting lock (shared; paid to
+// date posts once the books have started, Finance slice 2 plan §10), the project, then the job,
+// then (commit) the contact keys; Undo goes on to units, buyers, their KYC and the subscriptions.
 
 export const KIND = 'sales_register' as const
 
@@ -84,6 +86,8 @@ export async function ownStaged(tx: DbOrTx, ctx: ServiceContext, jobId: string) 
 export async function lockProjectAndJob(tx: DbOrTx, ctx: ServiceContext, jobId: string) {
   const peek = await loadJob(tx, ctx, KIND, jobId)
   if (!peek.projectId) throw notFound()
+  const company = await loadProject(tx, ctx, peek.projectId)
+  await holdBooks(tx, ctx.organizationId, company.entityId)
   const project = await loadProject(tx, ctx, peek.projectId, { lock: true })
   const job = await loadJob(tx, ctx, KIND, jobId, { lock: true })
   return { project, job }

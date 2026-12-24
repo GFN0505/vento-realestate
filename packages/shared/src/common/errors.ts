@@ -636,6 +636,8 @@ export const conflictReason = z.enum([
   'books_before_start',
   /** A bank account's own ledger account was archived in the chart; restore it to post. */
   'ledger_account_archived',
+  /** Undo of an import whose paid to date is inside the opening balances (slice 3 decides). */
+  'opening_in_balances',
   /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
   'quiet_hours',
   // Sales slice 7: statements of account.

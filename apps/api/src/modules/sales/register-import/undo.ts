@@ -37,6 +37,7 @@ import { formatDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { lockContactKeys } from '@/modules/contacts/contact-match'
 import { assertImportAvailable } from '@/modules/imports/import-jobs'
+import { postedNaming } from '@/modules/ledger/seam'
 import { undoOpeningPositions } from '@/modules/payments/seam'
 import {
   assertWritable,
@@ -51,9 +52,10 @@ import { registerJobRow } from './summary'
 
 // Undo (plan §2, §5; decision 0048), one transaction, within 7 days: removes exactly what the
 // import added, as long as nothing depends on it yet. Locks in the order every sale and KYC save
-// takes them: the project, the job, then the units, the buyers (contact and profile), their KYC
-// and the subscriptions, each in id order, so a KYC save or a receipt racing it waits and then
-// finds its record gone (or Undo refused). The job is set `undone` with undone_at = now() first:
+// takes them, after the company's posting lock (Finance slice 2 plan §10): the project, the job,
+// then the units, the buyers (contact and profile), their KYC and the subscriptions, each in id
+// order. A receipt takes the company lock and the project (KEY SHARE) before its buyer and sale,
+// so a receipt racing Undo waits and then finds its record gone (or Undo refused). The job is set `undone` with undone_at = now() first:
 // the database allows the deletes only inside this transaction. Refusals name the record (SUB
 // and unit numbers), never a person.
 
@@ -628,6 +630,33 @@ async function removeAdded(
   return { allocations }
 }
 
+/**
+ * Decision 0066: journal lines name the sale and buyer without a foreign key, so nothing in the
+ * database stops their delete. Asked after lockAdded (FOR UPDATE on both; the line guard takes
+ * KEY SHARE, so no line can name them until this commits): only the import's own opening
+ * positions may have posted, and Undo posts their mirror before it deletes them.
+ */
+async function assertNotPosted(tx: DbOrTx, ctx: Ctx, jobId: string, a: Added) {
+  const openings = await tx
+    .select({ id: receipts.id })
+    .from(receipts)
+    .where(
+      and(
+        eq(receipts.organizationId, ctx.organizationId),
+        eq(receipts.importJobId, jobId),
+        eq(receipts.kind, 'opening'),
+      ),
+    )
+  const named = {
+    subscriptionIds: a.subs.map((s) => s.id),
+    contactIds: a.createdContacts,
+  }
+  const except = openings.map((o) => o.id)
+  if (await postedNaming(tx, ctx.organizationId, named, except)) {
+    throw used('Money on a sale it added has posted to the ledger')
+  }
+}
+
 /** The job's own checks: undone already, not imported, past its 7 days, project read-only. */
 function assertUndoable(
   job: { status: string; undoneAt: Date | null; undoUntil: Date | null },
@@ -671,6 +700,7 @@ export async function undoRegisterImport(
     const a = await addedBy(tx, ctx, job.id)
     await lockAdded(tx, ctx, a)
     await assertUnused(tx, ctx, job, a)
+    await assertNotPosted(tx, ctx, job.id, a)
     // In SQL, never the app's clock: the guards allow the deletes only while undone_at = now().
     await tx
       .update(importJobs)

@@ -4,7 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import { refunds } from '@/db/schema'
 import { isGuardViolation } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { ledgerPost } from '../ledger-seam'
+import { booksOpenOrStale, closedOr, ledgerPost } from '../ledger-seam'
 import type { SeamCtx } from '../schedules'
 
 // The refund due (Sales slice 7 plan §5): recorded inside Sales' ending transaction, after the
@@ -12,7 +12,8 @@ import type { SeamCtx } from '../schedules'
 // 0051). The guard checks received against the sale's counted receipts at that moment, so money
 // that moved while the request waited can never be refunded at the old figure: the ending fails
 // as stale and is asked again. Kept and due are also stored in naira at the sale's own fixed rate
-// (owner to confirm; one place to change).
+// (owner to confirm; one place to change). The ending's day must be open in the company's books
+// (decision 0057): closed, it is StaleError inside an approval and CONFLICT when run at once.
 
 export type RefundDueSale = {
   id: string
@@ -36,11 +37,17 @@ export async function recordRefundDue(
   sale: RefundDueSale,
   quote: RefundQuoteView,
   /** The ending it belongs to (0084: every refund names one, on the same sale). */
-  endingId: string,
+  ending: { id: string; endedOn: string; inApproval: boolean },
 ): Promise<{ refundId: string }> {
   if (new Decimal(quote.received).lte(0)) {
     throw new Error('recordRefundDue: an ending with nothing received has no refund')
   }
+  const endingId = ending.id
+  await booksOpenOrStale(
+    tx,
+    { organizationId: ctx.organizationId, entityId: sale.entityId, on: ending.endedOn },
+    ending.inApproval,
+  )
   let made: { id: string } | undefined
   try {
     ;[made] = await tx
@@ -68,7 +75,7 @@ export async function recordRefundDue(
       const words = 'A payment landed after this was asked. Ask again.'
       throw new StaleError(words, { note: words })
     }
-    throw error
+    throw closedOr(error, ending.inApproval)
   }
   if (!made) throw new Error('refund insert returned nothing')
   await recordAudit(tx, {
