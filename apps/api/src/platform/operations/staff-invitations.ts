@@ -1,6 +1,6 @@
 import type { PreviewLine } from '@vento/shared/console'
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm'
-import { webUrl } from '@/auth/hooks/deps'
+import { consoleUrl } from '@/auth/hooks/deps'
 import {
   STAFF_INVITATION_RESEND_MS,
   STAFF_INVITATION_TTL_MS,
@@ -46,7 +46,8 @@ export type StaffInvitationResult = {
 export const untilText = (at: Date): string => `${formatDate(at)}, ${formatTime(at)}`
 const atText = (at: Date): string => `${formatTime(at)} on ${formatDate(at)}`
 
-export const staffInvitationLink = (token: string): string => webUrl(`/staff-invitation/${token}`)
+export const staffInvitationLink = (token: string): string =>
+  consoleUrl(`/staff-invitation/${token}`)
 
 async function lockPlatformAdmins(tx: DbOrTx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('platform_admins'))`)
@@ -263,7 +264,7 @@ export async function inviteSuperAdmin(
         sentence: `${by.name} invited ${input.name} (${input.email}) to be a super-admin`,
         at: atText(now),
         reason: input.reason,
-        activityUrl: webUrl('/console/activity'),
+        activityUrl: consoleUrl('/activity'),
       })
       const others = await otherSuperAdmins(tx, by.userId ? [by.userId] : [])
       for (const o of others) emails.push({ to: o.email, tag: 'platform_notice', ...notice })
@@ -277,7 +278,7 @@ export async function inviteSuperAdmin(
           sentence: `A bootstrap invitation was made for ${input.name} (${input.email})`,
           at: atText(now),
           reason: input.reason,
-          activityUrl: webUrl('/console/activity'),
+          activityUrl: consoleUrl('/activity'),
         }),
       })
     }
@@ -536,7 +537,7 @@ export async function completeStaffJoin(
       sentence: `${person.name} joined as a Vento Real Estate super-admin`,
       at: atText(now),
       reason: invitation.reason,
-      activityUrl: webUrl('/console/activity'),
+      activityUrl: consoleUrl('/activity'),
     })
     const others = await otherSuperAdmins(tx, [userId])
     const emails = others.map(

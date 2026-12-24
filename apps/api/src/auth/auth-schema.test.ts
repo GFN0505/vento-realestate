@@ -14,6 +14,8 @@ import {
   verifications,
 } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
+import { env } from '@/env'
+import { originFor } from '@/lib/surface'
 import { createAuth } from './auth'
 import { webAuthnSettings } from './webauthn-settings'
 
@@ -29,7 +31,9 @@ const ours: Record<string, PgTable> = {
 }
 
 describe('Better Auth schema', () => {
-  const expected = getSchema(createAuth({ db, mailer: createMemoryTransport() }).options)
+  const expected = getSchema(
+    createAuth({ db, mailer: createMemoryTransport(), surface: 'app' }).options,
+  )
 
   it('has a table for every model Better Auth uses', () => {
     expect(Object.keys(expected).sort()).toEqual(Object.keys(ours).sort())
@@ -55,13 +59,18 @@ describe('session fields', () => {
 
 describe('WebAuthn settings', () => {
   // The console checks passkeys itself (admin-console plan §4.3): both must use the same party.
-  it('are the ones the passkey plugin was given', () => {
-    const auth = createAuth({ db, mailer: createMemoryTransport() })
+  // Each surface has its own fixed relying party (decision 0067).
+  it.each([
+    ['app', env.WEB_ORIGIN],
+    ['console', env.ADMIN_ORIGIN],
+  ] as const)('are the ones the %s passkey plugin was given', (surface, origin) => {
+    const auth = createAuth({ db, mailer: createMemoryTransport(), surface })
     const plugin = auth.options.plugins?.find((p) => p.id === 'passkey') as
       | { options?: { rpID?: string; origin?: string } }
       | undefined
-    const ours = webAuthnSettings()
+    const ours = webAuthnSettings(originFor(surface))
     expect(plugin?.options).toMatchObject({ rpID: ours.rpID, origin: ours.origin })
+    expect(ours.origin).toBe(new URL(origin).origin)
   })
 })
 
@@ -81,7 +90,12 @@ describe('identity tables', () => {
 
 describe('rate limiting', () => {
   it('keeps per-IP counters in memory, so full IP addresses never reach the database', async () => {
-    const auth = createAuth({ db, mailer: createMemoryTransport(), rateLimit: true })
+    const auth = createAuth({
+      db,
+      mailer: createMemoryTransport(),
+      rateLimit: true,
+      surface: 'app',
+    })
     expect(auth.options.rateLimit?.storage).toBe('memory')
     const result = await db.execute<{ t: string | null }>(
       sql`select to_regclass('public.rate_limits') as t`,

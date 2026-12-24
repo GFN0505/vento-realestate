@@ -267,7 +267,8 @@ Smallest sound size: about 90 files moved with `git mv` plus a scripted import r
 - `apps/web`: edit `routes/_auth.tsx`, `features/account/api.ts`, `sw/routing.ts` (+ test), `vite.config.ts` (comments), `scripts/bundle-check.mjs`, `biome.json` (noRestrictedImports), `routes/_auth/sign-in.tsx` and `features/auth` alert for `STAFF_ACCOUNT_ELSEWHERE`
 - `apps/web/e2e/console/` → `apps/web/e2e/admin/` (all 9 specs), `e2e/support/{fixtures,console}.ts` (admin origin), `playwright.config.ts` (admin server and projects)
 - `apps/web/e2e/admin/hosts.spec.ts`: new cross-host spec
-- `apps/api`: switch on the PR 3 checks (refusals, kind-surface UNAUTHORIZED, console assert) and drop `console` from `appRouter`
+- `apps/api`: set `CONSOLE_ON_ADMIN_HOST` to true in `lib/surface.ts` (switches on the PR 3 checks: refusals, kind-surface UNAUTHORIZED, console assert, staff links on the admin host, per-surface password links) and drop `console` from `appRouter` in the same change (`procedure-guard.test.ts` ties the two)
+- `apps/api/src/platform/console/access.service.ts`: pin the console passkey relying party to `originFor('console')` instead of the request surface's (the two TODOs)
 - `packages/shared/src/auth/*` (wherever `AUTH_ERROR_CODES` lives): the two new codes
 - `.github/workflows/ci.yml`: admin bundle check step
 - `docs/*`: see §13

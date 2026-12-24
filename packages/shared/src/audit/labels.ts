@@ -133,6 +133,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   'auth.sign_in_failed': s('account', 'Entered a wrong password'),
   'auth.two_step_failed': s('account', 'Entered a wrong two-step code'),
   'auth.locked_out': s('account', 'Locked out after too many tries'),
+  'auth.wrong_surface': s('account', 'Tried to sign in at the other Vento Real Estate address'),
   'session.revoked': s(
     'account',
     'Signed out a device',

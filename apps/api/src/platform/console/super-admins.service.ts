@@ -2,7 +2,7 @@ import type { PaginationInput } from '@vento/shared'
 import type { StaffInvitationRow, SuperAdminPage } from '@vento/shared/console'
 import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { webUrl } from '@/auth/hooks/deps'
+import { consoleUrl } from '@/auth/hooks/deps'
 import { STAFF_INVITATION_RESEND_MS } from '@/auth/policy'
 import type { DbOrTx } from '@/db/client'
 import { runQueries } from '@/db/run-queries'
@@ -80,7 +80,7 @@ function notice(sentence: string, reason: string, now: Date) {
     sentence,
     at: atText(now),
     reason,
-    activityUrl: webUrl('/console/activity'),
+    activityUrl: consoleUrl('/activity'),
   })
 }
 

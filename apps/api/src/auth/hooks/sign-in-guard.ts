@@ -14,7 +14,14 @@ import {
   type IdentityUser,
 } from '../security-store'
 import { afterSignIn, type SignInContext } from './after-sign-in'
-import { type AuthDeps, authError, errorResponse, type LockDeps, sendEmail, webUrl } from './deps'
+import {
+  type AuthDeps,
+  accountUrl,
+  authError,
+  errorResponse,
+  type LockDeps,
+  sendEmail,
+} from './deps'
 
 const ATTEMPT_ACTOR = { userId: null, name: 'Sign-in attempt' }
 
@@ -78,7 +85,7 @@ export async function lockAccount(
         at: formatTime(now),
         on: formatDate(now),
         lockedUntil: formatTime(lockedUntil),
-        resetUrl: webUrl('/forgot-password'),
+        resetUrl: accountUrl(user, '/forgot-password'),
       }),
     )
   }
