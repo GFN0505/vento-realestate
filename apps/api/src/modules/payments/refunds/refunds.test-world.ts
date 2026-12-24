@@ -205,7 +205,7 @@ export async function refundsWorld(db: DbOrTx) {
       seam,
       { ...s, number: subscriptionRef(s.number) },
       q,
-      endingId,
+      { id: endingId, endedOn: TODAY, inApproval: false },
     )
     return { refundId, quote: q, endingId }
   }

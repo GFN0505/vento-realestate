@@ -22,19 +22,21 @@ import {
 import { badRequest, conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { lagosIsoDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { assertOpen, holdBooks } from '@/modules/ledger/seam'
 import { fxTolerancePercent } from '@/modules/sales/seam'
 import { ngnOrRefuse, rateOff } from '../aml-cash'
-import { ledgerPost } from '../ledger-seam'
+import { closedOr, ledgerPost } from '../ledger-seam'
 import { moneyScope } from '../receipt-access'
 
 // Record refund payment (Sales slice 7 plan §5, payments spec *Refund quote and refunds*): Finance
 // records money paid back after the bank has paid it (refunds aren't paid through Vento). One
 // transaction under the refund row's lock (refund payments lock nothing else, decision 0042's
-// order): what is left, the account, the date and the rate are checked, the row written, audited
-// with ids and amounts only, and the ledger seam told. A foreign payment stores its own rate,
-// source and date and its naira figure, and is flagged when its rate is further from the sale's
-// than the organization's tolerance (the rule receipts use). No email goes to the buyer.
-// Reversing a refund payment is a follow-up.
+// order; the company's posting lock comes first): what is left, the account, the date (open in
+// the company's books, 0057) and the rate are checked, the row written, audited with ids and
+// amounts only, and the ledger seam told. A foreign payment stores its own rate, source and date
+// and its naira figure, and is flagged when its rate is further from the sale's than the
+// organization's tolerance (the rule receipts use). No email goes to the buyer. Reversing a
+// refund payment is a follow-up.
 
 export type RecordedRefundPayment = { paymentId: string; refundId: string; subscriptionId: string }
 
@@ -54,7 +56,7 @@ const overDue = (outstanding: string, currency: Currency) =>
 /** The refund in scope, locked (NOT_FOUND outside scope), with its sale's facts. */
 async function lockedRefund(tx: DbOrTx, ctx: ServiceContext, refundId: string) {
   const [found] = await tx
-    .select({ id: refunds.id })
+    .select({ id: refunds.id, entityId: refunds.entityId, projectId: subscriptions.projectId })
     .from(refunds)
     .innerJoin(
       subscriptions,
@@ -65,6 +67,8 @@ async function lockedRefund(tx: DbOrTx, ctx: ServiceContext, refundId: string) {
     )
     .where(and(moneyScope(ctx), eq(refunds.id, refundId)))
   if (!found) throw notFound()
+  // The company's posting lock and the project before the refund's row lock (plan §10).
+  await holdBooks(tx, ctx.organizationId, found.entityId, found.projectId)
   const [r] = await tx
     .select()
     .from(refunds)
@@ -212,6 +216,11 @@ async function record(
     const repeat = await repeatOf(tx, ctx, input)
     if (repeat) return repeat
     checkInput(refund, sale, input, today)
+    await assertOpen(tx, {
+      organizationId: ctx.organizationId,
+      entityId: refund.entityId,
+      on: input.paidOn,
+    })
     const currency = refund.currency as Currency
     const account = await accountFor(tx, ctx, refund, input.collectionAccountId)
     const outstanding = new Decimal(refund.due).minus(await paidSoFar(tx, ctx, refund.id))
@@ -285,6 +294,7 @@ async function record(
       source: 'refund_payment',
       id: made.id,
       organizationId: ctx.organizationId,
+      actor: actorOf(ctx),
     })
     return { paymentId: made.id, refundId: refund.id, subscriptionId: refund.subscriptionId }
   })
@@ -304,6 +314,6 @@ export async function recordRefundPayment(
     if (isGuardViolation(error, 'refund_payments_fit')) {
       throw conflict('over_due', 'This is more than is still due. Check the refund and try again.')
     }
-    throw error
+    throw closedOr(error)
   }
 }

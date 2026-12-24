@@ -61,6 +61,7 @@ import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { seedEndings } from './seed-endings'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
+import { seedLedger } from './seed-ledger'
 import { seedOverdue } from './seed-overdue'
 import { seedPaymentPlans } from './seed-payments'
 import { seedProcurement } from './seed-procurement'
@@ -587,6 +588,7 @@ async function seed() {
   const chased = await seedVentoOverdue()
   const ended = await seedVentoEndings()
   const applied = await seedVentoApplications()
+  const chart = await seedVentoLedger()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -625,6 +627,9 @@ async function seed() {
     refundPayments: ended.refundPayments,
     applicationLinks: applied.sent + applied.expired + applied.submitted,
     applicationsToReview: applied.submitted,
+    ledgerAccounts: chart.accounts,
+    bankLedgerAccounts: chart.bankAccounts,
+    companiesWithBooksNotStarted: chart.companies,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1155,6 +1160,21 @@ async function seedVentoEndings() {
  * Branding and the shared price sheet (seed-branding.ts): Olumide's brand for the organization and
  * Parkview's own; Grace shares Victoria Gardens Phase 2. After the price lists and plans.
  */
+/** The chart of accounts (seed-ledger.ts), as Olumide's first Accounting open. After receipts. */
+async function seedVentoLedger() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [owner] = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.email, 'olumide@ventohomes.ng'))
+  if (!owner) throw new Error('Seed person missing: olumide@ventohomes.ng')
+  return seedLedger(db, { organizationId: org.id, owner })
+}
+
 async function seedVentoBranding() {
   const [org] = await db
     .select({ id: organizations.id })

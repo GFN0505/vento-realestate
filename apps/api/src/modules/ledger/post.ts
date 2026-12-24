@@ -1,0 +1,95 @@
+import { type LedgerEvent, type LedgerSource, OPENING_SOURCES } from '@vento/shared'
+import { sql } from 'drizzle-orm'
+import type { DbOrTx } from '@/db/client'
+import { postingLinks } from '@/db/schema'
+import { booksClosedError, closedFor, companyLockKey, readBooks } from './books'
+import type { LedgerActor } from './chart-setup'
+import { readLink } from './links'
+import { resolveAccounts } from './roles'
+import { grnSource } from './sources/grn'
+import { openingPositionSource } from './sources/opening-position'
+import { receiptSource } from './sources/receipt'
+import { refundDueSource } from './sources/refund-due'
+import { refundPaymentSource } from './sources/refund-payment'
+import type { LedgerKey, LedgerSourceDef } from './sources/types'
+import { writeEntries } from './write'
+
+// Posting (Finance slice 2 plan §4–§5, decisions 0056, 0057 and 0065). Always inside the source's
+// own transaction, after its rows are written, so a failed posting rolls the source back with it.
+//   1. The source's company, with two advisory locks: the company's, shared (slice 3's catch-up
+//      takes it exclusively, so it never runs beside a live posting), and the key's, exclusive,
+//      so two connections posting one key queue and the second finds the first's link.
+//   2. The books row FOR SHARE. Not started: return, having written nothing.
+//   3. A link for the key: return `already` (a repeat burns no JE number).
+//   4. Build the lines, map roles to accounts, refuse a closed date as the person would see it,
+//      take the company's next number, and write the entry, its lines and the link.
+// The database checks everything again at commit (0090).
+
+export type PostCtx = LedgerActor
+export type PostResult =
+  | { outcome: 'posted'; entryId: string; number: number }
+  | { outcome: 'covered' | 'empty' | 'already' | 'not_started' }
+
+const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
+  receipt: receiptSource,
+  refund: refundDueSource,
+  refund_payment: refundPaymentSource,
+  grn: grnSource,
+  opening_position: openingPositionSource,
+}
+
+/** A reversal's key is one record either way: mirrored or posted fresh. */
+const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
+  reversed: ['reversed', 'reversed_covered'],
+  reversed_covered: ['reversed', 'reversed_covered'],
+}
+
+async function lockCompany(
+  tx: DbOrTx,
+  organizationId: string,
+  table: string,
+  key: LedgerKey,
+): Promise<string> {
+  const keyText = `ledger-key:${organizationId}:${key.source}:${key.id}`
+  const result = await tx.execute<{ entity_id: string }>(sql`
+    select s.entity_id,
+      pg_advisory_xact_lock_shared(${companyLockKey(sql`s.organization_id`, sql`s.entity_id`)}),
+      pg_advisory_xact_lock(hashtextextended(${keyText}::text, 0))
+    from ${sql.identifier(table)} s
+    where s.organization_id = ${organizationId} and s.id = ${key.id}
+  `)
+  const row = result.rows[0]
+  if (!row) throw new Error(`ledger: no ${key.source} ${key.id} in this organization`)
+  return row.entity_id
+}
+
+/** Posts one key in the source's transaction. See the steps above. */
+export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<PostResult> {
+  const source = SOURCES[key.source]
+  if (!source) throw new Error(`ledger: ${key.source} doesn't post yet`)
+  const { organizationId } = ctx
+  const entityId = await lockCompany(tx, organizationId, source.table, key)
+  const books = await readBooks(tx, organizationId, entityId)
+  if (!books?.startedAt) return { outcome: 'not_started' }
+  const events = SAME_KEY[key.event] ?? [key.event]
+  if (await readLink(tx, organizationId, key.source, key.id, events)) return { outcome: 'already' }
+  const built = await source.build(tx, organizationId, key, books)
+  if (built.kind === 'empty') {
+    await tx.insert(postingLinks).values({
+      organizationId,
+      entityId,
+      sourceType: key.source,
+      sourceId: key.id,
+      event: built.event,
+      outcome: 'empty',
+    })
+    return { outcome: 'empty' }
+  }
+  const opening = (OPENING_SOURCES as readonly LedgerSource[]).includes(key.source)
+  const closed = closedFor(books, built.entryDate, opening)
+  if (closed) throw booksClosedError(books, closed)
+  const accounts = await resolveAccounts(tx, ctx, built.lines)
+  const [written] = await writeEntries(tx, ctx, entityId, [{ key, built, accounts }])
+  if (!written) throw new Error('ledger: the entry was not written')
+  return { outcome: 'posted', ...written }
+}

@@ -1,5 +1,5 @@
-import { and, asc, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+import { and, asc, eq, sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents, receiptAllocations, receipts, scheduleRows, subscriptions } from '@/db/schema'
 import { isCheckViolation, isGuardViolation, isUniqueViolation } from '@/lib/errors'
@@ -9,10 +9,8 @@ import { importOpeningPositions, undoOpeningPositions } from './opening-position
 import { AS_AT, importedWorld, TODAY } from './opening-positions.test-world'
 
 // Opening positions (payments slice 3, Sales slice 5 plan §8): paid before Vento Real Estate,
-// one `opening` line per imported sale, allocated oldest due first, never posted to the ledger.
-
-const ledger = vi.hoisted(() => ({ ledgerPost: vi.fn(async () => {}) }))
-vi.mock('./ledger-seam', () => ledger)
+// one `opening` line per imported sale, allocated oldest due first. Posting is the ledger's
+// (ledger/post.openings.test.ts): here the books haven't started, so nothing is posted.
 
 async function lines(tx: DbOrTx, subscriptionId: string) {
   return tx
@@ -71,7 +69,10 @@ describe('importOpeningPositions', () => {
         ...[1, 2, 3, 4, 5].map((n) => ({ label: `Instalment ${n}`, amount: '2479167.00' })),
         { label: 'Instalment 6', amount: '2104165.00' },
       ])
-      expect(ledger.ledgerPost).not.toHaveBeenCalled()
+      const posted = await tx.execute<{ n: number }>(
+        sql`select count(*)::int as n from posting_links where organization_id = ${w.org.id}`,
+      )
+      expect(posted.rows[0]?.n).toBe(0)
     }))
 
   it('is counted by the money read', () =>

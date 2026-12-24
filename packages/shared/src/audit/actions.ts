@@ -445,6 +445,16 @@ export const AUDIT_ACTIONS = [
   // Targets the project with `metadata.jobId`, `entityId`, `count` and `totals` per currency.
   'finance.opening_position.imported',
   'finance.opening_position.undone',
+  // Finance slice 2: the chart of accounts (decision 0059). `finance.chart.created` targets the
+  // organization (metadata `templateVersion`, `accounts`); the rest target the account, labelled
+  // "6150 Site insurance". Switches carry `metadata.entityId`; changes carry before and after.
+  'finance.chart.created',
+  'finance.account.created',
+  'finance.account.renamed',
+  'finance.account.archived',
+  'finance.account.restored',
+  'finance.account.switched_on',
+  'finance.account.switched_off',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

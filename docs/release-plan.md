@@ -141,6 +141,7 @@ A feature is **releasable** when:
 
 **Feature-specific holds** (a feature can't leave `internal` until these are cleared):
 - `projects.procurement`: the `vat.standard_rate` statutory rule verified against the gazetted Nigeria Tax Act 2025.
+- `finance.vendor_bills`, `finance.close`, `finance.tax` (and `finance.facilities`, `finance.revenue_recognition`, `finance.intercompany`): each requires `finance.ledger` (Finance slice 2). Publish plan versions that include `finance.ledger` before releasing any of them, or the organizations on those plans can't get them.
 - `sales`: the `aml.source_of_funds_threshold` statutory rule confirmed by compliance against current SCUML regulations (Sales slice 2 plan §6, question 5), and the production `PII_KEKS` and its separate backup in place (decision 0041, RUNBOOK §12).
 
 Once a feature is releasable, the owner may:

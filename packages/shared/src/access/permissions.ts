@@ -6,6 +6,7 @@ export const PERMISSION_MODULES = [
   'projects',
   'sales',
   'finance',
+  'accounting',
   'facility',
   'hr',
   'compliance',
@@ -25,6 +26,7 @@ export const MODULE_LABELS: Record<PermissionModule, string> = {
   projects: 'Projects & construction',
   sales: 'Sales & CRM',
   finance: 'Finance',
+  accounting: 'Accounting',
   facility: 'Facility & estate',
   hr: 'HR & payroll',
   compliance: 'Compliance',
@@ -46,6 +48,19 @@ export type PermissionLevel = keyof typeof PERMISSION_LEVELS
 /** Every module with the actions allowed in it (empty array = no access). */
 export const permissionSet = z.record(permissionModule, z.array(permissionAction))
 export type PermissionSet = z.infer<typeof permissionSet>
+
+/**
+ * A permission set read back from storage (an approval request's payload): a module added since
+ * it was written (Accounting, decision 0060) reads as no access, so a request made before that
+ * release still approves. New input stays strict (`permissionSet`).
+ */
+export const storedPermissionSet = z.preprocess(
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? { ...Object.fromEntries(PERMISSION_MODULES.map((m) => [m, []])), ...value }
+      : value,
+  permissionSet,
+)
 
 export function hasPermission(
   permissions: PermissionSet,

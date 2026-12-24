@@ -622,6 +622,42 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Removed imported paid to date',
     paymentsWhat.openingUndone,
   ),
+  'finance.chart.created': s('accounting', 'Set up the chart of accounts'),
+  'finance.account.created': s(
+    'accounting',
+    'Added a ledger account',
+    named('Added ledger account', 'Added a ledger account'),
+  ),
+  'finance.account.renamed': s(
+    'accounting',
+    'Renamed a ledger account',
+    named('Renamed ledger account', 'Renamed a ledger account'),
+  ),
+  'finance.account.archived': s(
+    'accounting',
+    'Archived a ledger account',
+    named('Archived ledger account', 'Archived a ledger account'),
+  ),
+  'finance.account.restored': s(
+    'accounting',
+    'Restored a ledger account',
+    named('Restored ledger account', 'Restored a ledger account'),
+  ),
+  'finance.account.switched_on': s(
+    'accounting',
+    'Switched a ledger account on for a company',
+    // A new company gets the whole chart in one event: "Switched the chart on for Parkview Homes".
+    (e) => {
+      const company = text(e.metadata, 'company')
+      if (company) return `Switched the chart on for ${company}`
+      return named('Switched on ledger account', 'Switched a ledger account on for a company')(e)
+    },
+  ),
+  'finance.account.switched_off': s(
+    'accounting',
+    'Switched a ledger account off for a company',
+    named('Switched off ledger account', 'Switched a ledger account off for a company'),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

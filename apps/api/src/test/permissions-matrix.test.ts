@@ -69,6 +69,7 @@ import {
   createVendor,
   keepOriginalBudgetOf,
   phaseSplitOf,
+  setOverride,
   type TestOrg,
   type TestUser,
 } from './factories'
@@ -3420,4 +3421,122 @@ describe('permissions matrix: rescheduling a plan', MATRIX, () => {
       }
     }),
   )
+})
+
+/**
+ * Accounting: the chart of accounts (Finance slice 2 plan §6, owner Q2). The list needs Accounting
+ * view; every change needs Accounting edit. Adding, renaming, archiving and restoring also need
+ * every company; switching on or off needs only that company. Members limited to projects get an
+ * empty list and no writes; without `finance.ledger` the whole area is NOT_FOUND.
+ */
+describe('permissions matrix: the chart of accounts', MATRIX, () => {
+  async function chartCases(tx: DbOrTx) {
+    const { chartWorld } = await import('@/modules/ledger/chart.test-world')
+    const w = await chartWorld(tx)
+    const marketing = await w.accountId('6100')
+    const prep = await w.accountId('1240')
+    const fees = await w.accountId('6200')
+    const rent = await w.accountId('6300')
+    return { w, marketing, prep, fees, rent }
+  }
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { marketing: string; prep: string; fees: string; rent: string; parkview: string },
+  ): [string, 'view' | 'edit', () => Promise<unknown>][] => [
+    ['chart.list', 'view', () => c.accounting.chart.list({})],
+    [
+      'chart.create',
+      'edit',
+      () =>
+        c.accounting.chart.create({
+          code: '6150',
+          name: 'Site insurance',
+          class: 'expense',
+          subtype: 'operating_expense',
+        }),
+    ],
+    [
+      'chart.rename',
+      'edit',
+      () => c.accounting.chart.rename({ id: ids.marketing, name: 'Adverts', version: 1 }),
+    ],
+    ['chart.archive', 'edit', () => c.accounting.chart.archive({ id: ids.prep, version: 1 })],
+    ['chart.restore', 'edit', () => c.accounting.chart.restore({ id: ids.fees, version: 1 })],
+    [
+      'chart.switch',
+      'edit',
+      () => c.accounting.chart.switch({ id: ids.rent, entityId: ids.parkview, on: false }),
+    ],
+  ]
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await chartCases(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, {
+        ...ids,
+        parkview: w.parkview.id,
+      })) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'accounting', action) ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('lets a company-limited finance member list and switch, but not change the chart', () =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await chartCases(tx)
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const results: Record<string, string> = {}
+      for (const [name, , call] of calls(clientAs(tx, kemi.user).client, {
+        ...ids,
+        parkview: w.parkview.id,
+      })) {
+        results[name] = await reasonOf(call)
+      }
+      expect(results).toEqual({
+        'chart.list': 'allowed',
+        'chart.create': 'all_entities_required',
+        'chart.rename': 'all_entities_required',
+        'chart.archive': 'all_entities_required',
+        'chart.restore': 'all_entities_required',
+        'chart.switch': 'allowed',
+      })
+    }))
+
+  it('gives a project-limited finance member an empty list and no writes', () =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await chartCases(tx)
+      const halima = await createMember(tx, w.org, {
+        role: 'finance',
+        projectIds: [w.project.id],
+      })
+      const c = clientAs(tx, halima.user).client
+      expect(await c.accounting.chart.list({})).toMatchObject({ items: [], total: 0 })
+      for (const [name, , call] of calls(c, { ...ids, parkview: w.parkview.id }).slice(1)) {
+        await expect(call(), name).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message:
+            "Accounting is kept per company, so it isn't available to people limited to projects.",
+          data: { reason: 'company_level_required' },
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await chartCases(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, {
+          ...ids,
+          parkview: w.parkview.id,
+        })) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
 })

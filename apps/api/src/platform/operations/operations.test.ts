@@ -173,7 +173,7 @@ describe('previews', () => {
         limits: { ...(growth.limits as object), projects: 8, ai_budget: '0' },
       })
       const text = lines.map((l) => l.text)
-      expect(text).toContain('Adds Tax summary.')
+      expect(text).toContain('Adds Taxes.')
       expect(text).toContain('Removes HR & payroll.')
       expect(text).toContain('Active projects: 5 → 8.')
       expect(text.at(-1)).toMatch(/stays? on Growth v\d+ or earlier until you move them\.$/)

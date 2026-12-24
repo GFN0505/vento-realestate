@@ -16,6 +16,7 @@ import type { DbOrTx } from '@/db/client'
 import { contacts, subscriptionEndings, subscriptions, units } from '@/db/schema'
 import { conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { holdBooks } from '@/modules/ledger/seam'
 import { onSubscriptionEnded, recordRefundDue, subscriptionMoney } from '@/modules/payments/seam'
 import { loadProject } from '@/modules/projects/project-access'
 import { endAllocation } from '../allocation/end-allocation'
@@ -32,10 +33,11 @@ import { blockersFrom, endFacts } from './blockers'
 
 // Ending a sale (Sales slice 7 plan §2, decision 0051), in one transaction: at once with nothing
 // received, or as the last approval of `sales.subscription.end` (as the maker). Lock order:
-// project → the buyer's contact FOR KEY SHARE → subscription, then what ending writes (allocation,
-// letters, schedule rows, unit, refund). A receipt or KYC verify takes buyer → subscription → unit,
-// and Allocate takes the project first, so none of them can cross this order. Everything is
-// checked again under the locks: a request can wait days.
+// the company's posting lock (shared) → project → the buyer's contact FOR KEY SHARE →
+// subscription, then what ending writes (allocation, letters, schedule rows, unit, refund). A
+// receipt or KYC verify takes buyer → subscription → unit, and Allocate takes the project first,
+// so none of them can cross this order. Everything is checked again under the locks: a request
+// can wait days.
 
 export const endPayload = z.object({
   subscriptionId: z.uuid(),
@@ -63,10 +65,16 @@ export async function lockForEnding(
   subscriptionId: string,
 ): Promise<SubscriptionRecord> {
   const [ref] = await tx
-    .select({ projectId: subscriptions.projectId, contactId: subscriptions.contactId })
+    .select({
+      projectId: subscriptions.projectId,
+      contactId: subscriptions.contactId,
+      entityId: subscriptions.entityId,
+    })
     .from(subscriptions)
     .where(and(subscriptionScope(ctx), eq(subscriptions.id, subscriptionId)))
   if (!ref) throw notFound()
+  // The company's posting lock before the project: an ending with money posts its refund due.
+  await holdBooks(tx, ctx.organizationId, ref.entityId)
   await loadProject(tx, ctx, ref.projectId, { lock: true })
   await tx
     .select({ id: contacts.id })
@@ -166,13 +174,11 @@ export async function applyEnding(
     )
   }
   if (p.quote) {
-    await recordRefundDue(
-      tx,
-      seam,
-      { ...sub, number: subscriptionRef(sub.number) },
-      p.quote,
-      ending.id,
-    )
+    await recordRefundDue(tx, seam, { ...sub, number: subscriptionRef(sub.number) }, p.quote, {
+      id: ending.id,
+      endedOn: p.effectiveOn,
+      inApproval: meta.approvalRequestId !== null,
+    })
   }
   const ref = subscriptionRef(sub.number)
   await recordAudit(tx, {

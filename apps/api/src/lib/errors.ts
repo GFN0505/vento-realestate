@@ -261,6 +261,22 @@ export type GuardName =
   | 'schedule_rows_rescheduled'
   | 'schedule_reschedules_flow'
   | 'schedule_reschedules_rows'
+  // Finance slice 2 (0090): the ledger.
+  | 'ledger_append_only'
+  | 'journal_entries_balanced'
+  | 'journal_lines_valid'
+  | 'journal_entries_reversal'
+  | 'ledger_books_not_started'
+  | 'ledger_period_locked'
+  | 'ledger_before_start'
+  | 'ledger_accounts_frozen'
+  | 'ledger_roles_kept'
+  | 'ledger_chart_kept'
+  | 'books_settings_flow'
+  | 'entity_record_counters_forward'
+  | 'ledger_no_truncate'
+  // Finance slice 2 PR 3 (0091): the open-date guards on the sources.
+  | 'ledger_source_open'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
@@ -269,6 +285,12 @@ export type GuardName =
 export function isGuardViolation(error: unknown, name: GuardName): boolean {
   const e = findPgError(error)
   return e?.code === '23514' && e.constraint === name
+}
+
+/** A guard's DETAIL and HINT (0091's `ledger_source_open` puts its reason and day there). */
+export function guardDetail(error: unknown): { detail?: string; hint?: string } {
+  const e = findPgError(error)
+  return { detail: e?.detail, hint: e?.hint }
 }
 
 /** Postgres chose this transaction to break a deadlock (40P01): it rolled back; try once more. */
@@ -282,7 +304,7 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
   return e?.code === '23514' && e.constraint === constraint
 }
 
-type PgError = { code?: string; constraint?: string }
+type PgError = { code?: string; constraint?: string; detail?: string; hint?: string }
 
 // Drizzle wraps driver errors; the pg error is on `cause`.
 function findPgError(error: unknown): PgError | undefined {

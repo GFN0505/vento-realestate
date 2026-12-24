@@ -18,7 +18,10 @@ import { type RefundsWorld, refundsWorld } from './refunds.test-world'
 // dates, FX, idempotency), the guards, the ledger seam, and who reaches a refund.
 
 const ledger = vi.hoisted(() => ({ ledgerPost: vi.fn(async () => {}) }))
-vi.mock('../ledger-seam', () => ledger)
+vi.mock('../ledger-seam', async (original) => ({
+  ...(await original<typeof import('../ledger-seam')>()),
+  ...ledger,
+}))
 
 const code = (e: unknown) =>
   `${(e as { code?: string }).code}:${(e as { data?: { reason?: string } }).data?.reason ?? ''}`
@@ -134,6 +137,7 @@ describe('the refund due', () => {
         source: 'refund_due',
         id: refundId,
         organizationId: w.org.id,
+        actor: { userId: w.grace.user.id, name: 'Grace Umeh' },
       })
       const [event] = await tx
         .select()
@@ -204,7 +208,11 @@ describe('the refund due', () => {
       let endingId = '01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e0f'
       const due = () =>
         tx.transaction(async (inner) =>
-          recordRefundDue(inner, w.seam, { ...s, number: 'SUB-0001' }, q, endingId),
+          recordRefundDue(inner, w.seam, { ...s, number: 'SUB-0001' }, q, {
+            id: endingId,
+            endedOn: TODAY,
+            inApproval: true,
+          }),
         )
       await expect(due()).rejects.toBeInstanceOf(StaleError)
       await w.record(w.tunde.user, sub, '1000000.00', { reference: 'LATE-1' })
@@ -259,6 +267,7 @@ describe('recording a refund payment', () => {
         source: 'refund_payment',
         id: first.payment.id,
         organizationId: w.org.id,
+        actor: { userId: w.tunde.user.id, name: w.tunde.user.name },
       })
       const r = await refusal(w.pay(w.tunde.user, refundId, '15500000.01'))
       expect(r).toEqual({
