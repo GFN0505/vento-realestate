@@ -56,6 +56,7 @@ import {
 } from './schema'
 import { seedAllocations } from './seed-allocations'
 import { seedApplications } from './seed-applications'
+import { seedBooks } from './seed-books'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
@@ -589,6 +590,7 @@ async function seed() {
   const ended = await seedVentoEndings()
   const applied = await seedVentoApplications()
   const chart = await seedVentoLedger()
+  const books = await seedVentoBooks()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -629,7 +631,9 @@ async function seed() {
     applicationsToReview: applied.submitted,
     ledgerAccounts: chart.accounts,
     bankLedgerAccounts: chart.bankAccounts,
-    companiesWithBooksNotStarted: chart.companies,
+    companiesWithBooksStarted: books.started,
+    recordsPostedByCatchUp: books.posted,
+    catchUpsStopped: books.stopped,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1173,6 +1177,32 @@ async function seedVentoLedger() {
     .where(eq(users.email, 'olumide@ventohomes.ng'))
   if (!owner) throw new Error('Seed person missing: olumide@ventohomes.ng')
   return seedLedger(db, { organizationId: org.id, owner })
+}
+
+/**
+ * Every live company's books started through the real path (seed-books.ts): Aisha sends, Olumide
+ * approves, the catch-up posts what came after. After the chart.
+ */
+async function seedVentoBooks() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [row] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!row) throw new Error(`Seed person missing: ${email}`)
+    return row
+  }
+  return seedBooks(db, {
+    organizationId: org.id,
+    aisha: await person('aisha@ventohomes.ng'),
+    owner: await person('olumide@ventohomes.ng'),
+    storage: seedStorage,
+  })
 }
 
 async function seedVentoBranding() {

@@ -339,10 +339,22 @@ Approval cancel, approve and reject are the approvals module's. **Import** follo
 - **The trigger and service copies must agree**, now naming the company; one test asserts both paths' words.
 - **Slice 8 must decide old unpaid invoices.** With Q5 they sit on 2110 Accrued expenses; bills for them later would need a "from the old books" kind that clears 2110 instead of 2120.
 - **Reversals during the catch-up post their original early**, out of date order. Numbers already follow posting order; the entry dates stay right.
+- **Slice 6: no check yet makes both sides of an intercompany opening agree.** Victoria Gardens' Dr 1710 due from Parkview and Parkview's Cr 2510 due to Victoria Gardens are typed and approved per company; nothing in slice 3 compares them. The close checklist's intercompany pairs check (slice 6) covers it; until then the seed keeps the pair on one start date and equal amounts.
+- **New bank accounts and execute.** `ensureLedgerReady` runs when the draft is opened, when a line is set, balanced or imported, and on send, so a bank account added before the send has its ledger account. Execute needs none: it posts only to the accounts the sent lines already name (typed lines by id, worked-out lines by role), and a bank account added after the send can't be on any of them.
 - **Slice 6 (month locking) must account for the catch-up.** A live reversal that posts its unreached original first (`post.ts`) dates that original on its own day: if that day is in a locked month the reversal is refused with the lock's words ("The books are locked through …"), which don't fit the person's action (they reversed today). The candidates' goods received are dated up to the first open day the same way. The lock UI must refuse to lock any month while the company's catch-up is unfinished (`catch_up_finished_at` null), so neither can happen.
 
 ### Accountant to confirm before the pilot approves (from slice 2, unchanged)
 Refunds payable on a foreign sale at the sale's rate, and deductions kept at the sale's rate (`sources/refund-due.ts`). Slice 3 adds: the opening 2220 for a foreign refund is measured the same way.
+
+### For the accountant to confirm (slice 3)
+- **Foreign 2220 at the refund's rate.** The opening refunds payable on a foreign sale is carried at the refund's own rate, not revalued at the start. Slice 7 (revaluation) should revalue the opening 2220 at the start's closing rate.
+- **The 2220 kobo leftover stays on 2220.** When a foreign refund is paid in parts, a kobo or two of naira can remain on 2220 after the currency amount reaches zero; it stays there until slice 7 revalues it.
+- **Foreign bank lines at the closing rate on the start.** The policy for a foreign bank balance is the closing rate on the start date. A rate dated after the start is refused (when a line is set, imported and again at send); one dated before it is taken with a warning on the round.
+- **Who clears 3200 after an `undone_covered`.** Undoing a register import inside the opening balances posts Dr 2200 / Cr 3200 at the start, so opening balance equity grows by the amount. The accountant decides who moves it (to retained earnings or wherever the old books had it) and when.
+- **Share capital and the group's holdings.** The CAMA 2020 minimum issued share capital for the SPVs, and whether the group (the holding) holds the SPVs' shares: if so, the holding needs an investment in subsidiaries account (template v1 has none) and the seed's holding line follows.
+
+### Open question for the owner and the accountant
+- **Revenue the old books already recognised.** A sale part-built before the start may have revenue recognised in the old books over time (IFRS 15). Slice 3 opens all money held as buyer money held (2200), as if none were recognised. Before the revenue slice: should the opening balances bring recognised revenue and a contract asset or reduced 2200, and from what figure?
 
 ## 13. Questions for the owner
 

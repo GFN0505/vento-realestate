@@ -74,21 +74,27 @@ describe('a cron run and an in-process run', () => {
     },
   )
 
-  it('three in-process starts and a cron-style run at once post each record once', T, async () => {
-    const { w } = await committedWorld(unitNames(12))
-    const outcomes = await Promise.all([
-      startCatchUp(db, w.org.id, w.victoria.id, { batch: 2 }),
-      startCatchUp(db, w.org.id, w.victoria.id, { batch: 3 }),
-      startCatchUp(db, w.org.id, w.victoria.id, { batch: 1 }),
-      run(w, { batch: 4 }),
-    ])
-    expect(outcomes.every((o) => o !== null)).toBe(true)
-    expect(outcomes.reduce((t, o) => t + (o?.posted ?? 0), 0)).toBe(12)
-    const s = await ledgerSummary(w)
-    expect(s.numbers).toEqual(consecutive(12))
-    expect(new Set(s.keys).size).toBe(12)
-    expect(await progressOf(w)).toMatchObject({ done: 12, total: 12, finished: true })
-  })
+  it(
+    'three in-process starts share one run, and with a cron-style run post each record once',
+    T,
+    async () => {
+      const { w } = await committedWorld(unitNames(12))
+      const starts = [
+        startCatchUp(db, w.org.id, w.victoria.id, { batch: 2 }),
+        startCatchUp(db, w.org.id, w.victoria.id, { batch: 3 }),
+        startCatchUp(db, w.org.id, w.victoria.id, { batch: 1 }),
+      ]
+      // De-duplicated per company in the process (PR 3): one runner, not three racing the lock.
+      expect(new Set(starts).size).toBe(1)
+      const [inProcess, cron] = await Promise.all([starts[0], run(w, { batch: 4 })])
+      expect(inProcess).not.toBeNull()
+      expect((inProcess?.posted ?? 0) + cron.posted).toBe(12)
+      const s = await ledgerSummary(w)
+      expect(s.numbers).toEqual(consecutive(12))
+      expect(new Set(s.keys).size).toBe(12)
+      expect(await progressOf(w)).toMatchObject({ done: 12, total: 12, finished: true })
+    },
+  )
 
   it('a stop met by two runners at once is recorded once', T, async () => {
     const { w } = await committedWorld(unitNames(4))

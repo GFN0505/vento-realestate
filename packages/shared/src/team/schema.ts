@@ -172,6 +172,11 @@ export const checklistItemKey = z.enum([
    * project exists in their scope.
    */
   'first_units',
+  /**
+   * "Start your books for {company}" (Finance slice 3): Accounting edit at company level, with
+   * Accounting, while a company in scope hasn't started its books.
+   */
+  'start_books',
 ])
 export type ChecklistItemKey = z.infer<typeof checklistItemKey>
 
@@ -182,6 +187,8 @@ export const checklistItem = z.object({
   detail: z.string().nullable(),
   /** The project the item is about ("Add units to Victoria Gardens Phase 2"), when it has one. */
   project: z.object({ id, name: z.string() }).optional(),
+  /** The company the item is about ("Start your books for Victoria Gardens Dev. Ltd"). */
+  entity: z.object({ id, name: z.string() }).optional(),
 })
 export type ChecklistItem = z.infer<typeof checklistItem>
 

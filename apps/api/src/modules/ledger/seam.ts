@@ -7,6 +7,7 @@ export {
   booksStartOn,
   holdBooks,
   isBooksClosed,
+  openingsWaiting,
   sourceClosedError,
 } from './books'
 export { unfinishedCatchUps } from './catch-up/resume'

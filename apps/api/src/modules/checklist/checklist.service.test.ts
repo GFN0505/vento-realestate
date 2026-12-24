@@ -11,9 +11,10 @@ import {
   createOrganization,
   createProject,
   createUnits,
+  startBooks,
 } from '@/test/factories'
 import { getChecklist, hideChecklist, showChecklist } from './checklist.service'
-import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist } from './items'
+import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist, START_BOOKS_ITEM } from './items'
 
 const DAY = 24 * 3600_000
 const alwaysOpen: ChecklistEntry = {
@@ -169,8 +170,11 @@ describe('setup checklist', () => {
       unitCount: 0,
       unitProjectCount: 0,
       firstUnitsProject: null,
+      booksCompanies: 0,
+      booksStarted: 0,
+      firstUnstartedCompany: null,
     }
-    const viewer = { allEntities: true, setsUpProjects: true, addsUnits: true }
+    const viewer = { allEntities: true, setsUpProjects: true, addsUnits: true, startsBooks: true }
     expect(evaluateChecklist([gated], () => false, facts, viewer)).toEqual([])
     expect(evaluateChecklist([gated], () => true, facts, viewer)).toHaveLength(1)
   })
@@ -307,6 +311,60 @@ describe('setup checklist', () => {
         await createUnits(tx, org, await createProject(tx, org, { entityId: victoria.id }))
         const funmi = await createMember(tx, org, { role: 'sales', entityIds: [parkview.id] })
         expect(await units(await contextFor(tx, funmi.user, org))).toBeUndefined()
+      }))
+  })
+
+  describe('start your books (Finance slice 3, shown from PR 4)', () => {
+    const books = async (ctx: Awaited<ReturnType<typeof contextFor>>) =>
+      (await getChecklist(ctx, new Date(), [...CHECKLIST_ITEMS, START_BOOKS_ITEM])).items.find(
+        (i) => i.key === 'start_books',
+      )
+
+    it('is not on the checklist until its screens are built', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        await createEntity(tx, org)
+        const items = (await getChecklist(await contextFor(tx, org.owner, org))).items
+        expect(items.map((i) => i.key)).not.toContain('start_books')
+      }))
+
+    it('names the first company still to start, and ticks itself once every one has', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const owner = await contextFor(tx, org.owner, org)
+        expect(await books(owner)).toEqual({
+          key: 'start_books',
+          done: false,
+          detail: null,
+          entity: { id: victoria.id, name: 'Victoria Gardens Dev. Ltd' },
+        })
+        await startBooks(tx, org, victoria.id, { startOn: '2026-10-31' })
+        expect(await books(owner)).toEqual({
+          key: 'start_books',
+          done: true,
+          detail: 'Started for 1 company',
+        })
+      }))
+
+    it('counts only the viewer’s companies, and shows only to Accounting edit at company level', () =>
+      withRollback(async (tx) => {
+        const org = await createOrganization(tx)
+        const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+        const parkview = await createEntity(tx, org)
+        await startBooks(tx, org, parkview.id, { startOn: '2026-10-31' })
+        const kemi = await createMember(tx, org, { role: 'finance', entityIds: [parkview.id] })
+        expect(await books(await contextFor(tx, kemi.user, org))).toMatchObject({ done: true })
+        const owner = await contextFor(tx, org.owner, org)
+        expect(await books(owner)).toMatchObject({
+          done: false,
+          entity: { id: victoria.id, name: 'Victoria Gardens Dev. Ltd' },
+        })
+        const sales = await createMember(tx, org, { role: 'sales' })
+        expect(await books(await contextFor(tx, sales.user, org))).toBeUndefined()
+        const project = await createProject(tx, org, { entityId: victoria.id })
+        const halima = await createMember(tx, org, { role: 'finance', projectIds: [project.id] })
+        expect(await books(await contextFor(tx, halima.user, org))).toBeUndefined()
       }))
   })
 })

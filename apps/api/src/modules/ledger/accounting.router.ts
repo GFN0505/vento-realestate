@@ -1,7 +1,10 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
+import { runAfterCommit } from '@/approvals/after-commit'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
+import { getBooks, listBooks, updateBooks } from './books-settings'
+import { resumeCatchUp } from './catch-up/resume'
 import {
   archiveAccount,
   createAccount,
@@ -10,10 +13,23 @@ import {
   switchAccount,
 } from './chart.service'
 import { listChart } from './chart-read'
+import {
+  adjustOpenings,
+  balanceWithEquity,
+  getOpenings,
+  removeOpeningLine,
+  setOpeningLine,
+  workedOutDetail,
+} from './openings/draft'
+import { importOpeningLines } from './openings/import'
+import { sendOpenings } from './openings/send'
 
 // Accounting (Finance slice 2 plan §6, owner Q2). `member.accounting.*` rides `finance.ledger`, so
 // the gate answers NOT_FOUND before any permission. Changing the chart needs Accounting edit and
-// every company; switching an account on or off needs Accounting edit in that company.
+// every company; switching an account on or off needs Accounting edit in that company. Books
+// settings and opening balances (slice 3 plan §7) are per company: Accounting view to read,
+// edit to change, and never for a member limited to projects (decision 0060); the company must be
+// in the member's scope (NOT_FOUND otherwise, from the service).
 
 const view = requirePermission('accounting', 'view', 'see the ledger')
 const edit = requirePermission('accounting', 'edit', 'change the chart of accounts')
@@ -21,6 +37,14 @@ const switchEdit = requirePermission('accounting', 'edit', 'switch accounts on a
 // The page reads on every filter and search; writes are one click each, Undo included.
 const listLimit = userRateLimit('ledger-chart-list', 120)
 const writeLimit = userRateLimit('ledger-chart-write', 60)
+const booksView = requirePermission('accounting', 'view', 'see the books settings')
+const booksEdit = requirePermission('accounting', 'edit', 'change the books settings')
+const openingsView = requirePermission('accounting', 'view', 'see the opening balances')
+const openingsEdit = requirePermission('accounting', 'edit', 'change the opening balances')
+const tryAgain = requirePermission('accounting', 'edit', 'carry on posting records')
+// The opening balances editor saves a line per Enter; an import or a send is one call each.
+const booksRead = userRateLimit('ledger-books-read', 120)
+const booksWrite = userRateLimit('ledger-books-write', 120)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
 
@@ -59,5 +83,75 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(writeLimit)
       .handler(({ context, input }) => switchAccount(serviceContext(context), input)),
+  },
+  books: {
+    list: member.accounting.books.list
+      .use(booksView)
+      .use(booksRead)
+      .handler(({ context, input }) => listBooks(serviceContext(context), input)),
+    get: member.accounting.books.get
+      .use(booksView)
+      .use(companyLevel)
+      .use(booksRead)
+      .handler(({ context, input }) => getBooks(serviceContext(context), input.entityId)),
+    update: member.accounting.books.update
+      .use(booksEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => updateBooks(serviceContext(context), input)),
+    // context.db is the pool in the app (a test's transaction in tests): the run outlives the
+    // request, so it never rides a request transaction.
+    resumeCatchUp: member.accounting.books.resumeCatchUp
+      .use(tryAgain)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => resumeCatchUp(serviceContext(context), input.entityId)),
+  },
+  openings: {
+    get: member.accounting.openings.get
+      .use(openingsView)
+      .use(companyLevel)
+      .use(booksRead)
+      .handler(({ context, input }) => getOpenings(serviceContext(context), input.entityId)),
+    workedOutLines: member.accounting.openings.workedOutLines
+      .use(openingsView)
+      .use(companyLevel)
+      .use(booksRead)
+      .handler(({ context, input }) => workedOutDetail(serviceContext(context), input)),
+    setLine: member.accounting.openings.setLine
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => setOpeningLine(serviceContext(context), input)),
+    removeLine: member.accounting.openings.removeLine
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => removeOpeningLine(serviceContext(context), input)),
+    importLines: member.accounting.openings.importLines
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => importOpeningLines(serviceContext(context), input)),
+    balanceWithEquity: member.accounting.openings.balanceWithEquity
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => balanceWithEquity(serviceContext(context), input)),
+    send: member.accounting.openings.send
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(async ({ context, input }) => {
+        const sent = await sendOpenings(serviceContext(context), input)
+        // After commit: the approval emails, and (a sole owner's approval ran now) the catch-up.
+        const notice = await runAfterCommit(context, context.organizationId, sent)
+        return { round: sent.round, notice: notice ?? sent.notice }
+      }),
+    adjust: member.accounting.openings.adjust
+      .use(openingsEdit)
+      .use(companyLevel)
+      .use(booksWrite)
+      .handler(({ context, input }) => adjustOpenings(serviceContext(context), input.entityId)),
   },
 }

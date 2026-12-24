@@ -128,7 +128,10 @@ const ids = (values: readonly string[]) =>
 
 /**
  * Whether any journal line names one of these sales or buyers, other than the entries of the
- * given opening positions (decision 0066). A register import's Undo asks this after locking its
+ * given opening positions (decision 0066) and, with any given, the opening balances' entries:
+ * a sale an import added has no money but its opening (Undo refuses anything else first), so a
+ * line of the opening entry naming it is that opening's paid to date, counted in buyer money held
+ * and taken back out by its `undone_covered` entry (slice 3 owner Q2). A register import's Undo asks this after locking its
  * sales and contacts FOR UPDATE: the line guard takes KEY SHARE on both, so no new line can name
  * them until Undo commits, and nothing it deletes can be left in the ledger.
  */
@@ -148,7 +151,8 @@ export async function postedNaming(
         or ${contacts.length ? sql`l.contact_id in (${ids(contacts)})` : sql`false`})
       ${
         exceptOpenings.length
-          ? sql`and not (e.source_type = 'opening_position' and e.source_id in (${ids(exceptOpenings)}))`
+          ? sql`and not (e.source_type = 'opening_position' and e.source_id in (${ids(exceptOpenings)}))
+              and e.source_type <> 'opening_balance'`
           : sql``
       }
     limit 1

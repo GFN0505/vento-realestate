@@ -36,6 +36,11 @@ export type ChecklistFacts = {
    * project in scope (where to add them). Never one the viewer can't see.
    */
   firstUnitsProject: { id: string; name: string } | null
+  /** Finance slice 3: live companies in the viewer's scope, and how many have started books. */
+  booksCompanies: number
+  booksStarted: number
+  /** The oldest live company in scope whose books haven't started, if any. */
+  firstUnstartedCompany: { id: string; name: string } | null
 }
 
 /** Who is looking, for items only some viewers can act on. */
@@ -45,6 +50,8 @@ export type ChecklistViewer = {
   setsUpProjects: boolean
   /** Can add units (Sales create; Sales slice 1). */
   addsUnits: boolean
+  /** Accounting edit, not limited to projects (Finance slice 3; decision 0060). */
+  startsBooks: boolean
 }
 
 export type ChecklistEntry = {
@@ -128,6 +135,25 @@ export const CHECKLIST_ITEMS: readonly ChecklistEntry[] = [
     },
   },
 ]
+
+/**
+ * "Start your books for {company}" → Books settings (Finance slice 3), until every company in the
+ * viewer's scope has started. Held out of CHECKLIST_ITEMS until slice 3 PR 4 builds the Books
+ * settings and Opening balances screens it opens; PR 4 adds it to the list (its facts and copy
+ * are ready and tested now).
+ */
+export const START_BOOKS_ITEM: ChecklistEntry = {
+  key: 'start_books',
+  feature: 'finance.ledger',
+  visibleTo: (v) => v.startsBooks,
+  relevant: (f) => f.booksCompanies > 0,
+  check: (f) => {
+    const entity = f.firstUnstartedCompany ?? undefined
+    if (entity) return { done: false, detail: null, entity }
+    const n = f.booksStarted === 1 ? '1 company' : `${f.booksStarted} companies`
+    return { done: true, detail: `Started for ${n}` }
+  },
+}
 
 /** The items this organization has the features for and this viewer may see, evaluated. */
 export function evaluateChecklist(

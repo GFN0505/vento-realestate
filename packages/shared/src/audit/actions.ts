@@ -461,6 +461,15 @@ export const AUDIT_ACTIONS = [
   // `books.caught_up` is by "System" with the count posted; `books.catch_up_stopped` is by
   // "System" with the record's reference and the refusal's code (PR 2), once per new stop.
   'finance.books.updated',
+  // The draft's changes (one event per call): `line_set` and `line_removed` carry the account
+  // code and the line's before and after (side, NGN, currency amount); `imported` the counts
+  // added, replaced and skipped; `balanced` the equity line's before and after;
+  // `adjustment_opened` the new round's number. Never a person's name or a memo.
+  'finance.opening_balances.line_set',
+  'finance.opening_balances.line_removed',
+  'finance.opening_balances.imported',
+  'finance.opening_balances.balanced',
+  'finance.opening_balances.adjustment_opened',
   'finance.opening_balances.requested',
   'finance.opening_balances.posted',
   'finance.books.started',

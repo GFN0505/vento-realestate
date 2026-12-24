@@ -663,6 +663,34 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       ? `Changed the books settings for ${e.targetLabel}`
       : 'Changed the books settings',
   ),
+  'finance.opening_balances.line_set': s(
+    'accounting',
+    'Changed an opening balance line',
+    named('Changed an opening balance line for', 'Changed an opening balance line'),
+  ),
+  'finance.opening_balances.line_removed': s(
+    'accounting',
+    'Removed an opening balance line',
+    named('Removed an opening balance line for', 'Removed an opening balance line'),
+  ),
+  'finance.opening_balances.imported': s(
+    'accounting',
+    'Imported a trial balance',
+    named('Imported a trial balance for', 'Imported a trial balance'),
+  ),
+  'finance.opening_balances.balanced': s(
+    'accounting',
+    'Put the difference on opening balance equity',
+    named(
+      'Put the difference on opening balance equity for',
+      'Put the difference on opening balance equity',
+    ),
+  ),
+  'finance.opening_balances.adjustment_opened': s(
+    'accounting',
+    'Started adjusting opening balances',
+    named('Started adjusting opening balances for', 'Started adjusting opening balances'),
+  ),
   'finance.opening_balances.requested': s(
     'accounting',
     'Sent opening balances for approval',

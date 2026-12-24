@@ -5,8 +5,10 @@ import type { PostCtx } from './post'
 import { resolveAccounts } from './roles'
 import {
   importedEntry,
-  inOpeningBalances,
+  noImportedLink,
+  openingEntryRef,
   openingFacts,
+  undoneCoveredEntry,
   undoneEntry,
 } from './sources/opening-position'
 import { receiptSplits } from './split'
@@ -25,8 +27,9 @@ export type OpeningsPosted = { outcome: 'posted' | 'not_started'; count: number 
 
 /**
  * Posts `imported` (or `undone`) for each opening receipt id, in the order given, in the
- * openings' one company. Keys already posted are skipped. CONFLICT `books_locked` when the start
- * is locked; `opening_in_balances` when an Undo has no entry to mirror.
+ * openings' one company. Keys already posted are skipped (an undo under either of its events).
+ * An undo of an opening the opening balances counted (`covered`) posts `undone_covered` (owner
+ * Q2). CONFLICT `books_locked` when the start is locked.
  */
 export async function postOpenings(
   tx: DbOrTx,
@@ -48,7 +51,15 @@ export async function postOpenings(
   const start = books.ledgerStartOn
   if (!start) throw new Error('ledger: started books have a start date')
   const done = await readLinks(tx, organizationId, 'opening_position', receiptIds, event)
-  const todo = receiptIds.filter((id) => !done.has(id))
+  // An undo is one key whether it mirrored or posted fresh (post.ts SAME_KEY).
+  const doneFresh = await readLinks(
+    tx,
+    organizationId,
+    'opening_position',
+    event === 'undone' ? receiptIds : [],
+    'undone_covered',
+  )
+  const todo = receiptIds.filter((id) => !done.has(id) && !doneFresh.has(id))
   if (todo.length === 0) return { outcome: 'posted', count: 0 }
   const closed = closedFor(books, start, true)
   if (closed) throw booksClosedError(books, closed)
@@ -94,14 +105,26 @@ async function buildAll(
     })
   }
   const imported = await readLinks(tx, organizationId, 'opening_position', ids, 'imported')
-  const entryIds = ids.map((id) => {
+  const covered = ids.filter((id) => imported.get(id)?.outcome === 'covered')
+  const splits = await receiptSplits(tx, organizationId, covered)
+  const entityId = facts.get(ids[0] ?? '')?.entityId
+  const ref =
+    covered.length > 0 && entityId ? await openingEntryRef(tx, organizationId, entityId) : null
+  const entryIds = ids.flatMap((id) => {
     const link = imported.get(id)
-    if (link?.outcome !== 'posted' || !link.entryId) throw inOpeningBalances(factOf(id))
-    return link.entryId
+    if (link?.outcome === 'covered') return []
+    if (link?.outcome !== 'posted' || !link.entryId) throw noImportedLink(factOf(id))
+    return [link.entryId]
   })
   const lines = await entriesLines(tx, organizationId, entryIds)
-  return ids.map((id, n) => {
-    const entryId = entryIds[n] ?? ''
+  return ids.map((id) => {
+    const link = imported.get(id)
+    if (link?.outcome === 'covered') {
+      const split = splits.get(id)
+      if (!split) throw new Error('ledger: no split for an opening')
+      return undoneCoveredEntry(factOf(id), split, start, ref)
+    }
+    const entryId = link?.entryId ?? ''
     return undoneEntry(factOf(id), { entryId, lines: lines.get(entryId) ?? [] }, start)
   })
 }

@@ -291,10 +291,16 @@ export async function runCatchUp(
   }
 }
 
+/** The runs this process has going, by company: one each (plan §10 "PR 3 obligations"). */
+const running = new Map<string, Promise<CatchUpRun | null>>()
+
 /**
  * Starts a company's catch-up in this process on the next turn of the event loop and never
  * rejects (0064: best-effort; `finance catch-up` finishes what a crash or deploy cuts off). For
- * an approval's `afterCommit` and **Try again**; awaiting it waits for the whole run.
+ * an approval's `afterCommit` and **Try again**; awaiting it waits for the whole run. Pass the
+ * pool, never a request's transaction (it ends with the response). A company with a run already
+ * going in this process gets that run back, so repeated presses don't queue runners that would
+ * each wake only to find the runner lock busy.
  */
 export function startCatchUp(
   db: DbOrTx,
@@ -302,10 +308,16 @@ export function startCatchUp(
   entityId: string,
   options?: CatchUpOptions,
 ): Promise<CatchUpRun | null> {
-  return yieldToLoop()
+  const key = `${organizationId}:${entityId}`
+  const current = running.get(key)
+  if (current) return current
+  const run = yieldToLoop()
     .then(() => runCatchUp(db, organizationId, entityId, options))
     .catch((error: unknown) => {
       logger.error('Catch-up failed to run', { organizationId, entityId, ...errorSummary(error) })
       return null
     })
+    .finally(() => running.delete(key))
+  running.set(key, run)
+  return run
 }

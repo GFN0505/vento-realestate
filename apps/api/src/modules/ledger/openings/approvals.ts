@@ -10,18 +10,17 @@ import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
-import { StaleError } from '@/approvals/errors'
 import type { ApprovalPlugin } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import { entities, openingBalanceLines, openingBalances } from '@/db/schema'
 import { notFound } from '@/lib/errors'
+import { executeOpenings, releaseOpenings } from './start'
 import { type WorkedOutLine, workedOutLines } from './worked-out'
 
 // `finance.opening_balances.post` (Finance slice 3 plan §5 "The plug-in", §7): Owner by default,
-// refused with no rule, a sole owner may approve their own. PR 1 registers the action with what
-// approvers see (`describe`) and who can't approve (`excluded`), from the round as sent. Sending
-// (requestOrRun), `execute` (post, cover, start) and `released` arrive with PR 3's services;
-// until then nothing raises a request, and an execute reached anyway expires it unchanged.
+// refused with no rule, a sole owner may approve their own. What approvers see (`describe`) and
+// who can't approve (`excluded`) come from the round as sent; send.ts raises the request;
+// `execute` posts, covers and starts (start.ts); `released` hands the round back as a draft.
 
 export const OPENINGS_ACTION = 'finance.opening_balances.post' as const
 export const OPENINGS_TARGET = 'opening_balance'
@@ -158,8 +157,8 @@ export const openingsPlugin: ApprovalPlugin<OpeningsPayload> = {
         net,
       )
     }
-    // Worked out from the round as it is now: send refuses an unbalanced round (PR 3), so "No"
-    // only shows on a request whose figures moved since, which execute then expires.
+    // Worked out from the round as it is now: send refuses an unbalanced round, so "No" only
+    // shows on a request whose figures moved since, which execute then expires.
     changes.push({ field: 'Balanced', before: null, after: balancedText(net) })
     return {
       entityId: r.entityId,
@@ -179,12 +178,8 @@ export const openingsPlugin: ApprovalPlugin<OpeningsPayload> = {
     const r = await roundForApproval(tx, ctx, p.openingId)
     return r?.sentByUserId ? [{ userId: r.sentByUserId, reason: SENDER_EXCLUDED }] : []
   },
-  // PR 3 posts, covers and starts here. Nothing raises this request before then.
-  execute: async () => {
-    throw new StaleError('Posting opening balances is not available yet', {
-      note: 'Opening balances can’t be posted yet. Send them again once Accounting is updated.',
-    })
-  },
+  execute: (tx, ctx, p, meta) => executeOpenings(tx, ctx, p, meta),
+  released: (tx, organizationId, p, ended) => releaseOpenings(tx, organizationId, p, ended),
   async appliesTo(tx, ctx, subject) {
     if (subject.type !== OPENINGS_TARGET) return { applies: false, entityId: null }
     const r = await roundForApproval(tx, ctx, subject.id)

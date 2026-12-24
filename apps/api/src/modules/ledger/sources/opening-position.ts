@@ -1,7 +1,6 @@
-import { subscriptionRef } from '@vento/shared'
+import { journalRef, subscriptionRef, undoneCoveredDescription } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { conflict } from '@/lib/errors'
 import type { Books } from '../books'
 import { balancingLine, type DraftLine, line, mirror, present, type StoredLine } from '../lines'
 import { entryLines, readLink } from '../links'
@@ -15,7 +14,10 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 // held (2210) by the split, at the opening's own rate (the sale's), and debits 3200 with the
 // naira of those lines. `undone` mirrors it, posted by the import's Undo before it deletes the
 // sale and the opening (owner Q1): journal lines name the sale and buyer without a foreign key.
-// Openings imported before the books started post nothing (`post` returns `not_started`).
+// Openings imported before the books started post nothing (`post` returns `not_started`): their
+// paid to date is inside the opening balances (covered on approval), so their Undo after the
+// start posts a fresh `undone_covered` entry instead (slice 3 owner Q2): Dr 2200 and 2210 [sale]
+// back to Cr 3200 [project], built from the opening's split, dated the start, reversing nothing.
 
 export type OpeningFacts = {
   id: string
@@ -67,7 +69,11 @@ export async function openingFacts(
   )
 }
 
-async function facts(tx: DbOrTx, organizationId: string, id: string): Promise<OpeningFacts> {
+async function facts(
+  tx: DbOrTx,
+  organizationId: string,
+  id: string,
+): Promise<OpeningFacts & { entityId: string }> {
   const o = (await openingFacts(tx, organizationId, [id])).get(id)
   if (!o) throw new Error('ledger: no such opening position')
   return o
@@ -89,18 +95,6 @@ export function openingLines(o: OpeningFacts, split: ReceiptSplit): DraftLine[] 
   return present([equity, ...credits])
 }
 
-/**
- * Slice 3 hook: an opening imported before the books started is inside the opening balances,
- * with no entry to mirror. Until slice 3 decides (refuse once the openings are sent, or post a
- * fresh entry: plan §12), Undo is refused rather than leave 2200 holding a removed sale.
- */
-export function inOpeningBalances(o: OpeningFacts) {
-  return conflict(
-    'opening_in_balances',
-    `Paid to date on ${subscriptionRef(o.subscriptionNo)} is already in the opening balances, so this import can't be undone. Ask Finance.`,
-  )
-}
-
 type Entry = Extract<Built, { kind: 'entry' }>
 
 /** Pure: the `imported` entry, dated the start. */
@@ -113,6 +107,57 @@ export function importedEntry(o: OpeningFacts, split: ReceiptSplit, start: strin
     ...fresh,
     lines: openingLines(o, split),
   }
+}
+
+/**
+ * Pure: an opening the opening balances counted, undone (slice 3 owner Q2): what `imported` would
+ * have posted, sides swapped (Dr 2200 and 2210 by the split, Cr 3200), dated the start. A fresh
+ * entry, not a mirror: the money it takes out is inside the opening entry.
+ */
+/** "JE-0001": the company's first opening entry, which holds every covered opening. */
+export async function openingEntryRef(
+  tx: DbOrTx,
+  organizationId: string,
+  entityId: string,
+): Promise<string | null> {
+  const result = await tx.execute<{ number: number }>(sql`
+    select e.number from opening_balances o
+    join journal_entries e on e.organization_id = o.organization_id and e.id = o.entry_id
+    where o.organization_id = ${organizationId} and o.entity_id = ${entityId} and o.round = 1
+  `)
+  const n = result.rows[0]?.number
+  return n === undefined ? null : journalRef(n)
+}
+
+export function undoneCoveredEntry(
+  o: OpeningFacts,
+  split: ReceiptSplit,
+  start: string,
+  openingRef: string | null,
+): Entry {
+  const swapped = openingLines(o, split).map((l) => ({
+    ...l,
+    side: l.side === 'debit' ? ('credit' as const) : ('debit' as const),
+  }))
+  return {
+    kind: 'entry',
+    event: 'undone_covered',
+    entryDate: start,
+    description: `Undo of opening position ${subscriptionRef(o.subscriptionNo)}: ${undoneCoveredDescription(openingRef)}`,
+    reversesEntryId: null,
+    reason: 'Sales register import undone',
+    approvalRequestId: null,
+    // Buyer money first, as the plan reads: Dr 2200 / 2210, then Cr 3200.
+    lines: [
+      ...swapped.filter((l) => l.side === 'debit'),
+      ...swapped.filter((l) => l.side === 'credit'),
+    ],
+  }
+}
+
+/** An opening with no `imported` link once the books have started: cover.ts gives every one. */
+export function noImportedLink(o: OpeningFacts): Error {
+  return new Error(`ledger: opening of ${subscriptionRef(o.subscriptionNo)} has no imported link`)
 }
 
 /** Pure: the `undone` mirror of the imported entry, dated the start. */
@@ -147,7 +192,11 @@ async function build(
   }
   if (key.event !== 'undone') throw new Error(`ledger: an opening doesn't post ${key.event}`)
   const original = await readLink(tx, organizationId, 'opening_position', o.id, ['imported'])
-  if (original?.outcome !== 'posted' || !original.entryId) throw inOpeningBalances(o)
+  if (original?.outcome === 'covered') {
+    const ref = await openingEntryRef(tx, organizationId, o.entityId)
+    return undoneCoveredEntry(o, await receiptSplit(tx, organizationId, o.id), start, ref)
+  }
+  if (original?.outcome !== 'posted' || !original.entryId) throw noImportedLink(o)
   const lines = await entryLines(tx, organizationId, original.entryId)
   return undoneEntry(o, { entryId: original.entryId, lines }, start)
 }

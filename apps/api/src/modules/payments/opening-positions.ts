@@ -5,6 +5,7 @@ import {
   Decimal,
   dueDateText,
   lagosTodayIso,
+  openingsWaitingMessage,
   type ScheduleInputParsed,
   type ScheduleResult,
   subscriptionRef,
@@ -17,7 +18,13 @@ import type { DbOrTx } from '@/db/client'
 import { importJobs, projects, receiptAllocations, receipts, subscriptions } from '@/db/schema'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { booksStartOn, holdBooks, isBooksClosed, postOpenings } from '@/modules/ledger/seam'
+import {
+  booksStartOn,
+  holdBooks,
+  isBooksClosed,
+  openingsWaiting,
+  postOpenings,
+} from '@/modules/ledger/seam'
 import { projectTarget } from '@/modules/projects/project-access'
 import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { schedulesOf } from './money-read'
@@ -115,6 +122,16 @@ async function postAll(
   }
 }
 
+/**
+ * Refused while the company's opening balances wait for approval (Finance slice 3, owner Q1):
+ * paid to date coming in or going out would change buyer money held after it was sent. After
+ * holdBooks, before any write.
+ */
+async function assertNotWaiting(tx: DbOrTx, ctx: Ctx, entityId: string, undo: boolean) {
+  const company = await openingsWaiting(tx, { organizationId: ctx.organizationId, entityId })
+  if (company) throw conflict('openings_waiting', openingsWaitingMessage(company, undo))
+}
+
 const reasonOf = (error: unknown) => (error as { data?: { reason?: string } }).data?.reason
 
 /** The job's project, for the audit target (NOT_FOUND unless it's this organization's). */
@@ -187,6 +204,7 @@ export async function importOpeningPositions(
   }
   const p = await jobProject(tx, ctx, jobId)
   await holdBooks(tx, ctx.organizationId, p.entityId)
+  await assertNotWaiting(tx, ctx, p.entityId, false)
   await lockForMoney(tx, seam, ids)
   const sales = await tx
     .select()
@@ -274,7 +292,9 @@ export async function importOpeningPositions(
 /**
  * Removes the job's opening positions and their allocations, inside the transaction that sets the
  * job `undone` with undone_at = now() (the database refuses the deletes anywhere else), after
- * posting each one's mirror when the company's books have started. Sales' Undo has already
+ * posting each one's mirror when the company's books have started (a fresh `undone_covered`
+ * entry, dated the start, when its paid to date is inside the opening balances; owner Q2). Refused
+ * while the company's opening balances wait for approval (Q1). Sales' Undo has already
  * refused when anything depends on the import, journal lines included (`postedNaming`).
  */
 export async function undoOpeningPositions(
@@ -302,6 +322,7 @@ export async function undoOpeningPositions(
   if (openings.length === 0) return { count: 0, totals: [] }
   const p = await jobProject(tx, ctx, jobId)
   await holdBooks(tx, ctx.organizationId, p.entityId)
+  await assertNotWaiting(tx, ctx, p.entityId, true)
   await lockForMoney(tx, seamOf(ctx), [...new Set(openings.map((o) => o.subscriptionId))])
   const ids = openings.map((o) => o.id)
   // The mirror first, while the sale and buyer it names still exist (0066's insert guard).
