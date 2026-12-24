@@ -1,7 +1,7 @@
 import type { BoqImportJob } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
-import { formatDateTimeYear } from '@/lib/format-more'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { formatDateTimeYear } from '@vento/ui/lib/format-more'
 import { naira } from '../money-words'
 import { IMPORT_COPY, itemsText } from './import-words'
 

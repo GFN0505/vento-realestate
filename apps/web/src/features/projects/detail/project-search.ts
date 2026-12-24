@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * A project's address: `/projects/<id>?sheet=milestone&milestone=<id>`. Hand-written, not zod

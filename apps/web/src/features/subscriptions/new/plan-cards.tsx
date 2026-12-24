@@ -1,6 +1,6 @@
 import { planPercentText, priceChangeWords, type SubscriptionDraft } from '@vento/shared'
-import { FieldError } from '@/components/ui/field'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
+import { FieldError } from '@vento/ui/ui/field'
 
 type Plan = SubscriptionDraft['plans'][number]
 

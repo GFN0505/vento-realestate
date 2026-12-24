@@ -1,5 +1,5 @@
 import type { BoqItemRow } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { rateNews } from './boq-words'
 
 /** The material's latest price under the BoQ rate, rose when dearer, emerald when cheaper. */

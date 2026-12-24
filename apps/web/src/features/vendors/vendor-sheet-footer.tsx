@@ -1,8 +1,8 @@
+import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
 import { SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
-import { OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
 
 type Props = {
   error: unknown

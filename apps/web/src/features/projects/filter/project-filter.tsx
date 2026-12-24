@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronDownIcon } from 'lucide-react'
 import { useId } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { homeHasProjectParts } from '@/features/shell/home-kpis'
-import { cn } from '@/lib/utils'
 import { projectQuery } from '../projects-queries'
 import { useCurrentProject, useProjectSync } from './use-current-project'
 

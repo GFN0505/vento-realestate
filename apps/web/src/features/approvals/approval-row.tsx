@@ -1,7 +1,7 @@
 import type { ApprovalRequestRow, ApprovalsTab } from '@vento/shared'
-import { Avatar } from '@/components/avatar'
-import { StatusBadge } from '@/components/status-badge'
-import { Badge } from '@/components/ui/badge'
+import { Avatar } from '@vento/ui/components/avatar'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { Badge } from '@vento/ui/ui/badge'
 import { ageText, amountText, requestState } from './approval-words'
 
 /** The row's look, shared by the list's links (desktop: `?id=`, phones: `/approvals/$id`). */

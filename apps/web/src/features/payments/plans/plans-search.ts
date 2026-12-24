@@ -1,4 +1,4 @@
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Settings → Payment plans' address: `?status=retired` for the Retired chip, `?plan=new` for the

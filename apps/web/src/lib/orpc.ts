@@ -3,9 +3,9 @@ import { RPCLink } from '@orpc/client/fetch'
 import type { ContractRouterClient } from '@orpc/contract'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
 import { type Contract, ORGANIZATION_HEADER } from '@vento/shared'
+import { connection } from '@vento/ui/lib/connection'
+import { isNetworkFailure, isNotFound, isOrganizationChanged } from '@vento/ui/lib/error-data'
 import { notifyNotFound } from '@/lib/availability-events'
-import { connection } from '@/lib/connection'
-import { isNetworkFailure, isNotFound, isOrganizationChanged } from '@/lib/error-data'
 import { expectedOrganizationId, reloadForOrganizationChange } from '@/lib/tab-organization'
 
 const link = new RPCLink({

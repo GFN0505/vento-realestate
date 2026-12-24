@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import { BuyerStep } from './buyer-step'
 import { DonePanel } from './done-panel'
 import type { NewSubscriptionProps } from './new-subscription-lazy'

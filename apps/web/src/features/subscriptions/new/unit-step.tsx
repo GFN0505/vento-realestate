@@ -1,6 +1,6 @@
 import { moneyText, type SubscriptionDraft } from '@vento/shared'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { PickList } from '@/features/sales/reserve/pick-list'
 import { listLine } from './flow-words'
 import { useUnitPicker } from './use-pickers'

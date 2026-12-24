@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
+import { errorReason, isChunkLoadFailure, isNetworkFailure } from '@vento/ui/lib/error-data'
 import { ModuleForbiddenError } from '@/features/shell/module-forbidden-error'
-import { errorReason, isChunkLoadFailure, isNetworkFailure } from '@/lib/error-data'
 
 export type RouteErrorKind =
   /** The role can't view this module: the 403 page naming who can grant access. */

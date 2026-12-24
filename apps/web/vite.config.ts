@@ -35,7 +35,7 @@ const FIRST_SCREEN = [
   // Home's panels per module, the Needs-attention queue and the number icons.
   'features/[^/]+/home/',
   'features/shell/(?:attention/|kpi-glyphs)',
-  'components/ui/sonner',
+  'packages/ui/src/ui/sonner',
 ].map((part) => new RegExp(part))
 
 /*
@@ -45,19 +45,21 @@ const FIRST_SCREEN = [
  * parts stay in Home's route chunk, so neither drags the other in (bundle-check guards both).
  */
 const SHELL_FILES = [
-  'components/shell/(?:app-shell|top-bar|sidebar|mobile-tabs|nav-sheet|search-button|entity-switcher|organization-switcher|user-menu|two-step-banner|preview-banner)\\.tsx',
+  'components/shell/(?:app-shell|top-bar|sidebar|sidebar-nav|mobile-tabs|nav-sheet|search-button|entity-switcher|organization-switcher|user-menu|two-step-banner|preview-banner)\\.tsx',
   'features/shell/(?:use-shortcuts|use-shell-sync|shortcuts)\\.ts',
   'features/availability/use-availability-sync\\.ts',
 ].map((part) => new RegExp(part))
-// Shell leaves the console shares: its layout reuses the banner, the sidebar rows and focus
+// Shell leaves the console shares: its layout reuses the banner, the sidebar row's look and focus
 // handling, and the More sheet (both shells') reads shell-ui. Kept apart so the console never
 // downloads the customer shell, and the customer shell still gets them in one file.
 const SHELL_COMMON_FILES = [
-  'components/shell/(?:offline-banner|sidebar-nav|approvals-count)\\.tsx',
-  'features/shell/(?:use-route-focus|shell-ui|recent-pages|use-page-title)\\.ts',
-  // Small leaves both signed-in shells import.
-  'components/(?:avatar|ui/badge|ui/kbd|ui/lazy-menu)\\.tsx',
-  'lib/(?:theme|platform)\\.ts',
+  'components/shell/approvals-count\\.tsx',
+  'features/shell/(?:shell-ui|recent-pages|use-page-title)\\.ts',
+  // The same, from @vento/ui: the banner, the sidebar row's look, focus handling and small leaves
+  // both signed-in shells import.
+  'packages/ui/src/shell/(?:offline-banner\\.tsx|sidebar-row\\.ts|use-route-focus\\.ts)',
+  'packages/ui/src/(?:components/avatar|ui/badge|ui/kbd|ui/lazy-menu)\\.tsx',
+  'packages/ui/src/lib/(?:theme|platform)\\.ts',
 ].map((part) => new RegExp(part))
 const SHELL_COMMON_TEST = new RegExp(SHELL_COMMON_FILES.map((re) => re.source).join('|'))
 const SHELL_TEST = new RegExp(SHELL_FILES.map((re) => re.source).join('|'))

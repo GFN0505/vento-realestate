@@ -1,11 +1,11 @@
 import { PHASE_LABELS } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Checkbox } from '@vento/ui/ui/checkbox'
+import { Input } from '@vento/ui/ui/input'
 import { Wand2Icon } from 'lucide-react'
 import { useId } from 'react'
 import { useWatch } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { type ProjectForm, withSuggestedDates } from './project-values'
 
 /**

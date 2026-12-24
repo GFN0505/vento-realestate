@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { errorReason, isNotFound } from '@vento/ui/lib/error-data'
 import { FLOW_COPY } from '@/features/import/import-copy'
 import type { JobState } from '@/features/import/use-job-state'
-import { errorReason, isNotFound } from '@/lib/error-data'
 import { registerCountsQuery, registerImportsQuery } from './register-queries'
 
 /**

@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { ContactsRoute } from '@/features/contacts/contacts-pages'
 import { prefetchContact, prefetchContacts } from '@/features/contacts/contacts-queries'
 import type { ContactsSearch } from '@/features/contacts/contacts-search'
 import { moduleGuard } from '@/features/shell/module-route'
-import { isUuid } from '@/lib/search-params'
 
 // Contacts (Sales slice 2, owner answer 9): the directory at `/contacts` and a contact's profile
 // at `/contacts/<id>`, which is also a buyer's page. One route with an optional id rather than

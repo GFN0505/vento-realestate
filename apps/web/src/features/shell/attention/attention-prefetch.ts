@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { landBlockersQuery } from '@/features/land/parcels-queries'
 import { projectsHomeQuery } from '@/features/projects/projects-queries'
 import type { HomeAccess } from '@/features/shell/home-kpis'
 import { canViewModule } from '@/features/shell/nav'
-import { uuidParam } from '@/lib/search-params'
 
 /** Home's loader starts *Needs attention*'s reads beside its code (the land precedent). */
 export function prefetchAttention(

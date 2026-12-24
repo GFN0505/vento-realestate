@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { PlusIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { preloadAddUnits } from '../bulk/add-units-lazy'
 import { UNITS_COPY } from './unit-words'
 

@@ -1,8 +1,8 @@
 import { ORPCError } from '@orpc/client'
 import type { Me } from '@vento/shared'
-import { isNetworkFailure } from '@/lib/error-data'
+import { isNetworkFailure } from '@vento/ui/lib/error-data'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 import { can } from '@/lib/permissions'
-import { readItem, writeItem } from '@/lib/storage'
 
 // The site's phone parts on this device (decision 0031): who they are for (the diary, and since
 // slice 4 receiving goods), and the addresses that open with no signal. Tiny on purpose: the app

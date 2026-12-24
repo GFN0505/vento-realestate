@@ -5,11 +5,11 @@ import {
   TITLE_DOCUMENTS,
   type TitleStage,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { FieldError } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { CircleCheckIcon } from 'lucide-react'
 import { FileDrop } from '@/components/file-drop'
-import { NativeSelect } from '@/components/native-select'
-import { FieldError } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import type { UploadItem } from '@/lib/upload/upload-item'
 import { DOCUMENT_TYPE_OPTIONS, LAND_COPY, stageLabel } from '../land-words'
 import { versionName } from './detail-words'

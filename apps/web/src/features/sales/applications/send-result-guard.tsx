@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { useSheetGuard } from '@/lib/use-sheet-guard'
 

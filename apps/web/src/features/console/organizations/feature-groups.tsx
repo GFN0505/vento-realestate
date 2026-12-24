@@ -1,13 +1,13 @@
 import type { FeatureWhy } from '@vento/shared/console'
-import { EllipsisIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon } from 'lucide-react'
 import { groupOf, moduleLabel } from '../words'
 import { useOrganizationSearch } from './use-organization-search'
 

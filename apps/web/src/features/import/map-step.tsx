@@ -1,6 +1,6 @@
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { useId } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { StatusBadge } from '@/components/status-badge'
 import { FieldOptions } from './field-options'
 import { columnsOf, type ImportDraft } from './import-draft'
 import type { ImportFields, ImportMapping } from './import-fields'

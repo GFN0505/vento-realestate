@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { UnitDetail } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
+import { formatNaira } from '@vento/ui/lib/format-more'
 import { LockIcon, MapPinIcon } from 'lucide-react'
-import { formatDate } from '@/lib/format'
-import { formatNaira } from '@/lib/format-more'
 import { blockedLine, needsParcelLine } from '../units/unit-words'
 
 const link =

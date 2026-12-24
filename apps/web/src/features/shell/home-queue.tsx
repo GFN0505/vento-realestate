@@ -1,9 +1,9 @@
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CircleCheckIcon } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { buttonVariants } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
 
 export type QueueTone = 'rose' | 'amber' | 'slate'
 

@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { type FilePurpose, fileProblem, startUploadInput } from '@vento/shared'
-import { GENERIC_ERROR } from '@/lib/error-copy'
-import { errorReason } from '@/lib/error-data'
+import { GENERIC_ERROR } from '@vento/ui/lib/error-copy'
+import { errorReason } from '@vento/ui/lib/error-data'
 
 /** `rejected`: this file can't be uploaded here; `refused`: not now or not by this person. */
 export type UploadErrorKind = 'rejected' | 'refused' | 'failed' | 'cancelled'

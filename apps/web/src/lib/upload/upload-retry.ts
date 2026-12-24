@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { errorReason } from '@/lib/error-data'
+import { errorReason } from '@vento/ui/lib/error-data'
 
 /*
  * Waiting and retrying for uploads: the clock and network seams tests replace, which failures are

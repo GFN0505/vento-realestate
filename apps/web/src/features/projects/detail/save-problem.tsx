@@ -1,7 +1,7 @@
 import type { ProjectDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
 import type { ProjectSave } from './use-project-save'
 
 /** What the notice needs from a save; the run itself isn't its business. */

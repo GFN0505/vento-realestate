@@ -6,7 +6,7 @@ import {
   money,
 } from '@vento/shared'
 import { limitValue } from '@vento/shared/console'
-import { daysUntilInLagos } from '@/lib/format'
+import { daysUntilInLagos } from '@vento/ui/lib/format'
 import type { OrganizationSearch } from '@/routes/console/-search'
 import { cleanNaira } from '../../changes/naira-field'
 import { count, LIMIT_LABEL, naira } from '../../words'

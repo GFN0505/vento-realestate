@@ -1,15 +1,15 @@
-import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
+import { initials } from '@vento/ui/lib/format'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { useMe } from '@/features/preview/use-effective-permissions'
-import { initials } from '@/lib/format'
 import { OrgCardContent, orgCardClass } from './organization-switcher'
 
 /** The organization menu, loaded when the card is first approached (see OrganizationSwitcher). */

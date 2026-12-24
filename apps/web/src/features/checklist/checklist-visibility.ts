@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { Checklist } from '@vento/shared'
+import { toastApiError } from '@vento/ui/lib/api-errors'
 import { toast } from 'sonner'
-import { toastApiError } from '@/lib/api-errors'
 import { client } from '@/lib/orpc'
 import { checklistQuery } from './checklist-queries'
 

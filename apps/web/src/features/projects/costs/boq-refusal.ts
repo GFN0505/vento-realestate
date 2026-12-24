@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { dataString, errorReason } from '@/lib/error-data'
+import { dataString, errorReason } from '@vento/ui/lib/error-data'
 
 /*
  * The words for a refused BoQ change (add, edit, removal, import, Undo; decision 0038), where

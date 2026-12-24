@@ -1,4 +1,3 @@
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 import {
   previewSidebarWidth,
   SIDEBAR_WIDTH,
@@ -8,7 +7,8 @@ import {
   useSidebarCollapsed,
   widthFromDrag,
   widthFromKey,
-} from '@/lib/theme'
+} from '@vento/ui/lib/theme'
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 
 /**
  * The sidebar's right edge (desktop). Drag between 220 and 320px; below 180 it snaps to icons

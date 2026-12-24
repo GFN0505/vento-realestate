@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ConsoleOverride, OrganizationDetail } from '@vento/shared/console'
-import { EllipsisIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon } from 'lucide-react'
 import { TeamPagination } from '@/features/team/team-pagination'
-import { formatDate } from '@/lib/format'
 import { CardNote, DetailCard } from '../ui/detail-card'
 import { overrideBy, overrideKind, overrideUntil, overrideWhat } from './override-words'
 import { ENDED_PAGE_SIZE, endedOverridesQuery } from './queries'

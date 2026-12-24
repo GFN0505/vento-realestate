@@ -7,10 +7,10 @@ import {
   duplicateOverride,
   needsTimeZone,
 } from '@vento/shared'
+import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { useRef, useState } from 'react'
-import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
-import { errorReason } from '@/lib/error-data'
 import { client, orpc } from '@/lib/orpc'
 import { invalidateBuyers } from '../../buyers/buyers-queries'
 import { invalidateApplications } from '../applications-queries'

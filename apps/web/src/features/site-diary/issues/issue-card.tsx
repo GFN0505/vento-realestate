@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { IssueStatus, IssueType } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckIcon, RotateCcwIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
 import { reopenIssue, resolveIssue } from './issue-changes'
 import { ISSUE_COPY, issueBadgeText, issueTone, resolvedText } from './issue-words'
 

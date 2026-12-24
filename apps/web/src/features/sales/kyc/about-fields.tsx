@@ -3,10 +3,10 @@ import {
   KYC_SOURCES_OF_FUNDS,
   type KycSourceOfFunds,
 } from '@vento/shared'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { RadioChips } from '@/features/vendors/pick-chips'
 import type { KycFields, KycProblems } from './kyc-values'
 import { KYC_COPY } from './kyc-words'

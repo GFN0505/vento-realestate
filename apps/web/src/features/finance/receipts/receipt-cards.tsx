@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { Decimal, moneyText, type ReceiptDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { ShieldAlertIcon, ShieldCheckIcon, Undo2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { INSTALMENT_TONES } from '@/features/payments/schedule-table'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { appliedStatus, fxLine, heldLine, reversalReason, reversedLine } from './receipt-words'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {

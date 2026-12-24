@@ -1,6 +1,6 @@
 import { createDiaryEntryInput, type DiarySetup } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { describe, expect, it } from 'vitest'
-import { todayInLagos } from '@/lib/format'
 import {
   type EntryFormValues,
   entryProblems,

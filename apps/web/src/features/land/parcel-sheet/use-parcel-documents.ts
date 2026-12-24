@@ -5,8 +5,8 @@ import {
   TITLE_DOCUMENTS,
   type TitleDocumentType,
 } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { useCallback, useState } from 'react'
-import { todayInLagos } from '@/lib/format'
 import type { UploadItem } from '@/lib/upload/upload-item'
 import { useFileUpload } from '@/lib/upload/use-file-upload'
 

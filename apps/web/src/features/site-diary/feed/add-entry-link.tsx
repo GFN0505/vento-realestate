@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
+import { buttonVariants } from '@vento/ui/ui/button'
 import { PlusIcon } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 /** **Add diary entry**: the quick-entry page, on this project when there is one. */
 export function AddEntryLink({

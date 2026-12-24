@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { StaffJoinPreview } from '@vento/shared/console'
-import { AuthHeader } from '@/components/auth/auth-layout'
-import { Button } from '@/components/ui/button'
+import { AuthHeader } from '@vento/ui/components/auth/auth-layout'
+import { Button } from '@vento/ui/ui/button'
 import { closedWords } from './join-words'
 
 /** A staff invitation that can't be used: expired (or unknown), withdrawn, used, customer email. */

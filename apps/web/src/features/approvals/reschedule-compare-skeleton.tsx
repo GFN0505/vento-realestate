@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /** The schedules' shape while they load: two columns of rows once both fit, stacked below, one on phones. */
 export function RescheduleCompareSkeleton() {

@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import type { ApprovalChange } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { appPath } from './app-path'
 
 const DASH = '—'

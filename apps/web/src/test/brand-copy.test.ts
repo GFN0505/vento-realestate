@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest'
 
 const repo = resolve(import.meta.dirname, '../../../..')
 const src = resolve(import.meta.dirname, '..')
+// The shared components (@vento/ui) carry web copy too: the sign-in panel, error pages, the mark.
+const ui = resolve(repo, 'packages/ui/src')
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -25,7 +27,9 @@ function bare(path: string, text: string): string[] {
 
 describe('web copy says Vento Real Estate', () => {
   it('has no bare "Vento" in any source file', () => {
-    const files = sourceFiles(src).filter((f) => !f.includes(`${join('src', 'test')}/`))
+    const files = [...sourceFiles(src), ...sourceFiles(ui)].filter(
+      (f) => !f.includes(`${join('src', 'test')}/`),
+    )
     expect(files.length).toBeGreaterThan(100)
     const found = files.flatMap((f) => bare(f, stripComments(readFileSync(f, 'utf8'))))
     expect(found).toEqual([])

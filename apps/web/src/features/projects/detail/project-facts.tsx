@@ -1,6 +1,6 @@
 import type { ProjectDetail } from '@vento/shared'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { hasBudget, revisedFromCompact } from '../costs/costs-words'
 import { compactNaira, naira } from '../costs/money-words'
 import { percentText, showsSchedule } from '../project-words'

@@ -1,7 +1,7 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ArchiveIcon, PlusIcon, SearchXIcon, UsersIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { preloadBuyerSheet } from './buyer-sheet-lazy'
 import { BUYERS_COPY } from './buyers-words'
 

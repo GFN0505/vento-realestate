@@ -1,8 +1,8 @@
 import type { SecurityOverview } from '@vento/shared'
+import { browserSupportsPasskeys } from '@vento/ui/lib/passkey-support'
+import { Button } from '@vento/ui/ui/button'
 import { FingerprintIcon, LoaderCircleIcon, PlusIcon } from 'lucide-react'
 import type { Ref } from 'react'
-import { Button } from '@/components/ui/button'
-import { browserSupportsPasskeys } from '@/lib/passkey-support'
 import { PasskeyRow } from './passkey-row'
 import { SecuritySection } from './security-section'
 

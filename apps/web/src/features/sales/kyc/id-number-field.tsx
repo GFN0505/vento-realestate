@@ -1,8 +1,8 @@
 import type { KycIdType } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { type RefObject, useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 
 type Props = {
   id: string

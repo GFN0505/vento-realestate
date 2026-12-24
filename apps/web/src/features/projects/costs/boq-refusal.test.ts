@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { describe, expect, it } from 'vitest'
-import { apiErrorMessage } from '@/lib/api-errors'
-import { errorReason } from '@/lib/error-data'
 import { boqRefusal, ownWaitingRequest, waitWords } from './boq-refusal'
 
 const REQUEST = '0193a000-0000-7000-8000-000000000900'

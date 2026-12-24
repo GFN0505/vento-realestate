@@ -1,7 +1,7 @@
 import { DIARY_DELAY_REASON_LABELS, DIARY_DELAY_REASONS, TIME_LOST_CHIPS } from '@vento/shared'
+import { Input } from '@vento/ui/ui/input'
+import { Textarea } from '@vento/ui/ui/textarea'
 import type { UseFormReturn } from 'react-hook-form'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { ChoiceChips, FieldError } from './choice-chips'
 import type { DelayChoice, EntryFormValues, TimeLostChoice } from './entry-values'
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import type { OrganizationsSearch } from '@/routes/console/-search'
 import { StatButton } from '../ui/stat-button'
 import { count } from '../words'

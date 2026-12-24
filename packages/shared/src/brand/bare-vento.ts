@@ -25,7 +25,7 @@ export const BRAND_ALLOW: readonly BrandAllowance[] = [
     why: 'The setup actor on rows written before 1b (append-only): matched when read, never shown as new copy.',
   },
   {
-    file: 'apps/web/src/components/vento-mark.tsx',
+    file: 'packages/ui/src/components/vento-mark.tsx',
     line: 'Vento',
     why: 'The wordmark: it sits beside its "Real Estate" descriptor, so the lockup reads in full.',
   },

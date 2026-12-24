@@ -1,13 +1,13 @@
 import type { ApplicationRow } from '@vento/shared'
-import { EllipsisIcon, LinkIcon, LoaderCircleIcon, XCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { useOnline } from '@/lib/connection'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon, LinkIcon, LoaderCircleIcon, XCircleIcon } from 'lucide-react'
 import { APPLICATIONS_COPY, canSendAgain, canWithdraw } from './applications-words'
 
 export type RowActionProps = {

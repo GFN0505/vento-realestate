@@ -6,8 +6,8 @@ import {
   nextDateLabel,
   type ParcelRow,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { daysUntilInLagos, formatDate } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { daysUntilInLagos, formatDate } from '@vento/ui/lib/format'
 
 /*
  * Every word an encumbrance shows (spec "UI copy", plan §8), in one place, so the list, the

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { cn } from '@/lib/utils'
 import { toReviewQuery } from '../applications/applications-queries'
 
 const tab =

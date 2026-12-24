@@ -1,7 +1,7 @@
+import { apiErrorMessage, isHandledElsewhere } from '@vento/ui/lib/api-errors'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, LoaderCircleIcon, RotateCcwIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { apiErrorMessage, isHandledElsewhere } from '@/lib/api-errors'
-import { cn } from '@/lib/utils'
 
 /** "3 changes · applies to 4 people on their next click" (spec "Save bar"). */
 export function saveBarLine(count: number, people: number): string {

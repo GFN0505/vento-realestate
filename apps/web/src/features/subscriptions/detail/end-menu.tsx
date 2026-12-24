@@ -1,13 +1,13 @@
 import type { SubscriptionDetail } from '@vento/shared'
-import { BanIcon, CalendarSyncIcon, CircleSlashIcon, EllipsisIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { BanIcon, CalendarSyncIcon, CircleSlashIcon, EllipsisIcon } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { preloadEndSheet } from './end-lazy'
 import { END_COPY, type EndSheet } from './ending-words'

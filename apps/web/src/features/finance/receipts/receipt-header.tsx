@@ -1,4 +1,13 @@
 import type { ReceiptDetail } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { Button } from '@vento/ui/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
 import {
   DownloadIcon,
   EllipsisIcon,
@@ -8,15 +17,6 @@ import {
   Undo2Icon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { client } from '@/lib/orpc'
 import { canShareFiles } from '@/lib/pdf-share'
 import { receiptBadge } from '../finance-words'

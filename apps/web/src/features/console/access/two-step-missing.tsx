@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { ErrorState, ErrorText } from '@vento/ui/components/errors/error-state'
+import { Button } from '@vento/ui/ui/button'
 import { SmartphoneIcon } from 'lucide-react'
-import { ErrorState, ErrorText } from '@/components/errors/error-state'
-import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { useConsoleTitle } from '../shell/use-console-title'
 

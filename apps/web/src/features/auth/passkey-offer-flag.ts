@@ -1,4 +1,4 @@
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 
 /*
  * "Sign in faster next time" (spec): set by the sign-in page after a password sign-in and

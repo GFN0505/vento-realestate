@@ -1,7 +1,7 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { isNotFound } from '@vento/ui/lib/error-data'
 import { FileXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
 import { LoadError } from '@/features/contacts/contacts-states'
-import { isNotFound } from '@/lib/error-data'
 import { SUBSCRIPTIONS_COPY } from '../subscription-words'
 
 /** Not found (another organization, out of scope, a wrong link) or couldn't load: Try again. */

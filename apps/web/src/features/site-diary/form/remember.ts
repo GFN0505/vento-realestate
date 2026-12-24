@@ -1,4 +1,4 @@
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 
 // The form's memory on this device (spec: "area, default last used"): the last project, and the
 // last area per project. Per person; sign-out removes every `vento:diary:` key.

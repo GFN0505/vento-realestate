@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { CloudOffIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 /** A Land & title read on Home that couldn't load: what happened, and Try again. */
 export function LandHomeError({

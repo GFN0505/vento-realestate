@@ -1,7 +1,7 @@
 import { PHASE_LABELS, type BoqSummary as Summary } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { atTodayLine, boqTotalLine, COSTS_COPY, revisedFrom } from './costs-words'
 import { differs, signedNaira } from './money-words'
 

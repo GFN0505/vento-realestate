@@ -1,8 +1,8 @@
+import { apiErrorMessage, isAccessChanged, isHandledElsewhere } from '@vento/ui/lib/api-errors'
+import { reloadPage } from '@vento/ui/lib/reload'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
+import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, RotateCcwIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { apiErrorMessage, isAccessChanged, isHandledElsewhere } from '@/lib/api-errors'
-import { reloadPage } from '@/lib/reload'
 
 /**
  * Why a form's save didn't go through, above its buttons. When the person's own access changed

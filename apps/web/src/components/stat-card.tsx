@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import { type ReactNode, useId } from 'react'
-import { cn } from '@/lib/utils'
 
 type Props = {
   /** Plain words; a module may pass a shorter phone form with the full label for screen readers. */

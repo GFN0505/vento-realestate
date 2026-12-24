@@ -1,4 +1,4 @@
-import { VentoMark } from '@/components/vento-mark'
+import { VentoMark } from '@vento/ui/components/vento-mark'
 import { STAFF_LABEL_SHORT } from './console-nav'
 import { ConsoleUserMenu } from './console-user-menu'
 

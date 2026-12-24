@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { FilterChips } from '@vento/ui/components/filter-chips'
+import { PageHeader } from '@vento/ui/components/page-header'
+import { SearchField } from '@vento/ui/components/search-field'
+import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { cn } from '@vento/ui/lib/utils'
 import { useEffect } from 'react'
-import { FilterChips } from '@/components/filter-chips'
-import { PageHeader } from '@/components/page-header'
-import { SearchField } from '@/components/search-field'
 import { useFeature } from '@/features/availability/use-available-features'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -11,8 +13,6 @@ import { useCurrentProject } from '@/features/projects/filter/use-current-projec
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { TeamPagination } from '@/features/team/team-pagination'
 import { can } from '@/lib/permissions'
-import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
-import { cn } from '@/lib/utils'
 import { CHIPS, refundDueChip, SUBSCRIPTIONS_COPY, subscriptionsCount } from '../subscription-words'
 import {
   SUBSCRIPTIONS_PAGE_SIZE,

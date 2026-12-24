@@ -1,6 +1,6 @@
 import type { ApplicationRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
-import { cn } from '@/lib/utils'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import {
   APPLICATIONS_COPY,
   applicantText,

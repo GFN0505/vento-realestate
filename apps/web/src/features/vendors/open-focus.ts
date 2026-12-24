@@ -1,4 +1,4 @@
-import { hasFinePointer } from '@/lib/pointer'
+import { hasFinePointer } from '@vento/ui/lib/pointer'
 
 /**
  * Where a sheet starts: its first text field on a mouse or trackpad, its title on a phone (a

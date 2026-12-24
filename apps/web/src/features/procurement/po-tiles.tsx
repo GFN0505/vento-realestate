@@ -1,8 +1,8 @@
 import type { PoDetail } from '@vento/shared'
+import { formatDate, todayInLagos } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
 import { naira } from '@/features/projects/costs/money-words'
 import { Fact } from '@/features/projects/detail/project-facts'
-import { formatDate, todayInLagos } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { vatLabel } from './po-lines-table'
 import { PROCUREMENT_COPY, receivedText } from './procurement-words'
 

@@ -1,5 +1,5 @@
 import { type ApplicationAnswers, HEARD_FROM_LABELS, PREFERRED_CONTACT_LABELS } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { phoneText } from '@/features/contacts/contact-words'
 import { Fact, Facts } from './facts'
 

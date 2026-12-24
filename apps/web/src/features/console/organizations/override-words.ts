@@ -1,6 +1,6 @@
 import { featureLabel } from '@vento/shared'
 import type { ConsoleOverride } from '@vento/shared/console'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 import { count, LIMIT_LABEL, naira } from '../words'
 
 /** "Commissions · on", "Companies limit · 8", "AI budget · ₦200,000 a month". */

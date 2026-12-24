@@ -1,14 +1,8 @@
 import type { Role } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@vento/ui/ui/select'
 import { CircleAlertIcon, XIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { cn } from '@/lib/utils'
 import { rowProblem } from './invite-plan'
 import { type InviteRow, inviteDraft } from './use-invite-draft'
 

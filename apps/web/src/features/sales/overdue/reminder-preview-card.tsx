@@ -1,7 +1,7 @@
 import { REMINDER_SKIP_LABELS, type ReminderPreviewItem } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDayMonth } from '@vento/ui/lib/format'
 import { MailIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDayMonth } from '@/lib/format'
 import { REMINDER_COPY } from './reminder-words'
 
 /**

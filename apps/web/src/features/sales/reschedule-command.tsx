@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { CommandHint, CommandItem } from '@vento/ui/ui/command'
 import { CalendarSyncIcon } from 'lucide-react'
-import { CommandHint, CommandItem } from '@/components/ui/command'
 import { orpc } from '@/lib/orpc'
 import { useOverlayHistory } from '@/lib/overlay-history'
 

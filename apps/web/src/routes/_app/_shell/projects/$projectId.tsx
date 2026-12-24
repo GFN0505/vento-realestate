@@ -1,8 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { ProjectPage } from '@/features/projects/detail/project-page'
 import { validateProjectSearch } from '@/features/projects/detail/project-search'
 import { projectQuery } from '@/features/projects/projects-queries'
-import { isUuid } from '@/lib/search-params'
 
 export const Route = createFileRoute('/_app/_shell/projects/$projectId')({
   staticData: { projectFilter: true },

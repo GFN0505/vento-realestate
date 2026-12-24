@@ -1,6 +1,6 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import type { DocumentVersion, ParcelDetail } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 import { documentVersionsQuery } from '../parcels-queries'
 import { versionName } from './detail-words'
 import type { PreviewVersion } from './document-preview'

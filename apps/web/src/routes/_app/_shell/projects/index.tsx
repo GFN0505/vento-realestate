@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { parcelQuery } from '@/features/land/parcels-queries'
 import { ProjectsPage } from '@/features/projects/projects-page'
 import { firstProjectsVisit, projectsListQuery } from '@/features/projects/projects-queries'
 import { validateProjectsSearch } from '@/features/projects/projects-search'
-import { uuidParam } from '@/lib/search-params'
 
 export const Route = createFileRoute('/_app/_shell/projects/')({
   // The loader travels with the page's chunk, preloaded on hover.

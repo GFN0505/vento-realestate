@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { Switch } from '@vento/ui/ui/switch'
 import { LockIcon } from 'lucide-react'
 import { useId } from 'react'
-import { Switch } from '@/components/ui/switch'
 
 type Props = {
   checked: boolean

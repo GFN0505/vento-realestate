@@ -1,6 +1,6 @@
 import { type EncumbranceType, type LandHome, STALLED_AFTER_DAYS } from '@vento/shared'
+import { formatDate, lagosParts } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
-import { formatDate, lagosParts } from '@/lib/format'
 
 /* Land & legal home copy (spec "Role homes"), beside the queue's own words in land-queue.ts. */
 

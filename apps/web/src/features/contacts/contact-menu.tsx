@@ -1,11 +1,11 @@
-import { ArchiveIcon, EllipsisIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { type LazyMenuProps, useAutoFocus } from '@/components/ui/lazy-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { type LazyMenuProps, useAutoFocus } from '@vento/ui/ui/lazy-menu'
+import { ArchiveIcon, EllipsisIcon } from 'lucide-react'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 
 /* The profile's ⋯ menu, loaded when someone heads for it (Radix stays out of the page's chunk). */

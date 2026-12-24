@@ -1,5 +1,5 @@
 import { REFUND_CLAUSE_MAX, type RefundTermsView, refundTerms } from '@vento/shared'
-import { Input } from '@/components/ui/input'
+import { Input } from '@vento/ui/ui/input'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
 
 /*

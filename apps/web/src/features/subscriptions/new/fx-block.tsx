@@ -6,10 +6,10 @@ import {
   type FxRateSource,
   type SubscriptionDraft,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { rateWords } from '../subscription-words'
 import type { Problems, Sale, SaleValues } from './sale-values'
 

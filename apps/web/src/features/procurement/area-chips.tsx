@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 
 /**
  * Area chips (board MaterialRequest): one or none, pressed in the brand tint, 44 px on phones.

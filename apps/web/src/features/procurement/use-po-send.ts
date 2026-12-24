@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PoDetail, PoSendOutput } from '@vento/shared'
+import { errorReason, OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { refreshApprovals } from '@/features/approvals/use-decide'
-import { errorReason, OFFLINE_SAVE_ERROR, toastApiError } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { invalidateProcurement, poPreviewQuery, poQuery } from './procurement-queries'
 

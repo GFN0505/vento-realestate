@@ -1,5 +1,5 @@
 import type { ListProjectsInput } from '@vento/shared'
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import type { ProjectsSearch, ProjectsSort } from './projects-search'
 
 /*

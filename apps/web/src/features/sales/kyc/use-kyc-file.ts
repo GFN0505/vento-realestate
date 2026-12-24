@@ -1,6 +1,6 @@
+import { connection } from '@vento/ui/lib/connection'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 
 /**

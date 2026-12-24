@@ -1,11 +1,11 @@
 import { countryByCode, type RegisterRow, type RegisterRowFix } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { todayInLagos } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Input } from '@vento/ui/ui/input'
 import { useState } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { focusAfterFix } from '@/features/import/fix-focus'
-import { todayInLagos } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { RegisterFixes } from './use-register-fixes'
 
 export type Area = { id: string; name: string }

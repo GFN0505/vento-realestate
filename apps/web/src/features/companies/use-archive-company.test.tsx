@@ -13,8 +13,8 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/orpc')>()),
   client: { entities: api },
 }))
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return { ...real, connection: { ...real.connection, isOnline: () => true } }
 })
 

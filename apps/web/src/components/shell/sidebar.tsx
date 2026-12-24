@@ -1,10 +1,11 @@
+import { VentoMark } from '@vento/ui/components/vento-mark'
+import { toggleSidebar, useSidebarCollapsed } from '@vento/ui/lib/theme'
+import { cn } from '@vento/ui/lib/utils'
+import { sidebarRow } from '@vento/ui/shell/sidebar-row'
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react'
 import { lazy, Suspense } from 'react'
-import { VentoMark } from '@/components/vento-mark'
-import { toggleSidebar, useSidebarCollapsed } from '@/lib/theme'
-import { cn } from '@/lib/utils'
 import { OrganizationSwitcher } from './organization-switcher'
-import { SidebarFooterNav, SidebarNav, sidebarRow } from './sidebar-nav'
+import { SidebarFooterNav, SidebarNav } from './sidebar-nav'
 import { UserMenu } from './user-menu'
 
 // Invisible at rest, so it can arrive a moment after first paint with no shift.

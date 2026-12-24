@@ -1,5 +1,5 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { KeyboardEvent } from 'react'
-import { cn } from '@/lib/utils'
 import type { ParcelTab } from './parcel-search'
 
 type Props = {

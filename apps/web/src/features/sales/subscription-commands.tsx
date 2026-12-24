@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   CalendarClockIcon,
   FileSignatureIcon,
@@ -7,7 +8,6 @@ import {
   ReceiptTextIcon,
   TimerIcon,
 } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { orpc } from '@/lib/orpc'
 import { RescheduleCommand } from './reschedule-command'
 

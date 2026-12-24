@@ -1,5 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { type RegistrationSummary, registrationBodyName, type VendorDetail } from '@vento/shared'
+import { StatusBadge, type StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
+import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import {
   ArchiveRestoreIcon,
   ClipboardPlusIcon,
@@ -8,11 +12,7 @@ import {
   PencilIcon,
 } from 'lucide-react'
 import { type ComponentType, useCallback, useRef } from 'react'
-import { StatusBadge, type StatusTone } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
-import { formatDate } from '@/lib/format'
 import type { VendorMenuActions } from './vendor-menus'
 import { rolesLine, tradesLine } from './vendor-words'
 

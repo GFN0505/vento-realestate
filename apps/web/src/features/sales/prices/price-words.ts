@@ -5,8 +5,8 @@ import {
   type PriceListPhase,
   type PriceOverview,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { naira } from '@/features/projects/costs/money-words'
-import { formatDate } from '@/lib/format'
 
 /* Price lists copy (spec "UI copy"). */
 

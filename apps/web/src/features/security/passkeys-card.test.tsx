@@ -6,7 +6,9 @@ import { PasskeysCard } from './passkeys-card'
 import { testSecurity } from './test-data'
 
 const support = vi.hoisted(() => ({ supported: true }))
-vi.mock('@/lib/passkey-support', () => ({ browserSupportsPasskeys: () => support.supported }))
+vi.mock('@vento/ui/lib/passkey-support', () => ({
+  browserSupportsPasskeys: () => support.supported,
+}))
 
 const wrap = (ui: ReactNode) =>
   render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>)

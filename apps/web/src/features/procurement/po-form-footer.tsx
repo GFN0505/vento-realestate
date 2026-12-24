@@ -1,7 +1,7 @@
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon, SendIcon } from 'lucide-react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
-import { Button } from '@/components/ui/button'
-import { useOnline } from '@/lib/connection'
 import { PROCUREMENT_COPY } from './procurement-words'
 import type { SaveIntent } from './use-po-save'
 

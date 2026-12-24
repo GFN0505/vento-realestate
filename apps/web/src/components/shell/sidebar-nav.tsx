@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
+import { cn } from '@vento/ui/lib/utils'
+import { sidebarRow } from '@vento/ui/shell/sidebar-row'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { footerNav, type NavItem, type NavTag, navTag, sidebarSections } from '@/features/shell/nav'
 import { navHref } from '@/features/shell/nav-paths'
-import { cn } from '@/lib/utils'
 import { CountPill, useApprovalsWaiting, waitingWords } from './approvals-count'
 
 type Props = {
@@ -61,9 +62,6 @@ export function SidebarFooterNav({ collapsed = false, onNavigate }: Props) {
     </div>
   )
 }
-
-export const sidebarRow =
-  'group flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 font-medium text-[13.5px] outline-hidden transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-0 max-lg:h-11'
 
 const TAG_COPY: Record<NavTag, { word: string; spoken: string; hint?: string }> = {
   soon: { word: 'Soon', spoken: ', coming soon' },

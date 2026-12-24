@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { AuthFootnote, AuthHeader, AuthLayout } from '@/components/auth/auth-layout'
-import { Button } from '@/components/ui/button'
+import { AuthFootnote, AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
+import { Button } from '@vento/ui/ui/button'
 import { ResetPasswordForm } from '@/features/auth/reset-password-form'
 import { client } from '@/lib/orpc'
 

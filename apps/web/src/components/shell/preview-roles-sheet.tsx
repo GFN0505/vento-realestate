@@ -1,8 +1,8 @@
+import { cn } from '@vento/ui/lib/utils'
+import { sheetRow } from '@vento/ui/shell/sheet-row'
 import { CheckIcon, ChevronLeftIcon } from 'lucide-react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useShellActions } from '@/features/shell/use-shell-actions'
-import { cn } from '@/lib/utils'
-import { sheetRow } from './more-sheet'
 import { PreviewRoles } from './preview-roles'
 
 /** The More sheet's second view: pick a role to preview (owners and admins). */

@@ -1,8 +1,8 @@
 import type { PermissionAction, PermissionModule } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Checkbox } from '@vento/ui/ui/checkbox'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { CheckIcon, LockIcon } from 'lucide-react'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import { ACTION_LABELS } from './module-lines'
 
 export const CEILING_REASON = 'You can only give access you have yourself.'

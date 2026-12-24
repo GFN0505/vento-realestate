@@ -1,15 +1,17 @@
+import { CodeInput } from '@vento/ui/components/auth/code-input'
+import { PasswordInput } from '@vento/ui/components/auth/password-input'
+import { hasFinePointer } from '@vento/ui/lib/pointer'
+import { Button } from '@vento/ui/ui/button'
+import { FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { PendingLabel } from '@vento/ui/ui/pending-label'
 import { lazy, Suspense, useId, useState } from 'react'
-import { CodeInput } from '@/components/auth/code-input'
-import { PasswordInput } from '@/components/auth/password-input'
-import { Button } from '@/components/ui/button'
-import { FieldError, FieldLabel } from '@/components/ui/field'
-import { PendingLabel } from '@/components/ui/pending-label'
-import { hasFinePointer } from '@/lib/pointer'
 import { SetupStep, SetupSteps } from './setup-steps'
 import { formatTotpSecret, type useTwoStepSetup } from './use-two-step-setup'
 
 // The QR encoder only loads once there's a code to draw.
-const TotpQr = lazy(() => import('@/components/auth/totp-qr').then((m) => ({ default: m.TotpQr })))
+const TotpQr = lazy(() =>
+  import('@vento/ui/components/auth/totp-qr').then((m) => ({ default: m.TotpQr })),
+)
 
 type Setup = ReturnType<typeof useTwoStepSetup>
 

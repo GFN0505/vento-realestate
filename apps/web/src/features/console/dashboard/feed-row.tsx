@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { FeedRow as Row } from '@vento/shared/console'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { ago, feedWhat } from './dashboard-words'
 
 const TONE = {

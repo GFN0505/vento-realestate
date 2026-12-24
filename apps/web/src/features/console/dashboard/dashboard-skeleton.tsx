@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 const NUMBERS = ['a', 'b', 'c', 'd'] as const
 const ROWS = ['a', 'b', 'c', 'd'] as const

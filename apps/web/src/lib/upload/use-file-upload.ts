@@ -1,6 +1,6 @@
 import type { FilePurpose } from '@vento/shared'
+import { connection } from '@vento/ui/lib/connection'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import { MultipartUpload } from './multipart-upload'
 import { UPLOAD_FAILED, UploadError } from './upload-error'

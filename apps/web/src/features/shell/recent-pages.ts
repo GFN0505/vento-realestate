@@ -1,5 +1,5 @@
 import type { PermissionModule } from '@vento/shared'
-import { isRecord, readJson, removeByPrefix, writeJson } from '@/lib/storage'
+import { isRecord, readJson, removeByPrefix, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Pages opened on this device, per person and organization, for ⌘K "Recently opened" and the

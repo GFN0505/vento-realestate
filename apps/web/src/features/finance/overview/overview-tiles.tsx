@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { type FinanceOverview, lagosMonthOf } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CalendarClockIcon, HandCoinsIcon } from 'lucide-react'
 import { StatCard } from '@/components/stat-card'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { OverviewTile, STRETCHED_LINK } from './overview-tile'
 import {
   collectedByCompany,

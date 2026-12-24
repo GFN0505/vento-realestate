@@ -1,7 +1,7 @@
 import type { KycDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
 import { FileDrop } from '@/components/file-drop'
-import { Button } from '@/components/ui/button'
 import { LEGEND } from '@/features/vendors/pick-chips'
 import { preparePhotoFile } from '@/lib/upload/prepare-photo'
 import { ID_PHOTO_SIZE } from '@/lib/upload/resize-photo'

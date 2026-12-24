@@ -1,7 +1,7 @@
 import type { ApprovalRuleRow, ApprovalRulesList } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { ApprovedByCell, allArchived, archivedText } from './rule-cells'
 
 /** "Change a role's permissions" or "Purchase order over ₦20,000,000". */

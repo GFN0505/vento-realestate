@@ -2,17 +2,17 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { entityInput } from '@vento/shared'
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
+import { apiErrorMessage, errorReason } from '@vento/ui/lib/api-errors'
+import { Button } from '@vento/ui/ui/button'
+import { Checkbox } from '@vento/ui/ui/checkbox'
 import { useId } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { FormAlert } from '@/components/auth/form-alert'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   CompanyFields,
   type CompanyFieldValues,
   type CompanyValues,
 } from '@/features/companies/sheet/company-fields'
-import { apiErrorMessage, errorReason } from '@/lib/api-errors'
 import { orpc } from '@/lib/orpc'
 import { OnboardingActions, StepHeader } from './onboarding-layout'
 

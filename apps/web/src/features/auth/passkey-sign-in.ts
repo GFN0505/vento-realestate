@@ -1,6 +1,6 @@
 import { AUTH_ERROR_MESSAGES, AUTH_ERROR_CODES as C, REMEMBER_ME_HEADER } from '@vento/shared'
-import { COPY, NETWORK_ERROR } from '@/lib/auth-errors'
-import { connection } from '@/lib/connection'
+import { COPY, NETWORK_ERROR } from '@vento/ui/lib/auth-errors'
+import { connection } from '@vento/ui/lib/connection'
 
 /*
  * Sign in with a passkey (spec J-ONB-04), for the sign-in page and the Session expired dialog.

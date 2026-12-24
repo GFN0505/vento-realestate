@@ -1,7 +1,7 @@
 import { MAX_PO_LINES, type ProjectDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { BoqSearch } from './boq-search'
 import type { PoProblems } from './po-input'
 import { PoLinesEditor } from './po-lines-editor'

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { Input } from '@vento/ui/ui/input'
 import { PackageIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Input } from '@/components/ui/input'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { type CreatedMaterial, NewMaterial } from './new-material'
 import { materialOptionsQuery } from './rates-queries'

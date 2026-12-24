@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type { SalesHome } from '@vento/shared'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import type { ReactNode } from 'react'
 import { StatCard } from '@/components/stat-card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { salesHomeQuery } from '../units/units-queries'
 

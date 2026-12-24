@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from 'lucide-react'
-import { Avatar } from '@/components/avatar'
-import { THEME_OPTIONS } from '@/components/shell/theme-icons'
+import { Avatar } from '@vento/ui/components/avatar'
+import { setTheme, type Theme, useTheme } from '@vento/ui/lib/theme'
+import { cn } from '@vento/ui/lib/utils'
+import { THEME_OPTIONS } from '@vento/ui/shell/theme-icons'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,10 +12,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from 'lucide-react'
 import { useMe } from '@/features/preview/use-effective-permissions'
-import { setTheme, type Theme, useTheme } from '@/lib/theme'
-import { cn } from '@/lib/utils'
 import { useLeaveConsole } from './use-leave-console'
 
 type Props = { variant: 'sidebar' | 'topbar' }

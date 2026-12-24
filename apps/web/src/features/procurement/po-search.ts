@@ -1,4 +1,4 @@
-import { isUuid, oneOf, uuidParam } from '@/lib/search-params'
+import { isUuid, oneOf, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The purchase order addresses: `/purchase-orders/new?request=<id>&lines=<id>,<id>&vendor=<id>`

@@ -1,8 +1,8 @@
 import { ORPCError } from '@orpc/client'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { watchAccess } from '@/lib/access-watch'
-import { connection } from '@/lib/connection'
-import { errorReason } from '@/lib/error-data'
 import { orpc } from '@/lib/orpc'
 import { sessionExpired } from '@/lib/session-expired'
 

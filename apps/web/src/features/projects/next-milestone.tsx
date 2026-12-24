@@ -1,5 +1,5 @@
 import type { ProjectRow } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { milestoneBadge, nextMilestoneLine } from './project-words'
 
 /** "Roof slab · Block C · 30 Nov → 12 Dec" over its status ("12 days late", never colour alone). */
