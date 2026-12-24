@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { CircleFadingArrowUpIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -9,7 +8,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@vento/ui/ui/dialog'
+import { CircleFadingArrowUpIcon } from 'lucide-react'
 import { talkToVentoHref } from '@/features/plan/talk-to-vento'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { shellUi, useOverlay } from '@/features/shell/shell-ui'

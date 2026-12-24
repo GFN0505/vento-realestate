@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { type ContactMatch, type CreateBuyerInput, needsTimeZone } from '@vento/shared'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { useState } from 'react'
-import { errorReason } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import {
   type BuyerField,

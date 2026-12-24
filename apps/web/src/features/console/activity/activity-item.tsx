@@ -1,6 +1,6 @@
 import type { ActivityRow } from '@vento/shared/console'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 
 const time = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',

@@ -5,7 +5,7 @@ import {
   type ProjectDetail,
   type ProjectPhaseRow,
 } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 /*
  * The Gantt-lite's geometry (plan §8): per phase a planned bar and the work done inside it,

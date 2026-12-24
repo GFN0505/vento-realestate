@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 
 /*
  * The Finance overview's read (Finance slice 1). No zod and no copy here: the route's loader

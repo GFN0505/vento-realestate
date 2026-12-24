@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { APPROVAL_COPY, type PendingApproval } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { Clock3Icon, LoaderCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useOnline } from '@/lib/connection'
-import { cn } from '@/lib/utils'
 import { ageText } from '../approval-words'
 import { useCancelRequest } from '../use-cancel-request'
 

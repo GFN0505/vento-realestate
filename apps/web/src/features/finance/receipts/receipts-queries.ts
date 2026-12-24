@@ -1,6 +1,6 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
-import { uuidParam } from '@/lib/search-params'
 import { type ReceiptsSearch, validateReceiptsSearch } from './receipts-search'
 
 /*

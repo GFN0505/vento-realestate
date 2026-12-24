@@ -1,5 +1,5 @@
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import type { ReactNode } from 'react'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 
 /*
  * What Sales' sheets share: a labelled field with its hint and inline error, and the shared

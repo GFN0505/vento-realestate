@@ -6,8 +6,8 @@ import {
   type OverdueRow,
   type OverdueTotals,
 } from '@vento/shared'
-import type { StatusTone } from '@/components/status-badge'
-import { formatDayMonth } from '@/lib/format'
+import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDayMonth } from '@vento/ui/lib/format'
 import type { OverdueBucketChip } from './overdue-search'
 
 /* Overdue buyers' words (Sales slice 7 plan §6, ux-writing: facts, age, next step; never shame). */

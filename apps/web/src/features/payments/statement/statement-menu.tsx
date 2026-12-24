@@ -1,4 +1,14 @@
 import { STATEMENT_EMAILS_PER_DAY } from '@vento/shared'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { useOnline } from '@vento/ui/lib/connection'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
 import {
   ChevronDownIcon,
   DownloadIcon,
@@ -8,17 +18,7 @@ import {
   Share2Icon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { useOnline } from '@/lib/connection'
 import { canShareFiles } from '@/lib/pdf-share'
-import { cn } from '@/lib/utils'
 import { useStatement } from './use-statement'
 
 type Props = {

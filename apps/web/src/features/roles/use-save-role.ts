@@ -1,18 +1,18 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { RequestOutcome, Role, RoleList, UpdateRoleInput } from '@vento/shared'
-import { type RefObject, useState } from 'react'
-import { toast } from 'sonner'
-import { rolesQuery } from '@/features/preview/use-effective-permissions'
-import { roleQuery } from '@/features/settings/role-queries'
-import { teamListKey } from '@/features/team/team-queries'
 import {
   apiErrorMessage,
   errorReason,
   isAccessChanged,
   OFFLINE_SAVE_ERROR,
   toastApiError,
-} from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
+} from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { type RefObject, useState } from 'react'
+import { toast } from 'sonner'
+import { rolesQuery } from '@/features/preview/use-effective-permissions'
+import { roleQuery } from '@/features/settings/role-queries'
+import { teamListKey } from '@/features/team/team-queries'
 import { client } from '@/lib/orpc'
 import { draftFrom, updateFrom } from './use-role-draft'
 

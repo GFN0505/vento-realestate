@@ -1,12 +1,12 @@
 import type { BudgetView } from '@vento/shared'
-import { EllipsisIcon, HistoryIcon } from 'lucide-react'
-import { useId } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon, HistoryIcon } from 'lucide-react'
+import { useId } from 'react'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { baselineLine, CHANGE_COPY } from './budget-change-words'
 import { naira } from './money-words'

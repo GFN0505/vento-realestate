@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
-import { apiErrorMessage } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
-import { errorReason, isNetworkFailure } from '@/lib/error-data'
+import { apiErrorMessage } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReason, isNetworkFailure } from '@vento/ui/lib/error-data'
 import { consoleRefusal } from '../api'
 
 export const NETWORK_CHANGE_ERROR =

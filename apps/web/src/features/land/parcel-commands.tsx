@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   FileUpIcon,
   GavelIcon,
@@ -8,7 +9,6 @@ import {
   MapPinIcon,
   MapPinPlusIcon,
 } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'

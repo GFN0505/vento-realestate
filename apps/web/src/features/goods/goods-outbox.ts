@@ -1,6 +1,6 @@
 import { fromMilli, GOODS_MESSAGES, toMilli, unitFor } from '@vento/shared'
-import { connection } from '@/lib/connection'
-import { todayInLagos } from '@/lib/format'
+import { connection } from '@vento/ui/lib/connection'
+import { todayInLagos } from '@vento/ui/lib/format'
 import { notify } from '@/lib/notify'
 import { DIARY_TOAST } from '../site-diary/diary-toast'
 import type { PickedPhoto } from '../site-diary/form/use-photos'

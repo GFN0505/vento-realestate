@@ -1,5 +1,5 @@
 import { type ContractVersion, dueDateText, type SubscriptionDetail } from '@vento/shared'
-import { formatDate } from '@/lib/format'
+import { formatDate } from '@vento/ui/lib/format'
 
 /* The signed contract of sale's words on a subscription (Sales slice 6 plan §6). */
 

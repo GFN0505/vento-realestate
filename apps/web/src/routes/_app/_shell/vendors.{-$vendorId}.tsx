@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { moduleGuard } from '@/features/shell/module-route'
 import { VendorsRoute } from '@/features/vendors/vendors-pages'
 import { prefetchVendors, vendorQuery } from '@/features/vendors/vendors-queries'
 import { validateVendorsSearch } from '@/features/vendors/vendors-search'
-import { isUuid } from '@/lib/search-params'
 
 // Vendors and contractors (Projects slice 4), behind `projects.procurement` (a 404 without it):
 // the list at `/vendors` and a vendor's page at `/vendors/<id>`. One route with an optional id

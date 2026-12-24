@@ -1,9 +1,9 @@
 import { declaredKind, formatFileSize } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { CheckIcon, FileTextIcon, ImageIcon, XIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
 import type { UploadItem, UploadStatus } from '@/lib/upload/upload-item'
-import { cn } from '@/lib/utils'
 import { UPLOAD_PAUSED } from './use-upload-announcement'
 
 type RowProps = { item: UploadItem; onRetry(): void; onRemove(): void; children?: ReactNode }

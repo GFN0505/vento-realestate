@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { OwedRow } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { SendIcon } from 'lucide-react'
 import { useId } from 'react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { OWED_COPY, owedLines } from './owed-words'
 
 /* A Buyers who owe row's cells, shared by the table and the phone cards. */

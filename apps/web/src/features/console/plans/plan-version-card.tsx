@@ -1,7 +1,7 @@
 import { FEATURE_KEYS, type FeatureKey, featureLabel, isCoreFeature } from '@vento/shared'
 import type { PlanDetail } from '@vento/shared/console'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 import { DetailCard, FactRow } from '../ui/detail-card'
 import { count, LIMIT_LABEL, moduleLabel, naira, plural, SHOWN_LIMITS } from '../words'
 

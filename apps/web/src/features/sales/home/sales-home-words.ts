@@ -1,7 +1,7 @@
 import type { SalesHome } from '@vento/shared'
+import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
-import { daysAgoInLagos, formatDayMonth } from '@/lib/format'
 
 /* Sales home copy (spec "Role homes", slice 1). */
 

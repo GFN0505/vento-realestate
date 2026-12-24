@@ -5,12 +5,12 @@ import type {
   ParcelDetail,
   UpdateParcelInput,
 } from '@vento/shared'
+import { errorReason, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { parcelAddedToast, parcelUpdatedToast } from '@/features/land/land-words'
 import { parcelQuery, refreshParcel } from '@/features/land/parcels-queries'
-import { errorReason, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
 import { client } from '@/lib/orpc'
 import type { ParcelForm } from './parcel-values'
 

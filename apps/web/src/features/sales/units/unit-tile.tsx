@@ -1,6 +1,6 @@
 import type { UnitTile as Tile } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { LockIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { statusWords, tilePrice, type UnitLook, unitLook } from './unit-words'
 
 /** Unit status colours (DESIGN-NOTES): available is the brand outline, because picking it acts. */

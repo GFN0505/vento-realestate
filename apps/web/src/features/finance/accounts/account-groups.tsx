@@ -1,7 +1,7 @@
 import type { CollectionAccountRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { Building2Icon, ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
 import { ACCOUNTS_COPY } from '../finance-words'
 
 type Group = { entityId: string; entityName: string; accounts: CollectionAccountRow[] }

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 import { salesHomeQuery } from '../units/units-queries'
 
 /** Home's loader starts `sales.home` through this small chunk, beside the page's own code. */

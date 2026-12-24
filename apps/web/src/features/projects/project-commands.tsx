@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { PROJECT_STATUS_LABELS } from '@vento/shared'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   Building2Icon,
   FileSpreadsheetIcon,
@@ -15,7 +16,6 @@ import {
   TriangleAlertIcon,
   UserPlusIcon,
 } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { parcelQuery } from '@/features/land/parcels-queries'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'

@@ -1,4 +1,4 @@
-import { oneOf, pageParam, textParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam } from '@vento/ui/lib/search-params'
 
 /*
  * The Contacts addresses (Sales slice 2 plan §8): `/contacts?role=buyer&q=eze` and

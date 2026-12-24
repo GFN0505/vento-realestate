@@ -1,8 +1,8 @@
 import type { ProjectDetail } from '@vento/shared'
 import { PHASE_LABELS } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
 import { milestoneBadge, milestoneDates } from '../project-words'
 
 type Props = {

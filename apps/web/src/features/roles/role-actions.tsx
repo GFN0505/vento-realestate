@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import type { Role } from '@vento/shared'
-import { CopyIcon, EllipsisIcon, EyeIcon, HistoryIcon, Trash2Icon, UsersIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@vento/ui/ui/dropdown-menu'
+import { CopyIcon, EllipsisIcon, EyeIcon, HistoryIcon, Trash2Icon, UsersIcon } from 'lucide-react'
 import { holders, moveFirstLine } from './role-people'
 
 export type RoleActions = {

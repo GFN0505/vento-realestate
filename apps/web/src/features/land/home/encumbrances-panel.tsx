@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import type { LandHome } from '@vento/shared'
-import { Skeleton } from '@/components/ui/skeleton'
+import { formatDate, formatDayMonth } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { blocksSalesText, encumbranceLabel, nextDateLabel } from '@/features/land/encumbrance-words'
 import { HomePanel, HomePanelNote } from '@/features/shell/home-panel'
-import { formatDate, formatDayMonth } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { LAND_HOME_COPY, monthYear, servedWord } from './land-home-words'
 
 type Encumbrances = LandHome['encumbrances']

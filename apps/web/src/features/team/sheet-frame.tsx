@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
+import { SheetContent, SheetDescription, SheetTitle } from '@vento/ui/ui/sheet'
 import type { ComponentProps, ReactNode } from 'react'
-import { SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { cn } from '@/lib/utils'
 
 type Props = Omit<ComponentProps<typeof SheetContent>, 'title'> & {
   title: ReactNode

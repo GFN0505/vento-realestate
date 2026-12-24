@@ -1,6 +1,6 @@
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { Button } from '@vento/ui/ui/button'
 import type { ReactNode } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
 import { FLOW_COPY } from './import-copy'
 
 const box = 'rounded-lg border bg-muted/40 px-4 py-3 text-sm'

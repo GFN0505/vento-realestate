@@ -1,17 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@vento/ui/ui/select'
 import { SearchIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { rolesQuery } from '@/features/preview/use-effective-permissions'
-import { useMediaQuery } from '@/lib/use-media-query'
-import { cn } from '@/lib/utils'
 import type { TeamSearch, TeamShow } from './team-search'
 
 type Props = {

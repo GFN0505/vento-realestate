@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { TooltipProvider } from '@vento/ui/ui/tooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { testMe } from '@/test/me'
 import { renderWithMe } from '@/test/render-with-me'
 import { NameField } from './name-field'
@@ -12,8 +12,8 @@ vi.mock('@/lib/orpc', async (importOriginal) => ({
   client: { account: api },
 }))
 // A save refetches `me`, which fails in jsdom; keep the app online so no probe marks it offline.
-vi.mock('@/lib/connection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/connection')>()
+vi.mock('@vento/ui/lib/connection', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@vento/ui/lib/connection')>()
   return {
     ...real,
     connection: { ...real.connection, isOnline: () => true, reportNetworkFailure: () => {} },

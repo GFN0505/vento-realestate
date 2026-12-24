@@ -1,8 +1,8 @@
+import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useId, useState } from 'react'
 import { StatCard } from '@/components/stat-card'
-import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
-import { cn } from '@/lib/utils'
 import { type CompanyLine, type Figure, OVERVIEW_COPY } from './overview-words'
 
 /** The whole card is the link: the label's ::after covers it, so the card reads as one target. */

@@ -5,10 +5,10 @@ import {
   type RescheduleHistory,
   type SubscriptionDetail,
 } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { orpc } from '@/lib/orpc'
 import { EarlierScheduleRows } from './earlier-schedule-rows'
 

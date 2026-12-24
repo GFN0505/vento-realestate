@@ -1,7 +1,7 @@
 import type { ApplicationDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDateTimeYear } from '@vento/ui/lib/format-more'
 import type { RefObject } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDateTimeYear } from '@/lib/format-more'
 import { statusBadge } from '../applications-words'
 
 /**

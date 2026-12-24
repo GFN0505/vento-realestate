@@ -1,8 +1,8 @@
 import type { Entity } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { ArchiveIcon } from 'lucide-react'
 import { VatCell } from '@/features/companies/companies-table'
 import { companyTypeLabel, NOT_ADDED } from '@/features/companies/company-rights'
-import { formatDate } from '@/lib/format'
 
 /** A company as read-only facts: archived, or for someone who can't change it. */
 export function CompanyFacts({ company }: { company: Entity }) {

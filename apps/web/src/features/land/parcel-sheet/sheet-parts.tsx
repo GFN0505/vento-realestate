@@ -1,5 +1,5 @@
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import type { ReactNode, RefObject } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 
 /** Asks before the sheet closes; null when there's nothing to lose. */
 export type Guard = RefObject<(() => boolean) | null>

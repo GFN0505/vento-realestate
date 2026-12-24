@@ -1,5 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import type { PoDetail } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
 import {
   BanIcon,
   DownloadIcon,
@@ -11,16 +20,7 @@ import {
   SendIcon,
   Share2Icon,
 } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
-import { useOnline } from '@/lib/connection'
 import { PROCUREMENT_COPY, poHeaderStatus, poLinesSummary } from './procurement-words'
 
 export type PoHeaderActions = {

@@ -5,11 +5,11 @@ import {
   type EndKind,
   type EndReason,
 } from '@vento/shared'
-import { Field, FieldError, FieldTitle } from '@/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@vento/ui/lib/utils'
+import { Field, FieldError, FieldTitle } from '@vento/ui/ui/field'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
-import { cn } from '@/lib/utils'
 import { END_COPY } from './ending-words'
 
 const choice =

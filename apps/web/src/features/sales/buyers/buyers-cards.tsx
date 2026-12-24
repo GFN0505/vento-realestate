@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { type BuyerRow, segmentLabel } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { phoneText } from '@/features/contacts/contact-words'
-import { cn } from '@/lib/utils'
 import { kycBadge, OUTLINE_BADGE } from '../kyc/kyc-words'
 
 /** Phones: one card per buyer (name and KYC, then phone and segment). A tap opens them. */

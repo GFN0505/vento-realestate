@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { SalesHome } from '@vento/shared'
-import { Button } from '@/components/ui/button'
+import { Button } from '@vento/ui/ui/button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'

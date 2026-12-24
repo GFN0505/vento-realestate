@@ -1,5 +1,5 @@
+import { PageSkeleton } from '@vento/ui/shell/page-skeleton'
 import { lazy, Suspense } from 'react'
-import { PageSkeleton } from '@/components/shell/page-skeleton'
 
 /* The Price lists route's chunk is this door and the loader; the page follows in its own chunk. */
 

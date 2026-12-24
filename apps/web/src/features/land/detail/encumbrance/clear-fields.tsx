@@ -1,14 +1,14 @@
 import type { Encumbrance } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { Skeleton } from '@vento/ui/ui/skeleton'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { CircleAlertIcon, ShieldIcon } from 'lucide-react'
 import { useId } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
-import { todayInLagos } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import {
   clearChainLine,
   ENCUMBRANCE_COPY,

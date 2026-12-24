@@ -1,5 +1,5 @@
+import { FieldLabel } from '@vento/ui/ui/field'
 import { type ClipboardEvent, type KeyboardEvent, type Ref, useId } from 'react'
-import { FieldLabel } from '@/components/ui/field'
 import { splitTyped } from './parse-emails'
 import { inviteDraft, useInviteDraft } from './use-invite-draft'
 

@@ -1,6 +1,6 @@
+import { oneOf, pageParam, uuidParam } from '@vento/ui/lib/search-params'
 import { IMPORT_STEPS } from '@/features/import/import-step-list'
 import type { ImportStep } from '@/features/import/step-rules'
-import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
 
 /*
  * The Import BoQ page's address: `/projects/<id>/import-boq?job=<id>&step=preview&errors=1`.

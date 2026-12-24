@@ -1,8 +1,8 @@
 import { fallbackORPCErrorMessage, ORPCError } from '@orpc/client'
 import type { ConfirmInput } from '@vento/shared/console'
-import { COPY, formatLockTime } from '@/lib/auth-errors'
-import { GENERIC_ERROR, NETWORK_ERROR } from '@/lib/error-copy'
-import { errorReason, isNetworkFailure } from '@/lib/error-data'
+import { COPY, formatLockTime } from '@vento/ui/lib/auth-errors'
+import { GENERIC_ERROR, NETWORK_ERROR } from '@vento/ui/lib/error-copy'
+import { errorReason, isNetworkFailure } from '@vento/ui/lib/error-data'
 
 export const PASSKEY_FAILED = "That passkey didn't work. Try again, or use a code instead."
 export const PASSKEY_UNAVAILABLE = "Passkeys aren't available right now. Use a code instead."

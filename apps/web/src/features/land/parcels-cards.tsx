@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ParcelRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { EncumbranceBadge } from './encumbrance-badge'
 import { currentStageLine, hectaresText, parcelBadge, placeName } from './land-words'
 import { rowSearch } from './parcels-list'

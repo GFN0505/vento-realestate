@@ -1,7 +1,7 @@
+import { cn } from '@vento/ui/lib/utils'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import type { ReactNode } from 'react'
 import { useId } from 'react'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { cn } from '@/lib/utils'
 
 /** A group's legend reads like every field label (ui/label): one label style across sheets. */
 export const fieldLegend = 'mb-2 font-semibold text-muted-foreground text-xs leading-none'

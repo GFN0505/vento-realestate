@@ -1,6 +1,6 @@
 import type { ReleaseStage } from '@vento/shared'
 import type { ReleaseRow } from '@vento/shared/console'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { STAGE_LABEL, STAGE_TONE } from '../words'
 
 /** Off rose · Internal slate · Pilot blue · On emerald (spec). */

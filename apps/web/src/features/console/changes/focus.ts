@@ -1,5 +1,5 @@
+import { hasFinePointer } from '@vento/ui/lib/pointer'
 import { useEffect, useState } from 'react'
-import { hasFinePointer } from '@/lib/pointer'
 
 const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea'
 const FIELDS = `[role=radio], ${TEXT}, select, [role=checkbox], [role=switch]`

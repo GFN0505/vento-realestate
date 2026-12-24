@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { CONTACT_ROLE_LABELS, type ContactDetail, VENDOR_TRADE_LABELS } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import type { ReactNode } from 'react'
 import { BuyerSales } from '@/features/subscriptions/buyer-sales'
-import { formatDate } from '@/lib/format'
 import { phoneText, placeText, telHref } from './contact-words'
 
 export const CARD = 'flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:p-5'

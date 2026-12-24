@@ -1,7 +1,7 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Input } from '@vento/ui/ui/input'
 import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
 import { useId } from 'react'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 
 export type PickOption = { id: string; title: string; detail: string; aside?: string }
 

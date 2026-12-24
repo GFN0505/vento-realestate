@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { ShieldIcon } from 'lucide-react'
 import { naira } from '@/features/projects/costs/money-words'
-import { cn } from '@/lib/utils'
 import { vatLabel } from './po-lines-table'
 
 type Props = {

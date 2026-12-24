@@ -6,11 +6,11 @@ import {
   type SizeEntry,
   toSqm,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
 import { useWatch } from 'react-hook-form'
-import { NativeSelect } from '@/components/native-select'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import type { ParcelForm } from './parcel-values'
 
 const SIZE = /^\d{1,10}(\.\d{1,4})?$/

@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { pickChip } from './pick-chip'
 
 /*

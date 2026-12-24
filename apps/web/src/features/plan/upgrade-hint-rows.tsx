@@ -1,5 +1,5 @@
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import { CircleFadingArrowUpIcon } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useMe } from '@/features/preview/use-effective-permissions'
 import { availableOnText, openTalkToVento, talkToVentoHref } from './talk-to-vento'
 

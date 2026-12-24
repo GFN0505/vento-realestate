@@ -1,6 +1,6 @@
 import { type ErrorComponentProps, useRouter } from '@tanstack/react-router'
-import { AuthHeader, AuthLayout } from '@/components/auth/auth-layout'
-import { Button } from '@/components/ui/button'
+import { AuthHeader, AuthLayout } from '@vento/ui/components/auth/auth-layout'
+import { Button } from '@vento/ui/ui/button'
 
 /** The link couldn't be checked (no connection, or the server failed): say so and offer a retry. */
 export function JoinLoadError({ reset }: ErrorComponentProps) {

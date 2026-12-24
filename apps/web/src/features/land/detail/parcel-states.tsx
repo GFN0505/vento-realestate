@@ -1,8 +1,8 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { isNotFound } from '@vento/ui/lib/error-data'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CloudOffIcon, MapPinOffIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { isNotFound } from '@/lib/error-data'
 import { LAND_COPY } from '../land-words'
 
 /** Not found (another organization's or company's parcel), or a load that failed: Try again. */

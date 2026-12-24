@@ -1,6 +1,6 @@
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CameraIcon, ImagesIcon, RotateCwIcon, XIcon } from 'lucide-react'
 import { useRef } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { Photos } from './use-photos'
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif'

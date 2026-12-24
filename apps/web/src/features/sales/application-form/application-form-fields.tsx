@@ -7,14 +7,14 @@ import {
   DEFAULT_APPLICATION_DECLARATION,
   isDefaultDeclaration,
 } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Switch } from '@vento/ui/ui/switch'
+import { Textarea } from '@vento/ui/ui/textarea'
 import type { ReactNode } from 'react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { BrandingSection } from '@/features/branding/section'
-import { cn } from '@/lib/utils'
 import { FORM_COPY, QUESTION_HINTS } from './application-form-words'
 
 /** Five switches, each off until turned on; what each asks is under its name. */

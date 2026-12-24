@@ -1,8 +1,8 @@
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { ScheduleTable, type ScheduleTableRow } from '@/features/payments/schedule-table'
-import { cn } from '@/lib/utils'
 import { SHEET_COPY, W } from './reschedule-words'
 
 const heading = 'font-heading font-semibold text-[15px]'

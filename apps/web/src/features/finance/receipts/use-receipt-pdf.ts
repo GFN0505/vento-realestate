@@ -1,8 +1,8 @@
+import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { apiErrorMessage, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
-import { errorReason } from '@/lib/error-data'
 import { canShareFiles, followLink, type PdfLink, shareLinkedPdf } from '@/lib/pdf-share'
 
 type Kind = 'download' | 'share' | 'email'

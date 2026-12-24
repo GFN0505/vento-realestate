@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /** Loading, in the final layout: header, the decision beside the details. */
 export function ReviewSkeleton() {

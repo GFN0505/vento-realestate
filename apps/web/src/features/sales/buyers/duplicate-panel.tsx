@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { ContactMatch } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { LoaderCircleIcon, TriangleAlertIcon, UserPlusIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
 import {
   canCreateAnyway,
   DUPLICATE_HINT,

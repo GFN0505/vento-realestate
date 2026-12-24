@@ -1,6 +1,6 @@
 import type { EntityType } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
-import { cn } from '@/lib/utils'
 
 const OPTIONS: { value: EntityType; label: string; hint: string }[] = [
   { value: 'spv', label: 'Project company (SPV)', hint: 'One project or phase' },

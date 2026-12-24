@@ -1,6 +1,6 @@
 import { AUTH_ERROR_MESSAGES } from '@vento/shared'
+import { NETWORK_ERROR } from '@vento/ui/lib/error-copy'
 import { describe, expect, it } from 'vitest'
-import { NETWORK_ERROR } from '@/lib/error-copy'
 import { passkeySignInMessage, passkeySignInResult } from './passkey-sign-in'
 
 const isCancel = (code?: string) => code === 'AUTH_CANCELLED' || code === 'ERROR_CEREMONY_ABORTED'

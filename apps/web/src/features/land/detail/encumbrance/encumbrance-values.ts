@@ -9,8 +9,8 @@ import {
   type UpdateEncumbranceInput,
   updateEncumbranceInput,
 } from '@vento/shared'
+import { todayInLagos } from '@vento/ui/lib/format'
 import type { FieldErrors, Resolver } from 'react-hook-form'
-import { todayInLagos } from '@/lib/format'
 
 /*
  * What Add and Edit encumbrance hold while typing: strings ('' = none), so nothing typed is lost.

@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 
 /**
  * Loading, in each tab's final layout: the BoQ's summary strip, chips and item rows; the

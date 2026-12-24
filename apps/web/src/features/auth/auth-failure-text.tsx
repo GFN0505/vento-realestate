@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { AuthFailure } from '@/lib/auth-errors'
+import type { AuthFailure } from '@vento/ui/lib/auth-errors'
 import { formatCountdown } from './use-countdown'
 
 const resetLink = (

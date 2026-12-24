@@ -172,8 +172,9 @@ apps/
                            uncontrolled input and is read once, at save (decision 0041)
       lib/upload/          multipart uploads, and the photo re-encoder shared by the site diary and KYC
                            (resize-photo.ts, jpeg-clean.ts; prepare-photo.ts writes a JPEG without metadata)
-      components/          shared UI
+      components/          this app's own UI (the shell, domain pieces); the generic layer is @vento/ui
       lib/orpc.ts          typed API client + TanStack Query helpers
+      styles.css           Tailwind, @vento/ui's tokens (@import) and an @source for the package
     e2e/                   Playwright journeys (one spec per journey in docs/journeys)
 packages/
   shared/                  zod schemas and oRPC contracts: the single source of API types
@@ -182,7 +183,21 @@ packages/
       <module>/contract.ts contract per module, combined in contract.ts
       console/             the console contract and schemas, exported only as the subpath @vento/shared/console
                            (never from the package root, so the customer web can't import it)
+  ui/                      @vento/ui: the UI layer every app shares, TS source only (no build step,
+                           peer dependencies, relative imports inside, never `@/` or app code)
+    src/
+      ui/                  shadcn primitives (button, dialog, sheet, field, sonner…), imported as @vento/ui/ui/<name>
+      components/          generic components (status-badge, page-header, empty-state, vento-mark…),
+                           errors/ (error-state, offline and server-error pages) and auth/ (auth layout,
+                           brand panel, password fields, code input, backup codes, TOTP QR)
+      shell/               shell leaves: offline banner, page skeleton, theme segments and icons,
+                           sidebar-row and sheet-row (the rows' looks), use-route-focus
+      lib/                 leaves: cn, format, theme, storage, connection, error copy and data, api and
+                           auth errors, media query, pointer, platform, passkey support, chunk errors
+      styles/tokens.css    the design tokens (colours, fonts, radius, status colours), one copy for all apps
 ```
+
+Apps import `@vento/ui/<dir>/<name>` (the package's `exports`); Tailwind sees the package's classes through the `@source` line in each app's CSS. New shadcn components: run `pnpm dlx shadcn@latest add <name>` from `apps/web`; shadcn writes them into `packages/ui/src/ui` (both `components.json` files point there), then make their imports relative, as the rest of the package's are. Anything that reads the API, the session or the customer nav stays in the app.
 
 ## A request, end to end
 1. A component calls `useQuery(orpc.account.me.queryOptions())`. The client and its types come from the shared contract, so a mismatch is a compile error.

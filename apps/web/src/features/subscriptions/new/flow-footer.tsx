@@ -1,6 +1,6 @@
 import { type Currency, dueDateText, moneyText } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import type { Sale } from './sale-values'
 
 type Props = {

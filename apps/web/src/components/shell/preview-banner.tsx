@@ -1,5 +1,5 @@
+import { Button } from '@vento/ui/ui/button'
 import { EyeIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { clearPreview } from '@/features/preview/preview-role'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 

@@ -4,11 +4,11 @@ import {
   type EndQuote as EndQuoteData,
   moneyText,
 } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { MoneyInput } from '@/components/money-input'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
-import { cn } from '@/lib/utils'
 import type { EndDraft, EndProblems } from './end-values'
 import { quoteNow } from './end-values'
 import {

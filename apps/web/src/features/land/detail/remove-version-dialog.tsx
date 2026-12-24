@@ -1,17 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type DocumentVersion, removeVersionInput, type TitleDocument } from '@vento/shared'
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
 import {
   apiErrorMessage,
   isHandledElsewhere,
   OFFLINE_SAVE_ERROR,
   toastApiError,
-} from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
+} from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { Field, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { client } from '@/lib/orpc'
 import { documentLabel } from '../land-words'
 import { invalidateParcel } from '../parcels-queries'

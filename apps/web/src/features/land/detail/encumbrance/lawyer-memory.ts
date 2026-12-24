@@ -1,5 +1,5 @@
 import type { ParcelDetail } from '@vento/shared'
-import { readJson, writeJson } from '@/lib/storage'
+import { readJson, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Add encumbrance pre-fills the lawyer last used: remembered per person and organization on this

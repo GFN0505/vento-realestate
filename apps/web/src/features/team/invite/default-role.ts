@@ -1,5 +1,5 @@
 import type { ListTeamOutput, Role } from '@vento/shared'
-import { readItem, writeItem } from '@/lib/storage'
+import { readItem, writeItem } from '@vento/ui/lib/storage'
 
 /*
  * The role the invite sheet starts with, so Send has one thing to wait for at most. Never an

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { Textarea } from '@vento/ui/ui/textarea'
 import { useRef, useState } from 'react'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Textarea } from '@/components/ui/textarea'
 import { FieldError } from '../form/choice-chips'
 import { hidePhoto } from './entry-changes'
 

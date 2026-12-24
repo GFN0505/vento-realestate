@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import { LoaderCircleIcon, PackageIcon } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canView, navItem } from '@/features/shell/nav'
 import { useDebouncedValue } from '@/lib/use-debounced-value'

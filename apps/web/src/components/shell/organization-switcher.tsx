@@ -1,9 +1,9 @@
+import { initials } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
 import { ChevronsUpDownIcon } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
-import { LazyMenu, type LazyMenuProps } from '@/components/ui/lazy-menu'
 import { useMe } from '@/features/preview/use-effective-permissions'
-import { initials } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 /** The organization's square: initials on a brand tint (no logos until branding ships). */
 function OrgAvatar({ name }: { name: string }) {

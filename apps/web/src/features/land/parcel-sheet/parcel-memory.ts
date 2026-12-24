@@ -1,5 +1,5 @@
 import { NIGERIAN_STATES, type NigerianState } from '@vento/shared'
-import { readJson, writeJson } from '@/lib/storage'
+import { readJson, writeJson } from '@vento/ui/lib/storage'
 
 /*
  * Add parcel remembers, per organization on this device, the state and company last used: a

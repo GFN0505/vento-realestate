@@ -1,9 +1,9 @@
 import type { Entity } from '@vento/shared'
+import { Checkbox } from '@vento/ui/ui/checkbox'
+import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@vento/ui/ui/field'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import type { ReactNode } from 'react'
-import { Checkbox } from '@/components/ui/checkbox'
-import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { AccessMode } from './access-choice'
 import { ProjectAccessField, type ProjectChoice } from './project-access-field'
 

@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { BoundaryOverlap } from '@vento/shared'
+import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   BOUNDARY_COPY,
   HIDDEN_OVERLAP_LINE,

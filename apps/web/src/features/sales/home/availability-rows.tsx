@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { SalesHome } from '@vento/shared'
-import { cn } from '@/lib/utils'
+import { cn } from '@vento/ui/lib/utils'
 import { availabilityLine } from './sales-home-words'
 
 type Row = SalesHome['availability'][number]

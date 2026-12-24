@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { beaconName, type ParcelDetail } from '@vento/shared'
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { useOnline } from '@vento/ui/lib/connection'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { MapPinnedIcon, PencilIcon, PlusIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useOnline } from '@/lib/connection'
 import { ResultLineView, WarningLines } from '../boundary/boundary-notices'
 import {
   accuracyLine,

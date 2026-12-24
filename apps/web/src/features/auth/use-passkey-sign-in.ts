@@ -1,6 +1,6 @@
 import { AUTH_ERROR_CODES as C } from '@vento/shared'
+import { browserSupportsPasskeys, supportsPasskeyAutofill } from '@vento/ui/lib/passkey-support'
 import { useEffect, useRef, useState } from 'react'
-import { browserSupportsPasskeys, supportsPasskeyAutofill } from '@/lib/passkey-support'
 import { PASSKEY_CANCELLED, type PasskeySignInResult, signInWithPasskey } from './passkey-sign-in'
 
 type Options = {

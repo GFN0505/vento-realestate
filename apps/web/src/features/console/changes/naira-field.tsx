@@ -1,6 +1,6 @@
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
 import { useId } from 'react'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 
 /** "₦150,000" or "150 000" → "150000"; empty stays empty. Money stays a string. */
 export function cleanNaira(text: string): string {

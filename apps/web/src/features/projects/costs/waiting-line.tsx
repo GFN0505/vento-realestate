@@ -1,6 +1,6 @@
 import type { BoqPendingChange } from '@vento/shared'
+import { cn } from '@vento/ui/lib/utils'
 import { Clock3Icon } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { editLine, itemWaitingLine } from './budget-change-words'
 import { CancelRequest } from './pending-parts'
 

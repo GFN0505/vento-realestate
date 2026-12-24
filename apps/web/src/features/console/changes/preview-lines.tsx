@@ -1,6 +1,6 @@
 import type { PreviewLine } from '@vento/shared/console'
+import { cn } from '@vento/ui/lib/utils'
 import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 const TONE = {
   info: { icon: InfoIcon, className: 'text-foreground', iconClass: 'text-muted-foreground' },

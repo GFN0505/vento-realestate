@@ -1,9 +1,9 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import type { LucideIcon } from 'lucide-react'
 import { CloudOffIcon, SearchXIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 
 /** Loading in the final layout: table rows on desktop, cards on phones. */
 export function ListSkeleton({ phone, rows = 6 }: { phone: boolean; rows?: number }) {

@@ -1,8 +1,8 @@
 import type { RequestRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronRightIcon, LoaderCircleIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { neededByText, requestState, requestSummary } from './procurement-words'
 
 /**

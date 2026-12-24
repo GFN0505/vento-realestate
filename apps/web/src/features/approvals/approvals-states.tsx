@@ -1,8 +1,8 @@
 import { APPROVAL_COPY, type ApprovalsTab } from '@vento/shared'
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CloudOffIcon, InboxIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 
 const EMPTY: Record<ApprovalsTab, string> = {
   waiting: APPROVAL_COPY.emptyWaiting,

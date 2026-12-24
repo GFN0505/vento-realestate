@@ -1,5 +1,5 @@
 import { useSearch } from '@tanstack/react-router'
-import { uuidParam } from '@/lib/search-params'
+import { uuidParam } from '@vento/ui/lib/search-params'
 
 /**
  * The top bar's company and project as Home's reads send them (decisions 0014, 0030): ids from

@@ -1,5 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type PasskeyItem, passkeyName, type SecurityOverview } from '@vento/shared'
+import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
+import { connection } from '@vento/ui/lib/connection'
+import { isNotFound } from '@vento/ui/lib/error-data'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@vento/ui/ui/dropdown-menu'
 import {
   EllipsisIcon,
   FingerprintIcon,
@@ -9,16 +18,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { securityQuery } from '@/features/settings/security-queries'
-import { apiErrorMessage, isHandledElsewhere, OFFLINE_SAVE_ERROR } from '@/lib/api-errors'
-import { connection } from '@/lib/connection'
-import { isNotFound } from '@/lib/error-data'
 import { client } from '@/lib/orpc'
 import { securityUi, useSecurityUi } from './security-dialogs'
 import { SecurityRow } from './security-section'

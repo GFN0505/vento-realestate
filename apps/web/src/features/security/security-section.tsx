@@ -1,6 +1,6 @@
+import { cn } from '@vento/ui/lib/utils'
 import type { LucideIcon } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
-import { cn } from '@/lib/utils'
 
 type SectionProps = {
   title: string

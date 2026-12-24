@@ -1,6 +1,6 @@
 import type { ParcelDetail } from '@vento/shared'
+import { Button } from '@vento/ui/ui/button'
 import { UploadIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { updateStageLabel } from './detail-words'
 import type { ParcelAbilities } from './parcel-abilities'
 

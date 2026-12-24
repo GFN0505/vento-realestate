@@ -1,6 +1,6 @@
 import type { ProjectDetail } from '@vento/shared'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lazy, Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { ProjectSearch } from '@/features/projects/detail/project-search'
 import type { ProjectAddress } from '@/features/projects/detail/use-project-address'
 

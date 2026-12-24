@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { ApplicationsRoute } from '@/features/sales/applications/applications-door'
 import {
   prefetchApplication,
@@ -6,7 +7,6 @@ import {
 } from '@/features/sales/applications/applications-queries'
 import type { ApplicationsSearch } from '@/features/sales/applications/applications-search'
 import { featureGuard } from '@/features/shell/module-route'
-import { isUuid } from '@/lib/search-params'
 
 const guard = featureGuard('sales.applications')
 

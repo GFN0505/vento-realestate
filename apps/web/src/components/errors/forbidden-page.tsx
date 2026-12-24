@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { joinNames, type PermissionModule, type WhoCanChangeAccess } from '@vento/shared'
+import { ErrorState, ErrorText } from '@vento/ui/components/errors/error-state'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { LockIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useEffectiveAccess, useMe } from '@/features/preview/use-effective-permissions'
 import { navItemForModule } from '@/features/shell/nav'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { orpc } from '@/lib/orpc'
-import { ErrorState, ErrorText } from './error-state'
 
 /** "HR & payroll is for owners, admins and HR staff. Ask Olumide Bankole (owner) to change your access." */
 export function whoToAskSentence(label: string, who: WhoCanChangeAccess): string {

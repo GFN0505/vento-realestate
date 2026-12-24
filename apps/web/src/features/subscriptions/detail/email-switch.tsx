@@ -1,5 +1,5 @@
+import { Switch } from '@vento/ui/ui/switch'
 import { useId } from 'react'
-import { Switch } from '@/components/ui/switch'
 
 type Props = {
   /** "Email the letter", "Email the new letter". */

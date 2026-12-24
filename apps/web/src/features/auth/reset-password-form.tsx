@@ -1,12 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
+import { FormAlert } from '@vento/ui/components/auth/form-alert'
+import { NewPasswordFields } from '@vento/ui/components/auth/new-password-fields'
+import { type AuthClientError, authErrorMessage, passwordIssues } from '@vento/ui/lib/auth-errors'
+import { Button } from '@vento/ui/ui/button'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { FormAlert } from '@/components/auth/form-alert'
-import { NewPasswordFields } from '@/components/auth/new-password-fields'
-import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
-import { type AuthClientError, authErrorMessage, passwordIssues } from '@/lib/auth-errors'
 import { useDesktopAutofocus } from './use-desktop-autofocus'
 
 type Values = { password: string; confirm: string }

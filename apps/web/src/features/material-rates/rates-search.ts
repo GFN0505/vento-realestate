@@ -1,5 +1,5 @@
 import type { MaterialGroup } from '@vento/shared'
-import { oneOf, pageParam, textParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The Material rates address: `/material-rates?group=steel&q=rebar&material=<id>`. Hand-written,

@@ -5,11 +5,11 @@ import {
   UNIT_KINDS,
   type UnitKind,
 } from '@vento/shared'
+import { NativeSelect } from '@vento/ui/components/native-select'
+import { todayInLagos } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
+import { Input } from '@vento/ui/ui/input'
 import { useId, useState } from 'react'
-import { NativeSelect } from '@/components/native-select'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { todayInLagos } from '@/lib/format'
 import type { Area } from './register-fixes'
 import { lastMonthEnd, rowsText } from './register-words'
 import type { GroupFix, RegisterFixes } from './use-register-fixes'

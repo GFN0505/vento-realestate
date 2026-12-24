@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { UnitDetail } from '@vento/shared'
-import { StatusBadge } from '@/components/status-badge'
-import { formatDate } from '@/lib/format'
-import { formatNaira } from '@/lib/format-more'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
+import { formatNaira } from '@vento/ui/lib/format-more'
 import { PHASE_TONE, phaseLabel } from '../prices/price-words'
 
 /**

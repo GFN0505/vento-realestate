@@ -1,14 +1,14 @@
 import type { OrganizationDetail } from '@vento/shared/console'
-import { EllipsisIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { formatDate } from '@vento/ui/lib/format'
+import { Button } from '@vento/ui/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { formatDate } from '@/lib/format'
+} from '@vento/ui/ui/dropdown-menu'
+import { EllipsisIcon } from 'lucide-react'
 import { BackLink } from '../ui/back-link'
 import { GROUP_LABEL, planLabel } from '../words'
 import { useOrganizationSearch } from './use-organization-search'

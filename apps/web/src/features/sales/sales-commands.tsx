@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   Building2Icon,
   FileCheckIcon,
@@ -16,7 +17,6 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react'
-import { CommandGroup, CommandHint, CommandItem } from '@/components/ui/command'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
 import { orpc } from '@/lib/orpc'

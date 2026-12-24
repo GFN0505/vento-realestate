@@ -8,11 +8,11 @@ import {
   VENDOR_TRADE_LABELS,
   VENDOR_TRADES,
 } from '@vento/shared'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Input } from '@vento/ui/ui/input'
+import { Switch } from '@vento/ui/ui/switch'
+import { Textarea } from '@vento/ui/ui/textarea'
 import type { ReactNode } from 'react'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { RadioChips, ToggleChips } from './pick-chips'
 import { Text } from './vendor-field-parts'
 import type { VendorFields, VendorProblems } from './vendor-values'

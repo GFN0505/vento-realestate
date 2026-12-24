@@ -1,8 +1,8 @@
 import { CALL_OUTCOME_LABELS, CALL_OUTCOMES } from '@vento/shared'
-import { Field, FieldDescription, FieldError, FieldTitle } from '@/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { formatDayMonth } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { formatDayMonth } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Field, FieldDescription, FieldError, FieldTitle } from '@vento/ui/ui/field'
+import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import type { CallDraft } from './log-call-values'
 
 // The choices keep their own colour when nothing is picked: the group's border and the words

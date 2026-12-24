@@ -1,7 +1,7 @@
 import { KYC_NOTE_MAX } from '@vento/shared'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
+import { Textarea } from '@vento/ui/ui/textarea'
 import type { RefObject } from 'react'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
 
 type Props = {
   id: string

@@ -1,5 +1,5 @@
 import type { ApprovalsTab, ListApprovalsInput } from '@vento/shared'
-import { oneOf, pageParam, uuidParam } from '@/lib/search-params'
+import { oneOf, pageParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * The inbox address: `/approvals?tab=mine&id=<request id>&page=2`. Hand-written, not zod: route

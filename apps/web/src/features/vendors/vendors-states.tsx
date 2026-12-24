@@ -1,8 +1,8 @@
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ClipboardCheckIcon, PlusIcon, SearchXIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
 import { preloadVendorSheet } from './vendor-sheets-lazy'
 import { VENDORS_COPY } from './vendor-words'
 

@@ -1,6 +1,6 @@
-import { StatusBadge } from '@/components/status-badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { cn } from '@/lib/utils'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Checkbox } from '@vento/ui/ui/checkbox'
 
 type RowProps = {
   id: string

@@ -4,11 +4,11 @@ import {
   type ParcelDetail,
   type TitleDocument,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
+import { cn } from '@vento/ui/lib/utils'
+import { Button } from '@vento/ui/ui/button'
 import { ChevronDownIcon, FileTextIcon, UploadIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { stageLabel } from '../land-words'
 import { DETAIL_COPY, fileKind, versionFacts, versionLine } from './detail-words'
 import { DocumentActions, type VaultHandlers } from './document-actions'

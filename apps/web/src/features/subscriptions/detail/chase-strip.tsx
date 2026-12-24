@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import type { SubscriptionDetail } from '@vento/shared'
+import { useOnline } from '@vento/ui/lib/connection'
+import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
+import { Button } from '@vento/ui/ui/button'
 import { NotebookPenIcon, PhoneIcon, SendIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { preloadLogCall } from '@/features/sales/overdue/log-call-lazy'
 import { telHref } from '@/features/sales/overdue/overdue-row-menu'
 import { preloadSendReminder } from '@/features/sales/overdue/send-reminder-lazy'
-import { useOnline } from '@/lib/connection'
 import { orpc } from '@/lib/orpc'
-import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import type { Chase } from './chase-parts'
 
 /**

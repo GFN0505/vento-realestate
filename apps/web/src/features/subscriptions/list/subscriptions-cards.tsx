@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { moneyText, type SubscriptionRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ChevronRightIcon } from 'lucide-react'
-import { StatusBadge } from '@/components/status-badge'
 import { statusBadge } from '../subscription-words'
 
 /** Phones: one card per subscription (buyer and status, then unit, price and paid). */

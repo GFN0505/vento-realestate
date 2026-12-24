@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import type { CompleteUploadOutput } from '@vento/shared'
-import { errorReason } from '@/lib/error-data'
+import { errorReason } from '@vento/ui/lib/error-data'
 import { PartLinks } from './part-links'
 import { sendAll } from './part-pool'
 import { PartProgress } from './part-progress'
