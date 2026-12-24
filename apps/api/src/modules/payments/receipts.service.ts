@@ -506,7 +506,12 @@ async function record(
         metadata: { ...base, duplicateOfReceiptId: duplicate.id },
       })
     }
-    await ledgerPost(tx, { source: 'receipt', id: made.id, organizationId: ctx.organizationId })
+    await ledgerPost(tx, {
+      source: 'receipt',
+      id: made.id,
+      organizationId: ctx.organizationId,
+      actor: actorOf(ctx),
+    })
     const moved = await onMoneyChanged(tx, seam, [s.id], today)
     const status = moved.completed.length
       ? 'completed'

@@ -376,6 +376,16 @@ A no-op run is one query (counts of companies without books rows and accounts wi
 **Lock rules (PR 1 review; recorded in 0090 above `journal_lines_valid`).** The line guard reads accounts and activations without a lock (no per-line `FOR SHARE` on accounts: 2200 is on every receipt), so the writers that could race a posting serialise instead:
 - **PR 4:** archiving an account and switching it off for a company take `books_settings … FOR UPDATE` for every affected company before the change, which waits for postings in flight and holds later ones; mapping a posting role, archiving and switching off all take `ledger_charts … FOR UPDATE` first (as `bank-children.ts` does), so a role can't land on an account being archived.
 - **PR 2 and PR 3:** the line guard takes `FOR KEY SHARE` on the sale and contact it checks, as a foreign key would. A register import's Undo (PR 3) re-checks for journal lines on its sales and contacts *after* taking its delete lock, and posts the mirror first (0066).
+- **One order everywhere: `books_settings`, then `ledger_charts`.** A posting holds its company's books row `FOR SHARE` (taken in `post`) before `ensureLedgerReady` may take `ledger_charts … FOR UPDATE` for a new bank account's child. PR 4's archive and switch-off take `books_settings … FOR UPDATE` for every affected company first, then `ledger_charts … FOR UPDATE`; role mapping takes `ledger_charts` only.
+
+**PR 4 notes (from PR 2 review).** Refuse archiving a bank account's own ledger account (a bank child) while its collection account exists; posting already refuses an archived child with CONFLICT `ledger_account_archived` rather than the raw guard error.
+
+**PR 3 inputs (from PR 2 review).**
+- **Catch-up against `lockForMoney`:** live sources take the shared company lock *before* `lockForMoney` (PR 3's `assertOpen` call at each source, which runs before the source locks its sale, takes `pg_advisory_xact_lock_shared` on `companyLockKey`). The order is then company lock → sale locks everywhere, and the catch-up, holding the company lock exclusively, may read or lock sales without deadlocking a live receipt. `post` re-taking the shared lock later in the same transaction is a no-op.
+- The catch-up posts `recorded` for every receipt with no key, including receipts reversed later (their reversal then mirrors it), unless the opening balances cover them (`covered`).
+- `0091` adds a partial unique index on `(organization_id, source_type, source_id)` where `event in ('reversed', 'reversed_covered')`, on both `journal_entries` and `posting_links`, so a record can't carry both reversal events.
+- Approval executes (receipt reversal, the ending's refund due) map the books-closed CONFLICT (`isBooksClosed`) to `StaleError` with the same words.
+
 
 ## 11. Docs at ship (PR 5, except where noted)
 
@@ -398,6 +408,11 @@ A no-op run is one query (counts of companies without books rows and accounts wi
 - **Kobo residue on 2220** after foreign part payments until slice 7 revalues. Control checks compare currency amounts; the residue is at most a kobo per payment.
 - **Template content.** The ~60 accounts follow the finance advice note; names are editable per organization, codes are permanent once used. The owner's accountant should read the template before the first pilot's books start (slice 3), not before this ships.
 - **Stacked web PR.** PR 5 edits `finance-layout.tsx`, which #100 also changes; it waits for #100 to merge.
+
+### Accountant to confirm (before slice 3 starts any company's books)
+Both points are local to `apps/api/src/modules/ledger/sources/refund-due.ts`, so a change is one builder and its tests.
+- **Refunds payable (2220) on a foreign sale** is measured at the sale's fixed rate (0051). Under IAS 21 a refund liability is a monetary item, normally recognised at the spot rate on the day it arises (`ended_on`), with the difference against the carried 2200 going to FX then; as built, that difference shows at payment (7100) or at month-end revaluation (slice 7).
+- **Deductions kept (4100)** are credited at the sale's fixed rate, while the 2200 they come out of was credited at each receipt's historic rate (IFRIC 22: advance consideration stays at the rate of the day it was received). The accountant should confirm whether income kept should instead be measured at those historic receipt rates (no FX on the kept part), with only the refunded part exposed to FX.
 
 ## 13. Questions for the owner
 

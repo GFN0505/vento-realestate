@@ -134,6 +134,7 @@ describe('the refund due', () => {
         source: 'refund_due',
         id: refundId,
         organizationId: w.org.id,
+        actor: { userId: w.grace.user.id, name: 'Grace Umeh' },
       })
       const [event] = await tx
         .select()
@@ -259,6 +260,7 @@ describe('recording a refund payment', () => {
         source: 'refund_payment',
         id: first.payment.id,
         organizationId: w.org.id,
+        actor: { userId: w.tunde.user.id, name: w.tunde.user.name },
       })
       const r = await refusal(w.pay(w.tunde.user, refundId, '15500000.01'))
       expect(r).toEqual({

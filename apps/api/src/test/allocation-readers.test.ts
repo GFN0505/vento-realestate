@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest'
 //   per-row      reads allocations by schedule row: correct as is (each row counts its own)
 //   per-receipt  reads allocations by receipt: must use notMovedSql or allocationNotMoved
 //   writer       inserts (or Undo deletes) allocations
+//   first-written  reads a receipt's allocations as first written (`moved_from_allocation_id is
+//                null`), so a later move never changes what it reads (the ledger's split)
 //   names        only names the table (schema, ANALYZE, the helper itself)
 
-type Kind = 'per-row' | 'per-receipt' | 'writer' | 'names'
+type Kind = 'per-row' | 'per-receipt' | 'writer' | 'names' | 'first-written'
 
 const CLASSIFIED: Readonly<Record<string, Kind>> = {
   'db/schema/receipts.ts': 'names',
@@ -27,6 +29,7 @@ const CLASSIFIED: Readonly<Record<string, Kind>> = {
   'modules/payments/opening-positions.ts': 'writer',
   'modules/payments/receipts.service.ts': 'writer',
   'modules/payments/reschedule/apply-rows.ts': 'writer',
+  'modules/ledger/split.ts': 'first-written',
 }
 
 const src = join(import.meta.dirname, '..')
@@ -57,6 +60,15 @@ const touching = sources(src)
   .sort()
 
 describe('receipt allocation readers (decision 0054)', () => {
+  it('has every first-written reader skip the allocations a move added', () => {
+    const files = Object.entries(CLASSIFIED).filter(([, kind]) => kind === 'first-written')
+    const unguarded = files.filter(([file]) => {
+      const text = readFileSync(join(src, file), 'utf8')
+      return count(text, READ) > count(text, /moved_from_allocation_id is null/g)
+    })
+    expect(unguarded).toEqual([])
+  })
+
   it('classifies every file that names receipt_allocations', () => {
     expect(touching.filter((f) => !(f in CLASSIFIED))).toEqual([])
   })
