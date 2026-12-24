@@ -271,6 +271,8 @@ export const forbiddenReason = z.enum([
   'compliance_needed',
   // Sales slice 5: a sales register import, and its Undo, are Owners' and Admins' (owner, 14 Dec).
   'owner_or_admin_only',
+  // Finance slice 2: Accounting is kept per company (plan §6).
+  'company_level_required',
 ])
 export type ForbiddenReason = z.infer<typeof forbiddenReason>
 
@@ -634,8 +636,21 @@ export const conflictReason = z.enum([
   'books_locked',
   /** Dated on or before the books' start once the opening balances are sent. */
   'books_before_start',
-  /** A bank account's own ledger account was archived in the chart; restore it to post. */
+  /** A bank account's own ledger account was archived in the chart; Finance or support restores it. */
   'ledger_account_archived',
+  // Finance slice 2: the chart of accounts (plan §4). Each message names the account or company.
+  /** Another account already has the code ("Code 6150 is already used by Insurance."). */
+  'code_taken',
+  /** The class doesn't match the code's first digit ("Codes starting 6 are costs. …"). */
+  'code_range',
+  /** A posting role maps to the account: it can't be archived or switched off. */
+  'role_account',
+  /** The account has a balance in a company ("… has ₦1,250,000.00 on this account."). */
+  'has_balance',
+  /** A bank account's own ledger account: Bank accounts looks after it. */
+  'bank_account',
+  /** Switching an account in a company Accounting hasn't set up yet (no books row). */
+  'ledger_not_set_up',
   /** Undo of an import whose paid to date is inside the opening balances (slice 3 decides). */
   'opening_in_balances',
   /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */

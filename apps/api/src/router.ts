@@ -10,6 +10,7 @@ import { filesRouter } from '@/modules/files/files.router'
 import { healthRouter } from '@/modules/health/health.router'
 import { invitationsRouter } from '@/modules/invitations/invitations.router'
 import { landRouter } from '@/modules/land/land.router'
+import { accountingRouter } from '@/modules/ledger/accounting.router'
 import { membersRouter } from '@/modules/members/members.router'
 import { onboardingRouter } from '@/modules/onboarding/onboarding.router'
 import { organizationRouter } from '@/modules/organization/organization.router'
@@ -42,6 +43,7 @@ export const router = os.router({
   projects: projectsRouter,
   sales: salesRouter,
   finance: financeRouter,
+  accounting: accountingRouter,
   console: consoleRouter,
 })
 export type Router = typeof router

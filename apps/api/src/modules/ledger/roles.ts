@@ -1,4 +1,4 @@
-import type { PostingRole } from '@vento/shared'
+import { bankChildArchivedMessage, type PostingRole } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { DbOrTx } from '@/db/client'
@@ -57,10 +57,7 @@ async function bankChildren(
   `)
   const archived = result.rows.find((r) => r.archived)
   if (archived) {
-    throw conflict(
-      'ledger_account_archived',
-      `${archived.label} is archived in the chart of accounts. Restore it, then try again.`,
-    )
+    throw conflict('ledger_account_archived', bankChildArchivedMessage(archived.label))
   }
   return new Map(result.rows.map((r) => [r.collection_account_id, r.id]))
 }

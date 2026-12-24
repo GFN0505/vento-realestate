@@ -2862,3 +2862,44 @@ describe('organization isolation: rescheduling a plan (Sales slice 8 PR 3)', {
       expect(activity.items.filter((i) => i.approval !== null)).toEqual([])
     }))
 })
+
+describe('organization isolation: the chart of accounts (Finance slice 2)', {
+  timeout: 60_000,
+}, () => {
+  it("answers not found for another organization's accounts and companies, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { chartWorld } = await import('@/modules/ledger/chart.test-world')
+      const { ledgerAccounts } = await import('@/db/schema')
+      const w = await chartWorld(tx)
+      const theirs = await w.row('6100')
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const { client } = clientAs(tx, mine.owner)
+      const chart = client.accounting.chart
+      const calls: [string, () => Promise<unknown>][] = [
+        ['rename', () => chart.rename({ id: theirs.id, name: 'Adverts', version: 1 })],
+        ['archive', () => chart.archive({ id: theirs.id, version: 1 })],
+        ['restore', () => chart.restore({ id: theirs.id, version: 1 })],
+        ['switch', () => chart.switch({ id: theirs.id, entityId: w.parkview.id, on: false })],
+        ['list with their company', () => chart.list({ entityId: w.victoria.id })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Their account id with my own company: still not found.
+      await expect(
+        chart.switch({ id: theirs.id, entityId: myCompany, on: false }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // My list never shows their accounts or banks; theirs is unchanged.
+      const listed = await chart.list({ show: 'all', pageSize: 100 })
+      expect(listed.total).toBeGreaterThan(0)
+      expect(listed.items.map((a) => a.id)).not.toContain(theirs.id)
+      expect(listed.items.some((a) => a.bankAccount !== null)).toBe(false)
+      expect(await w.row('6100')).toEqual(theirs)
+      const [stored] = await tx
+        .select({ name: ledgerAccounts.name })
+        .from(ledgerAccounts)
+        .where(eq(ledgerAccounts.id, theirs.id))
+      expect(stored?.name).toBe('Marketing')
+    }))
+})
