@@ -49,5 +49,5 @@ export async function signInAs(
 
 /** The organization's name where the member can see it: the sidebar card, or the phone header. */
 export async function expectOnOrganization(page: Page, name: string) {
-  await expect(page.getByTitle(name).locator('visible=true')).toBeVisible()
+  await expect(page.getByTitle(name, { exact: true }).locator('visible=true')).toBeVisible()
 }
