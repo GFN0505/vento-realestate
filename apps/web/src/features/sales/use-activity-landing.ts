@@ -11,16 +11,18 @@ import { useEffect } from 'react'
 export const wantsActivity = (search: Record<string, unknown>): boolean =>
   search.activity === 1 || search.activity === '1'
 
-/** Scrolls the section holding `heading` to the top of the view and focuses the heading. */
-export function landOn(heading: HTMLElement): void {
+/**
+ * Scrolls `target` (an Activity heading, or the Activity tab on a page whose tabs scroll
+ * sideways) to the top of the view, below the top bar by its own `scroll-mt`, and focuses it.
+ */
+export function landOn(target: HTMLElement): void {
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-  const section = heading.closest('section') ?? heading
-  section.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
-  heading.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  target.focus({ preventScroll: true })
 }
 
 /**
- * Lands on the Activity section whose heading has `headingId`, once `ready` (its events or its
+ * Lands on the Activity heading (or tab) with `headingId`, once `ready` (its events or its
  * error are on screen). Waits for the router to settle and two frames, so the new page's scroll
  * to the top and its title focus (`useRouteFocus`) run first and don't undo the landing.
  */

@@ -27,12 +27,19 @@ export type AskFixture = Omit<AllocationsFixture, 'members'> & {
   limitedTo: { company: string; project: string }
   /**
    * Brick 2 (plan §10, `createAskFixture`): a rescheduled sale in Parkview, a sale outside the
-   * limited member's project, and a unit for the unit page. References as the pages show them.
+   * limited member's project, a unit for the unit page, then (PR 2) a parcel and a project.
+   * References as the pages show them.
    */
   records: {
     rescheduled: { id: string; reference: string }
     outOfScope: { id: string; reference: string }
     unit: { id: string; number: string; project: string }
+    /**
+     * PR 2: P-0012 in Lekki Pearl (outside the limited member's Parkview). Its name carries a
+     * person ("Plot 22, Folu Ayo") and is here only so a spec can check it never shows in Ask.
+     */
+    parcel: { id: string; reference: string; name: string }
+    project: { id: string; name: string }
   }
 }
 

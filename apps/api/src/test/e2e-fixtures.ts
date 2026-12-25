@@ -2089,7 +2089,8 @@ async function askRecords(
   const { db } = await import('@/db/client')
   const { env } = await import('@/env')
   const { createStorage } = await import('@/storage')
-  const { addDays, buildReschedule, lagosTodayIso, subscriptionRef } = await import('@vento/shared')
+  const { addDays, buildReschedule, lagosTodayIso, parcelReference, subscriptionRef } =
+    await import('@vento/shared')
   const { and, eq } = await import('drizzle-orm')
   const s = await import('@/db/schema')
   const { seedContextOf } = await import('@/db/seed-subscriptions')
@@ -2182,7 +2183,29 @@ async function askRecords(
       ),
     )
   if (!unit) throw new Error('The ask fixture has no Parkview B-02')
-  return { rescheduled: chidi, outOfScope: await saleOf('Adaeze Okonkwo', 'A-14'), unit }
+  // PR 2: P-0012, whose name carries a person ("Plot 22, Folu Ayo": the name is given only so the
+  // spec can check it never shows), and the Parkview Residences project.
+  const [parcel] = await db
+    .select({ id: s.parcels.id, n: s.parcels.referenceNumber, name: s.parcels.name })
+    .from(s.parcels)
+    .where(and(eq(s.parcels.organizationId, organizationId), eq(s.parcels.referenceNumber, 12)))
+  const [project] = await db
+    .select({ id: s.projects.id, name: s.projects.name })
+    .from(s.projects)
+    .where(
+      and(
+        eq(s.projects.organizationId, organizationId),
+        eq(s.projects.name, 'Parkview Residences'),
+      ),
+    )
+  if (!parcel || !project) throw new Error('The ask fixture has no P-0012 or Parkview Residences')
+  return {
+    rescheduled: chidi,
+    outOfScope: await saleOf('Adaeze Okonkwo', 'A-14'),
+    unit,
+    parcel: { id: parcel.id, reference: parcelReference(parcel.n), name: parcel.name },
+    project,
+  }
 }
 
 async function createProcurementFixture() {

@@ -39,6 +39,8 @@ export type ProjectSearch = {
   milestone?: string
   /** The activity's page (newest first); page 1 is the bare address. */
   page?: number
+  /** An Ask answer's link: land on Activity once it loads, then dropped (Ask brick 2). */
+  activity?: 1
   /** Site diary: an entry's sheet over the feed. */
   entry?: string
   /** Issues: an issue's sheet over the list. */
@@ -90,6 +92,7 @@ export function validateProjectSearch(search: Record<string, unknown>): ProjectS
     sheet,
     milestone: sheet === 'milestone' ? uuidParam(search.milestone) : undefined,
     page: pageParam(search.page),
+    activity: search.activity === 1 || search.activity === '1' ? 1 : undefined,
     entry: diary || issues ? uuidParam(search.entry) : undefined,
     issue: issues ? uuidParam(search.issue) : undefined,
     filter: diary ? oneOf(search.filter, DIARY_FILTERS) : undefined,

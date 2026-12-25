@@ -19,6 +19,7 @@ const area = (
 ): HelpArea => ({ features, module, link })
 
 export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
+  'ai/ask-about-a-parcel-or-project.md': area(['ai.ask'], 'ai'),
   'ai/ask-about-a-sale-or-unit.md': area(['ai.ask', 'sales'], 'sales', 'subscriptions'),
   'ai/ask-about-your-business.md': area(['ai.ask'], 'ai'),
 

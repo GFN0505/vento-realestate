@@ -3,8 +3,8 @@ import type { ServiceContext } from '@/access/context'
 import { pageRecordOf } from './tools/records'
 
 // The empty panel's five example questions (spec "User flow" 4), fitting the person's role and
-// the organization's modules. Opened on a sale or unit the person can open (brick 2 spec point
-// 9), the first one names that record; a pointer they can't open is ignored, never an error.
+// the organization's modules. Opened on a sale, unit, parcel or project the person can open
+// (brick 2 spec point 9), the first one names that record; a pointer they can't open is ignored, never an error.
 
 type Example = { text: string; feature: FeatureKey | null; module: PermissionModule | null }
 
@@ -43,9 +43,17 @@ async function recordExample(
 ): Promise<string | null> {
   const found = await pageRecordOf(ctx, page)
   if (!found) return null
-  return found.key === 'subscription'
-    ? `What happened on ${found.sale.reference}?`
-    : `Who changed ${found.unit.number}'s price?`
+  switch (found.key) {
+    case 'subscription':
+      return `What happened on ${found.sale.reference}?`
+    case 'unit':
+      return `Who changed ${found.unit.number}'s price?`
+    case 'parcel':
+      // By reference only: a parcel's name can carry a landowner's.
+      return `What happened on ${found.parcel.reference} this month?`
+    case 'project':
+      return `What happened on ${found.project.name} this week?`
+  }
 }
 
 /** Five examples: the record's first when the panel is on one, then brick 1's. */

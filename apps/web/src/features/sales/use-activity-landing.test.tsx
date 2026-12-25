@@ -41,12 +41,12 @@ function Page({ ready }: { ready: boolean }) {
 }
 
 describe('landing on Activity from an Ask link (?activity=1)', () => {
-  it('scrolls the section into view, focuses its heading and drops the parameter', async () => {
+  it('scrolls the heading into view, focuses it and drops the parameter', async () => {
     router.search = { activity: 1, entity: 'e1' }
     render(<Page ready />)
     await waitFor(() => expect(router.navigate).toHaveBeenCalledTimes(1))
-    expect(scrolled).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
-    expect(scrolled.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Activity' }))
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start', inline: 'nearest', behavior: 'smooth' })
+    expect(scrolled.mock.contexts[0]).toBe(screen.getByRole('heading', { name: 'Activity' }))
     expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus()
     const options = router.navigate.mock.lastCall?.[0]
     expect(options).toMatchObject({ to: '.', replace: true, resetScroll: false })
@@ -60,7 +60,13 @@ describe('landing on Activity from an Ask link (?activity=1)', () => {
     router.search = { activity: '1' }
     reduced = true
     render(<Page ready />)
-    await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' }))
+    await waitFor(() =>
+      expect(scrolled).toHaveBeenCalledWith({
+        block: 'start',
+        inline: 'nearest',
+        behavior: 'auto',
+      }),
+    )
   })
 
   it('waits for the section to load and the page to settle', async () => {

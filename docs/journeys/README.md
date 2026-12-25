@@ -88,7 +88,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-RLT-01 | Realtor registers a lead and tracks commission | Realtor | [10-buyer-and-realtor-portals](10-buyer-and-realtor-portals.md) | draft |
 | J-AI-01 | Read a scanned C of O with AI | Land & legal | [11-ai-add-on](11-ai-add-on.md) | draft |
 | J-AI-02 | Match a bank statement with AI | Finance officer | [11-ai-add-on](11-ai-add-on.md) | draft |
-| J-AI-03 | Ask a question (Ask) | Any member | [11-ai-add-on](11-ai-add-on.md) | built (brick 1; brick 2 PR 1: sales and units); parcels and projects planned (brick 2 PR 2) |
+| J-AI-03 | Ask a question (Ask) | Any member | [11-ai-add-on](11-ai-add-on.md) | built (brick 1; brick 2 PR 1: sales and units; brick 2 PR 2: parcels and projects) |
 | J-AI-04 | Turn on AI and set a budget | Owner | [11-ai-add-on](11-ai-add-on.md) | draft |
 | J-ADM-01 | Release a feature, stage by stage | Super-admin | [12-vento-admin](12-vento-admin.md) | built (console, slice 1, on `feat/admin-console`; commands are break-glass; e2e being written) |
 | J-ADM-02 | Put an organization on a plan, start a trial, record a deal | Super-admin | [12-vento-admin](12-vento-admin.md) | built (console, slice 1, on `feat/admin-console`; commands are break-glass; e2e being written) |

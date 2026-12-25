@@ -5,6 +5,7 @@ import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TimelineItem, type TimelineMark } from '@/components/timeline-item'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
+import { useActivityLanding } from '@/features/sales/use-activity-landing'
 import { ACTIVITY_PAGE_SIZE, projectActivityQuery } from '../projects-queries'
 
 type Event = NonNullable<ReturnType<typeof useActivity>['data']>['items'][number]
@@ -33,13 +34,17 @@ export function ProjectActivity({
   projectId,
   page,
   onPage,
+  landingId,
 }: {
   projectId: string
   page: number
   onPage: (page: number) => void
+  /** What an Ask link (`?activity=1`) lands on: the column's heading, or the Activity tab. */
+  landingId: string
 }) {
   const activity = useActivity(projectId, page)
   const data = activity.data
+  useActivityLanding(landingId, data !== undefined || activity.isError)
   if (activity.isError && !data) {
     return (
       <div className="flex flex-col items-start gap-2 py-2">

@@ -33,6 +33,7 @@ export const ASK_LINK_KEYS = [
   'project',
   'purchase_orders',
   'land',
+  'parcel',
   'approvals',
 ] as const
 export type AskLinkKey = (typeof ASK_LINK_KEYS)[number]
@@ -114,7 +115,7 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
   project: {
     label: 'Project',
     path: '/projects/$projectId',
-    search: ['tab'],
+    search: ['tab', 'activity'],
     feature: 'projects',
     permission: 'projects',
   },
@@ -129,6 +130,15 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
     label: 'Land & title',
     path: '/land',
     search: ['entity'],
+    feature: 'land',
+    permission: 'land',
+  },
+  // Ask brick 2: one parcel, at its Activity tab (`tab=activity`). An answer labels it by the
+  // parcel's reference ("P-0007 · Activity"), never its name, which can carry a landowner's.
+  parcel: {
+    label: 'Parcel',
+    path: '/land/$parcelId',
+    search: ['tab', 'activity'],
     feature: 'land',
     permission: 'land',
   },

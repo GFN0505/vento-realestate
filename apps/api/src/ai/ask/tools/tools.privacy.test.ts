@@ -3,8 +3,10 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { cancelForLeaver } from '@/approvals/engine'
 import { approvalRequests } from '@/db/schema'
+import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { recordAudits } from '@/modules/audit/audit.service'
 import { INSTALMENT } from '@/modules/payments/reschedule/reschedule.test-world'
+import { cementPo, procurementWorld } from '@/modules/projects/procurement.test-world'
 import { overdueWorld } from '@/modules/sales/overdue/overdue.test-world'
 import {
   type SalesRescheduleWorld,
@@ -19,10 +21,13 @@ import {
   createEncumbrance,
   createIssue,
   createKyc,
+  createMember,
   createParcel,
   createPurchaseOrder,
+  createReadyFile,
   createVendor,
 } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
 import { ASK_TOOLS, runTool } from './index'
 import { type AskRecordPage, LinkBook, type ToolContext } from './parts'
 
@@ -62,7 +67,8 @@ async function messyWorld(tx: Parameters<typeof overdueWorld>[0]) {
   })
   const parcel = await createParcel(tx, w.org, {
     entityId: w.victoria.id,
-    name: 'Plot 9, Mama Nkechi',
+    // An untitled landowner in the name: only the parcel's phrases can clean it out.
+    name: 'Plot 9, Folake Adisa',
     seller: 'Folu Ayo +2348099998888',
     stages: [
       {
@@ -380,5 +386,165 @@ describe('Ask record_lookup: privacy scan over messy sales', { timeout: 180_000 
         },
       )
       expect(seen.content).toContain('someone')
+    }))
+})
+
+/** A parcel and its project, messy in every free-text place their Activity reads. */
+async function messyPlaces(tx: Parameters<typeof procurementWorld>[0]) {
+  const w = await procurementWorld(tx)
+  const ngozi = await createMember(tx, w.org, { role: 'land_legal', name: 'Ngozi Adeyemi' })
+  const land = clientAs(tx, ngozi.user, { storage: w.storage }).client
+  const file = async () =>
+    (await createReadyFile(tx, w.org, { uploadedBy: ngozi.user, storage: w.storage })).id
+  const parcel = await land.land.parcels.create({
+    // An untitled landowner in the name: only the parcel's phrases can clean it out.
+    name: 'Plot 9, Folake Adisa',
+    state: 'Lagos',
+    lga: 'Ibeju-Lekki',
+    area: 'Ibeju-Lekki',
+    size: { value: '4.2', unit: 'ha' },
+    status: 'acquired',
+    entityId: w.victoria.id,
+    seller: 'Chief Adébáyọ̀ Ogunleye',
+  })
+  await land.land.documents.upload({
+    parcelId: parcel.id,
+    type: 'family_receipt',
+    name: 'Ọlálékan family',
+    separate: true,
+    fileId: await file(),
+  })
+  const plan = await land.land.documents.upload({
+    parcelId: parcel.id,
+    type: 'survey_plan',
+    fileId: await file(),
+  })
+  await land.land.documents.removeVersion({
+    versionId: plan.version.id,
+    reason: 'Adebayo Ogunleye sent the wrong scan from 0803\u2011123\u20114567',
+  })
+  // A second removal quoting the parcel's name and its parts.
+  const again = await land.land.documents.upload({
+    parcelId: parcel.id,
+    type: 'survey_plan',
+    fileId: await file(),
+  })
+  await land.land.documents.removeVersion({
+    versionId: again.version.id,
+    reason: 'Not the Plot 9, Folake Adisa scan: it is Folake Adisa’s other plot',
+  })
+  await land.land.encumbrances.record({
+    parcelId: parcel.id,
+    type: 'caveat',
+    blocksSales: true,
+    claimant: 'Ọlálékan family',
+    lawyer: 'Barr. Tèmítọ́pẹ́ Ade',
+    servedOn: '2026-10-01',
+    reference: 'CV/LAG/2026/101',
+    evidence: { fileId: await file() },
+  } as Parameters<typeof land.land.encumbrances.record>[0])
+  // A person vendor of the organization who isn't on this project.
+  await createVendor(tx, w.org, { name: 'Chinedu Okeke', kind: 'individual' })
+  const kunle = clientAs(tx, w.kunle.user, { storage: w.storage }).client
+  const draft = await kunle.projects.po.create(
+    cementPo(w, {
+      deliverBy: '2099-01-01',
+      siteContactName: 'Mama Nkechi',
+      siteContactPhone: '08031234567',
+    }),
+  )
+  await kunle.projects.po.send({ id: draft.id, expectedVersion: draft.version })
+  await kunle.projects.po.cancel({
+    id: draft.id,
+    reason:
+      'BUA said call Mama Nkechi on ０８０３ １２３ ４５６７ or (0803) 123 4567, else Chinedu Okeke',
+  })
+  // Last (its default rules would send the PO above for approval): a clearing request, rejected with a comment quoting the parcel's name and its parts.
+  await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+  const recorded = await land.land.parcels.get({ id: parcel.id })
+  const caveat = recorded.encumbrances.find((e) => e.status === 'active')
+  const asked = await land.land.encumbrances.requestClear({
+    id: caveat?.id ?? '',
+    expectedVersion: caveat?.version ?? 1,
+    clearedOn: '2026-11-20',
+    evidence: { fileId: await file() },
+    reason: 'Family withdrew',
+  })
+  await clientAs(tx, w.aisha.user, { storage: w.storage }).client.approvals.decide({
+    requestId: asked.pendingRequestId ?? '',
+    decision: 'reject',
+    comment: 'Ask Folake Adisa about Plot 9 first; she owns Plot 9, Folake Adisa',
+  })
+  return { ...w, ngozi, parcel }
+}
+
+const PLACE_MESSY = [
+  'Mama Nkechi',
+  'Plot 9',
+  'Folake',
+  'Adisa',
+  'Chinedu',
+  'Okeke',
+  'Adébáyọ̀',
+  'Adebayo',
+  'Ogunleye',
+  'Ọlálékan',
+  'Tèmítọ́pẹ́',
+  'BUA',
+  '4567',
+  '４５６７',
+  'CV/LAG',
+]
+
+describe('Ask record_lookup: privacy scan over messy parcels and projects', {
+  timeout: 180_000,
+}, () => {
+  it('lets no seller, claimant, lawyer, vendor, site contact or phone through', () =>
+    withRollback(async (tx) => {
+      const w = await messyPlaces(tx)
+      const ref = `P-${String(w.parcel.referenceNumber).padStart(4, '0')}`
+      const options: { part: string; reference: string; page: AskRecordPage | null }[] = [
+        { part: 'parcel_history', reference: ref, page: null },
+        { part: 'parcel_history', reference: 'Plot 9, Mama Nkechi', page: null },
+        { part: 'parcel_history', reference: '', page: { key: 'parcel', recordId: w.parcel.id } },
+        { part: 'project_history', reference: 'Victoria Gardens Phase 2', page: null },
+        { part: 'project_history', reference: '', page: { key: 'project', recordId: w.vg.id } },
+      ]
+      const staff = [w.kunle, w.funmi, w.halima, w.aisha, w.viewer, w.ngozi].map((m) => m.user.name)
+      let seen = 0
+      for (const user of [
+        w.olumide.user,
+        w.kunle.user,
+        w.ngozi.user,
+        w.funmi.user,
+        w.halima.user,
+      ]) {
+        const ctx = await w.ctxOf(user)
+        for (const o of options) {
+          const tc: ToolContext = {
+            ...ctx,
+            today: TODAY,
+            now: new Date(),
+            links: new LinkBook(),
+            page: o.page,
+          }
+          const { content } = await runTool(tc, 'record_lookup', {
+            parts: [o.part],
+            reference: o.reference,
+            project: '',
+            from: '',
+            to: '',
+          })
+          const label = `${user.name} ${o.part} ${o.reference || o.page?.key}`
+          for (const banned of PLACE_MESSY)
+            expect(content, `${label} ${banned}`).not.toContain(banned)
+          for (const p of RECORD_PERSONAL) expect(content, `${label} ${p}`).not.toMatch(p)
+          const rest = JSON.stringify(withoutWho(JSON.parse(content)))
+          for (const name of staff) expect(rest, `${label} ${name}`).not.toContain(name)
+          if (content.includes('"events":[{')) seen += 1
+        }
+      }
+      // The scan saw real events: the owner reads all five options.
+      expect(seen).toBeGreaterThanOrEqual(5)
     }))
 })

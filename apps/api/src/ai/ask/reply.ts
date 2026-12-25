@@ -94,16 +94,39 @@ export async function recordLinkInScope(
   ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>,
   link: AskStoredLink,
 ): Promise<boolean> {
-  const id = link.key === 'subscription' ? link.params.subscriptionId : link.params.unitId
-  if (link.key !== 'subscription' && link.key !== 'unit') return projectLinkInScope(ctx, link)
+  const id = RECORD_ID[link.key]?.(link)
+  if (id === undefined) return projectLinkInScope(ctx, link)
   if (!id) return false
-  const found = await pageRecordOf(ctx, { key: link.key, recordId: id })
-  if (!found) return false
-  const scope =
-    found.key === 'subscription'
-      ? { entity: found.sale.entityId, project: found.sale.projectId }
-      : { entity: found.unit.entityId, project: found.unit.projectId }
-  return link.scope.entity === scope.entity && link.scope.project === scope.project
+  const key = link.key as 'subscription' | 'unit' | 'parcel'
+  const found = await pageRecordOf(ctx, { key, recordId: id })
+  if (!found || found.key === 'project') return false
+  return sameScope(link.scope, scopeOf(found))
+}
+
+/** The record id a record link opens ('' when it has none); undefined for other keys. */
+const RECORD_ID: Partial<Record<string, (l: AskStoredLink) => string>> = {
+  subscription: (l) => l.params.subscriptionId ?? '',
+  unit: (l) => l.params.unitId ?? '',
+  // A parcel has no project: its company is checked (parcelScope) and stored for replay.
+  parcel: (l) => l.params.parcelId ?? '',
+}
+
+/** A sale, unit or parcel re-read (a project link goes to `projectLinkInScope` instead). */
+type Found = Exclude<NonNullable<Awaited<ReturnType<typeof pageRecordOf>>>, { key: 'project' }>
+
+function scopeOf(found: Found): { entity?: string; project?: string } {
+  switch (found.key) {
+    case 'subscription':
+      return { entity: found.sale.entityId, project: found.sale.projectId }
+    case 'unit':
+      return { entity: found.unit.entityId, project: found.unit.projectId }
+    case 'parcel':
+      return { entity: found.parcel.entityId }
+  }
+}
+
+function sameScope(a: AskStoredLink['scope'], b: { entity?: string; project?: string }): boolean {
+  return a.entity === b.entity && a.project === b.project
 }
 
 /** A stored answer as the panel shows it, links rebuilt and re-checked. */

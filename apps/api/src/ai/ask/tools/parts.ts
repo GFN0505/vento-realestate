@@ -47,7 +47,10 @@ export class LinkBook {
  * The record the panel was opened on (brick 2), only once the server has re-read it inside the
  * person's limits (`pageRecordOf`); null for any other page or a pointer they can't open.
  */
-export type AskRecordPage = { key: 'subscription' | 'unit'; recordId: string }
+export type AskRecordPage = {
+  key: 'subscription' | 'unit' | 'parcel' | 'project'
+  recordId: string
+}
 
 /** What a part runs with: the person's own context (`runPart` puts db in a read-only transaction). */
 export type ToolContext = ServiceContext & {

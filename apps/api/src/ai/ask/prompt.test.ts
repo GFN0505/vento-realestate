@@ -29,7 +29,8 @@ describe('SYSTEM_PROMPT', () => {
       'give those figures with the period each covers',
       'Never answer these with not_available or without a figure.',
       // Brick 2 (spec point 5).
-      'For one sale or unit, call record_lookup.',
+      'For one sale, unit, parcel or project, call record_lookup.',
+      'never name a parcel any other way',
       'a reason or why that record_lookup gives is already cleaned, so when asked why, quote it as given',
       'with kind answered, point to the Vento Real Estate team',
       'link the one for the figure you lead with',
@@ -38,11 +39,6 @@ describe('SYSTEM_PROMPT', () => {
     ]) {
       expect(SYSTEM_PROMPT).toContain(rule)
     }
-  })
-
-  it('says nothing of parcels or projects as records until PR 2', () => {
-    expect(SYSTEM_PROMPT).not.toContain('parcel')
-    expect(SYSTEM_PROMPT).not.toContain('P-0007')
   })
 
   it('no longer forbids naming staff', () => {

@@ -12,6 +12,7 @@ import { projectScope } from '@/modules/projects/project-access'
 import { subscriptionScope } from '@/modules/sales/subscription-access'
 import { readOnly } from '../read-only'
 import type { AskRecordPage, ToolContext } from './parts'
+import { canOpenLand, canOpenProjects, parcelById, projectById } from './records-places'
 import { findProject } from './scope'
 
 // Finding one record for record_lookup (plan ask-brick-2 §2 *Finding the record*), with the
@@ -19,6 +20,7 @@ import { findProject } from './scope'
 // unit. A record outside the person's limits, in another organization or not there at all gets
 // the same not-found sentence, which only ever echoes a reference parsed into its canonical form
 // (never text the person typed). Archived units are found: their page opens them read-only.
+// Parcels and projects are found in records-places.ts; the page pointer re-read covers all four.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 
@@ -101,22 +103,40 @@ function unitsWhere(ctx: Ctx, where: SQL) {
 }
 
 /**
- * The page pointer, re-read in the person's limits: only a sale or unit they can open. Read in
- * a read-only transaction, as the tools' reads are.
+ * The page pointer, re-read in the person's limits: only a sale, unit, parcel or project they
+ * can open, each behind its own module and view. Read in a read-only transaction, as the tools'
+ * reads are.
  */
 export async function pageRecordOf(ctx: Ctx, page: AskPage | undefined) {
-  if (!page?.recordId || !canOpenSales(ctx)) return null
-  return readOnly(ctx.db, (db) => pageRecordIn({ ...ctx, db }, page))
+  const id = page?.recordId
+  if (!page || !id || !mayOpen(ctx, page.key)) return null
+  return readOnly(ctx.db, (db) => pageRecordIn({ ...ctx, db }, page.key, id))
 }
 
-async function pageRecordIn(ctx: Ctx, page: AskPage) {
-  if (page.key === 'subscription' && page.recordId) {
-    const sale = await saleById(ctx, eq(subscriptions.id, page.recordId))
+/** The module and view each record page needs (the page's own gate). */
+function mayOpen(ctx: Ctx, key: AskPage['key']): boolean {
+  if (key === 'subscription' || key === 'unit') return canOpenSales(ctx)
+  if (key === 'parcel') return canOpenLand(ctx)
+  if (key === 'project') return canOpenProjects(ctx)
+  return false
+}
+
+async function pageRecordIn(ctx: Ctx, key: AskPage['key'], id: string) {
+  if (key === 'subscription') {
+    const sale = await saleById(ctx, eq(subscriptions.id, id))
     return sale ? { key: 'subscription' as const, recordId: sale.id, sale } : null
   }
-  if (page.key === 'unit' && page.recordId) {
-    const [unit] = await unitsWhere(ctx, eq(units.id, page.recordId))
+  if (key === 'unit') {
+    const [unit] = await unitsWhere(ctx, eq(units.id, id))
     return unit ? { key: 'unit' as const, recordId: unit.id, unit } : null
+  }
+  if (key === 'parcel') {
+    const parcel = await parcelById(ctx, id)
+    return parcel ? { key: 'parcel' as const, recordId: parcel.id, parcel } : null
+  }
+  if (key === 'project') {
+    const project = await projectById(ctx, id)
+    return project ? { key: 'project' as const, recordId: project.id, project } : null
   }
   return null
 }

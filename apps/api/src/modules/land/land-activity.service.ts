@@ -1,30 +1,37 @@
 import { auditFieldChanges, auditWhat, type TimelineEvent } from '@vento/shared'
-import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
-import { runQueries } from '@/db/run-queries'
+import type { DbOrTx } from '@/db/client'
 import { auditEvents, encumbrances } from '@/db/schema'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
+import {
+  type ActivityPeriod,
+  type ActivityRow,
+  type ActivityRows,
+  activityPeriod,
+  activityRowsWhere,
+} from '@/modules/audit/activity-rows'
 import { loadParcel } from './land-access'
 import { hiddenOnlyEdits, viewLandEvents } from './land-visibility'
 
 // A parcel's Activity (the first record timeline): its audit events and its encumbrances'
-// approval events, newest first, in plain words, on audit_events_org_target_idx. Device and IP are never returned; links issued
-// are access records, not changes, so they stay in the audit log only.
+// approval events, newest first, in plain words, on audit_events_org_target_idx. Device and IP
+// are never returned; links issued are access records, not changes, so they stay in the audit
+// log only. Ask brick 2 reads the same rows (`parcelActivityRows`), so the page and Ask can't
+// disagree on what happened.
 
-type Json = Record<string, unknown> | null
-
-const asJson = (v: unknown): Json =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+type ActivityCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
 /**
- * Hidden fields (cost, date, seller) are stripped and edits of only those left out
- * (land-visibility.ts); companies and document names are read now, from the ids kept.
+ * The parcel's Activity rows, newest first, with their total, as this viewer may read them:
+ * edits of only hidden fields left out in SQL (`hiddenOnlyEdits`, so totals stay right), then
+ * hidden keys stripped and companies named (`viewLandEvents`). `from` and `to` (Lagos days) only
+ * narrow; the page never passes them. A parcel outside scope is NOT_FOUND, whatever its trail.
  */
-export async function parcelActivity(
-  ctx: ServiceContext,
-  input: { id: string; page: number; pageSize: number },
-): Promise<{ items: TimelineEvent[]; page: number; pageSize: number; total: number }> {
+export async function parcelActivityRows(
+  ctx: ActivityCtx,
+  input: { id: string; limit: number; offset: number } & ActivityPeriod,
+): Promise<ActivityRows> {
   const parcel = await loadParcel(ctx.db, ctx, input.id)
   // The engine aims a clearing request's events at the encumbrance (its subject), so Activity
   // reads those too: "Asked for approval", "Approved step 1", "Rejected", "Request expired".
@@ -52,47 +59,47 @@ export async function parcelActivity(
     ),
     ne(auditEvents.action, 'land.document.link_issued'),
     hiddenOnlyEdits(ctx.member),
+    activityPeriod(input),
   )
-  const { limit, offset } = pageOffset(input)
-  const [rows, [count]] = await runQueries(ctx.db, [
-    () =>
-      ctx.db
-        .select({
-          id: auditEvents.id,
-          at: auditEvents.createdAt,
-          actorUserId: auditEvents.actorUserId,
-          actorName: auditEvents.actorName,
-          actorStanding: ACTOR_STANDING,
-          action: auditEvents.action,
-          targetLabel: auditEvents.targetLabel,
-          before: auditEvents.before,
-          after: auditEvents.after,
-          metadata: auditEvents.metadata,
-        })
-        .from(auditEvents)
-        .where(where)
-        .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
-        .limit(limit)
-        .offset(offset),
-    () => ctx.db.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(where),
-  ])
-  const visible = await viewLandEvents(ctx.db, ctx, rows)
-  const items = visible.map((r): TimelineEvent => {
-    const before = asJson(r.before)
-    const after = asJson(r.after)
-    return {
+  const { rows, total } = await activityRowsWhere(ctx.db, where, input)
+  return { rows: await viewLandEvents(ctx.db, ctx, rows), total }
+}
+
+/**
+ * The request titles of the page's approval events ("Clear caveat · Plot 22"), by event id. The
+ * page only: a title names the parcel, which Ask never does.
+ */
+async function requestTitles(
+  db: DbOrTx,
+  organizationId: string,
+  rows: readonly ActivityRow[],
+): Promise<Map<string, string>> {
+  const ids = rows.filter((r) => r.action.startsWith('approval.')).map((r) => r.id)
+  if (ids.length === 0) return new Map()
+  const found = await db
+    .select({ id: auditEvents.id, label: auditEvents.targetLabel })
+    .from(auditEvents)
+    .where(and(eq(auditEvents.organizationId, organizationId), inArray(auditEvents.id, ids)))
+  return new Map(found.flatMap((r) => (r.label ? [[r.id, r.label] as const] : [])))
+}
+
+export async function parcelActivity(
+  ctx: ActivityCtx,
+  input: { id: string; page: number; pageSize: number },
+): Promise<{ items: TimelineEvent[]; page: number; pageSize: number; total: number }> {
+  const { rows, total } = await parcelActivityRows(ctx, { id: input.id, ...pageOffset(input) })
+  const titles = await requestTitles(ctx.db, ctx.organizationId, rows)
+  const items = rows.map(
+    (r): TimelineEvent => ({
       id: r.id,
       at: r.at.toISOString(),
-      actor: actorFor(r),
+      actor: r.actor,
       action: r.action,
       // Without the parcel's name: the page is the parcel. An approval event keeps its request's
       // title ("Approved step 1: Clear caveat · Plot 22"), or it wouldn't say what was approved.
-      what: auditWhat(r.action, {
-        targetLabel: r.action.startsWith('approval.') ? r.targetLabel : null,
-        metadata: asJson(r.metadata),
-      }),
-      changes: auditFieldChanges(before, after),
-    }
-  })
-  return toPage(items, input, count?.n ?? 0)
+      what: auditWhat(r.action, { targetLabel: titles.get(r.id) ?? null, metadata: r.metadata }),
+      changes: auditFieldChanges(r.before, r.after),
+    }),
+  )
+  return toPage(items, input, total)
 }

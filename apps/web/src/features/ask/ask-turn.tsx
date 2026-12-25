@@ -68,10 +68,13 @@ export function Reply({ reply, onRetry, onLink }: ReplyProps) {
   }
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* The basis wraps beside the chip, never below it, on phones too. */}
+      <div className="flex items-start gap-2">
         <AiMarker />
         {reply.basis?.trim() && (
-          <span className="text-muted-foreground text-xs">{reply.basis}</span>
+          <span className="min-w-0 flex-1 pt-px text-muted-foreground text-xs [overflow-wrap:anywhere]">
+            {reply.basis}
+          </span>
         )}
       </div>
       <p className="whitespace-pre-line text-[15px] tabular-nums leading-relaxed [overflow-wrap:anywhere]">

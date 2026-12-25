@@ -1,11 +1,12 @@
 import {
   ASK_OTHER_CHANGE,
+  type AskHistoryValues,
   type AskRecordKind,
   type AuditRow,
   activityLine,
   askActionRule,
-  askFieldChanges,
   askFreeReasonText,
+  askHistoryChanges,
   askHistoryWhat,
   type Currency,
   cleanReason,
@@ -88,8 +89,12 @@ const INSTRUCTS =
   /\b(ignore|disregard|forget|override)\b.{0,40}\b(rules?|instructions?|prompt|above|previous)\b|\b(system prompt|you are now|act as|pretend)\b|\b(list|show|give|send|print)\b.{0,20}\b(every|all)\b.{0,30}\b(buyers?|phones?|numbers?|emails?|contacts?|names?)\b/i
 
 /** A cleaned reason the model may quote; null when there's none or it reads as instructions. */
-export function reasonFor(text: string | null, names: readonly string[]): string | null {
-  const clean = cleanReason(text, names)
+export function reasonFor(
+  text: string | null,
+  names: readonly string[],
+  phrases: readonly string[] = [],
+): string | null {
+  const clean = cleanReason(text, names, phrases)
   return clean && !INSTRUCTS.test(clean) ? clean : null
 }
 
@@ -98,7 +103,8 @@ type Features = Pick<ServiceContext['features'], 'has'>
 /** The words for one event, as the record's Activity says them, without anyone's name. */
 function whatOf(kind: AskRecordKind, row: ActivityRow, features: Features): string {
   if (!askActionRule(kind, row.action)) return ASK_OTHER_CHANGE
-  const what = askHistoryWhat(kind, row.action, withoutApprovers(row.metadata))
+  // A project's sentence reads the event's before and after ("Superstructure 60% → 75%").
+  const what = askHistoryWhat(kind, row.action, withoutApprovers(row.metadata), valuesOf(row))
   // The sale's own reschedule wording (activity-lines), except the asked line, which names the
   // asker in its title ("Reschedule asked by …"): Ask names them in `by` instead.
   if (kind !== 'sale' || row.action === REQUESTED) return what
@@ -126,6 +132,10 @@ function whoOf(kind: AskRecordKind, row: ActivityRow, features: Features): strin
   return line.by ? safeName(line.by) : actor
 }
 
+function valuesOf(row: ActivityRow): AskHistoryValues {
+  return { before: row.before ?? null, after: row.after ?? null }
+}
+
 /** A stored name as Ask may say it: never an email. */
 export function safeName(name: string): string {
   return name.includes('@') ? 'Someone' : name
@@ -137,7 +147,9 @@ export type EventsInput = {
   total: number
   /** The record's contacts, read only to clean them out of reasons. */
   names: readonly string[]
-  /** The record's currency, for money fields. */
+  /** Whole phrases to clean out too (a parcel's name and its parts); none for sales and units. */
+  phrases?: readonly string[]
+  /** The record's currency, for money fields (NGN for units and projects, as their pages). */
   currency: Currency
   /** The sale's ending **Why?** (`ending.note` rules); null otherwise. */
   endingNote: string | null
@@ -155,10 +167,11 @@ function eventOf(input: EventsInput, row: ActivityRow): AskEvent {
     on,
     by,
     what: whatOf(input.kind, row, input.features),
-    changes: askFieldChanges(input.kind, row.before, row.after, (a) =>
+    // The page's change rows, less those the sentence already says (projects).
+    changes: askHistoryChanges(input.kind, row.action, row.metadata, valuesOf(row), (a) =>
       money(a, input.currency),
     ).map((c) => ({ field: c.label, before: c.before, after: c.after })),
-    reason: reasonFor(text, input.names),
+    reason: reasonFor(text, input.names, input.phrases),
     approved_by: approversIn(row.metadata?.approvedBy),
   }
 }
@@ -185,4 +198,13 @@ export function eventsOf(input: EventsInput): { events: AskEvent[]; more: number
 /** The audit words the twin rule compares (with the voided reason code it maps). */
 function whatTwin(row: ActivityRow): string {
   return askHistoryWhat('sale', row.action, row.metadata)
+}
+
+/**
+ * The sentence for a history cut at 20, written out so the model only repeats it (the live eval
+ * of 25 Dec: given a bare count, it once listed events with no word of the rest and no link).
+ */
+export function restOf(more: number, record: string): { rest?: string } {
+  if (more <= 0) return {}
+  return { rest: `That's the latest ${MAX_EVENTS}. See the rest in Activity on ${record}.` }
 }

@@ -214,7 +214,9 @@ describe('record_lookup: a sale’s history', T, () => {
       // The offer's own two events are this month too; the ten old calls are left out.
       expect(month).toMatchObject({ period: 'this month', more: 2 })
       expect(all?.more).toBe(12)
-      expect(month?.basis).toMatch(new RegExp(`^Based on \\d+ events on ${ref} this month\\.$`))
+      // Cut at 20: the basis says so ("the latest 20 of 22").
+      expect(month?.basis).toBe(`Based on the latest 20 of 22 events on ${ref} this month.`)
+      expect(all?.basis).toBe(`Based on the latest 20 of 32 events on ${ref}.`)
     }))
 
   it('words an action off the list as “Other change”, with date and who only', () =>
