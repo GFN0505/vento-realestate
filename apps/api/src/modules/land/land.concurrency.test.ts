@@ -256,11 +256,17 @@ describe('land under concurrent requests', () => {
       expectedVersion: 0,
       boundary: boundaryOf(system, plot22Beacons(system)),
     })
+    // Caught at once: the refusal can land while `await archive` runs, before the expect below,
+    // and an uncaught one fails the whole run as an unhandled rejection.
+    const outcome = save.then(
+      () => null,
+      (error: unknown) => error,
+    )
     await waitForParcelLockWaiter(parcel.id)
     release()
     await archive
     // The service's own refusal, after the archive committed: never the trigger's server error.
-    await expect(save).rejects.toMatchObject({
+    expect(await outcome).toMatchObject({
       code: 'CONFLICT',
       data: { reason: 'parcel_archived' },
     })
