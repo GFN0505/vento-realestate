@@ -38,7 +38,7 @@ export const updateOrganizationInput = z.strictObject({
 })
 
 /**
- * CONFLICT `financial_year_fixed` (Finance slice 4 owner Q1, decision 0070): reports roll income
+ * CONFLICT `financial_year_fixed` (Finance slice 4 owner Q1, decision 0072): reports roll income
  * into retained earnings at the year start, so it can't move once any company's books started.
  */
 export const FINANCIAL_YEAR_FIXED_MESSAGE =

@@ -121,7 +121,7 @@ export const collectionAccountsContract = {
 }
 
 /**
- * Finance slice 4 (decision 0071): each asked bank account's ledger balance, at booked rates.
+ * Finance slice 4 (decision 0073): each asked bank account's ledger balance, at booked rates.
  * finance.view, on `finance.ledger`; ids outside scope or organization are left out, and a member
  * limited to projects gets none. PR 2 adds it to `collectionAccountsContract` as `balances` with
  * its handler (the router must implement every procedure in the tree).

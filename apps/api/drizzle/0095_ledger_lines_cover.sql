@@ -1,4 +1,4 @@
--- Finance slice 4 PR 1 (plan §3 `0095`, decision 0070): every balance the ledger views read
+-- Finance slice 4 PR 1 (plan §3 `0095`, decision 0072): every balance the ledger views read
 -- (opening, closing, per day, the trial balance's grouped pass, bank balances) sums debit, credit
 -- and currency_amount over (organization, company, account, date). Rebuilding the index with
 -- those columns INCLUDEd makes each sum an index-only scan; journal_lines is append-only, so the

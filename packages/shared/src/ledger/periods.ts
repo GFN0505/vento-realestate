@@ -1,6 +1,6 @@
 import { addDays } from '../projects/days'
 
-// The periods the ledger's reports read (Finance slice 4 plan §4, decision 0070): the financial
+// The periods the ledger's reports read (Finance slice 4 plan §4, decision 0072): the financial
 // year is the organization's `financial_year_start_month`, one for the whole group. Pure string
 // work on ISO days ("2026-12-25"), so screens can use it without decimal.js.
 

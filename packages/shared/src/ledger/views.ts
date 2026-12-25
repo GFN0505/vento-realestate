@@ -7,7 +7,7 @@ import { catchUp } from './books'
 import { LEDGER_EVENTS, LEDGER_SOURCES } from './enums'
 import { accountClass } from './schema'
 
-// The ledger's read models (Finance slice 4 plan §2, §4; decisions 0070 and 0071): journals,
+// The ledger's read models (Finance slice 4 plan §2, §4; decisions 0072 and 0073): journals,
 // entries, account ledgers, the trial balance, bank balances and the overview's Cash. Everything
 // is worked out from journal lines on each read; nothing here is stored. Amounts are 2-dp text,
 // naira unless a currency sits beside them. Sums can pass numeric(14,2), so they get 18 digits.
@@ -325,7 +325,7 @@ export const trialBalance = paginated(trialBalanceAccount).extend({
 })
 export type TrialBalance = z.infer<typeof trialBalance>
 
-// --- Bank balances and Cash (plan §4, decision 0071) ------------------------------------------
+// --- Bank balances and Cash (plan §4, decision 0073) ------------------------------------------
 
 export const bankBalancesInput = z.strictObject({ ids: z.array(id).min(1).max(100) })
 

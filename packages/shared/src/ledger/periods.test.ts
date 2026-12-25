@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ledgerPresets, monthEndOf, trialBalanceFrom, yearStartOf } from './periods'
 
-// The report periods (Finance slice 4 plan §4 `periods.ts`, decision 0070).
+// The report periods (Finance slice 4 plan §4 `periods.ts`, decision 0072).
 
 describe('yearStartOf', () => {
   it('starts a calendar year on 1 January', () => {

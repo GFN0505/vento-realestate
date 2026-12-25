@@ -230,7 +230,7 @@ Checks to run against production **before** the release step, for migrations tha
 - **`0090_ledger_guards`** adds triggers on the new tables only, and gives Owner, Admin and Finance full Accounting in every organization (one `role.updated` audit event per role by "System", each role's version bumped). About 0.7 s for 16,000 roles. No pre-check.
 
 - **`0094_ledger_read_indexes`** adds `journal_entries_source_idx` on journal entries only (small). No pre-check.
-- **`0095_ledger_lines_cover`** (Finance slice 4, decision 0070) replaces `journal_lines_account_date_idx` with a covering index of the same name (`INCLUDE (debit, credit, currency_amount)`). Built inside the migrator's transaction it **blocks every posting** while it builds, and it gives up after `lock_timeout = '5s'` if it can't get its lock. Before the release, count the lines: `select count(*) from journal_lines;`. Up to about 1M lines, just deploy off-peak. Above that, build it by hand first:
+- **`0095_ledger_lines_cover`** (Finance slice 4, decision 0072) replaces `journal_lines_account_date_idx` with a covering index of the same name (`INCLUDE (debit, credit, currency_amount)`). Built inside the migrator's transaction it **blocks every posting** while it builds, and it gives up after `lock_timeout = '5s'` if it can't get its lock. Before the release, count the lines: `select count(*) from journal_lines;`. Up to about 1M lines, just deploy off-peak. Above that, build it by hand first:
   1. Off-peak, as the tables' owner, outside any transaction:
      ```sql
      create index concurrently journal_lines_account_date_cover

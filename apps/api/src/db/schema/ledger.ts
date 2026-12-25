@@ -513,7 +513,7 @@ export const journalLines = pgTable(
     }),
     // Covering in the database: 0095 (custom SQL) rebuilt it with INCLUDE (debit, credit,
     // currency_amount), which drizzle-orm can't express, so every balance is an index-only scan
-    // (Finance slice 4 plan §3, decision 0070). Same name and key columns here, so generate
+    // (Finance slice 4 plan §3, decision 0072). Same name and key columns here, so generate
     // sees no change; never "fix" it back.
     index('journal_lines_account_date_idx').on(
       t.organizationId,

@@ -77,7 +77,7 @@ export const financeOverview = z.object({
 })
 
 /**
- * The overview with Finance slice 4's Cash tile (decision 0071): ledger balances of the bank
+ * The overview with Finance slice 4's Cash tile (decision 0073): ledger balances of the bank
  * accounts in scope; needs `finance.ledger`, absent for members limited to projects and when no
  * company has started. PR 2 makes this the procedure's output with the tile's reader in
  * `OVERVIEW_TILES` (the registry needs a reader for every key).

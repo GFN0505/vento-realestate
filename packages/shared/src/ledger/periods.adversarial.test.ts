@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addDays } from '../projects/days'
 import { ledgerPresets, monthEndOf, monthStartOf, trialBalanceFrom, yearStartOf } from './periods'
 
-// Boundary maths of the report periods (decision 0070), over every start month and a leap cycle.
+// Boundary maths of the report periods (decision 0072), over every start month and a leap cycle.
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 const DAYS = Array.from({ length: 1100 }, (_, i) => addDays('2027-01-01', i))

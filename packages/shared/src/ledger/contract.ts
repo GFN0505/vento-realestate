@@ -117,7 +117,7 @@ export const openingsContract = {
   adjust: ledger.input(openingsEntityInput).output(openingRound),
 }
 
-// Finance slice 4 (plan §4, §6; decisions 0070 and 0071): the ledger's reads, per company.
+// Finance slice 4 (plan §4, §6; decisions 0072 and 0073): the ledger's reads, per company.
 // Accounting view (export for the CSVs) and company level: a member limited to projects gets
 // FORBIDDEN `company_level_required`; a company or record outside scope or organization is
 // NOT_FOUND. 120 reads a minute; 10 exports a minute.
@@ -139,7 +139,7 @@ export const journalsContract = {
 /** One account's lines with running balances (built in PR 2). */
 export const accountLedgerContract = {
   /**
-   * accounting.view. In ledger order (0070), each line's balance the same on any page.
+   * accounting.view. In ledger order (0072), each line's balance the same on any page.
    * BAD_REQUEST `period_order`. An account never on in the company: empty, `on: false`.
    */
   accountLines: ledger.input(accountLinesInput).output(accountLedger),
