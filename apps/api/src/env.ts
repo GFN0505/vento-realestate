@@ -80,6 +80,30 @@ const envSchema = z.object({
    * first current. Required in production; outside it, unset means the local placeholder.
    */
   PII_KEKS: optionalText,
+  /**
+   * Ask (decision 0069): the Claude API key, server only. Empty: outside production Ask answers
+   * from its scripted mock (tests and e2e always run that way); in production every question
+   * fails as `no_model` with the try-again reply, and the rest of the app works.
+   */
+  ANTHROPIC_API_KEY: optionalText,
+  /** Ask's model, configuration not code (ai-features: cheaper where tested). No date suffixes. */
+  ASK_VENTO_MODEL: optionalText.pipe(
+    z
+      .string()
+      .regex(/^claude-[a-z]+(-\d{1,2})+$/, {
+        message: 'Use a Claude model ID, e.g. claude-haiku-5-5',
+      })
+      .default('claude-haiku-5-5'),
+  ),
+  /** What Ask gives for "How do I contact support?". All empty: "Contact the Vento Real Estate team." */
+  ASK_VENTO_SUPPORT_EMAIL: optionalText.pipe(z.email().optional()),
+  ASK_VENTO_SUPPORT_PHONE: optionalText,
+  ASK_VENTO_SUPPORT_WHATSAPP: optionalText.pipe(
+    z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/, { message: 'Use E.164, e.g. +2348012345678' })
+      .optional(),
+  ),
   SUPPORT_WHATSAPP: optionalText.pipe(
     z
       .string()

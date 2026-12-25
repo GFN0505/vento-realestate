@@ -3,7 +3,7 @@ import { cn } from '@vento/ui/lib/utils'
 import { Checkbox } from '@vento/ui/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { CheckIcon, LockIcon } from 'lucide-react'
-import { ACTION_LABELS } from './module-lines'
+import { actionLabel } from './module-lines'
 
 export const CEILING_REASON = 'You can only give access you have yourself.'
 /** The grid renders this text once (visually hidden); locked cells point at it. */
@@ -39,7 +39,7 @@ export function PermissionCell({
   locked,
   changed,
 }: Props) {
-  const name = `${moduleLabel}: ${ACTION_LABELS[action]}`
+  const name = `${moduleLabel}: ${actionLabel(module, action)}`
   if (!onChange) {
     return allowed ? (
       <span className="inline-flex size-[18px] items-center justify-center rounded-[5px] bg-primary text-primary-foreground">

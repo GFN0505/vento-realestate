@@ -404,7 +404,7 @@ export const journalEntries = pgTable(
       foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
     }),
     index('journal_entries_date_idx').on(t.organizationId, t.entityId, t.entryDate, t.number),
-    // Journals' source chips and their counts (Finance slice 4 plan §3, 0094).
+    // Journals' source chips and their counts (Finance slice 4 plan §3, 0097).
     index('journal_entries_source_idx').on(
       t.organizationId,
       t.entityId,
@@ -511,7 +511,7 @@ export const journalLines = pgTable(
         collectionAccounts.currency,
       ],
     }),
-    // Covering in the database: 0095 (custom SQL) rebuilt it with INCLUDE (debit, credit,
+    // Covering in the database: 0098 (custom SQL) rebuilt it with INCLUDE (debit, credit,
     // currency_amount), which drizzle-orm can't express, so every balance is an index-only scan
     // (Finance slice 4 plan §3, decision 0072). Same name and key columns here, so generate
     // sees no change; never "fix" it back.

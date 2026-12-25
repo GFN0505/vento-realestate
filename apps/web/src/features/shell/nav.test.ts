@@ -309,10 +309,13 @@ describe('sidebar footer', () => {
 })
 
 describe('registry', () => {
-  // Accounting is a tab inside Finance, not an area of its own (decisions 0055 and 0060).
-  it('maps every permission module but Accounting to exactly one entry', () => {
+  // Accounting is a tab inside Finance, not an area of its own (decisions 0055 and 0060); AI is
+  // Ask, a panel opened from ⌘K, the top bar and More (decision 0070), not a sidebar area.
+  it('maps every permission module but Accounting and AI to exactly one entry', () => {
     const modules = NAV.flatMap((i) => (i.module && !i.sub ? [i.module] : []))
-    expect(modules.sort()).toEqual(PERMISSION_MODULES.filter((m) => m !== 'accounting').sort())
+    expect(modules.sort()).toEqual(
+      PERMISSION_MODULES.filter((m) => m !== 'accounting' && m !== 'ai').sort(),
+    )
   })
 
   it('uses only feature keys the catalog knows', () => {

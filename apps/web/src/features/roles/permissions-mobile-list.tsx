@@ -1,9 +1,9 @@
-import { MODULE_LABELS, PERMISSION_MODULES, type PermissionModule } from '@vento/shared'
+import { PERMISSION_MODULES, type PermissionModule } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import { ModuleActionsSheet } from './module-actions-sheet'
-import { actionsInWords } from './module-lines'
+import { actionsInWords, moduleTitle } from './module-lines'
 import type { GridProps } from './permissions-grid'
 
 /**
@@ -33,7 +33,7 @@ export function PermissionsMobileList({
             <>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-2 font-semibold text-[14px]">
-                  {MODULE_LABELS[module]}
+                  {moduleTitle(module)}
                   {changed && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
                 </span>
                 {/* A real space, so the visible text reads "Sales & CRM View" inside its name. */}{' '}
@@ -57,7 +57,7 @@ export function PermissionsMobileList({
                 <button
                   type="button"
                   // Starts with the visible words ("Sales & CRM … View"), then what a tap does.
-                  aria-label={`${MODULE_LABELS[module]}: ${words}${changed ? ', changed' : ''}. Change`}
+                  aria-label={`${moduleTitle(module)}: ${words}${changed ? ', changed' : ''}. Change`}
                   onClick={() => {
                     setShown(module)
                     setOpen(module)

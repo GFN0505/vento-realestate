@@ -1,6 +1,7 @@
 import { openCostsTab } from '../support/costs'
 import { expect, test } from '../support/costs-roles'
 import { setReleaseOverride, setRole } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { PROJECT_NAMES, projectOf } from '../support/projects'
 import { rpc } from '../support/site-diary-feed'
 
@@ -140,6 +141,6 @@ test.describe('with projects.costs off', () => {
 
     await owner.keyboard.press('ControlOrMeta+K')
     await owner.getByPlaceholder('Type a page or action').fill('Add quote')
-    await expect(owner.getByRole('option', { name: /Add quote/ })).toHaveCount(0)
+    await expect(owner.getByRole('option', { name: /Add quote/ }).filter(notAskRow)).toHaveCount(0)
   })
 })

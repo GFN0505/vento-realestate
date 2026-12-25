@@ -74,6 +74,8 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0066](0066-journal-lines-name-sales-and-buyers-without-a-foreign-key.md) | Journal lines name sales and buyers without a foreign key, so a late import can still be undone; amends 0012 for two columns | accepted (24 Dec 2026) |
 | [0067](0067-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
 | [0068](0068-opening-balances-are-counted-once-when-sent.md) | Opening balances are counted once, when sent; adjustments are typed lines only | accepted 24 Dec 2026 (Finance slice 3 plan; refines 0057) |
+| [0069](0069-ask-reads-through-page-services-with-grouped-strict-tools.md) | Ask reads through the pages' own services, with at most 16 grouped strict tools | accepted (24 Dec 2026) |
+| [0070](0070-ai-is-a-permission-module-whose-only-action-is-view.md) | AI is a permission module whose only action is View (Ask) | accepted (Ask brick 1) |
 | [0072](0072-ledger-reports-read-lines-in-one-order-and-roll-the-year-on-read.md) | Ledger reports read lines in one order and roll the financial year when read | accepted 25 Dec 2026 (Finance slice 4 plan) |
 | [0073](0073-bank-balances-and-cash-are-finance-figures-read-from-the-ledger.md) | Bank balances and Cash are Finance figures read from the ledger | accepted 25 Dec 2026 (Finance slice 4 plan) |
 

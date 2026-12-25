@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { auditEvents, organizations } from '@/db/schema'
@@ -7,6 +7,7 @@ import { contextFor, createEntity, createMember, createOrganization } from '@/te
 import { clientAs } from '@/test/router-client'
 import { answerSingleCompany, updateOrganization } from './organization.service'
 
+// Oldest first by id (uuidv7): created_at is the same for every event in one transaction.
 const updates = (tx: Parameters<Parameters<typeof withRollback>[0]>[0], orgId: string) =>
   tx
     .select()
@@ -14,6 +15,7 @@ const updates = (tx: Parameters<Parameters<typeof withRollback>[0]>[0], orgId: s
     .where(
       and(eq(auditEvents.organizationId, orgId), eq(auditEvents.action, 'organization.updated')),
     )
+    .orderBy(asc(auditEvents.id))
 
 describe('organization profile', () => {
   it('saves and audits only the fields that changed', () =>

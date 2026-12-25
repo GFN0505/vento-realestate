@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { errorMap } from '../common/errors'
+import { ASK_DEFAULT_DAILY_QUESTIONS } from './catalog'
 import { planDefinition, planLimits } from './schema'
 
 const starter = {
@@ -49,6 +50,26 @@ describe('planLimits', () => {
     expect(planLimits.safeParse({ ai_budget: '0', units: 10 }).success).toBe(false)
     expect(planLimits.safeParse({ ai_budget: '0', projects: -1 }).success).toBe(false)
     expect(planLimits.safeParse({ ai_budget: '0', projects: 1.5 }).success).toBe(false)
+  })
+})
+
+describe('planLimits: Ask questions a day (decision 0069)', () => {
+  it('takes a whole number of questions, or leaves it out for the default of 40', () => {
+    expect(planLimits.parse({ ai_budget: '0', ask_questions_per_day: 60 })).toEqual({
+      ai_budget: '0.00',
+      ask_questions_per_day: 60,
+    })
+    expect(planLimits.parse({ ai_budget: '0' }).ask_questions_per_day).toBeUndefined()
+    expect(ASK_DEFAULT_DAILY_QUESTIONS).toBe(40)
+  })
+
+  it('refuses zero, fractions and more than 10,000', () => {
+    for (const n of [0, 2.5, 10_001]) {
+      expect(
+        planLimits.safeParse({ ai_budget: '0', ask_questions_per_day: n }).success,
+        `${n}`,
+      ).toBe(false)
+    }
   })
 })
 

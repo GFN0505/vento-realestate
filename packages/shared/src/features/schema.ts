@@ -21,13 +21,20 @@ const count = z.number().int().min(0).max(1_000_000)
 
 /**
  * A plan's limits. A missing count means unlimited. `ai_budget` (NGN a month) is required, so
- * the AI add-on's budget always has a base and can never read as unlimited.
+ * the AI add-on's budget always has a base and can never read as unlimited. A missing
+ * `ask_questions_per_day` means Ask's default of 40 (decision 0069).
  */
 export const planLimits = z.strictObject({
   projects: count.optional(),
   entities: count.optional(),
   members: count.optional(),
   ai_budget: money,
+  ask_questions_per_day: z
+    .number()
+    .int({ message: 'Write the daily question limit as a whole number' })
+    .min(1, { message: 'Allow at least 1 question a day' })
+    .max(10_000, { message: 'Use 10,000 questions a day or fewer' })
+    .optional(),
 })
 export type PlanLimits = z.infer<typeof planLimits>
 

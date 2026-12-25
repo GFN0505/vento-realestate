@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { releaseFlags, setReleaseOverride } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { api, expect, type SalesFixture, test, visible } from '../support/sales'
 
 // Sales → Buyers → Applications (Sales slice 4 PR 4): the chips, search and pages live in the
@@ -113,9 +114,15 @@ test('without sales.applications there is no tab, no Send button and the pages a
   const palette = grace.getByRole('dialog', { name: 'Search or run a command' })
   await grace.getByRole('button', { name: /Search or run a command/ }).click()
   await palette.getByRole('combobox').fill('application')
-  await expect(palette.getByRole('option', { name: 'Send application form' })).toHaveCount(0)
-  await expect(palette.getByRole('option', { name: 'Go to Applications' })).toHaveCount(0)
-  await expect(palette.getByRole('option', { name: /Application form/ })).toHaveCount(0)
+  await expect(
+    palette.getByRole('option', { name: 'Send application form' }).filter(notAskRow),
+  ).toHaveCount(0)
+  await expect(
+    palette.getByRole('option', { name: 'Go to Applications' }).filter(notAskRow),
+  ).toHaveCount(0)
+  await expect(
+    palette.getByRole('option', { name: /Application form/ }).filter(notAskRow),
+  ).toHaveCount(0)
 })
 
 async function firstForSale(page: Page, fixture: SalesFixture): Promise<string> {

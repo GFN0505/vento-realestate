@@ -1,6 +1,7 @@
 import {
   ADD_ONS,
   type AddOnKey,
+  ASK_DEFAULT_DAILY_QUESTIONS,
   COUNT_LIMIT_KEYS,
   Decimal,
   type FeatureKey,
@@ -72,6 +73,10 @@ async function latestVersionOf(db: DbOrTx, planKey: string) {
 }
 
 function limitShown(key: LimitKey, value: unknown): string {
+  // Ask's daily limit has no unlimited: missing is the product default (decision 0069).
+  if (key === 'ask_questions_per_day' && (value === undefined || value === null)) {
+    return `${ASK_DEFAULT_DAILY_QUESTIONS} (the default)`
+  }
   if (value === undefined || value === null) return 'unlimited'
   return key === 'ai_budget' ? `${naira(String(value))} a month` : String(value)
 }
@@ -1131,6 +1136,7 @@ export async function setFeatureOverride(
 /** `8`, `unlimited` or `clear`. Counts are whole numbers; the AI budget is NGN. */
 export function parseLimitValue(key: LimitKey, raw: string): string | null | 'clear' {
   if (raw === 'clear') return 'clear'
+  if (key === 'ask_questions_per_day') return parseAskLimit(raw)
   if (raw === 'unlimited') return null
   const pattern = isCountLimit(key) ? /^\d{1,7}$/ : /^\d{1,12}(\.\d{1,2})?$/
   if (!pattern.test(raw)) {
@@ -1143,7 +1149,19 @@ export function parseLimitValue(key: LimitKey, raw: string): string | null | 'cl
   return new Decimal(raw).toFixed(2)
 }
 
+/** Ask's questions a day: a whole number from 1 to 10,000, never unlimited (decision 0069). */
+function parseAskLimit(raw: string): string {
+  const n = /^\d{1,5}$/.test(raw) ? Number(raw) : Number.NaN
+  if (!(n >= 1 && n <= 10_000)) {
+    throw new PlatformError(
+      'Write the Ask questions a day as a whole number from 1 to 10,000, or clear.',
+    )
+  }
+  return new Decimal(n).toFixed(2)
+}
+
 function shown(key: LimitKey, value: string | null): string {
+  if (key === 'ask_questions_per_day') return limitShown(key, value)
   if (value === null) return 'unlimited'
   return isCountLimit(key) ? new Decimal(value).toFixed(0) : naira(value)
 }

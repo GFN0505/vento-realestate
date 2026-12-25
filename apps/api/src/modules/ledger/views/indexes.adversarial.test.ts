@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 
-// Migration 0095 after a migrate from scratch (the global setup), with the planner left alone:
+// Migration 0098 after a migrate from scratch (the global setup), with the planner left alone:
 // committed, vacuumed rows, so an index-only scan is chosen on cost, not forced. The rows go in
 // a copy of journal_lines with the same indexes, in its own schema: rows in the real table would
 // change its statistics under the other test files. Dropped afterwards.
@@ -14,7 +14,7 @@ const org = randomUUID()
 const entity = randomUUID()
 const account = randomUUID()
 
-/** The copy's index made from 0095's, found by what it covers (the copy renames indexes). */
+/** The copy's index made from 0098's, found by what it covers (the copy renames indexes). */
 let covering = ''
 
 async function plan(query: ReturnType<typeof sql>) {
@@ -35,7 +35,7 @@ async function vacuumUntilVisible() {
   throw new Error('the copy never became all-visible')
 }
 
-describe('0095 on a vacuumed ledger', { timeout: 120_000 }, () => {
+describe('0098 on a vacuumed ledger', { timeout: 120_000 }, () => {
   beforeAll(async () => {
     await db.execute(sql.raw(`create schema ${schema}`))
     await db.execute(

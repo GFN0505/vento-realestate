@@ -50,4 +50,17 @@ describe('the Add override form', () => {
     expect(input).toMatchObject({ key: 'ai_budget', value: '200000.00' })
     expect(input && overrideConfirmLabel(input)).toBe('Set AI budget to ₦200,000')
   })
+
+  it('sets Ask’s questions a day as a number, never unlimited', () => {
+    const input = read({ kind: 'plan', target: 'limit:ask_questions_per_day', amount: '60' }).input
+    expect(input).toMatchObject({ kind: 'limit', key: 'ask_questions_per_day', value: 60 })
+    expect(input && overrideConfirmLabel(input)).toBe('Set Ask limit to 60 questions a day')
+    const unlimited = { kind: 'plan', target: 'limit:ask_questions_per_day', unlimited: true }
+    expect(read({ ...unlimited, amount: '' } as Partial<OverrideDraft>).errors).toEqual({
+      value: 'Enter a whole number of questions a day, from 1 to 10,000.',
+    })
+    expect(
+      read({ kind: 'plan', target: 'limit:ask_questions_per_day', amount: '0' }).errors,
+    ).toEqual({ value: 'Enter a whole number of questions a day, from 1 to 10,000.' })
+  })
 })

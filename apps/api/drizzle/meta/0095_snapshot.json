@@ -1,6 +1,6 @@
 {
-  "id": "72b68106-0e87-4dc3-8f8a-fc0239494d37",
-  "prevId": "f3c97918-ac04-4c1a-94c7-627d61cc79c5",
+  "id": "dabb6095-eb43-469e-baf4-285189dad7ec",
+  "prevId": "e86591cd-d53b-4825-bfad-ba2d06586a2d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11795,45 +11795,6 @@
             },
             {
               "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entry_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "journal_entries_source_idx": {
-          "name": "journal_entries_source_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_type",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -32549,6 +32510,476 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "public.ask_conversations": {
+      "name": "ask_conversations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_count": {
+          "name": "question_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_asked_at": {
+          "name": "last_asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ask_conversations_member_latest_idx": {
+          "name": "ask_conversations_member_latest_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_asked_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ask_conversations_organization_id_organizations_id_fk": {
+          "name": "ask_conversations_organization_id_organizations_id_fk",
+          "tableFrom": "ask_conversations",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ask_conversations_member_fk": {
+          "name": "ask_conversations_member_fk",
+          "tableFrom": "ask_conversations",
+          "tableTo": "members",
+          "columnsFrom": [
+            "organization_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ask_conversations_org_id_unique": {
+          "name": "ask_conversations_org_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "id"
+          ]
+        },
+        "ask_conversations_org_id_member_unique": {
+          "name": "ask_conversations_org_id_member_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "id",
+            "member_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ask_conversations_question_count_range": {
+          "name": "ask_conversations_question_count_range",
+          "value": "\"ask_conversations\".\"question_count\" between 0 and 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ask_questions": {
+      "name": "ask_questions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "question_erased_at": {
+          "name": "question_erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_key": {
+          "name": "page_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "ask_answer_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "ask_outcome",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "ask_failure",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cache_read_tokens": {
+          "name": "cache_read_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cache_write_tokens": {
+          "name": "cache_write_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rounds": {
+          "name": "rounds",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tool_calls": {
+          "name": "tool_calls",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ask_questions_member_idx": {
+          "name": "ask_questions_member_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ask_questions_org_created_idx": {
+          "name": "ask_questions_org_created_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ask_questions_in_progress_created_idx": {
+          "name": "ask_questions_in_progress_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ask_questions\".\"outcome\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ask_questions_unerased_created_idx": {
+          "name": "ask_questions_unerased_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ask_questions\".\"question_erased_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ask_questions_organization_id_organizations_id_fk": {
+          "name": "ask_questions_organization_id_organizations_id_fk",
+          "tableFrom": "ask_questions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ask_questions_conversation_fk": {
+          "name": "ask_questions_conversation_fk",
+          "tableFrom": "ask_questions",
+          "tableTo": "ask_conversations",
+          "columnsFrom": [
+            "organization_id",
+            "conversation_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id",
+            "member_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ask_questions_member_fk": {
+          "name": "ask_questions_member_fk",
+          "tableFrom": "ask_questions",
+          "tableTo": "members",
+          "columnsFrom": [
+            "organization_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ask_questions_org_id_unique": {
+          "name": "ask_questions_org_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "id"
+          ]
+        },
+        "ask_questions_conversation_position_unique": {
+          "name": "ask_questions_conversation_position_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "conversation_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ask_questions_position_positive": {
+          "name": "ask_questions_position_positive",
+          "value": "\"ask_questions\".\"position\" is null or \"ask_questions\".\"position\" >= 1"
+        },
+        "ask_questions_failed_frees_position": {
+          "name": "ask_questions_failed_frees_position",
+          "value": "(\"ask_questions\".\"outcome\" is not distinct from 'failed') = (\"ask_questions\".\"position\" is null)"
+        },
+        "ask_questions_question_length": {
+          "name": "ask_questions_question_length",
+          "value": "\"ask_questions\".\"question\" is null or char_length(\"ask_questions\".\"question\") between 1 and 500"
+        },
+        "ask_questions_question_or_erased": {
+          "name": "ask_questions_question_or_erased",
+          "value": "\"ask_questions\".\"question\" is not null or \"ask_questions\".\"question_erased_at\" is not null"
+        },
+        "ask_questions_failed_has_failure": {
+          "name": "ask_questions_failed_has_failure",
+          "value": "(\"ask_questions\".\"outcome\" is not distinct from 'failed') = (\"ask_questions\".\"failure\" is not null)"
+        },
+        "ask_questions_kind_matches_outcome": {
+          "name": "ask_questions_kind_matches_outcome",
+          "value": "case\n        when \"ask_questions\".\"outcome\" = 'answered' then \"ask_questions\".\"kind\" in ('answered', 'unclear')\n        when \"ask_questions\".\"outcome\" = 'refused' then \"ask_questions\".\"kind\" in ('cannot_change', 'not_available', 'no_help')\n        else \"ask_questions\".\"kind\" is null\n      end"
+        },
+        "ask_questions_metering_non_negative": {
+          "name": "ask_questions_metering_non_negative",
+          "value": "\"ask_questions\".\"input_tokens\" >= 0 and \"ask_questions\".\"output_tokens\" >= 0 and \"ask_questions\".\"cache_read_tokens\" >= 0\n        and \"ask_questions\".\"cache_write_tokens\" >= 0 and \"ask_questions\".\"rounds\" >= 0 and \"ask_questions\".\"tool_calls\" >= 0\n        and (\"ask_questions\".\"duration_ms\" is null or \"ask_questions\".\"duration_ms\" >= 0)"
+        }
+      },
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -32608,6 +33039,7 @@
         "compliance",
         "documents",
         "analytics",
+        "ai",
         "settings"
       ]
     },
@@ -33688,6 +34120,38 @@
         "lapsed",
         "cancelled",
         "defaulted"
+      ]
+    },
+    "public.ask_outcome": {
+      "name": "ask_outcome",
+      "schema": "public",
+      "values": [
+        "answered",
+        "refused",
+        "failed"
+      ]
+    },
+    "public.ask_failure": {
+      "name": "ask_failure",
+      "schema": "public",
+      "values": [
+        "timeout",
+        "rate_limited",
+        "api_error",
+        "refusal",
+        "invalid_output",
+        "no_model"
+      ]
+    },
+    "public.ask_answer_kind": {
+      "name": "ask_answer_kind",
+      "schema": "public",
+      "values": [
+        "answered",
+        "cannot_change",
+        "unclear",
+        "not_available",
+        "no_help"
       ]
     }
   },

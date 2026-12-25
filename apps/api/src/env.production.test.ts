@@ -50,4 +50,24 @@ describe('production environment', { timeout: 30_000 }, () => {
     expect(run.status).toBe(1)
     expect(run.stderr).toContain("ADMIN_ORIGIN: Use a different host from WEB_ORIGIN's")
   })
+
+  // Ask (decision 0069): no key is allowed (every question then fails as no_model, not counted);
+  // a model ID that isn't Claude's, or a bad support address, stops the start.
+  it('starts without ANTHROPIC_API_KEY', () => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip' })
+    expect(run.stderr).not.toContain('ANTHROPIC_API_KEY')
+    expect(run.stderr).not.toContain('ASK_VENTO')
+  })
+
+  it('refuses an Ask model that isn’t a Claude model ID', () => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', ASK_VENTO_MODEL: 'gpt-4o' })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('ASK_VENTO_MODEL: Use a Claude model ID')
+  })
+
+  it('refuses an Ask support email that isn’t one', () => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', ASK_VENTO_SUPPORT_EMAIL: 'support' })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('ASK_VENTO_SUPPORT_EMAIL')
+  })
 })

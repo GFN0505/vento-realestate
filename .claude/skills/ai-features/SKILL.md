@@ -53,7 +53,7 @@ For each feature, run its eval on the cheapest candidate first and move up only 
 | Voice site diary structuring | Haiku 5.5 | Sonnet 5.5 | ≥ 95% of entries need no edits to key fields |
 | Payment matching (leftovers after code matching) | Haiku 5.5 | Sonnet 5.5 → Opus 5.5 | ≥ 99% precision above the auto-confirm threshold |
 | Anomaly review (batch) | Haiku 5.5 | Sonnet 5.5 | Catches every seeded anomaly in the test set; few false alarms |
-| Ask Vento | Sonnet 5.5 | Opus 5.5 | Correct tool choice and answer on ≥ 95% of test questions |
+| Ask Vento | Haiku 5.5 (decision 0069; Sonnet 5.5 if the eval fails) | Sonnet 5.5 → Opus 5.5 | Correct tool choice and answer on ≥ 95% of test questions |
 | Drafting (letters, reminders, board-pack commentary) | Sonnet 5.5 | Opus 5.5 | Reviewer rates ≥ 90% as usable with light edits |
 | Contract clause review | Sonnet 5.5 | Opus 5.5 | Flags every seeded risky clause |
 | Predictions (risk reasons, forecast commentary) | Sonnet 5.5 | Opus 5.5 | Reasons match the computed features; no invented facts |
@@ -84,6 +84,15 @@ For each feature, run its eval on the cheapest candidate first and move up only 
 - **Voice site diary:** transcribe (provider configurable), then structure into the diary schema; the engineer confirms.
 - **Predictions:** compute features in code (payment history, days late, segment, project progress); the model explains and scores. Show the reasons with the score. Run in batch.
 - **Anomaly flags:** rules in code catch the obvious cases; AI reviews ambiguous patterns in batch and adds to the review queue.
+
+## Ask until the gateway exists
+Ask (brick 1, [spec](../../../docs/specs/ask-vento.md)) ships before the gateway, the monthly naira budget and Settings → AI, and follows [decision 0069](../../../docs/decisions/0069-ask-reads-through-page-services-with-grouped-strict-tools.md) instead of the sections above where they differ:
+- **Where it lives:** `apps/api/src/ai/ask/` calls the Claude API through its own `AskModel` interface (SDK and scripted mock), not `gateway.ts`. When the gateway lands, Ask moves onto it without changing its tools.
+- **Model:** `claude-haiku-5-5` by default, set by `ASK_VENTO_MODEL`; Sonnet 5.5 is the fallback if the eval in `apps/api/src/ai/evals/ask/` fails.
+- **Cap:** a daily question limit per organization (`ask_questions_per_day`, default 40 a Lagos day), not the monthly budget. Every question's tokens are stored in `ask_questions`.
+- **Access:** the `ai.ask` feature (the Vento Real Estate team switches it on) and the AI → Ask permission (decision 0070); no owner switch yet.
+- **Reads:** at most 16 strict tools, each a page's own read run as the signed-in person in a read-only transaction; no personal details in tool results; question text kept 90 days.
+- New AI features still use the gateway and budget as described here.
 
 ## Guardrails and privacy (NDPA 2023)
 - Send the minimum personal data; never send BVN, full ID numbers or bank account numbers unless the feature truly needs them.
