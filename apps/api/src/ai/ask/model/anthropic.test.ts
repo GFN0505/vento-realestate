@@ -113,7 +113,7 @@ describe('anthropicAskModel: the request', () => {
       ['project_figures', true],
     ])
     expect(body.output_config).toEqual({
-      effort: 'medium',
+      effort: 'high',
       format: { type: 'json_schema', schema: { type: 'object' } },
     })
     expect(body.thinking).toEqual({ type: 'adaptive' })

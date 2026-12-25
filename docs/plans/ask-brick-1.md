@@ -146,6 +146,6 @@ day 90: question text + stored answer erased (question_erased_at); outcome, mode
 ## 11. Risks
 - **Home bundle** (~199.8 / 200 KB): only `ask-entry.ts` and `ask-button.tsx` reach first load; bundle-check enforces it.
 - **Silent cache miss** if system prompt + tools fall below Haiku 5.5's 512-token minimum or tool order changes; the live check must show `cache_read_input_tokens > 0` on the second question.
-- **25 s across 4 rounds:** Haiku at medium effort answered in 1–3 rounds, 1–5.7 s, in the live check; the eval records timing.
+- **25 s across 4 rounds:** Haiku at medium effort answered in 1–3 rounds, 1–5.7 s, in the live check; at high (the owner's choice, 25 Dec) the eval's p95 is 6.8 s.
 - `landHome` / `projectsHome` read more than Ask needs; if slow, narrow the read in that module, not in Ask.
 - Company names reach the model (organization data; a company could carry a founder's name). Accepted; note in the DPIA.
