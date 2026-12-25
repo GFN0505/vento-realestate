@@ -1,8 +1,8 @@
 # Plan: Finance, slice 4 (ledger views)
 
-- **Status:** approved by the owner, 25 Dec 2026: the eight [questions](#13-questions-for-the-owner) answered as recommended; 0070 and 0071 accepted.
+- **Status:** approved by the owner, 25 Dec 2026: the eight [questions](#13-questions-for-the-owner) answered as recommended; 0072 and 0073 accepted.
 - **Spec:** [finance.md](../specs/finance.md) (approved 23 Dec 2026). Relevant parts: *Slices* (row 4), *The ledger (slice 2)* ("Reports are worked out from lines"), *Sources and events*, *The overview* (Cash tile), *Bank statement import → Balance check* (only the ledger read it needs), *Statements → Trial balance*, *Permissions*, *Acceptance criteria → Ledger and books* ("trial balance for any date … each account opens to its lines and sources"), *UI copy* (Journals, Entry detail, Trial balance, Overview).
-- **Decisions relied on:** 0014 (location filter), 0030, 0055, 0056 (entries are append-only and keyed), 0057, **0059** (one chart, bank children), **0060** (Accounting is company-level, FORBIDDEN vs NOT_FOUND), 0063, 0064, **0065** (JE numbers per company, in posting order), **0066** (lines name sales and buyers with no FK), 0068. **New:** [0070](#decision-0070) (one ledger order; the financial year rolls when reports are read), [0071](#decision-0071) (bank balances and Cash are Finance figures read from the ledger).
+- **Decisions relied on:** 0014 (location filter), 0030, 0055, 0056 (entries are append-only and keyed), 0057, **0059** (one chart, bank children), **0060** (Accounting is company-level, FORBIDDEN vs NOT_FOUND), 0063, 0064, **0065** (JE numbers per company, in posting order), **0066** (lines name sales and buyers with no FK), 0068. **New:** [0072](../decisions/0072-ledger-reports-read-lines-in-one-order-and-roll-the-year-on-read.md) (one ledger order; the financial year rolls when reports are read), [0073](../decisions/0073-bank-balances-and-cash-are-finance-figures-read-from-the-ledger.md) (bank balances and Cash are Finance figures read from the ledger).
 - **Built on:**
   - Slices 2–3 API on main: `modules/ledger/*` (`books.ts`, `links.ts`, `access.ts` `requireCompanyLevel`, `accounting.router.ts`, `books-settings.ts`, `catch-up/*`, `system-actor.ts`), migrations 0088–0093.
   - Slice 3 web on `feat/books-start-web` (#118, not merged): `accounting-nav.ts`, `books/*`, `opening-words.ts` `postedLine`, `line-fields.tsx` / `line-pickers.tsx` (native selects).
@@ -48,7 +48,7 @@
 **Codebase facts that shaped this:**
 - `journal_lines_account_date_idx (org, entity, account, entry_date)` exists but has no amounts, so every sum fetches the row from the table. drizzle-orm 0.45 can't express `INCLUDE`, and the migrator runs inside a transaction, so `CONCURRENTLY` isn't available (§3).
 - Lines don't carry the JE number. "Ledger order" therefore joins to the entry for the number. The running balance is worked out with seek sums, not a window over the whole period (§5).
-- `organizations.financial_year_start_month` already exists (default 1, edited in Settings). The `retained_earnings` posting role already maps to 3100. No new column is needed for the year roll (0070).
+- `organizations.financial_year_start_month` already exists (default 1, edited in Settings). The `retained_earnings` posting role already maps to 3100. No new column is needed for the year roll (0072).
 - An original that a live reversal posts first is posted by `SYSTEM_ACTOR` (`posted_by_user_id` null) in the same transaction as the reversal, so the two share `posted_at`. That is enough to word it (§5) without a schema change.
 - `openingRound.posted` on #118 already carries `entryId`, so the View link needs no API change.
 - `@vento/ui` has `ui/command.tsx` (cmdk), and `radix-ui` provides Popover. The only combobox today is `features/audit-log/person-filter.tsx`.
@@ -88,10 +88,10 @@ not_started ─send─▶ sent ─approve─▶ posting ─last batch─▶ read
 | Source removed (0066) | the source row is gone (register Undo) | label "Sales register import · removed by import undo", no link | – |
 
 ### Invariants of the reads (tested, not stored)
-1. **Ledger order** (0070) is (entry date, JE number, line position), ascending, everywhere: account ledger, exports and the drill-down.
+1. **Ledger order** (0072) is (entry date, JE number, line position), ascending, everywhere: account ledger, exports and the drill-down.
 2. A row's running balance = the period's opening + Σ (debit − credit) of every earlier row in ledger order, for any page and page size. The last row's balance equals the closing.
 3. Trial balance for any (company, from, as at): Σ closing debit balances = Σ closing credit balances. Each row's closing = opening + debits − credits. Each row's closing equals its account ledger's closing for the same dates.
-4. Income and expense accounts open at zero at each financial-year start. Earlier years' result is added to the opening of the account mapped to `retained_earnings`. The total never changes (0070).
+4. Income and expense accounts open at zero at each financial-year start. Earlier years' result is added to the opening of the account mapped to `retained_earnings`. The total never changes (0072).
 5. A bank balance equals its account ledger's closing as at the same day. Cash equals the sum of the bank balances in scope.
 6. Nothing is read from another organization, from a company outside the member's scope, or for a member limited to projects.
 
@@ -288,7 +288,7 @@ group by account_id
 |---|---|---|---|
 | `journals.list`, `.get`, `.lines`, `ledger.accountLines`, `trialBalance.get` | `accounting.view` ("see the ledger") | Owner, Admin, Finance | `requireCompanyLevel()`: a project-limited member gets FORBIDDEN `company_level_required` (0060). Company in scope, else NOT_FOUND. Rate limit 120 a minute. |
 | `ledger.export`, `trialBalance.export` | `accounting.export` ("export the ledger") | Owner, Admin, Finance | Same, plus two-step (Accounting above view, built). 10 a minute. |
-| `finance.collectionAccounts.balances` | `finance.view` (0071) | Owner, Admin, Finance, Viewer | Company-level: empty for project-limited members. Only companies in scope. |
+| `finance.collectionAccounts.balances` | `finance.view` (0073) | Owner, Admin, Finance, Viewer | Company-level: empty for project-limited members. Only companies in scope. |
 | `finance.overview` → `cash` | `finance.view` | as today | Left out for project-limited members. Company scope as the other tiles. |
 | `organization.update` (Q1 refusal) | unchanged | – | – |
 
@@ -506,7 +506,7 @@ group by account_id
 
 **Isolation and permissions:**
 - Another organization's or an out-of-scope company's `entityId`, entry id, account id or collection account id in every procedure gives NOT_FOUND (balances leave them out).
-- Matrix: Viewer, Sales and Facility get FORBIDDEN on Accounting reads with the Accounting words. Viewer *sees* bank balances and Cash (0071). Project-limited members get FORBIDDEN `company_level_required` and empty balances.
+- Matrix: Viewer, Sales and Facility get FORBIDDEN on Accounting reads with the Accounting words. Viewer *sees* bank balances and Cash (0073). Project-limited members get FORBIDDEN `company_level_required` and empty balances.
 - `finance.ledger` off gives NOT_FOUND first.
 - The procedure-guard walk covers every new procedure.
 
@@ -594,7 +594,7 @@ group by account_id
   - J-FIN-08: step 4's trial balance built (lock and statements later).
 - **Help:** `docs/help/finance/journals-and-trial-balance.md` covers finding an entry, sources, reversals and "posted together", the account ledger and running balances, the trial balance's opening and the year roll, exports, what "still posting" means, and bank balances at booked rates. Add it to `docs/help/README.md`.
 - **CHANGELOG:** "Accounting (early access): journals, each entry's source, account ledgers with running balances and the trial balance per company; bank balances and a Cash figure on the Finance overview."
-- **Decisions:** 0070 and 0071 accepted; README rows.
+- **Decisions:** 0072 and 0073 accepted; README rows.
 
 ## 12. Risks
 
@@ -625,7 +625,7 @@ group by account_id
    - **Recommend:** yes. Under *All companies* you pick a company first; a member with one company goes straight in.
    - **Why:** JE numbers restart per company (0065) and a summed trial balance isn't a set of books. The unconsolidated sum belongs to slice 15's statements.
 4. **Who sees bank balances and the Cash figure?**
-   - **Recommend:** anyone with Finance view (MD and Viewer included), for their companies, never members limited to projects. The lines behind a balance need Accounting (0071).
+   - **Recommend:** anyone with Finance view (MD and Viewer included), for their companies, never members limited to projects. The lines behind a balance need Accounting (0073).
    - **Why:** the MD reads cash daily without being an accountant. A company's cash isn't project data.
 5. **What does Cash show for companies whose books haven't started, or are still catching up?**
    - **Recommend:** leave not-started companies out of the total and name them ("Parkview Homes Ltd's books haven't started"). Show the total for catching-up companies with "Still posting". Leave the tile out when no company has started.

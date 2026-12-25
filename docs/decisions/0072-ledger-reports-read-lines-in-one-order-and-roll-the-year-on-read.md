@@ -1,4 +1,4 @@
-# 0070 · Ledger reports read lines in one order and roll the year on read
+# 0072 · Ledger reports read lines in one order and roll the year on read
 
 - **Date:** 2026-12-25
 - **Status:** accepted 25 Dec 2026
