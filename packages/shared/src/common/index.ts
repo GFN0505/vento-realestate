@@ -21,7 +21,7 @@ export {
   unauthorizedReason,
 } from './errors'
 export { ORGANIZATION_HEADER, REMEMBER_ME_HEADER } from './http'
-export { money, signedMoney } from './money'
+export { ledgerTotal, money, signedMoney } from './money'
 export type { NigerianState } from './nigeria'
 export { MONTHS, monthNumber, NIGERIAN_STATES, nigerianState, stateLabel } from './nigeria'
 export { findLga, LGA_ALIASES, LGAS_BY_STATE } from './nigeria-lgas'

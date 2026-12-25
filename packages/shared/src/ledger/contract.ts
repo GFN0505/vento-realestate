@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { paginated } from '../common/schemas'
 import { booksEntityInput, booksRow, listBooksInput, updateBooksInput } from './books'
@@ -24,6 +25,20 @@ import {
   restoreAccountInput,
   switchAccountInput,
 } from './schema'
+import {
+  accountLedger,
+  accountLedgerExportInput,
+  accountLinesInput,
+  entryDetail,
+  entryLines,
+  entryLinesInput,
+  journalEntryInput,
+  journalList,
+  listJournalsInput,
+  trialBalance,
+  trialBalanceExportInput,
+  trialBalanceInput,
+} from './views'
 
 // Accounting (Finance slice 2 plan §4, §6): every procedure rides `finance.ledger`, so the gate
 // answers NOT_FOUND before any permission. Members limited to projects get an empty list and
@@ -102,8 +117,49 @@ export const openingsContract = {
   adjust: ledger.input(openingsEntityInput).output(openingRound),
 }
 
+// Finance slice 4 (plan §4, §6; decisions 0072 and 0073): the ledger's reads, per company.
+// Accounting view (export for the CSVs) and company level: a member limited to projects gets
+// FORBIDDEN `company_level_required`; a company or record outside scope or organization is
+// NOT_FOUND. 120 reads a minute; 10 exports a minute.
+
+/** Journals and each entry. */
+export const journalsContract = {
+  /**
+   * accounting.view. In ledger order's reverse (date) or JE number (posted). BAD_REQUEST
+   * `period_order`. A `q` that isn't a JE, RCT, GRN or SUB number gives an empty page with
+   * `notAReference`.
+   */
+  list: ledger.input(listJournalsInput).output(journalList),
+  /** accounting.view. NOT_FOUND for another organization's entry or a company outside scope. */
+  get: ledger.input(journalEntryInput).output(entryDetail),
+  /** accounting.view. 100 lines a page: the opening entry can hold 10,000+. */
+  lines: ledger.input(entryLinesInput).output(entryLines),
+}
+
+/** One account's lines with running balances. */
+export const accountLedgerContract = {
+  /**
+   * accounting.view. In ledger order (0072), each line's balance the same on any page.
+   * BAD_REQUEST `period_order`. An account never on in the company: empty, `on: false`.
+   */
+  accountLines: ledger.input(accountLinesInput).output(accountLedger),
+  /** accounting.export, two-step. CSV. BAD_REQUEST `too_many_lines` over 50,000. */
+  export: ledger.input(accountLedgerExportInput).output(z.file()),
+}
+
+/** The trial balance as at a day, the year rolled on read. */
+export const trialBalanceContract = {
+  /** accounting.view. A company whose books haven't started: no rows, with its status. */
+  get: ledger.input(trialBalanceInput).output(trialBalance),
+  /** accounting.export, two-step. CSV. */
+  export: ledger.input(trialBalanceExportInput).output(z.file()),
+}
+
 export const accountingContract = {
   chart: chartContract,
   books: booksContract,
   openings: openingsContract,
+  journals: journalsContract,
+  ledger: accountLedgerContract,
+  trialBalance: trialBalanceContract,
 }

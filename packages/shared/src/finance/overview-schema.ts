@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
+import { cashTile } from '../ledger/views'
 import { OVERDUE_BUCKETS } from '../payments/catalog'
 import { overdueTotals } from '../sales/overdue-schema'
 
@@ -73,5 +74,10 @@ export const financeOverview = z.object({
   asOf: isoDate,
   collected: collectedTile.optional(),
   owed: owedTile.optional(),
+  /**
+   * Finance slice 4 (decision 0073): ledger balances of the bank accounts in scope. Needs
+   * `finance.ledger`; absent for members limited to projects and when no company has started.
+   */
+  cash: cashTile.optional(),
 })
 export type FinanceOverview = z.infer<typeof financeOverview>

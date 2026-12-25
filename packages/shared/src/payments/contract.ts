@@ -3,6 +3,7 @@ import { forFeature } from '../common/errors'
 import { financeHome, financeHomeInput } from '../finance/home-schema'
 import { financeOverview, financeOverviewInput } from '../finance/overview-schema'
 import { listOwedInput, owedList } from '../finance/owed-schema'
+import { bankBalances, bankBalancesInput } from '../ledger/views'
 import {
   previewRemindersInput,
   reminderPreview,
@@ -117,6 +118,12 @@ export const collectionAccountsContract = {
   archive: finance.input(collectionAccountById).output(collectionAccountRow),
   /** finance.edit. Idempotent. CONFLICT `account_taken`. */
   restore: finance.input(collectionAccountById).output(collectionAccountRow),
+  /**
+   * Finance slice 4 (decision 0073): each asked bank account's ledger balance as at the Lagos
+   * today, at booked rates. finance.view, on `finance.ledger`; ids outside scope or organization
+   * are left out, and a member limited to projects gets none.
+   */
+  balances: forFeature('finance.ledger').input(bankBalancesInput).output(bankBalances),
 }
 
 export const receiptsContract = {

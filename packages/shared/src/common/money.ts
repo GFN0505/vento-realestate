@@ -24,3 +24,9 @@ export const signedMoney = z
   .trim()
   .regex(SIGNED_MONEY_PATTERN, { message: MONEY_MESSAGE })
   .transform(toMoneyString)
+
+/**
+ * A sum of many amounts as text (a journal's total, a run's value): it may pass numeric(14,2),
+ * so 18 digits, never negative, always with kobo. Output only.
+ */
+export const ledgerTotal = z.string().regex(/^\d{1,18}\.\d{2}$/)

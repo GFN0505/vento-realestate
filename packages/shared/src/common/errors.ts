@@ -233,6 +233,11 @@ export const badRequestReason = z.enum([
   'amount_zero',
   /** A foreign opening line whose rate is dated after the start (set, import or send). */
   'fx_after_start',
+  // Finance slice 4: the ledger views (plan §4).
+  /** A period whose start is after its end ("The start of the period is after its end."). */
+  'period_order',
+  /** A CSV export over 50,000 lines, with the count in the message. */
+  'too_many_lines',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -776,6 +781,8 @@ export const conflictReason = z.enum([
   'nothing_to_send',
   /** A typed opening line on an account that needs a dimension a typed line can't carry. */
   'account_dimension',
+  /** Moving the financial year once any company's books have started (slice 4 owner Q1). */
+  'financial_year_fixed',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

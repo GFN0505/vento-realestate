@@ -680,6 +680,20 @@
       "when": 1798137551781,
       "tag": "0096_ask_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798199946910,
+      "tag": "0097_ledger_read_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798199953946,
+      "tag": "0098_ledger_lines_cover",
+      "breakpoints": true
     }
   ]
 }

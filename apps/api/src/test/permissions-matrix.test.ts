@@ -3673,6 +3673,154 @@ describe('permissions matrix: books settings and opening balances', MATRIX, () =
 })
 
 /**
+ * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
+ * need Accounting view at company level: a member limited to projects gets FORBIDDEN
+ * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.
+ */
+describe('permissions matrix: ledger views', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      throw error
+    }
+  }
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { entityId: string; entryId: string; accountId: string },
+  ): [string, 'view' | 'export', () => Promise<unknown>][] => {
+    const period = { entityId: ids.entityId, accountId: ids.accountId, from: '2026-12-01' }
+    const asAt = { entityId: ids.entityId, asAt: '2026-12-31' }
+    return [
+      ['journals.list', 'view', () => c.accounting.journals.list({ entityId: ids.entityId })],
+      ['journals.get', 'view', () => c.accounting.journals.get({ id: ids.entryId })],
+      ['journals.lines', 'view', () => c.accounting.journals.lines({ id: ids.entryId })],
+      [
+        'ledger.accountLines',
+        'view',
+        () => c.accounting.ledger.accountLines({ ...period, to: '2026-12-31' }),
+      ],
+      [
+        'ledger.export',
+        'export',
+        () => c.accounting.ledger.export({ ...period, to: '2026-12-31' }),
+      ],
+      ['trialBalance.get', 'view', () => c.accounting.trialBalance.get(asAt)],
+      ['trialBalance.export', 'export', () => c.accounting.trialBalance.export(asAt)],
+    ]
+  }
+  const world = async (tx: DbOrTx) => {
+    const { journalWalkWorld } = await import('@/modules/ledger/views/views.test-world')
+    const w = await journalWalkWorld(tx)
+    const accountId = await w.accountId('1240')
+    return { w, ids: { entityId: w.victoria.id, entryId: w.entryId, accountId } }
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, ids)) {
+        const allowed = defaultRoleAllows(role, 'accounting', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('refuses a viewer in the Accounting words', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      await expect(
+        clientAs(tx, viewer.user).client.accounting.journals.list({ entityId: ids.entityId }),
+      ).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        message: expect.stringContaining('see the ledger'),
+      })
+    }))
+
+  it('refuses a project-limited finance member as company level only', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      for (const [name, , call] of calls(clientAs(tx, halima.user).client, ids)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, ids)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
+ * Bank balances and Cash (Finance slice 4 decision 0073): Finance view, Viewer included, never a
+ * member limited to projects (empty balances, no Cash); `finance.ledger` off answers NOT_FOUND.
+ */
+describe('permissions matrix: bank balances and Cash', MATRIX, () => {
+  const world = async (tx: DbOrTx) => {
+    const { journalWalkWorld } = await import('@/modules/ledger/views/views.test-world')
+    return journalWalkWorld(tx)
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const c = clientAs(tx, actor).client
+      const balances = await c.finance.collectionAccounts.balances({ ids: [w.wema] }).then(
+        (out) => (out.items.length === 1 ? 'allowed' : 'empty'),
+        (e: { code?: string; data?: { reason?: string } }) =>
+          e.code === 'FORBIDDEN' ? (e.data?.reason ?? 'forbidden') : String(e.code),
+      )
+      const allowed = defaultRoleAllows(role, 'finance', 'view')
+      expect({ role, balances }).toEqual({ role, balances: allowed ? 'allowed' : 'permission' })
+      if (allowed) expect(await c.finance.overview({})).toHaveProperty('cash')
+    }),
+  )
+
+  it('gives a member limited to projects no balances and no Cash', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      const c = clientAs(tx, halima.user).client
+      expect(await c.finance.collectionAccounts.balances({ ids: [w.wema] })).toEqual({
+        items: [],
+        notStarted: [],
+      })
+      expect(await c.finance.overview({})).not.toHaveProperty('cash')
+    }))
+
+  it('answers not found when Accounting is off, and leaves Cash out', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const c = clientAs(tx, w.org.owner).client
+      await expect(c.finance.collectionAccounts.balances({ ids: [w.wema] })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      expect(await c.finance.overview({})).not.toHaveProperty('cash')
+    }))
+})
+
+/**
  * Ask (plan ask-brick-1 §5, decision 0070): both procedures need AI view, which only Owner, Admin,
  * Project manager and Finance have by default. Without it, FORBIDDEN; without `ai.ask`, NOT_FOUND
  * (ai/ask/ask.test.ts).

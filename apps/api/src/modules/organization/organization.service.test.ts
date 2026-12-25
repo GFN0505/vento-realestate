@@ -1,12 +1,21 @@
-import { and, eq } from 'drizzle-orm'
+import { FINANCIAL_YEAR_FIXED_MESSAGE } from '@vento/shared'
+import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { auditEvents, organizations } from '@/db/schema'
 import { uniqueSuffix, withRollback } from '@/test/db'
-import { contextFor, createEntity, createMember, createOrganization } from '@/test/factories'
+import {
+  contextFor,
+  createEntity,
+  createMember,
+  createOrganization,
+  ledgerReady,
+  startBooks,
+} from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { answerSingleCompany, updateOrganization } from './organization.service'
 
+// Oldest first by id (uuidv7): created_at is the same for every event in one transaction.
 const updates = (tx: Parameters<Parameters<typeof withRollback>[0]>[0], orgId: string) =>
   tx
     .select()
@@ -14,6 +23,7 @@ const updates = (tx: Parameters<Parameters<typeof withRollback>[0]>[0], orgId: s
     .where(
       and(eq(auditEvents.organizationId, orgId), eq(auditEvents.action, 'organization.updated')),
     )
+    .orderBy(asc(auditEvents.id))
 
 describe('organization profile', () => {
   it('saves and audits only the fields that changed', () =>
@@ -91,4 +101,53 @@ describe('organization profile under concurrency', () => {
     const [row] = await db.select().from(organizations).where(eq(organizations.id, org.id))
     expect(row).toMatchObject({ financialYearStartMonth: 7, headOfficeState: 'Ogun' })
   })
+})
+
+// Finance slice 4 owner Q1 (decision 0072): reports roll income into retained earnings at the
+// financial year start, so it can't move once any company's books have started.
+describe('the financial year once the books start', () => {
+  it('moves while no company has started, even with its books set up', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      await ledgerReady(tx, org)
+      const out = await clientAs(tx, org.owner).client.organization.update({
+        financialYearStartMonth: 4,
+      })
+      expect(out.financialYearStartMonth).toBe(4)
+    }))
+
+  it('refuses a move once any company has started, and changes nothing', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const parkview = await createEntity(tx, org, { name: 'Parkview Homes Ltd' })
+      await startBooks(tx, org, parkview.id, { startOn: '2026-11-30' })
+      await expect(
+        clientAs(tx, org.owner).client.organization.update({
+          name: 'Renamed Homes Ltd',
+          financialYearStartMonth: 4,
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'financial_year_fixed' },
+        message: FINANCIAL_YEAR_FIXED_MESSAGE,
+      })
+      const [row] = await tx.select().from(organizations).where(eq(organizations.id, org.id))
+      expect(row).toMatchObject({ financialYearStartMonth: 1 })
+      expect(row?.name).not.toBe('Renamed Homes Ltd')
+      expect(await updates(tx, org.id)).toEqual([])
+    }))
+
+  it('still saves the other fields, and the same month again', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const victoria = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
+      await startBooks(tx, org, victoria.id, { startOn: '2026-11-30' })
+      const out = await clientAs(tx, org.owner).client.organization.update({
+        headOfficeState: 'Ogun',
+        financialYearStartMonth: 1,
+      })
+      expect(out).toMatchObject({ headOfficeState: 'Ogun', financialYearStartMonth: 1 })
+    }))
 })
