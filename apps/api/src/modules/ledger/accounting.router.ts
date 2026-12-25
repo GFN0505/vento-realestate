@@ -23,8 +23,11 @@ import {
 } from './openings/draft'
 import { importOpeningLines } from './openings/import'
 import { sendOpenings } from './openings/send'
+import { accountLines } from './views/account-ledger'
 import { entryLinesPage, getEntry } from './views/entry'
+import { exportAccountLedger, exportTrialBalance } from './views/exports'
 import { listJournals } from './views/journals'
+import { trialBalance } from './views/trial-balance'
 
 // Accounting (Finance slice 2 plan §6, owner Q2). `member.accounting.*` rides `finance.ledger`, so
 // the gate answers NOT_FOUND before any permission. Changing the chart needs Accounting edit and
@@ -50,6 +53,9 @@ const booksWrite = userRateLimit('ledger-books-write', 120)
 // Slice 4's ledger views (plan §6): Accounting view, company level, 120 reads a minute.
 const ledgerView = requirePermission('accounting', 'view', 'see the ledger')
 const viewsRead = userRateLimit('ledger-views-read', 120)
+// The CSVs (owner Q2): Accounting export, which needs two-step (the role rule), 10 a minute.
+const ledgerExport = requirePermission('accounting', 'export', 'export the ledger')
+const exportLimit = userRateLimit('ledger-views-export', 10)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
 
@@ -175,5 +181,30 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(viewsRead)
       .handler(({ context, input }) => entryLinesPage(serviceContext(context), input)),
+  },
+  ledger: {
+    accountLines: member.accounting.ledger.accountLines
+      .use(ledgerView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(({ context, input }) => accountLines(serviceContext(context), input)),
+    // oRPC sends a File as multipart form data; the web client hands it back as a File to save.
+    export: member.accounting.ledger.export
+      .use(ledgerExport)
+      .use(companyLevel)
+      .use(exportLimit)
+      .handler(({ context, input }) => exportAccountLedger(serviceContext(context), input)),
+  },
+  trialBalance: {
+    get: member.accounting.trialBalance.get
+      .use(ledgerView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(({ context, input }) => trialBalance(serviceContext(context), input)),
+    export: member.accounting.trialBalance.export
+      .use(ledgerExport)
+      .use(companyLevel)
+      .use(exportLimit)
+      .handler(({ context, input }) => exportTrialBalance(serviceContext(context), input)),
   },
 }

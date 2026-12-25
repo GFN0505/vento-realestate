@@ -22,3 +22,13 @@ export { postedNaming } from './links'
 export { type PostCtx, type PostResult, post } from './post'
 export { type OpeningsPosted, postOpenings } from './post-openings'
 export type { LedgerKey } from './sources/types'
+// Finance slice 4 (decision 0073): bank balances and Cash for Finance's pages, the balance check's
+// read (slice 14), and whether any company's books have started (owner Q1).
+export {
+  anyBooksStarted,
+  type BankBalance,
+  bankBalances,
+  collectionAccountBalances,
+  ledgerBalanceOn,
+  readCashTile,
+} from './views/balances'

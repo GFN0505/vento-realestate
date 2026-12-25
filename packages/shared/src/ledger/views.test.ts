@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { listJournalsInput, signedTotal, trialBalanceInput } from './views'
+import { MAX_PAGE } from '../common/schemas'
+import { accountLinesInput, listJournalsInput, signedTotal, trialBalanceInput } from './views'
 import {
   booksPostingText,
   booksStoppedText,
@@ -16,6 +17,16 @@ import {
 // The ledger views' inputs and words (Finance slice 4 plan §4, §7; spec UI copy).
 
 describe('ledger view inputs', () => {
+  it('reaches line 1,000,000 of one account at the default 50 a page, past the lists’ cap', () => {
+    const id = '01928f3c-0000-7000-8000-000000000001'
+    const base = { entityId: id, accountId: id, from: '2026-01-01', to: '2026-12-31' }
+    const last = accountLinesInput.parse({ ...base, page: 1_000_000 / 50 })
+    expect(last).toMatchObject({ page: 20_000, pageSize: 50 })
+    expect(20_000).toBeGreaterThan(MAX_PAGE)
+    expect(accountLinesInput.parse({ ...base, page: 1_000_000, pageSize: 1 }).page).toBe(1_000_000)
+    expect(accountLinesInput.safeParse({ ...base, page: 1_000_001 }).success).toBe(false)
+  })
+
   it('pages journals by 50, up to 100, sorted by entry date', () => {
     const id = '01928f3c-0000-7000-8000-000000000001'
     expect(listJournalsInput.parse({ entityId: id })).toMatchObject({

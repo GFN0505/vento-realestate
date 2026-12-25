@@ -23,16 +23,18 @@ import {
   subscriptions,
   units,
 } from '@/db/schema'
+import { readCashTile } from '@/modules/ledger/seam'
 import { overdueTotals } from '@/modules/payments/ageing'
 import { moneyScope } from '@/modules/payments/receipt-access'
 import { collectedRows, monthFigureOf } from './collected'
+import { cashAvailable } from './overview.service'
 
 // Finance home (Sales slice 7 plan §5, payments slice 4–5): Finance's *Overdue* tile (the same SQL
 // as Sales' Overdue buyers), the MD's *Collected this month* and the *Refund due* queue, in one
 // round trip over the member's companies and projects, narrowed by ?entity= / ?project=. Outside
 // scope gives empty parts, never an error. Months are Lagos months.
 
-type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
+type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 type Input = z.output<typeof financeHomeInput>
 
 const QUEUE = 5
@@ -183,11 +185,18 @@ export async function financeHome(
 ): Promise<FinanceHome> {
   const month = lagosMonth(today)
   const queue = hasPermission(ctx.member.permissions, 'finance', 'create')
-  const [overdue, got, due, refundQueue] = await runQueries(ctx.db, [
+  // Owner Q6: *Cash, all companies* is the overview's Cash read. Cash is company data (0073), so
+  // a project filter leaves it out rather than showing a company's cash as the project's.
+  const withCash = cashAvailable(ctx) && !input.projectId
+  const [overdue, got, due, refundQueue, cash] = await runQueries(ctx.db, [
     () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
     () => collected(ctx, input, month),
     () => fellDue(ctx, input, month),
     () => (queue ? refundsDue(ctx, input) : Promise.resolve({ rows: [], total: 0 })),
+    () =>
+      withCash
+        ? readCashTile(ctx, { entityId: input.entityId, on: today })
+        : Promise.resolve(undefined),
   ])
   const dueNgn = new Decimal(due.due)
   return {
@@ -202,5 +211,6 @@ export async function financeHome(
     },
     refundsDue: refundQueue.rows,
     refundsDueMore: Math.max(0, refundQueue.total - QUEUE),
+    ...(cash && { cash }),
   }
 }
