@@ -3,7 +3,7 @@
 The chart of accounts is the list of accounts your books are kept in: bank, buyer money held, revenue, construction costs and the rest. Your group has one chart, shared by every company, and each account is switched on or off per company. Accounting is in early access.
 
 **Open it**
-Open **Finance → Accounting** (or choose **Go to Chart of accounts** in Ctrl K). The first time anyone opens it, the chart is copied from the Vento Real Estate template for Nigerian developers, about 60 accounts, and the page says "Your chart is ready". Every account starts switched on in every company.
+Open **Finance → Accounting** (or choose **Go to Chart of accounts** in Ctrl K). The first time anyone opens it, the chart is copied from the Vento Real Estate template for Nigerian developers, about 60 accounts, and the first page you see in Accounting says "Your chart is ready". Every account starts switched on in every company.
 
 **Read it**
 - Accounts are grouped by class: **Assets**, **Liabilities**, **Equity**, **Income** and **Costs**, in code order.

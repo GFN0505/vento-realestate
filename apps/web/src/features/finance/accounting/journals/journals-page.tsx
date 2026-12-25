@@ -17,6 +17,7 @@ import { useCallback, useEffect } from 'react'
 import { LoadError } from '@/features/contacts/contacts-states'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { BooksNotice } from '../books-notice'
+import { ChartReadyNote } from '../chart/chart-notes'
 import { JournalsCards } from './journals-cards'
 import {
   JOURNALS_PAGE_SIZE,
@@ -77,6 +78,7 @@ export function JournalsPage({ entityId, search }: Props) {
           )
         }
       />
+      <ChartReadyNote answered={data !== undefined} />
       {data && <BooksNotice books={data.books} onSettled={refresh} />}
       {!unstarted && (
         <JournalsToolbar search={search} data={data} address={address} query={words.query} />

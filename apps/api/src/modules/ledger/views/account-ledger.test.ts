@@ -48,8 +48,9 @@ describe('account ledger', TIMEOUT, () => {
       expect(fifty.out).toEqual([
         ['JE-0001', 'Opening balances', '150000000.00'],
         ['JE-0002', 'Receipt RCT-0002', '152000000.00'],
-        ['JE-0004', 'Reversal of receipt RCT-0002', '150000000.00'],
-        ['JE-0005', 'Reversal of receipt RCT-0001', '149000000.00'],
+        // A reversal's source names the receipt (Finance slice 4 PR 3); its description says reversal.
+        ['JE-0004', 'Receipt RCT-0002', '150000000.00'],
+        ['JE-0005', 'Receipt RCT-0001', '149000000.00'],
       ])
       expect(fifty.last).toMatchObject({
         total: 4,

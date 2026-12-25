@@ -160,7 +160,7 @@ describe('Opening balances', () => {
       screen.getByText('Posted as JE-0001 on 24 Dec 2026, approved by Tunde Bakare'),
     ).toBeVisible()
     // The entry, one click away.
-    expect(screen.getByRole('link', { name: 'View JE-0001' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'View entry JE-0001' })).toHaveAttribute(
       'href',
       `/finance/accounting/journals/${prepayment.id}`,
     )

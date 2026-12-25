@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { journalNumberOf } from './journal-commands'
+import { journalRowScore } from './journal-row'
 
 describe('⌘K journal numbers', () => {
   it('reads a JE number however it is typed', () => {
@@ -12,5 +13,12 @@ describe('⌘K journal numbers', () => {
     expect(journalNumberOf('RCT-0031')).toBeNull()
     expect(journalNumberOf('JE-')).toBeNull()
     expect(journalNumberOf('journals')).toBeNull()
+  })
+})
+
+describe('⌘K journal row rank', () => {
+  it('puts the JE row above any match, so cmdk highlights it itself', () => {
+    expect(journalRowScore('je:JE-0214')).toBeGreaterThan(1)
+    expect(journalRowScore('finance:journals')).toBeNull()
   })
 })

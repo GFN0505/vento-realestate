@@ -122,7 +122,7 @@ test('Aisha starts the books, the owner approves, and an adjustment follows', as
   // Finance slice 4: the entry is one click away, balanced, and Journals lists it.
   const posted = await aisha.getByText(/^Posted as JE-\d{4} on/).textContent()
   const number = posted?.match(/JE-\d{4}/)?.[0] ?? 'JE-?'
-  await aisha.getByRole('link', { name: `View ${number}` }).click()
+  await aisha.getByRole('link', { name: `View entry ${number}` }).click()
   await expect(
     aisha.getByRole('heading', { level: 1, name: new RegExp(`^${number} · `) }),
   ).toBeVisible()
@@ -139,6 +139,7 @@ test('Aisha starts the books, the owner approves, and an adjustment follows', as
     body: await aisha.screenshot({ fullPage: true }),
     contentType: 'image/png',
   })
+
   await openBooks(aisha, COMPANY)
 
   // A month later, a missing prepayment: one balanced pair, sent and approved.

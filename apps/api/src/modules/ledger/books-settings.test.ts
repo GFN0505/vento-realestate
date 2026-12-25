@@ -56,6 +56,18 @@ describe('books settings', () => {
       expect((await getBooks(w.owner, w.victoria.id)).catchUp).not.toBeNull()
     }))
 
+  it('says when its read copied the chart template, once, so Journals can say the chart is ready', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const owner = await contextFor(tx, org.owner, org)
+      const first = await listBooks(owner, page)
+      const second = await listBooks(owner, page)
+      expect([first.setUpNow, second.setUpNow]).toEqual([true, false])
+      // The world's ledger is already set up: its lists never say so.
+      const w = await world(tx)
+      expect((await listBooks(w.owner, page)).setUpNow).toBe(false)
+    }))
+
   it('sets the start and VAT on costs, audited with before and after; nothing changed is a no-op', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
@@ -171,7 +183,13 @@ describe('books settings for a member limited to projects (decision 0060)', () =
       const w = await world(tx)
       const site = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
       const ctx = await contextFor(tx, site.user, w.org)
-      expect(await listBooks(ctx, page)).toEqual({ items: [], page: 1, pageSize: 25, total: 0 })
+      expect(await listBooks(ctx, page)).toEqual({
+        items: [],
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        setUpNow: false,
+      })
       const refusal = { code: 'FORBIDDEN', data: { reason: 'company_level_required' } }
       await expect(getBooks(ctx, w.victoria.id)).rejects.toMatchObject(refusal)
       await expect(

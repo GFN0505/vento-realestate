@@ -374,13 +374,13 @@ test('an entry: its source, reversals, lines, Back and not found', async ({
   await aisha.getByRole('link', { name: 'Open opening balances' }).click()
   await expect(aisha.getByRole('heading', { level: 1, name: /opening balances/i })).toBeVisible()
   // Its posted notice leads back to the entry.
-  await aisha.getByRole('link', { name: `View ${opening.number}` }).click()
+  await aisha.getByRole('link', { name: `View entry ${opening.number}` }).click()
   await expect(title(opening.number)).toBeVisible()
   expect(param(aisha, 'entity')).toBe(companies.victoria.id)
 
   // And from Books settings' card.
   await aisha.goto(`/finance/accounting/books?entity=${companies.victoria.id}`)
-  await aisha.getByRole('link', { name: `View ${opening.number}` }).click()
+  await aisha.getByRole('link', { name: `View entry ${opening.number}` }).click()
   await expect(title(opening.number)).toBeVisible()
 
   // 120 lines: two pages of them, the totals the whole entry's.
