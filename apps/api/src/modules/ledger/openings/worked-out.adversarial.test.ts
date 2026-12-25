@@ -91,7 +91,8 @@ async function linkCount(tx: DbOrTx, org: string, entity: string, source: string
   return rows.length
 }
 
-describe('reversals around the start’s Lagos day', () => {
+// Three reversals with approvals each: about 5 s on CI's runners, so it has its own limit.
+describe('reversals around the start’s Lagos day', { timeout: 30_000 }, () => {
   it('leave out a reversal on the start day (to the last second) and before it, and count one a second later', () =>
     withRollback(async (tx) => {
       const w = await postingWorld(tx, { started: false })
