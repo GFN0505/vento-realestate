@@ -88,7 +88,7 @@ Points the plan settled when it met the code. The rest of this spec stands as wr
 - **Help misses** log the query with digits, emails and phone numbers stripped, cut to 60 characters.
 - **Support details** come only from `ASK_VENTO_SUPPORT_*` (empty by default): "Contact the Vento Real Estate team."
 - **Tools run in a read-only transaction**, so Ask can't write even if a page's read ever does.
-- **Eval:** the set and runner are in `apps/api/src/ai/evals/ask/`; first run 25 Dec 2026: `claude-haiku-5-5` at effort `medium` passed 34 of 35, about $0.00037 a question (`apps/api/src/ai/evals/RESULTS.md`).
+- **Eval:** the set and runner are in `apps/api/src/ai/evals/ask/`; first run 25 Dec 2026: `claude-haiku-5-5` at effort `medium` passed 34 of 35, about $0.00037 a question (`apps/api/src/ai/evals/RESULTS.md`). On 25 Dec the owner moved Ask to effort `high` (52/52 with brick 2's cases, $0.00051 a question, p95 6.8 s).
 - **Departures from the board** are in `docs/design/CHANGES.md`: no buyer table, filters, reminders, export or Helpful buttons, a separate panel rather than a ⌘K mode, and links that close the panel.
 
 ## Owner decisions (24 Dec 2026, all as recommended)

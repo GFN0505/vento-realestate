@@ -63,6 +63,11 @@ async function saleCounts(ctx: ToolContext, n: Narrowed) {
       total: home.offersWaiting.count,
       waiting_for_deposit: home.offersWaiting.forDeposit,
       deposit_paid_waiting_for_kyc: home.offersWaiting.forKyc,
+      // Brick 1's eval miss (brick 2 spec point 6): the offers have their own page to link.
+      link: ctx.links.mint('subscriptions', {
+        label: label('Subscriptions · Offered', n),
+        search: { ...searchOf(n), status: 'offered' },
+      }),
     },
     units_available: { units: home.unitsAvailable.count, value: money(home.unitsAvailable.value) },
     sales_by_status: statuses.map((s) => ({

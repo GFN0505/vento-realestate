@@ -112,6 +112,21 @@ Staff journeys have no customer help article: the console is documented here and
 **Watch for:** trying to turn two-step off (no button); new backup codes or a passkey without a fresh code or passkey (asked first); a lost phone with no backup codes (another super-admin uses **Reset two-step**, J-ADM-03); 10 passkeys already.
 **Target:** add a passkey in 3 clicks. **Test:** `apps/web/e2e/console/my-account.spec.ts` (change name; change password, other sessions end; new backup codes after a code; add, rename and remove a passkey with a virtual authenticator on desktop; sign out other sessions; "Required for Vento Real Estate staff" with no **Turn off**) **Status:** built (1b on `feat/admin-console`, PR #9, awaiting review; e2e spec being written)
 
+## J-ADM-08 · See how customers use Ask
+**Who / how often:** any super-admin; weekly, and at each pricing or limit review.
+**Starts from:** the console sidebar → **Ask usage** (More → **Ask usage** on a phone).
+
+**Steps**
+1. *Ask usage* (1 click): "This month", internal organizations hidden. Four numbers: **Questions** ("312 · 290 answered, 15 refused"), **Failed** ("7 · 2.2%" with the reasons), **Estimated cost** ("$0.12 · $0.0004 a question"), **Cache hit rate** ("71%").
+2. The table: one row per organization that asked anything in the period (Organization with plan and Ask limit, Questions, Answered, Refused, Failed, Tokens, Cache hit rate, Estimated cost, Per question), sorted by cost.
+3. Change the period (This month · Last month · Last 30 days · Custom), search, tick **Has failures** or **Include internal**. The URL keeps the choice.
+4. Click an organization's name → *Organization detail*, where its plan or Ask limit is changed (J-ADM-02).
+
+**Behind the scenes:** one read of `ask_questions` metering columns only (outcome, failure, model, four token counts, created at), grouped by organization; estimated cost from the dated model prices in code, applied per question's date. Never question text, answers or members (the guard test covers the procedure). Nothing is written.
+**Done when:** the super-admin knows which organizations use Ask, how often it fails, and what it costs.
+**Watch for:** no questions in the period (empty sentence); filters match nothing (**Clear filters**); a model with no price ("No price for {model} yet. Cost leaves it out."); erased questions still counted; a failed load ("Ask usage couldn't load. Try again."); 375 px (cards, nothing sideways); a customer account never reaches the procedure.
+**Target:** this month's usage for every organization in 1 click. **Test:** `apps/web/e2e/console/ask-usage.spec.ts` (sidebar → Ask usage; fixture organizations' counts and outcomes; internal hidden then shown; Has failures; period change in the URL; name opens Organization detail; JSON scan for question text and members; 375 px; axe light and dark); API: `apps/api/src/platform/console/ask-usage.service.test.ts` (counts per outcome and failure, tokens, cost per dated price, unpriced model, internal filter, pagination) **Status:** approved (Ask brick 2)
+
 ## Settled by the owner (27 Nov 2026, slice 1b)
 - Super-admins are **staff-only accounts**, never members of any organization, added **only by invitation**; sign-in lands on the console **Dashboard**; their sign-in is managed on **My account** in the console.
 - Staff sign up through their own page: name and password, **mandatory two-step**, optional passkey; no organization.

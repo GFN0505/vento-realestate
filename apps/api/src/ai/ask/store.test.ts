@@ -220,7 +220,9 @@ describe('Ask store: outcomes', () => {
         answer: 'Ask can’t approve.',
         basis: null,
         suggestions: [],
-        links: [{ key: 'approvals' as const, label: 'Approvals', params: {}, search: {} }],
+        links: [
+          { key: 'approvals' as const, label: 'Approvals', params: {}, search: {}, scope: {} },
+        ],
       }
       const metering = { model: 'claude-haiku-5-5', inputTokens: 900, rounds: 1, durationMs: 1200 }
       expect(await finishQuestion(ctx, r.questionId, reply, metering)).toBe(true)

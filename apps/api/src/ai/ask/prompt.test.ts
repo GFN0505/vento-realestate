@@ -1,4 +1,6 @@
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { units } from '@/db/schema'
 import { overdueWorld } from '@/modules/sales/overdue/overdue.test-world'
 import { withRollback } from '@/test/db'
 import { setOverride } from '@/test/factories'
@@ -26,9 +28,21 @@ describe('SYSTEM_PROMPT', () => {
       'never the organization itself',
       'give those figures with the period each covers',
       'Never answer these with not_available or without a figure.',
+      // Brick 2 (spec point 5).
+      'For one sale, unit, parcel or project, call record_lookup.',
+      'never name a parcel any other way',
+      'a reason or why that record_lookup gives is already cleaned, so when asked why, quote it as given',
+      'with kind answered, point to the Vento Real Estate team',
+      'link the one for the figure you lead with',
+      'name the staff member exactly as by, asked_by, sent_by or approved_by gives it',
+      'Never name or describe a buyer, vendor or anyone else',
     ]) {
       expect(SYSTEM_PROMPT).toContain(rule)
     }
+  })
+
+  it('no longer forbids naming staff', () => {
+    expect(SYSTEM_PROMPT).not.toContain('buyer, vendor or staff member')
   })
 
   it('is frozen: no dates, names or ids in it', () => {
@@ -61,6 +75,30 @@ describe('contextLines', { timeout: 30_000 }, () => {
       expect(await contextLines(halima, { key: 'overdue', projectId: w.pv.id }, NOW)).toContain(
         'Looking at: Overdue buyers.',
       )
+    }))
+
+  it('names a sale or unit the person can open, and only the page otherwise', () =>
+    withRollback(async (tx) => {
+      const w = await overdueWorld(tx)
+      const owner = await w.ctxOf(w.org.owner)
+      const [unit] = await tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.organizationId, w.org.id), eq(units.number, 'B-01')))
+      if (!unit) throw new Error('no B-01')
+      expect(await contextLines(owner, { key: 'unit', recordId: unit.id }, NOW)).toContain(
+        'Looking at: the unit B-01 in Parkview Residences.',
+      )
+      const sale = await contextLines(owner, { key: 'subscription', recordId: w.sales.adaPv }, NOW)
+      expect(sale).toMatch(/Looking at: the subscription SUB-\d{4}\./)
+      // Halima sees Victoria Gardens only: Parkview's unit and sale are just pages to her.
+      const halima = await w.ctxOf(w.halima.user)
+      expect(await contextLines(halima, { key: 'unit', recordId: unit.id }, NOW)).toContain(
+        'Looking at: A unit.',
+      )
+      expect(
+        await contextLines(halima, { key: 'subscription', recordId: w.sales.adaPv }, NOW),
+      ).toContain('Looking at: A subscription.')
     }))
 })
 

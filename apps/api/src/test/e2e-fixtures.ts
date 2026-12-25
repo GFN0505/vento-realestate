@@ -2091,6 +2091,7 @@ async function createAskFixture() {
     entityIds: [parkview.id],
     projectIds: [project],
   })
+  const people: Record<string, { email: string } | undefined> = fixture.members
   return {
     ...fixture,
     members: {
@@ -2098,6 +2099,142 @@ async function createAskFixture() {
       limited: { email: bisi.email, name: bisi.name, totpSecret: await turnOnTwoStep(bisi.email) },
     },
     limitedTo: { company: parkview.name, project: 'Parkview Residences' },
+    records: await askRecords(fixture.organizationId, org.roleIds, {
+      grace: people.sales?.email ?? '',
+      aisha: people.finance?.email ?? '',
+    }),
+  }
+}
+
+/**
+ * Ask brick 2 (plan §10, J-AI-03 steps 6–7): Chidi Eze's Parkview B-02 rescheduled onto 12
+ * months (Grace asks, Aisha approves, through the real request and decide), Adaeze's Victoria
+ * Gardens A-14 (outside Bisi's Parkview) and Parkview's unit B-02 for the unit page.
+ */
+async function askRecords(
+  organizationId: string,
+  roleIds: Map<string, string>,
+  emails: { grace: string; aisha: string },
+) {
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { addDays, buildReschedule, lagosTodayIso, parcelReference, subscriptionRef } =
+    await import('@vento/shared')
+  const { and, eq } = await import('drizzle-orm')
+  const s = await import('@/db/schema')
+  const { seedContextOf } = await import('@/db/seed-subscriptions')
+  const { startReschedule } = await import('@/modules/sales/reschedule/start')
+  const { requestReschedule } = await import('@/modules/sales/reschedule/request')
+  const { decide } = await import('@/approvals/engine')
+  const { approvalPlugins } = await import('@/approvals/registry')
+  const { createApprovalRule } = await import('./factories')
+  const storage = createStorage(env)
+  const today = lagosTodayIso()
+  const ctxOf = async (email: string) => {
+    const [u] = await db
+      .select({ id: s.users.id, name: s.users.name, email: s.users.email })
+      .from(s.users)
+      .where(eq(s.users.email, email))
+    if (!u) throw new Error(`The ask fixture is missing ${email}`)
+    return seedContextOf(db, { organizationId, grace: u, storage })
+  }
+  const saleOf = async (buyer: string, unit: string) => {
+    const [row] = await db
+      .select({ id: s.subscriptions.id, number: s.subscriptions.number })
+      .from(s.subscriptions)
+      .innerJoin(s.contacts, eq(s.contacts.id, s.subscriptions.contactId))
+      .innerJoin(s.units, eq(s.units.id, s.subscriptions.unitId))
+      .where(
+        and(
+          eq(s.subscriptions.organizationId, organizationId),
+          eq(s.contacts.name, buyer),
+          eq(s.units.number, unit),
+        ),
+      )
+    if (!row) throw new Error(`The ask fixture has no sale of ${unit} to ${buyer}`)
+    return { id: row.id, reference: subscriptionRef(row.number) }
+  }
+  const grace = await ctxOf(emails.grace)
+  const aisha = await ctxOf(emails.aisha)
+  const [rule] = await db
+    .select({ id: s.approvalRules.id })
+    .from(s.approvalRules)
+    .where(
+      and(
+        eq(s.approvalRules.organizationId, organizationId),
+        eq(s.approvalRules.actionKey, 'sales.schedule.reschedule'),
+      ),
+    )
+  if (!rule) {
+    const org = { id: organizationId, roleIds, ownerMemberId: grace.member.id }
+    await createApprovalRule(db, org as Parameters<typeof createApprovalRule>[1], {
+      actionKey: 'sales.schedule.reschedule',
+      steps: [['finance']],
+    })
+  }
+  // Chidi Eze's Parkview B-02 (GBP, nothing overdue): rescheduling it moves no figure brick 1's
+  // Ask e2e reads (overdue totals, Lekki Pearl's overdue, Parkview's ₦0, units, approvals waiting).
+  const chidi = await saleOf('Chidi Eze', 'B-02')
+  const start = await startReschedule(grace, { subscriptionId: chidi.id }, today)
+  const nextDueOn = addDays(today, 30)
+  const preview = buildReschedule({
+    lines: start.lines,
+    currency: start.currency,
+    ngnRate: start.rate?.rate ?? null,
+    months: 12,
+    nextDueOn,
+    today: start.today,
+  })
+  const asked = await requestReschedule(
+    grace,
+    {
+      subscriptionId: chidi.id,
+      expectedVersion: start.subscription.version,
+      expectedReceived: start.received,
+      months: 12,
+      nextDueOn,
+      reason: 'catching_up',
+      note: 'Lost a contract in November, can pay from February',
+      digest: preview.digest || 'none',
+    },
+    today,
+  )
+  await decide(aisha, { requestId: asked.requestId, decision: 'approve' }, approvalPlugins())
+  const [unit] = await db
+    .select({ id: s.units.id, number: s.units.number, project: s.projects.name })
+    .from(s.units)
+    .innerJoin(s.projects, eq(s.projects.id, s.units.projectId))
+    .where(
+      and(
+        eq(s.units.organizationId, organizationId),
+        eq(s.projects.name, 'Parkview Residences'),
+        eq(s.units.number, 'B-02'),
+      ),
+    )
+  if (!unit) throw new Error('The ask fixture has no Parkview B-02')
+  // PR 2: P-0012, whose name carries a person ("Plot 22, Folu Ayo": the name is given only so the
+  // spec can check it never shows), and the Parkview Residences project.
+  const [parcel] = await db
+    .select({ id: s.parcels.id, n: s.parcels.referenceNumber, name: s.parcels.name })
+    .from(s.parcels)
+    .where(and(eq(s.parcels.organizationId, organizationId), eq(s.parcels.referenceNumber, 12)))
+  const [project] = await db
+    .select({ id: s.projects.id, name: s.projects.name })
+    .from(s.projects)
+    .where(
+      and(
+        eq(s.projects.organizationId, organizationId),
+        eq(s.projects.name, 'Parkview Residences'),
+      ),
+    )
+  if (!parcel || !project) throw new Error('The ask fixture has no P-0012 or Parkview Residences')
+  return {
+    rescheduled: chidi,
+    outOfScope: await saleOf('Adaeze Okonkwo', 'A-14'),
+    unit,
+    parcel: { id: parcel.id, reference: parcelReference(parcel.n), name: parcel.name },
+    project,
   }
 }
 

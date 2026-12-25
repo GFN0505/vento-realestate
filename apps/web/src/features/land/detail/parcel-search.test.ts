@@ -78,4 +78,13 @@ describe('a parcel’s address', () => {
   it('knows every stage in the catalog', () => {
     expect([...STAGE_PARAM_VALUES]).toEqual([...TITLE_STAGE_TYPES])
   })
+
+  it('keeps an Ask link’s activity=1 beside the Activity tab, and nothing else for it', () => {
+    expect(validateParcelSearch({ tab: 'activity', activity: 1 })).toMatchObject({
+      tab: 'activity',
+      activity: 1,
+    })
+    expect(validateParcelSearch({ activity: '1' }).activity).toBe(1)
+    expect(validateParcelSearch({ activity: 'yes' }).activity).toBeUndefined()
+  })
 })

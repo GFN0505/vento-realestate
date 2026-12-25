@@ -134,6 +134,8 @@ describe('sales.schedule.reschedule', T, () => {
       const w = await salesRescheduleWorld(tx)
       await w.rule()
       const { sub } = await w.partPaid('A-02', [INSTALMENT, INSTALMENT, '1000000.00'])
+      // The setup receipts tell Sales too; only the reschedule's own calls count here.
+      seamCalls.mockClear()
       const before = await w.moneyOf(sub)
       const version = await w.versionOf(sub)
       const asked = await w.ask(sub, { months: 30, nextDueOn: NEXT })
@@ -197,6 +199,7 @@ describe('sales.schedule.reschedule', T, () => {
       const w = await salesRescheduleWorld(tx)
       await w.rule()
       const { sub } = await w.partPaid('A-02', [INSTALMENT])
+      seamCalls.mockClear()
       const rows = await w.rows(sub)
       const first = await w.ask(sub, { months: 12, nextDueOn: NEXT })
       await w.client(w.aisha.user).client.approvals.decide({

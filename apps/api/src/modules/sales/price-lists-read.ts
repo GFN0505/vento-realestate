@@ -1,4 +1,5 @@
 import {
+  type AuditRow,
   currentList,
   hasPermission,
   joinNames,
@@ -21,14 +22,22 @@ import { runQueries } from '@/db/run-queries'
 import {
   approvalDecisions,
   approvalRequests,
+  auditEvents,
   priceListCharges,
   priceListPrices,
   priceLists,
+  projects,
   units,
   unitTypes,
 } from '@/db/schema'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { loadProject, type ProjectRecord, readOnlyReason } from '@/modules/projects/project-access'
+import { ACTOR_STANDING, actorFor } from '@/modules/audit/audit-read.service'
+import {
+  loadProject,
+  type ProjectRecord,
+  projectScope,
+  readOnlyReason,
+} from '@/modules/projects/project-access'
 import { unitPriceOnSql } from './price-sql'
 import { PRICE_LIST_SUBJECT, projectIdOf } from './sales-access'
 
@@ -405,6 +414,101 @@ export async function priceListDetail(
     repricesAvailable: reprices,
     can: { edit: change, send: change, delete: change },
   }
+}
+
+/** Who sent a list for approval and who approved it, for Ask's unit price history (brick 2). */
+export type PriceListPeople = {
+  /** The last `sales.price_list.sent` before it was approved; null when it never was sent. */
+  sent: { actor: AuditRow['actor']; on: string } | null
+  /** In step order, as the list sheet's *Approved by* (`priceListDetail.approvedBy`). */
+  approvedBy: string[]
+  /** The Lagos day it was approved; null while a draft. */
+  approvedOn: string | null
+}
+
+/**
+ * The sent and approved people of each list, for the lists in the person's project limits
+ * (others are left out). Three reads whatever the count: the lists, their sent events, their
+ * approvals. The sender is named as the Activity tab names them (`actorFor`).
+ */
+export async function priceListPeopleForAsk(
+  ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member'>,
+  listIds: readonly string[],
+): Promise<Map<string, PriceListPeople>> {
+  const out = new Map<string, PriceListPeople>()
+  if (listIds.length === 0) return out
+  const db = ctx.db
+  const org = ctx.organizationId
+  const lists = await db
+    .select({
+      id: priceLists.id,
+      approvalRequestId: priceLists.approvalRequestId,
+      approvedAt: priceLists.approvedAt,
+    })
+    .from(priceLists)
+    .innerJoin(
+      projects,
+      and(
+        eq(projects.organizationId, priceLists.organizationId),
+        eq(projects.id, priceLists.projectId),
+      ),
+    )
+    .where(and(projectScope(ctx), inArray(priceLists.id, [...listIds])))
+  if (lists.length === 0) return out
+  const requestIds = lists.flatMap((l) => (l.approvalRequestId ? [l.approvalRequestId] : []))
+  const [sent, approvals] = await runQueries(db, [
+    () =>
+      db
+        .select({
+          listId: auditEvents.targetId,
+          at: auditEvents.createdAt,
+          actorUserId: auditEvents.actorUserId,
+          actorName: auditEvents.actorName,
+          actorStanding: ACTOR_STANDING,
+        })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.organizationId, org),
+            eq(auditEvents.targetType, PRICE_LIST_SUBJECT),
+            inArray(
+              auditEvents.targetId,
+              lists.map((l) => l.id),
+            ),
+            eq(auditEvents.action, 'sales.price_list.sent'),
+          ),
+        )
+        .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id)),
+    () =>
+      requestIds.length === 0
+        ? Promise.resolve([])
+        : db
+            .select({
+              requestId: approvalDecisions.requestId,
+              name: approvalDecisions.memberName,
+            })
+            .from(approvalDecisions)
+            .where(
+              and(
+                eq(approvalDecisions.organizationId, org),
+                inArray(approvalDecisions.requestId, requestIds),
+                eq(approvalDecisions.decision, 'approve'),
+              ),
+            )
+            .orderBy(asc(approvalDecisions.position)),
+  ])
+  for (const l of lists) {
+    // Sent again after a rejection: the send the approval answered is the last one before it.
+    const send = sent.find((e) => e.listId === l.id && (!l.approvedAt || e.at <= l.approvedAt))
+    out.set(l.id, {
+      sent: send ? { actor: actorFor(send), on: lagosTodayIso(send.at) } : null,
+      approvedBy: l.approvalRequestId
+        ? approvals.filter((a) => a.requestId === l.approvalRequestId).map((a) => a.name)
+        : [],
+      approvedOn: l.approvedAt ? lagosTodayIso(l.approvedAt) : null,
+    })
+  }
+  return out
 }
 
 /**

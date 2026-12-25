@@ -88,7 +88,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-RLT-01 | Realtor registers a lead and tracks commission | Realtor | [10-buyer-and-realtor-portals](10-buyer-and-realtor-portals.md) | draft |
 | J-AI-01 | Read a scanned C of O with AI | Land & legal | [11-ai-add-on](11-ai-add-on.md) | draft |
 | J-AI-02 | Match a bank statement with AI | Finance officer | [11-ai-add-on](11-ai-add-on.md) | draft |
-| J-AI-03 | Ask a question (Ask) | Any member | [11-ai-add-on](11-ai-add-on.md) | draft |
+| J-AI-03 | Ask a question (Ask) | Any member | [11-ai-add-on](11-ai-add-on.md) | built (brick 1; brick 2 PR 1: sales and units; brick 2 PR 2: parcels and projects) |
 | J-AI-04 | Turn on AI and set a budget | Owner | [11-ai-add-on](11-ai-add-on.md) | draft |
 | J-ADM-01 | Release a feature, stage by stage | Super-admin | [12-vento-admin](12-vento-admin.md) | built (console, slice 1, on `feat/admin-console`; commands are break-glass; e2e being written) |
 | J-ADM-02 | Put an organization on a plan, start a trial, record a deal | Super-admin | [12-vento-admin](12-vento-admin.md) | built (console, slice 1, on `feat/admin-console`; commands are break-glass; e2e being written) |
@@ -96,6 +96,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-ADM-05 | Join as a super-admin (staff sign-up) | Invited staff member | [12-vento-admin](12-vento-admin.md) | built (1b on `feat/admin-console`, PR #9, awaiting review; e2e being written) |
 | J-ADM-06 | Start the day on the Dashboard | Super-admin | [12-vento-admin](12-vento-admin.md) | built (1b on `feat/admin-console`, PR #9, awaiting review; e2e being written) |
 | J-ADM-07 | Manage my staff sign-in (My account) | Super-admin | [12-vento-admin](12-vento-admin.md) | built (1b on `feat/admin-console`, PR #9, awaiting review; e2e being written) |
+| J-ADM-08 | See how customers use Ask | Super-admin | [12-vento-admin](12-vento-admin.md) | approved |
 
 ## Assumptions to confirm
 Writing these journeys meant picking defaults the product docs don't settle. The approved designs settled some of them (now written into the journeys and `docs/design/DESIGN-NOTES.md`). Each is a setting or rule, not hard-coded.
@@ -216,3 +217,16 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - Add encumbrance's **Lawyer** is remembered **per person on this device**, cleared at sign-out.
 - Clearing's **Why?** is **prefilled from the Note**, and the send is two steps (Clear sheet, then Send for approval sheet).
 - The "waiting for approval" card shows **once per screen** (banner on Documents, card on Encumbrances).
+
+**Settled by the owner (25 Dec 2026, [Ask brick 2](../specs/ask-vento-brick-2.md))**
+- A record lookup returns at most the **20 newest events**; the rest are a link to the Activity tab.
+- Free-text reasons are **cleaned and cut to 80 characters**; under 3 letters left, the reason is dropped.
+- Staff are named as the Activity tab names them; buyers, vendors and outside people never. No extra permission for history. Every super-admin sees *Ask usage*, in **US dollars**, marked Estimated.
+- *(PR 1 review, accepted 25 Dec)* A reason that **reads like instructions is withheld** ("No reason is shown here. Open the sale to read it.") rather than quoted.
+- *(PR 1 review, accepted 25 Dec)* A request cancelled because its maker left reads **"Cancelled automatically"**, without saying they left.
+- *(PR 1 review, accepted 25 Dec)* "Which one?" has **no buttons**: the person types the project.
+
+**Still need the owner's yes ([Ask brick 2](../specs/ask-vento-brick-2.md))**
+- Parcels are named **by reference only** (P-0007), never by their name.
+- *Ask usage* opens on **This month**, **internal organizations hidden**, sorted by **estimated cost**, 50 rows a page.
+- *Ask usage* sits in the console sidebar **after Plans** (More on phones).

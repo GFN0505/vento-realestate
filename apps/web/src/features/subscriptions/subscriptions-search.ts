@@ -52,6 +52,8 @@ export type SubscriptionsSearch = {
   again?: string
   /** Issue allocation letter's confirm (Home's queue links here with `?allocate=1`). */
   allocate?: 1
+  /** Ask brick 2: an answer's link lands on the sale's Activity section, then drops this. */
+  activity?: 1
   /** The unit and buyer the flow starts with. */
   unit?: string
   buyer?: string
@@ -91,5 +93,6 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     plan: sheet === 'new' ? uuidParam(search.plan) : undefined,
     again: sheet === 'reschedule' ? uuidParam(search.again) : undefined,
     allocate: search.allocate === 1 || search.allocate === '1' ? 1 : undefined,
+    activity: search.activity === 1 || search.activity === '1' ? 1 : undefined,
   }
 }

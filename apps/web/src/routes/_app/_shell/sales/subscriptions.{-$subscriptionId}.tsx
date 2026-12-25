@@ -18,8 +18,8 @@ export const Route = createFileRoute('/_app/_shell/sales/subscriptions/{-$subscr
   // Read as typed here and checked in the pages' own chunk (subscriptions-search.ts), so the
   // parser stays out of Home's first load. Unknown values are ignored there.
   validateSearch: (search: Record<string, unknown>) => search as SubscriptionsSearch,
-  // Sheets aren't deps: opening one never refetches the page.
-  loaderDeps: ({ search: { sheet: _, unit: __, buyer: ___, ...deps } }) => deps,
+  // Sheets and Ask's `activity` landing aren't deps: neither refetches the page.
+  loaderDeps: ({ search: { sheet: _, unit: __, buyer: ___, activity: ____, ...deps } }) => deps,
   // Not awaited: the skeleton shows at once; a failure shows Try again in place.
   loader: ({ context: { queryClient }, params: { subscriptionId }, deps }) => {
     if (subscriptionId === undefined) return prefetchSubscriptions(queryClient, deps)

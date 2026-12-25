@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anthropicAskModel } from './anthropic'
 import type { AskRoundRecord, AskRoundRequest } from './model'
@@ -111,7 +113,7 @@ describe('anthropicAskModel: the request', () => {
       ['project_figures', true],
     ])
     expect(body.output_config).toEqual({
-      effort: 'medium',
+      effort: 'high',
       format: { type: 'json_schema', schema: { type: 'object' } },
     })
     expect(body.thinking).toEqual({ type: 'adaptive' })
@@ -233,5 +235,15 @@ describe('anthropicAskModel: errors', () => {
     await expect(model(broken).round(request(), signal())).rejects.toMatchObject({
       failure: 'api_error',
     })
+  })
+})
+
+describe('cache TTL guard (plan ask-brick-2 §9)', () => {
+  it('writes the cache with the default 5-minute TTL only, the one the price list prices', () => {
+    // Ask's cost is priced with the 5-minute cache-write rate (cacheWrite5mPerMTok). A longer
+    // `ttl` costs more per write: add its price field before setting one here.
+    const source = readFileSync(join(import.meta.dirname, 'anthropic.ts'), 'utf8')
+    expect(source).toContain("{ type: 'ephemeral' }")
+    expect(source).not.toMatch(/\bttl\b/)
   })
 })

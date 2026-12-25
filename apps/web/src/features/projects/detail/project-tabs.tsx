@@ -53,6 +53,7 @@ export function ProjectTabs({ tabs, current, onTab, onIntent }: Props) {
       {tabs.map((t) => (
         <button
           key={t}
+          id={`project-tab-${t}`}
           type="button"
           role="tab"
           aria-selected={current === t}
@@ -60,7 +61,7 @@ export function ProjectTabs({ tabs, current, onTab, onIntent }: Props) {
           onPointerEnter={t === 'plan' || t === 'activity' ? undefined : () => onIntent(t)}
           onFocus={t === 'plan' || t === 'activity' ? undefined : () => onIntent(t)}
           className={cn(
-            'min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring',
+            'scroll-mt-[calc(var(--topbar-height)+1rem)] min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring',
             current === t
               ? 'border-brand text-foreground'
               : 'border-transparent text-muted-foreground hover:text-foreground',

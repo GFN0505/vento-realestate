@@ -10,7 +10,7 @@ import {
 import { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { AskModelError, type AskUsage } from './model/model'
-import { linkFor, projectLinkInScope } from './reply'
+import { linkFor, recordLinkInScope } from './reply'
 import type { LinkBook } from './tools/parts'
 
 // The model's answer (spec "How it works" 8): structured output `{ kind, answer, basis,
@@ -93,7 +93,7 @@ function cut(text: string, max: number): string {
 function chosen(book: LinkBook, l: ModelAnswer['links'][number]): AskStoredLink | null {
   if (l.ref) return book.get(l.ref) ?? null
   if (askLinkParams(l.key).length > 0) return null
-  return { key: l.key, label: ASK_LINKS[l.key].label, params: {}, search: {} }
+  return { key: l.key, label: ASK_LINKS[l.key].label, params: {}, search: {}, scope: {} }
 }
 
 type LinkCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
@@ -110,7 +110,7 @@ export async function buildLinks(
     const link = chosen(book, l)
     const built = link && linkFor(ctx, link)
     if (!link || !built || seen.has(built.href)) continue
-    if (!(await projectLinkInScope(ctx, link))) continue
+    if (!(await recordLinkInScope(ctx, link))) continue
     seen.add(built.href)
     out.push({ ...link, label: built.label })
     if (out.length >= MAX_LINKS) break

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { AskPage, AskTurn } from '@vento/shared'
 import { useEffect, useRef, useState } from 'react'
 import { orpc } from '@/lib/orpc'
@@ -21,9 +21,21 @@ type Thread = {
 
 const FRESH: Thread = { conversationId: null, full: false, turns: [], seeded: true }
 
-export function conversationQuery() {
-  // The member's latest conversation and the examples; history is the server's (spec 10).
-  return orpc.ask.conversation.queryOptions({ input: {}, staleTime: 60_000, retry: 1 })
+/**
+ * The member's latest conversation and the examples; history is the server's (spec 10). The
+ * page's key and record go along (brick 2), so a sale's or a unit's panel offers an example
+ * that names it. Only those two: the shell's company and project don't change the examples, so
+ * switching them doesn't refetch. The last page's examples stay while the next page's load.
+ */
+export function conversationQuery(page: AskPage) {
+  const pointer: AskPage = { key: page.key }
+  if (page.recordId) pointer.recordId = page.recordId
+  return orpc.ask.conversation.queryOptions({
+    input: { page: pointer },
+    staleTime: 60_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
 }
 
 let keys = 0
@@ -34,7 +46,7 @@ const nextKey = () => `t${++keys}`
  * the panel's root (which stays mounted once opened), so closing never loses the thread.
  */
 export function useAsk(page: AskPage) {
-  const conversation = useQuery(conversationQuery())
+  const conversation = useQuery(conversationQuery(page))
   const [thread, setThread] = useState<Thread>({ ...FRESH, seeded: false })
   const ask = useMutation(orpc.ask.ask.mutationOptions())
   const pageRef = useRef(page)
@@ -119,6 +131,8 @@ export function useAsk(page: AskPage) {
     queued,
     queue: setQueued,
     examples: conversation.data?.examples ?? [],
+    /** The last page's examples, shown (no jump) but not tappable until this page's arrive. */
+    examplesStale: conversation.isPlaceholderData,
     loading: !thread.seeded && conversation.isPending,
     loadError: !thread.seeded && conversation.isError,
     reload: () => void conversation.refetch(),

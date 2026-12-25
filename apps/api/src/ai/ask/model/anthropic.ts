@@ -38,10 +38,11 @@ import {
 //    (16) stays under 20. Over the limits the API answers 400 "Schema is too complex for
 //    compilation."
 // Haiku 5.5 accepts forced tool_choice, but Ask doesn't rely on it: `auto` with the prompt
-// steering, and `none` on the last round so it must answer. Effort is explicit (`low`; Haiku
-// 5.5's default is `medium`), thinking adaptive (its default, stated).
+// steering, and `none` on the last round so it must answer. Effort is explicit (`high`, the
+// owner's choice of 25 Dec 2026: 52/52 in the eval against 49/52 at Haiku 5.5's default `medium`,
+// about 19% dearer and a second slower), thinking adaptive (its default, stated).
 
-/** Room for adaptive thinking at medium effort (low skipped tool calls in the live check, 25 Dec 2026) plus a short JSON answer. */
+/** Room for adaptive thinking at high effort (low skipped tool calls in the live check, 25 Dec 2026) plus a short JSON answer. */
 const MAX_TOKENS = 4096
 
 export type AnthropicAskModelOptions = {
@@ -201,7 +202,7 @@ export function anthropicAskModel(options: AnthropicAskModelOptions): AskModel {
             max_tokens: MAX_TOKENS,
             thinking: { type: 'adaptive' },
             output_config: {
-              effort: 'medium',
+              effort: 'high',
               format: { type: 'json_schema', schema: req.answerSchema },
             },
             tools: toolsOf(req),

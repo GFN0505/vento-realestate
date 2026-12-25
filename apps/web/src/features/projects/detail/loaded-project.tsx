@@ -72,7 +72,12 @@ export function LoadedProject({ project, search, address }: Props) {
     primary?.kind === 'status' ? onStatus(primary.next) : address.openSheet('progress')
 
   const activity = (
-    <ProjectActivity projectId={project.id} page={search.page ?? 1} onPage={address.activityPage} />
+    <ProjectActivity
+      projectId={project.id}
+      page={search.page ?? 1}
+      onPage={address.activityPage}
+      landingId={wide ? 'project-activity-heading' : 'project-tab-activity'}
+    />
   )
 
   return (
@@ -213,7 +218,16 @@ export function LoadedProject({ project, search, address }: Props) {
             // region would need its own tab stop, and the page's scroll reaches its end anyway.
             className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:px-5 lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)]"
           >
-            {wide && <h2 className="font-heading font-semibold text-[15px]">Activity</h2>}
+            {wide && (
+              // Focusable from script only: an Ask link lands here (`useActivityLanding`).
+              <h2
+                id="project-activity-heading"
+                tabIndex={-1}
+                className="scroll-mt-[calc(var(--topbar-height)+1rem)] w-fit rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring font-heading font-semibold text-[15px]"
+              >
+                Activity
+              </h2>
+            )}
             {activity}
           </aside>
         )}

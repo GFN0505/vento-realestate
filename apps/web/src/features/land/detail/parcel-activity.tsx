@@ -6,10 +6,17 @@ import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TimelineItem, type TimelineMark } from '@/components/timeline-item'
 import { changeText, whenText } from '@/features/audit-log/audit-words'
+import { useActivityLanding } from '@/features/sales/use-activity-landing'
 import { ACTIVITY_PAGE_SIZE, parcelActivityQuery } from '../parcels-queries'
 import { DETAIL_COPY } from './detail-words'
 
-type Props = { parcelId: string; page: number; onPage: (page: number) => void }
+type Props = {
+  parcelId: string
+  page: number
+  onPage: (page: number) => void
+  /** What an Ask link (`?activity=1`) lands on: the column's heading, or the Activity tab. */
+  landingId: string
+}
 
 /** What the trail keeps instead of personal names and notes (security M3). */
 const KEPT_OUT = new Set(['(recorded)', '(changed)'])
@@ -31,9 +38,10 @@ function markOf(event: TimelineEvent): TimelineMark {
  * The parcel's activity (spec: the first record timeline, read from the audit trail): what
  * happened, who did it, when, and field by field what changed. Newest first, 25 a page.
  */
-export function ParcelActivity({ parcelId, page, onPage }: Props) {
+export function ParcelActivity({ parcelId, page, onPage, landingId }: Props) {
   const activity = useQuery(parcelActivityQuery(parcelId, page))
   const data = activity.data
+  useActivityLanding(landingId, data !== undefined || activity.isError)
 
   if (activity.isError && !data) {
     return (
