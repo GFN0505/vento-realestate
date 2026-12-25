@@ -175,7 +175,11 @@ describe('receipts post', () => {
         .select()
         .from(postingLinks)
         .where(eq(postingLinks.sourceId, r.receipt.id))
-      expect(links.map((l) => [l.event, l.outcome])).toEqual([
+      // No ORDER BY: rows from one transaction can come back in either order.
+      const pairs = [...links]
+        .sort((a, b) => a.event.localeCompare(b.event))
+        .map((l) => [l.event, l.outcome])
+      expect(pairs).toEqual([
         ['recorded', 'empty'],
         ['reversed', 'empty'],
       ])
