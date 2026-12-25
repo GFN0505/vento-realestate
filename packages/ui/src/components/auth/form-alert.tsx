@@ -8,6 +8,8 @@ type Props = {
   title?: string
   children: ReactNode
   action?: ReactNode
+  /** Announce it at once (`role="alert"`) even though it isn't an error. */
+  urgent?: boolean
 }
 
 const VARIANT = { error: 'destructive', success: 'success', info: 'info' } as const
@@ -18,11 +20,11 @@ const TITLE_CLASS = {
 } as const
 
 /** A form-level message: what happened, then what to do. Errors interrupt; the rest wait. */
-export function FormAlert({ variant, title, children, action }: Props) {
+export function FormAlert({ variant, title, children, action, urgent = false }: Props) {
   const Icon =
     variant === 'error' ? CircleAlertIcon : variant === 'success' ? CircleCheckIcon : InfoIcon
   return (
-    <Alert variant={VARIANT[variant]} role={variant === 'error' ? 'alert' : 'status'}>
+    <Alert variant={VARIANT[variant]} role={variant === 'error' || urgent ? 'alert' : 'status'}>
       <Icon aria-hidden="true" />
       <AlertDescription>
         <p>

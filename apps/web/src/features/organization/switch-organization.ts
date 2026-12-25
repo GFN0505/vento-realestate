@@ -17,7 +17,8 @@ export function useSwitchOrganization() {
       onMutate: () => setSwitchingOrganization(true),
       onSuccess: ({ organization, nextStep }) => {
         clearPreview()
-        const path = nextStep === 'ready' ? '/' : NEXT_STEP_PATH[nextStep]
+        // A customer's switch never answers `console` (staff have no organizations, 0023).
+        const path = nextStep === 'ready' || nextStep === 'console' ? '/' : NEXT_STEP_PATH[nextStep]
         reloadIntoOrganization(organization, path, me.user.id)
       },
       onError: (error) => {

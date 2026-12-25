@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { members, organizationPlans, sessions, twoFactors, users } from '@/db/schema'
-import { browser, testApp } from '@/test/auth-client'
+import { browser, staffBrowser, testApp } from '@/test/auth-client'
 import { uniqueEmail, uniqueSuffix } from '@/test/db'
 import { TEST_PASSWORD } from '@/test/factories'
 import { joinAsStaff, onboard, setUpTwoStep, signUpVerified } from '@/test/flows'
@@ -12,12 +12,13 @@ import { joinAsStaff, onboard, setUpTwoStep, signUpVerified } from '@/test/flows
 
 async function person(superAdmin: boolean) {
   const { app, mailer } = testApp()
-  const b = browser(app)
   if (superAdmin) {
-    // A staff account through the real staff sign-up (decision 0023).
+    // A staff account through the real staff sign-up (decision 0023), on the admin host.
+    const b = staffBrowser(app)
     const { email, userId } = await joinAsStaff(b)
     return { b, email, userId, mailer }
   }
+  const b = browser(app)
   const email = uniqueEmail('factor')
   await signUpVerified(b, mailer, email)
   await onboard(b, `Factor Homes ${uniqueSuffix()}`.slice(0, 60))

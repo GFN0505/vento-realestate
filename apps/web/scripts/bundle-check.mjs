@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { chunkClosure } from './chunk-closure.mjs'
+import { chunkClosure } from '../../../scripts/bundle/chunk-closure.mjs'
 
 const out = (text) => process.stdout.write(`${text}\n`)
 const BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB) || 200
@@ -58,8 +58,7 @@ if (total > BUDGET_KB * 1000) {
 // Code that must never reach Home's first load (plan 3c §7, 3d §8.3, console §9.1, land slices 2
 // and 3 §7):
 // the shared role rules, the roles screens, the Company sheet, My security, the WebAuthn code (it loads only when
-// someone starts a passkey action), anything of the Vento console (customers never download it),
-// the parcel page and Home's encumbrance parts (they ride Home's lazy land chunk), and Leaflet,
+// someone starts a passkey action), the parcel page and Home's encumbrance parts (they ride Home's lazy land chunk), and Leaflet,
 // the maps and the boundary editor (they load only on land screens, decision 0029). A static
 // import from the shell or Home would pull them in. Read from
 // each first-load chunk's sourcemap, so a rename or minification can't hide it.
@@ -77,8 +76,6 @@ const FORBIDDEN = [
   'security/test-data',
   '@simplewebauthn/browser',
   '@better-auth/passkey',
-  'features/console/',
-  'packages/shared/src/console/',
   '@simplewebauthn/server',
   'features/land/detail/',
   'features/land/home/',
@@ -211,21 +208,8 @@ if (cycle) {
   process.exit(1)
 }
 
-// The Vento console and the sign-in pages are different first loads. They must not carry the
-// customer shell or Home: only files they share (the offline banner, the sidebar row style).
+// The sign-in pages are a different first load. They must not carry the customer shell or Home.
 const OTHER_FIRST_LOADS = [
-  {
-    name: 'Console',
-    roots: [
-      'index.html',
-      'src/routes/console.tsx?tsr-split=component',
-      'src/routes/console/index.tsx?tsr-split=component---errorComponent---loader',
-    ],
-    // The customer More sheet and sidebar: the console reads the rows' looks from @vento/ui
-    // (sidebar-row, sheet-row), which keeps the customer shell out of its first load. (The nav
-    // table, features/shell/nav.ts, is in the entry every page loads, so it can't be listed.)
-    forbid: ['components/shell/more-sheet.tsx', 'components/shell/sidebar-nav.tsx'],
-  },
   {
     name: 'Sign-in',
     roots: [
@@ -260,8 +244,7 @@ for (const first of OTHER_FIRST_LOADS) {
       continue
     }
     for (const source of map.sources ?? []) {
-      const forbidden = [...CUSTOMER_ONLY, ...(first.forbid ?? [])]
-      if (forbidden.some((part) => source.includes(part)))
+      if (CUSTOMER_ONLY.some((part) => source.includes(part)))
         stray.push(`${first.name}: ${file}: ${source.slice(source.indexOf('src/'))}`)
     }
   }
@@ -272,6 +255,42 @@ if (stray.length > 0) {
   )
   process.exit(1)
 }
+
+// The Vento Real Estate console is its own app on its own host (decision 0067): nothing of it
+// may be anywhere in the customer build, first load or lazy. Every chunk's sourcemap is read, so
+// a lazy import of admin code, the console's contract or its schemas fails here.
+const CONSOLE_CODE = ['apps/admin/', 'packages/shared/src/console/']
+const consoleLeaks = []
+const unmapped = []
+for (const chunk of Object.values(manifest)) {
+  if (!chunk.file.endsWith('.js')) continue
+  let map
+  try {
+    map = JSON.parse(readFileSync(join(dist, `${chunk.file}.map`), 'utf8'))
+  } catch {
+    // A chunk without its map can't be checked, so the check can't pass. The bundler's own
+    // helpers have none and hold no app code (as in apps/admin/scripts/bundle-check.mjs).
+    if (!/rolldown-runtime|preload-helper/.test(chunk.file)) unmapped.push(chunk.file)
+    continue
+  }
+  for (const source of map.sources ?? []) {
+    const hit = CONSOLE_CODE.find((part) => source.includes(part))
+    if (hit) consoleLeaks.push(`${chunk.file}: ${source.slice(source.indexOf(hit))}`)
+  }
+}
+if (unmapped.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: no sourcemap for ${unmapped.join(', ')}. Build with --sourcemap (pnpm bundle:check does).\n`,
+  )
+  process.exit(2)
+}
+if (consoleLeaks.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: console code reached the customer build:\n  ${[...new Set(consoleLeaks)].join('\n  ')}\n`,
+  )
+  process.exit(1)
+}
+out('\nConsole code in the customer build: none')
 
 // Lazy chunks with budgets of their own (gzipped JS): the chunks' own code, as Vite reports a
 // route's size. Libraries they share with other screens (zod, Radix) are not counted.

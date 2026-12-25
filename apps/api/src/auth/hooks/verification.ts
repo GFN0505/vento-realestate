@@ -93,9 +93,9 @@ export async function sendResetPasswordEmail(
   ) {
     return
   }
-  // From the cutover a password link comes only from the person's own surface: a staff reset asked
+  // A password link comes only from the person's own surface: a staff reset asked
   // for on the customer page (or the reverse) sends nothing, and the screen says the same.
-  if (person && deps.consoleOnAdminHost && !kindFitsSurface(person.accountKind, deps.surface)) {
+  if (person && !kindFitsSurface(person.accountKind, deps.surface)) {
     return
   }
   const hour = await countAttempts(deps.db, 'password_reset_email', email, HOUR)

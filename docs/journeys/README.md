@@ -165,7 +165,7 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - A **passkey offer once per device** after a password sign-in; up to **10 passkeys** each.
 
 **Settled by the owner (26 Nov 2026, [admin-console](../specs/admin-console.md) spec and plan)**
-- The Vento Real Estate console is at **`/console`** on the web app's origin; entering needs a passkey or code from the last **5 minutes**; the console window closes after **15 minutes** without console activity or **8 hours**.
+- The Vento Real Estate console is at **`admin.realestate.ventoerp.com`**, its own app (decision 0067; it was `/console` on the web app's origin until 24 Dec 2026); entering needs a passkey or code from the last **5 minutes**; the console window closes after **15 minutes** without console activity or **8 hours**.
 - Console defaults: trial **30 days** (at most **90**), AI **₦150,000 a month**, a reason of at least **3 characters** on every change.
 - Change commands are **break-glass** (`--break-glass`), and every break-glass change emails all other super-admins.
 

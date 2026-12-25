@@ -6,5 +6,25 @@
     "parser": {
       "tailwindDirectives": true
     }
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@vento/shared/console": "The console is its own app (apps/admin, decision 0067); customers never download its contract."
+            },
+            "patterns": [
+              {
+                "group": ["@vento/admin", "@vento/admin/**", "**/apps/admin/**", "**/admin/src/**"],
+                "message": "The console is its own app (apps/admin, decision 0067); the customer app never imports it."
+              }
+            ]
+          }
+        }
+      }
+    }
   }
 }

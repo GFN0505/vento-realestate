@@ -5,7 +5,7 @@ import { applySessionPolicy, toPolicySession } from '@/auth/session-policy'
 import type { BaseContext } from '@/context'
 import { forbidden, notFound, organizationChanged } from '@/lib/errors'
 import { requestScope } from '@/lib/request-scope'
-import { hasSessionCookie, kindFitsSurface, surfaceRefuses } from '@/lib/surface'
+import { hasSessionCookie, kindFitsSurface } from '@/lib/surface'
 import { type OrganizationAvailability, organizationAvailability } from '@/platform/availability'
 import {
   type AuthSession,
@@ -40,7 +40,7 @@ function unauthorized(reason: 'signed_out' | 'session_expired') {
  * so the web can show the dialog and keep the page underneath.
  */
 export async function authenticate(
-  context: Pick<BaseContext, 'auth' | 'db' | 'headers' | 'surface' | 'consoleOnAdminHost'>,
+  context: Pick<BaseContext, 'auth' | 'db' | 'headers' | 'surface'>,
 ): Promise<{ user: AuthUser; session: AuthSession }> {
   const hadCookie = hasSessionCookie(context.headers.get('cookie'), context.surface)
   const result = await context.auth.api.getSession({ headers: context.headers })
@@ -70,14 +70,7 @@ export async function authenticate(
   }
   // Staff only in the console, customers only in the app (decision 0067). The cookie names
   // already keep the two apart; this holds even for a session that crossed somehow.
-  const refused = surfaceRefuses({
-    fits: kindFitsSurface(user.accountKind, context.surface),
-    enforce: context.consoleOnAdminHost,
-    rule: 'kind',
-    where: 'authed',
-    surface: context.surface,
-  })
-  if (refused) throw unauthorized('signed_out')
+  if (!kindFitsSurface(user.accountKind, context.surface)) throw unauthorized('signed_out')
   requestScope().auth.userId = user.id
   return { user, session }
 }

@@ -6,6 +6,7 @@ import { auditEvents, passkeys, sessions } from '@/db/schema'
 import { passkeyAddedAlert, passkeyCopiedAlert } from '@/email/templates/security-alert'
 import { formatDate, formatTime } from '@/lib/format'
 import { requestScope } from '@/lib/request-scope'
+import { kindFitsSurface } from '@/lib/surface'
 import { recordAccountEvent } from '@/modules/audit/audit.service'
 import { activeSuperAdmin } from '@/platform/super-admins'
 import {
@@ -197,8 +198,6 @@ export async function afterPasskeySignIn(
   ctx: PasskeySignInContext,
   cookies: SessionCookies,
   response: unknown,
-  /** The instance's account-kind rule (auth.ts): true when this kind is refused here. */
-  refusesKind: (kind: 'customer' | 'staff', where: string) => boolean,
 ): Promise<Response | undefined> {
   const code = errorCode(ctx.context.returned)
   if (code === AUTH_ERROR_CODES.AUTHENTICATION_FAILED) await reportSuspectedClone(deps, response)
@@ -217,7 +216,7 @@ export async function afterPasskeySignIn(
   if (!user) return refuse(401, 'PASSKEY_NOT_RECOGNISED')
   if (user.passwordResetRequired) return refuse(403, 'PASSWORD_RESET_REQUIRED')
   // The wrong door: a passkey proves the person as much as a password does (plan §4).
-  if (refusesKind(user.accountKind, '/passkey/verify-authentication')) {
+  if (!kindFitsSurface(user.accountKind, deps.surface)) {
     await recordWrongSurface(deps.db, user, { surface: deps.surface, method: 'passkey' })
     return refuseWith(403, wrongSurfaceBody(user.accountKind))
   }

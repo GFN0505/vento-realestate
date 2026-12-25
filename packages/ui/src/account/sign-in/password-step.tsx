@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { FingerprintIcon, LoaderCircleIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { AuthFootnote, AuthHeader } from '../../components/auth/auth-layout'
+import { AuthHeader } from '../../components/auth/auth-layout'
 import { EmailSuggestion, useEmailSuggestion } from '../../components/auth/email-suggestion'
 import { FormAlert } from '../../components/auth/form-alert'
 import { PasswordInput } from '../../components/auth/password-input'
@@ -17,6 +17,8 @@ import { formatCountdown } from './use-countdown'
 import { useDesktopAutofocus } from './use-desktop-autofocus'
 import { usePasskeySignIn } from './use-passkey-sign-in'
 import { type SignInResult, signInWithPassword } from './use-sign-in'
+import type { WrongDoor } from './wrong-door'
+import { WrongDoorAlert } from './wrong-door-text'
 
 type Values = { email: string; password: string; keepSignedIn: boolean }
 
@@ -31,6 +33,12 @@ type Props = {
   ) => void
   /** Signed in with a passkey: no email typed, no two-step code (decision 0019). */
   onPasskeySignedIn: (keepSignedIn: boolean) => void
+  /** One line under the title, e.g. who this sign-in is for. */
+  intro?: ReactNode
+  /** The small print under the buttons (the customer app's sign-up link; none for staff). */
+  footnote?: ReactNode
+  /** Shown until the next try: this app's guard signed out an account of the other kind. */
+  initialDoor?: WrongDoor | null
 }
 
 /** Board SignIn: work email, password, "Keep me signed in". No Google/Microsoft (CHANGES.md). */
@@ -39,9 +47,13 @@ export function PasswordStep({
   remembered = false,
   onResult,
   onPasskeySignedIn,
+  intro,
+  footnote,
+  initialDoor = null,
 }: Props) {
   const ids = { email: useId(), password: useId(), keep: useId(), error: useId() }
   const { failure, setFailure, secondsLeft, waiting } = useAuthFailure()
+  const [guardDoor, setGuardDoor] = useState(initialDoor)
   const form = useForm<Values>({
     defaultValues: { email: defaultEmail, password: '', keepSignedIn: false },
     shouldFocusError: true,
@@ -65,9 +77,14 @@ export function PasswordStep({
     form.setFocus('email')
   }
 
+  const door = passkey.door ?? guardDoor
+  // The wrong-door answer to the password just typed, or the guard's or a passkey's.
+  const shownDoor = failure ? (failure.kind === 'wrong-door' ? (failure.door ?? null) : null) : door
+
   const submit = form.handleSubmit(async (values) => {
     if (waiting) return
     setFailure(null)
+    setGuardDoor(null)
     passkey.clear()
     passkey.pause()
     const result = await signInWithPassword(values)
@@ -83,8 +100,10 @@ export function PasswordStep({
 
   return (
     <form method="post" onSubmit={submit} noValidate className="flex flex-col gap-[18px]">
-      <AuthHeader title="Sign in" />
-      {failure ? (
+      <AuthHeader title="Sign in">{intro}</AuthHeader>
+      {shownDoor ? (
+        <WrongDoorAlert door={shownDoor} email={failure ? form.getValues('email') : undefined} />
+      ) : failure ? (
         <FormAlert variant="error">
           <AuthFailureText failure={failure} secondsLeft={secondsLeft} />
         </FormAlert>
@@ -160,6 +179,7 @@ export function PasswordStep({
             aria-busy={passkey.pending || undefined}
             onClick={() => {
               setFailure(null)
+              setGuardDoor(null)
               void passkey.start()
             }}
           >
@@ -178,9 +198,8 @@ export function PasswordStep({
           </p>
         </div>
       )}
-      <AuthFootnote>
-        New to Vento Real Estate? <Link to="/sign-up">Create an account</Link>
-      </AuthFootnote>
+      {/* "Create an account" would send them the wrong way while the alert names the right one. */}
+      {!shownDoor && footnote}
     </form>
   )
 }

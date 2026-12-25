@@ -1,3 +1,4 @@
+import { createRouterClient } from '@orpc/server'
 import { APIError } from 'better-auth/api'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
@@ -15,9 +16,8 @@ import {
 import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { createRateLimiter } from '@/lib/rate-limit'
-import type { Surface } from '@/lib/surface'
-import { PUBLIC_PROCEDURES, appRouter as router } from '@/router'
-import { totpFromUri } from '@/test/auth-client'
+import { consoleSurfaceRouter, PUBLIC_PROCEDURES } from '@/router'
+import { testApp, totpFromUri } from '@/test/auth-client'
 import { countingDb } from '@/test/counting-db'
 import { withRollback } from '@/test/db'
 import {
@@ -29,7 +29,7 @@ import {
   setStage,
   type TestUser,
 } from '@/test/factories'
-import { type ConsoleWindowState, clientAs, consoleClientAs } from '@/test/router-client'
+import { type ConsoleWindowState, consoleClientAs, testContext } from '@/test/router-client'
 import { type SoftAuthenticator, softAuthenticator } from '@/test/soft-authenticator'
 import type { AccessContext } from './console/access.service'
 import * as access from './console/access.service'
@@ -55,7 +55,7 @@ function procedureAt(client: object, path: string): Callable {
 
 const isConsolePublic = (p: string) => (CONSOLE_PUBLIC_PROCEDURES as readonly string[]).includes(p)
 // The staff sign-up's two procedures are public (admin-console plan §1b.12): checked on their own.
-const consolePaths = procedurePaths(router).filter(
+const consolePaths = procedurePaths(consoleSurfaceRouter).filter(
   (p) => p.startsWith('console.') && !isConsolePublic(p),
 )
 const windowed = consolePaths.filter((p) => !p.startsWith('console.access.'))
@@ -65,6 +65,7 @@ const plainNotFound = {
   code: 'NOT_FOUND',
   message: "We couldn't find that. It may have been removed.",
 }
+const signedOut = { code: 'UNAUTHORIZED', data: { reason: 'signed_out' } }
 
 describe('the console access walk', () => {
   it('covers every console procedure', () => {
@@ -72,15 +73,15 @@ describe('the console access walk', () => {
     expect(consolePaths).toContain('console.access.confirm')
   })
 
-  it.each(consolePaths)('%s: a customer owner gets a plain NOT_FOUND after one read', (path) =>
+  // A customer session on the admin host is no session (decision 0067): signed out, before the
+  // console is even asked whether they are a super-admin.
+  it.each(consolePaths)('%s: a customer owner is signed out there before any read', (path) =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
       const { db, calls } = countingDb(tx)
       const { client } = consoleClientAs(db, org.owner, { activeOrganizationId: org.id })
-      const error = await procedureAt(client, path)({}).catch((e: unknown) => e)
-      expect(error).toMatchObject(plainNotFound)
-      expect((error as { data?: unknown }).data).toBeUndefined()
-      expect(calls).toEqual(['select'])
+      await expect(procedureAt(client, path)({})).rejects.toMatchObject(signedOut)
+      expect(calls).toEqual([])
     }),
   )
 
@@ -125,7 +126,7 @@ describe('the console access walk', () => {
   it('lists the staff sign-up procedures as public, and they answer without a session', () =>
     withRollback(async (tx) => {
       for (const path of CONSOLE_PUBLIC_PROCEDURES) expect(PUBLIC_PROCEDURES).toContain(path)
-      const { client } = clientAs(tx, null)
+      const { client } = consoleClientAs(tx, null)
       await expect(client.console.join.get({ token: 'x'.repeat(43) })).resolves.toMatchObject({
         status: 'expired',
         email: null,
@@ -305,15 +306,9 @@ async function storePasskey(tx: DbOrTx, user: TestUser, key: SoftAuthenticator) 
   })
 }
 
-async function passkeyAttempt(
-  tx: DbOrTx,
-  user: TestUser,
-  sign: (challenge: string) => unknown,
-  surface: Surface = 'console',
-) {
+async function passkeyAttempt(tx: DbOrTx, user: TestUser, sign: (challenge: string) => unknown) {
   // A code was proven after the passkey was added (a later one can't open the console).
   const { client } = consoleClientAs(tx, user, {
-    surface,
     window: 'closed',
     session: { secondFactorAt: new Date(Date.now() + 1000) },
   })
@@ -409,38 +404,40 @@ describe('confirming it is you with a passkey', () => {
       ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'passkey_failed' } })
     }))
 
-  // Until the cutover the console is used on the web app's host, against its relying party.
-  describe('on the app surface (the transition)', () => {
-    it("opens the window from a passkey made for the web app's origin", () =>
+  // The console lives only on the admin host (decision 0067): from the app surface there is no
+  // passkey challenge to answer, whatever origin the proof was made for.
+  describe('on the app surface', () => {
+    it('has no route to the passkey challenge on the customer host', async () => {
+      const { app } = testApp()
+      for (const path of ['passkeyOptions', 'confirm']) {
+        const res = await app.request(`/rpc/console/access/${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', host: new URL(env.WEB_ORIGIN).host },
+          body: '{}',
+        })
+        expect(res.status, path).toBe(404)
+      }
+    })
+
+    // Even with the console router mounted on the app surface, a staff session there is no
+    // session (decision 0067), so neither half of the proof is reached.
+    it('refuses the challenge even if the console router were mounted there', () =>
       withRollback(async (tx) => {
         const admin = await createSuperAdmin(tx)
         const key = softAuthenticator(env.WEB_ORIGIN)
         await storePasskey(tx, admin, key)
-        const { client, response } = await passkeyAttempt(
-          tx,
-          admin,
-          (challenge) => key.signIn({ challenge }),
-          'app',
-        )
+        const context = testContext(tx, admin, {
+          surface: 'app',
+          session: { secondFactorAt: new Date(Date.now() + 1000) },
+        })
+        const client = createRouterClient(consoleSurfaceRouter, { context })
+        await expect(client.console.access.passkeyOptions()).rejects.toMatchObject(signedOut)
         await expect(
-          client.console.access.confirm({ method: 'passkey', response }),
-        ).resolves.toMatchObject({ window: 'open' })
-      }))
-
-    it("refuses a passkey made for the admin host's origin", () =>
-      withRollback(async (tx) => {
-        const admin = await createSuperAdmin(tx)
-        const key = softAuthenticator(env.ADMIN_ORIGIN)
-        await storePasskey(tx, admin, key)
-        const { client, response } = await passkeyAttempt(
-          tx,
-          admin,
-          (challenge) => key.signIn({ challenge }),
-          'app',
-        )
-        await expect(
-          client.console.access.confirm({ method: 'passkey', response }),
-        ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'passkey_failed' } })
+          client.console.access.confirm({
+            method: 'passkey',
+            response: key.signIn({ challenge: 'x' }) as Record<string, unknown>,
+          }),
+        ).rejects.toMatchObject(signedOut)
       }))
   })
 
@@ -474,7 +471,7 @@ describe('removing a super-admin', () => {
       expect(await tx.select().from(accounts).where(eq(accounts.userId, tunde.id))).toEqual([])
       const { client } = consoleClientAs(tx, tunde)
       await expect(client.console.plans.list()).rejects.toMatchObject(plainNotFound)
-      await expect(clientAs(tx, tunde).client.account.me()).resolves.toMatchObject({
+      await expect(consoleClientAs(tx, tunde).client.account.me()).resolves.toMatchObject({
         console: null,
       })
     }))
@@ -556,7 +553,6 @@ describe('console confirm limits (L3, L4)', () => {
       mailer: createMemoryTransport(),
       rateLimiter: createRateLimiter(true),
       featureStore: liveFeatureStore(tx),
-      surface: 'console' as const,
       authApi: {
         verifyTOTP: async () => ({}),
         verifyBackupCode: async () => ({}),

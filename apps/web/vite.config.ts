@@ -40,18 +40,20 @@ const FIRST_SCREEN = [
 
 /*
  * The app shell's own files (top bar, sidebar, switchers, shortcuts), merged into one file to save
- * the small files' gzip overhead. Only files that no sign-in, console or Home-only code needs on
- * its own: the console's leaves live in SHELL_COMMON_FILES, and Home's page
- * parts stay in Home's route chunk, so neither drags the other in (bundle-check guards both).
+ * the small files' gzip overhead. Only files that no sign-in or Home-only code needs on its own:
+ * the leaves pages outside the shell also use live in SHELL_COMMON_FILES, and Home's page parts
+ * stay in Home's route chunk, so neither drags the other in (bundle-check guards both).
  */
 const SHELL_FILES = [
   'components/shell/(?:app-shell|top-bar|sidebar|sidebar-nav|mobile-tabs|nav-sheet|search-button|entity-switcher|organization-switcher|user-menu|two-step-banner|preview-banner)\\.tsx',
   'features/shell/(?:use-shortcuts|use-shell-sync|shortcuts)\\.ts',
   'features/availability/use-availability-sync\\.ts',
 ].map((part) => new RegExp(part))
-// Shell leaves the console shares: its layout reuses the banner, the sidebar row's look and focus
-// handling, and the More sheet (both shells') reads shell-ui. Kept apart so the console never
-// downloads the customer shell, and the customer shell still gets them in one file.
+// Shell leaves that pages outside the shell use too: sign-out (from onboarding and two-step setup)
+// clears recent pages, and the signed-out 404 reads shell-ui. Kept apart so those never download
+// the whole shell, and the shell still gets them in one file. (The console used them too until it
+// became its own app, decision 0067; folding them into SHELL_FILES saves ~1.6 KB on Home but drags
+// the shell into those pages. Measured 24 Dec 2026, left as is.)
 const SHELL_COMMON_FILES = [
   'components/shell/approvals-count\\.tsx',
   'features/shell/(?:shell-ui|recent-pages|use-page-title)\\.ts',
@@ -164,10 +166,9 @@ export default defineConfig({
           groups: [
             { name: 'vendor', test: /[\\/]node_modules[\\/]/, tags: ['$initial'], priority: 2 },
             { name: 'index', tags: ['$initial'], priority: 1 },
-            // The app shell's own files (see SHELL_FILES). Every signed-in page except the
-            // console loads them before it paints, so one file saves the small files' gzip
-            // overhead. Named files only: anything lazy (the ⌘K palette, menus, dialogs) or
-            // shared with sign-in or the console must stay out of it.
+            // The app shell's own files (see SHELL_FILES). Every signed-in page loads them before
+            // it paints, so one file saves the small files' gzip overhead. Named files only:
+            // anything lazy (the ⌘K palette, menus, dialogs) or shared with sign-in must stay out.
             {
               name: 'shell-common',
               test: SHELL_COMMON_TEST,
@@ -193,7 +194,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    // Same origin in development: no CORS, and auth cookies just work.
+    // Same origin in development: no CORS, and auth cookies just work. The string form rewrites
+    // Host to the API's own; the API reads any host other than ADMIN_ORIGIN's as the customer
+    // surface, which this is (decision 0067). The admin app's proxy keeps Host (apps/admin).
     // /p is the public price sheet and /apply the application form, both drawn by the API
     // (decisions 0044 and 0046); /apply.js is this app's (devApplyScript).
     proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl, '/p/': apiUrl, '/apply/': apiUrl },

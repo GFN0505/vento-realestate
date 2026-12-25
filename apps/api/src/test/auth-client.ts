@@ -3,24 +3,18 @@ import { createApp } from '@/app'
 import { createAuth } from '@/auth/auth'
 import { db } from '@/db/client'
 import { createMemoryTransport } from '@/email/transports/memory'
-import { CONSOLE_ON_ADMIN_HOST, originFor, type Surface } from '@/lib/surface'
+import { originFor, type Surface } from '@/lib/surface'
 import type { FeatureStore } from '@/platform/feature-store'
 
-/**
- * A real app (both surfaces' Better Auth instances included) with emails kept in memory.
- * `consoleOnAdminHost` turns the surface rules on (CONSOLE_ON_ADMIN_HOST by default).
- */
-export function testApp(
-  options: { rateLimit?: boolean; features?: FeatureStore; consoleOnAdminHost?: boolean } = {},
-) {
+/** A real app (both surfaces' Better Auth instances included) with emails kept in memory. */
+export function testApp(options: { rateLimit?: boolean; features?: FeatureStore } = {}) {
   const mailer = createMemoryTransport()
   const { features } = options
-  const consoleOnAdminHost = options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
   const rateLimit = options.rateLimit ?? false
-  const common = { db, mailer, rateLimit, features, consoleOnAdminHost }
+  const common = { db, mailer, rateLimit, features }
   const auth = createAuth({ ...common, surface: 'app' })
   const consoleAuth = createAuth({ ...common, surface: 'console' })
-  const app = createApp({ db, mailer, auth, consoleAuth, features, consoleOnAdminHost })
+  const app = createApp({ db, mailer, auth, consoleAuth, features })
   return { app, mailer, auth, consoleAuth }
 }
 
@@ -93,6 +87,11 @@ export function browser(
       return { status: res.status, body: res.json?.json as Record<string, unknown> }
     },
   }
+}
+
+/** A browser on the admin host, where staff sign in and use the console (decision 0067). */
+export function staffBrowser(app: App, userAgent?: string): ReturnType<typeof browser> {
+  return browser(app, userAgent, { surface: 'console' })
 }
 
 /** The 6-digit code an authenticator app would show for an otpauth:// URI (RFC 6238). */

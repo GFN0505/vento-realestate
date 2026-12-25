@@ -28,7 +28,7 @@ import type { Mailer } from '@/email/mailer'
 import { badRequest, notFound, tooManyRequests } from '@/lib/errors'
 import type { RateLimiter } from '@/lib/rate-limit'
 import { requestScope } from '@/lib/request-scope'
-import { originFor, type Surface } from '@/lib/surface'
+import { originFor } from '@/lib/surface'
 import { recordAccountEvent } from '@/modules/audit/audit.service'
 import type { FeatureStore } from '../feature-store'
 import type { ActiveSuperAdmin } from '../super-admins'
@@ -45,11 +45,6 @@ export type AccessContext = {
   mailer: Mailer
   rateLimiter: RateLimiter
   featureStore: FeatureStore
-  /**
-   * The surface the console is used on: its passkey relying party checks the proof. The web
-   * app's until the cutover, the admin host's after (decision 0067).
-   */
-  surface: Surface
   authApi: Pick<AuthServerApi, 'verifyTOTP' | 'verifyBackupCode' | 'viewBackupCodes'>
   /** Better Auth's key for the stored authenticator secret, to refuse a replayed code (L4). */
   totpKey?: () => Promise<TotpKey | undefined>
@@ -129,6 +124,15 @@ export async function open(ctx: AccessContext, now = new Date()): Promise<Consol
   return openWindow(ctx, 'recent_proof', now)
 }
 
+/**
+ * The console's passkey relying party: always the admin host's, never the request's, so a proof
+ * made for the web app (or a request that claims another surface) can't open the window
+ * (decisions 0019, 0067).
+ */
+function consoleRelyingParty(): ReturnType<typeof webAuthnSettings> {
+  return webAuthnSettings(originFor('console'))
+}
+
 /** WebAuthn options for this person's passkeys; the challenge is bound to this session. */
 export async function passkeyOptions(
   ctx: AccessContext,
@@ -139,8 +143,7 @@ export async function passkeyOptions(
   if (await passkeysSwitchedOff(ctx.featureStore)) throw notFound()
   const credentials = await passkeyIds(ctx.db, ctx.user.id)
   if (credentials.length === 0) throw notFound()
-  // TODO(console-own-app PR 4): pin to originFor('console') once the console leaves the app host.
-  const settings = webAuthnSettings(originFor(ctx.surface))
+  const settings = consoleRelyingParty()
   const options = await generateAuthenticationOptions({
     rpID: settings.rpID,
     userVerification: settings.userVerification,
@@ -204,8 +207,7 @@ async function verifyPasskey(ctx: AccessContext, response: Record<string, unknow
       'This passkey was added after you last used a code. Use a code from your authenticator app this time.',
     )
   }
-  // TODO(console-own-app PR 4): pin to originFor('console') once the console leaves the app host.
-  const settings = webAuthnSettings(originFor(ctx.surface))
+  const settings = consoleRelyingParty()
   let newCounter: number
   try {
     const result = await verifyAuthenticationResponse({

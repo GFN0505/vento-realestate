@@ -63,6 +63,9 @@ function aiBudget(value: unknown): string | null {
   return budget === null ? null : `${nairaText(budget)} a month`
 }
 
+/** "a Growth", "an Enterprise": plan names are proper nouns, so the article follows the sound. */
+export const withArticle = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+
 export function describePlatformEvent(e: DescribableEvent): EventWords {
   const org = e.organizationName ?? 'an organization'
   const feature = featureName(e.targetKey)
@@ -96,7 +99,7 @@ export function describePlatformEvent(e: DescribableEvent): EventWords {
       }
     case 'plan.trial_started': {
       const plan = (field(e.after, 'plan') ?? '').replace(/ v\d+$/, '')
-      return { summary: `Started ${plan ? `a ${plan}` : 'a'} trial for ${org}`, change: null }
+      return { summary: `Started ${plan ? withArticle(plan) : 'a'} trial for ${org}`, change: null }
     }
     case 'plan.trial_cancelled':
       return { summary: `Ended ${org}'s trial`, change: null }

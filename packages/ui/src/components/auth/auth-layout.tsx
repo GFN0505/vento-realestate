@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 import { VentoMark } from '../vento-mark'
-import { BrandPanel } from './brand-panel'
+import { type BrandCopy, BrandPanel } from './brand-panel'
 
 export { LEGAL_LINKS } from './brand-panel'
 
@@ -12,16 +12,18 @@ type Props = {
   back?: { label: string; onClick: () => void } | undefined
   /** Wider form column, for onboarding and two-step setup. */
   wide?: boolean
+  /** The desktop panel's words; the customer app's by default. */
+  brand?: BrandCopy | undefined
 }
 
 /**
  * Sign-in, sign-up and the other "front door" screens: a navy brand panel beside a form on
  * desktop (boards SignIn, SignUp, …), and the form alone under a small header on phones.
  */
-export function AuthLayout({ children, back, wide = false }: Props) {
+export function AuthLayout({ children, back, wide = false, brand }: Props) {
   return (
     <div className="min-h-dvh bg-card lg:grid lg:grid-cols-2">
-      <BrandPanel />
+      <BrandPanel brand={brand} />
       {/*
        * Desktop: a fixed top offset that sits a sign-in-sized form a little above the middle.
        * Not flex-centred, so an error alert appearing grows the form downwards and nothing

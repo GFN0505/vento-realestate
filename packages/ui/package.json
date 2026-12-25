@@ -32,6 +32,7 @@
     "./account/sign-in/request-link-form": "./src/account/sign-in/request-link-form.tsx",
     "./account/sign-in/reset-password-form": "./src/account/sign-in/reset-password-form.tsx",
     "./account/sign-in/two-step-check": "./src/account/sign-in/two-step-check.tsx",
+    "./account/sign-in/wrong-door-text": "./src/account/sign-in/wrong-door-text.tsx",
     "./account/two-step/two-step-setup-ui": "./src/account/two-step/two-step-setup-ui.ts",
     "./account/two-step/use-two-step-setup": "./src/account/two-step/use-two-step-setup.ts",
     "./account/two-step/*": "./src/account/two-step/*.tsx",

@@ -26,6 +26,7 @@ import { formatCountdown } from './sign-in/use-countdown'
 import { usePasskeySignIn } from './sign-in/use-passkey-sign-in'
 import { signInWithPassword } from './sign-in/use-sign-in'
 import { whoSignedIn } from './sign-in/who-signed-in'
+import { WrongDoorAlert } from './sign-in/wrong-door-text'
 
 /**
  * Board SessionExpired: a dialog over the page (full screen on phones), so whatever the person
@@ -38,18 +39,20 @@ type Props = {
    * Runs before the reload or the move to sign-in.
    */
   onSomeoneElse: () => void
+  /** Who resets a lost authenticator, for the two-step step's help line (staff: another super-admin). */
+  resetBy?: string
 }
 
-export function SessionExpiredDialog({ onSomeoneElse }: Props) {
+export function SessionExpiredDialog({ onSomeoneElse, resetBy }: Props) {
   const open = useSessionExpired()
   const queryClient = useQueryClient()
   const { orpc } = useVentoClient()
   const me = queryClient.getQueryData<Me>(orpc.account.me.queryKey())
   if (!open || !me) return null
-  return <ExpiredDialog email={me.user.email} onSomeoneElse={onSomeoneElse} />
+  return <ExpiredDialog email={me.user.email} onSomeoneElse={onSomeoneElse} resetBy={resetBy} />
 }
 
-function ExpiredDialog({ email, onSomeoneElse }: Props & { email: string }) {
+function ExpiredDialog({ email, onSomeoneElse, resetBy }: Props & { email: string }) {
   const id = useId()
   const queryClient = useQueryClient()
   const { orpc } = useVentoClient()
@@ -132,14 +135,20 @@ function ExpiredDialog({ email, onSomeoneElse }: Props & { email: string }) {
         {stage === 'password' ? (
           <form method="post" onSubmit={submit} noValidate>
             <DialogBody>
-              {(failure || error || passkey.message) && (
-                <FormAlert variant="error">
-                  {failure ? (
-                    <AuthFailureText failure={failure} secondsLeft={secondsLeft} />
-                  ) : (
-                    (error ?? passkey.message)
-                  )}
-                </FormAlert>
+              {failure?.kind === 'wrong-door' && failure.door ? (
+                <WrongDoorAlert door={failure.door} email={email} />
+              ) : passkey.door && !failure && !error ? (
+                <WrongDoorAlert door={passkey.door} email={email} />
+              ) : (
+                (failure || error || passkey.message) && (
+                  <FormAlert variant="error">
+                    {failure ? (
+                      <AuthFailureText failure={failure} secondsLeft={secondsLeft} />
+                    ) : (
+                      (error ?? passkey.message)
+                    )}
+                  </FormAlert>
+                )
               )}
               <Field>
                 <FieldLabel htmlFor={id} className="[overflow-wrap:anywhere]">
@@ -206,6 +215,7 @@ function ExpiredDialog({ email, onSomeoneElse }: Props & { email: string }) {
             <TwoStepCheck
               compact
               email={email}
+              resetBy={resetBy}
               onSignedIn={done}
               onRestart={(message) => {
                 setStage('password')

@@ -59,6 +59,7 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Approved Claude Design export (419 boards) with design notes, tokens and a screen inventory linked to each board.
 
 ### Changed
+- Vento Real Estate staff now sign in to the console at its own address, admin.realestate.ventoerp.com, with their own sign-in, password reset and two-step pages. Console pages lose `/console` from their address (the Dashboard is the address itself), and realestate.ventoerp.com/console is now an ordinary page not found. When a staff account's correct password is typed on the customer sign-in, the page says where to sign in instead.
 - Roles & permissions: a new **Accounting** line (chart of accounts, journals, trial balance, statements, month locking and FX rates). Owner, Admin and Finance have full Accounting; every other role has none until you give it. Invitations for Owner, Admin and Finance now list Accounting under *Can approve*. Finance's own line now reads "Receipts, bank accounts, bills, tax".
 - A custom role with more than View in Accounting now requires two-step sign-in, as Finance and HR already do.
 - Companies: archiving a company whose parcels have an active encumbrance is refused straight away, saying how many parcels need clearing first.

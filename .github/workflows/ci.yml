@@ -107,9 +107,15 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Home's first load (gzipped) must stay under 200 KB; prints each chunk's size.
+      # Home's first load (gzipped) must stay under 200 KB; prints each chunk's size. It also
+      # fails if any console code reaches the customer build (decision 0067).
       - name: Bundle size
         run: pnpm --filter @vento/web bundle:check
+
+      # The admin app's own: the Dashboard and Sign-in first loads, per-route chunks, and nothing
+      # of the customer app's heavy libraries.
+      - name: Admin bundle size
+        run: pnpm --filter @vento/admin bundle:check
 
   # The shard count is set here, once: the matrix, the job names and `--shard` all read it.
   e2e-plan:

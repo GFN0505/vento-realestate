@@ -3,7 +3,8 @@ import { CURRENT_TERMS_VERSION } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { invitations, members, platformAdmins, platformAuditEvents, users } from '@/db/schema'
-import { createInvitations } from '@/modules/invitations/invitations.service'
+import { acceptInvitation, createInvitations } from '@/modules/invitations/invitations.service'
+import { createOrganization as setUpOrganization } from '@/modules/onboarding/onboarding.service'
 import { uniqueEmail, withRollback } from '@/test/db'
 import {
   contextFor,
@@ -20,12 +21,23 @@ import { list as listActivity } from './console/activity.service'
 // One email, one kind of account (decision 0023, admin-console plan §1b.2).
 
 describe('a staff account on the customer side', () => {
+  // On the customer host a staff session is no session (decision 0067); the service's own rule
+  // stays behind it.
   it("can't set up an organization", () =>
     withRollback(async (tx) => {
       const ada = await createSuperAdmin(tx)
+      const input = {
+        name: 'Ada Homes Ltd',
+        headOfficeState: 'Lagos',
+        financialYearStartMonth: 1,
+      } as const
       const { client } = clientAs(tx, ada)
+      await expect(client.onboarding.createOrganization(input)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+        data: { reason: 'signed_out' },
+      })
       await expect(
-        client.onboarding.createOrganization({ name: 'Ada Homes Ltd', headOfficeState: 'Lagos' }),
+        setUpOrganization(tx, { user: ada, sessionId: null }, input),
       ).rejects.toMatchObject({ code: 'FORBIDDEN', data: { reason: 'staff_account' } })
     }))
 
@@ -81,6 +93,11 @@ describe('customer invitations to a staff email', () => {
         hasAccount: true,
       })
       await expect(clientAs(tx, staff).client.invitations.accept({ token })).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+        data: { reason: 'signed_out' },
+      })
+      const session = { id: randomUUID() }
+      await expect(acceptInvitation(tx, { user: staff, session }, token)).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'staff_account' },
         message: "This email can't be invited. Use a different email.",

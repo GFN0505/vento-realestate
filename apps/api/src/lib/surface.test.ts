@@ -6,7 +6,6 @@ import {
   kindFitsSurface,
   originFor,
   surfaceOf,
-  surfaceRefuses,
   withoutSessionCookie,
 } from './surface'
 
@@ -87,13 +86,6 @@ describe('account kind and surface', () => {
     expect(kindFitsSurface('customer', 'app')).toBe(true)
     expect(kindFitsSurface('staff', 'app')).toBe(false)
     expect(kindFitsSurface('customer', 'console')).toBe(false)
-  })
-
-  it('refuses a misfit only with the switch on', () => {
-    const rule = { rule: 'kind', where: 'test', surface: 'app' } as const
-    expect(surfaceRefuses({ ...rule, fits: false, enforce: true })).toBe(true)
-    expect(surfaceRefuses({ ...rule, fits: false, enforce: false })).toBe(false)
-    expect(surfaceRefuses({ ...rule, fits: true, enforce: true })).toBe(false)
   })
 })
 

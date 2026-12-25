@@ -6,6 +6,7 @@ import {
   PASSWORD_RULE_KEYS,
   type PasswordErrorCode,
 } from '@vento/shared'
+import { type WrongDoor, wrongDoorFrom } from '../account/sign-in/wrong-door'
 import type { ServerPasswordIssues } from '../components/auth/password-rules'
 
 /**
@@ -20,6 +21,8 @@ export type AuthClientError = {
   status: number
   lockedUntil?: string | undefined
   retryAfterSeconds?: number | undefined
+  /** STAFF_ACCOUNT_ELSEWHERE / CUSTOMER_ACCOUNT_ELSEWHERE: the other host's origin. */
+  signInAt?: unknown
 }
 
 const timeInLagos = new Intl.DateTimeFormat('en-GB', {
@@ -117,6 +120,10 @@ export function authErrorMessage(error: AuthClientError, step: Step = 'general')
     // A super-admin minting a new second factor needs a fresh code or passkey, not a password.
     case C.SECOND_FACTOR_REQUIRED:
       return AUTH_ERROR_MESSAGES.SECOND_FACTOR_REQUIRED
+    // Our own copy, naming the other host (decision 0067); screens with a form link it instead.
+    case C.STAFF_ACCOUNT_ELSEWHERE:
+    case C.CUSTOMER_ACCOUNT_ELSEWHERE:
+      return error.message || GENERIC_ERROR
   }
   if (error.status === 429) return COPY.tooManyRequests
   if (error.status === 401 && step === 'sign-in') return COPY.wrongPassword
@@ -135,8 +142,10 @@ export function retryAfterSeconds(error: object): number | null {
  * lockout and rate limits carry the moment the person can try again.
  */
 export type AuthFailure = {
-  kind: 'wrong-password' | 'locked' | 'rate-limited' | 'other'
+  kind: 'wrong-password' | 'locked' | 'rate-limited' | 'wrong-door' | 'other'
   message: string
+  /** `wrong-door`: whose account it is and where it signs in (decision 0067). */
+  door?: WrongDoor
   /** Epoch ms when trying again makes sense, or null. */
   until: number | null
   /** What was wrong too often: drives "Too many wrong passwords / codes". */
@@ -152,6 +161,8 @@ export function toAuthFailure(
   retryAfter: number | null = null,
 ): AuthFailure {
   const lockedBy = step === 'sign-in' ? 'passwords' : 'codes'
+  const door = wrongDoorFrom(error)
+  if (door) return { kind: 'wrong-door', message: error.message ?? '', until: null, lockedBy, door }
   const message = authErrorMessage(error, step)
   if (isLocked(error)) {
     const parsed = error.lockedUntil ? Date.parse(error.lockedUntil) : Number.NaN

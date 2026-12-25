@@ -1,7 +1,8 @@
+import { createRouterClient } from '@orpc/server'
 import type { ProcedureMeta } from '@vento/shared'
 import { isFeatureKey } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { CONSOLE_ON_ADMIN_HOST, originFor } from '@/lib/surface'
+import { originFor } from '@/lib/surface'
 import { staticFeatureStore } from '@/platform/feature-store'
 import { loadSnapshot } from '@/platform/snapshot'
 import {
@@ -103,7 +104,15 @@ describe('router per surface (decision 0067)', () => {
   it('gives the console surface the console and exactly the personal list', () => {
     const outside = consolePaths.filter((p) => !isConsole(p))
     expect(outside.sort()).toEqual([...CONSOLE_SURFACE_PERSONAL].sort())
-    expect(consolePaths.filter(isConsole).sort()).toEqual(appPaths.filter(isConsole).sort())
+    expect(consolePaths.filter(isConsole).length).toBeGreaterThan(25)
+  })
+
+  // Decision 0021: console procedures are marked `area: 'console'`, carry no feature, and only
+  // they are marked.
+  it.each(consolePaths)('%s is marked console exactly when it sits under console.', (path) => {
+    const meta = metaAt(consoleSurfaceRouter, path)
+    expect(meta.area === 'console', path).toBe(isConsole(path))
+    if (isConsole(path)) expect(meta.feature, path).toBeNull()
   })
 
   it('keeps every console-surface personal procedure free of an organization', () => {
@@ -113,10 +122,21 @@ describe('router per surface (decision 0067)', () => {
     }
   })
 
-  // The switch and the router land together (PR 4): with the console on its own host, the app
-  // surface holds no console procedure, not even the public staff sign-up.
-  it('holds the console on the app surface exactly while the console still lives there', () => {
-    expect(appPaths.some(isConsole)).toBe(!CONSOLE_ON_ADMIN_HOST)
+  // The console lives on its own host: the app surface holds no console procedure, not even the
+  // public staff sign-up.
+  it('holds no console procedure on the app surface', () => {
+    expect(appPaths.filter(isConsole)).toEqual([])
+    for (const path of appPaths) expect(metaAt(appRouter, path).area, path).not.toBe('console')
+  })
+
+  it('has no route for a console procedure on the app host', async () => {
+    const { app } = testApp()
+    const res = await app.request('/rpc/console/dashboard/get', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    expect(res.status).toBe(404)
   })
 
   it.each(anonymousOnConsole)('%s refuses an anonymous caller on the admin host', async (path) => {
@@ -167,22 +187,37 @@ describe('staff walk (decision 0023)', () => {
   // Every customer procedure: built on `member` or `memberPendingTwoStep`.
   const customer = paths.filter((p) => !isPublic(p) && !isPersonal(p) && !isConsole(p))
 
-  // A database that throws on use proves the refusal comes before any membership read or write.
+  const staff = {
+    id: '01936f1e-8b2a-7c3d-9e4f-000000000004',
+    name: 'Ada Okafor',
+    email: 'ada@ventoerp.com',
+    twoFactorEnabled: true,
+    accountKind: 'staff',
+  } as TestUser
+
+  // Two layers, each walked on its own (decision 0067). First: on the app host a staff session is
+  // no session at all (`authed`). A database that throws on use proves the refusal comes before
+  // any membership read or write.
   it.each(customer)(
-    '%s answers a staff account NOT_FOUND before touching the database',
+    '%s answers a staff account UNAUTHORIZED before touching the database',
     async (path) => {
-      const staff = {
-        id: '01936f1e-8b2a-7c3d-9e4f-000000000004',
-        name: 'Ada Okafor',
-        email: 'ada@ventoerp.com',
-        twoFactorEnabled: true,
-        accountKind: 'staff',
-      } as TestUser
       const { client } = clientAs(throwingDb(), staff)
       await expect(procedureAt(client, path)({})).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: "We couldn't find that. It may have been removed.",
+        code: 'UNAUTHORIZED',
+        data: { reason: 'signed_out' },
       })
+    },
+  )
+
+  // Second, behind it: should a staff session ever pass `authed` into a customer procedure (here
+  // a console-surface context on the app router, which the hosts never pair), `member` answers
+  // NOT_FOUND from the session's user, still before any query (decision 0023).
+  it.each(customer)(
+    '%s answers a staff session that got past authed NOT_FOUND before touching the database',
+    async (path) => {
+      const context = testContext(throwingDb(), staff, { surface: 'console' })
+      const client = createRouterClient(appRouter, { context })
+      await expect(procedureAt(client, path)({})).rejects.toMatchObject({ code: 'NOT_FOUND' })
     },
   )
 })
@@ -238,13 +273,6 @@ describe('feature declaration walk (decision 0016)', () => {
     const meta = metaAt(router, path)
     expect(Object.hasOwn(meta, 'feature'), path).toBe(true)
     expect(meta.feature === null || isFeatureKey(meta.feature ?? '')).toBe(true)
-  })
-
-  // Decision 0021: console procedures are marked `area: 'console'` and only they are.
-  it.each(paths)('%s is marked console exactly when it sits under console.', (path) => {
-    const meta = metaAt(router, path)
-    expect(meta.area === 'console', path).toBe(isConsole(path))
-    if (isConsole(path)) expect(meta.feature, path).toBeNull()
   })
 
   it('never gates a public or personal procedure', () => {

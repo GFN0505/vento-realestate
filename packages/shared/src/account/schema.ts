@@ -14,7 +14,7 @@ export const nextStep = z.enum([
   'onboarding_entity',
   'two_step_setup',
   'ready',
-  /** An active super-admin (a staff account): the Vento Real Estate console (`/console`). */
+  /** An active super-admin (a staff account), on the admin host only: the console's Dashboard (decision 0067). */
   'console',
 ])
 export type NextStep = z.infer<typeof nextStep>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describePlatformEvent } from './describe'
+import { describePlatformEvent, withArticle } from './describe'
 
 const base = { targetType: 'organization', organizationName: 'Lekki Partners Ltd' }
 
@@ -119,5 +119,12 @@ describe('describePlatformEvent', () => {
         ...event,
       }),
     ).toEqual({ summary, change: null })
+  })
+})
+
+describe('withArticle', () => {
+  it('reads "an Enterprise" and "a Growth"', () => {
+    expect(withArticle('Enterprise')).toBe('an Enterprise')
+    expect(withArticle('Growth')).toBe('a Growth')
   })
 })

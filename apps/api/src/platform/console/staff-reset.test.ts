@@ -4,7 +4,7 @@ import { addAttempt } from '@/auth/security-store'
 import { db } from '@/db/client'
 import { platformAdmins, platformAuditEvents, staffInvitations, users } from '@/db/schema'
 import { runWithRequestScope } from '@/lib/request-scope'
-import { browser, linkFromEmail, testApp, totpFromUri } from '@/test/auth-client'
+import { linkFromEmail, staffBrowser, testApp, totpFromUri } from '@/test/auth-client'
 import { uniqueEmail } from '@/test/db'
 import { createStaffInvitation, createSuperAdmin, TEST_PASSWORD } from '@/test/factories'
 import { joinAsStaff, setUpTwoStep, signIn } from '@/test/flows'
@@ -19,7 +19,7 @@ type App = ReturnType<typeof testApp>['app']
 
 async function tokenFromLink(app: App, link: string): Promise<string> {
   const url = new URL(link)
-  const res = await app.request(`${url.pathname}${url.search}`)
+  const res = await app.request(`${url.pathname}${url.search}`, { headers: { host: url.host } })
   return new URL(res.headers.get('location') ?? '', 'http://x').searchParams.get('token') ?? ''
 }
 
@@ -32,8 +32,9 @@ const actorFor = (admin: { id: string; name: string }, channel: 'console' | 'com
 
 describe('after a super-admin two-step reset (audit M1)', () => {
   it('a password alone neither signs in nor opens the console; the inbox link and a new code do, with a fresh check', async () => {
-    const { app, mailer, auth } = testApp()
-    const tunde = browser(app)
+    // Staff resets go through the console instance, as the console and the command line do.
+    const { app, mailer, consoleAuth: auth } = testApp()
+    const tunde = staffBrowser(app)
     const { email, userId } = await joinAsStaff(tunde, 'Tunde Bello')
     const ada = await createSuperAdmin(db, { email: uniqueEmail('ada.m1') })
     await resetSuperAdminTwoStep(db, actorFor(ada, 'command'), {
@@ -42,7 +43,7 @@ describe('after a super-admin two-step reset (audit M1)', () => {
       allowSelf: true,
     })
     // The password someone may hold is no longer enough.
-    const blocked = await signIn(browser(app), email)
+    const blocked = await signIn(staffBrowser(app), email)
     expect(blocked.status).toBe(403)
     expect(blocked.json.code).toBe('PASSWORD_RESET_REQUIRED')
     // The inbox is the proof: the reset's own link sets a new password.
@@ -59,10 +60,11 @@ describe('after a super-admin two-step reset (audit M1)', () => {
     )
     const token = await tokenFromLink(app, linkFromEmail(mailer, email, 'reset_password'))
     expect(
-      (await browser(app).auth('/reset-password', { token, newPassword: NEW_PASSWORD })).status,
+      (await staffBrowser(app).auth('/reset-password', { token, newPassword: NEW_PASSWORD }))
+        .status,
     ).toBe(200)
     // New password, new authenticator: still not fresh proof for the console.
-    const b = browser(app)
+    const b = staffBrowser(app)
     expect((await signIn(b, email, NEW_PASSWORD)).status).toBe(200)
     await setUpTwoStep(b, NEW_PASSWORD)
     const opened = await b.rpc('console/access/open')
@@ -72,7 +74,7 @@ describe('after a super-admin two-step reset (audit M1)', () => {
 
   it('a staff sign-up’s first set-up still opens the console without asking again', async () => {
     const { app } = testApp()
-    const b = browser(app)
+    const b = staffBrowser(app)
     await joinAsStaff(b)
     expect((await b.rpc('console/access/open')).body).toMatchObject({
       window: 'open',
@@ -81,7 +83,7 @@ describe('after a super-admin two-step reset (audit M1)', () => {
   })
 
   it('sends the reset link even when the inbox reached its hourly cap (audit L7)', async () => {
-    const { mailer, auth } = testApp()
+    const { mailer, consoleAuth: auth } = testApp()
     const ada = await createSuperAdmin(db, {
       email: uniqueEmail('ada.l7'),
       password: TEST_PASSWORD,
@@ -112,12 +114,12 @@ describe('after a super-admin two-step reset (audit M1)', () => {
 describe('a removed super-admin re-invited (review 3, audit L1)', () => {
   it('joins again on the same account, with a new password that is not an old one', async () => {
     const { app } = testApp()
-    const first = browser(app)
+    const first = staffBrowser(app)
     const { email, userId } = await joinAsStaff(first, 'Kemi Ojo')
     const ada = await createSuperAdmin(db, { email: uniqueEmail('ada.rejoin') })
     await revokeSuperAdmin(db, actorFor(ada, 'console'), { userId, reason: 'Left the team' })
     const invitation = await createStaffInvitation(db, { email, name: 'Kemi Ojo', invitedBy: ada })
-    const b = browser(app)
+    const b = staffBrowser(app)
     const reused = await b.rpc('console/join/start', {
       token: invitation.token,
       password: TEST_PASSWORD,
@@ -151,7 +153,7 @@ describe('a join that did not land at set-up (review minor)', () => {
     const ada = await createSuperAdmin(db, { email: uniqueEmail('ada.retry') })
     const email = uniqueEmail('retry')
     const invitation = await createStaffInvitation(db, { email, invitedBy: ada })
-    const b = browser(app)
+    const b = staffBrowser(app)
     await b.rpc('console/join/start', {
       token: invitation.token,
       name: 'Kemi Ojo',
@@ -174,7 +176,7 @@ describe('a join that did not land at set-up (review minor)', () => {
       .update(platformAdmins)
       .set({ revokedAt: null })
       .where(eq(platformAdmins.userId, ada.id))
-    const next = browser(app)
+    const next = staffBrowser(app)
     await signIn(next, email)
     const res = await next.auth('/two-factor/verify-totp', {
       code: totpFromUri(totpURI, Date.now() + 30_000),

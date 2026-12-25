@@ -1,6 +1,7 @@
 import { AUTH_ERROR_MESSAGES, AUTH_ERROR_CODES as C, REMEMBER_ME_HEADER } from '@vento/shared'
 import { COPY, NETWORK_ERROR } from '../../lib/auth-errors'
 import { connection } from '../../lib/connection'
+import { type WrongDoor, wrongDoorFrom } from './wrong-door'
 
 /*
  * Sign in with a passkey (spec J-ONB-04), for the sign-in page and the Session expired dialog.
@@ -11,7 +12,7 @@ import { connection } from '../../lib/connection'
 export type PasskeySignInResult =
   | { status: 'signed-in' }
   | { status: 'cancelled' }
-  | { status: 'error'; message: string; code: string | undefined }
+  | { status: 'error'; message: string; code: string | undefined; door?: WrongDoor | null }
 
 export const PASSKEY_CANCELLED = 'Passkey sign-in was cancelled.'
 const TIMED_OUT = 'That took too long. Try again.'
@@ -48,7 +49,7 @@ export function isOffline(): boolean {
 
 /** Turns the plugin's answer into ours; a network failure is never "cancelled". */
 export function passkeySignInResult(
-  error: { code?: string | undefined; status: number } | null,
+  error: { code?: string | undefined; status: number; signInAt?: unknown } | null,
   isCancel: (code?: string) => boolean,
   offline: boolean = isOffline(),
 ): PasskeySignInResult {
@@ -57,6 +58,8 @@ export function passkeySignInResult(
     return { status: 'error', message: NETWORK_ERROR, code: error.code }
   }
   if (isCancel(error.code)) return { status: 'cancelled' }
+  const door = wrongDoorFrom(error)
+  if (door) return { status: 'error', message: '', code: error.code, door }
   return { status: 'error', message: passkeySignInMessage(error), code: error.code }
 }
 
@@ -79,7 +82,13 @@ export async function signInWithPasskey({
       },
     })
     return passkeySignInResult(
-      error ? { code: codeOf(error), status: error.status } : null,
+      error
+        ? {
+            code: codeOf(error),
+            status: error.status,
+            signInAt: 'signInAt' in error ? error.signInAt : undefined,
+          }
+        : null,
       isPasskeyCancel,
     )
   } catch {

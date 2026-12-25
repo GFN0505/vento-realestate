@@ -2,6 +2,7 @@ import { AUTH_ERROR_CODES as C } from '@vento/shared'
 import { useEffect, useRef, useState } from 'react'
 import { browserSupportsPasskeys, supportsPasskeyAutofill } from '../../lib/passkey-support'
 import { PASSKEY_CANCELLED, type PasskeySignInResult, signInWithPasskey } from './passkey-sign-in'
+import type { WrongDoor } from './wrong-door'
 
 type Options = {
   /** Offer passkeys in the email field's suggestions (sign-in page only). */
@@ -30,6 +31,8 @@ export function usePasskeySignIn({ autoFill, keepSignedIn, onSignedIn }: Options
   const [unavailable, setUnavailable] = useState(false)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  // A passkey for an account that signs in at the other app (decision 0067).
+  const [door, setDoor] = useState<WrongDoor | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const latest = useRef({ keepSignedIn, onSignedIn })
   latest.current = { keepSignedIn, onSignedIn }
@@ -49,6 +52,7 @@ export function usePasskeySignIn({ autoFill, keepSignedIn, onSignedIn }: Options
     }
     // The kill switch: passkeys are off for everyone, so the button goes away.
     if (result.code === C.PASSKEYS_UNAVAILABLE && fromAutofill) return setUnavailable(true)
+    if (result.door) return setDoor(result.door)
     setMessage(result.message)
   }
 
@@ -96,6 +100,7 @@ export function usePasskeySignIn({ autoFill, keepSignedIn, onSignedIn }: Options
     if (pending) return
     setPending(true)
     setMessage(null)
+    setDoor(null)
     setNote(null)
     // The button's prompt replaces the suggestions (the library aborts them).
     generation.current++
@@ -111,10 +116,12 @@ export function usePasskeySignIn({ autoFill, keepSignedIn, onSignedIn }: Options
     available: supported && !unavailable,
     pending,
     message,
+    door,
     note,
     start,
     clear: () => {
       setMessage(null)
+      setDoor(null)
       setNote(null)
     },
     /** Signing in with a password: stop offering passkeys until it fails. */
