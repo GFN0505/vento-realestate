@@ -6,6 +6,7 @@ import {
   ACCOUNT_SUBTYPE_CLASS,
   ACCOUNT_SUBTYPES,
   CLASS_OF_FIRST_DIGIT,
+  LEDGER_DIMENSIONS,
   POSTING_ROLES,
 } from './enums'
 
@@ -24,6 +25,10 @@ export const accountRow = z.object({
   subtype: accountSubtype,
   parentId: id.nullable(),
   isControl: z.boolean(),
+  /** Its parent is a control account, so Vento Real Estate posts it the same way. */
+  underControl: z.boolean(),
+  /** What every line on it must name (a project, a sale, a bank account). */
+  requiredDimensions: z.array(z.enum(LEDGER_DIMENSIONS)),
   revalues: z.boolean(),
   currency: currency.nullable(),
   /** A bank account's own ledger account (1100-01): its bank account, "Wema Bank ··6789". */

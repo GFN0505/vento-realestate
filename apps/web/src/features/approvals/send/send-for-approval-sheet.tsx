@@ -29,6 +29,13 @@ type Props = {
   lead?: ReactNode
   /** **Why?** starts with this (editable), e.g. the note already written on the sheet below. */
   initialReason?: string
+  /** Each change to **Why?**, so the caller can keep it if the sheet is closed or swapped. */
+  onReasonChange?: (reason: string) => void
+  /**
+   * Who approves isn't known yet (`loading`) or couldn't be read (`failed`, with Try again):
+   * Send stays off, since the answer decides what Send does.
+   */
+  chainState?: { status: 'loading' } | { status: 'failed'; onRetry: () => void }
 }
 
 /**
@@ -53,6 +60,8 @@ function SendBody({
   onCancel,
   lead,
   initialReason = '',
+  onReasonChange,
+  chainState,
 }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
   const id = useId()
   const online = useOnline()
@@ -68,7 +77,7 @@ function SendBody({
       : null
 
   const send = () => {
-    if (pending || blocked) return
+    if (pending || blocked || chainState) return
     if (!reason.trim()) {
       setMissing(true)
       box.current?.focus()
@@ -106,7 +115,7 @@ function SendBody({
             </Button>
             <Button
               onClick={send}
-              disabled={pending || blocked !== null || !online}
+              disabled={pending || blocked !== null || !online || chainState !== undefined}
               aria-busy={pending || undefined}
               className="max-md:h-11 max-md:flex-1"
             >
@@ -120,7 +129,29 @@ function SendBody({
       <div className="flex flex-col gap-3 rounded-[10px] border px-3.5 py-3 text-[13px]">
         {summary}
       </div>
-      {chain && (
+      {chainState?.status === 'loading' && (
+        <p className="flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+          <LoaderCircleIcon aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+          Checking who approves this…
+        </p>
+      )}
+      {chainState?.status === 'failed' && (
+        <Alert variant="destructive" role="status">
+          <CircleAlertIcon aria-hidden />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>Who approves this couldn't load. Check your connection and try again.</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={chainState.onRetry}
+              className="max-md:h-11"
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {chain && !chainState && (
         <p className="flex items-start gap-2 text-[13px]">
           <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           {chain}
@@ -150,6 +181,7 @@ function SendBody({
           aria-describedby={reasonError ? `${id}-error` : undefined}
           onChange={(event) => {
             setReason(event.target.value)
+            onReasonChange?.(event.target.value)
             if (event.target.value.trim()) setMissing(false)
           }}
           onKeyDown={(event) => {

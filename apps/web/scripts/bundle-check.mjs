@@ -525,6 +525,29 @@ const CHUNK_BUDGETS = [
     ],
     kb: 30,
   },
+  // Finance slice 3 plan §8 (PR 4): Books settings ≤ 20 KB, the opening balances editor ≤ 40 KB
+  // (with its line sheet), and Import trial balance in its own chunk, loaded when opened.
+  {
+    name: 'Books settings',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/books/index.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/books/books-page.tsx',
+    ],
+    kb: 20,
+  },
+  {
+    name: 'Opening balances',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/books/opening.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/books/opening/opening-page.tsx',
+    ],
+    kb: 40,
+  },
+  {
+    name: 'Import trial balance',
+    roots: ['src/features/finance/accounting/books/opening/import/tb-import-sheet.tsx'],
+    kb: 25,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

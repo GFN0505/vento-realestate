@@ -101,7 +101,7 @@ export function WaitingForApproval({
             className="max-md:h-11"
           >
             {cancel.isPending && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-            Cancel request
+            {cancel.isPending ? 'Cancelling…' : 'Cancel request'}
           </Button>
         )}
       </div>

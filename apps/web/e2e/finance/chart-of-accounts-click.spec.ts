@@ -27,10 +27,15 @@ test.use({ actionTimeout: 15_000 })
 test('the page: tab, landing, Try again, Dismiss, search, classes, chips and the company line', async ({
   signIn,
   fixture,
-}) => {
+}, testInfo) => {
   const aisha = await signIn('finance')
   const fail = await failCall(aisha, 'accounting/chart/list')
   await aisha.goto('/finance/accounting')
+  // Phones get the section list (Chart of accounts and Books settings) first.
+  if (phone(testInfo)) {
+    await expect(aisha.getByRole('link', { name: /^Books settings/ })).toBeVisible()
+    await aisha.getByRole('link', { name: /^Chart of accounts/ }).click()
+  }
   await expect(aisha).toHaveURL(/\/finance\/accounting\/chart$/)
   await expect(aisha.getByRole('alert')).toContainText("The chart couldn't load.", {
     timeout: 15_000,

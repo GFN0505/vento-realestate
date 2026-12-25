@@ -22,6 +22,9 @@ export function endQuoteQuery(subscriptionId: string, kind: EndKind) {
 /** Refusals said at a field rather than in the footer. */
 const FIELD_OF: Record<string, keyof EndProblems> = {
   effective_on: 'effectiveOn',
+  // The books' start or a locked month (Finance slice 3): said under the date.
+  books_before_start: 'effectiveOn',
+  books_locked: 'effectiveOn',
   kept_over_received: 'keptAmount',
   change_reason: 'keptReason',
 }

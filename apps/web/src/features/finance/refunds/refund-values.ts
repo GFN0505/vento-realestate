@@ -110,6 +110,9 @@ export function amountProblem(r: RefundSummary, amount: string): string | null {
 /** Server refusals that belong to one field, shown there rather than in the footer. */
 export const REASON_FIELDS: Readonly<Record<string, string>> = {
   paid_on: 'paidOn',
+  // The books' start or a locked month: said under the date, with what was typed kept.
+  books_before_start: 'paidOn',
+  books_locked: 'paidOn',
   fx_needed: 'fx.rate',
   fx_date_invalid: 'fx.date',
   over_due: 'amount',

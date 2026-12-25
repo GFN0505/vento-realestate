@@ -14,6 +14,16 @@ describe('refreshing records after a decision', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.finance.key() })
   })
 
+  it('refreshes Accounting and the checklist once opening balances are decided or cancelled', () => {
+    const queryClient = new QueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    refreshRecords(queryClient, 'finance.opening_balances.post')
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.accounting.key() })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.checklist.key() })
+  })
+
   it('leaves sales and finance alone for an unrelated action', () => {
     const queryClient = new QueryClient()
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
@@ -31,6 +41,17 @@ describe('the Approve toast', () => {
   it('says what reached the buyer once a reschedule ran, in the server’s words', () => {
     const notice = 'New schedule approved · emailed to Tunde'
     expect(approvedToast(reschedule, { notice, ran: true })).toEqual({
+      title: notice,
+      description: undefined,
+    })
+  })
+
+  it('says what started once opening balances are approved and posted', () => {
+    const notice =
+      'Books started for Victoria Gardens Dev. Ltd · posting 214 records since 1 Dec 2026'
+    const title = 'Post opening balances for Victoria Gardens Dev. Ltd'
+    const openings = { title, actionKey: 'finance.opening_balances.post' }
+    expect(approvedToast(openings, { notice, ran: true })).toEqual({
       title: notice,
       description: undefined,
     })

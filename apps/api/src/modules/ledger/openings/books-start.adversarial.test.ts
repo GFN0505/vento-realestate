@@ -141,6 +141,9 @@ describe('how a request ends without posting', T, () => {
       expect((await books(w))?.startedAt).toBeNull()
       const back = await getOpenings(w.tunde.ctx, w.victoria.id)
       expect(back.typed).toHaveLength(2)
+      // Their own cancel, not a refusal: said plainly to them, by name to anyone else.
+      expect(back.cameBack).toMatchObject({ note: 'You cancelled the request.', cancelled: true })
+      expect((await getOpenings(w.owner, w.victoria.id)).cameBack?.note).toMatch(/^Cancelled by /)
       // The cancelled request can't be approved any more, and a fresh send works.
       await expect(w.decideAs(w.owner, requestId, 'approve')).rejects.toMatchObject({
         code: expect.stringMatching(/^(BAD_REQUEST|FORBIDDEN|NOT_FOUND|CONFLICT)$/),

@@ -5,7 +5,8 @@ import { type AccountingItem, accountingItems } from './accounting-nav'
 /**
  * Finance → Accounting (`pattern` from Settings' layout, plan §7): on a computer a section list in
  * the left column beside the page, once there are two or more sections (a menu of one is
- * clutter, as in Settings); on phones `/finance/accounting` is the list itself.
+ * clutter, as in Settings); on tablets a segmented row above the page; on phones
+ * `/finance/accounting` is the list itself.
  */
 export function AccountingLayout() {
   const items = accountingItems(useEffectiveAccess())
@@ -15,10 +16,34 @@ export function AccountingLayout() {
       <div className="max-lg:hidden">
         <AccountingNav items={items} />
       </div>
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-col gap-4">
+        <AccountingTabs items={items} />
         <Outlet />
       </div>
     </div>
+  )
+}
+
+/** Tablets (md to lg), where the left column doesn't fit: the sections as a segmented row. */
+function AccountingTabs({ items }: { items: readonly AccountingItem[] }) {
+  return (
+    <nav
+      aria-label="Accounting sections"
+      className="flex w-fit gap-0.5 rounded-[10px] border bg-card p-1 max-md:hidden lg:hidden"
+    >
+      {items.map((item) => (
+        <Link
+          key={item.key}
+          to={item.to}
+          search={(prev: { entity?: string }) => ({ entity: prev.entity })}
+          preload="intent"
+          activeOptions={{ includeSearch: false }}
+          className="inline-flex h-9 items-center rounded-lg px-3 font-medium text-[13px] text-foreground outline-hidden transition-colors hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring data-[status=active]:bg-selected data-[status=active]:font-semibold data-[status=active]:text-selected-foreground"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   )
 }
 

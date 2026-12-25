@@ -26,11 +26,18 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   Link: ({
     children,
+    to,
     search,
   }: {
     children: ReactNode
-    search: { project?: string; sheet?: string }
-  }) => <a href={`/sales/units?project=${search.project}&sheet=${search.sheet}`}>{children}</a>,
+    to: string
+    search: Record<string, string | undefined>
+  }) => {
+    const query = Object.entries(search)
+      .map(([k, v]) => `${k}=${v}`)
+      .join('&')
+    return <a href={`${to}?${query}`}>{children}</a>
+  },
 }))
 
 function renderChecklist(data: Checklist) {
@@ -76,6 +83,25 @@ describe('SetupChecklist', () => {
     expect(screen.getByRole('link', { name: 'Add units' })).toHaveAttribute(
       'href',
       '/sales/units?project=p1&sheet=add',
+    )
+  })
+
+  it('names the company still to start its books and opens Books settings for it', () => {
+    const items = [
+      ...checklist().items,
+      {
+        key: 'start_books' as const,
+        done: false,
+        detail: null,
+        entity: { id: 'e1', name: 'Victoria Gardens Dev. Ltd' },
+      },
+    ]
+    renderChecklist(checklist({ items }))
+
+    expect(screen.getByText('Start your books for Victoria Gardens Dev. Ltd')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start books' })).toHaveAttribute(
+      'href',
+      '/finance/accounting/books?entity=e1',
     )
   })
 

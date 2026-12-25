@@ -102,8 +102,12 @@ export const openingRound = z.object({
   balanced: z.boolean(),
   sent: z.object({ at, by: z.string(), requestId: id.nullable() }).nullable(),
   /** The last request that ended without posting, with its note. */
-  cameBack: z.object({ requestId: id, note: z.string() }).nullable(),
-  posted: z.object({ entryId: id, number: z.string(), at }).nullable(),
+  /** `cancelled`: the sender (or their leaving) took it back; nobody turned it down. */
+  cameBack: z
+    .object({ requestId: id, note: z.string(), cancelled: z.boolean().default(false) })
+    .nullable(),
+  /** `approvedBy`: the last approver, or the only owner who posted it without one. */
+  posted: z.object({ entryId: id, number: z.string(), at, approvedBy: z.string() }).nullable(),
   canAdjust: z.boolean(),
   /** Round 1 while a draft: imports with paid to date after the start (see lateOpeningsWarning). */
   lateOpenings: z.array(lateOpening),
@@ -149,6 +153,8 @@ export const importOpeningLinesInput = z.strictObject({
     .max(MAX_TRIAL_BALANCE_ROWS, {
       message: `Import up to ${MAX_TRIAL_BALANCE_ROWS.toLocaleString('en-NG')} rows at a time`,
     }),
+  /** Check only: every row read and checked as an import, nothing saved (the confirm comes after). */
+  check: z.boolean().optional(),
 })
 
 export const trialBalanceProblem = z.object({
@@ -160,6 +166,7 @@ export const importOpeningLinesResult = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     round: openingRound,
+    /** Lines the file adds (would add, when only checking). */
     added: z.number().int().min(0),
     /** Rows on the worked-out accounts, left out with the old books' figure beside Vento's. */
     skipped: z.array(z.object({ code: z.string(), ngn: money, why: z.string() })),

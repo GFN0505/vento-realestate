@@ -35,6 +35,8 @@ test('Aisha sets the chart up: add, a taken code, rename, switch off with Undo, 
     .getByRole('navigation', { name: 'Finance' })
     .getByRole('link', { name: 'Accounting' })
     .click()
+  // Phones get the section list (Chart of accounts and Books settings) first.
+  if (isPhone) await aisha.getByRole('link', { name: /^Chart of accounts/ }).click()
   await expect(aisha).toHaveURL(/\/finance\/accounting\/chart$/)
   // The first open copies the template: allow it the time a busy test database takes.
   await expect(classOf(aisha, 'Costs')).toBeVisible({ timeout: 20_000 })

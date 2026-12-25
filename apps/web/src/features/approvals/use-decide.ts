@@ -16,6 +16,7 @@ const PRICE_LIST_APPROVE = 'sales.price_list.approve'
 const RECEIPT_REVERSE = 'finance.receipt.reverse'
 const SUBSCRIPTION_END = 'sales.subscription.end'
 const SCHEDULE_RESCHEDULE: ApprovalActionKey = 'sales.schedule.reschedule'
+const OPENINGS_POST: ApprovalActionKey = 'finance.opening_balances.post'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -77,6 +78,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // A new schedule (Sales slice 8), approved, rejected or cancelled: the sale's rows, its banner
   // and ⋯, Overdue buyers, Home and Finance's figures.
   if (actionKey === SCHEDULE_RESCHEDULE) keys.push(orpc.sales.key(), orpc.finance.key())
+  // Opening balances (Finance slice 3), approved, rejected or cancelled: the round, the books'
+  // state and catch-up, and the setup checklist.
+  if (actionKey === OPENINGS_POST) keys.push(orpc.accounting.key(), orpc.checklist.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -98,14 +102,16 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
 
 /**
  * What Approve says. A reschedule that ran says what reached the buyer, in the server's words
- * after the commit ("New schedule approved · emailed to Tunde", Sales slice 8 plan §6); every
- * other approval says "Approved" over the request's title.
+ * after the commit ("New schedule approved · emailed to Tunde", Sales slice 8 plan §6), and
+ * opening balances what started ("Books started for Victoria Gardens Dev. Ltd · posting 214
+ * records since 1 Dec 2026", Finance slice 3 plan §8); every other approval says "Approved" over
+ * the request's title.
  */
 export function approvedToast(
   words: { title: string; actionKey: string },
   out: { notice: string; ran: boolean },
 ): { title: string; description: string | undefined } {
-  if (words.actionKey === SCHEDULE_RESCHEDULE && out.ran) {
+  if ((words.actionKey === SCHEDULE_RESCHEDULE || words.actionKey === OPENINGS_POST) && out.ran) {
     return { title: out.notice, description: undefined }
   }
   return { title: 'Approved', description: words.title }

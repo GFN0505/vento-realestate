@@ -36,7 +36,7 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Plots, houses, flats or shops, each with a price',
     short: 'units added',
   },
-  // Finance slice 3: the server names the company still to start (item.entity); PR 4 links it.
+  // Finance slice 3: the row names the company still to start (item.entity, booksLabel).
   start_books: {
     label: 'Start your books',
     open: 'Set the start date and opening balances, and Vento Real Estate posts everything after',
@@ -47,5 +47,9 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
 /** "Add units to Victoria Gardens Phase 2", once the item names its project. */
 export const unitsLabel = (project: { name: string } | undefined) =>
   project ? `Add units to ${project.name}` : CHECKLIST_COPY.first_units.label
+
+/** "Start your books for Victoria Gardens Dev. Ltd", once the item names its company. */
+export const booksLabel = (entity: { name: string } | undefined) =>
+  entity ? `Start your books for ${entity.name}` : CHECKLIST_COPY.start_books.label
 
 export const ALL_DONE_LINE = "You're set up. New steps appear here as you add projects and sales."

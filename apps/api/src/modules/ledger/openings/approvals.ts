@@ -30,11 +30,13 @@ export type OpeningsPayload = z.infer<typeof openingsPayload>
 
 export const SENDER_EXCLUDED = 'You sent these opening balances, so someone else approves them.'
 
-const WORKED_OUT_WORDS: Readonly<Record<WorkedOutKind, { label: string; of: string }>> = {
-  buyer_money_held: { label: 'Buyer money held', of: 'sales' },
-  buyer_charges_held: { label: 'Buyer charges held', of: 'sales' },
-  refunds_payable: { label: 'Refunds payable', of: 'refunds' },
-  goods_not_billed: { label: 'Goods received not billed', of: 'deliveries' },
+const WORKED_OUT_WORDS: Readonly<
+  Record<WorkedOutKind, { label: string; one: string; many: string }>
+> = {
+  buyer_money_held: { label: 'Buyer money held', one: 'sale', many: 'sales' },
+  buyer_charges_held: { label: 'Buyer charges held', one: 'sale', many: 'sales' },
+  refunds_payable: { label: 'Refunds payable', one: 'refund', many: 'refunds' },
+  goods_not_billed: { label: 'Goods received not billed', one: 'delivery', many: 'deliveries' },
 }
 
 type Round = {
@@ -122,9 +124,28 @@ export function workedOutChanges(
       new Decimal(0),
     )
     const words = WORKED_OUT_WORDS[kind]
-    const after = `${moneyText(net, 'NGN')} · worked out from ${counts[kind]} ${words.of}`
+    const n = counts[kind]
+    const of = `${n.toLocaleString('en-NG')} ${n === 1 ? words.one : words.many}`
+    const after = `${moneyText(net, 'NGN')} · worked out from ${of}`
     return [{ field: words.label, before: null, after }]
   })
+}
+
+/** The approver's confirm (plan §8): what posts, dated when, and how to change it after. */
+export function confirmWords(company: string, first: boolean, total: string, startOn: string) {
+  const amount = moneyText(total, 'NGN')
+  const on = dueDateText(startOn)
+  return first
+    ? {
+        title: `Start ${company}'s books?`,
+        body: `Posts ${amount} of opening balances dated ${on}. Everything after is posted automatically. Adjust later with another approval.`,
+        label: `Approve ${amount}`,
+      }
+    : {
+        title: `Adjust ${company}'s opening balances?`,
+        body: `Posts ${amount} of adjustment dated ${on}. This can't be undone.`,
+        label: `Approve ${amount}`,
+      }
 }
 
 export const openingsPlugin: ApprovalPlugin<OpeningsPayload> = {
@@ -171,6 +192,7 @@ export const openingsPlugin: ApprovalPlugin<OpeningsPayload> = {
         amount: { value: r.totalDebits, currency: 'NGN', ngnValue: r.totalDebits },
         changes,
         actionLabel: 'Approve opening balances',
+        confirm: confirmWords(r.companyName, first, r.totalDebits, r.startOn),
       },
     }
   },

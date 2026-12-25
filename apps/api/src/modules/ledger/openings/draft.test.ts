@@ -202,6 +202,33 @@ describe('opening balances draft', T, () => {
       ])
     }))
 
+  it('checks a trial balance without saving it, so the replace can be confirmed', () =>
+    withRollback(async (tx) => {
+      const w = await booksWorld(tx)
+      const prepaid = await w.code('1240')
+      const v = (await getOpenings(w.tunde.ctx, w.victoria.id)).version
+      await set(w, v, { accountId: prepaid, side: 'debit', amount: '1' })
+      const current = await getOpenings(w.tunde.ctx, w.victoria.id)
+      const result = await importOpeningLines(
+        w.tunde.ctx,
+        importOpeningLinesInput.parse({
+          entityId: w.victoria.id,
+          version: current.version,
+          check: true,
+          rows: [
+            { row: 2, code: '1410', debit: '420,000,000' },
+            { row: 3, code: '2200', credit: '1236500000' },
+          ],
+        }),
+      )
+      if (!result.ok) throw new Error(JSON.stringify(result.problems))
+      expect(result.added).toBe(1)
+      expect(result.skipped.map((x) => x.code)).toEqual(['2200'])
+      const after = await getOpenings(w.tunde.ctx, w.victoria.id)
+      expect(after.version).toBe(current.version)
+      expect(after.typed.map((l) => l.code)).toEqual(['1240'])
+    }))
+
   it('changes nothing when a row has a problem, and lists each by row and field', () =>
     withRollback(async (tx) => {
       const w = await booksWorld(tx)
@@ -219,6 +246,7 @@ describe('opening balances draft', T, () => {
             { row: 4, code: '2100', credit: '100' },
             { row: 5, code: '1420', debit: '100', project: 'Nowhere Estate' },
             { row: 6, code: '1240', debit: '1', credit: '1' },
+            { row: 7, code: '1420', debit: '100' },
           ],
         }),
       )
@@ -238,6 +266,7 @@ describe('opening balances draft', T, () => {
             message: `No project called “Nowhere Estate” in ${w.victoria.name}.`,
           },
           { row: 6, field: 'credit', message: 'Enter a debit or a credit, not both' },
+          { row: 7, field: 'project', message: '1420 needs a project' },
         ],
       })
       expect(await getOpenings(w.tunde.ctx, w.victoria.id)).toEqual(before)

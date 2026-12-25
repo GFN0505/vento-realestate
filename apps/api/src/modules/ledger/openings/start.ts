@@ -208,11 +208,9 @@ export async function executeOpenings(
   })
   const firstDay = dueDateText(addDays(startOn, 1))
   if (!first) {
-    return {
-      notice: `Opening balances adjusted for ${company.name} · ${number}`,
-      emails: [],
-      afterCommit: null,
-    }
+    const notice = `Opening balances adjusted for ${company.name}`
+    // The engine's own "… approved" gives way to this (approvals/after-commit.ts).
+    return { notice, emails: [], afterCommit: async () => ({ notice }) }
   }
   await recordAudit(tx, {
     organizationId: org,
@@ -229,17 +227,19 @@ export async function executeOpenings(
     },
   })
   const records = toPost === 1 ? '1 record' : `${toPost.toLocaleString('en-NG')} records`
+  const notice =
+    toPost > 0
+      ? `Books started for ${company.name} · posting ${records} since ${firstDay}`
+      : `Books started for ${company.name}`
   return {
-    notice:
-      toPost > 0
-        ? `Books started for ${company.name} · posting ${records} since ${firstDay}`
-        : `Books started for ${company.name}`,
+    notice,
     emails: [],
     // On the pool (the engine's after-commit db), never this transaction; not awaited: the
-    // catch-up runs on behind the response, and `finance catch-up` finishes what it can't.
+    // catch-up runs on behind the response, and `finance catch-up` finishes what it can't. The
+    // notice replaces the engine's "… approved" for the approver's toast.
     afterCommit: async (deps) => {
       void startCatchUp(deps.db, org, company.id)
-      return undefined
+      return { notice }
     },
   }
 }
