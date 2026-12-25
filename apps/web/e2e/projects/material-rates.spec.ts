@@ -1,4 +1,5 @@
 import { addQuoteButton } from '../support/costs'
+import { notAskRow } from '../support/not-ask-row'
 import { expect, PROJECT_NAMES, test, toastOf } from '../support/projects'
 import { test as diaryTest } from '../support/site-diary-feed'
 
@@ -108,7 +109,10 @@ test('finds a material from ⌘K and opens its sheet', async ({ signIn }) => {
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+K')
   await page.getByPlaceholder('Type a page or action').fill('Cement')
-  await page.getByRole('option', { name: /Cement 42\.5R/ }).click()
+  await page
+    .getByRole('option', { name: /Cement 42\.5R/ })
+    .filter(notAskRow)
+    .click()
   await expect(page).toHaveURL(/\/material-rates\?material=/)
   await expect(page.getByRole('dialog', { name: 'Cement 42.5R' })).toBeVisible()
 })

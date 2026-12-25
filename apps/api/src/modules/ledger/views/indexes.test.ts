@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 
-// Migrations 0094 and 0095 (Finance slice 4 plan §3, §9 "Migrations"): one valid covering index
+// Migrations 0097 and 0098 (Finance slice 4 plan §3, §9 "Migrations"): one valid covering index
 // on the account's lines under the name the Drizzle schema declares, and the journals' source
 // index. Catalog checks only, so nothing here depends on table statistics; that the planner picks
 // the index-only scan is proved on a vacuumed copy (indexes.adversarial.test.ts) and at size

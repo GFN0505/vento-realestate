@@ -1,4 +1,5 @@
 import { createMemberFixture } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import {
   api,
   expect,
@@ -261,7 +262,7 @@ test('⌘K: Go to Units and Price lists, Add units, New price list, a unit found
   await expect(options.filter({ hasText: 'Go to Price lists' })).toBeVisible()
   await expect(options.filter({ hasText: 'New price list' })).toBeVisible()
   await grace.keyboard.type('price lists')
-  await grace.getByRole('option', { name: 'Go to Price lists' }).click()
+  await grace.getByRole('option', { name: 'Go to Price lists' }).filter(notAskRow).click()
   await expect(grace).toHaveURL(/\/sales\/price-lists/)
 
   // A unit by its number: "B-14 · Victoria Gardens Phase 2".
@@ -277,7 +278,7 @@ test('⌘K: Go to Units and Price lists, Add units, New price list, a unit found
   await grace.goto(`/projects/${fixture.projects[VICTORIA]}`)
   await openPalette(grace)
   await grace.keyboard.type('add units')
-  await grace.getByRole('option', { name: 'Add units to this project' }).click()
+  await grace.getByRole('option', { name: 'Add units to this project' }).filter(notAskRow).click()
   await expect(grace.getByRole('dialog', { name: 'Add units' })).toBeVisible()
   await expect(grace).toHaveURL(/tab=units/)
   await grace.keyboard.press('Escape')
@@ -286,16 +287,20 @@ test('⌘K: Go to Units and Price lists, Add units, New price list, a unit found
   await grace.goto('/')
   await openPalette(grace)
   await grace.keyboard.type('add units')
-  await grace.getByRole('option', { name: 'Add units', exact: true }).click()
+  await grace.getByRole('option', { name: 'Add units', exact: true }).filter(notAskRow).click()
   await expect(grace.getByRole('dialog', { name: 'Add units' })).toBeVisible()
 
   // A viewer can go to Units and Price lists, but can't add or draft.
   const ngozi = await signIn('landLegal')
   await ngozi.goto('/')
   await openPalette(ngozi)
-  await expect(ngozi.getByRole('option', { name: 'Go to Units' })).toBeVisible()
-  await expect(ngozi.getByRole('option', { name: 'Add units', exact: true })).toHaveCount(0)
-  await expect(ngozi.getByRole('option', { name: 'New price list' })).toHaveCount(0)
+  await expect(ngozi.getByRole('option', { name: 'Go to Units' }).filter(notAskRow)).toBeVisible()
+  await expect(
+    ngozi.getByRole('option', { name: 'Add units', exact: true }).filter(notAskRow),
+  ).toHaveCount(0)
+  await expect(ngozi.getByRole('option', { name: 'New price list' }).filter(notAskRow)).toHaveCount(
+    0,
+  )
 })
 
 test("the setup checklist's last step opens Add units, and cancelling leaves it to do", async ({

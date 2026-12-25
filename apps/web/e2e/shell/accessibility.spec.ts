@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
+import { notAskRow } from '../support/not-ask-row'
 import { test } from '../support/shell'
 import { HOME_GREETING } from '../support/sign-in'
 
@@ -63,7 +64,9 @@ const SCREENS: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.goto('/')
       await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
       await page.getByRole('button', { name: /Search or run a command/ }).click()
-      await expect(page.getByRole('option', { name: /^Go to Home/ })).toBeVisible()
+      await expect(
+        page.getByRole('option', { name: /^Go to Home/ }).filter(notAskRow),
+      ).toBeVisible()
     },
   },
 ]

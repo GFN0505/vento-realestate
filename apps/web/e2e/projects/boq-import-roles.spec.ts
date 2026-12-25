@@ -5,6 +5,7 @@ import { button, chooseFile, countsLine } from '../support/boq-import-flow'
 import { openCostsTab } from '../support/costs'
 import { expect, test } from '../support/costs-roles'
 import { setReleaseOverride, setRole } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { PROJECT_NAMES, projectOf } from '../support/projects'
 import { rpc } from '../support/site-diary-feed'
 
@@ -36,7 +37,10 @@ test.describe('⌘K Import BoQ', () => {
     await expect(page.getByRole('heading', { name: LEKKI, level: 1 })).toBeVisible()
     await page.getByRole('button', { name: /Search or run a command/ }).click()
     await page.getByPlaceholder('Type a page or action').fill('Import BoQ')
-    await page.getByRole('option', { name: /^Import BoQ/ }).click()
+    await page
+      .getByRole('option', { name: /^Import BoQ/ })
+      .filter(notAskRow)
+      .click()
     await expect(page).toHaveURL(new RegExp(`/projects/${projectOf(fixture, LEKKI)}/import-boq`))
     await expect(page.getByRole('heading', { name: 'Import BoQ', level: 1 })).toBeVisible()
   })

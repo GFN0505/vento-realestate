@@ -24,3 +24,7 @@ process.env.STORAGE_DRIVER = 'memory'
 // Personal IDs (decision 0041): the tests' own key, never the local placeholder or a real one.
 // k2 is current; pii.test.ts adds k1 behind it to test a rewrap.
 process.env.PII_KEKS = 'k2:dmVudG8tdGVzdC1waWkta2VrLW5vdC1hLXNlY3JldCE='
+// Ask never calls Claude from a test (decision 0069): empty, so the scripted mock answers and
+// a key in the developer's .env (already loaded above, and never overridden by later loads) is
+// ignored.
+process.env.ANTHROPIC_API_KEY = ''

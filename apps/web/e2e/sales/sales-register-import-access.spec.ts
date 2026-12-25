@@ -2,6 +2,7 @@ import { pickFile } from '../support/boq-import'
 import { palette } from '../support/buyers'
 import { expect, setRoleOf, test } from '../support/buyers-click'
 import { setReleaseOverride } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { NOT_FOUND, openRegisterImport, REGISTER_CSV, step } from '../support/register-import'
 import { gardensOf } from '../support/sales'
 
@@ -27,7 +28,9 @@ test('a Sales member sees the history but no Import, no ⌘K entry, and the page
   await expect(history).toContainText('No imports yet.')
   await grace.keyboard.press('Escape')
   await palette(grace, 'Import sales register')
-  await expect(grace.getByRole('option', { name: /Import sales register/ })).toHaveCount(0)
+  await expect(
+    grace.getByRole('option', { name: /Import sales register/ }).filter(notAskRow),
+  ).toHaveCount(0)
   await grace.keyboard.press('Escape')
   await grace.goto(`/sales/import?project=${gardens}`)
   await expect(grace.getByRole('heading', { level: 1 })).toHaveText(NOT_FOUND)
@@ -50,7 +53,10 @@ test('an Admin may import; ⌘K takes them there', async ({ fixture, signInAt })
   await ngozi.goto(`/sales/units?project=${gardens}`)
   await expect(ngozi.getByRole('link', { name: 'Import from Excel' })).toBeVisible()
   await palette(ngozi, 'Import sales register')
-  await ngozi.getByRole('option', { name: /Import sales register/ }).click()
+  await ngozi
+    .getByRole('option', { name: /Import sales register/ })
+    .filter(notAskRow)
+    .click()
   await expect(
     ngozi.getByRole('heading', { name: 'Import sales register', level: 1 }),
   ).toBeVisible()

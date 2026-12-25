@@ -6,7 +6,7 @@ import {
   defaultRoleAllows,
   SYSTEM_ROLE_KEYS,
 } from './default-roles'
-import { approvableModules, PERMISSION_MODULES } from './permissions'
+import { approvableModules, modulesWithUnofferedActions, PERMISSION_MODULES } from './permissions'
 import { roleNeedsTwoStep } from './role-rules'
 
 describe('default roles', () => {
@@ -92,6 +92,24 @@ describe('default roles', () => {
         'export',
         'approve',
       ])
+    }
+  })
+
+  // Decision 0070: AI only has View (Ask). Owner, Admin, Project manager and Finance get it; Sales
+  // doesn't (the role covers agents), nor does anyone else.
+  it('gives AI View only to owners, admins, project managers and finance', () => {
+    const asking = SYSTEM_ROLE_KEYS.filter((k) => defaultRoleAllows(k, 'ai', 'view'))
+    expect(asking).toEqual(['owner', 'admin', 'project_manager', 'finance'])
+    for (const role of DEFAULT_ROLES) {
+      expect(defaultPermissions(role).ai, role.key).toEqual(
+        asking.includes(role.key) ? ['view'] : [],
+      )
+    }
+  })
+
+  it('offers every built-in role only the actions each module has', () => {
+    for (const role of DEFAULT_ROLES) {
+      expect(modulesWithUnofferedActions(defaultPermissions(role)), role.key).toEqual([])
     }
   })
 

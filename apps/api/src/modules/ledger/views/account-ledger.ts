@@ -38,7 +38,7 @@ import {
 // One account's lines in a company with running balances (Finance slice 4 plan §5, decision
 // 0072). Ledger order is (entry date, JE number, line position). The cost of a page doesn't grow
 // with its offset: each day's count and net come from one grouped, index-only pass over the
-// period (`journal_lines_account_date_idx`, covering since 0095), which places the page on its
+// period (`journal_lines_account_date_idx`, covering since 0098), which places the page on its
 // days; only those days are joined to their entries. The balance before the page is the opening,
 // plus the earlier days' net, plus the lines of the page's first day ahead of it. Every balance
 // shown follows the trial balance's financial year roll (./year-roll), so the two always agree.

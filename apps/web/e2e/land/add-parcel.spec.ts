@@ -10,6 +10,7 @@ import {
   test,
   toastOf,
 } from '../support/land'
+import { notAskRow } from '../support/not-ask-row'
 
 // J-LND-01: register a parcel (with its boundary, step 2), and who sees what.
 
@@ -106,7 +107,7 @@ test('changing the state clears an LGA that is not in it, and saving asks for an
 
   const lga = sheet.getByLabel('LGA', { exact: true })
   await expect(lga).toHaveValue('')
-  await expect(lga.getByRole('option', { name: 'Ikeja' })).toHaveCount(0)
+  await expect(lga.getByRole('option', { name: 'Ikeja' }).filter(notAskRow)).toHaveCount(0)
   await sheet.getByLabel('Size', { exact: true }).fill('1')
   await sheet.getByLabel('Company').selectOption({ label: 'Lekki Pearl Estates Ltd' })
   await sheet.getByRole('button', { name: 'Save parcel' }).click()
@@ -138,9 +139,15 @@ test('a member limited to one company can only add a parcel under it', async ({ 
   const sheet = await openAddParcel(page)
 
   const company = sheet.getByLabel('Company')
-  await expect(company.getByRole('option', { name: 'Victoria Gardens Dev. Ltd' })).toHaveCount(1)
-  await expect(company.getByRole('option', { name: 'Parkview Residences SPV Ltd' })).toHaveCount(0)
-  await expect(company.getByRole('option', { name: 'Lekki Pearl Estates Ltd' })).toHaveCount(0)
+  await expect(
+    company.getByRole('option', { name: 'Victoria Gardens Dev. Ltd' }).filter(notAskRow),
+  ).toHaveCount(1)
+  await expect(
+    company.getByRole('option', { name: 'Parkview Residences SPV Ltd' }).filter(notAskRow),
+  ).toHaveCount(0)
+  await expect(
+    company.getByRole('option', { name: 'Lekki Pearl Estates Ltd' }).filter(notAskRow),
+  ).toHaveCount(0)
 })
 
 test('a Sales user sees where the title stands but no acquisition cost or seller, and cannot add or update', async ({

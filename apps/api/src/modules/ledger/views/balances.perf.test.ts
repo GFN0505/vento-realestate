@@ -18,7 +18,7 @@ import { rawViewsWorld } from './views.test-world'
 // 300 ms at 1,000,000 lines in the company and 900 ms at 3,000,000; bank balances within 50 ms
 // and the overview's Cash within 30 ms at 200,000 lines on the bank account (and timed at
 // 1,000,000). The planner must use index-only scans on the covering index
-// (0095) for the sums. Committed and vacuumed, as production's append-only lines are (an
+// (0098) for the sums. Committed and vacuumed, as production's append-only lines are (an
 // uncommitted fill isn't all-visible, so it would visit the heap for every line). The rows stay
 // in the test database until the next run drops its schema. Timed on demand:
 // `PERF=1 TEST_LOG_LEVEL=info pnpm --filter @vento/api exec vitest run balances.perf`.

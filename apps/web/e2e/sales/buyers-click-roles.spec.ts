@@ -1,5 +1,6 @@
 import { BUYERS, buyerLink, openBuyer, palette, sheetOf } from '../support/buyers'
 import { api, contactIdOf, expect, setRoleOf, test } from '../support/buyers-click'
+import { notAskRow } from '../support/not-ask-row'
 
 // Click-through as people with less than Grace: no Compliance view (no KYC anywhere), Compliance
 // view only (masked details, no scans, no actions), and ⌘K for each. 375 px on the mobile
@@ -100,9 +101,9 @@ test('With Sales view only there is no Add buyer anywhere, and ?sheet=add opens 
   await expect(sheetOf(kunle, 'Add buyer')).toHaveCount(0)
   await kunle.goto('/')
   await palette(kunle, 'Add buyer')
-  await expect(kunle.getByRole('option', { name: 'Add buyer' })).toHaveCount(0)
+  await expect(kunle.getByRole('option', { name: 'Add buyer' }).filter(notAskRow)).toHaveCount(0)
   await kunle.getByPlaceholder('Type a page or action').fill('Go to Buyers')
-  await expect(kunle.getByRole('option', { name: 'Go to Buyers' })).toBeVisible()
+  await expect(kunle.getByRole('option', { name: 'Go to Buyers' }).filter(notAskRow)).toBeVisible()
 })
 
 test('⌘K: Go to Buyers, Go to Contacts, Add buyer, and buyers found by name, phone and email, with the keyboard only', async ({
@@ -117,7 +118,7 @@ test('⌘K: Go to Buyers, Go to Contacts, Add buyer, and buyers found by name, p
   await expect(grace.getByRole('heading', { name: 'Buyers', level: 1 })).toBeVisible()
 
   await palette(grace, 'Go to Contacts')
-  await grace.getByRole('option', { name: 'Go to Contacts' }).click()
+  await grace.getByRole('option', { name: 'Go to Contacts' }).filter(notAskRow).click()
   await expect(grace.getByRole('heading', { name: 'Contacts', level: 1 })).toBeVisible()
 
   await palette(grace, 'Add buyer')
@@ -128,15 +129,19 @@ test('⌘K: Go to Buyers, Go to Contacts, Add buyer, and buyers found by name, p
   // By name, phone digits and email; ID numbers are never searched.
   await grace.goto('/')
   await palette(grace, 'Tunde')
-  await expect(grace.getByRole('option', { name: 'Tunde Bakare' })).toBeVisible()
+  await expect(grace.getByRole('option', { name: 'Tunde Bakare' }).filter(notAskRow)).toBeVisible()
   await grace.getByPlaceholder('Type a page or action').fill('0805 118')
-  await expect(grace.getByRole('option', { name: 'Tunde Bakare' })).toBeVisible()
+  await expect(grace.getByRole('option', { name: 'Tunde Bakare' }).filter(notAskRow)).toBeVisible()
   await grace.getByPlaceholder('Type a page or action').fill('adaeze.okonkwo@example.com')
-  await expect(grace.getByRole('option', { name: 'Adaeze Okonkwo' })).toBeVisible()
+  await expect(
+    grace.getByRole('option', { name: 'Adaeze Okonkwo' }).filter(notAskRow),
+  ).toBeVisible()
   await grace.getByPlaceholder('Type a page or action').fill('00012343921')
-  await expect(grace.getByRole('option', { name: /Adaeze/ })).toHaveCount(0)
+  await expect(grace.getByRole('option', { name: /Adaeze/ }).filter(notAskRow)).toHaveCount(0)
   await grace.getByPlaceholder('Type a page or action').fill('Ifeoma')
-  await expect(grace.getByRole('option', { name: 'Ifeoma Nnaji · Diaspora · UK' })).toBeVisible()
+  await expect(
+    grace.getByRole('option', { name: 'Ifeoma Nnaji · Diaspora · UK' }).filter(notAskRow),
+  ).toBeVisible()
   await grace.keyboard.press('Enter')
   await expect(grace.getByRole('heading', { name: BUYERS.ifeoma, level: 1 })).toBeVisible()
 })
@@ -160,7 +165,7 @@ test('⌘K does not offer a buyer that was archived, and offers no buyers at all
   const funke = await signInAt('finance')
   await funke.goto('/')
   await palette(funke, 'Chidi')
-  await expect(funke.getByRole('option', { name: /Chidi Eze/ })).toHaveCount(0)
+  await expect(funke.getByRole('option', { name: /Chidi Eze/ }).filter(notAskRow)).toHaveCount(0)
   await funke.getByPlaceholder('Type a page or action').fill('Go to Buyers')
-  await expect(funke.getByRole('option', { name: 'Go to Buyers' })).toHaveCount(0)
+  await expect(funke.getByRole('option', { name: 'Go to Buyers' }).filter(notAskRow)).toHaveCount(0)
 })

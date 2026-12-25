@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { setReleaseOverride, setRole } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { rpc } from '../support/site-diary-feed'
 import {
   addVendorButton,
@@ -206,17 +207,26 @@ test('Halima reads vendors and their certificates, adds one, but changes none', 
 test('finds a vendor and Add vendor from ⌘K', async ({ signIn }) => {
   const page = await signIn('pm')
   await palette(page, 'Vendors')
-  await page.getByRole('option', { name: /^Go to Vendors/ }).click()
+  await page
+    .getByRole('option', { name: /^Go to Vendors/ })
+    .filter(notAskRow)
+    .click()
   await expect(
     page.getByRole('heading', { name: 'Vendors and contractors', level: 1 }),
   ).toBeVisible()
 
   await palette(page, 'BUA')
-  await page.getByRole('option', { name: new RegExp(VENDORS.bua) }).click()
+  await page
+    .getByRole('option', { name: new RegExp(VENDORS.bua) })
+    .filter(notAskRow)
+    .click()
   await expect(page.getByRole('heading', { name: VENDORS.bua, level: 1 })).toBeVisible()
 
   await palette(page, 'Add vendor')
-  await page.getByRole('option', { name: /^Add vendor/ }).click()
+  await page
+    .getByRole('option', { name: /^Add vendor/ })
+    .filter(notAskRow)
+    .click()
   await expect(sheetOf(page, 'Add vendor')).toBeVisible()
 })
 
@@ -301,8 +311,10 @@ test.describe('who sees Vendors', () => {
     ).toHaveCount(0)
     await page.goto('/material-rates')
     await palette(page, 'Vendors')
-    await expect(page.getByRole('option', { name: /^Go to Vendors/ })).toHaveCount(0)
-    await expect(page.getByRole('option', { name: /^Add vendor/ })).toHaveCount(0)
+    await expect(
+      page.getByRole('option', { name: /^Go to Vendors/ }).filter(notAskRow),
+    ).toHaveCount(0)
+    await expect(page.getByRole('option', { name: /^Add vendor/ }).filter(notAskRow)).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.goto('/material-rates?sheet=quote')
     const sheet = sheetOf(page, 'Add quote')

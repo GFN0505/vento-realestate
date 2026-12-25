@@ -17,6 +17,9 @@ function storedLimits(raw: unknown): PlanLimits {
     ...(count('entities') !== undefined && { entities: count('entities') }),
     ...(count('members') !== undefined && { members: count('members') }),
     ai_budget: new Decimal(String(limits.ai_budget ?? 0)).toFixed(2),
+    ...(count('ask_questions_per_day') !== undefined && {
+      ask_questions_per_day: count('ask_questions_per_day'),
+    }),
   }
 }
 

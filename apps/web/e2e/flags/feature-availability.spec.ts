@@ -7,6 +7,7 @@ import {
   setReleaseOverride,
   startTrial,
 } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { isMobile } from '../support/shell'
 import { HOME_GREETING, signInWithPassword, signInWithTotp } from '../support/sign-in'
 
@@ -191,14 +192,20 @@ test.describe('an internal organization', () => {
     if (!owner) throw new Error('No owner in the team')
     await signInWithTotp(page, totpCredentials(owner, team.password))
     await openPalette(page)
-    await expect(page.getByRole('option', { name: /^Go to Land & title/ })).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: /^Go to Land & title/ }).filter(notAskRow),
+    ).toBeVisible()
     await closePalette(page)
 
     setReleaseOverride(team.organizationId, 'land', 'off')
     await returnToTabUntil(page, () =>
       inPalette(page, async () => {
-        await expect(page.getByRole('option', { name: /^Go to Estates/ })).toBeVisible()
-        await expect(page.getByRole('option', { name: /^Go to Land & title/ })).toHaveCount(0, {
+        await expect(
+          page.getByRole('option', { name: /^Go to Estates/ }).filter(notAskRow),
+        ).toBeVisible()
+        await expect(
+          page.getByRole('option', { name: /^Go to Land & title/ }).filter(notAskRow),
+        ).toHaveCount(0, {
           timeout: 500,
         })
       }),
@@ -207,7 +214,9 @@ test.describe('an internal organization', () => {
     setReleaseOverride(team.organizationId, 'land', 'clear')
     await returnToTabUntil(page, () =>
       inPalette(page, () =>
-        expect(page.getByRole('option', { name: /^Go to Land & title/ })).toBeVisible({
+        expect(
+          page.getByRole('option', { name: /^Go to Land & title/ }).filter(notAskRow),
+        ).toBeVisible({
           timeout: 500,
         }),
       ),
@@ -301,7 +310,7 @@ test.describe('plan hints in search', () => {
     await openPalette(page)
 
     await page.getByPlaceholder('Type a page or action').fill('commissions')
-    const row = page.getByRole('option', { name: /Available on Growth/ })
+    const row = page.getByRole('option', { name: /Available on Growth/ }).filter(notAskRow)
     await expect(row).toBeVisible()
     await expect(row).toContainText('Talk to Vento Real Estate')
     await page.keyboard.press('Enter')

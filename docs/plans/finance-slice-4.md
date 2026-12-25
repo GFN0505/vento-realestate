@@ -8,7 +8,7 @@
   - Slice 3 web on `feat/books-start-web` (#118, not merged): `accounting-nav.ts`, `books/*`, `opening-words.ts` `postedLine`, `line-fields.tsx` / `line-pickers.tsx` (native selects).
 - **Journeys:** new J-FIN-13 *Check the books*. Changed: J-FIN-05, J-FIN-09, J-FIN-10 (its "Done when" becomes testable), J-FIN-12 (§11).
 - **Flags:** every Accounting read is on `forFeature('finance.ledger')`. Bank balances use `forFeature('finance.ledger')`. The overview's Cash tile needs both `finance` and `finance.ledger`.
-- **Branches:** four PRs (§10). Migrations start at `0094` (main ends at `0093_books_start_guards`).
+- **Branches:** four PRs (§10). Migrations are `0097` and `0098`: they started at `0094`, and were renumbered after the Ask brick (#117) took `0094`–`0096` on main.
 - **Written:** 25 Dec 2026 by the architect.
 
 ## 1. Summary
@@ -32,7 +32,7 @@
 - Account ledger with exact running balances across pages.
 - Trial balance as at a date, rolling the year on read, with CSV export (Q2).
 - Ledger balances on Bank accounts and the Cash tile.
-- Two indexes (0094, 0095).
+- Two indexes (0097, 0098).
 - A shared `Combobox` in `@vento/ui` (Q7), used for the account picker and swapped into the opening-balance line sheet.
 - The "Posted as JE-0001 · View" links from Books settings and Opening balances.
 - Two seam reads for slice 14's balance check.
@@ -97,9 +97,9 @@ not_started ─send─▶ sent ─approve─▶ posting ─last batch─▶ read
 
 ## 3. Database
 
-**`0094_ledger_read_indexes`** (generated). Adds `index('journal_entries_source_idx').on(org, entity_id, source_type, entry_date, number)` for the source chips and their counts. The existing `journal_entries_date_idx` serves the unfiltered list, `journal_entries_number_unique` serves JE search, `journal_entries_key_unique` serves RCT/GRN search, and `journal_lines_subscription_idx` serves SUB search.
+**`0097_ledger_read_indexes`** (generated). Adds `index('journal_entries_source_idx').on(org, entity_id, source_type, entry_date, number)` for the source chips and their counts. The existing `journal_entries_date_idx` serves the unfiltered list, `journal_entries_number_unique` serves JE search, `journal_entries_key_unique` serves RCT/GRN search, and `journal_lines_subscription_idx` serves SUB search.
 
-**`0095_ledger_lines_cover`** (custom SQL; the Drizzle schema keeps the same name and columns, with a comment pointing here):
+**`0098_ledger_lines_cover`** (custom SQL; the Drizzle schema keeps the same name and columns, with a comment pointing here):
 ```sql
 create index if not exists journal_lines_account_date_cover
   on journal_lines (organization_id, entity_id, account_id, entry_date)
@@ -111,8 +111,8 @@ alter index journal_lines_account_date_cover rename to journal_lines_account_dat
 - **Why replace rather than add.** One index on the hottest insert path, not two.
 
 **Migration safety.**
-- 0094 is small (entries only).
-- 0095 builds inside the migrator's transaction, so it blocks inserts into `journal_lines` (every posting) while it runs. Production ledgers are tiny today: `finance.ledger` is `internal` and only pilots and seeds have started books.
+- 0097 is small (entries only).
+- 0098 builds inside the migrator's transaction, so it blocks inserts into `journal_lines` (every posting) while it runs. Production ledgers are tiny today: `finance.ledger` is `internal` and only pilots and seeds have started books.
 - The PR description must give devops the row count. If there are more than about 1M lines, devops runs the `create index concurrently if not exists …` by hand before deploying; the migration's `if not exists` and the rename then finish in milliseconds. Deploy off-peak.
 - No column is added and nothing is rewritten.
 
@@ -435,8 +435,8 @@ group by account_id
 - `src/components/combobox.tsx` (+ `combobox.test.tsx`) (new).
 
 **apps/api**
-- `drizzle/0094_ledger_read_indexes.sql` (generated), `0095_ledger_lines_cover.sql` (custom), meta.
-- `src/db/schema/ledger.ts`: `journal_entries_source_idx`; a comment on `journal_lines_account_date_idx` pointing to 0095.
+- `drizzle/0097_ledger_read_indexes.sql` (generated), `0098_ledger_lines_cover.sql` (custom), meta.
+- `src/db/schema/ledger.ts`: `journal_entries_source_idx`; a comment on `journal_lines_account_date_idx` pointing to 0098.
 - `src/modules/ledger/views/sources.ts`, `journals.ts`, `entry.ts`, `account-ledger.ts`, `running.ts` (+test), `trial-balance.ts`, `balances.ts`, `exports.ts`, `status.ts` (new).
 - `src/modules/ledger/seam.ts`: `bankBalances`, `ledgerBalanceOn`, `anyBooksStarted`.
 - `src/modules/ledger/accounting.router.ts`: the new procedures with view, export, `companyLevel`, rate limits.
@@ -513,7 +513,7 @@ group by account_id
 - `finance.ledger` off gives NOT_FOUND first.
 - The procedure-guard walk covers every new procedure.
 
-**Migrations:** 0095 leaves one index named `journal_lines_account_date_idx` with the INCLUDE columns (catalog check). The planner uses an index-only scan for the opening sum and the trial balance pass (`EXPLAIN` asserted in the perf test).
+**Migrations:** 0098 leaves one index named `journal_lines_account_date_idx` with the INCLUDE columns (catalog check). The planner uses an index-only scan for the opening sum and the trial balance pass (`EXPLAIN` asserted in the perf test).
 
 **Performance** (the `*.perf.test.ts` harness, 1M and 3M lines):
 - journals list ≤ 200 ms p95;
@@ -550,7 +550,7 @@ group by account_id
 
 | PR | Branch | Builder | Contents | Size (non-test) |
 |---|---|---|---|---|
-| 1 | `feat/ledger-views-foundations` | finance | All shared schemas, contract, words and periods (pushed first); 0094 and 0095; `views/sources.ts`, `journals.ts`, `entry.ts`, `status.ts`; router for journals; isolation, permission and perf tests for them | ~900 |
+| 1 | `feat/ledger-views-foundations` | finance | All shared schemas, contract, words and periods (pushed first); 0097 and 0098; `views/sources.ts`, `journals.ts`, `entry.ts`, `status.ts`; router for journals; isolation, permission and perf tests for them | ~900 |
 | 2 | `feat/ledger-views-balances` (on 1) | finance | `account-ledger.ts`, `running.ts`, `trial-balance.ts`, `exports.ts` (Q2), `balances.ts`, seam reads, `collectionAccounts.balances`, the Cash tile in `overview.service.ts` (and Home, Q6), the Q1 refusal; property, perf and isolation tests. PR 1 wrote these procedures' schemas and contract objects but left them out of the tree (the router must implement every procedure in it), so PR 2 mounts `accounting.ledger` (`accountLedgerContract`), `accounting.trialBalance` (`trialBalanceContract`) and `finance.collectionAccounts.balances` (`collectionAccountBalances`), and replaces `financeOverview` with the cash version (`financeOverviewWithCash` becomes `financeOverview`, so there is one schema) with its reader in `OVERVIEW_TILES` | ~1,100 |
 | 3 | `feat/ledger-views-web-journals` (on #118 and PR 1's shared part) | frontend | `@vento/ui` Combobox and its swap into the opening line sheet; nav items; Pick a company; `BooksNotice`; Journals; entry detail; source links; the View links; ⌘K; budgets; web tests | ~1,200 |
 | 4 | `feat/ledger-views-web-reports` (on 3) | frontend | Account ledger, Trial balance, exports, Bank accounts balances, Cash tile, Chart View ledger, Home tile (Q6); both e2e specs and the changed specs; docs (§11) | ~1,300 |
@@ -603,7 +603,7 @@ group by account_id
 
 - **The trial balance and cash at very large sizes.** Everything is summed from lines on each read (spec: never stored totals). The covering index keeps 1M lines at about 300 ms; 3M+ approaches a second. Follow-up after slice 6: month-end balances for **locked** months only (they can't change), under a new decision record.
 - **Bank balances and Cash past their budgets at 1M lines on one account (measured in PR 2, a departure).** The 50 ms (bank balances) and 30 ms (Cash) budgets hold at 200,000 lines on an account (about 41 and 33 ms). With 1,000,000 lines on one bank account each read sums that account's whole history: about 190–200 ms for bank balances and 185–320 ms for Cash on a loaded laptop (446 ms before the per-account LATERAL sum). The perf test keeps the 50/30 ms assertions at 200,000 lines and holds 1M lines to regression ceilings of 300 ms (bank balances) and 350 ms (Cash). The follow-up is the same as above: month-end balances for locked months, under a new decision record. It also covers the trial balance at 3M lines.
-- **0095 blocks postings while it builds.** It is small today. Devops pre-builds it concurrently if the line count is large (§3).
+- **0098 blocks postings while it builds.** It is small today. Devops pre-builds it concurrently if the line count is large (§3).
 - **Foreign balances at booked rates.** Cash and the GBP account read the naira at receipt rates until slice 7's revaluation, so they won't match "today's" naira. It is labelled "at booked rates" everywhere.
 - **The year roll depends on the organization's financial year start.** Q1 freezes it once books start. Group companies with different year ends aren't supported in R1. Per-company year ends would be a later column and a new record.
 - **Opening P&L lines.** A mid-year start brings the old books' income and costs dated S. They count as this year's in the trial balance and roll at the year end, which is correct only if the old trial balance wasn't already closed. The accountant confirms (below).

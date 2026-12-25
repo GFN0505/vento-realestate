@@ -44,7 +44,18 @@ type BudgetInput = {
   value: string
   until?: string
 }
-export type OverrideInput = FeatureInput | CountInput | BudgetInput
+/** Ask's questions a day (decision 0069): a number only, never unlimited. */
+type AskLimitInput = {
+  organizationId: string
+  kind: 'limit'
+  key: 'ask_questions_per_day'
+  value: number
+  until?: string
+}
+export type OverrideInput = FeatureInput | CountInput | BudgetInput | AskLimitInput
+
+export const ASK_LIMIT_TARGET = 'limit:ask_questions_per_day'
+const ASK_LIMIT_MAX = 10_000
 
 /** From a Features row's ⋯ (kind and key in the address), or blank. */
 export function initialDraft(prefill: Pick<OrganizationSearch, 'kind' | 'key'>): OverrideDraft {
@@ -85,6 +96,11 @@ export function readDraft(
     else if (parsed.success)
       input = { ...base, kind: 'limit', key: 'ai_budget', value: parsed.data }
     else errors.value = 'Enter a monthly budget in naira, or choose Unlimited.'
+  } else if (draft.target === ASK_LIMIT_TARGET) {
+    const value = Number(draft.amount)
+    if (/^\d+$/.test(draft.amount.trim()) && value >= 1 && value <= ASK_LIMIT_MAX)
+      input = { ...base, kind: 'limit', key: 'ask_questions_per_day', value }
+    else errors.value = 'Enter a whole number of questions a day, from 1 to 10,000.'
   } else if (COUNT_KEYS[draft.target]) {
     const parsed = limitValue.safeParse(draft.unlimited ? 'unlimited' : Number(draft.amount))
     const key = COUNT_KEYS[draft.target]
@@ -101,6 +117,9 @@ export function overrideConfirmLabel(input: OverrideInput): string {
   if (input.kind !== 'limit') return `Turn ${featureLabel(input.key)} ${input.value}`
   if (input.key === 'ai_budget') {
     return `Set AI budget to ${input.value === 'unlimited' ? 'unlimited' : naira(input.value)}`
+  }
+  if (input.key === 'ask_questions_per_day') {
+    return `Set Ask limit to ${count(input.value)} questions a day`
   }
   const value = input.value === 'unlimited' ? 'unlimited' : count(input.value)
   return `Set ${LIMIT_LABEL[input.key].toLowerCase()} limit to ${value}`
