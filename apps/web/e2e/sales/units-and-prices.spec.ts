@@ -1,4 +1,5 @@
 import { createMemberFixture } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { api, expect, fillRun, GARDENS, gardensOf, test, visible } from '../support/sales'
 import { HOME_GREETING, signInWithTotp } from '../support/sign-in'
 import { chooseRole, pasteEmails, uniqueAddress } from '../support/team'
@@ -166,7 +167,7 @@ test('Grace sees Units available and Availability on Home, and ⌘K offers Add u
   await expect(grace.getByRole('link', { name: /Units available/ })).toBeVisible()
   test.skip(testInfo.project.name === 'mobile', 'the palette opens from the search icon on phones')
   await grace.getByRole('button', { name: /Search or run a command/ }).click()
-  await grace.getByRole('option', { name: 'Add units', exact: true }).click()
+  await grace.getByRole('option', { name: 'Add units', exact: true }).filter(notAskRow).click()
   await expect(grace.getByRole('dialog', { name: 'Add units' })).toBeVisible()
 })
 

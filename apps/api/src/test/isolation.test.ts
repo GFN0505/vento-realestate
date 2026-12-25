@@ -93,6 +93,7 @@ import {
   addAddOnRow,
   archiveEntityRow,
   contextFor,
+  createAskConversation,
   createBoqItem,
   createBoundary,
   createBuyer,
@@ -3047,5 +3048,37 @@ describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90
         entityId: w.parkview.id,
       })
       expect(kemiList).toMatchObject({ items: [], total: 0, books: { state: 'not_started' } })
+    }))
+})
+
+describe('organization isolation: Ask conversations (Ask brick 1)', () => {
+  it("answers not found for another organization's conversation, and adds nothing to it", () =>
+    withRollback(async (tx) => {
+      const { askConversations, askQuestions } = await import('@/db/schema')
+      const theirs = await createOrganization(tx, { name: `Their Developer ${uniqueSuffix()}` })
+      const conversation = await createAskConversation(tx, theirs, theirs.ownerMemberId, [
+        { question: 'How much is overdue in Parkview?' },
+      ])
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const { client } = clientAs(tx, mine.owner)
+      const page = { key: 'home' as const }
+      await expect(
+        client.ask.ask({ question: 'And Lekki?', conversationId: conversation.id, page }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        client.ask.conversation({ conversationId: conversation.id }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // My panel opens empty: their conversation is never my latest.
+      expect((await client.ask.conversation({})).conversation).toBeNull()
+      const [stored] = await tx
+        .select({ questionCount: askConversations.questionCount })
+        .from(askConversations)
+        .where(eq(askConversations.id, conversation.id))
+      expect(stored?.questionCount).toBe(1)
+      const questions = await tx
+        .select({ id: askQuestions.id })
+        .from(askQuestions)
+        .where(eq(askQuestions.conversationId, conversation.id))
+      expect(questions).toHaveLength(1)
     }))
 })

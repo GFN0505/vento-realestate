@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { BUYERS, ID_PHOTO, openBuyer, palette, sheetOf, toastOf } from '../support/buyers'
 import { expect, test } from '../support/buyers-click'
+import { notAskRow } from '../support/not-ask-row'
 
 // Decision 0041: after an ID number is saved, only its last four are ever shown. This walks the
 // buyer, Contacts and KYC screens after saving a NIN and a passport, and looks for the whole
@@ -144,7 +145,7 @@ test('A saved NIN is nowhere in the browser: DOM, inputs, responses, storage, co
     expect(digits(r.body), `search: ${r.url} returned the number`).not.toContain(NIN)
   await grace.goto('/')
   await palette(grace, NIN)
-  await expect(grace.getByRole('option', { name: /Bola/ })).toHaveCount(0)
+  await expect(grace.getByRole('option', { name: /Bola/ }).filter(notAskRow)).toHaveCount(0)
   // The palette's box holds what was typed, so only what came back is checked.
   await w.settle()
   for (const r of w.responses)

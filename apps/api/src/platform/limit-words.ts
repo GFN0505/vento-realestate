@@ -21,6 +21,13 @@ export const LIMIT_WORDS: Record<
   },
   members: { one: 'person', many: 'people', things: 'people', action: 'Remove someone' },
   ai_budget: { one: 'AI budget', many: 'AI budget', things: 'AI spend', action: '' },
+  // Ask's daily limit (decision 0069): "Ask questions a day: 40 → 60".
+  ask_questions_per_day: {
+    one: 'Ask question a day',
+    many: 'Ask questions a day',
+    things: 'Ask questions',
+    action: '',
+  },
 }
 
 /** "1 active project", "10 people". */

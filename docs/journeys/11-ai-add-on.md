@@ -35,13 +35,25 @@ Every journey here has a manual twin elsewhere. With AI off, the screens look th
 
 **Test:** `e2e/ai/payment-matching.spec.ts` **Status:** draft
 
-## J-AI-03 · Ask a question (Ask)
-**Who / how often:** Any member.
-**Starts from:** ⌘K, typing a question.
+## J-AI-03 · Ask about your business (Ask)
+**Who / how often:** Members whose role has **AI → Ask** (Owner, Admin, Project manager and Finance by default), several times a week, often on a phone.
+**Starts from:** ⌘K, the top bar's **Ask**, or **Ask** in the phone menu. Needs the `ai.ask` feature on for the organization (the Vento Real Estate team switches it on) and AI view on the role. Without either, Ask isn't shown anywhere.
 
 **Steps**
-1. "UK buyers in Parkview more than 60 days overdue" → *Ask answers* (with the AI marker; decision 0022): a table of real records, the filters it used (editable), and actions (send reminder, export).
-2. If the question can't be answered from their permitted data: says so plainly.
+1. Type a question in ⌘K ("How much is overdue in Parkview?") and press **Tab** (or choose the last row, **Ask “…”**). Or click **Ask** in the top bar, or open **More → Ask** on a phone. With no question typed yet, the empty panel says what Ask does and offers up to 5 example questions that fit the person's role and modules; tapping one asks it.
+2. The Ask panel opens (a side panel of about 480 px, full screen on phones) with the question and "Working it out…", then the answer: the figure first, a line saying what it's based on ("Based on 14 sales you have access to."), suggestions only when the person asked for advice or a figure shows a clear problem, and up to 3 links to the pages where the person acts. The answer carries the AI marker.
+3. Click a link, for example **Overdue buyers · Parkview**. The page opens already filtered, the panel closes, and the conversation is kept for the next time Ask opens.
+4. Ask a follow-up in the same panel, up to 10 questions in a conversation. Enter sends, Shift+Enter starts a new line, 500 characters at most (a counter shows from 400). The 11th gets "Start a new conversation to keep asking." **New conversation** starts afresh.
+5. A how-to question ("How do I reschedule a payment plan?") is answered from the help articles, in a few steps with a link to the page. Only articles for modules that are on, and pages the person can open, are used. With no article: "Vento Real Estate's help doesn't cover that yet, so I won't guess the steps."
 
-**Behind the scenes:** always says what the answer is based on ("14 subscriptions you have access to") and how it found them; answers only from data the member can see; read-only; usage metered.
-**Test:** `e2e/ai/ask-vento.spec.ts` **Status:** draft
+**Things Ask says plainly**
+- Asked to change something (approve, send, record, delete): it can only read, and it links the page where the person does it (Approvals for anything waiting for approval).
+- Asked to predict: the relevant figures (what is due this week) and "I don't predict."
+- A module that is off: "HR & payroll isn't switched on for {organization}. The Vento Real Estate team can switch it on."
+- A figure Vento Real Estate doesn't show yet (cash, what the organization owes, taxes due): it says so.
+- The organization's daily limit used up (40 by default): "Your organization has used today's 40 questions. Ask again tomorrow." No model is called.
+- Claude down, slow (over 25 seconds) or rate-limited: "Ask isn't answering right now. Try again shortly." with **Try again**. That question doesn't count, and the rest of the app works.
+- Offline: "You're offline. Ask needs a connection." What was typed is kept.
+
+**Behind the scenes:** read-only. Each lookup is the same read the matching page uses, run as the signed-in person (organization from the sign-in, companies and projects as limited on the pages, each module's own feature and permission), inside a read-only database transaction. A member limited to Parkview sees Parkview's figures only, and the basis line says so. No buyer names, phone numbers, emails, ID numbers, addresses, notes or individual salaries reach the model. Links come from a fixed list; the server builds each URL and drops any the person can't open. Each question is stored with its outcome (answered, refused or failed), model, tokens and timing; answered and refused questions count toward the daily limit, failed ones don't. The question text and stored answer are erased after 90 days (the person's older questions then read "This question was erased after 90 days."), and the Vento Real Estate team never sees the text. The daily limit is `ask_questions_per_day` (40 a Lagos day unless the plan or an override sets another number).
+**Target:** an answer in under 8 seconds for 9 in 10 questions; from ⌘K, one action to a question asked (Tab). **Test:** `apps/web/e2e/ai/ask-vento.spec.ts` (⌘K → Tab → answer → link opens the filtered page, follow-up, New conversation; phone More item; the Parkview-limited member; "Approve…" can't change and links Approvals; no help article; model failure keeps the app working; Sales has no Ask; 1280 and 375 px, light and dark), `apps/web/e2e/ai/ask-vento-click.spec.ts` (every door, example, key and state); the model is a scripted mock, so e2e never calls Claude. **Status:** built (Ask brick 1)

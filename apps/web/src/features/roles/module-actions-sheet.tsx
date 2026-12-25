@@ -1,6 +1,6 @@
 import {
+  actionsOfModule,
   MODULE_LABELS,
-  PERMISSION_ACTIONS,
   type PermissionAction,
   type PermissionModule,
   type PermissionSet,
@@ -9,7 +9,14 @@ import { Button } from '@vento/ui/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHandle, SheetTitle } from '@vento/ui/ui/sheet'
 import { Switch } from '@vento/ui/ui/switch'
 import { useState } from 'react'
-import { ACTION_HINTS, ACTION_LABELS, MODULE_LINES, SETTINGS_ACTIONS_LINE } from './module-lines'
+import {
+  ACTION_HINTS,
+  ACTION_LABELS,
+  actionLabel,
+  MODULE_LINES,
+  moduleTitle,
+  SETTINGS_ACTIONS_LINE,
+} from './module-lines'
 import { CEILING_REASON } from './permission-cell'
 
 type Props = {
@@ -23,7 +30,7 @@ type Props = {
   onToggle: (module: PermissionModule, action: PermissionAction, on: boolean) => void
 }
 
-/** A bottom sheet of six labelled switches for one module, then Done. Changes apply as you go. */
+/** A bottom sheet of the module's labelled switches (six; AI has one, Ask), then Done. Changes apply as you go. */
 export function ModuleActionsSheet({
   open,
   onOpenChange,
@@ -50,13 +57,13 @@ export function ModuleActionsSheet({
       <SheetContent side="bottom" showCloseButton={false} className="gap-0">
         <SheetHandle />
         <div className="flex flex-col gap-0.5 px-5 pt-2 pb-3">
-          <SheetTitle>{label}</SheetTitle>
+          <SheetTitle>{moduleTitle(module)}</SheetTitle>
           <SheetDescription>
             {module === 'settings' ? SETTINGS_ACTIONS_LINE : MODULE_LINES[module]}
           </SheetDescription>
         </div>
         <ul className="divide-y overflow-y-auto border-y">
-          {PERMISSION_ACTIONS.map((action) => {
+          {actionsOfModule(module).map((action) => {
             const on = permissions[module]?.includes(action) ?? false
             const locked = ceiling !== null && !(ceiling[module]?.includes(action) ?? false)
             const id = `module-action-${action}`
@@ -69,7 +76,7 @@ export function ModuleActionsSheet({
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="flex items-center gap-2 font-medium text-[15px]">
-                      {ACTION_LABELS[action]}
+                      {actionLabel(module, action)}
                       {on !== (saved[module]?.includes(action) ?? false) && (
                         <span className="size-1.5 rounded-full bg-brand">
                           <span className="sr-only">, changed</span>
@@ -80,7 +87,7 @@ export function ModuleActionsSheet({
                   </span>
                   <Switch
                     id={id}
-                    aria-label={`${label}: ${ACTION_LABELS[action]}`}
+                    aria-label={`${label}: ${actionLabel(module, action)}`}
                     checked={on}
                     disabled={locked}
                     onCheckedChange={(next) => toggle(action, next)}

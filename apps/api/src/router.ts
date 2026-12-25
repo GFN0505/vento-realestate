@@ -1,3 +1,4 @@
+import { askRouter } from '@/ai/ask/ask.router'
 import { accessRouter } from '@/modules/access/access.router'
 import { accountRouter } from '@/modules/account/account.router'
 import { approvalRulesRouter } from '@/modules/approval-rules/approval-rules.router'
@@ -49,6 +50,7 @@ export const appRouter = os.router({
   sales: salesRouter,
   finance: financeRouter,
   accounting: accountingRouter,
+  ask: askRouter,
   console: consoleRouter,
 })
 export type Router = typeof appRouter

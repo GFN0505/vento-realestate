@@ -87,5 +87,6 @@ docs/help/
 | [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |
 | [Reschedule a payment plan](sales/reschedule-a-payment-plan.md) | J-SAL-05 | written |
 | [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
+| [Ask about your business](ai/ask-about-your-business.md) | J-AI-03 | written |
 
 Status: `todo` · `written` · `published`

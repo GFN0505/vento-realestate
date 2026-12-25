@@ -10,6 +10,7 @@ import {
   toastOf,
   visibleButton,
 } from '../support/buyers'
+import { notAskRow } from '../support/not-ask-row'
 
 // J-SAL-09 Add a buyer (Sales slice 2): Grace adds a buyer abroad in two taps, the live duplicate
 // check catches a vendor's phone and a buyer's email, Use existing adds the role, an owner
@@ -150,11 +151,11 @@ test('⌘K opens Add buyer and finds a buyer by name', async ({ signIn }) => {
   const grace = await signIn('sales')
   await grace.goto('/')
   await palette(grace, 'Add buyer')
-  await grace.getByRole('option', { name: 'Add buyer' }).click()
+  await grace.getByRole('option', { name: 'Add buyer' }).filter(notAskRow).click()
   await expect(sheetOf(grace, 'Add buyer')).toBeVisible()
 
   await grace.goto('/')
   await palette(grace, 'Chidi')
-  await grace.getByRole('option', { name: 'Chidi Eze · Diaspora · UK' }).click()
+  await grace.getByRole('option', { name: 'Chidi Eze · Diaspora · UK' }).filter(notAskRow).click()
   await expect(grace.getByRole('heading', { name: BUYERS.chidi, level: 1 })).toBeVisible()
 })

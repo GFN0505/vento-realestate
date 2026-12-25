@@ -9,6 +9,7 @@ const ABOUT: Record<LimitKey, string> = {
   entities: 'more companies',
   members: 'more people',
   ai_budget: 'a bigger AI budget',
+  ask_questions_per_day: 'more Ask questions a day',
 }
 
 /** Which limit a plan_limit refusal is about, e.g. `entities`. */

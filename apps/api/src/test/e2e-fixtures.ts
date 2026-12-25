@@ -53,6 +53,7 @@
  *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer; `reschedules` adds to `endings` Adaeze's ₦1,000,000.00 transfer (Aisha records), oldest due first: it finishes instalment 7 and part-pays instalment 8 with ₦345,831.00 (J-SAL-05); `finance-overview` adds to `overdue` a receipt moved to the 10th of last month, Adaeze due in 3 days, an empty Ikoyi Crest Ltd, a Finance member limited to Victoria Gardens and a Viewer (J-FIN-12); `ledger` adds to `finance-overview` a Finance member limited to Victoria Gardens Phase 2 (Chart of accounts, Finance slice 2: the organization is internal, so `finance.ledger` is on, and nobody has opened Accounting yet)
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
+ *   tsx src/test/e2e-fixtures.ts ask                    Ask (brick 1, J-AI-03): the `overdue` allocations fixture (internal, so `ai.ask` is on) plus Bisi Lawal, Finance limited to Parkview Residences SPV Ltd and the Parkview Residences project; Grace (Sales) has no AI view
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
  *
  * Organizations from `member`, `team` and `multi-org` are internal (everything, "Soon" tags), as
@@ -2061,6 +2062,45 @@ async function adaezePartPayment(
   })
 }
 
+/**
+ * Ask brick 1 (J-AI-03): the `overdue` allocations fixture (an internal organization, so `ai.ask`
+ * is on; Owner and Finance have AI view, Sales doesn't) plus Bisi Lawal, Finance limited to one
+ * company and one project (Parkview), whose answers cover Parkview only. Fresh each run, so the
+ * daily question count starts at zero.
+ */
+async function createAskFixture() {
+  const fixture = await createAllocationsFixture('overdue')
+  const { db } = await import('@/db/client')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { createMember: addMember } = await import('./factories')
+  const entities = fixture.entities as Record<string, { id: string; name: string } | undefined>
+  const projects: Record<string, string | undefined> = fixture.projects
+  const parkview = entities.parkview
+  const project = projects['Parkview Residences']
+  if (!parkview || !project) throw new Error('The ask fixture has no Parkview company or project')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  const bisi = await passwordUser(db, 'Bisi Lawal', 'e2e.ask.limited')
+  // createMember reads only the id and the role ids of the organization it's given.
+  await addMember(db, org as Parameters<typeof addMember>[1], {
+    role: 'finance',
+    user: bisi,
+    entityIds: [parkview.id],
+    projectIds: [project],
+  })
+  return {
+    ...fixture,
+    members: {
+      ...fixture.members,
+      limited: { email: bisi.email, name: bisi.name, totpSecret: await turnOnTwoStep(bisi.email) },
+    },
+    limitedTo: { company: parkview.name, project: 'Parkview Residences' },
+  }
+}
+
 async function createProcurementFixture() {
   const fixture = await createVendorsFixture()
   const { db } = await import('@/db/client')
@@ -2400,6 +2440,7 @@ async function main() {
     subscriptions: createSubscriptionsFixture,
     receipts: createReceiptsFixture,
     allocations: () => createAllocationsFixture(arg),
+    ask: createAskFixture,
     costs: () => costsFixture(arg, arg2),
   }
   const run = name ? runs[name] : undefined

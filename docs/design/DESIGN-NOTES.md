@@ -36,6 +36,17 @@ Unit and plot colours reuse these: **violet outline = available** (it's an actio
 
 **KYC status (Sales slice 2):** Not collected slate · Pending verification amber · Verified emerald · Flagged rose · Expired ID a rose outline (border and words, no fill) over whatever was decided. The words are always written. An ID number is only ever shown as five dots and its last four characters ("•••••3921"), whatever its length.
 
+### AI
+Anything AI produced, and the door to an AI feature, wears the one marker (decision 0022): a four-point star and "AI". It has its own three tokens (Ask brick 1; `packages/ui/src/styles/tokens.css`), used with Tailwind as `text-ai`, `bg-ai-bg` and `border-ai-border`:
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--ai` | `#4546C9` | `#A5A6FB` | The star, the marker's text, a suggestion's heading |
+| `--ai-bg` | `#F3F3FF` | `#7677FB` at 14% | The marker's fill, suggestions, the empty state's icon tile |
+| `--ai-border` | `#C7C8FF` | `#A5A6FB` at 45% | The marker's and a suggestion box's border |
+
+`AiMarker` (`@vento/ui/components/ai-marker`) draws it; `AiStar` is the star alone (a working indicator, an empty state). The word "AI" is real text, so a screen reader says it, and the marker never relies on colour. Use it on an AI answer, on the door to Ask (top bar, **More**, the ⌘K row), and in the panel's title. Don't use it on what the server says without AI, such as the daily-limit and try-again notices, or on anything that merely sits near an AI feature. These tokens are for AI only, not decoration or status.
+
 ### Type
 **Geist** for headings and the wordmark. **Inter** for body, labels and every table, with tabular figures (Inter's taller x-height and true tabular digits hold up in dense ₦ columns).
 

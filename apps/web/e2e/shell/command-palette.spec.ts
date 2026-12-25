@@ -1,4 +1,5 @@
 import { expect, type Page, test as plain } from '@playwright/test'
+import { notAskRow } from '../support/not-ask-row'
 import { sharedTeam, test } from '../support/shell'
 import { HOME_GREETING, runCommand, signInWithPassword } from '../support/sign-in'
 
@@ -121,7 +122,7 @@ plain('recently opened pages are listed, then cleared after sign-out', async ({ 
 
   await page.keyboard.press('ControlOrMeta+K')
   const recent = page.getByRole('group', { name: 'Recently opened' })
-  await expect(recent.getByRole('option', { name: 'Projects' })).toBeVisible()
+  await expect(recent.getByRole('option', { name: 'Projects' }).filter(notAskRow)).toBeVisible()
   await page.keyboard.press('Escape')
 
   await runCommand(page, 'Sign out')
@@ -134,6 +135,8 @@ plain('recently opened pages are listed, then cleared after sign-out', async ({ 
 
   await signInWithPassword(page, credentials)
   await page.keyboard.press('ControlOrMeta+K')
-  await expect(page.getByRole('option', { name: /^Go to Projects/ })).toBeVisible()
+  await expect(
+    page.getByRole('option', { name: /^Go to Projects/ }).filter(notAskRow),
+  ).toBeVisible()
   await expect(page.getByRole('group', { name: 'Recently opened' })).toHaveCount(0)
 })

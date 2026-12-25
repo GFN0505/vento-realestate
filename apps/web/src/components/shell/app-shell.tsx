@@ -5,6 +5,7 @@ import { OfflineBanner } from '@vento/ui/shell/offline-banner'
 import { useRouteFocus } from '@vento/ui/shell/use-route-focus'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
 import { LazyForbiddenPage } from '@/components/errors/lazy-pages'
+import { loadAskPanel } from '@/features/ask/ask-entry'
 import { useFeatureLoss, useNotFoundRefetch } from '@/features/availability/use-availability-sync'
 import { useEntitySync } from '@/features/entity/use-current-entity'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
@@ -28,6 +29,7 @@ import { TwoStepBanner, TwoStepSetupHost } from './two-step-banner'
 const CommandPalette = lazy(() => loadPalette().then((m) => ({ default: m.CommandPalette })))
 const InviteSheet = lazy(() => loadInvite().then((m) => ({ default: m.InviteSheet })))
 const CompanyOverlays = lazy(() => loadCompanySheet().then((m) => ({ default: m.CompanyOverlays })))
+const AskPanel = lazy(() => loadAskPanel().then((m) => ({ default: m.AskPanel })))
 // After a password sign-in only; its code (and the passkey library) never loads otherwise.
 const PasskeyOffer = lazy(() =>
   import('@vento/ui/account/security/passkey-offer').then((m) => ({ default: m.PasskeyOffer })),
@@ -106,23 +108,27 @@ function ShellOverlays() {
   const companySheet = useOverlay('company')
   const companyPlan = useOverlay('companyPlan')
   const company = companySheet || companyPlan
+  const ask = useOverlay('ask')
   const [used, setUsed] = useState({
     palette: false,
     shortcuts: false,
     invite: false,
     company: false,
+    ask: false,
   })
   if (
     (palette && !used.palette) ||
     (shortcuts && !used.shortcuts) ||
     (invite && !used.invite) ||
-    (company && !used.company)
+    (company && !used.company) ||
+    (ask && !used.ask)
   ) {
     setUsed({
       palette: used.palette || palette,
       shortcuts: used.shortcuts || shortcuts,
       invite: used.invite || invite,
       company: used.company || company,
+      ask: used.ask || ask,
     })
   }
 
@@ -138,6 +144,8 @@ function ShellOverlays() {
       {used.shortcuts && <ShortcutsDialog />}
       {used.invite && <InviteSheet />}
       {used.company && <CompanyOverlays />}
+      {/* Kept mounted once opened: the conversation and anything typed survive a close. */}
+      {used.ask && <AskPanel />}
     </Suspense>
   )
 }

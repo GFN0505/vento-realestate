@@ -1,4 +1,5 @@
 import { palette } from '../support/buyers'
+import { notAskRow } from '../support/not-ask-row'
 import { expect, flowOf, openUnitSheet, test, toastOf } from '../support/subscriptions'
 
 // J-SAL-03 after the PR 6 reviews: the quick add's duplicate check, ⌘K's Reserve a unit, a new
@@ -32,7 +33,7 @@ test('⌘K Reserve a unit lists the available units and reserves one', async ({ 
   const grace = await signIn('sales')
   await grace.goto('/')
   await palette(grace, 'Reserve a unit')
-  await grace.getByRole('option', { name: 'Reserve a unit' }).click()
+  await grace.getByRole('option', { name: 'Reserve a unit' }).filter(notAskRow).click()
   const sheet = grace.getByRole('dialog', { name: 'Reserve a unit' })
   await expect(sheet).toBeVisible()
   await sheet.getByRole('searchbox', { name: 'Unit' }).fill('B-17')
