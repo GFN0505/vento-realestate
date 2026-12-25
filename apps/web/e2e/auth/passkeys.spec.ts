@@ -288,12 +288,18 @@ test.describe('signing in with a passkey', () => {
     await page.goto('/sign-in')
 
     // Conditional UI waits for a pick from the browser's own suggestion list; focusing the
-    // field is what the person does. The virtual authenticator answers it without a prompt.
-    await page.getByLabel('Work email').click()
+    // field is what the person does. The virtual authenticator answers it without a prompt,
+    // and on a slow runner it can answer before the click lands: the page has then moved to
+    // Home and the field is gone, which is the same success.
+    const home = page.getByRole('heading', { name: HOME_GREETING })
+    await page
+      .getByLabel('Work email')
+      .click({ timeout: 5_000 })
+      .catch(async (error: unknown) => {
+        if (!(await home.isVisible())) throw error
+      })
 
-    await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible({
-      timeout: 15_000,
-    })
+    await expect(home).toBeVisible({ timeout: 15_000 })
   })
 
   test('Keep me signed in makes the passkey session last 30 days on the server, and leaving it unticked does not', async ({

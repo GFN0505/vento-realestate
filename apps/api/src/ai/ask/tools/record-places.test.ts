@@ -64,7 +64,8 @@ async function parcelWorld(tx: Parameters<typeof landWorld>[0]) {
   return { ...w, parcel, reference }
 }
 
-const PARCEL_NEVER = [/Folu Ayo/, /Plot 22/, /Adebayo/, /Ogunleye/, /0803/]
+// The phone as a phone: a UUID v7 in the output can hold 0803 between its dashes.
+const PARCEL_NEVER = [/Folu Ayo/, /Plot 22/, /Adebayo/, /Ogunleye/, /0803[\s\d]{7}/]
 
 describe('record_lookup: parcel_history', T, () => {
   it("gives the parcel's events by reference, never its name, seller or claimant", () =>

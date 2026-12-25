@@ -298,7 +298,13 @@ describe('reversals: held, pending, refused and repeated', () => {
         comment: 'Not now',
       })
       expect(await ledgerOf(tx, w.org.id)).toHaveLength(1)
-      expect(await tx.select().from(receiptReversals)).toEqual([])
+      // This receipt's reversals only: other test files commit reversals of their own while this runs.
+      expect(
+        await tx
+          .select()
+          .from(receiptReversals)
+          .where(eq(receiptReversals.receiptId, r.receipt.id)),
+      ).toEqual([])
     }))
 
   it('posting the reversal key again after it ran, under either name, is a no-op', () =>
@@ -454,7 +460,13 @@ describe('a closed date refuses with CONFLICT and rolls the source back', () => 
       await expect(reverse(w, r.receipt.id)).rejects.toThrow()
       const [still] = await tx.select().from(receipts).where(eq(receipts.id, r.receipt.id))
       expect(still?.status).toBe('recorded')
-      expect(await tx.select().from(receiptReversals)).toEqual([])
+      // This receipt's reversals only: other test files commit reversals of their own while this runs.
+      expect(
+        await tx
+          .select()
+          .from(receiptReversals)
+          .where(eq(receiptReversals.receiptId, r.receipt.id)),
+      ).toEqual([])
       expect(await ledgerOf(tx, w.org.id)).toHaveLength(1)
       const [req] = await tx
         .select()

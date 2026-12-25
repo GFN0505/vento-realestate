@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it, vi } from 'vitest'
@@ -76,7 +76,8 @@ describe('Settings → Sales', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Enter a whole number from 1 to 100')).toBeVisible()
     expect(threshold).toHaveValue('120')
-    expect(threshold).toHaveFocus()
+    // The form moves focus after the error renders, so wait for it as for the text.
+    await waitFor(() => expect(threshold).toHaveFocus())
   })
 
   it('reads the allocation threshold only, for someone without every company', () => {

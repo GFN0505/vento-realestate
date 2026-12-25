@@ -298,7 +298,8 @@ describe('recording a refund payment', () => {
         collectionAccountId: w.wema,
         currency: 'NGN',
       })
-      expect(JSON.stringify(events)).not.toMatch(/Adaeze|adaeze|0803/)
+      // A phone number, not any 0803: a UUID v7 can hold 0803 between its dashes.
+      expect(JSON.stringify(events)).not.toMatch(/Adaeze|adaeze|0803[\s\d]{7}/)
     }))
 
   it('refuses another company’s, another organization’s, a foreign or an archived account', () =>

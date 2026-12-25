@@ -256,7 +256,9 @@ describe('sales.discount.approve', () => {
           }),
         )
       // No earlier rate: nothing to compare, created at once.
-      expect((await gbp('C-01', '1960')).status).toBe('created')
+      const first = await gbp('C-01', '1960')
+      expect(first.status).toBe('created')
+      if (first.status !== 'created') return
       // 2,000 is 2.04% off 1,960: within. 2,200 is 10% off the last (2,000): approval.
       expect((await gbp('C-02', '2000')).status).toBe('created')
       const out = await gbp('A-02', '2200', '85000000.00')
@@ -274,9 +276,10 @@ describe('sales.discount.approve', () => {
           and(
             eq(auditEvents.organizationId, w.org.id),
             eq(auditEvents.action, 'sales.subscription.created'),
+            // Two sales were created; without this the row returned is whichever Postgres finds first.
+            eq(auditEvents.targetId, first.subscription.id),
           ),
         )
-        .limit(1)
       expect(created?.after).toMatchObject({ fxRate: '1960.000000', fxRateDate: TODAY })
     }))
 
