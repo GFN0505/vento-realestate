@@ -52,9 +52,15 @@ export function ActivityCard<E extends SalesTimelineEvent>({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:p-5"
+      // Below the sticky top bar when an Ask link lands here (`useActivityLanding`).
+      className="flex scroll-mt-[calc(var(--topbar-height)+1rem)] flex-col gap-3 rounded-[10px] border bg-card p-4 sm:p-5"
     >
-      <h2 id={id} className="font-heading font-semibold text-[15px]">
+      {/* Focusable from script only, so a landing can announce where it went. */}
+      <h2
+        id={id}
+        tabIndex={-1}
+        className="w-fit rounded-sm font-heading font-semibold text-[15px] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         Activity
       </h2>
       {query.isError && !data ? (

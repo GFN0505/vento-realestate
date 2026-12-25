@@ -33,6 +33,7 @@ export class LinkBook {
       label: link.label ?? '',
       params: link.params ?? {},
       search: link.search ?? {},
+      scope: link.scope ?? {},
     })
     return ref
   }
@@ -42,8 +43,19 @@ export class LinkBook {
   }
 }
 
+/**
+ * The record the panel was opened on (brick 2), only once the server has re-read it inside the
+ * person's limits (`pageRecordOf`); null for any other page or a pointer they can't open.
+ */
+export type AskRecordPage = { key: 'subscription' | 'unit'; recordId: string }
+
 /** What a part runs with: the person's own context (`runPart` puts db in a read-only transaction). */
-export type ToolContext = ServiceContext & { today: string; now: Date; links: LinkBook }
+export type ToolContext = ServiceContext & {
+  today: string
+  now: Date
+  links: LinkBook
+  page: AskRecordPage | null
+}
 
 export type PartDef<F extends string> = {
   /** One line for the tool's description. */

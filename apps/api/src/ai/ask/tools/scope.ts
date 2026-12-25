@@ -74,7 +74,16 @@ export async function narrow(
   problem: Record<string, unknown> | null
 }> {
   const company = await findCompany(ctx, input.company ?? '')
-  if (company.problem) return { company: null, project: null, problem: company.problem }
+  if (company.problem) {
+    // The model sometimes puts a project's name in `company` ("And in Parkview?", live eval of
+    // 25 Dec): with no project given, a name no company has is tried as a project.
+    const asProject =
+      'not_found' in company.problem && !input.project?.trim()
+        ? await findProject(ctx, input.company ?? '')
+        : null
+    if (asProject?.found) return { company: null, project: asProject.found, problem: null }
+    return { company: null, project: null, problem: company.problem }
+  }
   const project = await findProject(ctx, input.project ?? '', company.found?.id)
   return { company: company.found, project: project.found, problem: project.problem }
 }

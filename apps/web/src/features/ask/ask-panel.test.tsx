@@ -24,17 +24,23 @@ vi.mock('@/lib/orpc', async (importOriginal) => {
   return { ...real, client, orpc }
 })
 const navigate = vi.hoisted(() => vi.fn())
+const here = vi.hoisted(() => ({ pathname: '/' }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useRouter: () => ({ navigate }),
+  useLocation: ({ select }: { select: (l: { pathname: string }) => unknown }) =>
+    select({ pathname: here.pathname }),
 }))
-vi.mock('./ask-page', () => ({ useAskPage: () => ({ key: 'home' }) }))
+const page = vi.hoisted(() => ({ current: { key: 'home' } as Record<string, string> }))
+vi.mock('./ask-page', () => ({ useAskPage: () => page.current }))
 
 holdNetwork()
 beforeEach(() => {
   api.ask.mockReset()
   api.conversation.mockReset().mockResolvedValue(emptyConversation())
   navigate.mockReset()
+  page.current = { key: 'home' }
+  here.pathname = '/'
   act(() => shellUi.close('ask'))
 })
 
@@ -66,6 +72,59 @@ describe('the Ask panel', () => {
       '/sales/overdue',
     )
     expect(screen.getByRole('region', { name: 'Conversation' })).toHaveAttribute('tabindex', '0')
+  })
+
+  it('reads the examples for the record it was opened on, without the shell’s filters', async () => {
+    const UNIT = '01900000-0000-7000-8000-00000000a001'
+    page.current = { key: 'unit', recordId: UNIT, entityId: CONVERSATION }
+    api.conversation.mockResolvedValue({
+      conversation: null,
+      examples: ['What happened on B-12?', ...EXAMPLES],
+    })
+    openPanel()
+    const examples = await screen.findAllByRole('button', { name: /\?$/ })
+    expect(examples[0]).toHaveAccessibleName('What happened on B-12?')
+    expect(api.conversation).toHaveBeenCalledWith(
+      { page: { key: 'unit', recordId: UNIT } },
+      expect.anything(),
+    )
+  })
+
+  it('keeps the last page’s examples in place, not tappable, while the next page’s load', async () => {
+    openPanel()
+    expect(await screen.findByRole('button', { name: EXAMPLES[0] })).toBeEnabled()
+    api.conversation.mockReturnValue(new Promise(() => {}))
+    // Another page, then Ask opened again there (a link closes the panel).
+    page.current = { key: 'unit', recordId: '01900000-0000-7000-8000-00000000a002' }
+    act(() => shellUi.close('ask'))
+    act(() => openAsk())
+    await waitFor(() => expect(screen.getByRole('button', { name: EXAMPLES[0] })).toBeDisabled())
+  })
+
+  it('a link to the page already open replaces its entry, then shows its top and title', async () => {
+    here.pathname = '/sales/overdue'
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    api.ask.mockImplementation(async ({ question }) => answer(question))
+    const view = openPanel()
+    const main = document.createElement('main')
+    main.id = 'main'
+    main.innerHTML = '<h1 tabindex="-1">Overdue buyers</h1>'
+    document.body.append(main)
+    await view.user.click(await screen.findByRole('button', { name: EXAMPLES[0] }))
+    await view.user.click(await screen.findByRole('link', { name: 'Overdue buyers · Parkview' }))
+    expect(navigate).toHaveBeenCalledWith({ href: '/sales/overdue', replace: true })
+    await waitFor(() => expect(main.querySelector('h1')).toHaveFocus())
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    main.remove()
+  })
+
+  it('a link to another page adds a history entry and leaves focus to that page', async () => {
+    api.ask.mockImplementation(async ({ question }) => answer(question))
+    const { user } = openPanel()
+    await user.click(await screen.findByRole('button', { name: EXAMPLES[0] }))
+    await user.click(await screen.findByRole('link', { name: 'Overdue buyers · Parkview' }))
+    expect(navigate).toHaveBeenCalledWith({ href: '/sales/overdue' })
   })
 
   it('says "Working it out…" to screen readers, then the answer', async () => {

@@ -7,7 +7,7 @@ import {
   outcomeOfKind,
 } from './catalog'
 import { ASK_LINK_KEYS, ASK_LINKS, askHref, askLinkParams } from './links'
-import { askInput, askReply, askStoredReply, conversationInput } from './schema'
+import { askInput, askReply, askStoredLink, askStoredReply, conversationInput } from './schema'
 
 const page = { key: 'home' as const }
 const conversationId = '01936f1e-8b2a-7c3d-9e4f-5a6b7c8d9e0f'
@@ -45,9 +45,43 @@ describe('askInput', () => {
 })
 
 describe('conversationInput', () => {
-  it('takes an optional conversation id only', () => {
+  it('takes an optional conversation id and page only', () => {
     expect(conversationInput.parse({})).toEqual({})
     expect(conversationInput.safeParse({ conversationId: 'abc' }).success).toBe(false)
+    expect(conversationInput.safeParse({ conversationId, other: 1 }).success).toBe(false)
+  })
+
+  it('takes the page as a pointer, a unit page included (brick 2)', () => {
+    const unitPage = { key: 'unit' as const, recordId: conversationId }
+    expect(conversationInput.parse({ page: unitPage })).toEqual({ page: unitPage })
+    expect(conversationInput.safeParse({ page: { key: 'unit', recordId: 'B-12' } }).success).toBe(
+      false,
+    )
+    expect(conversationInput.safeParse({ page: { key: 'payroll' } }).success).toBe(false)
+  })
+})
+
+describe('askStoredLink', () => {
+  const link = { key: 'subscription' as const, label: 'SUB-0044 · Activity' }
+
+  it("reads brick 1's stored links with an empty scope", () => {
+    expect(askStoredLink.parse({ key: 'land', label: 'Land & title' })).toEqual({
+      key: 'land',
+      label: 'Land & title',
+      params: {},
+      search: {},
+      scope: {},
+    })
+  })
+
+  it("keeps a record's company and project ids, and nothing else", () => {
+    const scope = { entity: conversationId, project: conversationId }
+    expect(askStoredLink.parse({ ...link, scope }).scope).toEqual(scope)
+    expect(askStoredLink.safeParse({ ...link, scope: { entity: 'Parkview' } }).success).toBe(false)
+    expect(
+      askStoredLink.safeParse({ ...link, scope: { entity: conversationId, unit: conversationId } })
+        .success,
+    ).toBe(false)
   })
 })
 
@@ -107,5 +141,18 @@ describe('ASK_LINKS', () => {
       `/projects/${conversationId}?tab=budget`,
     )
     expect(askHref('project', {}, { tab: 'budget' })).toBeNull()
+  })
+
+  it('links one sale or unit, opening on its Activity section (brick 2)', () => {
+    expect(askLinkParams('subscription')).toEqual(['subscriptionId'])
+    expect(askHref('subscription', { subscriptionId: conversationId }, { activity: '1' })).toBe(
+      `/sales/subscriptions/${conversationId}?activity=1`,
+    )
+    expect(askHref('unit', { unitId: conversationId }, { activity: '1', entity: 'e1' })).toBe(
+      `/sales/units/${conversationId}?activity=1`,
+    )
+    expect(askHref('unit', { unitId: conversationId })).toBe(`/sales/units/${conversationId}`)
+    expect(ASK_LINKS.subscription).toMatchObject({ feature: 'sales', permission: 'sales' })
+    expect(ASK_LINKS.unit).toMatchObject({ feature: 'sales', permission: 'sales' })
   })
 })

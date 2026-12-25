@@ -13,7 +13,7 @@ const PAGES: Record<string, AskPageKey> = {
   '/_app/_shell/finance/receipts/{-$receiptId}': 'receipts',
   '/_app/_shell/sales': 'sales',
   '/_app/_shell/sales/units': 'units',
-  '/_app/_shell/sales/units_/$unitId': 'units',
+  '/_app/_shell/sales/units_/$unitId': 'unit',
   '/_app/_shell/sales/subscriptions/{-$subscriptionId}': 'subscriptions',
   '/_app/_shell/sales/overdue': 'overdue',
   '/_app/_shell/sales/applications/{-$applicationId}': 'applications',
@@ -26,6 +26,7 @@ const PAGES: Record<string, AskPageKey> = {
 
 /** The record a page is about, by the param that names it. */
 const RECORD_PARAM: Partial<Record<AskPageKey, string>> = {
+  unit: 'unitId',
   project: 'projectId',
   parcel: 'parcelId',
 }

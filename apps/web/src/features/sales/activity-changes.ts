@@ -19,12 +19,17 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const AMOUNT = /^-?\d+\.\d{2}$/
 /** Labels whose two-place numbers are money (a size, a quantity or a rate isn't). */
 const MONEY = /price|total|amount|cost|budget|balance|instalment|deposit|regular|monthly|fee/i
+/**
+ * Money that is naira whatever the record's currency: a unit's list price comes from the
+ * project's price list, which is always in naira, even on a sale in pounds.
+ */
+const NAIRA_ONLY = /^list price$/i
 
 function readable(label: string, value: string | null, currency: Currency): string | null {
   if (value === null) return null
   if (DATE.test(value)) return dueDateText(value)
   if (AMOUNT.test(value) && MONEY.test(label) && !label.includes('%'))
-    return moneyText(value, currency)
+    return moneyText(value, NAIRA_ONLY.test(label) ? 'NGN' : currency)
   if (/country/i.test(label) && /^[A-Z]{2}$/.test(value)) return countryName(value)
   if (/time zone/i.test(label) && value.includes('/')) {
     return (value.split('/').at(-1) ?? value).replace(/_/g, ' ')

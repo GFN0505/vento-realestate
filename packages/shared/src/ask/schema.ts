@@ -32,6 +32,10 @@ export const askInput = z.strictObject({
 })
 export type AskInput = z.infer<typeof askInput>
 
+/** The company and project a record link belongs to (ids, never shown). */
+export const askLinkScope = z.strictObject({ entity: id.optional(), project: id.optional() })
+export type AskLinkScope = z.infer<typeof askLinkScope>
+
 /** A link the server built and checked; `href` is a path in the web app. */
 export const askLink = z.object({ key: askLinkKey, label: z.string(), href: z.string() })
 export type AskLink = z.infer<typeof askLink>
@@ -58,6 +62,12 @@ export const askStoredLink = z.object({
   label: z.string(),
   params: z.record(z.string(), z.string()).default({}),
   search: z.record(z.string(), z.string()).default({}),
+  /**
+   * Brick 2: the record's company and project when the link was built. Never put in the URL;
+   * checked again against the member's limits each time the link is shown. Brick 1's stored
+   * links have none (`{}`).
+   */
+  scope: askLinkScope.default({}),
 })
 export type AskStoredLink = z.infer<typeof askStoredLink>
 
@@ -96,6 +106,11 @@ export type AskOutput = z.infer<typeof askOutput>
 export const conversationInput = z.strictObject({
   /** Absent: the member's latest conversation. */
   conversationId: id.optional(),
+  /**
+   * Brick 2: the page the panel is open on, so the first example can name its record. A pointer
+   * only: the server re-reads it, and one the person can't open is ignored (never an error).
+   */
+  page: askPage.optional(),
 })
 export type ConversationInput = z.infer<typeof conversationInput>
 

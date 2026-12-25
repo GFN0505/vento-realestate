@@ -4,7 +4,7 @@ import { AiMarker, AiStar } from '@vento/ui/components/ai-marker'
 import { Button } from '@vento/ui/ui/button'
 import { CircleAlertIcon, InfoIcon, RotateCwIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { AskLinks } from './ask-answer-links'
+import { type AskLinkLanding, AskLinks } from './ask-answer-links'
 import { ASK_UI } from './ask-copy'
 
 /** Replies the server gives without the model: not AI-produced, so no AI marker (decision 0022). */
@@ -51,7 +51,7 @@ type ReplyProps = {
   /** Try again (unavailable); null on older turns. A full conversation's one New conversation
    * is the composer's. */
   onRetry: (() => void) | null
-  onLink: () => void
+  onLink: (landing: AskLinkLanding) => void
 }
 
 /** One answer: marker and basis, the answer, any suggestions, then up to 3 page links. */

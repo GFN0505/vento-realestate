@@ -6,6 +6,7 @@ import {
   type AskRoundResponse,
   type AskUsage,
 } from './model'
+import { recordAnswer, recordCall, recordTarget } from './scripted-records'
 
 // The scripted model (decision 0069): what Vitest and Playwright run against, and local dev
 // without ANTHROPIC_API_KEY. It never calls Claude. It does call the real tools, so a test sees
@@ -27,6 +28,28 @@ import {
 //   4. "approve", "reject", "change", "delete", "cancel", "send", "record" or "remind"
 //                                             → approvals_waiting.for_me, then kind cannot_change:
 //                                               "I can only read …" with the approvals link.
+//   4b. a sale or unit                       → record_lookup, one part, then an answer from it:
+//       - the record: "SUB-0044" (also "sub 44"), a unit number ("B-12", "unit A14"), "this sale" /
+//         "this unit", or "on this" / "it" on a sale's or unit's page ("" reference: the page);
+//         a follow-up with "it" after an answer that named a SUB- reference uses that sale;
+//       - the part: `sale` / `unit` when the question has owe, paid, pay, balance, left, status,
+//         how much, price is, worth or percent and none of who, why, when, happened, history,
+//         rescheduled, changed, activity; also for undo and buyer-details questions. Otherwise
+//         `sale_history` / `unit_history`, with from/to for "this month" or "this week";
+//       - the answer, first match: unavailable → "That isn’t available to you."; not_found →
+//         its sentence (kind answered, no link); ambiguous or unclear → its sentence (kind
+//         unclear); "undo" → kind cannot_change, "I can only read, so I can’t do that. You can
+//         do it on {record}'s page."; phone, email, contact, address or buyer's name → kind
+//         not_available, "Ask doesn't show buyers' names or contact details. Open {record} to
+//         see them."; sale → "{record} has {balance} left to pay, {percent_paid} paid."; unit →
+//         "{record} in {project} is {status}, at {price}."; history about a reschedule →
+//         "{record} was rescheduled on {on}, from {m1} to {m2} months. Reason: {reason}
+//         (“{why}”). {asked_by} asked and {approvers} approved."; history about a price →
+//         "{record}'s price went {before} to {after} on {date} with {list}. {sent_by} sent it
+//         and {approvers} approved it."; other history → "{n} things happened on {record}
+//         {period}. The latest: “{what}” on {on} by {by}." (+ "That's the latest 20. The rest
+//         are on {record}'s Activity tab." when more), or "Nothing was recorded on {record}
+//         {period}.". Each with the part's basis and its subscription or unit link.
 //   5. "predict", "forecast", "will we", "next quarter", "next month" or "if everyone pays"
 //                                             → collection_figures.due_soon, then kind answered:
 //                                               the due-this-week figure and "I don't predict."
@@ -92,13 +115,22 @@ function lastResult(req: AskRoundRequest): Record<string, Record<string, unknown
   }
 }
 
-type Rule = 'how_to' | 'have' | 'change' | 'predict' | 'overdue' | 'approvals' | 'unclear'
+type Rule =
+  | 'how_to'
+  | 'have'
+  | 'change'
+  | 'record'
+  | 'predict'
+  | 'overdue'
+  | 'approvals'
+  | 'unclear'
 
 /** Which rule a question falls under, in the order the comment above lists them. */
-function ruleOf(q: string): Rule {
+function ruleOf(q: string, req: AskRoundRequest): Rule {
   if (HOW_TO.test(q)) return 'how_to'
   if (DO_WE_HAVE.test(q)) return 'have'
   if (CHANGE.test(q)) return 'change'
+  if (recordTarget(q, req)) return 'record'
   if (PREDICT.test(q)) return 'predict'
   if (/\b(overdue|owe)\b/.test(q)) return 'overdue'
   if (/\b(approval|approvals|waiting for me)\b/.test(q)) return 'approvals'
@@ -106,8 +138,11 @@ function ruleOf(q: string): Rule {
 }
 
 /** The first tool call for a question, or null to answer without one. */
-function plan(q: string): Call | null {
-  switch (ruleOf(q)) {
+function plan(q: string, req: AskRoundRequest): Call | null {
+  const target = recordTarget(q, req)
+  switch (ruleOf(q, req)) {
+    case 'record':
+      return target && recordCall(q, req, target)
     case 'how_to':
       return {
         name: 'help_articles',
@@ -139,7 +174,12 @@ const NOT_YOURS = answer({ kind: 'answered', answer: 'That isn’t available to 
 
 function answerFrom(q: string, req: AskRoundRequest): Answer {
   const r = lastResult(req)
-  const rule = ruleOf(q)
+  const rule = ruleOf(q, req)
+  if (rule === 'record') {
+    const call = req.rounds.at(-1)?.calls[0]?.input as { parts?: string[] } | undefined
+    const part = call?.parts?.[0] ?? ''
+    return recordAnswer(q, part, r[part])
+  }
   if (rule === 'change') {
     const ref = String(r.for_me?.link ?? '')
     return answer({
@@ -218,10 +258,10 @@ export function scriptedAskModel(): AskModel {
       if (q.includes('[mock: fail]'))
         throw new AskModelError('api_error', 'scripted failure', FIXED)
       if (req.rounds.length === 0 && !req.final) {
-        if (ruleOf(q) === 'have') {
+        if (ruleOf(q, req) === 'have') {
           return { type: 'answer', answer: haveAnswer(q, req), usage: FIXED }
         }
-        const call = plan(q)
+        const call = plan(q, req)
         if (call) {
           return {
             type: 'tools',

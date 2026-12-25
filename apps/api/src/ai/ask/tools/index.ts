@@ -7,10 +7,12 @@ import { helpArticlesTool } from './help'
 import { landFigures } from './land'
 import type { AskTool, ToolContext } from './parts'
 import { projectFigures } from './projects'
+import { recordLookup } from './record-lookup'
 import { salesFigures } from './sales'
 
-// Brick 1's 8 tools (plan §7), in a fixed order: the tools are the start of the cached prefix,
-// so the order, names and schemas never vary between people or requests.
+// Brick 1's 8 tools (plan §7) and brick 2's record_lookup, in a fixed order: the tools are the
+// start of the cached prefix, so the order, names and schemas never vary between people or
+// requests. A new tool goes last, so the cache is rewritten once.
 
 export const ASK_TOOLS: readonly AskTool[] = [
   landFigures,
@@ -21,6 +23,7 @@ export const ASK_TOOLS: readonly AskTool[] = [
   approvalsWaiting,
   helpArticlesTool,
   aboutVentoRealEstate,
+  recordLookup,
 ]
 
 /** What the model is sent: name, description and strict schema only. */

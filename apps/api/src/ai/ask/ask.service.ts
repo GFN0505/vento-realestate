@@ -20,6 +20,7 @@ import { fixedReply, replyFromStored } from './reply'
 import { type AskMetering, failQuestion, finishQuestion, reserveQuestion } from './store'
 import { ASK_TOOL_SPECS, ASK_TOOLS, runTool } from './tools'
 import { LinkBook, type ToolContext } from './tools/parts'
+import { recordPageOf } from './tools/records'
 
 // One question (spec "How it works", plan ask-brick-1 §2): reserve it (the daily limit and the
 // conversation's 10), rebuild history and context on the server, then let the model look things
@@ -73,7 +74,9 @@ export async function runQuestion(
 ): Promise<Loop> {
   const context = await contextLines(ctx, input.page, now)
   const links = new LinkBook()
-  const toolCtx: ToolContext = { ...ctx, today: lagosIsoDate(now), now, links }
+  // The page pointer as the tools may use it ("this sale"): re-read in the person's limits.
+  const page = await recordPageOf(ctx, input.page)
+  const toolCtx: ToolContext = { ...ctx, today: lagosIsoDate(now), now, links, page }
   const bases = new Set<string>()
   const rounds: AskRoundRecord[] = []
   // Now and then (live check: about 1 in 6) Haiku ends round 1 with an empty answer instead of

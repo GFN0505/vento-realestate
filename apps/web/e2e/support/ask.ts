@@ -25,6 +25,15 @@ type Person = { email: string; name: string; totpSecret?: string }
 export type AskFixture = Omit<AllocationsFixture, 'members'> & {
   members: AllocationsFixture['members'] & { limited: Person }
   limitedTo: { company: string; project: string }
+  /**
+   * Brick 2 (plan §10, `createAskFixture`): a rescheduled sale in Parkview, a sale outside the
+   * limited member's project, and a unit for the unit page. References as the pages show them.
+   */
+  records: {
+    rescheduled: { id: string; reference: string }
+    outOfScope: { id: string; reference: string }
+    unit: { id: string; number: string; project: string }
+  }
 }
 
 type Role = keyof AskFixture['members']
@@ -100,7 +109,7 @@ export const lastTurnOf = (page: Page): Locator => turnsOf(page).last()
 
 /** Opens Ask from the phones' More sheet. */
 export async function openFromMore(page: Page) {
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('button', { name: 'Ask AI' }).click()
   await expect(panelOf(page)).toBeVisible()
 }

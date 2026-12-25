@@ -31,6 +31,8 @@ Ask only reads. It never changes anything, and it only uses what you can already
 
 Name a project or company to narrow the answer ("How much is overdue in Parkview?"). The empty panel shows examples that fit your role and the modules your organization uses.
 
+You can also ask about one sale or unit and what happened to it ("Why was SUB-0044 rescheduled?"). See [Ask about a sale or a unit](ask-about-a-sale-or-unit.md).
+
 **Keep asking**
 Ask remembers the conversation, so you can follow up ("And in Lekki Pearl?"). A conversation holds 10 questions. Questions that fail don't use one of the 10. After that, Ask says "Start a new conversation to keep asking." and shows a **New conversation** button above the box, with your question kept. Before then, **New conversation** at the top of the panel starts afresh any time.
 
@@ -40,15 +42,16 @@ Everyone in your organization shares a daily number of questions: 40 a day unles
 **What Ask won't do**
 - **Change anything.** Ask it to approve, send, record or delete something and it says it can only read, then links the page where you do it.
 - **Predict.** For "what will we collect next quarter?", it gives you what is due and says it doesn't predict.
-- **Show buyers' names, phone numbers or other personal details.** These never go to Ask. To see who owes, open the linked page.
+- **Show buyers' names, phone numbers or other personal details.** These never go to Ask. To see who owes, open the linked page. Your colleagues are named only when you ask who did something on a record, as its *Activity* names them.
 - **Answer from nothing.** If a figure isn't shown in Vento Real Estate yet (cash held, what you owe, taxes due), Ask says so. If no help article covers a how-to question, it says "Vento Real Estate's help doesn't cover that yet, so I won't guess the steps." For prices and billing, it points you to the Vento Real Estate team.
 
 **Ask can be wrong. Check the page before you act.** Open the linked page to confirm a figure before you chase a buyer, approve a payment or report it to someone else.
 
 **Your questions and privacy**
-Only you can read your questions and Ask's answers. They aren't shown to the Vento Real Estate team. After 90 days, Ask erases the text of your question and its answer; older questions then read "This question was erased after 90 days." Vento Real Estate keeps only how many questions were asked, which model answered, and how long it took.
+Only you can read your questions and Ask's answers. They aren't shown to the Vento Real Estate team. After 90 days, Ask erases the text of your question and its answer; older questions then read "This question was erased after 90 days." Vento Real Estate keeps only how many questions were asked, which model answered, and how long it took. To answer "who did it" about a record, your colleagues' names, as its *Activity* shows them, are sent to the AI service that writes the answer; typed reasons are shortened and names and numbers taken out first.
 
 **Related**
+- [Ask about a sale or a unit](ask-about-a-sale-or-unit.md)
 - [Find your way around](../getting-started/find-your-way-around.md)
 - [Make a role that fits the job](../getting-started/make-a-role.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)

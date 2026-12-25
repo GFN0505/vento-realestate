@@ -157,7 +157,11 @@ apps/
                            page: `modules/sales/overdue/overdue-breakdown.ts` (`overdueBreakdown`),
                            `modules/sales/subscription-status-counts.ts` (`subscriptionStatusCounts`) and
                            `modules/approvals/waiting-by-action.ts` (`countWaitingByAction`, which never lists
-                           requests or makers). `ai/evals/ask/` holds the eval set and runner (run by hand,
+                           requests or makers). Brick 2 adds `tools/record-lookup.ts` (one sale or unit, now and its
+                           history; records.ts resolves the reference in the person's limits, history.ts maps
+                           Activity rows through `@vento/shared` ask/history-rules.ts and cleanReason) on the
+                           seams `modules/audit/activity-rows.ts`, `modules/sales/sale-facts.ts` and
+                           `sale-contact-names.ts`, shared with the pages and parity-tested. `ai/evals/ask/` holds the eval set and runner (run by hand,
                            never in CI) and `ai/evals/RESULTS.md` its results. The API build copies
                            `docs/help` and `CHANGELOG.md` beside the bundle
       test/                env setup, global setup, factories, rollback helper, HTTP and router clients;

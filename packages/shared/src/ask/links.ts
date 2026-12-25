@@ -26,6 +26,8 @@ export const ASK_LINK_KEYS = [
   'overdue_buyers',
   'units',
   'subscriptions',
+  'subscription',
+  'unit',
   'applications',
   'projects',
   'project',
@@ -76,6 +78,22 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
     path: '/sales/subscriptions',
     // The page's chip is `status` in the address (the API calls it `chip`).
     search: ['entity', 'project', 'status'],
+    feature: 'sales',
+    permission: 'sales',
+  },
+  // Ask brick 2: one sale or unit. `activity=1` scrolls the page to its Activity section (the
+  // sale and unit pages show Activity as a section, not a tab; plan §"Settled at plan time" 1).
+  subscription: {
+    label: 'Subscription',
+    path: '/sales/subscriptions/$subscriptionId',
+    search: ['activity'],
+    feature: 'sales',
+    permission: 'sales',
+  },
+  unit: {
+    label: 'Unit',
+    path: '/sales/units/$unitId',
+    search: ['activity'],
     feature: 'sales',
     permission: 'sales',
   },

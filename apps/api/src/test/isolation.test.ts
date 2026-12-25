@@ -3049,4 +3049,31 @@ describe('organization isolation: Ask conversations (Ask brick 1)', () => {
         .where(eq(askQuestions.conversationId, conversation.id))
       expect(questions).toHaveLength(1)
     }))
+
+  it(
+    "ignores another organization's record on the page: brick 1's examples only (brick 2)",
+    {
+      timeout: 30_000,
+    },
+    () =>
+      withRollback(async (tx) => {
+        const { salesRescheduleWorld } = await import(
+          '@/modules/sales/reschedule/reschedule.test-world'
+        )
+        const w = await salesRescheduleWorld(tx)
+        const theirSale = await w.offer('A-02')
+        const theirUnit = await w.unitId('A-03')
+        const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+        const { client } = clientAs(tx, mine.owner)
+        const plain = await client.ask.conversation({})
+        for (const page of [
+          { key: 'subscription' as const, recordId: theirSale },
+          { key: 'unit' as const, recordId: theirUnit },
+        ]) {
+          const out = await client.ask.conversation({ page })
+          expect(out, page.key).toEqual(plain)
+          expect(JSON.stringify(out), page.key).not.toMatch(/SUB-\d|A-0\d/)
+        }
+      }),
+  )
 })

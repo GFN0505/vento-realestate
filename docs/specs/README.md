@@ -21,5 +21,6 @@ A spec links to the journeys it adds or changes (`docs/journeys/`), the screens 
 | [Reschedule a payment plan](reschedule-a-payment-plan.md) | Sales & CRM (schedule, approval) on Payments' seam | J-SAL-05; J-SAL-06, J-SAL-04 (notes) | shipped (Sales slice 8, PRs 1–7; approved 20 Dec 2026) |
 | [Finance: ledger, bills, Paystack, bank matching and the month](finance.md) | Finance (Accounting sub-menu) | J-FIN-10, J-FIN-11, J-FIN-12 (new); J-FIN-02, J-FIN-03, J-FIN-06, J-FIN-08 (rewritten); J-FIN-01, J-FIN-04, J-FIN-05, J-FIN-09 (notes); J-FIN-07 (R3) | approved (23 Dec 2026: all 20 owner questions as recommended; 15 Release 1 slices; takes over payments slices 7–8) |
 | [Ask (ask about your business)](ask-vento.md) | AI add-on (reads Land, Projects, Sales, Finance, Approvals) | J-AI-03 | built (brick 1; PR pending; approved 24 Dec 2026) |
+| [Ask, brick 2 (one record and its history; Ask usage in the console)](ask-vento-brick-2.md) | AI add-on (reads Sales, Land, Projects) and console | J-AI-03 (steps 6–7), J-ADM-08 | in build (PR 1, sales and units, built; PRs 2–3 planned; approved 25 Dec 2026) |
 
 Status: `draft` · `approved` (owner agreed, ready to plan) · `in build` · `shipped` · `dropped`

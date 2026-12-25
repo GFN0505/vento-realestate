@@ -15,6 +15,7 @@ import type { ServiceContext } from '@/access/context'
 import { projects } from '@/db/schema'
 import { projectScope } from '@/modules/projects/project-access'
 import type { StoredTurn } from './store'
+import { pageRecordOf } from './tools/records'
 
 // Replies the panel renders: the server's fixed ones (limit, full, unavailable) and stored
 // answers rebuilt for showing again. Links are rebuilt every time from ASK_LINKS and dropped when
@@ -39,9 +40,11 @@ export function fixedReply(
 /** Within the member's company and project limits (null = not limited). */
 function withinLimits(ctx: LinkContext, link: AskStoredLink): boolean {
   const { entityIds, projectIds } = ctx.member
-  const entity = link.search.entity
-  if (entity && entityIds !== null && !entityIds.includes(entity)) return false
-  for (const project of [link.search.project, link.params.projectId]) {
+  // A record link's company and project (brick 2) are checked as a filter's are.
+  for (const entity of [link.search.entity, link.scope.entity]) {
+    if (entity && entityIds !== null && !entityIds.includes(entity)) return false
+  }
+  for (const project of [link.search.project, link.params.projectId, link.scope.project]) {
     if (project && projectIds !== null && !projectIds.includes(project)) return false
   }
   return true
@@ -80,6 +83,27 @@ export async function projectLinkInScope(
     .from(projects)
     .where(and(projectScope(ctx), inArray(projects.id, ids)))
   return rows.length === new Set(ids).size
+}
+
+/**
+ * The DB check for a record link (brick 2): the sale or unit is re-read with its page's scope,
+ * and must still be in the company and project the link was minted with. Other links fall back
+ * to the project check.
+ */
+export async function recordLinkInScope(
+  ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>,
+  link: AskStoredLink,
+): Promise<boolean> {
+  const id = link.key === 'subscription' ? link.params.subscriptionId : link.params.unitId
+  if (link.key !== 'subscription' && link.key !== 'unit') return projectLinkInScope(ctx, link)
+  if (!id) return false
+  const found = await pageRecordOf(ctx, { key: link.key, recordId: id })
+  if (!found) return false
+  const scope =
+    found.key === 'subscription'
+      ? { entity: found.sale.entityId, project: found.sale.projectId }
+      : { entity: found.unit.entityId, project: found.unit.projectId }
+  return link.scope.entity === scope.entity && link.scope.project === scope.project
 }
 
 /** A stored answer as the panel shows it, links rebuilt and re-checked. */
