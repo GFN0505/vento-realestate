@@ -1,6 +1,6 @@
 # Plan: Finance, slice 4 (ledger views)
 
-- **Status:** proposed, 25 Dec 2026. Waiting on the owner's answers to the eight [questions](#13-questions-for-the-owner) and on 0070 and 0071.
+- **Status:** approved by the owner, 25 Dec 2026: the eight [questions](#13-questions-for-the-owner) answered as recommended; 0070 and 0071 accepted.
 - **Spec:** [finance.md](../specs/finance.md) (approved 23 Dec 2026). Relevant parts: *Slices* (row 4), *The ledger (slice 2)* ("Reports are worked out from lines"), *Sources and events*, *The overview* (Cash tile), *Bank statement import → Balance check* (only the ledger read it needs), *Statements → Trial balance*, *Permissions*, *Acceptance criteria → Ledger and books* ("trial balance for any date … each account opens to its lines and sources"), *UI copy* (Journals, Entry detail, Trial balance, Overview).
 - **Decisions relied on:** 0014 (location filter), 0030, 0055, 0056 (entries are append-only and keyed), 0057, **0059** (one chart, bank children), **0060** (Accounting is company-level, FORBIDDEN vs NOT_FOUND), 0063, 0064, **0065** (JE numbers per company, in posting order), **0066** (lines name sales and buyers with no FK), 0068. **New:** [0070](#decision-0070) (one ledger order; the financial year rolls when reports are read), [0071](#decision-0071) (bank balances and Cash are Finance figures read from the ledger).
 - **Built on:**

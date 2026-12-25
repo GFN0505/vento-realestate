@@ -1,7 +1,7 @@
 # 0070 · Ledger reports read lines in one order and roll the year on read
 
 - **Date:** 2026-12-25
-- **Status:** proposed
+- **Status:** accepted 25 Dec 2026
 
 ## Context
 Finance slice 4 builds the first reads of the ledger: journals, account ledgers with running balances, and the trial balance. The spec says reports are worked out from lines, never stored totals, and that year end posts nothing (retained earnings are worked out in the report). Lines carry an entry date but not the JE number; JE numbers follow posting order (0065), and the catch-up and original-first reversals post old dates late. Balances on a big account (buyer money held) can run to a million lines, and lists are server-paginated, so a running balance must be right on any page. Organizations already have a financial year start month.

@@ -1,7 +1,7 @@
 # 0071 · Bank balances and Cash are Finance figures read from the ledger
 
 - **Date:** 2026-12-25
-- **Status:** proposed
+- **Status:** accepted 25 Dec 2026
 
 ## Context
 Decision 0060 puts the ledger behind the Accounting permission, company-level. The Finance overview's Cash tile (0055, spec slice 4) and the balances on Bank accounts are Finance pages, read by the MD and Viewers who have no Accounting. Collection accounts hold no balance of their own; each has its own ledger account (0059). Slice 14's balance check compares a statement with the ledger on a day. FX rates and revaluation arrive in slice 7.
