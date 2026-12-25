@@ -7,7 +7,6 @@ import {
 } from '@playwright/test'
 import type { AllocationsFixture } from './allocations'
 import { runFixture } from './fixtures'
-import { notAskRow } from './not-ask-row'
 import { signInAs } from './sign-in'
 import { stubTiles } from './stub-tiles'
 
@@ -80,7 +79,7 @@ export async function askFromPalette(page: Page, question: string) {
   await page.getByRole('button', { name: /Search or run a command/ }).click()
   const palette = page.getByRole('dialog', { name: 'Search or run a command' })
   await palette.getByRole('combobox').fill(question)
-  await expect(palette.getByRole('option', { name: /^Ask “/ }).filter(notAskRow)).toBeVisible()
+  await expect(palette.getByRole('option', { name: /^Ask “/ })).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(palette).toBeHidden()
   await expect(panelOf(page)).toBeVisible()
