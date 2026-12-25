@@ -7,7 +7,7 @@ import { useId } from 'react'
 import { ChoiceList } from '../../changes/choice-list'
 import { NairaField } from '../../changes/naira-field'
 import { LIMIT_LABEL, SHOWN_LIMITS } from '../../words'
-import type { OverrideDraft, OverrideErrors } from './override-draft'
+import { ASK_LIMIT_TARGET, type OverrideDraft, type OverrideErrors } from './override-draft'
 
 type Props = {
   draft: OverrideDraft
@@ -20,6 +20,8 @@ type Props = {
 export function OverrideFields({ draft, errors, set, ids }: Props) {
   const isLimit = draft.target.startsWith('limit:')
   const isBudget = draft.target === 'limit:ai_budget'
+  // Ask's questions a day is a number only (plan "Settled at plan time" 2): no Unlimited.
+  const isAsk = draft.target === ASK_LIMIT_TARGET
   const unlimitedId = useId()
   return (
     <>
@@ -63,6 +65,7 @@ export function OverrideFields({ draft, errors, set, ids }: Props) {
                 </option>
               ))}
               <option value="limit:ai_budget">AI budget</option>
+              <option value={ASK_LIMIT_TARGET}>Ask questions a day</option>
             </optgroup>
           )}
           <optgroup label="Features">
@@ -101,15 +104,16 @@ export function OverrideFields({ draft, errors, set, ids }: Props) {
               disabled={draft.unlimited}
             />
           ) : (
-            <Field data-invalid={!!errors.value} className="max-w-40">
-              <FieldLabel htmlFor={ids.value}>Limit</FieldLabel>
+            <Field data-invalid={!!errors.value} className={isAsk ? 'max-w-60' : 'max-w-40'}>
+              <FieldLabel htmlFor={ids.value}>{isAsk ? 'Questions a day' : 'Limit'}</FieldLabel>
               <Input
                 id={ids.value}
                 type="number"
                 inputMode="numeric"
-                min={0}
+                min={isAsk ? 1 : 0}
+                max={isAsk ? 10_000 : undefined}
                 value={draft.amount}
-                disabled={draft.unlimited}
+                disabled={draft.unlimited && !isAsk}
                 onChange={(event) => set({ amount: event.target.value })}
                 aria-invalid={!!errors.value}
                 aria-describedby={errors.value ? `${ids.value}-error` : undefined}
@@ -117,19 +121,26 @@ export function OverrideFields({ draft, errors, set, ids }: Props) {
               <FieldError id={`${ids.value}-error`} role="alert">
                 {errors.value}
               </FieldError>
+              {isAsk && (
+                <FieldDescription>
+                  Counts every person in the organization. Resets at midnight, Lagos time.
+                </FieldDescription>
+              )}
             </Field>
           )}
-          <label
-            htmlFor={unlimitedId}
-            className="flex min-h-11 items-center gap-2.5 text-sm md:min-h-0"
-          >
-            <Checkbox
-              id={unlimitedId}
-              checked={draft.unlimited}
-              onCheckedChange={(checked) => set({ unlimited: checked === true })}
-            />
-            Unlimited
-          </label>
+          {!isAsk && (
+            <label
+              htmlFor={unlimitedId}
+              className="flex min-h-11 items-center gap-2.5 text-sm md:min-h-0"
+            >
+              <Checkbox
+                id={unlimitedId}
+                checked={draft.unlimited}
+                onCheckedChange={(checked) => set({ unlimited: checked === true })}
+              />
+              Unlimited
+            </label>
+          )}
         </div>
       )}
       <Field data-invalid={!!errors.until} className="max-w-60">

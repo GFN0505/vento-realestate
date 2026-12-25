@@ -1,6 +1,7 @@
 import { itemSheet } from '../support/costs'
 import { expect, test } from '../support/costs-roles'
 import { setRole } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { PROJECT_NAMES, projectOf } from '../support/projects'
 
 // Projects slice 3, ⌘K and the Plan tab's weights note (the owner's click-through rule).
@@ -47,16 +48,18 @@ test('a viewer is offered neither Add quote nor Add BoQ item', async ({ fixture,
   await expect(page.getByRole('heading', { name: PROJECT_NAMES.victoria, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: /Search or run a command/ }).click()
   await page.getByPlaceholder('Type a page or action').fill('Material')
-  await expect(page.getByRole('option', { name: /^Go to Material rates/ })).toBeVisible()
-  await expect(page.getByRole('option', { name: /Add quote/ })).toHaveCount(0)
-  await expect(page.getByRole('option', { name: /Add BoQ item/ })).toHaveCount(0)
+  await expect(
+    page.getByRole('option', { name: /^Go to Material rates/ }).filter(notAskRow),
+  ).toBeVisible()
+  await expect(page.getByRole('option', { name: /Add quote/ }).filter(notAskRow)).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Add BoQ item/ }).filter(notAskRow)).toHaveCount(0)
 })
 
 test('searching a material by name in ⌘K finds it (Materials found)', async ({ signIn }) => {
   const page = await signIn('owner')
   await page.getByRole('button', { name: /Search or run a command/ }).click()
   await page.getByPlaceholder('Type a page or action').fill('Diesel')
-  await expect(page.getByRole('option', { name: /Diesel/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /Diesel/ }).filter(notAskRow)).toBeVisible()
 })
 
 test('Plan & milestones says which phases have no BoQ items once the first item sets the weights', async ({

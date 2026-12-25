@@ -1,10 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
+  actionsOfModule,
   DEFAULT_ROLES,
   defaultPermissions,
   defaultRole,
-  MODULE_LABELS,
   PERMISSION_ACTIONS,
   PERMISSION_MODULES,
   type PermissionSet,
@@ -13,7 +13,7 @@ import { testCustomRole } from '@vento/ui/test/me'
 import { TooltipProvider } from '@vento/ui/ui/tooltip'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { ACTION_LABELS } from './module-lines'
+import { ACTION_LABELS, moduleTitle } from './module-lines'
 import { PermissionsGrid } from './permissions-grid'
 import { useRoleDraft } from './use-role-draft'
 
@@ -55,12 +55,16 @@ describe('PermissionsGrid', () => {
       const permissions = defaultPermissions(role)
       readOnly(permissions)
       for (const module of PERMISSION_MODULES) {
-        const row = screen.getByRole('rowheader', { name: new RegExp(`^${MODULE_LABELS[module]}`) })
+        const title = moduleTitle(module).replace(/[()]/g, '\\$&')
+        const row = screen.getByRole('rowheader', { name: new RegExp(`^${title}`) })
           .parentElement as HTMLElement
         const cells = within(row).getAllByRole('cell')
         PERMISSION_ACTIONS.forEach((action, i) => {
-          const expected = permissions[module].includes(action) ? 'Allowed' : 'Not allowed'
-          expect(cells[i]).toHaveTextContent(expected)
+          const offered = actionsOfModule(module).includes(action)
+          const allowed = permissions[module].includes(action) ? 'Allowed' : 'Not allowed'
+          if (offered) expect(cells[i]).toHaveTextContent(allowed)
+          // Not offered: the muted dot only, nothing to tick or read out.
+          else expect(cells[i]?.textContent).toBe('')
         })
       }
     },
@@ -113,5 +117,21 @@ describe('PermissionsGrid', () => {
         screen.getByRole('columnheader', { name: new RegExp(ACTION_LABELS[action]) }),
       ).toBeInTheDocument()
     }
+  })
+
+  it('offers AI only its View box, named Ask, and steps over the rest', async () => {
+    render(<Editable ceiling={defaultPermissions(defaultRole('owner'))} />)
+    expect(
+      screen.getByRole('rowheader', {
+        name: /^Ask \(AI\)\s?Allows asking questions about your business$/,
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'AI: Ask' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', { name: /^AI: (Create|Edit|Delete|Export|Approve)/ }),
+    ).toBeNull()
+    screen.getByRole('checkbox', { name: 'Executive analytics: Create' }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('checkbox', { name: 'Settings: Create' })).toHaveFocus()
   })
 })

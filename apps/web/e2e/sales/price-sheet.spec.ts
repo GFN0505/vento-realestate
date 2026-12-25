@@ -1,3 +1,4 @@
+import { notAskRow } from '../support/not-ask-row'
 import { expect, test, visible } from '../support/sales'
 
 // J-SAL-10 (Sales slice 3): Grace sends what's left and the prices. The sheet shows the counts
@@ -102,7 +103,7 @@ test('⌘K opens the price sheet for the project in hand', async ({ fixture, sig
   await expect(grace.getByRole('heading', { name: 'Units', level: 1 })).toBeVisible()
   await grace.keyboard.press('ControlOrMeta+K')
   await grace.getByPlaceholder('Type a page or action').fill('price sheet')
-  await grace.getByRole('option', { name: 'Share price sheet' }).click()
+  await grace.getByRole('option', { name: 'Share price sheet' }).filter(notAskRow).click()
   await expect(grace).toHaveURL(/sheet=price-sheet/)
   const sheet = grace.getByRole('dialog', { name: 'Availability and price sheet' })
   await expect(sheet.getByText(/^Victoria Gardens Phase 2 · /)).toBeVisible()

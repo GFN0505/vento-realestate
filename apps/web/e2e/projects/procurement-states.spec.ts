@@ -1,4 +1,5 @@
 import { setReleaseOverride } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import {
   api,
   expect,
@@ -197,11 +198,18 @@ test('⌘K finds a PO by number and a vendor, and offers New purchase order and 
   await kunle.getByRole('button', { name: /Search or run a command/ }).click()
   const box = kunle.getByPlaceholder('Type a page or action')
   await box.fill('New purchase')
-  await expect(kunle.getByRole('option', { name: 'New purchase order' })).toBeVisible()
+  await expect(
+    kunle.getByRole('option', { name: 'New purchase order' }).filter(notAskRow),
+  ).toBeVisible()
   await box.fill('Request mat')
-  await expect(kunle.getByRole('option', { name: 'Request materials' })).toBeVisible()
+  await expect(
+    kunle.getByRole('option', { name: 'Request materials' }).filter(notAskRow),
+  ).toBeVisible()
   await box.fill(fixture.pos.waiting.reference)
-  await kunle.getByRole('option', { name: new RegExp(fixture.pos.waiting.reference) }).click()
+  await kunle
+    .getByRole('option', { name: new RegExp(fixture.pos.waiting.reference) })
+    .filter(notAskRow)
+    .click()
   await expect(
     kunle.getByRole('heading', { name: fixture.pos.waiting.reference, level: 1 }),
   ).toBeVisible()
@@ -212,8 +220,12 @@ test('⌘K offers neither purchasing action to a viewer', async ({ fixture, sign
   await openPurchases(tobi, fixture)
   await tobi.getByRole('button', { name: /Search or run a command/ }).click()
   await tobi.getByPlaceholder('Type a page or action').fill('purchase')
-  await expect(tobi.getByRole('option', { name: 'New purchase order' })).toHaveCount(0)
-  await expect(tobi.getByRole('option', { name: 'Request materials' })).toHaveCount(0)
+  await expect(
+    tobi.getByRole('option', { name: 'New purchase order' }).filter(notAskRow),
+  ).toHaveCount(0)
+  await expect(
+    tobi.getByRole('option', { name: 'Request materials' }).filter(notAskRow),
+  ).toHaveCount(0)
 })
 
 test('the Budget used and Committed facts count the open POs, and the BoQ shows what arrived', async ({

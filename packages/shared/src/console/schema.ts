@@ -214,7 +214,7 @@ export const featureOverride = z.object({
 export const limitOverride = z.object({
   kind: z.literal('limit'),
   key: limitKey,
-  /** A count, or naira for `ai_budget`; null = unlimited. */
+  /** A count, naira for `ai_budget`, or questions a day; null = unlimited. */
   value: money.nullable(),
   ...overrideFacts,
 })
@@ -328,18 +328,33 @@ const budgetLimitOverrideFields = {
   value: z.union([money, z.literal('unlimited')]),
   until,
 }
+/** Ask's questions a day (decision 0069): a number only, never unlimited. */
+const ASK_LIMIT_MESSAGE = 'Enter a whole number of questions a day, from 1 to 10,000.'
+const askLimitOverrideFields = {
+  organizationId,
+  kind: z.literal('limit'),
+  key: z.literal('ask_questions_per_day'),
+  value: z
+    .number({ message: ASK_LIMIT_MESSAGE })
+    .int({ message: ASK_LIMIT_MESSAGE })
+    .min(1, { message: ASK_LIMIT_MESSAGE })
+    .max(10_000, { message: ASK_LIMIT_MESSAGE }),
+  until,
+}
 const setOverrideExpected = z.object({ overrideId: id.nullable() })
 export const setOverride = {
   previewInput: z.union([
     z.strictObject(featureOverrideFields),
     z.strictObject(countLimitOverrideFields),
     z.strictObject(budgetLimitOverrideFields),
+    z.strictObject(askLimitOverrideFields),
   ]),
   preview: previewOf(setOverrideExpected),
   applyInput: z.union([
     z.strictObject({ ...featureOverrideFields, ...applyFields(setOverrideExpected) }),
     z.strictObject({ ...countLimitOverrideFields, ...applyFields(setOverrideExpected) }),
     z.strictObject({ ...budgetLimitOverrideFields, ...applyFields(setOverrideExpected) }),
+    z.strictObject({ ...askLimitOverrideFields, ...applyFields(setOverrideExpected) }),
   ]),
 }
 

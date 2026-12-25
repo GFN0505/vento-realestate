@@ -4,6 +4,7 @@ import { VentoMark } from '@vento/ui/components/vento-mark'
 import { OfflineStrip } from '@vento/ui/shell/offline-banner'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { lazy, Suspense } from 'react'
+import { AskButton } from '@/features/ask/ask-button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canViewModule } from '@/features/shell/nav'
 import { usesOutbox } from '@/lib/site-diary-device'
@@ -53,6 +54,7 @@ export function TopBar() {
         {!organizationWide && <EntitySwitcher />}
         {filter(false)}
         <SearchButton variant="bar" />
+        <AskButton />
         <div className="flex-1" />
         {outbox && (
           <Suspense fallback={null}>

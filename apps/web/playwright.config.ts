@@ -45,6 +45,9 @@ const apiEnv = {
   // Specs may set a request's clock with x-vento-test-now (reminders' quiet hours in Lagos); the
   // API refuses this flag in production and against a database that isn't local.
   TEST_CLOCK_HEADER: 'on',
+  // Ask answers from its scripted mock in e2e, never from Claude (decision 0069): empty, so a key
+  // in the developer's .env isn't loaded (variables already set are never overridden).
+  ANTHROPIC_API_KEY: '',
 }
 
 export default defineConfig({

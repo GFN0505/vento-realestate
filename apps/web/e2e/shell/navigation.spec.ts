@@ -1,5 +1,6 @@
 import { expect, type Page, test as plain } from '@playwright/test'
 import { createTeamFixture, setRole } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { isMobile, sharedTeam, test } from '../support/shell'
 import { HOME_GREETING, signInAs } from '../support/sign-in'
 
@@ -185,7 +186,7 @@ for (const [role, { visible, tabs, approves }] of Object.entries(ROLES)) {
       }
 
       await openPalette(page)
-      const goTo = page.getByRole('option', { name: /^Go to / })
+      const goTo = page.getByRole('option', { name: /^Go to / }).filter(notAskRow)
       await expect(goTo.first()).toBeVisible()
       for (const label of navItems) {
         await expect(goTo.filter({ hasText: startsWith(`Go to ${label}`) })).toHaveCount(1)

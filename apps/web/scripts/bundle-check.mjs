@@ -131,6 +131,10 @@ const FORBIDDEN = [
   // (`features/subscriptions/`, above); the approval detail's schedules (PR 6) are lazy inside
   // the approvals route's chunk.
   'features/approvals/reschedule-',
+  // Ask brick 1 plan §11: only the doors (`ask-entry.ts`, `ask-button.tsx`) are in Home's first
+  // load; the panel, its reads and its copy arrive on first open.
+  'features/ask/',
+  'packages/shared/src/ask/schema',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -151,6 +155,8 @@ const ALLOWED = [
   // Finance slice 2: Accounting's section registry, read by its routes' guards, the Finance tab
   // and ⌘K (labels and access checks only).
   'features/finance/accounting/accounting-nav.ts',
+  'features/ask/ask-entry.ts',
+  'features/ask/ask-button.tsx',
 ]
 const leaks = []
 for (const row of rows) {
@@ -572,6 +578,8 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/approvals/reschedule-compare.tsx'],
     kb: 8,
   },
+  // Ask brick 1 plan §6: the panel (thread, answers, composer), lazy on first open.
+  { name: 'Ask panel', roots: ['src/features/ask/ask-panel.tsx'], kb: 12 },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's
