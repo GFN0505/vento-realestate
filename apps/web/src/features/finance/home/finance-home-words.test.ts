@@ -1,6 +1,6 @@
 import type { RefundDueRow } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { collectedTileWords, refundQueueRows } from './finance-home-words'
+import { cashTileWords, collectedTileWords, refundQueueRows } from './finance-home-words'
 
 const femi: RefundDueRow = {
   refundId: '01a29092-0000-7000-8000-000000000001',
@@ -69,5 +69,77 @@ describe('Finance home words', () => {
   it('compares amounts as decimals, not as text', () => {
     const [row] = refundQueueRows([{ ...femi, due: '23800000.00', outstanding: '23800000.0' }])
     expect(row?.meta).toBe('₦23,800,000.00 to refund · Femi Adebayo · Lekki Pearl C-12')
+  })
+})
+
+describe('Cash, all companies', () => {
+  const none = { project: false, projectLimited: false }
+  it('shows the cash with its accounts and foreign money at booked rates', () => {
+    expect(
+      cashTileWords(
+        {
+          amountNgn: '1270000000.00',
+          accounts: 4,
+          byCurrency: [{ currency: 'GBP', amount: '168450.00' }],
+          byEntity: [],
+          notStarted: [],
+          unfinished: [],
+        },
+        none,
+      ),
+    ).toEqual({
+      value: '₦1.27bn',
+      detail: '4 accounts · £168,450.00 at booked rates',
+      warning: null,
+      showAllProjects: false,
+    })
+  })
+
+  const cash = {
+    amountNgn: '150000000.00',
+    accounts: 1,
+    byCurrency: [],
+    byEntity: [],
+    notStarted: [],
+    unfinished: [],
+  }
+  const company = (name: string, i: number) => ({ entityId: `0190-${i}`, name })
+
+  it('names the companies not in it, and a stopped company in amber', () => {
+    const notStarted = ['Ikoyi', 'Lekki', 'Epe'].map(company)
+    expect(cashTileWords({ ...cash, notStarted }, none).detail).toBe(
+      '1 account · 3 companies not started',
+    )
+    expect(cashTileWords({ ...cash, notStarted: notStarted.slice(0, 1) }, none).detail).toBe(
+      '1 account · Ikoyi not started',
+    )
+    const stopped = {
+      ...company('Victoria Gardens Dev. Ltd', 9),
+      state: 'stopped' as const,
+      done: 3,
+      total: 10,
+    }
+    expect(cashTileWords({ ...cash, unfinished: [stopped] }, none).warning).toBe(
+      'Posting stopped for Victoria Gardens Dev. Ltd',
+    )
+    expect(
+      cashTileWords({ ...cash, unfinished: [{ ...stopped, state: 'posting' }] }, none).warning,
+    ).toBeNull()
+  })
+
+  it('says why there is no figure: a project picked, access by project, or books not started', () => {
+    expect(cashTileWords(undefined, { ...none, project: true })).toMatchObject({
+      detail: 'Cash is per company.',
+      showAllProjects: true,
+    })
+    expect(cashTileWords(undefined, { ...none, projectLimited: true }).detail).toBe(
+      'Cash is per company. Your access is by project.',
+    )
+    expect(cashTileWords(undefined, none)).toEqual({
+      value: '—',
+      detail: 'Shows once the books start',
+      warning: null,
+      showAllProjects: false,
+    })
   })
 })

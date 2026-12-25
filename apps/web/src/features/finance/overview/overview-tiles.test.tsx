@@ -110,11 +110,55 @@ describe('Finance overview', () => {
     expect(screen.queryByText('All companies')).toBeNull()
   })
 
+  it('shows Cash at booked rates, opening Bank accounts, and names unstarted and stopped books', async () => {
+    read.fn.mockResolvedValue(
+      overview({
+        cash: {
+          amountNgn: '1270000000.00',
+          accounts: 4,
+          byCurrency: [
+            { currency: 'GBP', amount: '168450.00' },
+            { currency: 'NGN', amount: '939838000.00' },
+          ],
+          byEntity: [],
+          notStarted: [{ entityId: 'p', name: 'Parkview Residences SPV Ltd' }],
+          unfinished: [
+            {
+              entityId: 'a',
+              name: 'Victoria Gardens Dev. Ltd',
+              state: 'stopped',
+              done: 120,
+              total: 214,
+            },
+          ],
+        },
+      }),
+    )
+    renderWithMe(<OverviewPage />, testMe('finance'))
+    expect(await screen.findByRole('link', { name: 'Cash' })).toHaveAttribute(
+      'href',
+      '/finance/bank-accounts',
+    )
+    const tile = screen.getByRole('group', { name: 'Cash' })
+    expect(within(tile).getByText('₦1,270,000,000.00')).toBeInTheDocument()
+    expect(within(tile).getByText('4 accounts')).toBeVisible()
+    expect(within(tile).getByText('£168,450.00 at booked rates')).toBeVisible()
+    expect(
+      within(tile).getByText('Parkview Residences SPV Ltd’s books haven’t started'),
+    ).toBeVisible()
+    expect(
+      within(tile).getByText(
+        'Posting stopped for Victoria Gardens Dev. Ltd, so Cash is missing records',
+      ),
+    ).toBeVisible()
+  })
+
   it('draws only the tiles that arrive', async () => {
     read.fn.mockResolvedValue(overview({ owed: undefined }))
     renderWithMe(<OverviewPage />, testMe('finance'))
     await screen.findByRole('link', { name: 'Collected this month' })
     expect(screen.queryByRole('link', { name: 'Owed to you' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cash' })).toBeNull()
   })
 
   it('lists each company under All companies, and folds them away on request', async () => {

@@ -6,10 +6,11 @@ import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { LoadError } from '@/features/contacts/contacts-states'
+import { AccountLedgerLink } from '../../ledger/account-ledger-link'
+import { useNarrow } from '../../use-narrow'
 import { ENTRY_LINES_PAGE_SIZE, entryLinesQuery } from '../journals-queries'
 import { JOURNALS_COPY, linesRangeText } from '../journals-words'
 import { Details, LineCards, Totals } from './entry-line-cards'
-import { useNarrow } from './use-narrow'
 
 const th =
   'h-10 px-3 text-left align-middle font-semibold text-xs text-muted-foreground uppercase tracking-[0.04em] first:pl-5 last:pr-5'
@@ -65,7 +66,7 @@ export function EntryLines({ e, page, onPage }: Props) {
         ) : !data ? (
           <LinesSkeleton rows={Math.min(e.lineCount, 6)} />
         ) : cards ? (
-          <LineCards lines={data.items} />
+          <LineCards lines={data.items} e={e} />
         ) : (
           <LinesTable lines={data.items} e={e} />
         )}
@@ -131,10 +132,15 @@ function LinesTable({ lines, e }: { lines: readonly EntryLine[]; e: EntryDetail 
             <tr key={l.position}>
               <td className={cn(td, 'text-muted-foreground tabular-nums')}>{l.position}</td>
               <td className={td}>
-                <span className="block [overflow-wrap:anywhere]">
+                <AccountLedgerLink
+                  entityId={e.entityId}
+                  accountId={l.account.id}
+                  on={e.entryDate}
+                  className="block [overflow-wrap:anywhere]"
+                >
                   <span className="font-medium tabular-nums">{l.account.code}</span>{' '}
                   {l.account.name}
-                </span>
+                </AccountLedgerLink>
                 <span className="mt-0.5 block text-muted-foreground text-xs empty:hidden">
                   <Details line={l} />
                 </span>

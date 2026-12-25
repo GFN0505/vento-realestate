@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
-import { paginated } from '../common/schemas'
-import { booksEntityInput, booksRow, listBooksInput, updateBooksInput } from './books'
+import { booksEntityInput, booksList, booksRow, listBooksInput, updateBooksInput } from './books'
 import {
   balanceOpeningsInput,
   importOpeningLinesInput,
@@ -79,7 +78,7 @@ export const booksContract = {
    * accounting.view. Companies outside scope left out; empty for a member limited to projects
    * (decision 0060).
    */
-  list: ledger.input(listBooksInput).output(paginated(booksRow)),
+  list: ledger.input(listBooksInput).output(booksList),
   /**
    * accounting.view. NOT_FOUND for a company outside scope or organization; FORBIDDEN
    * `company_level_required` for a member limited to projects.

@@ -268,6 +268,12 @@ export const JOURNALS_SEARCH_HINT = 'Search by a JE, RCT, GRN or SUB number, lik
 export const ENTRY_NOT_FOUND = "This entry isn't in this company's books."
 
 export const PERIOD_ORDER_MESSAGE = 'The start of the period is after its end.'
+/** A trial balance asked for before the books begin. */
+export const booksStartOnText = (day: string): string =>
+  `The books in Vento Real Estate start with the opening balances on ${day}. Pick that day or later.`
+
+/** A period that needs both ends (the account ledger) with one left empty. */
+export const PERIOD_BOTH_MESSAGE = 'Enter both dates, From and To.'
 
 /** The source chips' words. */
 export const JOURNAL_SOURCE_LABELS = {

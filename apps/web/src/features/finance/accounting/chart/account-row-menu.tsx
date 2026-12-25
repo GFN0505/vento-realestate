@@ -16,6 +16,7 @@ import {
   ArchiveRestoreIcon,
   EllipsisIcon,
   LandmarkIcon,
+  ListTreeIcon,
   PencilIcon,
   ToggleLeftIcon,
   ToggleRightIcon,
@@ -53,6 +54,8 @@ export type RowMenuProps = {
 export function rowMenuItems({ account: a, canChange, canSwitch, chosen }: RowMenuProps) {
   const fixed = a.roles.length > 0
   return {
+    // Whoever sees the chart can open Accounting, so every account opens its ledger.
+    ledger: true,
     bank: a.bankAccount !== null,
     rename: canChange && !a.archived && !a.bankAccount,
     // Off one company, or (all companies) a choice of them.
@@ -66,7 +69,7 @@ export function rowMenuItems({ account: a, canChange, canSwitch, chosen }: RowMe
 /** True when the ⋯ would have anything in it. */
 export function hasRowMenu(props: RowMenuProps): boolean {
   const i = rowMenuItems(props)
-  return i.bank || i.rename || i.switching || i.archive || i.restore
+  return i.ledger || i.bank || i.rename || i.switching || i.archive || i.restore
 }
 
 /** Every ⋯ on the page, in order: where focus goes when its row leaves. */
@@ -118,6 +121,17 @@ export function AccountRowMenu(props: RowMenuProps) {
         <EllipsisIcon aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-52">
+        <DropdownMenuItem asChild>
+          <Link
+            to="/finance/accounting/ledger"
+            // A bank account's own is in its company's books; otherwise the company in view, or
+            // Pick a company with the account kept.
+            search={{ entity: a.bankAccount?.entityId ?? chosen, account: a.id }}
+          >
+            <ListTreeIcon aria-hidden />
+            {CHART_COPY.viewLedger}
+          </Link>
+        </DropdownMenuItem>
         {items.bank && (
           <DropdownMenuItem asChild>
             <Link to="/finance/bank-accounts" search={(prev) => ({ entity: prev.entity })}>

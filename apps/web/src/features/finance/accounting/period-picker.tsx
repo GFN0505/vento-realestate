@@ -2,6 +2,7 @@ import {
   EARLIEST_DATE,
   EARLIEST_DATE_MESSAGE,
   type LedgerPreset,
+  PERIOD_BOTH_MESSAGE,
   PERIOD_ORDER_MESSAGE,
 } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
@@ -76,7 +77,7 @@ export function PeriodPicker({ value, onChange, presets, allowAll = false, class
               />
             ))}
           </ul>
-          <CustomRange value={value} onApply={pick} />
+          <CustomRange value={value} onApply={pick} needBoth={!allowAll} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -100,21 +101,33 @@ function PresetRow({ label, on, onPick }: { label: string; on: boolean; onPick: 
 }
 
 /** What's wrong with a custom period, said in place, before anything is asked of the server. */
-function rangeError(from: string, to: string): string | null {
+function rangeError(from: string, to: string, needBoth: boolean): string | null {
+  if (needBoth && (!from || !to)) return PERIOD_BOTH_MESSAGE
   if ((from && from < EARLIEST_DATE) || (to && to < EARLIEST_DATE)) return EARLIEST_DATE_MESSAGE
   if (from && to && from > to) return PERIOD_ORDER_MESSAGE
   return null
 }
 
-/** From / To, applied together; Enter applies. A start after the end says so in place. */
-function CustomRange({ value, onApply }: { value: Period; onApply: (p: Period) => void }) {
+/**
+ * From / To, applied together; Enter applies. A start after the end, or a missing end where the
+ * view needs both, says so in place and keeps the picker open.
+ */
+function CustomRange({
+  value,
+  onApply,
+  needBoth,
+}: {
+  value: Period
+  onApply: (p: Period) => void
+  needBoth: boolean
+}) {
   const id = useId()
   const [from, setFrom] = useState(value.from ?? '')
   const [to, setTo] = useState(value.to ?? '')
   const [error, setError] = useState<string | null>(null)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const wrong = rangeError(from, to)
+    const wrong = rangeError(from, to, needBoth)
     if (wrong) return setError(wrong)
     onApply({ from: from || undefined, to: to || undefined })
   }

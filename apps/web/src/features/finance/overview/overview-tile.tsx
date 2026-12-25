@@ -1,6 +1,6 @@
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { cn } from '@vento/ui/lib/utils'
-import { ChevronDownIcon } from 'lucide-react'
+import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useId, useState } from 'react'
 import { StatCard } from '@/components/stat-card'
 import { type CompanyLine, type Figure, OVERVIEW_COPY } from './overview-words'
@@ -23,6 +23,8 @@ type Props = {
   companyRows?: number
   /** A next step inside the card (above the link), e.g. Record receipt when nothing is in. */
   action?: ReactNode
+  /** Lines in the warning tone: "Posting stopped for …". */
+  warnings?: readonly string[]
 }
 
 /**
@@ -39,6 +41,7 @@ export function OverviewTile({
   companies,
   companyRows = 0,
   action,
+  warnings = [],
 }: Props) {
   return (
     // A named group so the tile reads as one figure; a fieldset would imply a form.
@@ -67,6 +70,12 @@ export function OverviewTile({
             {lines.map((line, i) => (
               <span key={line} className={cn(i === 0 && 'text-[13px] text-foreground/80')}>
                 {line}
+              </span>
+            ))}
+            {warnings.map((w) => (
+              <span key={w} className="flex items-start gap-1.5 font-medium text-status-amber-fg">
+                <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                {w}
               </span>
             ))}
             {action && <span className="relative z-10 mt-2.5 self-start">{action}</span>}

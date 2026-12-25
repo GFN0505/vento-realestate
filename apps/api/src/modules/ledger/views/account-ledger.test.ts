@@ -34,6 +34,9 @@ describe('account ledger', TIMEOUT, () => {
             page,
             pageSize,
           })
+          // Each later page is headed by the balance the page before ended on, and its date.
+          const before = out.at(-1)
+          expect(p.broughtForward?.balance.ngn ?? null).toBe(before ? before[2] : null)
           out.push(
             ...p.items.map(
               (l) => [l.number, l.source.label, l.balance.ngn] as [string, string, string],
@@ -48,8 +51,9 @@ describe('account ledger', TIMEOUT, () => {
       expect(fifty.out).toEqual([
         ['JE-0001', 'Opening balances', '150000000.00'],
         ['JE-0002', 'Receipt RCT-0002', '152000000.00'],
-        ['JE-0004', 'Reversal of receipt RCT-0002', '150000000.00'],
-        ['JE-0005', 'Reversal of receipt RCT-0001', '149000000.00'],
+        // A reversal's source names the receipt (Finance slice 4 PR 3); its description says reversal.
+        ['JE-0004', 'Receipt RCT-0002', '150000000.00'],
+        ['JE-0005', 'Receipt RCT-0001', '149000000.00'],
       ])
       expect(fifty.last).toMatchObject({
         total: 4,
@@ -77,6 +81,10 @@ describe('account ledger', TIMEOUT, () => {
       expect(p.items.map((l) => [l.number, l.debit, l.credit, l.balance.ngn])).toEqual([
         ['JE-0005', '0.00', '1000000.00', '149000000.00'],
       ])
+      expect(p.broughtForward).toEqual({
+        balance: { ngn: '150000000.00', currency: null },
+        entryDate: TODAY,
+      })
     }))
 
   it('runs a foreign bank account in its own currency beside the naira', () =>

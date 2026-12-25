@@ -26,6 +26,7 @@ export type LiveKpi =
   | 'sales_overdue'
   | 'finance_overdue'
   | 'finance_collected'
+  | 'finance_cash'
 
 export type HomeKpi = {
   label: string
@@ -110,6 +111,14 @@ export const HOME_KPIS: Record<SystemRoleKey, readonly HomeKpi[]> = {
     SALES_BOOKED,
   ],
   finance: [
+    // Finance slice 4 (owner Q6): live from the ledger; without it the placeholder below stays.
+    {
+      label: 'Cash, all companies',
+      icon: 'landmark',
+      module: 'finance',
+      live: 'finance_cash',
+      flag: 'finance.ledger',
+    },
     { label: 'Cash, all companies', icon: 'landmark', module: 'finance' },
     // Sales slice 7: *Overdue* (payments' ageing) holds *Bank lines to match*'s place until slice 8.
     { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },

@@ -22,6 +22,7 @@ import { useEffectiveAccess } from '@/features/preview/use-effective-permissions
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { AccountingReportCommands } from './accounting-report-commands'
 import { JournalCommands } from './journal-commands'
 import { canViewModule } from './nav'
 
@@ -34,6 +35,8 @@ export const FINANCE_GO_PATHS = [
   '/finance/receipts',
   '/finance/bank-accounts',
   '/finance/accounting/journals',
+  '/finance/accounting/trial-balance',
+  '/finance/accounting/ledger',
   '/finance/accounting/chart',
   '/finance/accounting/books',
 ] as const
@@ -52,7 +55,7 @@ function useSubscriptionPageId(): string | undefined {
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
- * Journals** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
+ * Journals**, **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
@@ -151,7 +154,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
         </CommandItem>
         <CommandItem
           value="finance:bank-accounts"
-          keywords={['Go to Bank accounts', 'finance collection accounts banks']}
+          keywords={['Go to Bank accounts', 'finance collection accounts banks cash balances']}
           onSelect={go(() => router.navigate({ to: '/finance/bank-accounts' }))}
         >
           <LandmarkIcon aria-hidden />
@@ -185,6 +188,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             Go to Journals
           </CommandItem>
         )}
+        {accounting && <AccountingReportCommands close={close} />}
         {accounting && (
           <CommandItem
             value="finance:chart"

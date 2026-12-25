@@ -2,10 +2,12 @@ import { Link } from '@tanstack/react-router'
 import { type FinanceOverview, lagosMonthOf } from '@vento/shared'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import { CalendarClockIcon, HandCoinsIcon } from 'lucide-react'
+import { CalendarClockIcon, HandCoinsIcon, LandmarkIcon } from 'lucide-react'
 import { StatCard } from '@/components/stat-card'
 import { OverviewTile, STRETCHED_LINK } from './overview-tile'
 import {
+  cashByCompany,
+  cashWords,
   collectedByCompany,
   collectedWords,
   OVERVIEW_COPY,
@@ -29,9 +31,13 @@ type Props = {
  * empty), in the plan's order. Each opens the page behind it.
  */
 export function OverviewTiles({ overview, canRecord }: Props) {
-  const { collected, owed } = overview
+  const { collected, owed, cash } = overview
   // Each By company list holds the longest one's rows, so the dividers line up across a row.
-  const rows = Math.max(collected?.byEntity.length ?? 0, owed?.byEntity.length ?? 0)
+  const rows = Math.max(
+    collected?.byEntity.length ?? 0,
+    owed?.byEntity.length ?? 0,
+    cash?.byEntity.length ?? 0,
+  )
   return (
     <div className={TILE_GRID}>
       {collected && (
@@ -43,6 +49,7 @@ export function OverviewTiles({ overview, canRecord }: Props) {
         />
       )}
       {owed && <OwedTile tile={owed} companyRows={rows} />}
+      {cash && <CashTileCard tile={cash} companyRows={rows} />}
     </div>
   )
 }
@@ -130,13 +137,49 @@ function OwedTile({
   )
 }
 
-/** While the figures load: the two tiles in their final shape. */
-export function OverviewTilesSkeleton() {
+/** Cash (decision 0073): every bank account's ledger balance; it opens Bank accounts. */
+function CashTileCard({
+  tile,
+  companyRows,
+}: {
+  tile: NonNullable<FinanceOverview['cash']>
+  companyRows: number
+}) {
+  const words = cashWords(tile)
+  return (
+    <OverviewTile
+      name={OVERVIEW_COPY.cash}
+      icon={icon(LandmarkIcon)}
+      label={
+        <Link
+          to="/finance/bank-accounts"
+          search={(prev) => ({ entity: prev.entity })}
+          preload="intent"
+          className={STRETCHED_LINK}
+        >
+          {OVERVIEW_COPY.cash}
+        </Link>
+      }
+      value={words.value}
+      lines={words.lines}
+      warnings={words.warnings}
+      companies={cashByCompany(tile)}
+      companyRows={companyRows}
+    />
+  )
+}
+
+/**
+ * While the figures load: the tiles in their final shape. Cash only where it may come (the
+ * ledger on, the member not limited to projects), so nothing jumps when it does.
+ */
+export function OverviewTilesSkeleton({ cash = false }: { cash?: boolean }) {
   return (
     <div aria-hidden className={TILE_GRID}>
       {[
         [OVERVIEW_COPY.collected, HandCoinsIcon] as const,
         [OVERVIEW_COPY.owed, CalendarClockIcon] as const,
+        ...(cash ? [[OVERVIEW_COPY.cash, LandmarkIcon] as const] : []),
       ].map(([label, Icon]) => (
         <StatCard
           key={label}

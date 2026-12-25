@@ -10,6 +10,7 @@ import { LoadError } from '@/features/contacts/contacts-states'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
 import { booksListQuery } from './books/books-queries'
 import { BOOKS_COPY, booksBadge, booksLine } from './books/books-words'
+import { ChartReadyNote } from './chart/chart-notes'
 
 /*
  * "Pick a company" (Finance slice 4 plan §7, Q3): the books are kept per company, so with All
@@ -38,6 +39,7 @@ export function CompanyPick({ title, description }: Props) {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <PageHeader title={title} description={description} />
+      <ChartReadyNote answered={rows !== undefined} />
       {list.isError && !rows ? (
         <LoadError
           message={BOOKS_COPY.listError}

@@ -10,21 +10,55 @@ import { overdueTileWords } from '@/features/sales/home/sales-home-words'
 import { tileLink, tileLinkText } from '@/features/sales/home/sales-tile-shell'
 import type { LiveKpi } from '@/features/shell/home-kpis'
 import { can } from '@/lib/permissions'
+import { CashDetail } from './cash-detail'
 import { financeHomeQuery } from './finance-home-queries'
-import { collectedTileWords } from './finance-home-words'
+import { CASH_TILE_COPY, cashTileWords, collectedTileWords } from './finance-home-words'
 
 type Props = { label: string; icon: ReactNode }
 
 /**
  * Home's live Finance numbers (Sales slice 7): *Overdue* on the Finance home, the same figures as
  * Overdue buyers (it opens Finance's Buyers who owe on *Overdue*, Finance slice 1), and the MD's *Collected this month*
- * (it opens Receipts). One read for both; Home's filter applies.
+ * (it opens Receipts), and *Cash, all companies* (Finance slice 4, Q6; it opens Bank accounts;
+ * "Cash" with one company picked). One read for all; Home's filter applies (Cash is per company,
+ * so a project hides it, with **Show all projects**).
  */
 export function FinanceTile({ live, ...props }: Props & { live: LiveKpi }) {
-  const perms = useEffectiveAccess().permissions
+  const access = useEffectiveAccess()
+  const perms = access.permissions
+  const { entityId, projectId } = useHomeFilter()
+  // With one company picked, Cash is that company's: the label names no companies.
+  const label = live === 'finance_cash' && entityId ? CASH_TILE_COPY.oneCompany : props.label
   return (
-    <FinanceTileShell {...props}>
+    <FinanceTileShell {...props} label={label}>
       {(home) => {
+        if (live === 'finance_cash') {
+          const words = cashTileWords(home.cash, {
+            project: projectId !== undefined,
+            projectLimited: access.projectLimited === true,
+          })
+          const card = (
+            <StatCard
+              {...props}
+              label={label}
+              value={words.value}
+              detail={<CashDetail words={words} />}
+              className="w-full group-hover:border-input-hover"
+            />
+          )
+          // Bank accounts holds the figure's accounts; with no figure there's nothing to open.
+          if (!home.cash) return card
+          return (
+            <Link
+              to="/finance/bank-accounts"
+              search={(prev) => ({ entity: prev.entity })}
+              preload="intent"
+              className={tileLink}
+            >
+              {card}
+            </Link>
+          )
+        }
         if (live === 'finance_collected') {
           const words = collectedTileWords(home.collected)
           return (

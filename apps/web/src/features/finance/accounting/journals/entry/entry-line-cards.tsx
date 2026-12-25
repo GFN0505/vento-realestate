@@ -1,6 +1,8 @@
 import { type EntryDetail, type EntryLine, moneyText } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
+import { AccountLedgerLink } from '../../ledger/account-ledger-link'
 import { fxText } from '../journals-words'
+import { TAP } from '../source-link'
 import { lineDetails } from './entry-words'
 
 /** A line's project, sale, buyer or vendor, other company, bank account, memo and rate. */
@@ -17,7 +19,7 @@ export function Details({ line }: { line: EntryLine }) {
 }
 
 /** Phones: one card per line, its side and amount, the details folded under it. */
-export function LineCards({ lines }: { lines: readonly EntryLine[] }) {
+export function LineCards({ lines, e }: { lines: readonly EntryLine[]; e: EntryDetail }) {
   return (
     <ul aria-label="Lines" className="flex flex-col gap-2">
       {lines.map((l) => {
@@ -26,9 +28,17 @@ export function LineCards({ lines }: { lines: readonly EntryLine[] }) {
         return (
           <li key={l.position} className="rounded-xl border bg-card px-3.5 py-3 text-[13px]">
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="font-medium tabular-nums">{l.account.code}</span> {l.account.name}
-              </span>
+              <AccountLedgerLink
+                entityId={e.entityId}
+                accountId={l.account.id}
+                on={e.entryDate}
+                className={`min-w-0 ${TAP}`}
+              >
+                <span>
+                  <span className="font-medium tabular-nums">{l.account.code}</span>{' '}
+                  {l.account.name}
+                </span>
+              </AccountLedgerLink>
               <span className="shrink-0 text-right tabular-nums">
                 <span className="block font-semibold">
                   {moneyText(debit ? l.debit : l.credit, 'NGN')}
