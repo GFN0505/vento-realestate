@@ -136,7 +136,12 @@ export function ParcelContent({
             />
           ) : (
             <div className="px-4 py-4">
-              <ParcelActivity parcelId={parcel.id} page={activityPage} onPage={onActivityPage} />
+              <ParcelActivity
+                parcelId={parcel.id}
+                page={activityPage}
+                onPage={onActivityPage}
+                landingId="parcel-tab-activity"
+              />
             </div>
           )}
         </div>
@@ -146,13 +151,20 @@ export function ParcelContent({
           aria-labelledby="parcel-activity-heading"
           className="min-w-0 rounded-[10px] border bg-card px-5 py-4"
         >
+          {/* Focusable from script only: an Ask link lands here (`useActivityLanding`). */}
           <h2
             id="parcel-activity-heading"
-            className="mb-3.5 font-heading font-semibold text-[15px]"
+            tabIndex={-1}
+            className="mb-3.5 scroll-mt-[calc(var(--topbar-height)+1rem)] w-fit rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring font-heading font-semibold text-[15px]"
           >
             {DETAIL_COPY.activity}
           </h2>
-          <ParcelActivity parcelId={parcel.id} page={activityPage} onPage={onActivityPage} />
+          <ParcelActivity
+            parcelId={parcel.id}
+            page={activityPage}
+            onPage={onActivityPage}
+            landingId="parcel-activity-heading"
+          />
         </aside>
       )}
     </div>

@@ -13,7 +13,7 @@ export async function getConversation(
   ctx: ServiceContext,
   input: ConversationInput,
 ): Promise<ConversationOutput> {
-  const examples = examplesFor(ctx)
+  const examples = await examplesFor(ctx, input.page)
   const id = input.conversationId ?? (await latestConversation(ctx))?.id
   if (!id) return { conversation: null, examples }
   const stored = await historyOf(ctx, id)

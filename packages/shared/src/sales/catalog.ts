@@ -285,6 +285,16 @@ export function subscriptionRef(n: number): string {
   return `SUB-${String(n).padStart(4, '0')}`
 }
 
+const SUBSCRIPTION_REFERENCE = /^\s*(?:sub(?:scription)?\s*[-#]?\s*|#\s*)?0*(\d{1,9})\s*$/i
+
+/** "SUB-0044", "sub 44", "SUB44" and "44" → 44; anything else → null (as parseParcelReference). */
+export function parseSubscriptionRef(q: string): number | null {
+  const m = SUBSCRIPTION_REFERENCE.exec(q)
+  if (!m?.[1]) return null
+  const n = Number(m[1])
+  return Number.isSafeInteger(n) && n > 0 ? n : null
+}
+
 /** "LO-0031": a letter of offer's number, the same across its versions. */
 export function letterRef(n: number): string {
   return `LO-${String(n).padStart(4, '0')}`

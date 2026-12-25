@@ -52,7 +52,7 @@ export function ParcelTabList({ tabs, current, label, onTab, onIntent }: Props) 
           onPointerEnter={onIntent && (() => onIntent(t))}
           onFocus={onIntent && (() => onIntent(t))}
           className={cn(
-            'min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] tabular-nums outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:min-h-12',
+            'scroll-mt-[calc(var(--topbar-height)+1rem)] min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] tabular-nums outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:min-h-12',
             current === t
               ? 'border-primary text-foreground'
               : 'border-transparent text-muted-foreground hover:text-foreground',

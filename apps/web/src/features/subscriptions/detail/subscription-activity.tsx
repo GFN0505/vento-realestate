@@ -8,6 +8,7 @@ import { Button } from '@vento/ui/ui/button'
 import { RotateCcwIcon } from 'lucide-react'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { ActivityCard, type ActivityLine } from '@/features/sales/activity-card'
+import { useActivityLanding } from '@/features/sales/use-activity-landing'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { activityLine, askAgainRequestId, visibleEvents } from './subscription-activity-words'
@@ -42,6 +43,8 @@ function Loaded({ s }: { s: SubscriptionDetail }) {
   const askAgain = useAskAgain()
   const pages = query.data?.pages
   const data = pages && { items: visibleEvents(pages), total: pages.at(-1)?.total ?? 0 }
+  // An Ask link (`?activity=1`) lands on this section once it has loaded (Ask brick 2).
+  useActivityLanding('subscription-activity', data !== undefined || query.isError)
   // `can.reschedule`: Sales edit on the sale, `finance` on, active, nothing waiting.
   const again = s.can.reschedule && data ? askAgainRequestId(data.items) : null
   const lineOf = (e: SubscriptionActivityEvent): ActivityLine => ({

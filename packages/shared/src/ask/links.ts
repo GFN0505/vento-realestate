@@ -26,11 +26,14 @@ export const ASK_LINK_KEYS = [
   'overdue_buyers',
   'units',
   'subscriptions',
+  'subscription',
+  'unit',
   'applications',
   'projects',
   'project',
   'purchase_orders',
   'land',
+  'parcel',
   'approvals',
 ] as const
 export type AskLinkKey = (typeof ASK_LINK_KEYS)[number]
@@ -79,6 +82,22 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
     feature: 'sales',
     permission: 'sales',
   },
+  // Ask brick 2: one sale or unit. `activity=1` scrolls the page to its Activity section (the
+  // sale and unit pages show Activity as a section, not a tab; plan §"Settled at plan time" 1).
+  subscription: {
+    label: 'Subscription',
+    path: '/sales/subscriptions/$subscriptionId',
+    search: ['activity'],
+    feature: 'sales',
+    permission: 'sales',
+  },
+  unit: {
+    label: 'Unit',
+    path: '/sales/units/$unitId',
+    search: ['activity'],
+    feature: 'sales',
+    permission: 'sales',
+  },
   applications: {
     label: 'Applications',
     path: '/sales/applications',
@@ -96,7 +115,7 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
   project: {
     label: 'Project',
     path: '/projects/$projectId',
-    search: ['tab'],
+    search: ['tab', 'activity'],
     feature: 'projects',
     permission: 'projects',
   },
@@ -111,6 +130,15 @@ export const ASK_LINKS: Record<AskLinkKey, AskLinkTarget> = {
     label: 'Land & title',
     path: '/land',
     search: ['entity'],
+    feature: 'land',
+    permission: 'land',
+  },
+  // Ask brick 2: one parcel, at its Activity tab (`tab=activity`). An answer labels it by the
+  // parcel's reference ("P-0007 · Activity"), never its name, which can carry a landowner's.
+  parcel: {
+    label: 'Parcel',
+    path: '/land/$parcelId',
+    search: ['tab', 'activity'],
     feature: 'land',
     permission: 'land',
   },

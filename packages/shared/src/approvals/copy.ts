@@ -176,6 +176,19 @@ export function cancelledForLeaverText(makerName: string): string {
   return `Cancelled because ${makerName} left`
 }
 
+/**
+ * Why a request was cancelled, in fixed words that name nobody (Ask brick 2): the stored note can
+ * carry the maker's name ("Cancelled because Grace Umeh left"), so Ask reads the code instead. A
+ * leaver's request reads as cancelled automatically: Ask names the asker elsewhere, and that
+ * they left is an HR fact, not the sale's.
+ */
+export const APPROVAL_CANCELLED_WORDS = {
+  maker: 'Cancelled by the person who asked',
+  maker_left: 'Cancelled automatically',
+  stale: 'Cancelled because the record changed',
+  timeout: 'Cancelled when it ran out of time',
+} as const satisfies Record<'maker' | 'maker_left' | 'stale' | 'timeout', string>
+
 /** "Export the audit log": over the cap. */
 export function tooManyRowsMessage(count: number): string {
   return `Narrow the dates to export. This view has ${groupDigits(String(count))} entries.`

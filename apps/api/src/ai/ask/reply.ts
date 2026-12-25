@@ -15,6 +15,7 @@ import type { ServiceContext } from '@/access/context'
 import { projects } from '@/db/schema'
 import { projectScope } from '@/modules/projects/project-access'
 import type { StoredTurn } from './store'
+import { pageRecordOf } from './tools/records'
 
 // Replies the panel renders: the server's fixed ones (limit, full, unavailable) and stored
 // answers rebuilt for showing again. Links are rebuilt every time from ASK_LINKS and dropped when
@@ -39,9 +40,11 @@ export function fixedReply(
 /** Within the member's company and project limits (null = not limited). */
 function withinLimits(ctx: LinkContext, link: AskStoredLink): boolean {
   const { entityIds, projectIds } = ctx.member
-  const entity = link.search.entity
-  if (entity && entityIds !== null && !entityIds.includes(entity)) return false
-  for (const project of [link.search.project, link.params.projectId]) {
+  // A record link's company and project (brick 2) are checked as a filter's are.
+  for (const entity of [link.search.entity, link.scope.entity]) {
+    if (entity && entityIds !== null && !entityIds.includes(entity)) return false
+  }
+  for (const project of [link.search.project, link.params.projectId, link.scope.project]) {
     if (project && projectIds !== null && !projectIds.includes(project)) return false
   }
   return true
@@ -80,6 +83,50 @@ export async function projectLinkInScope(
     .from(projects)
     .where(and(projectScope(ctx), inArray(projects.id, ids)))
   return rows.length === new Set(ids).size
+}
+
+/**
+ * The DB check for a record link (brick 2): the sale or unit is re-read with its page's scope,
+ * and must still be in the company and project the link was minted with. Other links fall back
+ * to the project check.
+ */
+export async function recordLinkInScope(
+  ctx: Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>,
+  link: AskStoredLink,
+): Promise<boolean> {
+  const id = RECORD_ID[link.key]?.(link)
+  if (id === undefined) return projectLinkInScope(ctx, link)
+  if (!id) return false
+  const key = link.key as 'subscription' | 'unit' | 'parcel'
+  const found = await pageRecordOf(ctx, { key, recordId: id })
+  if (!found || found.key === 'project') return false
+  return sameScope(link.scope, scopeOf(found))
+}
+
+/** The record id a record link opens ('' when it has none); undefined for other keys. */
+const RECORD_ID: Partial<Record<string, (l: AskStoredLink) => string>> = {
+  subscription: (l) => l.params.subscriptionId ?? '',
+  unit: (l) => l.params.unitId ?? '',
+  // A parcel has no project: its company is checked (parcelScope) and stored for replay.
+  parcel: (l) => l.params.parcelId ?? '',
+}
+
+/** A sale, unit or parcel re-read (a project link goes to `projectLinkInScope` instead). */
+type Found = Exclude<NonNullable<Awaited<ReturnType<typeof pageRecordOf>>>, { key: 'project' }>
+
+function scopeOf(found: Found): { entity?: string; project?: string } {
+  switch (found.key) {
+    case 'subscription':
+      return { entity: found.sale.entityId, project: found.sale.projectId }
+    case 'unit':
+      return { entity: found.unit.entityId, project: found.unit.projectId }
+    case 'parcel':
+      return { entity: found.parcel.entityId }
+  }
+}
+
+function sameScope(a: AskStoredLink['scope'], b: { entity?: string; project?: string }): boolean {
+  return a.entity === b.entity && a.project === b.project
 }
 
 /** A stored answer as the panel shows it, links rebuilt and re-checked. */

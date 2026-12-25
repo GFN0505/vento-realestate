@@ -2,6 +2,7 @@ import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CircleAlertIcon, RotateCwIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import type { AskLinkLanding } from './ask-answer-links'
 import { ASK_UI } from './ask-copy'
 import { AskEmpty } from './ask-empty'
 import { Question, Reply, SendFailed, Working } from './ask-turn'
@@ -9,7 +10,7 @@ import type { ThreadTurn, useAsk } from './use-ask'
 
 type Props = {
   ask: ReturnType<typeof useAsk>
-  onLink: () => void
+  onLink: (landing: AskLinkLanding) => void
   /** An example was picked: it's asked, and the composer takes focus for the follow-up. */
   onPick: (question: string) => void
 }
@@ -47,7 +48,13 @@ export function AskThread({ ask, onLink, onPick }: Props) {
     )
   }
   if (count === 0) {
-    return <AskEmpty examples={ask.examples} onPick={onPick} disabled={ask.pending} />
+    return (
+      <AskEmpty
+        examples={ask.examples}
+        onPick={onPick}
+        disabled={ask.pending || ask.examplesStale}
+      />
+    )
   }
   const lastKey = thread.turns.at(-1)?.key
   return (
@@ -80,7 +87,7 @@ function Turn({
   row: ThreadTurn
   latest: boolean
   ask: Props['ask']
-  onLink: () => void
+  onLink: (landing: AskLinkLanding) => void
 }) {
   if (row.status === 'pending') {
     return (

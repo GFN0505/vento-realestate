@@ -15,6 +15,13 @@ import { useAsk } from './use-ask'
 
 const FINE_POINTER = '(pointer: fine)'
 
+/** The page under the panel, from its top, title focused (a link to the page already open). */
+function showPageTop() {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' })
+  document.querySelector<HTMLElement>('#main h1')?.focus({ preventScroll: true })
+}
+
 /**
  * Ask (boards AskVento*, plan §6): a right panel of about 480 px on wider screens, full screen on
  * phones. Lazy, mounted on first open and kept, so the thread and anything typed survive a close.
@@ -31,6 +38,8 @@ export function AskPanel() {
   const announcement = useAskAnnouncement(open, ask.thread.turns, ask.queued)
   // Set when a link closes the panel: focus then belongs to the new page, not the opener.
   const leftByLink = useRef(false)
+  // Set when a link names the page already open: the panel closes onto its top and title.
+  const toPageTop = useRef(false)
 
   // ⌘K's Tab: the question it carried is asked as the panel opens.
   const { queue } = ask
@@ -89,6 +98,12 @@ export function AskPanel() {
             event.preventDefault()
             return
           }
+          if (toPageTop.current) {
+            toPageTop.current = false
+            event.preventDefault()
+            showPageTop()
+            return
+          }
           const back = askReturnFocus()
           if (!back) return
           event.preventDefault()
@@ -127,8 +142,11 @@ export function AskPanel() {
           <AskThread
             ask={ask}
             onPick={pick}
-            onLink={() => {
-              leftByLink.current = true
+            onLink={(landing) => {
+              // On the page already open there's no page change to move focus, so the panel
+              // does: to the top and the title. A same-record Activity link lands by itself.
+              if (landing === 'same_page') toPageTop.current = true
+              else leftByLink.current = true
               close()
             }}
           />
