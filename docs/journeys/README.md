@@ -222,11 +222,11 @@ Writing these journeys meant picking defaults the product docs don't settle. The
 - A record lookup returns at most the **20 newest events**; the rest are a link to the Activity tab.
 - Free-text reasons are **cleaned and cut to 80 characters**; under 3 letters left, the reason is dropped.
 - Staff are named as the Activity tab names them; buyers, vendors and outside people never. No extra permission for history. Every super-admin sees *Ask usage*, in **US dollars**, marked Estimated.
+- *(PR 1 review, accepted 25 Dec)* A reason that **reads like instructions is withheld** ("No reason is shown here. Open the sale to read it.") rather than quoted.
+- *(PR 1 review, accepted 25 Dec)* A request cancelled because its maker left reads **"Cancelled automatically"**, without saying they left.
+- *(PR 1 review, accepted 25 Dec)* "Which one?" has **no buttons**: the person types the project.
 
 **Still need the owner's yes ([Ask brick 2](../specs/ask-vento-brick-2.md))**
 - Parcels are named **by reference only** (P-0007), never by their name.
 - *Ask usage* opens on **This month**, **internal organizations hidden**, sorted by **estimated cost**, 50 rows a page.
 - *Ask usage* sits in the console sidebar **after Plans** (More on phones).
-- *(PR 1 review)* A reason that **reads like instructions is withheld** ("No reason is shown here. Open the sale to read it.") rather than quoted.
-- *(PR 1 review)* A request cancelled because its maker left reads **"Cancelled automatically"**, without saying they left.
-- *(PR 1 review)* "Which one?" has **no buttons**: the person types the project.

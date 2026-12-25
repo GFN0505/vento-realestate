@@ -4,7 +4,7 @@
 - **Three PRs**, each with its own gate (§12). PR 1 Sales records, PR 2 Parcels and projects, PR 3 Ask usage in the console. PR 3 shares no files with PR 1 except one export line in `packages/shared/src/ask/index.ts`, so it can be built alongside PR 1. It waits for #112 (the console's own app, `apps/admin`) to merge.
 - **Lanes, as brick 1 (#117):** A backend (seams in the page modules, shared contract, console API, migration), B ai (tools, prompt, mock, evals), C frontend (panel bits, record pages, console screen). A goes first in each PR.
 - **Migration:** one, in PR 3 only: `0097_ask_questions_created_idx` (generated). Renumber at build time if another brick takes 0097 first. PRs 1 and 2 have no migration: `ask_questions.page_key` is `text` with no check, so the new page key `unit` needs nothing.
-- **New decision:** 0071 (proposed, §13): Ask names staff as the Activity tab does; it never names buyers, vendors or outsiders. It amends 0069's privacy rule.
+- **New decision:** 0071 (accepted by the owner 25 Dec, §13): Ask names staff as the Activity tab does; it never names buyers, vendors or outsiders. It amends 0069's privacy rule.
 - **Boards:** none for either new screen. *Ask panel · one record* reuses the AskVento boards (no new layout). *Ask usage* follows the console Organizations list pattern (AdminOrgs, AdminOrgsMobile). The ui-designer reviews both before their PRs open.
 
 ## Settled at plan time (following the approved spec; no owner question)

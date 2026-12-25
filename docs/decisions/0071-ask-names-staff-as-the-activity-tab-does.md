@@ -1,7 +1,7 @@
 # 0071 · Ask names staff as the Activity tab does; never buyers, vendors or outsiders
 
 - **Date:** 2026-12-25
-- **Status:** proposed (Ask brick 2 plan). Amends 0069's "Privacy by construction" rule.
+- **Status:** accepted by the owner, 25 Dec 2026 (Ask brick 2 plan). Amends 0069's "Privacy by construction" rule.
 
 ## Context
 Decision 0069 kept every person out of Ask's tool results, and the brick 1 prompt forbids naming anyone, staff included. Brick 2 answers questions about one sale, unit, parcel or project and its history ("Who changed B-12's price?", "Why was SUB-0044 rescheduled?"), which can't be answered without a name. The owner said yes on 25 Dec 2026: name staff exactly as the record's Activity tab names them, never their email, and never name buyers, vendors or anyone outside the organization. Anyone who can ask can already read those names on the Activity tab.
