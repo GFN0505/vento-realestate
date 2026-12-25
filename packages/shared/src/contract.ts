@@ -6,6 +6,7 @@ import {
 } from './access/contract'
 import { accountContract } from './account/contract'
 import { approvalRulesContract, approvalsContract } from './approvals/contract'
+import { askContract } from './ask/contract'
 import { auditContract } from './audit/contract'
 import { brandingContract } from './brand/contract'
 import { filesContract } from './files/contract'
@@ -41,5 +42,6 @@ export const contract = {
   sales: salesContract,
   finance: financeContract,
   accounting: accountingContract,
+  ask: askContract,
 }
 export type Contract = typeof contract

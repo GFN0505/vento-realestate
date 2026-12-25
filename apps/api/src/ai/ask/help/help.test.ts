@@ -1,0 +1,119 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { emptyPermissionSet, type FeatureKey, PERMISSION_MODULES } from '@vento/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ServiceContext } from '@/access/context'
+import { logger } from '@/lib/logger'
+import { HELP_CATALOG } from './catalog'
+import { helpArticles, helpDir, loadArticles } from './load'
+import { cleanQuery, helpVocabulary, searchHelp } from './search'
+
+// Help answers (spec "How it works" 6): every article has a catalog entry and the reverse; the
+// search finds the right article, never one the person can't read; a broken file is skipped; a
+// miss is logged with help words only: no names, numbers, emails or phones.
+
+type Readable = Pick<ServiceContext, 'features' | 'member'>
+
+const ALL_FEATURES: FeatureKey[] = [
+  'land',
+  'projects',
+  'projects.costs',
+  'projects.procurement',
+  'projects.site_diary',
+  'sales',
+  'sales.applications',
+  'finance',
+  'ai.ask',
+]
+
+function reader(features: readonly FeatureKey[] = ALL_FEATURES, viewAll = true): Readable {
+  const permissions = emptyPermissionSet()
+  if (viewAll) for (const m of PERMISSION_MODULES) permissions[m] = ['view']
+  return {
+    features: { has: (k: FeatureKey) => features.includes(k) } as Readable['features'],
+    member: { permissions } as Readable['member'],
+  }
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('help articles', () => {
+  it('reads every article from docs/help, and the catalog has each one and no other', () => {
+    expect(helpDir()).not.toBeNull()
+    const paths = helpArticles().map((a) => a.path)
+    expect(paths.length).toBeGreaterThan(50)
+    expect(paths).toContain('ai/ask-about-your-business.md')
+    expect([...paths].sort()).toEqual(Object.keys(HELP_CATALOG).sort())
+  })
+
+  it('skips a broken file with a warning, and keeps the rest', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ask-help-'))
+    mkdirSync(join(dir, 'sales'))
+    writeFileSync(join(dir, 'README.md'), '# Help centre\n')
+    writeFileSync(join(dir, 'sales', 'good.md'), '# Reserve a unit\n\nPick a unit.\n')
+    writeFileSync(join(dir, 'sales', 'broken.md'), 'no title here\n')
+    const warn = vi.spyOn(logger, 'warn')
+    const articles = loadArticles(dir)
+    expect(articles.map((a) => a.path)).toEqual(['sales/good.md'])
+    expect(warn).toHaveBeenCalledWith('ask_help_article_skipped', {
+      path: 'sales/broken.md',
+      reason: 'no title',
+    })
+  })
+})
+
+describe('searchHelp', () => {
+  const articles = helpArticles()
+
+  it('finds the reschedule article first, with its page', () => {
+    const [best] = searchHelp(reader(), articles, 'reschedule a payment plan')
+    expect(best).toMatchObject({
+      title: 'Reschedule a payment plan',
+      link: 'subscriptions',
+    })
+    expect(best?.excerpt.length).toBeGreaterThan(100)
+  })
+
+  it('never uses an article whose feature is off: no reschedule help without Finance', () => {
+    const noFinance = ALL_FEATURES.filter((f) => f !== 'finance')
+    const found = searchHelp(reader(noFinance), articles, 'reschedule a payment plan')
+    expect(found.map((a) => a.title)).not.toContain('Reschedule a payment plan')
+  })
+
+  it('never uses an article whose page the person can’t open', () => {
+    const found = searchHelp(reader(ALL_FEATURES, false), articles, 'record a receipt')
+    expect(found.map((a) => a.path)).not.toContain('finance/record-a-receipt.md')
+  })
+
+  it('logs a miss with the query cleaned, and returns nothing', () => {
+    const warn = vi.spyOn(logger, 'warn')
+    const found = searchHelp(
+      reader(),
+      articles,
+      'run payroll for ada@example.com on 08031234567 for 2026',
+    )
+    expect(found).toEqual([])
+    const [message, fields] = warn.mock.calls.at(-1) ?? []
+    expect(message).toBe('ask_help_miss')
+    const query = (fields as { query: string }).query
+    expect(query).not.toMatch(/ada|example|\d/)
+    expect(query).toContain('for')
+  })
+
+  it('never logs a buyer’s name from a missed question', () => {
+    const warn = vi.spyOn(logger, 'warn')
+    searchHelp(reader(), articles, 'refund Chinedu Okafor deposit')
+    const logged = JSON.stringify(warn.mock.calls)
+    expect(logged).toContain('ask_help_miss')
+    expect(logged).not.toMatch(/chinedu|okafor/i)
+  })
+
+  it('keeps only help words, at most 60 characters', () => {
+    const vocabulary = helpVocabulary(articles)
+    expect(vocabulary.has('refund')).toBe(true)
+    expect(vocabulary.has('adaeze')).toBe(false)
+    expect(cleanQuery('refund deposit '.repeat(10), vocabulary).length).toBeLessThanOrEqual(60)
+    expect(cleanQuery('call +234 803 123 4567 now', vocabulary)).not.toMatch(/\d/)
+  })
+})

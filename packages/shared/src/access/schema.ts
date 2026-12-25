@@ -5,7 +5,12 @@ import { newPassword, termsVersion } from '../auth/password-schema'
 import { id, isoDate, paginated } from '../common/schemas'
 import { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters } from '../common/text'
 import { systemRoleKey } from './default-roles'
-import { permissionModule, permissionSet } from './permissions'
+import {
+  MODULE_ACTION_MESSAGES,
+  modulesWithUnofferedActions,
+  permissionModule,
+  permissionSet,
+} from './permissions'
 import { isEmptyPermissionSet, ROLE_NAME_MAX } from './role-rules'
 
 export const email = z
@@ -103,6 +108,16 @@ export const updateRoleInput = z.strictObject({
   permissions: permissionSet
     .refine((s) => !isEmptyPermissionSet(s), {
       message: 'Give this role access to at least one area',
+    })
+    // Decision 0070: a module that offers fewer actions (AI: View only) refuses the rest.
+    .superRefine((s, ctx) => {
+      for (const module of modulesWithUnofferedActions(s)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [module],
+          message: MODULE_ACTION_MESSAGES[module] ?? 'This area doesn’t have that action.',
+        })
+      }
     })
     .optional(),
   /** **Why?** for the approver; required only when a rule sends the change for approval. */

@@ -28,6 +28,8 @@ export const permissionModule = pgEnum('permission_module', [
   'compliance',
   'documents',
   'analytics',
+  // Decision 0070 (migration 0092): added in its own migration, committed before its first use.
+  'ai',
   'settings',
 ])
 export const permissionAction = pgEnum('permission_action', [

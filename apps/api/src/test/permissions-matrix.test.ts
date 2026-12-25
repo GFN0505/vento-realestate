@@ -3540,3 +3540,42 @@ describe('permissions matrix: the chart of accounts', MATRIX, () => {
       }
     }))
 })
+
+/**
+ * Ask (plan ask-brick-1 §5, decision 0070): both procedures need AI view, which only Owner, Admin,
+ * Project manager and Finance have by default. Without it, FORBIDDEN; without `ai.ask`, NOT_FOUND
+ * (ai/ask/ask.test.ts).
+ */
+describe('permissions matrix: Ask', MATRIX, () => {
+  const page = { key: 'home' as const }
+  const calls = (c: Client): [string, () => Promise<unknown>][] => [
+    ['ask.ask', () => c.ask.ask({ question: 'How much is overdue?', page })],
+    ['ask.conversation', () => c.ask.conversation({})],
+  ]
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const actor = role === 'owner' ? org.owner : (await createMember(tx, org, { role })).user
+      for (const [name, call] of calls(clientAs(tx, actor).client)) {
+        expect({ procedure: name, result: await outcome(call) }).toEqual({
+          procedure: name,
+          result: defaultRoleAllows(role, 'ai', 'view') ? 'allowed' : 'denied',
+        })
+      }
+    }),
+  )
+
+  it('refuses a custom role with everything but AI', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const role = await createCustomRole(tx, org, {
+        name: 'Managers without Ask',
+        permissions: { land: ['view'], projects: ['view'], sales: ['view'], finance: ['view'] },
+      })
+      const manager = await createMember(tx, org, { role: 'viewer', roleId: role.id })
+      for (const [name, call] of calls(clientAs(tx, manager.user).client)) {
+        expect(await reasonOf(call), name).toBe('permission')
+      }
+    }))
+})

@@ -57,6 +57,8 @@ import {
   approvalRuleStepRoles,
   approvalRuleSteps,
   approvalRules,
+  askConversations,
+  askQuestions,
   booksSettings,
   boqItems,
   buyerKyc,
@@ -2406,4 +2408,59 @@ export async function startBooks(
       target: [booksSettings.organizationId, booksSettings.entityId],
       set: values,
     })
+}
+
+/** One stored Ask question (plan ask-brick-1 §3): answered unless told otherwise. */
+export type AskQuestionSeed = {
+  outcome?: 'answered' | 'refused' | 'failed' | null
+  createdAt?: Date
+  question?: string
+}
+
+/**
+ * A member's Ask conversation with its questions, written directly (the store's reservation is
+ * what's under test elsewhere). Outcomes get a matching kind or failure.
+ */
+export async function createAskConversation(
+  db: DbOrTx,
+  org: Pick<TestOrg, 'id'>,
+  memberId: string,
+  questions: readonly AskQuestionSeed[] = [{}],
+) {
+  const at = questions[0]?.createdAt ?? new Date()
+  const [conversation] = await db
+    .insert(askConversations)
+    .values({
+      organizationId: org.id,
+      memberId,
+      // Failed questions free their slot (they don't count).
+      questionCount: questions.filter((q) => q.outcome !== 'failed').length,
+      lastAskedAt: at,
+    })
+    .returning()
+  if (!conversation) throw new Error('ask conversation insert failed')
+  let held = 0
+  const rows = questions.map((q, i) => {
+    const outcome = q.outcome === undefined ? 'answered' : q.outcome
+    return {
+      organizationId: org.id,
+      conversationId: conversation.id,
+      memberId,
+      position: outcome === 'failed' ? null : ++held,
+      question: q.question ?? `How much is overdue? (${i + 1})`,
+      pageKey: 'home',
+      outcome,
+      kind: outcome === 'answered' ? 'answered' : outcome === 'refused' ? 'cannot_change' : null,
+      failure: outcome === 'failed' ? 'api_error' : null,
+      answer:
+        outcome === 'answered'
+          ? { kind: 'answered', answer: 'Answered.', basis: null, suggestions: [], links: [] }
+          : null,
+      createdAt: q.createdAt ?? at,
+    } as const
+  })
+  const inserted = rows.length
+    ? await db.insert(askQuestions).values(rows).returning({ id: askQuestions.id })
+    : []
+  return { id: conversation.id, questionIds: inserted.map((r) => r.id) }
 }

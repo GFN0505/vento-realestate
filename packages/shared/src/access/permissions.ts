@@ -12,6 +12,8 @@ export const PERMISSION_MODULES = [
   'compliance',
   'documents',
   'analytics',
+  // Decision 0070: Ask (and later AI features) as a permission module whose only action is View.
+  'ai',
   'settings',
 ] as const
 export const permissionModule = z.enum(PERMISSION_MODULES)
@@ -32,7 +34,33 @@ export const MODULE_LABELS: Record<PermissionModule, string> = {
   compliance: 'Compliance',
   documents: 'Documents & contracts',
   analytics: 'Executive analytics',
+  ai: 'AI',
   settings: 'Settings',
+}
+
+/**
+ * Modules that offer fewer than every action (decision 0070). AI only has View, shown as
+ * "Ask"; any other action in it is refused by the role page and the server. Missing = all.
+ */
+export const MODULE_ACTIONS: Partial<Record<PermissionModule, readonly PermissionAction[]>> = {
+  ai: ['view'],
+}
+
+/** Refusal copy for an action a module doesn't offer. */
+export const MODULE_ACTION_MESSAGES: Partial<Record<PermissionModule, string>> = {
+  ai: 'AI only has Ask.',
+}
+
+/** The actions a module offers, in grid order. */
+export function actionsOfModule(module: PermissionModule): readonly PermissionAction[] {
+  return MODULE_ACTIONS[module] ?? PERMISSION_ACTIONS
+}
+
+/** Modules in `set` holding an action they don't offer (empty when the set is valid). */
+export function modulesWithUnofferedActions(set: Partial<PermissionSet>): PermissionModule[] {
+  return PERMISSION_MODULES.filter((m) =>
+    (set[m] ?? []).some((a) => !actionsOfModule(m).includes(a)),
+  )
 }
 
 /** Levels used in the role table. "+ approve" is `view` plus `approve`. */

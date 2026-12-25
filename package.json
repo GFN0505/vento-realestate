@@ -29,7 +29,8 @@
     "files": "pnpm --silent --filter @vento/api files",
     "imports": "pnpm --silent --filter @vento/api imports",
     "pii": "pnpm --silent --filter @vento/api pii",
-    "payments": "pnpm --silent --filter @vento/api payments"
+    "payments": "pnpm --silent --filter @vento/api payments",
+    "ask": "pnpm --silent --filter @vento/api ask"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

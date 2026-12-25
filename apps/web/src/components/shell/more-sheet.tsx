@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useMe } from '@vento/ui/account/use-me'
+import { AiMarker, AiStar } from '@vento/ui/components/ai-marker'
 import { Avatar } from '@vento/ui/components/avatar'
 import { cn } from '@vento/ui/lib/utils'
 import { sheetRow } from '@vento/ui/shell/sheet-row'
@@ -15,6 +16,7 @@ import {
   LogOutIcon,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { openAsk, useCanAsk } from '@/features/ask/ask-entry'
 import { useSwitchOrganization } from '@/features/organization/switch-organization'
 import { canPreview, useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { moreItems, type NavTag, navTag } from '@/features/shell/nav'
@@ -36,6 +38,7 @@ export function MoreSheet({ open, onOpenChange }: Props) {
   const close = () => onOpenChange(false)
   const modules = moreItems(access, access.roleKey)
   const waiting = useApprovalsWaiting()
+  const canAsk = useCanAsk()
 
   return (
     <Sheet
@@ -68,6 +71,20 @@ export function MoreSheet({ open, onOpenChange }: Props) {
                 </p>
               </div>
             </div>
+            {canAsk && (
+              <button
+                type="button"
+                className={sheetRow}
+                onClick={() => {
+                  close()
+                  openAsk()
+                }}
+              >
+                <AiStar className="size-4! text-ai!" />
+                <span className="flex-1">Ask</span>
+                <AiMarker />
+              </button>
+            )}
             <Link to="/settings/security" onClick={close} className={cn(sheetRow, 'mb-1')}>
               <LockKeyholeIcon aria-hidden />
               <span className="flex-1">My security</span>

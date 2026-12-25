@@ -83,6 +83,7 @@ The owner's standard is **the best experience imaginable**, everywhere in the ap
 | Secondary text | `text-muted-foreground` |
 | Destructive | `bg-destructive`, `text-destructive` |
 | Sidebar | `bg-sidebar text-sidebar-foreground` (dark navy in both themes) |
+| AI marker and AI surfaces | `text-ai`, `bg-ai-bg`, `border-ai-border` (light and dark values in DESIGN-NOTES *AI*); for AI only, not decoration |
 | Status colours | `status-{emerald,amber,blue,rose,slate}` with `-fg` (dark text shade) and `-bg` / `-border` tints, values in DESIGN-NOTES |
 | Radius | `--radius: 0.625rem` (10px) for cards, inputs and buttons; `rounded-full` for badges and avatars. Subtle borders over shadows |
 
@@ -104,7 +105,7 @@ The owner's standard is **the best experience imaginable**, everywhere in the ap
 ## Components (shadcn only, from `@vento/ui/ui/<name>`)
 Button (`default`, `secondary`, `outline`, `ghost`, `destructive`; sizes `sm`, `default`, `icon`), Input, Select, Combobox (Command + Popover), DatePicker (Calendar + Popover), Dialog, Sheet, DropdownMenu, Tabs, Table, Badge, Card, Skeleton, Tooltip, Sonner.
 App-level: PageHeader, DataTable, DataTableToolbar, StatusBadge, EmptyState, ConfirmDialog, MoneyInput, EntityCombobox, StatCard.
-From the designs: CodeInput (one box per digit, paste, error state), PasswordRules, SettingsNav (left sub-navigation for all settings), ChecklistRow (tick-off with owner and detail), PermissionCell (allowed / up to a limit / not allowed), DocumentLetterhead (developer's brand on PDFs and emails), ApprovalRow, TimelineItem (event / before → after / with approver; initials, not photos), ImportSteps, PlotShape (site plan), AiMarker (star + "AI", only on AI-produced content), ConfidenceMeter (bars and a word), AiSuggestionField (accept / edit / reject on a faint violet surface), UsageMeter, MaskedId (with e-KYC states).
+From the designs: CodeInput (one box per digit, paste, error state), PasswordRules, SettingsNav (left sub-navigation for all settings), ChecklistRow (tick-off with owner and detail), PermissionCell (allowed / up to a limit / not allowed), DocumentLetterhead (developer's brand on PDFs and emails), ApprovalRow, TimelineItem (event / before → after / with approver; initials, not photos), ImportSteps, PlotShape (site plan), AiMarker (star + "AI"; built, `@vento/ui/components/ai-marker`, with `AiStar` for the star alone; only on AI-produced content and on the door to an AI feature such as Ask, never on fixed server notices; colours are the `ai`, `ai-bg` and `ai-border` tokens), ConfidenceMeter (bars and a word), AiSuggestionField (accept / edit / reject on a faint violet surface), UsageMeter, MaskedId (with e-KYC states).
 Don't create a second version of any of these. Extend with `variant`s via `cva`.
 
 ## Status colours (StatusBadge)
