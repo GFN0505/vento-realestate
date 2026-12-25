@@ -1,5 +1,7 @@
 import { Decimal, percentPaid, toMoneyString } from '@vento/shared'
+import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import type { DbOrTx } from '@/db/client'
 import { subscriptionMoney } from '@/modules/payments/money-read'
 import { DEPOSIT } from '@/modules/payments/receipts.test-world'
 import { refundsWorld } from '@/modules/payments/refunds/refunds.test-world'
@@ -42,6 +44,9 @@ describe('Finance home', () => {
       const w = await refundsWorld(tx)
       const ngn = await w.paidSale('A-02')
       const gbp = await w.paidSale('A-03', { fx: '2100' })
+      // A deposit falls due when the offer runs out, a week on, which from the 25th is next
+      // month. Move each schedule so its deposit falls due today, whatever the day of the month.
+      for (const sub of [ngn, gbp]) await depositDueToday(tx, sub)
       const money = await subscriptionMoney(
         tx,
         w.org.id,
@@ -101,3 +106,12 @@ describe('Finance home', () => {
       expect(viewerHome.refundsDueMore).toBe(0)
     }))
 })
+
+/** Shifts a sale's whole schedule so its deposit falls due today (Lagos). */
+async function depositDueToday(tx: DbOrTx, subscriptionId: string): Promise<void> {
+  const rows = await tx.execute<{ days: number }>(sql`
+    select (${TODAY}::date - due_on)::int as days from schedule_rows
+    where subscription_id = ${subscriptionId} and kind = 'deposit' order by version desc limit 1`)
+  const days = rows.rows[0]?.days ?? 0
+  if (days !== 0) await shift(tx, subscriptionId, days)
+}
