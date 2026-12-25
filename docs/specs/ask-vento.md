@@ -4,7 +4,7 @@
 - **Module:** AI add-on (`ai.ask`), reads Land & title, Projects, Sales, Payments, Finance and Approvals
 - **Journeys:** J-AI-03 (rewritten by this spec, status built)
 - **Screens:** *Ask panel* row in `docs/design/SCREENS.md` (board [AskVento](../design/claude-design/AskVento.dc.html), departures in `CHANGES.md`)
-- **Decisions:** 0069 (accepted) and 0070 (proposed with the brick 1 plan); follows 0007, 0016, 0022
+- **Decisions:** 0069 (accepted) and 0070 (accepted 25 Dec 2026); follows 0007, 0016, 0022
 - **Plan:** [ask-brick-1](../plans/ask-brick-1.md). Help article: [Ask about your business](../help/ai/ask-about-your-business.md)
 
 ## Problem

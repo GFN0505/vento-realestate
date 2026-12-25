@@ -1,7 +1,7 @@
 # 0070 · AI is a permission module whose only action is View
 
 - **Date:** 2026-12-24
-- **Status:** proposed (Ask brick 1 plan, §10). Builds on 0010, 0016, 0024, 0060 and 0069.
+- **Status:** accepted by the owner, 25 Dec 2026 (Ask brick 1 plan, §10). Builds on 0010, 0016, 0024, 0060 and 0069.
 
 ## Context
 Ask ([spec](../specs/ask-vento.md), decision 0069) must be given to some people and kept from others: owners, admins, project managers and finance by default, never sales agents. The `ai.ask` feature decides whether an organization has Ask (Vento switches it on); it can't say who in the organization may use it. Roles are made of modules and actions (`view`, `create`, `edit`, `delete`, `export`, `approve`), stored in the `permission_module` Postgres enum shared by `role_permissions` and `approval_rules`. Ask only reads, so creating, editing, exporting or approving "AI" means nothing.

@@ -4,7 +4,7 @@
 - **One PR.** The brick ships as one PR, built in three lanes with no shared files: A backend, B ai, C frontend. A goes first, then B and C side by side, then tests, review and docs.
 - **Flag:** `ai.ask` is already in `packages/shared/src/features/catalog.ts` (`ai('Ask')`, add-on `ai`, stage `internal`). No catalog change. Vento switches it on per organization (release override plus feature override or the AI add-on, decision 0016). Internal organizations (the seed) have it.
 - **Migrations:** latest on main is `0091_ledger_source_guards`. Take the next three free numbers at build time and renumber if another brick lands first: `N_ai_permission_module` (custom), `N+1_ask` (generated), `N+2_ask_guards` (custom).
-- **New decision:** 0070 (proposed): AI is a permission module whose only action is View (§10).
+- **New decision:** 0070 (accepted 25 Dec 2026): AI is a permission module whose only action is View (§10).
 - **Boards:** AskVento, AskVentoDark, AskVentoMobile, AskVentoMobileDark (SCREENS *Ask answers*). Departures in §6.
 
 ## Settled at plan time (coordinator, following the approved spec)
@@ -141,7 +141,7 @@ day 90: question text + stored answer erased (question_erased_at); outcome, mode
 - Help article `docs/help/ai/ask-about-your-business.md` with example questions, catalogued.
 - DOMAIN.md: **Ask**, **Ask question** (outcomes, counting, 90-day erasure), **Daily question limit**, the **AI** permission module.
 - SCREENS (*Ask answers* row, ⌘K row), CHANGES (§6 and "due this week"), DESIGN-NOTES AI tokens, design-system skill `AiMarker`, ARCHITECTURE `ai/ask/`, RUNBOOK (schedule `ask sweep` daily; `ANTHROPIC_API_KEY`; console never shows question text), CHANGELOG, `ai-features` skill note (Ask follows 0069 until the gateway exists), `.env.example`.
-- **Decision 0070 (proposed): AI is a permission module whose only action is View.** Add `ai` to `permission_module` (own committed migration, as 0088); only `view`, shown as "Ask"; `MODULE_ACTIONS` makes the role page and server refuse other actions; Owner, Admin, Project manager, Finance by default, existing organizations by a backfill with audit rows. Alternatives: reuse `analytics` view (Finance-only, conflates reports with AI); an `ask` action on every module (empty columns everywhere); feature only (can't keep it from agents).
+- **Decision 0070 (accepted): AI is a permission module whose only action is View.** Add `ai` to `permission_module` (own committed migration, as 0088); only `view`, shown as "Ask"; `MODULE_ACTIONS` makes the role page and server refuse other actions; Owner, Admin, Project manager, Finance by default, existing organizations by a backfill with audit rows. Alternatives: reuse `analytics` view (Finance-only, conflates reports with AI); an `ask` action on every module (empty columns everywhere); feature only (can't keep it from agents).
 
 ## 11. Risks
 - **Home bundle** (~199.8 / 200 KB): only `ask-entry.ts` and `ask-button.tsx` reach first load; bundle-check enforces it.

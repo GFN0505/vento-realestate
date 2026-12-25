@@ -75,6 +75,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0067](0067-the-console-is-its-own-app-on-its-own-host.md) | The console is its own app on its own host | accepted (24 Dec 2026; amends 0009, 0019, 0021, 0023) |
 | [0068](0068-opening-balances-are-counted-once-when-sent.md) | Opening balances are counted once, when sent; adjustments are typed lines only | accepted 24 Dec 2026 (Finance slice 3 plan; refines 0057) |
 | [0069](0069-ask-reads-through-page-services-with-grouped-strict-tools.md) | Ask reads through the pages' own services, with at most 16 grouped strict tools | accepted (24 Dec 2026) |
-| [0070](0070-ai-is-a-permission-module-whose-only-action-is-view.md) | AI is a permission module whose only action is View (Ask) | proposed (Ask brick 1 plan) |
+| [0070](0070-ai-is-a-permission-module-whose-only-action-is-view.md) | AI is a permission module whose only action is View (Ask) | accepted (Ask brick 1) |
 
 Template: [0000-template.md](0000-template.md)
