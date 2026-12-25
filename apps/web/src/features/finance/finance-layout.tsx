@@ -1,8 +1,11 @@
-import { Link, Outlet, useMatchRoute } from '@tanstack/react-router'
+import { Link, Outlet, useMatchRoute, useRouterState } from '@tanstack/react-router'
 import { cn } from '@vento/ui/lib/utils'
+import { useEffect, useRef } from 'react'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { canOpenAccounting } from './accounting/accounting-nav'
 
 const tab =
-  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
+  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-1.5 sm:px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 const RECEIPT = '/finance/receipts/$receiptId' as '/finance/receipts/{-$receiptId}'
 
@@ -17,20 +20,35 @@ const states = {
 const company = (prev: { entity?: string }) => ({ entity: prev.entity })
 
 /**
- * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts and Bank accounts. A
- * receipt's own page and Buyers who owe (behind the Overview's *Owed to you*) have a back link
- * instead.
+ * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts, Bank accounts and,
+ * with `finance.ledger` and Accounting view, Accounting (slice 2). A receipt's own page and Buyers
+ * who owe (behind the Overview's *Owed to you*) have a back link instead.
  */
 export function FinanceLayout() {
   const matchRoute = useMatchRoute()
+  const accounting = canOpenAccounting(useEffectiveAccess())
   const behind =
     Boolean(matchRoute({ to: RECEIPT })) || Boolean(matchRoute({ to: '/finance/buyers-who-owe' }))
+  const tabs = useRef<HTMLElement>(null)
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  // On a narrow phone the last tab may sit past the edge: bring the open one into view.
+  useEffect(() => {
+    if (!pathname) return
+    const current = tabs.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    const nav = tabs.current
+    if (!current || !nav) return
+    const box = nav.getBoundingClientRect()
+    const at = current.getBoundingClientRect()
+    if (at.right > box.right) nav.scrollLeft += at.right - box.right + 16
+    else if (at.left < box.left) nav.scrollLeft -= box.left - at.left + 16
+  }, [pathname])
   return (
     <div className="flex flex-col gap-5">
       {!behind && (
         <nav
+          ref={tabs}
           aria-label="Finance"
-          className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+          className="-mx-4 flex gap-0.5 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0"
         >
           <Link
             to="/finance"
@@ -57,6 +75,16 @@ export function FinanceLayout() {
           >
             Bank accounts
           </Link>
+          {accounting && (
+            <Link
+              to="/finance/accounting"
+              search={company}
+              activeOptions={{ includeSearch: false }}
+              {...states}
+            >
+              Accounting
+            </Link>
+          )}
         </nav>
       )}
       <Outlet />

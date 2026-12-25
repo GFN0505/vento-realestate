@@ -58,6 +58,7 @@ export function effectiveAccess(
     features: own ? featuresOf(me) : NO_FEATURES,
     internal: me.organization?.internal ?? false,
     allEntities: own !== null && own.entityIds === null,
+    projectLimited: own !== null && own.projectIds !== null,
   }
   if (!own) {
     return {

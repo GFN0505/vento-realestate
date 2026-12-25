@@ -148,6 +148,9 @@ const ALLOWED = [
   'features/procurement/pos-list-search.ts',
   'features/branding/branding-search.ts',
   'features/payments/plans/plans-search.ts',
+  // Finance slice 2: Accounting's section registry, read by its routes' guards, the Finance tab
+  // and ⌘K (labels and access checks only).
+  'features/finance/accounting/accounting-nav.ts',
 ]
 const leaks = []
 for (const row of rows) {
@@ -512,6 +515,21 @@ const CHUNK_BUDGETS = [
     kb: 25,
   },
   { name: 'Finance home', roots: ['src/features/finance/home/finance-home.ts'], kb: 12 },
+  // Finance slice 2 plan §7 (PR 5): the Chart of accounts ≤ 30 KB (the route's door and loader,
+  // and the page behind it with its sheet), the Accounting layout ≤ 8 KB.
+  {
+    name: 'Chart of accounts',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/chart.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/chart/chart-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Accounting layout',
+    roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],
+    kb: 8,
+  },
   // Sales slice 7 PR 8: Cancel subscription / Mark as defaulted, lazy from the sale's ⋯.
   {
     name: 'Cancel or default sheet',

@@ -50,7 +50,7 @@
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
- *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer; `reschedules` adds to `endings` Adaeze's ₦1,000,000.00 transfer (Aisha records), oldest due first: it finishes instalment 7 and part-pays instalment 8 with ₦345,831.00 (J-SAL-05); `finance-overview` adds to `overdue` a receipt moved to the 10th of last month, Adaeze due in 3 days, an empty Ikoyi Crest Ltd, a Finance member limited to Victoria Gardens and a Viewer (J-FIN-12)
+ *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer; `reschedules` adds to `endings` Adaeze's ₦1,000,000.00 transfer (Aisha records), oldest due first: it finishes instalment 7 and part-pays instalment 8 with ₦345,831.00 (J-SAL-05); `finance-overview` adds to `overdue` a receipt moved to the 10th of last month, Adaeze due in 3 days, an empty Ikoyi Crest Ltd, a Finance member limited to Victoria Gardens and a Viewer (J-FIN-12); `ledger` adds to `finance-overview` a Finance member limited to Victoria Gardens Phase 2 (Chart of accounts, Finance slice 2: the organization is internal, so `finance.ledger` is on, and nobody has opened Accounting yet)
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
  *   tsx src/test/e2e-fixtures.ts land [no-p0012-boundary]  Land & title: the six golden-thread parcels with sample files in the bucket and (slice 3) five boundaries; owner, Ngozi (Land & legal), Grace (sales, no cost), Aisha (finance), a Land & legal limited to Victoria Gardens. no-p0012-boundary removes Plot 22's (J-LND-01, J-LND-04)
@@ -1832,12 +1832,21 @@ async function createReceiptsFixture() {
  * can't carry a sale: its caveat predates every sale and Subscribe refuses blocked land.)
  */
 async function createAllocationsFixture(option?: string) {
-  const options = ['blocked', 'facility', 'overdue', 'endings', 'reschedules', 'finance-overview']
+  const options = [
+    'blocked',
+    'facility',
+    'overdue',
+    'endings',
+    'reschedules',
+    'finance-overview',
+    'ledger',
+  ]
   if (option !== undefined && !options.includes(option)) {
     throw new Error(
-      'Use: allocations [blocked | facility | overdue | endings | reschedules | finance-overview]',
+      'Use: allocations [blocked | facility | overdue | endings | reschedules | finance-overview | ledger]',
     )
   }
+  const overview = option === 'finance-overview' || option === 'ledger'
   const ending = option === 'endings' || option === 'reschedules'
   const fixture = await createSubscriptionsFixture()
   const { db } = await import('@/db/client')
@@ -1861,11 +1870,11 @@ async function createAllocationsFixture(option?: string) {
   const grace = await person(people.sales?.email)
   await seedReceipts(db, { organizationId: fixture.organizationId, aisha, grace, storage })
   await seedAllocations(db, { organizationId: fixture.organizationId, aisha, grace, storage })
-  if (option === 'overdue' || option === 'finance-overview' || ending) {
+  if (option === 'overdue' || overview || ending) {
     // Sales slice 7: yesterday's reminder to Tunde Bakare and today's call, promised today.
     const { seedOverdue } = await import('@/db/seed-overdue')
     await seedOverdue(db, { organizationId: fixture.organizationId, grace, storage })
-    if (option === 'finance-overview') return financeOverviewFixture(fixture)
+    if (overview) return financeOverviewFixture(fixture, option === 'ledger')
     if (ending) {
       // Lekki Pearl's refund terms, Femi Adebayo defaulted with ₦13,800,000.00 of his refund
       // still to pay, and Yusuf Bello's offer with nothing received.
@@ -1933,6 +1942,7 @@ async function createAllocationsFixture(option?: string) {
  */
 async function financeOverviewFixture(
   fixture: Awaited<ReturnType<typeof createSubscriptionsFixture>>,
+  ledger = false,
 ) {
   const { db } = await import('@/db/client')
   const { users } = await import('@/db/schema')
@@ -1961,6 +1971,8 @@ async function financeOverviewFixture(
   await f.createMember(db, org, { role: 'finance', user: bisi, entityIds: [victoria.id] })
   const chioma = await passwordUser(db, 'Chioma Obi', 'e2e.fin.viewer')
   await f.createMember(db, org, { role: 'viewer', user: chioma })
+  // Finance slice 2: Finance limited to one project has no Accounting (the books are per company).
+  const projectFinance = ledger ? await projectLimitedFinance(db, org, fixture.projects) : null
   return {
     ...fixture,
     entities: { ...fixture.entities, ikoyi: { id: ikoyi.id, name: ikoyi.name } },
@@ -1972,9 +1984,24 @@ async function financeOverviewFixture(
         totpSecret: await turnOnTwoStep(bisi.email),
       },
       viewer: { email: chioma.email, name: chioma.name },
+      ...(projectFinance && { projectFinance }),
     },
     finance: extras,
   }
+}
+
+/** Yinka Afolabi: Finance, limited to Victoria Gardens Phase 2 (two-step on, as Finance needs). */
+async function projectLimitedFinance(
+  db: Db,
+  org: Parameters<typeof import('./factories').createMember>[1],
+  projects: Record<string, string | undefined>,
+) {
+  const f = await import('./factories')
+  const vg = projects['Victoria Gardens Phase 2']
+  if (!vg) throw new Error('The ledger fixture has no Victoria Gardens Phase 2')
+  const yinka = await passwordUser(db, 'Yinka Afolabi', 'e2e.fin.project')
+  await f.createMember(db, org, { role: 'finance', user: yinka, projectIds: [vg] })
+  return { email: yinka.email, name: yinka.name, totpSecret: await turnOnTwoStep(yinka.email) }
 }
 
 /**
