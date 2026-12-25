@@ -1840,13 +1840,15 @@ async function createAllocationsFixture(option?: string) {
     'reschedules',
     'finance-overview',
     'ledger',
+    'ledger-views',
   ]
   if (option !== undefined && !options.includes(option)) {
     throw new Error(
-      'Use: allocations [blocked | facility | overdue | endings | reschedules | finance-overview | ledger]',
+      'Use: allocations [blocked | facility | overdue | endings | reschedules | finance-overview | ledger | ledger-views]',
     )
   }
-  const overview = option === 'finance-overview' || option === 'ledger'
+  const views = option === 'ledger-views'
+  const overview = option === 'finance-overview' || option === 'ledger' || views
   const ending = option === 'endings' || option === 'reschedules'
   const fixture = await createSubscriptionsFixture()
   const { db } = await import('@/db/client')
@@ -1874,7 +1876,10 @@ async function createAllocationsFixture(option?: string) {
     // Sales slice 7: yesterday's reminder to Tunde Bakare and today's call, promised today.
     const { seedOverdue } = await import('@/db/seed-overdue')
     await seedOverdue(db, { organizationId: fixture.organizationId, grace, storage })
-    if (overview) return financeOverviewFixture(fixture, option === 'ledger')
+    if (overview) {
+      const made = await financeOverviewFixture(fixture, option === 'ledger' || views)
+      return views ? ledgerViewsFixture(made, aisha, people.owner?.email) : made
+    }
     if (ending) {
       // Lekki Pearl's refund terms, Femi Adebayo defaulted with ₦13,800,000.00 of his refund
       // still to pay, and Yusuf Bello's offer with nothing received.
@@ -1987,6 +1992,31 @@ async function financeOverviewFixture(
       ...(projectFinance && { projectFinance }),
     },
     finance: extras,
+  }
+}
+
+/** Finance slice 4: the books started and filled (e2e-ledger-views.ts), and Kemi Ade, Auditor. */
+async function ledgerViewsFixture(
+  made: Awaited<ReturnType<typeof financeOverviewFixture>>,
+  aisha: { id: string; name: string; email: string },
+  ownerEmail: string | undefined,
+) {
+  const { db } = await import('@/db/client')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, ownerEmail ?? ''))
+  if (!owner) throw new Error('The ledger views fixture has no owner')
+  const { ledgerViewsExtras, accountingOnlyMember } = await import('./e2e-ledger-views')
+  const views = await ledgerViewsExtras(db, { organizationId: made.organizationId, aisha, owner })
+  const kemi = await passwordUser(db, 'Kemi Ade', 'e2e.ledger.auditor')
+  await accountingOnlyMember(db, made.organizationId, kemi.id)
+  return {
+    ...made,
+    members: { ...made.members, auditor: { email: kemi.email, name: kemi.name } },
+    views,
   }
 }
 

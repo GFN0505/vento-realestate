@@ -178,7 +178,9 @@ export async function journalRows(
       debit: f?.debit ?? NO_SIDE,
       credit: f?.credit ?? NO_SIDE,
       reversedBy: by ? { id: by.id, number: journalRef(by.number), on: by.entry_date } : null,
-      reverses: original ? { id: original.id, number: journalRef(original.number) } : null,
+      reverses: original
+        ? { id: original.id, number: journalRef(original.number), on: original.entry_date }
+        : null,
     }
   })
 }

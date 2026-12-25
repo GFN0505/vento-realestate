@@ -14,6 +14,8 @@ type Props = {
   label: string
   placeholder: string
   shortcut?: string
+  /** The longest search the list takes: the box stops there rather than the search being dropped. */
+  maxLength?: number
   className?: string
 }
 
@@ -28,6 +30,7 @@ export function SearchField({
   label,
   placeholder,
   shortcut,
+  maxLength,
   className,
 }: Props) {
   const [text, setText] = useState(value ?? '')
@@ -67,6 +70,7 @@ export function SearchField({
         placeholder={placeholder}
         aria-label={label}
         aria-keyshortcuts={shortcut}
+        maxLength={maxLength}
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"

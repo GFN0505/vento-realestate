@@ -205,10 +205,10 @@ cashTile = z.object({ amountNgn: totalText (signed), accounts: count, byCurrency
 
 | Type | Reads | Label | Target |
 |---|---|---|---|
-| `receipt` | `receipts` | "Receipt RCT-0031" / "Reversal of receipt RCT-0031" | receipt |
+| `receipt` | `receipts` | "Receipt RCT-0031" (a reversal too) | receipt |
 | `refund` | `refunds` → `subscriptions` | "Refund due · SUB-0098" | subscription |
 | `refund_payment` | `refund_payments` → refund → subscription | "Refund paid · SUB-0098" | subscription |
-| `grn` | `goods_receipts` | "Goods received GRN-0003" / "Reversal of goods received GRN-0003" | purchase order |
+| `grn` | `goods_receipts` | "Goods received GRN-0003" (a reversal too) | purchase order |
 | `opening_position` | `receipts` (kind `opening`) → subscription | "Sales register import · SUB-0142"; a missing row is "… · removed by import undo" | subscription or null |
 | `opening_balance` | `opening_balances` | "Opening balances" / "Opening balances adjustment 2" | opening balances |
 

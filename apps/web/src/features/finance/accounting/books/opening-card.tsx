@@ -6,6 +6,7 @@ import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { LoaderCircleIcon, ScaleIcon } from 'lucide-react'
 import { cardLine, OPENING_COPY } from './opening-words'
+import { PostedEntry } from './posted-entry'
 import { useAdjust } from './use-adjust'
 
 type Props = {
@@ -53,7 +54,9 @@ export function OpeningCard({ entityId, round, canEdit, beforeOpen }: Props) {
           {r?.status === 'posted' && <StatusBadge tone="emerald">Posted</StatusBadge>}
         </h2>
         {r ? (
-          <p className="text-muted-foreground text-sm tabular-nums">{cardLine(r)}</p>
+          <p className="text-muted-foreground text-sm tabular-nums">
+            {r.status === 'posted' && r.posted ? <PostedEntry posted={r.posted} /> : cardLine(r)}
+          </p>
         ) : round.isError ? (
           <p role="alert" className="text-muted-foreground text-sm">
             {OPENING_COPY.loadError}{' '}

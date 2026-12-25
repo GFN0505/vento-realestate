@@ -15,9 +15,19 @@ import { OpeningEditor } from './opening-editor'
 import type { OpeningSearch } from './opening-search'
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, search: _, ...rest }: { to: string; search?: unknown; children: ReactNode }) => (
-    <a href={to} {...rest} />
-  ),
+  Link: ({
+    to,
+    params,
+    search: _,
+    preload: __,
+    ...rest
+  }: {
+    to: string
+    params?: { entryId?: string }
+    search?: unknown
+    preload?: string
+    children: ReactNode
+  }) => <a href={params?.entryId ? to.replace('{-$entryId}', params.entryId) : to} {...rest} />,
   useNavigate: () => vi.fn(),
   useBlocker: () => ({ status: 'idle' }),
 }))
@@ -149,6 +159,11 @@ describe('Opening balances', () => {
     expect(
       screen.getByText('Posted as JE-0001 on 24 Dec 2026, approved by Tunde Bakare'),
     ).toBeVisible()
+    // The entry, one click away.
+    expect(screen.getByRole('link', { name: 'View JE-0001' })).toHaveAttribute(
+      'href',
+      `/finance/accounting/journals/${prepayment.id}`,
+    )
     expect(screen.getByRole('button', { name: 'Adjust opening balances' })).toBeEnabled()
   })
 
@@ -161,17 +176,20 @@ describe('Opening balances', () => {
 
   it("offers only accounts a typed line can use, and the project where it's needed", async () => {
     open(round(), { entity: VICTORIA, sheet: 'line' })
-    const select = await screen.findByRole('combobox', { name: 'Account' })
-    const options = within(select)
-      .getAllByRole('option')
-      .map((o) => o.textContent)
+    const picker = await screen.findByRole('combobox', { name: 'Account' })
+    await userEvent.click(picker)
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
     expect(options).toContain('1240 Prepayments')
     expect(options.some((o) => o?.startsWith(HELD.code))).toBe(false)
     // Construction needs its project; a pound account asks for the rate, its source and date.
     expect(screen.queryByLabelText('Project')).toBeNull()
-    await userEvent.selectOptions(select, CONSTRUCTION.id)
+    await userEvent.click(screen.getByRole('option', { name: /^1420 / }))
+    expect(picker).toHaveTextContent(/^1420 Property under development/)
     expect(await screen.findByLabelText('Project')).toBeVisible()
-    await userEvent.selectOptions(select, STERLING.id)
+    // Searched by code, picked with the keyboard.
+    await userEvent.click(picker)
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search accounts' }), '1150{Enter}')
+    expect(picker).toHaveTextContent('1150-01 Zenith Bank ··4410 · GBP')
     expect(screen.getByLabelText('Amount in GBP')).toBeVisible()
     expect(screen.getByLabelText('1 GBP =')).toBeVisible()
     expect(screen.getByLabelText('Rate date')).toBeVisible()

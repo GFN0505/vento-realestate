@@ -23,9 +23,10 @@ const access = (
 })
 
 describe('Accounting access', () => {
-  it('opens for Finance with the flag, and lists the chart and Books settings', () => {
+  it('opens for Finance with the flag, and lists Journals, the chart and Books settings', () => {
     expect(canOpenAccounting(access('finance'))).toBe(true)
     expect(accountingItems(access('finance')).map((i) => i.label)).toEqual([
+      'Journals',
       'Chart of accounts',
       'Books settings',
     ])
@@ -52,8 +53,8 @@ describe('Accounting access', () => {
   it('lands on the first section on a computer, the section list on a phone, 404 with none', () => {
     const items = accountingItems(access('finance'))
     expect(accountingLanding(items, true)).toBe('list')
-    expect(accountingLanding(items, false)).toBe('/finance/accounting/chart')
-    expect(accountingLanding(items.slice(0, 1), true)).toBe('/finance/accounting/chart')
+    expect(accountingLanding(items, false)).toBe('/finance/accounting/journals/{-$entryId}')
+    expect(accountingLanding(items.slice(1, 2), true)).toBe('/finance/accounting/chart')
     expect(accountingLanding([], false)).toBeNull()
   })
 })

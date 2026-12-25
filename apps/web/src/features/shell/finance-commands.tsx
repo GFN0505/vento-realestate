@@ -4,6 +4,7 @@ import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
   BookCheckIcon,
   BookOpenIcon,
+  BookOpenTextIcon,
   BookPlusIcon,
   CalendarClockIcon,
   LandmarkIcon,
@@ -21,6 +22,7 @@ import { useEffectiveAccess } from '@/features/preview/use-effective-permissions
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
+import { JournalCommands } from './journal-commands'
 import { canViewModule } from './nav'
 
 const MIN_SEARCH = 2
@@ -31,6 +33,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/buyers-who-owe',
   '/finance/receipts',
   '/finance/bank-accounts',
+  '/finance/accounting/journals',
   '/finance/accounting/chart',
   '/finance/accounting/books',
 ] as const
@@ -49,6 +52,7 @@ function useSubscriptionPageId(): string | undefined {
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
+ * Journals** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
@@ -167,6 +171,22 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
         )}
         {accounting && (
           <CommandItem
+            value="finance:journals"
+            keywords={['Go to Journals', 'accounting ledger entries JE posted books gl']}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/accounting/journals/{-$entryId}',
+                params: { entryId: undefined },
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <BookOpenTextIcon aria-hidden />
+            Go to Journals
+          </CommandItem>
+        )}
+        {accounting && (
+          <CommandItem
             value="finance:chart"
             keywords={['Go to Chart of accounts', 'accounting ledger codes accounts books gl']}
             onSelect={go(() =>
@@ -232,6 +252,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           </CommandItem>
         )}
       </CommandGroup>
+      {accounting && <JournalCommands search={search} close={close} />}
       {(items.length > 0 || searching) && (
         <CommandGroup heading="Receipts found">
           {searching && items.length === 0 && (

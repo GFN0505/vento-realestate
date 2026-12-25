@@ -277,17 +277,16 @@ export const JOURNAL_SOURCE_LABELS = {
   openings: 'Opening balances',
 } as const
 
-// Source labels (plan §5 "Sources"). Each names the record by its reference.
+// Source labels (plan §5 "Sources"). Each names the record by its reference; a reversal names the
+// same record (its description and Reversal badge already say what happened to it).
 
-export const receiptSourceLabel = (ref: string, reversal: boolean): string =>
-  reversal ? `Reversal of receipt ${ref}` : `Receipt ${ref}`
+export const receiptSourceLabel = (ref: string): string => `Receipt ${ref}`
 
 export const refundDueSourceLabel = (saleRef: string): string => `Refund due · ${saleRef}`
 
 export const refundPaidSourceLabel = (saleRef: string): string => `Refund paid · ${saleRef}`
 
-export const grnSourceLabel = (ref: string, reversal: boolean): string =>
-  reversal ? `Reversal of goods received ${ref}` : `Goods received ${ref}`
+export const grnSourceLabel = (ref: string): string => `Goods received ${ref}`
 
 /** A register import's opening; `null` once its Undo removed the sale (decision 0066). */
 export const openingPositionSourceLabel = (saleRef: string | null, undone: boolean): string => {
@@ -344,8 +343,8 @@ export const postedEarlyForText = (source: 'receipt' | 'grn', originalNumber: st
 export const booksNotStartedText = (company: string): string =>
   `${company}'s books haven't started in Vento Real Estate.`
 
-export const BOOKS_ASK_TO_START =
-  'Start them in Books settings, or ask someone with Accounting edit.'
+/** The books notice, to someone who can't start them. */
+export const BOOKS_ASK_TO_START = 'Ask your accountant to start them in Books settings.'
 
 export const booksSentText = (company: string): string =>
   `Opening balances for ${company} are waiting for approval. Nothing posts until they're approved.`

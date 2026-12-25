@@ -50,8 +50,8 @@ describe('journals list', TIMEOUT, () => {
       expect(
         list.items.map((e) => [e.number, e.entryDate, e.source.label, e.totalNgn, e.foreign]),
       ).toEqual([
-        ['JE-0005', TODAY, 'Reversal of receipt RCT-0001', '1000000.00', []],
-        ['JE-0004', TODAY, 'Reversal of receipt RCT-0002', '2000000.00', []],
+        ['JE-0005', TODAY, 'Receipt RCT-0001', '1000000.00', []],
+        ['JE-0004', TODAY, 'Receipt RCT-0002', '2000000.00', []],
         [
           'JE-0003',
           TODAY,
@@ -64,7 +64,7 @@ describe('journals list', TIMEOUT, () => {
       ])
       const [, mirror, , original, opening] = list.items
       expect(original?.reversedBy).toEqual({ id: mirror?.id, number: 'JE-0004', on: TODAY })
-      expect(mirror?.reverses).toEqual({ id: original?.id, number: 'JE-0002' })
+      expect(mirror?.reverses).toEqual({ id: original?.id, number: 'JE-0002', on: TODAY })
       expect(original?.source.target).toEqual({ kind: 'receipt', receiptId: w.caught.receiptId })
       expect(opening?.source.target).toEqual({ kind: 'opening_balances', entityId: w.victoria.id })
       expect([original?.debit, original?.credit]).toEqual([

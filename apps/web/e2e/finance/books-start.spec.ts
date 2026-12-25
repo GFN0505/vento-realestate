@@ -119,6 +119,28 @@ test('Aisha starts the books, the owner approves, and an adjustment follows', as
   await expect(aisha.getByText(/^Posted as JE-\d{4} on .*, approved by /)).toBeVisible()
   await expect(aisha.getByText('Fixed because the books have started.').first()).toBeVisible()
 
+  // Finance slice 4: the entry is one click away, balanced, and Journals lists it.
+  const posted = await aisha.getByText(/^Posted as JE-\d{4} on/).textContent()
+  const number = posted?.match(/JE-\d{4}/)?.[0] ?? 'JE-?'
+  await aisha.getByRole('link', { name: `View ${number}` }).click()
+  await expect(
+    aisha.getByRole('heading', { level: 1, name: new RegExp(`^${number} · `) }),
+  ).toBeVisible()
+  await expect(aisha.getByText('Balanced', { exact: true })).toBeVisible()
+  await expect(aisha.getByText(/^Approved by /)).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
+  await aisha.getByRole('link', { name: 'Journals', exact: true }).first().click()
+  await expect(aisha.getByText(`${COMPANY} · Numbered in the order posted`)).toBeVisible()
+  await expect(aisha.getByRole('link', { name: new RegExp(number) }).first()).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
+  await testInfo.attach('journals', {
+    body: await aisha.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+  await openBooks(aisha, COMPANY)
+
   // A month later, a missing prepayment: one balanced pair, sent and approved.
   await aisha.getByRole('button', { name: 'Adjust opening balances' }).click()
   await expect(

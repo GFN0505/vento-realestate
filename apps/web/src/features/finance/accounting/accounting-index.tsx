@@ -20,6 +20,8 @@ export function AccountingIndex() {
           <li key={item.key}>
             <Link
               to={item.to}
+              // Journals has an optional entry id: a section link always opens the list.
+              params={{ entryId: undefined }}
               search={(prev: { entity?: string }) => ({ entity: prev.entity })}
               preload="intent"
               className="flex min-h-14 items-center gap-3 rounded-[14px] border bg-card px-3.5 py-3 outline-hidden active:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"

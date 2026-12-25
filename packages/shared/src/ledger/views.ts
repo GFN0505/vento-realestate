@@ -21,6 +21,10 @@ export const ledgerEventType = z.enum(LEDGER_EVENTS)
 const count = z.number().int().min(0)
 const at = z.iso.datetime({ offset: true })
 const entryRef = z.object({ id, number: z.string() })
+/** A link to another entry: its id and "JE-0214". */
+export type EntryRef = z.infer<typeof entryRef>
+/** A reversal link, with the other entry's date: "Reverses JE-0214 of 12 Dec 2026". */
+const datedEntryRef = entryRef.extend({ on: isoDate })
 
 /** A line's rate, its source and date: foreign lines only. */
 export const ledgerFx = z.object({ rate: fxRate, source: fxRateSource, date: isoDate })
@@ -81,6 +85,15 @@ export const JOURNAL_FILTER_SOURCES = {
 
 export const journalSort = z.enum(['date', 'posted'])
 
+/** The longest search Journals takes. */
+export const JOURNAL_SEARCH_MAX = 20
+
+/** A JE, RCT, GRN or SUB number as people type it: "rct-0031", "RCT 31", "JE-0214". */
+export const JOURNAL_REFERENCE = /^(JE|RCT|GRN|SUB)[\s-]?0*(\d{1,9})$/i
+
+/** Whether Journals can search by this text (anything else says how to search). */
+export const isJournalReference = (q: string): boolean => JOURNAL_REFERENCE.test(q.trim())
+
 /** Pages of 50 (up to 100). `q` is a JE, RCT, GRN or SUB number. */
 export const listJournalsInput = paginationInput
   .extend({
@@ -89,7 +102,7 @@ export const listJournalsInput = paginationInput
     from: isoDate.optional(),
     to: isoDate.optional(),
     source: journalSourceFilter.optional(),
-    q: z.string().trim().max(20).optional(),
+    q: z.string().trim().max(JOURNAL_SEARCH_MAX).optional(),
     sort: journalSort.default('date'),
   })
   .strict()
@@ -112,8 +125,8 @@ export const journalRow = z.object({
   foreign: z.array(z.object({ currency, amount: ledgerTotal })),
   debit: sideAccount,
   credit: sideAccount,
-  reversedBy: z.object({ id, number: z.string(), on: isoDate }).nullable(),
-  reverses: entryRef.nullable(),
+  reversedBy: datedEntryRef.nullable(),
+  reverses: datedEntryRef.nullable(),
 })
 export type JournalRow = z.infer<typeof journalRow>
 
