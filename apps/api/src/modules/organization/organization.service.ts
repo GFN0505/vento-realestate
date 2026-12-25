@@ -1,10 +1,11 @@
-import type {
-  NigerianState,
-  Organization,
-  OrganizationSecurity,
-  SetTwoStepRequiredInput,
-  SetTwoStepRequiredOutput,
-  updateOrganizationInput,
+import {
+  FINANCIAL_YEAR_FIXED_MESSAGE,
+  type NigerianState,
+  type Organization,
+  type OrganizationSecurity,
+  type SetTwoStepRequiredInput,
+  type SetTwoStepRequiredOutput,
+  type updateOrganizationInput,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -14,9 +15,10 @@ import type { DbOrTx } from '@/db/client'
 import { members, organizations, roles, users } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
 import { twoStepNoLongerRequiredAlert } from '@/email/templates/security-alert'
-import { forbidden, notFound } from '@/lib/errors'
+import { conflict, forbidden, notFound } from '@/lib/errors'
 import { formatDate, formatTime } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { anyBooksStarted } from '@/modules/ledger/seam'
 
 type OrganizationRow = typeof organizations.$inferSelect
 
@@ -83,6 +85,15 @@ export async function updateOrganization(
     const current = await lockOrganization(tx, ctx.organizationId)
     const change = diff(current, input)
     if (change.changed.length === 0) return toOrganization(current)
+    // Finance slice 4 owner Q1 (decision 0072): reports roll income into retained earnings at the
+    // year start, so it can't move once any company's books have started. The books rows are
+    // held FOR SHARE, so a start committing meanwhile is seen here.
+    if (
+      change.changed.includes('financialYearStartMonth') &&
+      (await anyBooksStarted(tx, ctx.organizationId, { lock: true }))
+    ) {
+      throw conflict('financial_year_fixed', FINANCIAL_YEAR_FIXED_MESSAGE)
+    }
     const [row] = await tx
       .update(organizations)
       .set(input)

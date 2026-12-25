@@ -3019,7 +3019,7 @@ describe('organization isolation: books settings and opening balances (Finance s
 })
 
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
-  it("answers not found for another organization's or an out-of-scope company's journals and entries", () =>
+  it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {
       const { journalWalkWorld } = await import('@/modules/ledger/views/views.test-world')
       const w = await journalWalkWorld(tx)
@@ -3028,16 +3028,40 @@ describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90
       const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
       const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
       const outsiders = [clientAs(tx, mine.owner).client, clientAs(tx, kemi.user).client]
+      const theirLedger = {
+        entityId: victoria,
+        accountId: await w.accountId('1100-01'),
+        from: '2026-12-01',
+        to: '2026-12-31',
+      }
+      const theirTb = { entityId: victoria, asAt: '2026-12-31' }
       for (const c of outsiders) {
         const calls: [string, () => Promise<unknown>][] = [
           ['journals.list', () => c.accounting.journals.list({ entityId: victoria })],
           ['journals.get', () => c.accounting.journals.get({ id: w.entryId })],
           ['journals.lines', () => c.accounting.journals.lines({ id: w.entryId })],
+          ['ledger.accountLines', () => c.accounting.ledger.accountLines(theirLedger)],
+          ['ledger.export', () => c.accounting.ledger.export(theirLedger)],
+          ['trialBalance.get', () => c.accounting.trialBalance.get(theirTb)],
+          ['trialBalance.export', () => c.accounting.trialBalance.export(theirTb)],
         ]
         for (const [name, call] of calls) {
           await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
         }
+        // Bank balances leave other organizations' and companies' accounts out.
+        expect(await c.finance.collectionAccounts.balances({ ids: [w.wema] })).toMatchObject({
+          items: [],
+        })
       }
+      // Their account named from my own company is not found either.
+      await expect(
+        clientAs(tx, mine.owner).client.accounting.ledger.accountLines({
+          ...theirLedger,
+          entityId: myCompany,
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // And their Cash never reaches my overview.
+      expect(await clientAs(tx, mine.owner).client.finance.overview({})).not.toHaveProperty('cash')
       // My own company lists none of theirs, and their JE number finds nothing here.
       const me = clientAs(tx, mine.owner).client.accounting.journals
       expect(await me.list({ entityId: myCompany })).toMatchObject({ items: [], total: 0 })

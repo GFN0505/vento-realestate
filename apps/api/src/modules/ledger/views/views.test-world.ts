@@ -61,3 +61,26 @@ export async function journalWalkWorld(tx: DbOrTx) {
   })
   return { ...w, entryId: entry.id }
 }
+
+/**
+ * PR 2's raw world (balances, the trial balance, the property tests): the ledger world's
+ * Victoria Gardens (started 30 Nov 2026, Wema ··6789 as 1100-01) with a Wema GBP account as
+ * 1150-01, entries written straight to the tables with the commit guards run on each.
+ */
+export async function rawViewsWorld(tx: DbOrTx) {
+  const { ledgerWorld, bankAccount } = await import('../ledger.test-world')
+  const { addBankChildren } = await import('../bank-children')
+  const w = await ledgerWorld(tx)
+  const gbp = await bankAccount(tx, w.org, w.victoria.id, {
+    number: '0222333444',
+    currency: 'GBP',
+  })
+  await addBankChildren(tx, { organizationId: w.org.id, userId: null, name: 'Vento Real Estate' })
+  return {
+    ...w,
+    gbp,
+    wemaChild: await w.accountId('1100-01'),
+    gbpChild: await w.accountId('1150-01'),
+  }
+}
+export type RawViewsWorld = Awaited<ReturnType<typeof rawViewsWorld>>

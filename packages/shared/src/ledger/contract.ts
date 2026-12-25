@@ -136,7 +136,7 @@ export const journalsContract = {
   lines: ledger.input(entryLinesInput).output(entryLines),
 }
 
-/** One account's lines with running balances (built in PR 2). */
+/** One account's lines with running balances. */
 export const accountLedgerContract = {
   /**
    * accounting.view. In ledger order (0072), each line's balance the same on any page.
@@ -147,7 +147,7 @@ export const accountLedgerContract = {
   export: ledger.input(accountLedgerExportInput).output(z.file()),
 }
 
-/** The trial balance as at a day, the year rolled on read (built in PR 2). */
+/** The trial balance as at a day, the year rolled on read. */
 export const trialBalanceContract = {
   /** accounting.view. A company whose books haven't started: no rows, with its status. */
   get: ledger.input(trialBalanceInput).output(trialBalance),
@@ -160,6 +160,6 @@ export const accountingContract = {
   books: booksContract,
   openings: openingsContract,
   journals: journalsContract,
-  // PR 2 adds `ledger: accountLedgerContract` and `trialBalance: trialBalanceContract` here with
-  // their handlers: the router must implement every procedure in the tree.
+  ledger: accountLedgerContract,
+  trialBalance: trialBalanceContract,
 }
