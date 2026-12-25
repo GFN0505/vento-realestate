@@ -1,7 +1,7 @@
 import { addDays, dueDateText } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { importJobs, postingLinks, receipts, subscriptions } from '@/db/schema'
+import { booksSettings, importJobs, postingLinks, receipts, subscriptions } from '@/db/schema'
 import {
   type RegisterWorld,
   registerWorld,
@@ -11,7 +11,7 @@ import {
   tableCounts,
 } from '@/modules/sales/register-import/register-import.test-world'
 import { withRollback } from '@/test/db'
-import { startBooks } from '@/test/factories'
+import { ledgerReady, startBooks } from '@/test/factories'
 import { post } from './post'
 import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.test-world'
 import { postedNaming } from './seam'
@@ -34,6 +34,19 @@ async function imported(w: RegisterWorld, rows = [soldRow(1), soldRow(2)]) {
     .where(and(eq(subscriptions.organizationId, w.org.id), eq(subscriptions.importJobId, jobId)))
     .orderBy(asc(subscriptions.number))
   return { jobId, subs }
+}
+
+/** Opening balances sent and waiting (raw: the services' path is books-start.test.ts). */
+async function waiting(w: RegisterWorld) {
+  await ledgerReady(w.tx, w.org)
+  const values = { ledgerStartOn: START, openingSentAt: new Date() }
+  await w.tx
+    .insert(booksSettings)
+    .values({ organizationId: w.org.id, entityId: w.victoria.id, ...values })
+    .onConflictDoUpdate({
+      target: [booksSettings.organizationId, booksSettings.entityId],
+      set: values,
+    })
 }
 
 const started = (w: RegisterWorld, lockedThrough?: string) =>
@@ -99,20 +112,63 @@ describe('opening positions post', () => {
       expect(await ledgerRowCount(tx, w.org.id)).toBe(0)
     }))
 
-  it('Undo of an import from before the start is refused once the books have started', () =>
+  it('Undo of an import inside the opening balances posts Dr 2200 / Cr 3200 at the start (owner Q2)', () =>
     withRollback(async (tx) => {
       const w = await registerWorld(tx)
       const { jobId } = await imported(w, [soldRow(1)])
       await started(w)
-      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
-        code: 'CONFLICT',
-        data: { reason: 'opening_in_balances' },
-      })
+      await w.client().sales.registerImport.undo({ jobId })
+      const entries = await ledgerOf(tx, w.org.id, w.victoria.id)
+      expect(entries.map((e) => [e.key, e.entryDate, e.reverses, e.reason, e.lines])).toEqual([
+        [
+          'opening_position:undone_covered',
+          START,
+          null,
+          'Sales register import undone',
+          ['Dr 2200 40000000.00', 'Cr 3200 40000000.00'],
+        ],
+      ])
       const [job] = await tx
         .select({ status: importJobs.status })
         .from(importJobs)
         .where(eq(importJobs.id, jobId))
-      expect(job?.status).toBe('imported')
+      expect(job?.status).toBe('undone')
+    }))
+
+  it('an import, and an Undo, are refused while opening balances wait for approval (owner Q1)', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId } = await imported(w, [soldRow(1)])
+      await waiting(w)
+      const message = `Opening balances for ${w.victoria.name} are waiting for approval.`
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'openings_waiting' },
+        message: expect.stringContaining(message),
+      })
+      const c = w.client()
+      const next = await stage(c, w.vg.id, [soldRow(2, { unitNumber: 'B-02' })])
+      await c.sales.registerImport.check({ jobId: next })
+      const before = await tableCounts(tx, w.org.id)
+      await expect(c.sales.registerImport.commit({ jobId: next })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'openings_waiting' },
+      })
+      expect(await tableCounts(tx, w.org.id)).toEqual(before)
+    }))
+
+  it('the same Undo is refused once a month is locked over the start', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId } = await imported(w, [soldRow(1)])
+      await started(w, monthEndOf(START))
+      // Just the covered link: nothing posts.
+      expect(await ledgerRowCount(tx, w.org.id)).toBe(1)
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'books_locked' },
+      })
+      expect(await ledgerRowCount(tx, w.org.id)).toBe(1)
     }))
 
   it('an import into a locked start is refused whole, saying Finance reopens it (owner, 24 Dec)', () =>

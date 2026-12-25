@@ -19,6 +19,7 @@ describe('trial balance rows', () => {
         row: 14,
         code: '6150',
         project: null,
+        otherCompany: null,
         side: 'debit',
         ngn: '1250000.50',
         foreign: null,
@@ -27,6 +28,19 @@ describe('trial balance rows', () => {
     })
     const credit = parseTrialBalanceRow(row({ credit: '1 000', debit: '0' }))
     expect(credit.ok && credit.value).toMatchObject({ side: 'credit', ngn: '1000.00' })
+  })
+
+  it('reads the other company of an intercompany row, tidied, and leaves a blank one out', () => {
+    const due = parseTrialBalanceRow(
+      row({ code: '2510', credit: '570000000', otherCompany: '  Parkview Residences SPV Ltd ' }),
+    )
+    expect(due.ok && due.value).toMatchObject({
+      code: '2510',
+      side: 'credit',
+      otherCompany: 'Parkview Residences SPV Ltd',
+    })
+    const blank = parseTrialBalanceRow(row({ debit: '1', otherCompany: '   ' }))
+    expect(blank.ok && blank.value.otherCompany).toBeNull()
   })
 
   it('names the row and field for each problem', () => {

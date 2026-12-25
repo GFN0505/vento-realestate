@@ -36,6 +36,12 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Plots, houses, flats or shops, each with a price',
     short: 'units added',
   },
+  // Finance slice 3: the server names the company still to start (item.entity); PR 4 links it.
+  start_books: {
+    label: 'Start your books',
+    open: 'Set the start date and opening balances, and Vento Real Estate posts everything after',
+    short: 'books started',
+  },
 }
 
 /** "Add units to Victoria Gardens Phase 2", once the item names its project. */

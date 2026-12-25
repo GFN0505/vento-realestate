@@ -24,7 +24,8 @@ import { backdate } from './openings.test-world'
 
 // `finance.opening_balances.post` (Finance slice 3 plan §5, §7, §9 "Approval"): its default
 // rule (Owner, any amount) at sign-up and from 0093's backfill, what approvers see on a sent
-// round, the sender kept out, and PR 1's holding execute expiring the request unchanged.
+// round, the sender kept out, and execute refusing a round whose figures no longer match what was
+// sent (the real path end to end is books-start.test.ts).
 
 const plugin = approvalPlugins()[OPENINGS_ACTION]
 const START = addDays(TODAY, -20)
@@ -155,7 +156,7 @@ describe('finance.opening_balances.post', () => {
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }))
 
-  it('refuses to execute until PR 3, leaving the round as sent', () =>
+  it('refuses to execute a round whose figures no longer match what was sent, leaving it sent', () =>
     withRollback(async (tx) => {
       const w = await postingWorld(tx, { started: false })
       const round = await sentRound(w)

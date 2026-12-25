@@ -10,8 +10,9 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 // ledger account with what came in and credits buyer money held (2200) and buyer charges held
 // (2210) by the split, at the receipt's own rate. `reversed` mirrors the recorded entry, dated the
 // Lagos day the reversal was approved. A receipt whose posting key was covered by the opening
-// balances, or that predates the books and so has no key, has no entry to mirror: its reversal
-// posts fresh from the receipt row as `reversed_covered`. One with nothing posted (`empty`)
+// balances has no entry to mirror: its reversal posts fresh from the receipt row as
+// `reversed_covered`. One the catch-up hasn't reached yet has its `recorded` posted first
+// (post.ts, slice 3), so it mirrors. One with nothing posted (`empty`)
 // writes `empty` for its reversal too.
 
 export type ReceiptFacts = {

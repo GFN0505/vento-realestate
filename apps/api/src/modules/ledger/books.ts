@@ -98,6 +98,20 @@ export async function booksStartOn(
   return (await readBooks(tx, organizationId, entityId))?.ledgerStartOn ?? null
 }
 
+/**
+ * The company's name while its opening balances wait for approval (sent, not started), else
+ * null. A register import with paid to date, or its Undo, is refused then (owner Q1): either
+ * would change buyer money held after it was sent. Call after holdBooks: send takes the company
+ * lock exclusively, so the answer holds until the caller commits.
+ */
+export async function openingsWaiting(
+  tx: DbOrTx,
+  input: { organizationId: string; entityId: string },
+): Promise<string | null> {
+  const books = await readBooks(tx, input.organizationId, input.entityId)
+  return books?.openingSentAt && !books.startedAt ? books.companyName : null
+}
+
 /** For callers (approval executes) that turn a closed date into StaleError. */
 export function isBooksClosed(error: unknown): boolean {
   if (!(error instanceof ORPCError) || error.code !== 'CONFLICT') return false

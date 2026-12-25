@@ -3540,3 +3540,134 @@ describe('permissions matrix: the chart of accounts', MATRIX, () => {
       }
     }))
 })
+
+/**
+ * Accounting: books settings and opening balances (Finance slice 3 plan §8). Reading needs
+ * Accounting view; every change, Send and Try again need Accounting edit at company level. The
+ * list of companies' books is the one call open to members limited to projects (it comes back
+ * empty). Approving is the approvals inbox's, not these procedures'.
+ */
+describe('permissions matrix: books settings and opening balances', MATRIX, () => {
+  /** 'allowed' when the call got past the gate (a business refusal after it counts as passing). */
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (e.code === 'CONFLICT' || e.code === 'BAD_REQUEST') return 'allowed'
+      throw error
+    }
+  }
+  async function booksCases(tx: DbOrTx) {
+    const { booksWorld, S } = await import('@/modules/ledger/openings/books-start.test-world')
+    const w = await booksWorld(tx)
+    await w.setStart(w.victoria.id, S)
+    const round = await w.addLines(w.victoria.id, [
+      { accountId: await w.wemaChild(), side: 'debit', amount: '1000.00' },
+    ])
+    const lineId = round.typed[0]?.id ?? ''
+    return { w, lineId, prepaid: await w.code('1240') }
+  }
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { entityId: string; lineId: string; prepaid: string },
+  ): [string, 'view' | 'edit', () => Promise<unknown>][] => {
+    const { entityId } = ids
+    return [
+      ['books.list', 'view', () => c.accounting.books.list({})],
+      ['books.get', 'view', () => c.accounting.books.get({ entityId })],
+      ['openings.get', 'view', () => c.accounting.openings.get({ entityId })],
+      [
+        'openings.workedOutLines',
+        'view',
+        () => c.accounting.openings.workedOutLines({ entityId, kind: 'buyer_money_held' }),
+      ],
+      [
+        'books.update',
+        'edit',
+        () => c.accounting.books.update({ entityId, version: 99, vatOnCosts: 'claim_back' }),
+      ],
+      ['books.resumeCatchUp', 'edit', () => c.accounting.books.resumeCatchUp({ entityId })],
+      [
+        'openings.setLine',
+        'edit',
+        () =>
+          c.accounting.openings.setLine({
+            entityId,
+            version: 99,
+            line: { accountId: ids.prepaid, side: 'debit', amount: '1' },
+          }),
+      ],
+      [
+        'openings.removeLine',
+        'edit',
+        () => c.accounting.openings.removeLine({ entityId, version: 99, lineId: ids.lineId }),
+      ],
+      [
+        'openings.importLines',
+        'edit',
+        () =>
+          c.accounting.openings.importLines({
+            entityId,
+            version: 99,
+            rows: [{ row: 2, code: '1240', debit: '1' }],
+          }),
+      ],
+      [
+        'openings.balanceWithEquity',
+        'edit',
+        () => c.accounting.openings.balanceWithEquity({ entityId, version: 99 }),
+      ],
+      ['openings.send', 'edit', () => c.accounting.openings.send({ entityId, version: 99 })],
+      ['openings.adjust', 'edit', () => c.accounting.openings.adjust({ entityId })],
+    ]
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await booksCases(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, {
+        ...ids,
+        entityId: w.victoria.id,
+      })) {
+        const allowed = defaultRoleAllows(role, 'accounting', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('gives a project-limited finance member an empty list and nothing else', () =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await booksCases(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.pv.id] })
+      const c = clientAs(tx, halima.user).client
+      expect(await c.accounting.books.list({})).toMatchObject({ items: [], total: 0 })
+      for (const [name, , call] of calls(c, { ...ids, entityId: w.victoria.id }).slice(1)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const { w, ...ids } = await booksCases(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, {
+          ...ids,
+          entityId: w.victoria.id,
+        })) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})

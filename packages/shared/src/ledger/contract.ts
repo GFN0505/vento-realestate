@@ -56,9 +56,7 @@ export const chartContract = {
   switch: ledger.input(switchAccountInput).output(accountRow),
 }
 
-// Finance slice 3 (plan §4). Defined here in PR 1 so the web (PR 4) builds against them; the
-// routers that serve them land with their services (PR 2 and PR 3), which add them to
-// `accountingContract` below. Until then nothing can call them.
+// Finance slice 3 (plan §4): books settings and opening balances, per company.
 
 /** Books settings, per company. */
 export const booksContract = {
@@ -104,12 +102,8 @@ export const openingsContract = {
   adjust: ledger.input(openingsEntityInput).output(openingRound),
 }
 
-export const accountingContract = { chart: chartContract }
-
-/** The full slice 3 Accounting surface, for typing the web against before PR 3 wires it. */
-export const accountingSlice3Contract = {
-  ...accountingContract,
+export const accountingContract = {
+  chart: chartContract,
   books: booksContract,
   openings: openingsContract,
 }
-export type AccountingSlice3Contract = typeof accountingSlice3Contract

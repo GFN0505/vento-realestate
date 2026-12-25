@@ -10,7 +10,7 @@ import { operatorIdentity } from './operator'
 import { runCommand } from './run'
 
 // `pnpm flags …`, `pnpm plans …`, `pnpm superadmin …`, `pnpm approvals …`, `pnpm files …`,
-// `pnpm imports …`, `pnpm pii …`, `pnpm sales …`, `pnpm payments …` (production: node
+// `pnpm imports …`, `pnpm pii …`, `pnpm sales …`, `pnpm payments …`, `pnpm finance …` (production: node
 // dist/platform/cli/main.mjs flags …). Runs where devops grants database access; there is no web endpoint until the console.
 const [group = '', ...args] = process.argv.slice(2)
 const operator = operatorIdentity()
@@ -37,7 +37,8 @@ try {
     requestPasswordReset,
     now: () => new Date(),
     // Set only in the scheduler's environment: lets plans notify-trials, approvals expire,
-    // files sweep, imports sweep, sales sweep and payments remind run without --by.
+    // files sweep, imports sweep, sales sweep, payments remind and finance catch-up run without
+    // --by.
     scheduled: process.env.VENTO_CRON === '1',
   })
 } finally {

@@ -68,6 +68,25 @@ export type WorkedOut = z.infer<typeof workedOut>
 
 export const openingTotals = z.object({ debits: money, credits: money, difference: money })
 
+/**
+ * A sales register import whose paid to date is dated after the start (plan §10 "PR 3
+ * obligations", 0068): it counts in buyer money held all the same, so send warns about it.
+ */
+export const lateOpening = z.object({
+  jobId: id,
+  /** The import's file name, as the Imports page shows it. */
+  fileName: z.string(),
+  projectName: z.string(),
+  /** The latest paid-as-at day among its openings. */
+  asAt: isoDate,
+  sales: z.number().int().min(1),
+})
+export type LateOpening = z.infer<typeof lateOpening>
+
+/** A foreign typed line whose rate isn't dated the start (see rateNotAtStartWarning). */
+export const rateNotAtStart = z.object({ lineId: id, code: z.string(), rateDate: isoDate })
+export type RateNotAtStart = z.infer<typeof rateNotAtStart>
+
 export const openingRound = z.object({
   id,
   entityId: id,
@@ -86,6 +105,10 @@ export const openingRound = z.object({
   cameBack: z.object({ requestId: id, note: z.string() }).nullable(),
   posted: z.object({ entryId: id, number: z.string(), at }).nullable(),
   canAdjust: z.boolean(),
+  /** Round 1 while a draft: imports with paid to date after the start (see lateOpeningsWarning). */
+  lateOpenings: z.array(lateOpening),
+  /** Foreign typed lines whose rate is dated before the start (after it, they're refused). */
+  ratesNotAtStart: z.array(rateNotAtStart),
 })
 export type OpeningRound = z.infer<typeof openingRound>
 
@@ -100,6 +123,11 @@ export const workedOutLineRow = z.object({
   /** "SUB-0142 · Adaeze Okonkwo", "BUA Distributors Ltd". */
   label: z.string(),
   projectName: z.string().nullable(),
+  /**
+   * Credit as held; debit for an offset (a register import undone after the start, labelled as
+   * removed), so the lines of a sale taken out net to nothing.
+   */
+  side: openingSide,
   currency,
   amount: money,
   ngn: money,

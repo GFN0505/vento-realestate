@@ -1,4 +1,4 @@
-import { addDays, Decimal } from '@vento/shared'
+import { addDays, Decimal, monthEndBefore } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
@@ -15,6 +15,8 @@ import {
 } from '@/modules/sales/register-import/register-import.test-world'
 import { uniqueSuffix, withRollback } from '@/test/db'
 import {
+  contextFor,
+  createApprovalRule,
   createArea,
   createBuyer,
   createEntity,
@@ -23,6 +25,7 @@ import {
   createPlanTemplate,
   createProject,
   createUnitType,
+  ledgerReady,
   startBooks,
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
@@ -36,6 +39,61 @@ import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.tes
 const START = addDays(TODAY, -30)
 const started = (w: RegisterWorld, lockedThrough?: string) =>
   startBooks(w.tx, w.org, w.victoria.id, { startOn: START, lockedThrough })
+
+/**
+ * Victoria's books started the real way: the start a month-end before today, a ₦1,000 prepayment
+ * typed, the difference on equity, sent by Aisha and approved by the owner.
+ */
+async function startThroughApproval(w: RegisterWorld) {
+  const { getBooks, updateBooks } = await import('./books-settings')
+  const { balanceWithEquity, getOpenings, setOpeningLine } = await import('./openings/draft')
+  const { sendOpenings } = await import('./openings/send')
+  const { decide } = await import('@/approvals/engine')
+  const { approvalPlugins } = await import('@/approvals/registry')
+  await ledgerReady(w.tx, w.org)
+  await createApprovalRule(w.tx, w.org, {
+    actionKey: 'finance.opening_balances.post',
+    steps: [['owner']],
+  })
+  const owner = await contextFor(w.tx, w.org.owner, w.org)
+  const aisha = await contextFor(w.tx, w.aisha.user, w.org)
+  const startOn = monthEndBefore(TODAY)
+  const books = await getBooks(owner, w.victoria.id)
+  await updateBooks(owner, {
+    entityId: w.victoria.id,
+    version: books.version,
+    ledgerStartOn: startOn,
+  })
+  const prepaid = (
+    await w.tx.execute<{ id: string }>(sql`select id from ledger_accounts
+      where organization_id = ${w.org.id} and code = '1240'`)
+  ).rows[0]?.id
+  let round = await getOpenings(aisha, w.victoria.id)
+  round = await setOpeningLine(aisha, {
+    entityId: w.victoria.id,
+    version: round.version,
+    line: { accountId: prepaid ?? '', side: 'debit', amount: '1000.00' },
+  })
+  round = await balanceWithEquity(aisha, { entityId: w.victoria.id, version: round.version })
+  const sent = await sendOpenings(aisha, {
+    entityId: w.victoria.id,
+    version: round.version,
+    note: 'From the old books',
+  })
+  const requestId = sent.round.sent?.requestId
+  if (!requestId) throw new Error('expected a request')
+  await decide(owner, { requestId, decision: 'approve' }, approvalPlugins())
+  return { startOn }
+}
+
+/** The company's net (debit positive) on an account, in naira. */
+async function companyBalance(w: RegisterWorld, code: string): Promise<string> {
+  const result = await w.tx.execute<{ net: string }>(sql`
+    select coalesce(sum(l.debit - l.credit), 0)::numeric(14,2)::text as net from journal_lines l
+    join ledger_accounts a on a.organization_id = l.organization_id and a.id = l.account_id
+    where l.organization_id = ${w.org.id} and l.entity_id = ${w.victoria.id} and a.code = ${code}`)
+  return result.rows[0]?.net ?? '0.00'
+}
 
 async function imported(w: RegisterWorld, rows = [soldRow(1), soldRow(2)]) {
   const c = w.client()
@@ -154,24 +212,66 @@ describe('Undo of a register import with openings posted', () => {
       })
     }))
 
-  it('refuses an Undo of an earlier import but undoes a later one, in the same books', () =>
+  it('undoes an import counted in approved opening balances to nothing on the sale, NGN and GBP', () =>
     withRollback(async (tx) => {
       const w = await registerWorld(tx)
+      const gbp = soldRow(2, {
+        unitNumber: 'B-02',
+        contractPrice: '£250k',
+        paidToDate: '£100,000',
+        fxRate: '1960',
+        fxRateSource: 'CBN',
+      })
+      const early = await imported(w, [soldRow(1), gbp])
+      const opening = await startThroughApproval(w)
+      const equityBefore = await companyBalance(w, '3200')
+      await w.client().sales.registerImport.undo({ jobId: early.jobId })
+      const entries = await ledgerOf(tx, w.org.id, w.victoria.id)
+      const undone = entries.filter((e) => e.key === 'opening_position:undone_covered')
+      expect(undone).toHaveLength(2)
+      for (const e of undone) {
+        expect(e).toMatchObject({ entryDate: opening.startOn, reverses: null })
+      }
+      expect(undone.map((e) => e.lines)).toEqual(
+        expect.arrayContaining([
+          ['Dr 2200 40000000.00', 'Cr 3200 40000000.00'],
+          ['Dr 2200 196000000.00 GBP 100000.00 @1960.000000', 'Cr 3200 196000000.00'],
+        ]),
+      )
+      for (const s of early.subs) {
+        for (const code of ['2200', '2210']) {
+          expect(await saleBalance(tx, w.org.id, s.id, code), code).toEqual({
+            ngn: '0.00',
+            amount: '0.00',
+          })
+        }
+      }
+      // 3200 takes back what the opening balances credited it with: ₦40,000,000 + ₦196,000,000.
+      const equityAfter = await companyBalance(w, '3200')
+      expect(new Decimal(equityAfter).minus(equityBefore).toFixed(2)).toBe('-236000000.00')
+      const [description] = (
+        await tx.execute<{ description: string }>(sql`select description from journal_entries
+          where organization_id = ${w.org.id} and event = 'undone_covered' limit 1`)
+      ).rows
+      expect(description?.description).toMatch(/was in JE-0001, the opening balances\)$/)
+    }))
+
+  it('shows the undone sale’s offset in the worked-out detail, netting to nothing', () =>
+    withRollback(async (tx) => {
+      const { workedOutDetail } = await import('./openings/draft')
+      const w = await registerWorld(tx)
       const early = await imported(w, [soldRow(1)])
-      await started(w)
-      const late = await imported(w, [soldRow(2, { unitNumber: 'B-02' })])
-      await expect(
-        w.client().sales.registerImport.undo({ jobId: early.jobId }),
-      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'opening_in_balances' } })
-      await w.client().sales.registerImport.undo({ jobId: late.jobId })
-      const [early1] = await tx
-        .select({ status: importJobs.status })
-        .from(importJobs)
-        .where(eq(importJobs.id, early.jobId))
-      expect(early1?.status).toBe('imported')
-      expect((await ledgerOf(tx, w.org.id)).map((e) => e.key)).toEqual([
-        'opening_position:imported',
-        'opening_position:undone',
+      await startThroughApproval(w)
+      await w.client().sales.registerImport.undo({ jobId: early.jobId })
+      const detail = await workedOutDetail(await contextFor(tx, w.aisha.user, w.org), {
+        entityId: w.victoria.id,
+        kind: 'buyer_money_held',
+        page: 1,
+        pageSize: 25,
+      })
+      expect(detail.items.map((i) => [i.side, i.ngn])).toEqual([
+        ['credit', '40000000.00'],
+        ['debit', '40000000.00'],
       ])
     }))
 
@@ -341,4 +441,95 @@ describe('a live receipt against an Undo', { timeout: 120_000 }, () => {
       }
     },
   )
+})
+
+describe('a register Undo against the opening balances’ approval', { timeout: 120_000 }, () => {
+  it('ends one way, never a deadlock: refused while waiting, or undone against the posted openings', async () => {
+    const { getBooks, updateBooks } = await import('./books-settings')
+    const { balanceWithEquity, getOpenings, setOpeningLine } = await import('./openings/draft')
+    const { sendOpenings } = await import('./openings/send')
+    const { decide } = await import('@/approvals/engine')
+    const { approvalPlugins } = await import('@/approvals/registry')
+    for (let i = 0; i < 3; i++) {
+      const org = await createOrganization(db, { name: `Race undo ${uniqueSuffix()}`.slice(0, 80) })
+      const entity = await createEntity(db, org, { name: 'Victoria Gardens Dev. Ltd' })
+      const project = await createProject(db, org, {
+        entityId: entity.id,
+        name: 'Victoria Gardens Phase 2',
+        status: 'in_construction',
+      })
+      await createArea(db, org, project, 'Block B')
+      await createUnitType(db, org, project, { name: '3-bed terrace' })
+      await createPlanTemplate(db, org, {
+        name: '24 months',
+        depositMinPercent: '30.00',
+        maxMonths: 24,
+      })
+      const finance = await createMember(db, org, { role: 'finance', name: 'Tunde Ola' })
+      const client = clientAs(db, org.owner, { activeOrganizationId: org.id }).client
+      const jobId = await stage(client, project.id, [soldRow(1)], { sha: `e${i}`.repeat(32) })
+      await client.sales.registerImport.check({ jobId })
+      await client.sales.registerImport.commit({ jobId })
+      await ledgerReady(db, org)
+      await createApprovalRule(db, org, {
+        actionKey: 'finance.opening_balances.post',
+        steps: [['owner']],
+      })
+      const owner = await contextFor(db, org.owner, org)
+      const tunde = await contextFor(db, finance.user, org)
+      const books = await getBooks(owner, entity.id)
+      await updateBooks(owner, {
+        entityId: entity.id,
+        version: books.version,
+        ledgerStartOn: monthEndBefore(TODAY),
+      })
+      const prepaid = (
+        await db.execute<{ id: string }>(sql`select id from ledger_accounts
+          where organization_id = ${org.id} and code = '1240'`)
+      ).rows[0]?.id
+      let round = await getOpenings(tunde, entity.id)
+      round = await setOpeningLine(tunde, {
+        entityId: entity.id,
+        version: round.version,
+        line: { accountId: prepaid ?? '', side: 'debit', amount: '1000.00' },
+      })
+      round = await balanceWithEquity(tunde, { entityId: entity.id, version: round.version })
+      const sent = await sendOpenings(tunde, {
+        entityId: entity.id,
+        version: round.version,
+        note: 'Old books',
+      })
+      const [undone, approved] = await Promise.allSettled([
+        client.sales.registerImport.undo({ jobId }),
+        decide(
+          owner,
+          { requestId: sent.round.sent?.requestId ?? '', decision: 'approve' },
+          approvalPlugins(),
+        ),
+      ])
+      for (const r of [undone, approved]) {
+        if (r.status === 'rejected')
+          expect(String(r.reason), `run ${i}`).not.toMatch(/deadlock|40P01/i)
+      }
+      expect(approved.status, `run ${i}`).toBe('fulfilled')
+      const keys = (await ledgerOf(db, org.id, entity.id)).map((e) => e.key)
+      const [job] = await db
+        .select({ status: importJobs.status })
+        .from(importJobs)
+        .where(eq(importJobs.id, jobId))
+      if (undone.status === 'fulfilled') {
+        expect(keys, `run ${i}`).toEqual([
+          'opening_balance:posted',
+          'opening_position:undone_covered',
+        ])
+        expect(job?.status).toBe('undone')
+      } else {
+        expect((undone.reason as { data?: { reason?: string } }).data?.reason).toBe(
+          'openings_waiting',
+        )
+        expect(keys, `run ${i}`).toEqual(['opening_balance:posted'])
+        expect(job?.status).toBe('imported')
+      }
+    }
+  })
 })

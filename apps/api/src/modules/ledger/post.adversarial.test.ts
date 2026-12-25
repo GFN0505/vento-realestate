@@ -5,6 +5,7 @@ import {
   approvalRequests,
   collectionAccounts,
   ledgerAccounts,
+  postingLinks,
   receiptReversals,
   receipts,
   refundPayments,
@@ -767,6 +768,20 @@ describe('the Lagos day of a reversal across midnight', () => {
       ),
     )
   const tx2 = <T>(w: PostingWorld, fn: () => Promise<T>) => w.tx.transaction(fn)
+  /**
+   * The receipt inside the opening balances (a covered link), so its reversal posts fresh and
+   * only the reversal's own day is tested. Without it the reversal would post the receipt first
+   * (slice 3: no link after the start is a record the catch-up hasn't reached).
+   */
+  const cover = (w: PostingWorld, id: string) =>
+    w.tx.insert(postingLinks).values({
+      organizationId: w.org.id,
+      entityId: w.victoria.id,
+      sourceType: 'receipt',
+      sourceId: id,
+      event: 'recorded',
+      outcome: 'covered',
+    })
 
   it('23:30 UTC on 31 December is 1 January in Lagos, and a lock through 31 December does not hold it', () =>
     withRollback(async (tx) => {
@@ -774,6 +789,7 @@ describe('the Lagos day of a reversal across midnight', () => {
       await w.reverseRule()
       const id = await reversedAt(w, '2026-12-31T23:30:00Z', '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
+      await cover(w, id)
       await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
         where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
       expect(await post1(w, id)).toMatchObject({ outcome: 'posted' })
@@ -787,6 +803,7 @@ describe('the Lagos day of a reversal across midnight', () => {
       await w.reverseRule()
       const id = await reversedAt(w, '2026-12-31T22:59:00Z', '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
+      await cover(w, id)
       await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
         where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
       await expect(post1(w, id)).rejects.toMatchObject({
@@ -802,6 +819,7 @@ describe('the Lagos day of a reversal across midnight', () => {
       await w.reverseRule()
       const id = await reversedAt(w, '2026-11-30T23:30:00Z', '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
+      await cover(w, id)
       await post1(w, id)
       const [entry] = await ledgerOf(tx, w.org.id)
       expect(entry?.entryDate).toBe('2026-12-01')

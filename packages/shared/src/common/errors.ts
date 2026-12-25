@@ -223,6 +223,16 @@ export const badRequestReason = z.enum([
   'project_needed',
   /** An opening line on a foreign bank account without its rate, source and date (or the reverse). */
   'fx_needed',
+  /** An opening line on a project of another company. */
+  'project_other_company',
+  /** An opening line on an account that needs the other company, without one. */
+  'counterparty_needed',
+  /** An opening line naming its own company, or one outside the group, as the other company. */
+  'counterparty_invalid',
+  /** A foreign opening line that comes to ₦0.00 at its rate. */
+  'amount_zero',
+  /** A foreign opening line whose rate is dated after the start (set, import or send). */
+  'fx_after_start',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -660,8 +670,6 @@ export const conflictReason = z.enum([
   'bank_account',
   /** Switching an account in a company Accounting hasn't set up yet (no books row). */
   'ledger_not_set_up',
-  /** Undo of an import whose paid to date is inside the opening balances (slice 3 decides). */
-  'opening_in_balances',
   /** Slice 7: Send reminder between 20:00 and 08:00 Lagos. */
   'quiet_hours',
   // Sales slice 7: statements of account.
@@ -762,6 +770,12 @@ export const conflictReason = z.enum([
   'too_many_lines',
   /** A register import with paid to date, or its Undo, while the openings wait (plan Q1). */
   'openings_waiting',
+  /** Changing a posted round of opening balances (adjust them instead). */
+  'opening_posted',
+  /** Sending opening balances with no line at all. */
+  'nothing_to_send',
+  /** A typed opening line on an account that needs a dimension a typed line can't carry. */
+  'account_dimension',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

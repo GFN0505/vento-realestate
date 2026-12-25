@@ -15,6 +15,8 @@ export const trialBalanceRow = z.strictObject({
   row: z.number().int().min(1),
   code: z.string().max(20),
   project: cell(120),
+  /** The other company of an intercompany row, by name (Due to / Due from related companies). */
+  otherCompany: cell(200),
   debit: cell(30),
   credit: cell(30),
   currencyAmount: cell(30),
@@ -29,6 +31,7 @@ export type ParsedTrialBalanceRow = {
   row: number
   code: string
   project: string | null
+  otherCompany: string | null
   side: 'debit' | 'credit'
   /** Naira, 2 dp. */
   ngn: string
@@ -143,12 +146,14 @@ export function parseTrialBalanceRow(r: TrialBalanceRow): ParseResult {
   if (problems.length > 0 || !amount || foreign === undefined) return { ok: false, problems }
   const memo = (r.memo ?? '').trim()
   const project = (r.project ?? '').trim()
+  const otherCompany = (r.otherCompany ?? '').trim()
   return {
     ok: true,
     value: {
       row: r.row,
       code,
       project: project === '' ? null : project,
+      otherCompany: otherCompany === '' ? null : otherCompany,
       side: amount.side,
       ngn: amount.ngn,
       foreign,

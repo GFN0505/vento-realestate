@@ -1,5 +1,6 @@
 import {
   type AccountClass,
+  type LedgerDimension,
   POSTING_ROLE_LABELS,
   type PostingRole,
   type WorkedOutKind,
@@ -126,3 +127,118 @@ export const openingsWaitingMessage = (company: string, undo: boolean): string =
   undo
     ? `Opening balances for ${company} are waiting for approval. Undo this import after they're approved, or cancel the request.`
     : `Opening balances for ${company} are waiting for approval. Import paid to date after they're approved, or cancel the request.`
+
+// Finance slice 3 PR 2: the catch-up's stop (plan §6, owner Q4). The banner reads "Posting stopped
+// at {label}: {message} Fix it and Vento Real Estate carries on."
+
+/** "1101 Wema Bank ··6789 is switched off for Victoria Gardens Dev. Ltd." */
+export const accountSwitchedOffMessage = (account: string, company: string): string =>
+  `${account} is switched off for ${company}.`
+
+/** "1101 Wema Bank ··6789 is archived in the chart of accounts." */
+export const accountArchivedMessage = (account: string): string =>
+  `${account} is archived in the chart of accounts.`
+
+/** A failure with no words of its own; the error is logged without personal data. */
+export const catchUpUnexpectedMessage = (label: string): string =>
+  `Something went wrong posting ${label}. Vento Real Estate support has been told.`
+
+/** Try again before the books have started. */
+export const catchUpNotStartedMessage = (company: string): string =>
+  `The books for ${company} haven't started yet, so there is nothing to post.`
+
+/** "6150 Insurance isn't switched on for Victoria Gardens Dev. Ltd." (no row for the company). */
+export const accountNotOnMessage = (account: string, company: string): string =>
+  `${account} isn't switched on for ${company}.`
+
+// Finance slice 3 PR 3: opening balances' own refusals and warnings.
+
+export const START_NOT_SET_MESSAGE = 'Pick the start date in Books settings first.'
+
+export const NOTHING_TO_SEND_MESSAGE =
+  'Add at least one balance from your old books before sending.'
+
+export const OPENINGS_POSTED_MESSAGE =
+  'These opening balances are posted. Adjust opening balances to change them.'
+
+export const TOO_MANY_LINES_MESSAGE =
+  'These opening balances have more lines than one entry can hold. Ask Vento Real Estate support to split them.'
+
+export const FX_NEEDED_MESSAGE = 'Enter the rate, its source and date for this foreign account.'
+
+export const FX_NOT_NEEDED_MESSAGE = 'Leave the rate out: this account is in naira.'
+
+export const COUNTERPARTY_NEEDED_MESSAGE = 'Pick the other company for this line.'
+
+/** "Pick a project of Victoria Gardens Dev. Ltd." */
+export const projectOfCompanyMessage = (company: string): string => `Pick a project of ${company}.`
+
+/** "6150 Insurance isn't on for Victoria Gardens Dev. Ltd." (or archived). */
+export const accountOffForCompanyMessage = (account: string, company: string): string =>
+  `${account} isn't on for ${company}.`
+
+/**
+ * Send's warning about imports dated after the start: "Paid to date from sales-register.xlsx
+ * (Victoria Gardens Phase 2) is as at 12 Dec 2026, after the start. It counts in buyer money held
+ * at 30 Nov 2026. Undo the import or move the start first if that's wrong."
+ */
+export const lateOpeningsWarning = (
+  imports: readonly { fileName: string; projectName: string; asAtText: string }[],
+  startText: string,
+): string | null => {
+  if (imports.length === 0) return null
+  const named = imports.map((i) => `${i.fileName} (${i.projectName}) is as at ${i.asAtText}`)
+  return `Paid to date from ${named.join('; ')}, after the start. It counts in buyer money held at ${startText}. Undo the import or move the start first if that's wrong.`
+}
+
+/** "JE-0241": a journal entry's number in its company's books (decision 0065). */
+export const journalRef = (n: number): string => `JE-${String(n).padStart(4, '0')}`
+
+/** Adjust before the books start: the first round starts them. */
+export const adjustNotStartedMessage = (company: string): string =>
+  `The books for ${company} haven't started yet. Send the opening balances for approval first.`
+
+export const COUNTERPARTY_INVALID_MESSAGE = 'Pick another company of the group.'
+
+export const AMOUNT_ZERO_MESSAGE = 'This comes to ₦0.00 at that rate. Check the amount and rate.'
+
+/** "A rate dated after 30 Nov 2026 can't value a balance at the start. Use the rate on 30 Nov 2026." */
+export const fxAfterStartMessage = (startText: string): string =>
+  `A rate dated after ${startText} can't value a balance at the start. Use the rate on ${startText}.`
+
+/** Words for the dimensions an account can need, as a person reads them. */
+const DIMENSION_WORDS: Record<LedgerDimension, string> = {
+  project: 'project',
+  phase: 'phase',
+  subscription: 'sale',
+  contact: 'buyer or vendor',
+  counterparty_entity: 'other company',
+  bank_account: 'bank account',
+}
+
+/** "1460 Phase costs needs a phase, which opening balances can't carry." */
+export const dimensionNotCarriedMessage = (account: string, dimension: LedgerDimension): string =>
+  `${account} needs a ${DIMENSION_WORDS[dimension]}, which opening balances can't carry.`
+
+/** A trial balance row naming a company that isn't in the group. */
+export const otherCompanyUnknownMessage = (name: string): string =>
+  `No company called “${name}” in this organization.`
+
+/**
+ * The warning beside foreign lines whose rate isn't dated the start: "The rate for 1150-01 is
+ * dated 28 Nov 2026. The closing rate at 30 Nov 2026 is the usual policy for a bank balance."
+ */
+export const rateNotAtStartWarning = (
+  lines: readonly { code: string; rateDateText: string }[],
+  startText: string,
+): string | null => {
+  if (lines.length === 0) return null
+  const named = lines.map((l) => `${l.code} is dated ${l.rateDateText}`)
+  return `The rate for ${named.join('; ')}. The closing rate at ${startText} is the usual policy for a bank balance.`
+}
+
+/** The undone_covered entry's description: "Sales register import undone (was in JE-0001)". */
+export const undoneCoveredDescription = (openingRef: string | null): string =>
+  openingRef
+    ? `Sales register import undone (was in ${openingRef}, the opening balances)`
+    : 'Sales register import undone (was in the opening balances)'
