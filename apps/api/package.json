@@ -22,6 +22,7 @@
     "pii": "tsx src/platform/cli/main.ts pii",
     "sales": "tsx src/platform/cli/main.ts sales",
     "payments": "tsx src/platform/cli/main.ts payments",
+    "finance": "tsx src/platform/cli/main.ts finance",
     "ask": "tsx src/platform/cli/main.ts ask"
   },
   "dependencies": {

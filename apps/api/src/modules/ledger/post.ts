@@ -12,6 +12,7 @@ import { receiptSource } from './sources/receipt'
 import { refundDueSource } from './sources/refund-due'
 import { refundPaymentSource } from './sources/refund-payment'
 import type { LedgerKey, LedgerSourceDef } from './sources/types'
+import { SYSTEM_ACTOR } from './system-actor'
 import { writeEntries } from './write'
 
 // Posting (Finance slice 2 plan §4–§5, decisions 0056, 0057 and 0065). Always inside the source's
@@ -21,6 +22,10 @@ import { writeEntries } from './write'
 //      so two connections posting one key queue and the second finds the first's link.
 //   2. The books row FOR SHARE. Not started: return, having written nothing.
 //   3. A link for the key: return `already` (a repeat burns no JE number).
+//   3b. A reversal (receipt or goods received) whose original has no link yet: post the original
+//      first (slice 3 plan §5). Once the books have started, every source dated on or before the
+//      start has a `covered` link (cover.ts), so an original with none is one the catch-up hasn't
+//      reached; mirroring it needs its entry. Covered originals keep posting `reversed_covered`.
 //   4. Build the lines, map roles to accounts, refuse a closed date as the person would see it,
 //      take the company's next number, and write the entry, its lines and the link.
 // The database checks everything again at commit (0090).
@@ -50,6 +55,32 @@ const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
   undone_covered: ['undone', 'undone_covered'],
 }
 
+/** The event a reversal mirrors, per source that reverses. */
+const ORIGINAL: Partial<Record<LedgerSource, LedgerEvent>> = {
+  receipt: 'recorded',
+  grn: 'received',
+}
+
+/**
+ * The original key a reversal must post first, or null. A receipt imported as an opening has no
+ * `recorded` key (its money is the opening position's), so only receipts of kind `receipt` count.
+ */
+async function unpostedOriginal(
+  tx: DbOrTx,
+  organizationId: string,
+  key: LedgerKey,
+): Promise<LedgerKey | null> {
+  const event = ORIGINAL[key.source]
+  if (!event || (key.event !== 'reversed' && key.event !== 'reversed_covered')) return null
+  if (await readLink(tx, organizationId, key.source, key.id, [event])) return null
+  if (key.source === 'receipt') {
+    const result = await tx.execute<{ kind: string }>(sql`select kind::text as kind from receipts
+      where organization_id = ${organizationId} and id = ${key.id}`)
+    if (result.rows[0]?.kind !== 'receipt') return null
+  }
+  return { source: key.source, id: key.id, event }
+}
+
 async function lockCompany(
   tx: DbOrTx,
   organizationId: string,
@@ -69,6 +100,20 @@ async function lockCompany(
   return row.entity_id
 }
 
+/**
+ * The accounts a key would post to, written nowhere: the catch-up names the account behind a
+ * guard's refusal with it (catch-up/stop.ts). Empty when nothing would post.
+ */
+export async function accountsFor(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<string[]> {
+  const source = SOURCES[key.source]
+  if (!source) return []
+  const entityId = await lockCompany(tx, ctx.organizationId, source.table, key)
+  const books = await readBooks(tx, ctx.organizationId, entityId)
+  if (!books?.startedAt) return []
+  const built = await source.build(tx, ctx.organizationId, key, books)
+  return built.kind === 'empty' ? [] : resolveAccounts(tx, ctx, built.lines)
+}
+
 /** Posts one key in the source's transaction. See the steps above. */
 export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<PostResult> {
   const source = SOURCES[key.source]
@@ -79,6 +124,11 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   if (!books?.startedAt) return { outcome: 'not_started' }
   const events = SAME_KEY[key.event] ?? [key.event]
   if (await readLink(tx, organizationId, key.source, key.id, events)) return { outcome: 'already' }
+  const original = await unpostedOriginal(tx, organizationId, key)
+  // Posted as System: nobody asked for it, and the person reversing didn't record it. Dated its
+  // own day: in a locked month it is refused in the lock's words, which is why slice 6's lock must
+  // wait for the catch-up to finish (plan §12).
+  if (original) await post(tx, { organizationId, ...SYSTEM_ACTOR }, original)
   const built = await source.build(tx, organizationId, key, books)
   if (built.kind === 'empty') {
     await tx.insert(postingLinks).values({

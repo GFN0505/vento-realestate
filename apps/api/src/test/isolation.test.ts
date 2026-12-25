@@ -2905,6 +2905,120 @@ describe('organization isolation: the chart of accounts (Finance slice 2)', {
     }))
 })
 
+describe('organization isolation: books settings and opening balances (Finance slice 3)', {
+  timeout: 90_000,
+}, () => {
+  it("answers not found for another organization's or another company's books, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { booksWorld, S } = await import('@/modules/ledger/openings/books-start.test-world')
+      const { openingBalanceLines, openingBalances } = await import('@/db/schema')
+      const w = await booksWorld(tx)
+      await w.setStart(w.victoria.id, S)
+      const round = await w.addLines(w.victoria.id, [
+        { accountId: await w.wemaChild(), side: 'debit', amount: '1000.00' },
+      ])
+      const theirLine = round.typed[0]?.id ?? ''
+      const theirPrepaid = await w.code('1240')
+      const victoria = w.victoria.id
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const outsiders = [clientAs(tx, mine.owner).client, clientAs(tx, kemi.user).client]
+      for (const c of outsiders) {
+        const calls: [string, () => Promise<unknown>][] = [
+          ['books.get', () => c.accounting.books.get({ entityId: victoria })],
+          [
+            'books.update',
+            () => c.accounting.books.update({ entityId: victoria, version: 1, ledgerStartOn: S }),
+          ],
+          ['books.resumeCatchUp', () => c.accounting.books.resumeCatchUp({ entityId: victoria })],
+          ['openings.get', () => c.accounting.openings.get({ entityId: victoria })],
+          [
+            'openings.workedOutLines',
+            () =>
+              c.accounting.openings.workedOutLines({
+                entityId: victoria,
+                kind: 'buyer_money_held',
+              }),
+          ],
+          [
+            'openings.setLine',
+            () =>
+              c.accounting.openings.setLine({
+                entityId: victoria,
+                version: round.version,
+                line: { accountId: theirPrepaid, side: 'debit', amount: '1' },
+              }),
+          ],
+          [
+            'openings.removeLine',
+            () =>
+              c.accounting.openings.removeLine({
+                entityId: victoria,
+                version: round.version,
+                lineId: theirLine,
+              }),
+          ],
+          [
+            'openings.importLines',
+            () =>
+              c.accounting.openings.importLines({
+                entityId: victoria,
+                version: round.version,
+                rows: [{ row: 2, code: '1240', debit: '1' }],
+              }),
+          ],
+          [
+            'openings.balanceWithEquity',
+            () =>
+              c.accounting.openings.balanceWithEquity({
+                entityId: victoria,
+                version: round.version,
+              }),
+          ],
+          [
+            'openings.send',
+            () => c.accounting.openings.send({ entityId: victoria, version: round.version }),
+          ],
+          ['openings.adjust', () => c.accounting.openings.adjust({ entityId: victoria })],
+        ]
+        for (const [name, call] of calls) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+        const listed = await c.accounting.books.list({})
+        expect(listed.items.map((b) => b.entityId)).not.toContain(victoria)
+      }
+      // My own company with their ids: their account and their line are not found either.
+      const me = clientAs(tx, mine.owner).client
+      const mineRound = await me.accounting.openings.get({ entityId: myCompany })
+      await expect(
+        me.accounting.openings.setLine({
+          entityId: myCompany,
+          version: mineRound.version,
+          line: { accountId: theirPrepaid, side: 'debit', amount: '1' },
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(
+        me.accounting.openings.removeLine({
+          entityId: myCompany,
+          version: mineRound.version,
+          lineId: theirLine,
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Theirs is unchanged.
+      const [stored] = await tx
+        .select({ version: openingBalances.version })
+        .from(openingBalances)
+        .where(eq(openingBalances.id, round.id))
+      expect(stored?.version).toBe(round.version)
+      const lines = await tx
+        .select({ id: openingBalanceLines.id })
+        .from(openingBalanceLines)
+        .where(eq(openingBalanceLines.openingId, round.id))
+      expect(lines.map((l) => l.id)).toEqual([theirLine])
+    }))
+})
+
 describe('organization isolation: Ask conversations (Ask brick 1)', () => {
   it("answers not found for another organization's conversation, and adds nothing to it", () =>
     withRollback(async (tx) => {

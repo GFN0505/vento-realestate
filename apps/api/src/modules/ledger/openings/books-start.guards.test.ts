@@ -75,7 +75,10 @@ describe('opening balance lines (0093 opening_balance_lines_draft)', () => {
       const round = await draft(w)
       const line = ngnLine(w, round.id, await w.accountId('1240'))
       const [made] = await tx.insert(openingBalanceLines).values(line).returning()
-      await tx.update(openingBalanceLines).set({ memo: 'Prepaid rent' })
+      await tx
+        .update(openingBalanceLines)
+        .set({ memo: 'Prepaid rent' })
+        .where(eq(openingBalanceLines.openingId, round.id))
       await send(w, round.id)
       const id = made?.id ?? ''
       const insert = await refused(tx, (t) =>

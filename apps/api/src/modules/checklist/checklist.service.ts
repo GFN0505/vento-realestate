@@ -26,6 +26,10 @@ type FactsRow = {
   unit_project_count: number
   units_project_id: string | null
   units_project_name: string | null
+  books_companies: number
+  books_started: number
+  unstarted_id: string | null
+  unstarted_name: string | null
   viewer_two_step_on: boolean | null
   hidden_at: Date | string | null
   completed_at: Date | string | null
@@ -73,6 +77,14 @@ async function loadFacts(ctx: ServiceContext) {
         join projects on projects.organization_id = u.organization_id and projects.id = u.project_id
         where ${projectScope(ctx)} and u.archived_at is null)::int as unit_project_count,
       fp.id as units_project_id, fp.name as units_project_name,
+      -- Finance slice 3: companies in scope and their books (no books row = not started).
+      (select count(*) from entities where organization_id = ${org} and status = 'active'${withinViewerLimit(ctx)})::int
+        as books_companies,
+      (select count(*) from entities e join books_settings b on b.organization_id = e.organization_id
+        and b.entity_id = e.id
+        where e.organization_id = ${org} and e.status = 'active' and b.started_at is not null${withinViewerLimit(ctx, sql`e.id`)})::int
+        as books_started,
+      uc.id as unstarted_id, uc.name as unstarted_name,
       (select two_factor_enabled from users where id = ${ctx.user.id}) as viewer_two_step_on,
       m.checklist_hidden_at as hidden_at, m.checklist_completed_at as completed_at
     from members m
@@ -84,6 +96,14 @@ async function loadFacts(ctx: ServiceContext) {
         projects.created_at, projects.id
       limit 1
     ) fp on true
+    left join lateral (
+      select e.id, e.name from entities e
+      where e.organization_id = ${org} and e.status = 'active'${withinViewerLimit(ctx, sql`e.id`)}
+        and not exists (select 1 from books_settings b where b.organization_id = e.organization_id
+          and b.entity_id = e.id and b.started_at is not null)
+      order by e.created_at, e.id
+      limit 1
+    ) uc on true
     where m.organization_id = ${org} and m.id = ${ctx.member.id}
   `)
   const row = result.rows[0]
@@ -104,6 +124,12 @@ async function loadFacts(ctx: ServiceContext) {
     firstUnitsProject:
       row?.units_project_id && row.units_project_name
         ? { id: row.units_project_id, name: row.units_project_name }
+        : null,
+    booksCompanies: row?.books_companies ?? 0,
+    booksStarted: row?.books_started ?? 0,
+    firstUnstartedCompany:
+      row?.unstarted_id && row.unstarted_name
+        ? { id: row.unstarted_id, name: row.unstarted_name }
         : null,
   }
   return {
@@ -137,6 +163,8 @@ export async function getChecklist(
       (ctx.member.roleKey === 'owner' || ctx.member.roleKey === 'admin') &&
       hasPermission(ctx.member.permissions, 'projects', 'create'),
     addsUnits: hasPermission(ctx.member.permissions, 'sales', 'create'),
+    startsBooks:
+      ctx.member.projectIds === null && hasPermission(ctx.member.permissions, 'accounting', 'edit'),
   })
   const allDone = items.every((i) => i.done)
   let completed = completedAt

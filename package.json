@@ -30,6 +30,7 @@
     "imports": "pnpm --silent --filter @vento/api imports",
     "pii": "pnpm --silent --filter @vento/api pii",
     "payments": "pnpm --silent --filter @vento/api payments",
+    "finance": "pnpm --silent --filter @vento/api finance",
     "ask": "pnpm --silent --filter @vento/api ask"
   },
   "devDependencies": {

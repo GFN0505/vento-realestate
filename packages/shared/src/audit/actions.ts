@@ -458,12 +458,23 @@ export const AUDIT_ACTIONS = [
   // Finance slice 3: starting the books (plan §5). All target the company (`entity`, labelled
   // with its name). `books.updated` carries before and after of the start date and VAT on costs;
   // the opening balances events carry the round, line counts and NGN totals in `metadata`;
-  // `books.caught_up` is by "System" with the count posted.
+  // `books.caught_up` is by "System" with the count posted; `books.catch_up_stopped` is by
+  // "System" with the record's reference and the refusal's code (PR 2), once per new stop.
   'finance.books.updated',
+  // The draft's changes (one event per call): `line_set` and `line_removed` carry the account
+  // code and the line's before and after (side, NGN, currency amount); `imported` the counts
+  // added, replaced and skipped; `balanced` the equity line's before and after;
+  // `adjustment_opened` the new round's number. Never a person's name or a memo.
+  'finance.opening_balances.line_set',
+  'finance.opening_balances.line_removed',
+  'finance.opening_balances.imported',
+  'finance.opening_balances.balanced',
+  'finance.opening_balances.adjustment_opened',
   'finance.opening_balances.requested',
   'finance.opening_balances.posted',
   'finance.books.started',
   'finance.books.caught_up',
+  'finance.books.catch_up_stopped',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',
