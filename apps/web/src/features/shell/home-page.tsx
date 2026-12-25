@@ -4,6 +4,7 @@ import { cn } from '@vento/ui/lib/utils'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { type ComponentType, lazy, Suspense } from 'react'
 import { StatCard } from '@/components/stat-card'
+import { HomeAsk } from '@/features/ask/home-ask'
 import { canSeeChecklist } from '@/features/checklist/checklist-queries'
 import { HomeChecklist } from '@/features/checklist/home-checklist'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
@@ -115,6 +116,7 @@ export function HomePage() {
           </>
         }
       />
+      <HomeAsk />
       <TrialLine />
       {entity.noCompany && (
         <Suspense fallback={null}>
