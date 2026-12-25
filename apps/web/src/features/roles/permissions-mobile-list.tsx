@@ -1,4 +1,4 @@
-import { MODULE_LABELS, PERMISSION_MODULES, type PermissionModule } from '@vento/shared'
+import { PERMISSION_MODULES, type PermissionModule } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -57,7 +57,7 @@ export function PermissionsMobileList({
                 <button
                   type="button"
                   // Starts with the visible words ("Sales & CRM … View"), then what a tap does.
-                  aria-label={`${MODULE_LABELS[module]}: ${words}${changed ? ', changed' : ''}. Change`}
+                  aria-label={`${moduleTitle(module)}: ${words}${changed ? ', changed' : ''}. Change`}
                   onClick={() => {
                     setShown(module)
                     setOpen(module)

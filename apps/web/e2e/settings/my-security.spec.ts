@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createSecurityTeamFixture, forceReset } from '../support/fixtures'
 import { newestEmail } from '../support/mailbox'
+import { notAskRow } from '../support/not-ask-row'
 import {
   card,
   finishTwoStepSheet,
@@ -70,12 +71,23 @@ test.describe('reaching My security', () => {
     await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 
     await openPalette(page)
-    await expect(page.getByRole('option', { name: /Go to My security/ })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Change password' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Turn on two-step' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Add a passkey' })).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: /Go to My security/ }).filter(notAskRow),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: 'Change password' }).filter(notAskRow),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: 'Turn on two-step' }).filter(notAskRow),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: 'Add a passkey' }).filter(notAskRow),
+    ).toBeVisible()
 
-    await page.getByRole('option', { name: /Go to My security/ }).click()
+    await page
+      .getByRole('option', { name: /Go to My security/ })
+      .filter(notAskRow)
+      .click()
     await expect(page).toHaveURL(/\/settings\/security$/)
   })
 
@@ -87,7 +99,7 @@ test.describe('reaching My security', () => {
     await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 
     await openPalette(page)
-    await page.getByRole('option', { name: 'Change password' }).click()
+    await page.getByRole('option', { name: 'Change password' }).filter(notAskRow).click()
 
     const dialog = page.getByRole('dialog', { name: 'Change password' })
     await expect(dialog).toBeVisible()
