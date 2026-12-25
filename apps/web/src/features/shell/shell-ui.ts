@@ -3,11 +3,11 @@ import { useSyncExternalStore } from 'react'
 
 /*
  * Which shell overlays are open: the ⌘K palette, the `?` shortcuts dialog, the Invite people
- * sheet, the Company sheet and the company plan message. A tiny store so the key listener, the
+ * sheet, the Company sheet, the company plan message and the Ask panel. A tiny store so the key listener, the
  * top bar, Home, Settings and ⌘K can all open them.
  */
 
-export type Overlay = 'palette' | 'shortcuts' | 'invite' | 'company' | 'companyPlan'
+export type Overlay = 'palette' | 'shortcuts' | 'invite' | 'company' | 'companyPlan' | 'ask'
 type State = Readonly<Record<Overlay, boolean>>
 
 /** What "Invite again" fills in: the removed person's email and the role they had. */
@@ -22,11 +22,14 @@ const CLOSED: State = {
   invite: false,
   company: false,
   companyPlan: false,
+  ask: false,
 }
 
 let state: State = CLOSED
 let prefill: InvitePrefill | null = null
 let companyTarget: CompanyTarget = { mode: 'add' }
+/** What opened the palette, so an overlay opened from it (Ask) can give focus back there. */
+let paletteOpener: HTMLElement | null = null
 const listeners = new Set<() => void>()
 
 function set(next: Partial<State>) {
@@ -58,7 +61,10 @@ function startCatching() {
 
 export const shellUi = {
   open(overlay: Overlay) {
-    if (overlay === 'palette') startCatching()
+    if (overlay === 'palette') {
+      startCatching()
+      paletteOpener = outsideDialogs(document.activeElement)
+    }
     // One overlay at a time: opening one closes the others.
     set({ ...CLOSED, [overlay]: true })
   },
@@ -91,6 +97,10 @@ export const shellUi = {
   companyTarget(): CompanyTarget {
     return companyTarget
   },
+  /** The element that opened ⌘K, if it's still on the page. */
+  paletteOpener(): HTMLElement | null {
+    return paletteOpener?.isConnected ? paletteOpener : null
+  },
   isOpen(overlay: Overlay): boolean {
     return state[overlay]
   },
@@ -102,6 +112,12 @@ export const shellUi = {
     if (state[overlay]) set({ [overlay]: false })
     else shellUi.open(overlay)
   },
+}
+
+/** The element itself when it's on the page and not inside a dialog (which closes first). */
+export function outsideDialogs(element: Element | null): HTMLElement | null {
+  if (!(element instanceof HTMLElement) || element === document.body) return null
+  return element.closest('[role="dialog"], [role="alertdialog"]') ? null : element
 }
 
 export function useOverlay(overlay: Overlay): boolean {

@@ -1,4 +1,5 @@
 import {
+  actionsOfModule,
   MODULE_LABELS,
   PERMISSION_ACTIONS,
   PERMISSION_MODULES,
@@ -10,7 +11,13 @@ import { cn } from '@vento/ui/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@vento/ui/ui/tooltip'
 import { InfoIcon, LockIcon } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
-import { ACTION_LABELS, APPROVE_TOOLTIP, MODULE_LINES, SETTINGS_ACTIONS_LINE } from './module-lines'
+import {
+  ACTION_LABELS,
+  APPROVE_TOOLTIP,
+  MODULE_LINES,
+  moduleTitle,
+  SETTINGS_ACTIONS_LINE,
+} from './module-lines'
 import { CEILING_REASON, CEILING_REASON_ID, PermissionCell } from './permission-cell'
 
 export type GridProps = {
@@ -35,7 +42,7 @@ export function PermissionsGrid({ roleName, permissions, saved, onToggle, ceilin
   const lockedAny =
     onToggle !== null &&
     ceiling !== null &&
-    PERMISSION_MODULES.some((m) => PERMISSION_ACTIONS.some((a) => !has(ceiling, m, a)))
+    PERMISSION_MODULES.some((m) => actionsOfModule(m).some((a) => !has(ceiling, m, a)))
 
   return (
     <div className="overflow-hidden rounded-[12px] border bg-card">
@@ -77,7 +84,7 @@ export function PermissionsGrid({ roleName, permissions, saved, onToggle, ceilin
               <tr key={module} className="group transition-colors hover:bg-muted/50">
                 <th scope="row" className="px-5 py-3 text-left align-middle font-normal">
                   <span className={cn('block font-semibold', none && 'text-muted-foreground')}>
-                    {MODULE_LABELS[module]}
+                    {moduleTitle(module)}
                   </span>
                   <span
                     className="block truncate text-muted-foreground text-xs"
@@ -87,19 +94,29 @@ export function PermissionsGrid({ roleName, permissions, saved, onToggle, ceilin
                   </span>
                   {module === 'settings' && <SettingsCovers />}
                 </th>
-                {PERMISSION_ACTIONS.map((action) => (
-                  <td key={action} className="px-1 py-3 text-center align-middle">
-                    <PermissionCell
-                      module={module}
-                      moduleLabel={MODULE_LABELS[module]}
-                      action={action}
-                      allowed={has(permissions, module, action)}
-                      changed={has(permissions, module, action) !== has(saved, module, action)}
-                      locked={ceiling !== null && !has(ceiling, module, action)}
-                      onChange={onToggle && ((on) => onToggle(module, action, on))}
-                    />
-                  </td>
-                ))}
+                {PERMISSION_ACTIONS.map((action) =>
+                  // A module that doesn't offer an action (AI: View only, shown as Ask) has no
+                  // box there, so nobody ticks what the server would refuse: just the muted dot.
+                  !actionsOfModule(module).includes(action) ? (
+                    <td key={action} className="px-1 py-3 text-center align-middle">
+                      <span className="inline-flex size-[18px] items-center justify-center">
+                        <span aria-hidden className="size-1.5 rounded-full bg-control-border" />
+                      </span>
+                    </td>
+                  ) : (
+                    <td key={action} className="px-1 py-3 text-center align-middle">
+                      <PermissionCell
+                        module={module}
+                        moduleLabel={MODULE_LABELS[module]}
+                        action={action}
+                        allowed={has(permissions, module, action)}
+                        changed={has(permissions, module, action) !== has(saved, module, action)}
+                        locked={ceiling !== null && !has(ceiling, module, action)}
+                        onChange={onToggle && ((on) => onToggle(module, action, on))}
+                      />
+                    </td>
+                  ),
+                )}
               </tr>
             )
           })}
@@ -166,12 +183,20 @@ function moveFocus(event: KeyboardEvent<HTMLTableElement>) {
   const at = (event.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset.cell
   if (!step || !at) return
   const [module, action] = at.split(':') as [PermissionModule, PermissionAction]
-  const row = (MODULE_INDEX.get(module) ?? 0) + step[0]
-  const col = (ACTION_INDEX.get(action) ?? 0) + step[1]
-  const next = event.currentTarget.querySelector<HTMLElement>(
-    `[data-cell="${PERMISSION_MODULES[row]}:${PERMISSION_ACTIONS[col]}"]`,
-  )
-  if (!next) return
-  event.preventDefault()
-  next.focus()
+  let row = MODULE_INDEX.get(module) ?? 0
+  let col = ACTION_INDEX.get(action) ?? 0
+  // Steps over boxes a module leaves out (AI's), so ↓ from Analytics' Create lands on Settings'.
+  for (;;) {
+    row += step[0]
+    col += step[1]
+    const m = PERMISSION_MODULES[row]
+    const a = PERMISSION_ACTIONS[col]
+    if (!m || !a) return
+    const next = event.currentTarget.querySelector<HTMLElement>(`[data-cell="${m}:${a}"]`)
+    if (next) {
+      event.preventDefault()
+      next.focus()
+      return
+    }
+  }
 }

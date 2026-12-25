@@ -46,7 +46,7 @@ export const PLANS_HELP = `Usage: pnpm plans <command>
   trial <organization> <plan> --days N   |   trial <organization> --end
   addon <organization> ai --budget 150000   |   addon <organization> ai --remove
   override <organization> feature <flag> <on|off|clear> [--until YYYY-MM-DD]
-  override <organization> limit <projects|entities|members|ai_budget> <n|unlimited|clear> [--until …]
+  override <organization> limit <projects|entities|members|ai_budget|ask_questions_per_day> <n|unlimited|clear> [--until …]
   notify-trials                          daily from cron (VENTO_CRON=1); by hand needs --by
   bootstrap                              starting plans; internal organizations without a plan go on Enterprise
                                          (needs --break-glass, --by and --reason once any super-admin exists)

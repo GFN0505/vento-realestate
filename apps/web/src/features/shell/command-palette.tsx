@@ -5,6 +5,8 @@ import { useCommandState } from 'cmdk'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { lazy, type ReactNode, Suspense, useLayoutEffect, useState } from 'react'
+import { openAsk, useCanAsk } from '@/features/ask/ask-entry'
+import { AskRow, askRowScore, EnterHint, OpenAskRow } from './ask-row'
 import { commandScore } from './command-filter'
 import { navHref } from './nav-paths'
 import { shellUi, useOverlay } from './shell-ui'
@@ -32,6 +34,10 @@ export function CommandPalette() {
   const [page, setPage] = useState<'root' | 'preview'>('root')
   const navigate = useNavigate()
   const [ready, setReady] = useState(resultsPromise !== null)
+  // Ask (plan §6): with `ai.ask` and AI view, Tab on a typed search asks it instead.
+  const question = search.trim()
+  const canAsk = useCanAsk() && page === 'root'
+  const asking = canAsk && question !== ''
   // Letters typed while this chunk downloaded go into the input as it appears.
   useLayoutEffect(() => {
     if (!open) return
@@ -49,6 +55,11 @@ export function CommandPalette() {
     setPage('root')
   }
 
+  function ask(withQuestion = true) {
+    onOpenChange(false)
+    openAsk(withQuestion ? question : undefined, 'palette')
+  }
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -62,13 +73,21 @@ export function CommandPalette() {
           <Command
             label="Search or run a command"
             loop
-            filter={(_value, text, keywords) =>
+            filter={(value, text, keywords) =>
+              // Ask “…” always matches and sorts last; "ask…" puts Open Ask first (ask-row.tsx).
+              askRowScore(value, text) ??
               commandScore(keywords?.[0] ?? '', text, keywords?.slice(1))
             }
             onKeyDown={(event) => {
               if (event.key === 'Backspace' && search === '' && page !== 'root') {
                 event.preventDefault()
                 setPage('root')
+              }
+              // Only from the input: Tab elsewhere (the phones' Close) still moves focus.
+              const inInput = event.target instanceof HTMLInputElement
+              if (event.key === 'Tab' && !event.shiftKey && asking && inInput) {
+                event.preventDefault()
+                ask()
               }
             }}
           >
@@ -109,11 +128,14 @@ export function CommandPalette() {
                   }}
                 />
               </Suspense>
+              {canAsk && <OpenAskRow onSelect={() => ask(false)} />}
+              {asking && <AskRow question={question} onSelect={() => ask()} />}
             </ResultsList>
             <div className="flex gap-4 border-t px-[18px] py-2.5 text-[11px] text-muted-foreground max-sm:hidden">
               <span>↑↓ to move</span>
-              <span>↵ to open</span>
+              <EnterHint />
               <span>{page === 'root' ? 'Esc to close' : '⌫ to go back'}</span>
+              {asking && <span className="ml-auto">Tab to ask</span>}
             </div>
           </Command>
         </DialogPrimitive.Content>

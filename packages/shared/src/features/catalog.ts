@@ -7,9 +7,23 @@ export type ReleaseStage = (typeof RELEASE_STAGES)[number]
 export const RELEASE_GROUPS = ['standard', 'pilot', 'internal'] as const
 export type ReleaseGroup = (typeof RELEASE_GROUPS)[number]
 
-/** Plan limits. Counts, except `ai_budget` (NGN a month). A missing limit means unlimited. */
-export const LIMIT_KEYS = ['projects', 'entities', 'members', 'ai_budget'] as const
+/**
+ * Plan limits. Counts, except `ai_budget` (NGN a month) and `ask_questions_per_day` (Ask's
+ * questions an organization may ask per Lagos day, decision 0069). A missing limit means
+ * unlimited, except `ask_questions_per_day`, where missing means ASK_DEFAULT_DAILY_QUESTIONS
+ * (internal organizations are unlimited).
+ */
+export const LIMIT_KEYS = [
+  'projects',
+  'entities',
+  'members',
+  'ai_budget',
+  'ask_questions_per_day',
+] as const
 export type LimitKey = (typeof LIMIT_KEYS)[number]
+
+/** Ask's daily question limit when the plan sets none (the product default, decision 0069). */
+export const ASK_DEFAULT_DAILY_QUESTIONS = 40
 
 /** Limits that count records, checked when something is created. */
 export const COUNT_LIMIT_KEYS = ['projects', 'entities', 'members'] as const

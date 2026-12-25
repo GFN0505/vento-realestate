@@ -30,8 +30,12 @@ export function normalisePermissions(set: Partial<PermissionSet>): PermissionSet
   return Object.fromEntries(entries) as PermissionSet
 }
 
+/**
+ * No area to work in. AI → Ask alone counts as empty (decision 0070): Ask reads through the
+ * other modules' permissions, so a role with only Ask could read nothing.
+ */
 export function isEmptyPermissionSet(set: Partial<PermissionSet>): boolean {
-  return PERMISSION_MODULES.every((m) => (set[m] ?? []).length === 0)
+  return PERMISSION_MODULES.every((m) => m === 'ai' || (set[m] ?? []).length === 0)
 }
 
 /** Grid rules: ticking any action adds view; unticking view clears the module. */

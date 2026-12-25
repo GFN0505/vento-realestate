@@ -41,6 +41,34 @@ describe('updateRoleInput', () => {
     expect(updateRoleInput.safeParse({ id: roleId, name: 'Site engineer' }).success).toBe(false)
   })
 
+  it('refuses a role with only AI → Ask, as with nothing ticked', () => {
+    const askOnly = updateRoleInput.safeParse({
+      id: roleId,
+      version: 1,
+      permissions: { ...emptyPermissionSet(), ai: ['view'] },
+    })
+    expect(askOnly.error?.issues[0]?.message).toBe('Give this role access to at least one area')
+  })
+
+  it('refuses any AI action but View, which is Ask (decision 0070)', () => {
+    const base = defaultPermissions(defaultRole('viewer'))
+    const refused = updateRoleInput.safeParse({
+      id: roleId,
+      version: 1,
+      permissions: { ...base, ai: ['view', 'export'] },
+    })
+    expect(refused.error?.issues[0]).toMatchObject({
+      message: 'AI only has Ask.',
+      path: ['permissions', 'ai'],
+    })
+    const asks = updateRoleInput.safeParse({
+      id: roleId,
+      version: 1,
+      permissions: { ...base, ai: ['view'] },
+    })
+    expect(asks.success).toBe(true)
+  })
+
   it('accepts a partial change', () => {
     const parsed = updateRoleInput.parse({
       id: roleId,

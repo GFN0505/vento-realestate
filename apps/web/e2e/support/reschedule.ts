@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { phone } from './allocation-click'
 import { expect, openSale, toastOf } from './allocations'
 import { allEmails, type Mail } from './mailbox'
+import { notAskRow } from './not-ask-row'
 import { sheetOf } from './overdue'
 import { sql } from './sql'
 
@@ -116,7 +117,10 @@ export async function scheduleEmail(to: string, organizationName: string): Promi
 /** ⌘K's Reschedule plan: on a sale it carries the sale's number ("Reschedule plan SUB-0003"). */
 export async function runReschedulePalette(page: Page) {
   await page.getByRole('button', { name: /Search or run a command/ }).click()
-  await page.getByRole('option', { name: /^Reschedule plan/ }).click()
+  await page
+    .getByRole('option', { name: /^Reschedule plan/ })
+    .filter(notAskRow)
+    .click()
 }
 
 /**

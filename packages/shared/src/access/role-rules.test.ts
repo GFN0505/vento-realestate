@@ -33,6 +33,13 @@ describe('isEmptyPermissionSet', () => {
     expect(isEmptyPermissionSet(emptyPermissionSet())).toBe(true)
     expect(isEmptyPermissionSet({ ...emptyPermissionSet(), documents: ['view'] })).toBe(false)
   })
+
+  it('counts a set with only AI → Ask as empty: Ask alone gives no area to read', () => {
+    expect(isEmptyPermissionSet({ ...emptyPermissionSet(), ai: ['view'] })).toBe(true)
+    expect(isEmptyPermissionSet({ ...emptyPermissionSet(), ai: ['view'], land: ['view'] })).toBe(
+      false,
+    )
+  })
 })
 
 describe('toggleCell', () => {
@@ -77,6 +84,8 @@ describe('permissionsBeyond', () => {
       { module: 'projects', action: 'export' },
       { module: 'projects', action: 'approve' },
       { module: 'facility', action: 'view' },
+      // Ask (decision 0070): project managers have it by default, Sales doesn't.
+      { module: 'ai', action: 'view' },
     ])
     expect(withinPermissions(perms('sales'), perms('project_manager'))).toBe(false)
   })

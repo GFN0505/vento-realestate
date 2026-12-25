@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { releaseFlags } from '../support/fixtures'
+import { notAskRow } from '../support/not-ask-row'
 import { api, expect, type SalesFixture, test, visible } from '../support/sales'
 
 // J-SAL-11, the send part (Sales slice 4 PR 4): Grace sends Adaeze a form from Buyers in three
@@ -184,14 +185,14 @@ test('⌘K sends an application form and goes to Applications', async ({ fixture
   const palette = grace.getByRole('dialog', { name: 'Search or run a command' })
   await grace.getByRole('button', { name: /Search or run a command/ }).click()
   await palette.getByRole('combobox').fill('send application')
-  await grace.getByRole('option', { name: 'Send application form' }).click()
+  await grace.getByRole('option', { name: 'Send application form' }).filter(notAskRow).click()
   await expect(sheetOf(grace)).toBeVisible()
   await grace.keyboard.press('Escape')
   await expect(grace).toHaveURL(/\/sales\/units/)
 
   await grace.getByRole('button', { name: /Search or run a command/ }).click()
   await palette.getByRole('combobox').fill('applications')
-  await grace.getByRole('option', { name: 'Go to Applications' }).click()
+  await grace.getByRole('option', { name: 'Go to Applications' }).filter(notAskRow).click()
   await expect(grace.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible()
 })
 

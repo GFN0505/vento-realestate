@@ -1,3 +1,4 @@
+import { notAskRow } from '../support/not-ask-row'
 import { runCommand } from '../support/sign-in'
 import { expect, PROJECT_NAMES, projectOf, test } from '../support/site-diary-feed'
 
@@ -61,6 +62,10 @@ test('Halima has both commands too', async ({ signIn }) => {
   const page = await signIn('engineer')
   await page.getByRole('button', { name: /Search or run a command/ }).click()
 
-  await expect(page.getByRole('option', { name: 'Add diary entry', exact: true })).toBeVisible()
-  await expect(page.getByRole('option', { name: 'Open issues', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('option', { name: 'Add diary entry', exact: true }).filter(notAskRow),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('option', { name: 'Open issues', exact: true }).filter(notAskRow),
+  ).toBeVisible()
 })

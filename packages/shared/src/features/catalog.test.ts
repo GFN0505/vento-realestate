@@ -82,9 +82,11 @@ describe('feature catalog', () => {
     expect(new Set(labels).size).toBe(labels.length)
   })
 
-  it('has a module flag for every permission module except settings and accounting', () => {
+  // Accounting is released as finance.ledger (decision 0060); AI's View is Ask, released per AI
+  // feature as `ai.*` under the AI add-on (decision 0070).
+  it('has a module flag for every permission module except settings, accounting and ai', () => {
     for (const m of PERMISSION_MODULES) {
-      if (m === 'settings' || m === 'accounting') continue
+      if (m === 'settings' || m === 'accounting' || m === 'ai') continue
       expect(isFeatureKey(m), m).toBe(true)
       expect(FEATURES[m as FeatureKey].kind).toBe('module')
     }

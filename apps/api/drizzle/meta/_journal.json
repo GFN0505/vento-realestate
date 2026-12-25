@@ -659,6 +659,27 @@
       "when": 1798137371781,
       "tag": "0093_books_start_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798137431781,
+      "tag": "0094_ai_permission_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798137491781,
+      "tag": "0095_ask",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798137551781,
+      "tag": "0096_ask_guards",
+      "breakpoints": true
     }
   ]
 }

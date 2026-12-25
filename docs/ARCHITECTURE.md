@@ -130,6 +130,36 @@ apps/
       documents/pdf/       server-rendered PDFs (decision 0037): render.ts (fonts, renderToBuffer),
                            letterhead.tsx, theme.ts, po-document.tsx; fonts/ holds Inter TTF (OFL)
       modules/imports/     import-jobs.ts: kind-neutral staging, discard and the sweep (decision 0033)
+      ai/ask/              Ask (decisions 0069 and 0070), served as `ask.ask` and `ask.conversation` on the `ai.ask`
+                           gate with AI view; its own router and errors, so nothing else waits on it.
+                           ask.service.ts (reserve the question under the daily limit, build history and
+                           context, run the model loop of at most 4 rounds with a 25 s budget, check the answer,
+                           build links, finish or fail), model/ (the `AskModel` interface; anthropic.ts, the SDK
+                           with the cached system prompt and tools, strict tools and a JSON answer schema;
+                           scripted.ts, the mock tests and e2e run on; select.ts picks the SDK when
+                           `ANTHROPIC_API_KEY` is set, the mock when it's absent outside production, and fails
+                           with `no_model` in production), tools/ (8 strict tools of at most 16, `MAX_STRICT_TOOLS`;
+                           parts.ts is `withParts`: each part declares its own feature and permission and answers
+                           "Not available to you"; land, projects, sales, collections, finance, approvals, help
+                           and about each call the matching page's own read; scope.ts narrows by a project or
+                           company name through the pages' pickers; format.ts writes money and dates),
+                           read-only.ts (every tool call runs in a read-only transaction that is rolled back),
+                           prompt.ts (the frozen system prompt and the per-question context lines, built on the
+                           server), answer.ts and reply.ts (the validated answer, links from `ASK_LINKS` re-checked
+                           for the person, fixed replies), history.ts and conversation.ts (history rebuilt from
+                           storage, the panel's first read), examples.ts, help/ (loads `docs/help`, the catalog
+                           that maps each article to its feature, module and page, keyword search, and a logged
+                           miss), about.ts ("What's new" from `CHANGELOG.md`, support details from
+                           `ASK_VENTO_SUPPORT_*`), store.ts (reservation, outcome and history; the only reader
+                           of question text, guarded by a test), sweep.ts (`pnpm ask sweep`: erase question text
+                           and stored answers at 90 days, fail reservations left without an outcome for 5
+                           minutes). Three read seams were added for it, each with a parity test against its
+                           page: `modules/sales/overdue/overdue-breakdown.ts` (`overdueBreakdown`),
+                           `modules/sales/subscription-status-counts.ts` (`subscriptionStatusCounts`) and
+                           `modules/approvals/waiting-by-action.ts` (`countWaitingByAction`, which never lists
+                           requests or makers). `ai/evals/ask/` holds the eval set and runner (run by hand,
+                           never in CI) and `ai/evals/RESULTS.md` its results. The API build copies
+                           `docs/help` and `CHANGELOG.md` beside the bundle
       test/                env setup, global setup, factories, rollback helper, HTTP and router clients;
                            coordinate-systems.ts mirrors 0027's rows for tests
     drizzle/               generated SQL migrations (committed)
@@ -170,6 +200,16 @@ apps/
                            /contacts/<id> (one route, like vendors), which is also a buyer's page. Lazy and
                            forbidden in the entry, its address parser included. An ID number lives only in its
                            uncontrolled input and is read once, at save (decision 0041)
+      features/ask/        Ask's client: ask-entry.ts (`useCanAsk`, `openAsk`, the lazy panel loader) and
+                           ask-button.tsx (the top bar's button) are in Home's first load and kept tiny (bundle
+                           check); everything else is the lazy panel chunk: ask-panel.tsx (a right sheet,
+                           full screen on phones, kept mounted once opened), ask-thread.tsx and ask-turn.tsx,
+                           ask-composer.tsx, ask-empty.tsx, ask-answer-links.tsx, use-ask.ts (the two reads and
+                           the send), ask-page.ts (the route → page pointer), ask-copy.ts and
+                           ask-announcement.ts (the live region). The fixed copy, page keys and the link list
+                           are in `packages/shared/src/ask/`. The doors are in `features/shell/` (⌘K's Tab and
+                           last row: ask-row.tsx, command-palette.tsx; the `ask` overlay in shell-ui.ts) and
+                           `components/shell/` (top bar, More sheet). `AiMarker` is in `@vento/ui`
       lib/upload/          multipart uploads, and the photo re-encoder shared by the site diary and KYC
                            (resize-photo.ts, jpeg-clean.ts; prepare-photo.ts writes a JPEG without metadata)
       components/          this app's own UI (the shell, domain pieces); the generic layer is @vento/ui

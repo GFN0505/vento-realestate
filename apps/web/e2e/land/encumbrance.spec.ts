@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, PARCELS, parcelOf, SURVEY_PDF, test, toastOf } from '../support/land'
+import { notAskRow } from '../support/not-ask-row'
 
 // J-LND-03: record an encumbrance and clear it through two approvals. Idu family land starts with
 // an active blocking caveat (CV/FCT/2026/0233, Okafor family), Parkview Block B with a mortgage
@@ -186,7 +187,7 @@ test.describe('recording an encumbrance', () => {
     const page = await signIn('landLegal')
     await page.goto('/')
     await page.getByRole('button', { name: /Search or run a command/ }).click()
-    await page.getByRole('option', { name: 'Add encumbrance…' }).click()
+    await page.getByRole('option', { name: 'Add encumbrance…' }).filter(notAskRow).click()
 
     await expect(page).toHaveURL(/\/land\?.*pick=encumbrance/)
     await expect(page.getByText('Choose the parcel to add an encumbrance to.')).toBeVisible()

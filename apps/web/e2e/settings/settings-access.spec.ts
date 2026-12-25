@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { notAskRow } from '../support/not-ask-row'
 import { test } from '../support/shell'
 import { HOME_GREETING } from '../support/sign-in'
 
@@ -33,8 +34,8 @@ test('Settings is not offered to a Sales member in the sidebar or the command pa
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Settings/ }),
   ).toHaveCount(0)
   await page.getByRole('button', { name: /Search or run a command/ }).click()
-  await expect(page.getByRole('option', { name: /Go to Team/ })).toHaveCount(0)
-  await expect(page.getByRole('option', { name: 'Invite people' })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Go to Team/ }).filter(notAskRow)).toHaveCount(0)
+  await expect(page.getByRole('option', { name: 'Invite people' }).filter(notAskRow)).toHaveCount(0)
 })
 
 test('an owner reaches Team from Settings in the sidebar and from the command palette', async ({
@@ -45,8 +46,11 @@ test('an owner reaches Team from Settings in the sidebar and from the command pa
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 
   await page.getByRole('button', { name: /Search or run a command/ }).click()
-  await expect(page.getByRole('option', { name: 'Invite people' })).toBeVisible()
-  await page.getByRole('option', { name: /Go to Team/ }).click()
+  await expect(page.getByRole('option', { name: 'Invite people' }).filter(notAskRow)).toBeVisible()
+  await page
+    .getByRole('option', { name: /Go to Team/ })
+    .filter(notAskRow)
+    .click()
   await expect(page).toHaveURL(/\/settings\/team/)
   await expect(page.getByRole('heading', { name: 'Team', level: 1 })).toBeVisible()
   expect(testInfo.project.name).toBeTruthy()
