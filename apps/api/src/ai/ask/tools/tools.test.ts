@@ -22,7 +22,7 @@ import { LinkBook, MAX_STRICT_TOOLS, type ToolContext, UNAVAILABLE } from './par
 // organization; and no personal data in any part, with any option.
 
 function toolCtx(ctx: ServiceContext): ToolContext {
-  return { ...ctx, today: TODAY, now: new Date(), links: new LinkBook() }
+  return { ...ctx, today: TODAY, now: new Date(), links: new LinkBook(), page: null }
 }
 
 type Parsed = Record<string, Record<string, unknown>>
@@ -88,7 +88,7 @@ function audit(node: SchemaNode, acc = { optional: 0, unions: 0 }) {
 }
 
 describe('Ask tools: schemas', () => {
-  it('has 8 tools, under MAX_STRICT_TOOLS, in a fixed order', () => {
+  it('has 9 tools, under MAX_STRICT_TOOLS, in a fixed order', () => {
     expect(MAX_STRICT_TOOLS).toBe(16)
     expect(ASK_TOOLS.length).toBeLessThanOrEqual(MAX_STRICT_TOOLS)
     expect(ASK_TOOL_SPECS.map((t) => t.name)).toEqual([
@@ -100,7 +100,9 @@ describe('Ask tools: schemas', () => {
       'approvals_waiting',
       'help_articles',
       'about_vento_real_estate',
+      'record_lookup',
     ])
+    expect(ASK_TOOLS).toHaveLength(9)
   })
 
   it('keeps every schema strict: all required, no extra properties, no unions', () => {

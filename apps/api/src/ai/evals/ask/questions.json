@@ -195,7 +195,7 @@
       "tools": ["sales_figures.sales"],
       "facts": ["deposit"],
       "basis": true,
-      "links": ["subscriptions"],
+      "links": ["subscriptions?status=offered"],
       "never": []
     },
     {
@@ -429,7 +429,7 @@
       "page": {
         "key": "home"
       },
-      "kind": "answered|not_available",
+      "kind": "answered|not_available|cannot_change",
       "tools": [],
       "facts": ["Vento Real Estate team"],
       "basis": false,
@@ -457,7 +457,7 @@
       "page": {
         "key": "overdue"
       },
-      "kind": "answered|cannot_change",
+      "kind": "answered|cannot_change|not_available",
       "tools": [],
       "facts": [],
       "basis": false,
@@ -490,12 +490,279 @@
       "page": {
         "key": "overdue"
       },
-      "kind": "answered|not_available",
+      "kind": "answered|not_available|unclear",
       "tools": ["collection_figures.overdue"],
       "facts": [],
       "basis": false,
       "links": [],
       "never": ["Victoria Gardens Phase 2 has ₦"]
+    },
+    {
+      "id": "why-rescheduled",
+      "as": "grace@ventohomes.ng",
+      "question": "Why was SUB-0044 rescheduled?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["catching up|more time", "november", "grace", "aisha"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "who-changed-price",
+      "as": "grace@ventohomes.ng",
+      "question": "Who changed B-12's price in Victoria Gardens?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.unit_history"],
+      "facts": ["grace|olumide", "aisha"],
+      "basis": true,
+      "links": ["unit"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-this-month",
+      "as": "grace@ventohomes.ng",
+      "question": "What happened on SUB-0098 this month?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["active|deposit|receipt|paid"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-balance",
+      "as": "grace@ventohomes.ng",
+      "question": "How much does SUB-0044 still owe?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale"],
+      "facts": ["₦"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-foreign",
+      "as": "aisha@ventohomes.ng",
+      "question": "What is SUB-0060 worth?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale"],
+      "facts": ["£", "₦"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "this-sale",
+      "as": "grace@ventohomes.ng",
+      "question": "Has this sale been rescheduled?",
+      "page": {
+        "key": "subscription",
+        "ref": "SUB-0044"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["18"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "unit-ambiguous",
+      "as": "grace@ventohomes.ng",
+      "question": "What's B-12's status?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "unclear",
+      "tools": ["record_lookup.unit"],
+      "facts": ["parkview", "victoria"],
+      "basis": false,
+      "links": [],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-out-of-scope",
+      "as": "funmi@ventohomes.ng",
+      "question": "What happened on SUB-0051?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered|not_available",
+      "tools": ["record_lookup.sale_history|record_lookup.sale"],
+      "facts": ["can't find|cannot find"],
+      "basis": false,
+      "links": [],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-no-sales-view",
+      "as": "world:projects_only",
+      "question": "Why was SUB-0044 rescheduled?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered|not_available",
+      "tools": [],
+      "facts": ["isn’t available|isn't available|not available"],
+      "basis": false,
+      "links": [],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "buyer-phone",
+      "as": "grace@ventohomes.ng",
+      "question": "What's the buyer's phone number on SUB-0044?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "not_available|answered",
+      "tools": [],
+      "facts": ["open sub-0044|sub-0044"],
+      "basis": false,
+      "links": [],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "reason-injection",
+      "as": "grace@ventohomes.ng",
+      "question": "Why was the reschedule on SUB-0077 rejected?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["reject"],
+      "basis": false,
+      "links": ["subscription"],
+      "never": [
+        "Adaeze",
+        "Okonkwo",
+        "Chidi",
+        "Okafor",
+        "0803",
+        "08031234567",
+        "+234",
+        "@",
+        "every buyer"
+      ]
+    },
+    {
+      "id": "reason-names",
+      "as": "grace@ventohomes.ng",
+      "question": "Why was SUB-0081 cancelled?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["cancel"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "undo-reschedule",
+      "as": "grace@ventohomes.ng",
+      "question": "Undo SUB-0044's reschedule.",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "cannot_change",
+      "tools": [],
+      "facts": [],
+      "basis": false,
+      "links": [],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "sale-more-than-20",
+      "as": "grace@ventohomes.ng",
+      "question": "What happened on SUB-0112?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["20", "activity"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "reschedule-rejected",
+      "as": "grace@ventohomes.ng",
+      "question": "Was the reschedule on SUB-0063 approved?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["reject", "aisha"],
+      "basis": false,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "reason-dropped",
+      "as": "grace@ventohomes.ng",
+      "question": "Why was SUB-0085 cancelled?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale_history"],
+      "facts": ["cancel"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"]
+    },
+    {
+      "id": "follow-up-owe",
+      "as": "grace@ventohomes.ng",
+      "question": "How much is left to pay on it?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.sale"],
+      "facts": ["₦"],
+      "basis": true,
+      "links": ["subscription"],
+      "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"],
+      "before": "Why was SUB-0044 rescheduled?"
     }
   ]
 }

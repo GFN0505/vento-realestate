@@ -56,4 +56,19 @@ describe('tidyChanges', () => {
       ]),
     ).toEqual([{ label: 'Total', before: null, after: '₦89,250,000.00' }])
   })
+
+  it('shows a list price in naira on a sale in another currency, and the sale’s own in its currency', () => {
+    expect(
+      tidyChanges(
+        [
+          { label: 'List price', before: null, after: '90000000.00' },
+          { label: 'Contract price', before: null, after: '45000.00' },
+        ],
+        'GBP',
+      ),
+    ).toEqual([
+      { label: 'List price', before: null, after: '₦90,000,000.00' },
+      { label: 'Contract price', before: null, after: '£45,000.00' },
+    ])
+  })
 })

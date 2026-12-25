@@ -10,9 +10,15 @@ import { SubscriptionActivity, subscriptionActivityQuery } from './subscription-
 
 const askAgain = vi.hoisted(() => vi.fn())
 vi.mock('./use-ask-again', () => ({ useAskAgain: () => askAgain }))
+// The landing itself is tested in use-activity-landing.test.tsx; here, only when it may run.
+const landing = vi.hoisted(() => vi.fn())
+vi.mock('@/features/sales/use-activity-landing', () => ({ useActivityLanding: landing }))
 
 holdNetwork()
-beforeEach(() => askAgain.mockReset())
+beforeEach(() => {
+  askAgain.mockReset()
+  landing.mockReset()
+})
 
 const ACTION = 'sales.schedule.reschedule' as const
 const n = (k: number) => `01900000-0000-7000-8000-0000000002${String(k).padStart(2, '0')}`
@@ -67,6 +73,15 @@ function show(
 const lines = () => within(screen.getByRole('list', { name: 'Activity' })).getAllByRole('listitem')
 
 describe('Sale Activity', () => {
+  it('lets an Ask link land on it once its events are on screen', () => {
+    show([event(3, {})])
+    expect(landing).toHaveBeenLastCalledWith('subscription-activity', true)
+    expect(screen.getByRole('heading', { name: 'Activity' })).toHaveAttribute(
+      'id',
+      'subscription-activity',
+    )
+  })
+
   it('reads a reschedule in the spec’s words and the sale’s other events in their own', () => {
     show([rescheduled, asked, event(3, {})])
     const [first, second, third] = lines()

@@ -28,6 +28,8 @@ export const ASK_PAGE_KEYS = [
   'land',
   'parcel',
   'approvals',
+  // Ask brick 2: a unit's page, so the panel knows which unit it was opened on.
+  'unit',
   'other',
 ] as const
 export type AskPageKey = (typeof ASK_PAGE_KEYS)[number]

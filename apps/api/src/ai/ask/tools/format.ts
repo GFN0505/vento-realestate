@@ -1,4 +1,4 @@
-import { type Currency, Decimal, dueDateText, formatAmount } from '@vento/shared'
+import { addDays, type Currency, Decimal, dueDateText, formatAmount } from '@vento/shared'
 import { formatDate } from '@/lib/format'
 
 // How tools hand figures to the model (spec "How it works" 8): money already formatted with the
@@ -46,4 +46,53 @@ export function basisLine(n: number, one: string, many: string, where = ''): str
 /** "1 sale", "3 sales". */
 export function countOf(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
+}
+
+/** "6 events on SUB-0098 this month": a history part's basis, null when nothing is in the period. */
+export function eventsBasis(n: number, one: string, many: string, record: string, period: string) {
+  if (n === 0) return null
+  const when = period === 'whole history' ? '' : ` ${period.replace(/^(\d)/, 'from $1')}`
+  return `Based on ${countOf(n, one, many)} on ${record}${when}.`
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A real calendar day as `YYYY-MM-DD` (no "2026-02-30"). */
+function isDay(s: string): boolean {
+  if (!ISO_DAY.test(s)) return false
+  const d = new Date(`${s}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+export const BAD_PERIOD = {
+  error: 'from and to must be YYYY-MM-DD, from on or before to.',
+} as const
+
+/** A history part's `from` and `to` ("" = open), or null when either is malformed or reversed. */
+export function periodOf(from: string, to: string): { from?: string; to?: string } | null {
+  if ((from && !isDay(from)) || (to && !isDay(to))) return null
+  if (from && to && from > to) return null
+  return { ...(from && { from }), ...(to && { to }) }
+}
+
+/** The Monday of `today`'s week (Lagos days carry no time, so UTC arithmetic is exact). */
+function mondayOf(today: string): string {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay()
+  return addDays(today, -((dow + 6) % 7))
+}
+
+/**
+ * The period in words: "whole history", "this month" (the 1st to today), "this week" (Monday to
+ * today), "today", or "1 Dec 2026 to 25 Dec 2026" ("since …", "up to …" when one end is open).
+ */
+export function periodWords(p: { from?: string; to?: string }, today: string): string {
+  const { from, to } = p
+  if (!from && !to) return 'whole history'
+  if (from && to === today) {
+    if (from === today) return 'today'
+    if (from === `${today.slice(0, 7)}-01`) return 'this month'
+    if (from === mondayOf(today)) return 'this week'
+  }
+  if (from && to) return `${dueDateText(from)} to ${dueDateText(to)}`
+  return from ? `since ${dueDateText(from)}` : `up to ${dueDateText(to ?? '')}`
 }

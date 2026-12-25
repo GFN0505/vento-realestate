@@ -76,5 +76,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0068](0068-opening-balances-are-counted-once-when-sent.md) | Opening balances are counted once, when sent; adjustments are typed lines only | accepted 24 Dec 2026 (Finance slice 3 plan; refines 0057) |
 | [0069](0069-ask-reads-through-page-services-with-grouped-strict-tools.md) | Ask reads through the pages' own services, with at most 16 grouped strict tools | accepted (24 Dec 2026) |
 | [0070](0070-ai-is-a-permission-module-whose-only-action-is-view.md) | AI is a permission module whose only action is View (Ask) | accepted (Ask brick 1) |
+| [0071](0071-ask-names-staff-as-the-activity-tab-does.md) | Ask names staff as the Activity tab does; never buyers, vendors or outsiders | proposed (Ask brick 2 plan) |
 
 Template: [0000-template.md](0000-template.md)
