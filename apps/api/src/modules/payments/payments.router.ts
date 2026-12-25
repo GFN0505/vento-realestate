@@ -6,6 +6,7 @@ import { notFound } from '@/lib/errors'
 import { financeHome } from '@/modules/finance/home.service'
 import { financeOverview } from '@/modules/finance/overview.service'
 import { listOwed } from '@/modules/finance/owed-read'
+import { collectionAccountBalances } from '@/modules/ledger/seam'
 import { member } from '@/orpc'
 import {
   archiveCollectionAccount,
@@ -105,6 +106,8 @@ const reverseMoney = requirePermission('finance', 'edit', 'reverse receipts')
 const clearCash = requirePermission('compliance', 'edit', 'clear held cash')
 const seeSales = requirePermission('sales', 'view', 'see subscriptions')
 const pickerLimit = userRateLimit('receipt-subscriptions', 60)
+const seeBalances = requirePermission('finance', 'view', 'see bank balances')
+const balancesLimit = userRateLimit('finance.collection-accounts.balances', 120)
 const pdfLimit = userRateLimit('receipt-pdf', 30)
 // Each statement is drawn on request (a full render); an email also reaches a buyer, so fewer.
 const statementLimit = userRateLimit('finance.statements', 30)
@@ -211,6 +214,13 @@ export const financeRouter = {
     restore: member.finance.collectionAccounts.restore
       .use(editMoney)
       .handler(({ context, input }) => restoreCollectionAccount(serviceContext(context), input)),
+    // Finance slice 4 (decision 0073): ledger balances are Finance figures, never project data.
+    balances: member.finance.collectionAccounts.balances
+      .use(seeBalances)
+      .use(balancesLimit)
+      .handler(({ context, input }) =>
+        collectionAccountBalances(serviceContext(context), input.ids, today()),
+      ),
   },
   receipts: {
     subscriptions: member.finance.receipts.subscriptions

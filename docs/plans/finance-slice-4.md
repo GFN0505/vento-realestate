@@ -239,6 +239,9 @@ Labels live in `packages/shared/src/ledger/words.ts`. The web shows the link onl
 3. **`before`.** Σ(debit − credit) where `entry_date < first.entry_date` (index-only), plus Σ over that one day's lines where `(number, position) < (first.number, first.position)`. The second part joins only that day.
 4. **Running balances.** In TS with Decimal: `balance_i = before + Σ_{j≤i}(debit_j − credit_j)`. For an account with a currency (a foreign bank child) the same is done on `currency_amount`. Other accounts show each foreign line's own currency amount and a naira-only running balance.
 
+5. **The year roll (0072), as the trial balance.** Every balance shown (opening, each row, closing) adds a shift for the financial year its day falls in, so the ledger and the trial balance always agree. Income and costs: minus every own line before that year start, so they open at zero. The account the `retained_earnings` role maps to: plus the company's income and costs before that year start. Other accounts: none. A period that crosses a year start resets there: an income account's balance drops to zero at the new year's first line and retained earnings steps up by the closed year's result. Debits and credits are the lines' own, so opening + debits − credits equals the closing only inside one financial year. Built in PR 2 (`views/year-roll.ts`).
+6. **Page reach.** The account ledger's page is capped at `ACCOUNT_LEDGER_MAX_PAGE` (1,000,000), not the lists' `MAX_PAGE` (10,000): its page cost doesn't grow with the offset, and at 50 a page the 10,000 cap stopped at line 500,000.
+
 Why not one window over the period: its cost grows with the period (2200 can hold 200,000 lines a year), while these seek sums cost the same on any page.
 
 **Budgets:** p95 ≤ 200 ms and ≤ 50 KB on any page at 1,000,000 lines on the account. A day with 5,000 lines on 2200 (a catch-up day) is ≤ 250 ms.
@@ -599,6 +602,7 @@ group by account_id
 ## 12. Risks
 
 - **The trial balance and cash at very large sizes.** Everything is summed from lines on each read (spec: never stored totals). The covering index keeps 1M lines at about 300 ms; 3M+ approaches a second. Follow-up after slice 6: month-end balances for **locked** months only (they can't change), under a new decision record.
+- **Bank balances and Cash past their budgets at 1M lines on one account (measured in PR 2, a departure).** The 50 ms (bank balances) and 30 ms (Cash) budgets hold at 200,000 lines on an account (about 41 and 33 ms). With 1,000,000 lines on one bank account each read sums that account's whole history: about 190–200 ms for bank balances and 185–320 ms for Cash on a loaded laptop (446 ms before the per-account LATERAL sum). The perf test keeps the 50/30 ms assertions at 200,000 lines and holds 1M lines to regression ceilings of 300 ms (bank balances) and 350 ms (Cash). The follow-up is the same as above: month-end balances for locked months, under a new decision record. It also covers the trial balance at 3M lines.
 - **0098 blocks postings while it builds.** It is small today. Devops pre-builds it concurrently if the line count is large (§3).
 - **Foreign balances at booked rates.** Cash and the GBP account read the naira at receipt rates until slice 7's revaluation, so they won't match "today's" naira. It is labelled "at booked rates" everywhere.
 - **The year roll depends on the organization's financial year start.** Q1 freezes it once books start. Group companies with different year ends aren't supported in R1. Per-company year ends would be a later column and a new record.

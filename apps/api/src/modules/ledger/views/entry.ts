@@ -156,7 +156,7 @@ export async function getEntry(ctx: ViewsCtx, id: string): Promise<EntryDetail> 
   })
 }
 
-type LineRow = {
+export type LineRow = {
   position: number
   account_id: string
   code: string

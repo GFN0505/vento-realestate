@@ -226,8 +226,16 @@ export const ledgerBalance = z.object({
 })
 export type LedgerBalance = z.infer<typeof ledgerBalance>
 
+/**
+ * The account ledger's deepest page. Its page cost doesn't grow with the offset (the page is
+ * placed from per-day counts, plan §5), so it isn't held to the lists' MAX_PAGE: at the default 50
+ * a page reaches 50 million lines, past the plan's 1,000,000 on one account at any page size.
+ */
+export const ACCOUNT_LEDGER_MAX_PAGE = 1_000_000
+
 export const accountLinesInput = paginationInput
   .extend({
+    page: z.coerce.number().int().min(1).max(ACCOUNT_LEDGER_MAX_PAGE).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
     entityId: id,
     accountId: id,

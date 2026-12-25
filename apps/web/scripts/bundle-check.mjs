@@ -157,6 +157,8 @@ const ALLOWED = [
   'features/finance/accounting/accounting-nav.ts',
   'features/ask/ask-entry.ts',
   'features/ask/ask-button.tsx',
+  // Ask on Home: the box and its button only; its examples (a read) come in their own chunk.
+  'features/ask/home-ask.tsx',
 ]
 const leaks = []
 for (const row of rows) {

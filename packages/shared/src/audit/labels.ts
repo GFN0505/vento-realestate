@@ -731,8 +731,9 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
   }),
   'finance.account_ledger.exported': s('accounting', 'Exported an account ledger', (e) => {
     const n = count(e.metadata, 'count')
-    const code = text(e.metadata, 'code')
-    const what = code ? `Exported the ledger of ${code}` : 'Exported an account ledger'
+    // `account` (its code), not `code`: the audit trail drops any key named like a secret code.
+    const account = text(e.metadata, 'account')
+    const what = account ? `Exported the ledger of ${account}` : 'Exported an account ledger'
     const where = e.targetLabel ? `${what} for ${e.targetLabel}` : what
     return n === null
       ? where
