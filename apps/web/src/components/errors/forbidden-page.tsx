@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { joinNames, type PermissionModule, type WhoCanChangeAccess } from '@vento/shared'
+import {
+  joinNames,
+  MODULE_LABELS,
+  type PermissionModule,
+  type WhoCanChangeAccess,
+} from '@vento/shared'
 import { useMe } from '@vento/ui/account/use-me'
 import { ErrorState, ErrorText } from '@vento/ui/components/errors/error-state'
 import { Button } from '@vento/ui/ui/button'
@@ -29,7 +34,9 @@ export function whoToAskSentence(label: string, who: WhoCanChangeAccess): string
 export function ForbiddenPage({ module }: { module?: PermissionModule | undefined }) {
   const me = useMe()
   const access = useEffectiveAccess()
-  const label = (module && navItemForModule(module)?.label) ?? 'this page'
+  // A module inside another's pages (Accounting, in Finance) has no nav item: its own name.
+  const label =
+    (module && (navItemForModule(module)?.label ?? MODULE_LABELS[module])) ?? 'this page'
   const title = `You don't have access to ${label}`
   usePageTitle('No access', { recent: false })
   const who = useQuery({

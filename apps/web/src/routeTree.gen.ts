@@ -55,6 +55,7 @@ import { Route as AppShellContactsChar123ContactIdChar125RouteImport } from './r
 import { Route as AppShellDiaryIndexRouteImport } from './routes/_app/_shell/diary/index'
 import { Route as AppShellDiaryNewRouteImport } from './routes/_app/_shell/diary/new'
 import { Route as AppShellFinanceIndexRouteImport } from './routes/_app/_shell/finance/index'
+import { Route as AppShellFinanceAccountingRouteImport } from './routes/_app/_shell/finance/accounting'
 import { Route as AppShellFinanceBankAccountsRouteImport } from './routes/_app/_shell/finance/bank-accounts'
 import { Route as AppShellFinanceBuyersWhoOweRouteImport } from './routes/_app/_shell/finance/buyers-who-owe'
 import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
@@ -82,6 +83,8 @@ import { Route as AppShellSettingsSalesRouteImport } from './routes/_app/_shell/
 import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_shell/settings/security'
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
 import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
+import { Route as AppShellFinanceAccountingIndexRouteImport } from './routes/_app/_shell/finance/accounting/index'
+import { Route as AppShellFinanceAccountingChartRouteImport } from './routes/_app/_shell/finance/accounting/chart'
 import { Route as AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport } from './routes/_app/_shell/finance/receipts.{-$receiptId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
 import { Route as AppShellSalesApplicationsChar123ApplicationIdChar125RouteImport } from './routes/_app/_shell/sales/applications.{-$applicationId}'
@@ -322,6 +325,12 @@ const AppShellFinanceIndexRoute = AppShellFinanceIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppShellFinanceRoute,
 } as any)
+const AppShellFinanceAccountingRoute =
+  AppShellFinanceAccountingRouteImport.update({
+    id: '/accounting',
+    path: '/accounting',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
 const AppShellFinanceBankAccountsRoute =
   AppShellFinanceBankAccountsRouteImport.update({
     id: '/bank-accounts',
@@ -471,6 +480,18 @@ const AppShellVendorsChar123VendorIdChar125Route =
     path: '/vendors/{-$vendorId}',
     getParentRoute: () => AppShellRoute,
   } as any)
+const AppShellFinanceAccountingIndexRoute =
+  AppShellFinanceAccountingIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
+const AppShellFinanceAccountingChartRoute =
+  AppShellFinanceAccountingChartRouteImport.update({
+    id: '/chart',
+    path: '/chart',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
 const AppShellFinanceReceiptsChar123ReceiptIdChar125Route =
   AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport.update({
     id: '/receipts/{-$receiptId}',
@@ -556,6 +577,7 @@ export interface FileRoutesByFullPath {
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/diary/new': typeof AppShellDiaryNewRoute
+  '/finance/accounting': typeof AppShellFinanceAccountingRouteWithChildren
   '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
   '/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/goods/new': typeof AppShellGoodsNewRoute
@@ -585,12 +607,14 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof AppShellProjectsIndexRoute
   '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
+  '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
+  '/finance/accounting/': typeof AppShellFinanceAccountingIndexRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -657,12 +681,14 @@ export interface FileRoutesByTo {
   '/projects': typeof AppShellProjectsIndexRoute
   '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
+  '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/sales/units/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
+  '/finance/accounting': typeof AppShellFinanceAccountingIndexRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
 }
 export interface FileRoutesById {
@@ -711,6 +737,7 @@ export interface FileRoutesById {
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/_app/_shell/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
   '/_app/_shell/diary/new': typeof AppShellDiaryNewRoute
+  '/_app/_shell/finance/accounting': typeof AppShellFinanceAccountingRouteWithChildren
   '/_app/_shell/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
   '/_app/_shell/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
@@ -740,12 +767,14 @@ export interface FileRoutesById {
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
   '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
+  '/_app/_shell/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/_app/_shell/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
   '/_app/_shell/sales/applications/{-$applicationId}': typeof AppShellSalesApplicationsChar123ApplicationIdChar125Route
   '/_app/_shell/sales/subscriptions/{-$subscriptionId}': typeof AppShellSalesSubscriptionsChar123SubscriptionIdChar125Route
   '/_app/_shell/sales/units_/$unitId': typeof AppShellSalesUnitsUnitIdRoute
   '/_app/_shell/settings/roles/$roleId': typeof AppShellSettingsRolesRoleIdRoute
+  '/_app/_shell/finance/accounting/': typeof AppShellFinanceAccountingIndexRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
 }
 export interface FileRouteTypes {
@@ -792,6 +821,7 @@ export interface FileRouteTypes {
     | '/console/releases/'
     | '/contacts/{-$contactId}'
     | '/diary/new'
+    | '/finance/accounting'
     | '/finance/bank-accounts'
     | '/finance/buyers-who-owe'
     | '/goods/new'
@@ -821,12 +851,14 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/purchase-orders/'
     | '/settings/'
+    | '/finance/accounting/chart'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
     | '/sales/applications/{-$applicationId}'
     | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
+    | '/finance/accounting/'
     | '/settings/roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -893,12 +925,14 @@ export interface FileRouteTypes {
     | '/projects'
     | '/purchase-orders'
     | '/settings'
+    | '/finance/accounting/chart'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
     | '/sales/applications/{-$applicationId}'
     | '/sales/subscriptions/{-$subscriptionId}'
     | '/sales/units/$unitId'
     | '/settings/roles/$roleId'
+    | '/finance/accounting'
     | '/settings/roles'
   id:
     | '__root__'
@@ -946,6 +980,7 @@ export interface FileRouteTypes {
     | '/console/releases/'
     | '/_app/_shell/contacts/{-$contactId}'
     | '/_app/_shell/diary/new'
+    | '/_app/_shell/finance/accounting'
     | '/_app/_shell/finance/bank-accounts'
     | '/_app/_shell/finance/buyers-who-owe'
     | '/_app/_shell/goods/new'
@@ -975,12 +1010,14 @@ export interface FileRouteTypes {
     | '/_app/_shell/projects/'
     | '/_app/_shell/purchase-orders/'
     | '/_app/_shell/settings/'
+    | '/_app/_shell/finance/accounting/chart'
     | '/_app/_shell/finance/receipts/{-$receiptId}'
     | '/_app/_shell/projects/$projectId_/import-boq'
     | '/_app/_shell/sales/applications/{-$applicationId}'
     | '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
     | '/_app/_shell/sales/units_/$unitId'
     | '/_app/_shell/settings/roles/$roleId'
+    | '/_app/_shell/finance/accounting/'
     | '/_app/_shell/settings/roles/'
   fileRoutesById: FileRoutesById
 }
@@ -1315,6 +1352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceIndexRouteImport
       parentRoute: typeof AppShellFinanceRoute
     }
+    '/_app/_shell/finance/accounting': {
+      id: '/_app/_shell/finance/accounting'
+      path: '/accounting'
+      fullPath: '/finance/accounting'
+      preLoaderRoute: typeof AppShellFinanceAccountingRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
     '/_app/_shell/finance/bank-accounts': {
       id: '/_app/_shell/finance/bank-accounts'
       path: '/bank-accounts'
@@ -1504,6 +1548,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellVendorsChar123VendorIdChar125RouteImport
       parentRoute: typeof AppShellRoute
     }
+    '/_app/_shell/finance/accounting/': {
+      id: '/_app/_shell/finance/accounting/'
+      path: '/'
+      fullPath: '/finance/accounting/'
+      preLoaderRoute: typeof AppShellFinanceAccountingIndexRouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
+    '/_app/_shell/finance/accounting/chart': {
+      id: '/_app/_shell/finance/accounting/chart'
+      path: '/chart'
+      fullPath: '/finance/accounting/chart'
+      preLoaderRoute: typeof AppShellFinanceAccountingChartRouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
     '/_app/_shell/finance/receipts/{-$receiptId}': {
       id: '/_app/_shell/finance/receipts/{-$receiptId}'
       path: '/receipts/{-$receiptId}'
@@ -1570,7 +1628,24 @@ const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
   AppShellDiaryRouteChildren,
 )
 
+interface AppShellFinanceAccountingRouteChildren {
+  AppShellFinanceAccountingChartRoute: typeof AppShellFinanceAccountingChartRoute
+  AppShellFinanceAccountingIndexRoute: typeof AppShellFinanceAccountingIndexRoute
+}
+
+const AppShellFinanceAccountingRouteChildren: AppShellFinanceAccountingRouteChildren =
+  {
+    AppShellFinanceAccountingChartRoute: AppShellFinanceAccountingChartRoute,
+    AppShellFinanceAccountingIndexRoute: AppShellFinanceAccountingIndexRoute,
+  }
+
+const AppShellFinanceAccountingRouteWithChildren =
+  AppShellFinanceAccountingRoute._addFileChildren(
+    AppShellFinanceAccountingRouteChildren,
+  )
+
 interface AppShellFinanceRouteChildren {
+  AppShellFinanceAccountingRoute: typeof AppShellFinanceAccountingRouteWithChildren
   AppShellFinanceBankAccountsRoute: typeof AppShellFinanceBankAccountsRoute
   AppShellFinanceBuyersWhoOweRoute: typeof AppShellFinanceBuyersWhoOweRoute
   AppShellFinanceIndexRoute: typeof AppShellFinanceIndexRoute
@@ -1578,6 +1653,7 @@ interface AppShellFinanceRouteChildren {
 }
 
 const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
+  AppShellFinanceAccountingRoute: AppShellFinanceAccountingRouteWithChildren,
   AppShellFinanceBankAccountsRoute: AppShellFinanceBankAccountsRoute,
   AppShellFinanceBuyersWhoOweRoute: AppShellFinanceBuyersWhoOweRoute,
   AppShellFinanceIndexRoute: AppShellFinanceIndexRoute,
