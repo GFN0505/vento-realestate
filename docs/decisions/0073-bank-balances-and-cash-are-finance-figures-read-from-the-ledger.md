@@ -1,4 +1,4 @@
-# 0071 · Bank balances and Cash are Finance figures read from the ledger
+# 0073 · Bank balances and Cash are Finance figures read from the ledger
 
 - **Date:** 2026-12-25
 - **Status:** accepted 25 Dec 2026
