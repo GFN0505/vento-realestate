@@ -91,6 +91,8 @@ export const LEDGER_EVENTS = [
   'imported',
   'undone',
   'posted',
+  /** Undo of a register import whose paid to date is inside the opening balances (slice 3 Q2). */
+  'undone_covered',
 ] as const
 export type LedgerEvent = (typeof LEDGER_EVENTS)[number]
 
@@ -100,7 +102,7 @@ export const LEDGER_SOURCE_EVENTS = {
   refund: ['due'],
   refund_payment: ['paid'],
   grn: ['received', 'reversed', 'reversed_covered'],
-  opening_position: ['imported', 'undone'],
+  opening_position: ['imported', 'undone', 'undone_covered'],
   opening_balance: ['posted'],
   manual_journal: ['posted', 'reversed'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
@@ -113,6 +115,31 @@ export const OPENING_SOURCES = [
   'opening_balance',
   'opening_position',
 ] as const satisfies readonly LedgerSource[]
+
+/** How VAT paid on costs is treated per company (Books settings; slice 8 posts it). */
+export const VAT_ON_COSTS = ['add_to_cost', 'claim_back'] as const
+export type VatOnCosts = (typeof VAT_ON_COSTS)[number]
+
+/** A round of opening balances (Finance slice 3 plan §2): round 1 starts the books. */
+export const OPENING_STATUSES = ['draft', 'sent', 'posted'] as const
+export type OpeningStatus = (typeof OPENING_STATUSES)[number]
+
+/** What a company's books are, from its settings row (not stored: plan §2 Lifecycles). */
+export const BOOKS_STATES = ['not_started', 'sent', 'started'] as const
+export type BooksState = (typeof BOOKS_STATES)[number]
+
+/**
+ * The four opening lines Vento Real Estate works out from its own records (decisions 0057 and
+ * 0068), each with the posting role it lands on. Never typed.
+ */
+export const WORKED_OUT_ROLES = {
+  buyer_money_held: 'contract_liability',
+  buyer_charges_held: 'buyer_charges_held',
+  refunds_payable: 'refunds_payable',
+  goods_not_billed: 'grni',
+} as const satisfies Record<string, PostingRole>
+export type WorkedOutKind = keyof typeof WORKED_OUT_ROLES
+export const WORKED_OUT_KINDS = Object.keys(WORKED_OUT_ROLES) as [WorkedOutKind, ...WorkedOutKind[]]
 
 /** What happened to a posting key: an entry, covered by opening balances, or nothing to post. */
 export const POSTING_OUTCOMES = ['posted', 'covered', 'empty'] as const

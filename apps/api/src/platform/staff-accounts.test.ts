@@ -141,6 +141,9 @@ describe('discarding unfinished staff accounts', () => {
           'members.user_id',
           // Projects records, like Land & title's, are written only through `member` procedures.
           'milestone_evidence.added_by_user_id',
+          // Opening balances (Finance slice 3): written only through `member` procedures.
+          'opening_balances.created_by_user_id',
+          'opening_balances.sent_by_user_id',
           'organization_add_ons.cancelled_by_user_id',
           'organization_add_ons.created_by_user_id',
           'organization_overrides.cleared_by_user_id',

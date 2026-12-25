@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Books, closedFor, firstOpenDay } from './books'
+import { type Books, booksClosedError, closedFor, firstOpenDay } from './books'
 import {
   type DraftLine,
   imbalance,
@@ -271,6 +271,7 @@ describe('refund payment lines', () => {
 
 describe('books and Lagos days', () => {
   const books = (o: Partial<Books> = {}): Books => ({
+    companyName: 'Victoria Gardens Dev. Ltd',
     ledgerStartOn: '2026-11-30',
     openingSentAt: new Date(),
     startedAt: new Date(),
@@ -292,6 +293,14 @@ describe('books and Lagos days', () => {
     expect(closedFor(books(), '2026-11-30', true)).toBeNull()
     expect(closedFor(books({ openingSentAt: null, startedAt: null }), '2026-11-01')).toBeNull()
     expect(closedFor(null, '2020-01-01')).toBeNull()
+  })
+
+  it('names the company and its first day when a record is dated before the start', () => {
+    const error = booksClosedError(books(), 'books_before_start')
+    expect(error.message).toBe(
+      'Books for Victoria Gardens Dev. Ltd in Vento Real Estate start on 1 Dec 2026. Date it later, or ask your accountant to adjust the opening balances.',
+    )
+    expect(error.data).toMatchObject({ reason: 'books_before_start' })
   })
 
   it('finds the first open day for goods received', () => {

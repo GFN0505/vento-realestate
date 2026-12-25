@@ -127,7 +127,31 @@ describe('approvals catalog', () => {
       'finance.receipt.reverse',
       'sales.subscription.end',
       'sales.schedule.reschedule',
+      'finance.opening_balances.post',
     ])
+  })
+
+  it('posts opening balances only on an Owner’s approval, refused with no rule (Finance slice 3)', () => {
+    const meta = APPROVAL_ACTIONS['finance.opening_balances.post']
+    expect(meta).toMatchObject({
+      module: 'accounting',
+      feature: 'finance.ledger',
+      label: 'Post opening balances',
+      chip: 'Books',
+      hasAmount: true,
+      irreversible: true,
+      whenNoApprover: 'sole_owner',
+      whenNoRule: 'refuse',
+      extraCondition: null,
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['owner']] }],
+    })
+    const label = meta.approveLabel({
+      title: 'Post opening balances for Victoria Gardens Dev. Ltd',
+      recordLabel: 'Victoria Gardens Dev. Ltd',
+      amountText: '₦1,903,000,000.00',
+    })
+    expect(label).toBe('Approve opening balances')
   })
 
   it('sends a reschedule to Finance, never anyone else and never the maker (Sales slice 8)', () => {

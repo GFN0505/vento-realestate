@@ -351,15 +351,23 @@ describe('0089–0090 the books row', () => {
         expect(await set(day), day).toBeUndefined()
     }))
 
-  it('lets a draft change freely, then freezes the start and the sending once started', () =>
+  it('lets a draft change freely, freezes the start once sent (0093), and everything once started', () =>
     withRollback(async (tx) => {
       const w = await ledgerWorld(tx)
       const park = where(w, 'parkview')
-      const draft = sql`update books_settings set ledger_start_on = '2026-12-31', opening_sent_at = now() ${park}`
+      const draft = sql`update books_settings set ledger_start_on = '2026-12-31' ${park}`
       expect(await run(tx, draft)).toBeUndefined()
       expect(
         await run(tx, sql`update books_settings set ledger_start_on = '2027-01-31' ${park}`),
       ).toBeUndefined()
+      expect(
+        await run(tx, sql`update books_settings set opening_sent_at = now() ${park}`),
+      ).toBeUndefined()
+      const frozen = await run(
+        tx,
+        sql`update books_settings set ledger_start_on = '2026-12-31' ${park}`,
+      )
+      expect(hit(frozen, 'books_settings_flow'), why(frozen)).toBe(true)
       await tx.execute(sql`update books_settings set started_at = now() ${park}`)
       for (const set of [
         sql`ledger_start_on = '2027-02-28'`,

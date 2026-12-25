@@ -658,6 +658,34 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Switched a ledger account off for a company',
     named('Switched off ledger account', 'Switched a ledger account off for a company'),
   ),
+  'finance.books.updated': s('accounting', 'Changed the books settings', (e) =>
+    e.targetLabel
+      ? `Changed the books settings for ${e.targetLabel}`
+      : 'Changed the books settings',
+  ),
+  'finance.opening_balances.requested': s(
+    'accounting',
+    'Sent opening balances for approval',
+    named('Sent opening balances for approval for', 'Sent opening balances for approval'),
+  ),
+  'finance.opening_balances.posted': s(
+    'accounting',
+    'Posted opening balances',
+    named('Posted opening balances for', 'Posted opening balances'),
+  ),
+  'finance.books.started': s(
+    'accounting',
+    'Started the books',
+    named('Started the books for', 'Started the books'),
+  ),
+  'finance.books.caught_up': s(
+    'accounting',
+    'Posted every record since the books started',
+    named(
+      'Posted every record since the books started for',
+      'Posted every record since the books started',
+    ),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

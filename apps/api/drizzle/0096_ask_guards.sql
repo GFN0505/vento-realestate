@@ -3,7 +3,7 @@
 -- (syncSystemRoles reads DEFAULT_ROLES). Custom roles, Sales and the other built-in roles get
 -- none. AI View needs no two-step. As in 0090: one statement, each role's version bumped, and the
 -- change in the organization's audit trail by "System" (the event reads role_permissions as
--- before the insert, so `before` is what the role had). 0092 committed the enum value, so it can
+-- before the insert, so `before` is what the role had). 0094 committed the enum value, so it can
 -- be used here. Grouped once (`gained`), not looked up per role.
 WITH added AS (
   INSERT INTO role_permissions (organization_id, role_id, module, action)
@@ -39,5 +39,5 @@ SELECT b.organization_id, NULL, 'System', 'role.updated', 'role', b.id, b.name,
     'version', b.version,
     'changes', jsonb_build_array(jsonb_build_object(
       'module', 'ai', 'added', w.gained, 'removed', '[]'::jsonb)),
-    'migration', '0094_ask_guards')
+    'migration', '0096_ask_guards')
 FROM bumped b JOIN was w ON w.id = b.id;

@@ -11,7 +11,7 @@ import { createCustomRole, createOrganization, type TestOrg } from '@/test/facto
 // meets: organizations created before Ask, a role that already has it, two organizations at once,
 // and custom roles. Run on organizations made today with the AI rows taken away first.
 
-const file = resolve(import.meta.dirname, '../../drizzle/0094_ask_guards.sql')
+const file = resolve(import.meta.dirname, '../../drizzle/0096_ask_guards.sql')
 const backfill = readFileSync(file, 'utf8')
   .split('--> statement-breakpoint')
   .map((s) => s.trim())
@@ -48,7 +48,7 @@ const trail = (tx: DbOrTx, orgId: string) =>
     .from(auditEvents)
     .where(and(eq(auditEvents.organizationId, orgId), eq(auditEvents.action, 'role.updated')))
 
-describe('migration 0094: AI View for the built-in roles that ask', () => {
+describe('migration 0096: AI View for the built-in roles that ask', () => {
   it('gives Owner, Admin, Project manager and Finance View, and no one else anything', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
@@ -78,7 +78,7 @@ describe('migration 0094: AI View for the built-in roles that ask', () => {
         metadata: {
           version: after,
           changes: [{ module: 'ai', added: ['view'], removed: [] }],
-          migration: '0094_ask_guards',
+          migration: '0096_ask_guards',
         },
       })
     }))

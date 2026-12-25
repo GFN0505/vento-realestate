@@ -127,6 +127,8 @@ import { newInvitationToken } from '@/modules/invitations/invitation-token'
 import { toStoredBeacons } from '@/modules/land/boundary-read'
 import { placeBeacons } from '@/modules/land/geo/reproject'
 import { ensureLedgerReady } from '@/modules/ledger/chart-setup'
+import { writeCoveredLinks } from '@/modules/ledger/openings/cover'
+import { countedGrnIds } from '@/modules/ledger/openings/worked-out'
 import { baselineBudget, refreshBudgets, refreshProgress } from '@/modules/projects/budget-writes'
 import { applyPoApproval } from '@/modules/projects/po-approve'
 import { sealIdNumber } from '@/pii/id-numbers'
@@ -2385,8 +2387,11 @@ export async function ledgerReady(db: DbOrTx, org: TestOrg) {
 }
 
 /**
- * A company's books started on `startOn` (the last day before the books), written directly: slice
- * 3's opening-balance approval replaces this. Sets up the ledger first if it isn't.
+ * A company's books started on `startOn` (the last day before the books), written directly, with
+ * the covered links the opening balances' approval writes (slice 3 plan §2): every source dated
+ * on or before the start, and the deliveries counted as at now, so a reversal of one posts fresh
+ * and nothing in the opening balances posts again. No opening entry or round: the services' own
+ * tests start books through send and approve (PR 3). Sets up the ledger first if it isn't.
  */
 export async function startBooks(
   db: DbOrTx,
@@ -2408,6 +2413,8 @@ export async function startBooks(
       target: [booksSettings.organizationId, booksSettings.entityId],
       set: values,
     })
+  const company = { organizationId: org.id, entityId, startOn: options.startOn }
+  await writeCoveredLinks(db, { ...company, countedGrnIds: await countedGrnIds(db, company) })
 }
 
 /** One stored Ask question (plan ask-brick-1 §3): answered unless told otherwise. */

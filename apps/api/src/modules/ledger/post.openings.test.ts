@@ -1,7 +1,7 @@
 import { addDays, dueDateText } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { importJobs, receipts, subscriptions } from '@/db/schema'
+import { importJobs, postingLinks, receipts, subscriptions } from '@/db/schema'
 import {
   type RegisterWorld,
   registerWorld,
@@ -12,6 +12,7 @@ import {
 } from '@/modules/sales/register-import/register-import.test-world'
 import { withRollback } from '@/test/db'
 import { startBooks } from '@/test/factories'
+import { post } from './post'
 import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.test-world'
 import { postedNaming } from './seam'
 
@@ -156,5 +157,35 @@ describe('opening positions post', () => {
       await expect(postedNaming(tx, w.org.id, named, except)).resolves.toBe(false)
       const buyers = { subscriptionIds: [], contactIds: subs.map((s) => s.contactId) }
       await expect(postedNaming(tx, w.org.id, buyers, [])).resolves.toBe(true)
+    }))
+
+  it('an undo is one key under either event: a repeat as the other is already, not a unique violation', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      await started(w)
+      await imported(w, [soldRow(1)])
+      const [opening] = await tx
+        .select({ id: receipts.id })
+        .from(receipts)
+        .where(and(eq(receipts.organizationId, w.org.id), eq(receipts.kind, 'opening')))
+      const id = opening?.id ?? ''
+      const actor = { organizationId: w.org.id, userId: w.org.owner.id, name: 'Olumide' }
+      // Counted by the opening balances: its undo was covered.
+      await tx.insert(postingLinks).values({
+        organizationId: w.org.id,
+        entityId: w.victoria.id,
+        sourceType: 'opening_position',
+        sourceId: id,
+        event: 'undone_covered',
+        outcome: 'covered',
+      })
+      const before = await ledgerRowCount(tx, w.org.id)
+      expect(await post(tx, actor, { source: 'opening_position', id, event: 'undone' })).toEqual({
+        outcome: 'already',
+      })
+      expect(
+        await post(tx, actor, { source: 'opening_position', id, event: 'undone_covered' }),
+      ).toEqual({ outcome: 'already' })
+      expect(await ledgerRowCount(tx, w.org.id)).toEqual(before)
     }))
 })

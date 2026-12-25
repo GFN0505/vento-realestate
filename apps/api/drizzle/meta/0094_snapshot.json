@@ -1,6 +1,6 @@
 {
-  "id": "3ddfab92-ef43-4105-a3f6-2a65a5d0b8dd",
-  "prevId": "dabb6095-eb43-469e-baf4-285189dad7ec",
+  "id": "e86591cd-d53b-4825-bfad-ba2d06586a2d",
+  "prevId": "21877fce-ed51-42ae-8bca-1d1182d37954",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2859,476 +2859,6 @@
         "approval_rules_version_positive": {
           "name": "approval_rules_version_positive",
           "value": "\"approval_rules\".\"version\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.ask_conversations": {
-      "name": "ask_conversations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "question_count": {
-          "name": "question_count",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_asked_at": {
-          "name": "last_asked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ask_conversations_member_latest_idx": {
-          "name": "ask_conversations_member_latest_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_asked_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "ask_conversations_organization_id_organizations_id_fk": {
-          "name": "ask_conversations_organization_id_organizations_id_fk",
-          "tableFrom": "ask_conversations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "tableTo": "organizations",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
-        },
-        "ask_conversations_member_fk": {
-          "name": "ask_conversations_member_fk",
-          "tableFrom": "ask_conversations",
-          "columnsFrom": [
-            "organization_id",
-            "member_id"
-          ],
-          "tableTo": "members",
-          "columnsTo": [
-            "organization_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ask_conversations_org_id_unique": {
-          "name": "ask_conversations_org_id_unique",
-          "columns": [
-            "organization_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        },
-        "ask_conversations_org_id_member_unique": {
-          "name": "ask_conversations_org_id_member_unique",
-          "columns": [
-            "organization_id",
-            "id",
-            "member_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ask_conversations_question_count_range": {
-          "name": "ask_conversations_question_count_range",
-          "value": "\"ask_conversations\".\"question_count\" between 0 and 10"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.ask_questions": {
-      "name": "ask_questions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "question": {
-          "name": "question",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "question_erased_at": {
-          "name": "question_erased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "answer": {
-          "name": "answer",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "page_key": {
-          "name": "page_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "ask_answer_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "ask_outcome",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure": {
-          "name": "failure",
-          "type": "ask_failure",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "input_tokens": {
-          "name": "input_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "output_tokens": {
-          "name": "output_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "cache_read_tokens": {
-          "name": "cache_read_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "cache_write_tokens": {
-          "name": "cache_write_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "rounds": {
-          "name": "rounds",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tool_calls": {
-          "name": "tool_calls",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ask_questions_member_idx": {
-          "name": "ask_questions_member_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "ask_questions_org_created_idx": {
-          "name": "ask_questions_org_created_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "ask_questions_in_progress_created_idx": {
-          "name": "ask_questions_in_progress_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"ask_questions\".\"outcome\" is null",
-          "concurrently": false
-        },
-        "ask_questions_unerased_created_idx": {
-          "name": "ask_questions_unerased_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"ask_questions\".\"question_erased_at\" is null",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "ask_questions_organization_id_organizations_id_fk": {
-          "name": "ask_questions_organization_id_organizations_id_fk",
-          "tableFrom": "ask_questions",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "tableTo": "organizations",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
-        },
-        "ask_questions_conversation_fk": {
-          "name": "ask_questions_conversation_fk",
-          "tableFrom": "ask_questions",
-          "columnsFrom": [
-            "organization_id",
-            "conversation_id",
-            "member_id"
-          ],
-          "tableTo": "ask_conversations",
-          "columnsTo": [
-            "organization_id",
-            "id",
-            "member_id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "ask_questions_member_fk": {
-          "name": "ask_questions_member_fk",
-          "tableFrom": "ask_questions",
-          "columnsFrom": [
-            "organization_id",
-            "member_id"
-          ],
-          "tableTo": "members",
-          "columnsTo": [
-            "organization_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ask_questions_org_id_unique": {
-          "name": "ask_questions_org_id_unique",
-          "columns": [
-            "organization_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        },
-        "ask_questions_conversation_position_unique": {
-          "name": "ask_questions_conversation_position_unique",
-          "columns": [
-            "conversation_id",
-            "position"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ask_questions_position_positive": {
-          "name": "ask_questions_position_positive",
-          "value": "\"ask_questions\".\"position\" is null or \"ask_questions\".\"position\" >= 1"
-        },
-        "ask_questions_failed_frees_position": {
-          "name": "ask_questions_failed_frees_position",
-          "value": "(\"ask_questions\".\"outcome\" is not distinct from 'failed') = (\"ask_questions\".\"position\" is null)"
-        },
-        "ask_questions_question_length": {
-          "name": "ask_questions_question_length",
-          "value": "\"ask_questions\".\"question\" is null or char_length(\"ask_questions\".\"question\") between 1 and 500"
-        },
-        "ask_questions_question_or_erased": {
-          "name": "ask_questions_question_or_erased",
-          "value": "\"ask_questions\".\"question\" is not null or \"ask_questions\".\"question_erased_at\" is not null"
-        },
-        "ask_questions_failed_has_failure": {
-          "name": "ask_questions_failed_has_failure",
-          "value": "(\"ask_questions\".\"outcome\" is not distinct from 'failed') = (\"ask_questions\".\"failure\" is not null)"
-        },
-        "ask_questions_kind_matches_outcome": {
-          "name": "ask_questions_kind_matches_outcome",
-          "value": "case\n        when \"ask_questions\".\"outcome\" = 'answered' then \"ask_questions\".\"kind\" in ('answered', 'unclear')\n        when \"ask_questions\".\"outcome\" = 'refused' then \"ask_questions\".\"kind\" in ('cannot_change', 'not_available', 'no_help')\n        else \"ask_questions\".\"kind\" is null\n      end"
-        },
-        "ask_questions_metering_non_negative": {
-          "name": "ask_questions_metering_non_negative",
-          "value": "\"ask_questions\".\"input_tokens\" >= 0 and \"ask_questions\".\"output_tokens\" >= 0 and \"ask_questions\".\"cache_read_tokens\" >= 0\n        and \"ask_questions\".\"cache_write_tokens\" >= 0 and \"ask_questions\".\"rounds\" >= 0 and \"ask_questions\".\"tool_calls\" >= 0\n        and (\"ask_questions\".\"duration_ms\" is null or \"ask_questions\".\"duration_ms\" >= 0)"
         }
       },
       "isRLSEnabled": false
@@ -11827,6 +11357,64 @@
           "primaryKey": false,
           "notNull": false
         },
+        "vat_on_costs": {
+          "name": "vat_on_costs",
+          "type": "vat_on_costs",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'add_to_cost'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "catch_up_started_at": {
+          "name": "catch_up_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catch_up_total": {
+          "name": "catch_up_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catch_up_done": {
+          "name": "catch_up_done",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "catch_up_through": {
+          "name": "catch_up_through",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catch_up_finished_at": {
+          "name": "catch_up_finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catch_up_stopped_at": {
+          "name": "catch_up_stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catch_up_stop": {
+          "name": "catch_up_stop",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -11896,6 +11484,18 @@
         "books_settings_locked": {
           "name": "books_settings_locked",
           "value": "\"books_settings\".\"locked_through\" is null or (\"books_settings\".\"started_at\" is not null\n        and \"books_settings\".\"locked_through\" >= \"books_settings\".\"ledger_start_on\"\n        and \"books_settings\".\"locked_through\" = (date_trunc('month', \"books_settings\".\"locked_through\") + interval '1 month - 1 day')::date)"
+        },
+        "books_settings_version_positive": {
+          "name": "books_settings_version_positive",
+          "value": "\"books_settings\".\"version\" >= 1"
+        },
+        "books_settings_catch_up": {
+          "name": "books_settings_catch_up",
+          "value": "(\"books_settings\".\"catch_up_started_at\" is null or \"books_settings\".\"started_at\" is not null)\n        and (\"books_settings\".\"catch_up_total\" is null or \"books_settings\".\"catch_up_total\" >= 0)\n        and \"books_settings\".\"catch_up_done\" >= 0\n        and (\"books_settings\".\"catch_up_finished_at\" is null or \"books_settings\".\"catch_up_started_at\" is not null)"
+        },
+        "books_settings_catch_up_stop": {
+          "name": "books_settings_catch_up_stop",
+          "value": "(\"books_settings\".\"catch_up_stopped_at\" is null) = (\"books_settings\".\"catch_up_stop\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -12156,6 +11756,34 @@
           "where": "\"journal_entries\".\"event\" in ('reversed', 'reversed_covered')",
           "concurrently": false
         },
+        "journal_entries_one_undo": {
+          "name": "journal_entries_one_undo",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"journal_entries\".\"event\" in ('undone', 'undone_covered')",
+          "concurrently": false
+        },
         "journal_entries_date_idx": {
           "name": "journal_entries_date_idx",
           "columns": [
@@ -12397,7 +12025,7 @@
         },
         "journal_entries_source_event": {
           "name": "journal_entries_source_event",
-          "value": "(\"journal_entries\".\"source_type\"::text, \"journal_entries\".\"event\"::text) in (('receipt', 'recorded'), ('receipt', 'reversed'), ('receipt', 'reversed_covered'), ('refund', 'due'), ('refund_payment', 'paid'), ('grn', 'received'), ('grn', 'reversed'), ('grn', 'reversed_covered'), ('opening_position', 'imported'), ('opening_position', 'undone'), ('opening_balance', 'posted'), ('manual_journal', 'posted'), ('manual_journal', 'reversed'))"
+          "value": "(\"journal_entries\".\"source_type\"::text, \"journal_entries\".\"event\"::text) in (('receipt', 'recorded'), ('receipt', 'reversed'), ('receipt', 'reversed_covered'), ('refund', 'due'), ('refund_payment', 'paid'), ('grn', 'received'), ('grn', 'reversed'), ('grn', 'reversed_covered'), ('opening_position', 'imported'), ('opening_position', 'undone'), ('opening_position', 'undone_covered'), ('opening_balance', 'posted'), ('manual_journal', 'posted'), ('manual_journal', 'reversed'))"
         },
         "journal_entries_mirror_names_original": {
           "name": "journal_entries_mirror_names_original",
@@ -13667,6 +13295,781 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.opening_balance_lines": {
+      "name": "opening_balance_lines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opening_id": {
+          "name": "opening_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "debit": {
+          "name": "debit",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "credit": {
+          "name": "credit",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'NGN'"
+        },
+        "currency_amount": {
+          "name": "currency_amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fx_rate": {
+          "name": "fx_rate",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fx_rate_source": {
+          "name": "fx_rate_source",
+          "type": "fx_rate_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fx_rate_date": {
+          "name": "fx_rate_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counterparty_entity_id": {
+          "name": "counterparty_entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "memo": {
+          "name": "memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_row": {
+          "name": "file_row",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "opening_balance_lines_opening_idx": {
+          "name": "opening_balance_lines_opening_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "opening_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "opening_balance_lines_account_idx": {
+          "name": "opening_balance_lines_account_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "opening_balance_lines_project_idx": {
+          "name": "opening_balance_lines_project_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"opening_balance_lines\".\"project_id\" is not null",
+          "concurrently": false
+        },
+        "opening_balance_lines_counterparty_idx": {
+          "name": "opening_balance_lines_counterparty_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "counterparty_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"opening_balance_lines\".\"counterparty_entity_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "opening_balance_lines_organization_id_organizations_id_fk": {
+          "name": "opening_balance_lines_organization_id_organizations_id_fk",
+          "tableFrom": "opening_balance_lines",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "opening_balance_lines_opening_fk": {
+          "name": "opening_balance_lines_opening_fk",
+          "tableFrom": "opening_balance_lines",
+          "columnsFrom": [
+            "organization_id",
+            "entity_id",
+            "opening_id"
+          ],
+          "tableTo": "opening_balances",
+          "columnsTo": [
+            "organization_id",
+            "entity_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balance_lines_account_fk": {
+          "name": "opening_balance_lines_account_fk",
+          "tableFrom": "opening_balance_lines",
+          "columnsFrom": [
+            "organization_id",
+            "entity_id",
+            "account_id"
+          ],
+          "tableTo": "ledger_account_companies",
+          "columnsTo": [
+            "organization_id",
+            "entity_id",
+            "account_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balance_lines_project_fk": {
+          "name": "opening_balance_lines_project_fk",
+          "tableFrom": "opening_balance_lines",
+          "columnsFrom": [
+            "organization_id",
+            "project_id",
+            "entity_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "organization_id",
+            "id",
+            "entity_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balance_lines_counterparty_fk": {
+          "name": "opening_balance_lines_counterparty_fk",
+          "tableFrom": "opening_balance_lines",
+          "columnsFrom": [
+            "organization_id",
+            "counterparty_entity_id"
+          ],
+          "tableTo": "entities",
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "opening_balance_lines_org_id_unique": {
+          "name": "opening_balance_lines_org_id_unique",
+          "columns": [
+            "organization_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "opening_balance_lines_position_unique": {
+          "name": "opening_balance_lines_position_unique",
+          "columns": [
+            "opening_id",
+            "position"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "opening_balance_lines_position": {
+          "name": "opening_balance_lines_position",
+          "value": "\"opening_balance_lines\".\"position\" >= 1"
+        },
+        "opening_balance_lines_one_side": {
+          "name": "opening_balance_lines_one_side",
+          "value": "\"opening_balance_lines\".\"debit\" <> 'NaN' and \"opening_balance_lines\".\"credit\" <> 'NaN' and \"opening_balance_lines\".\"currency_amount\" <> 'NaN'\n        and ((\"opening_balance_lines\".\"debit\" > 0 and \"opening_balance_lines\".\"credit\" = 0) or (\"opening_balance_lines\".\"credit\" > 0 and \"opening_balance_lines\".\"debit\" = 0))"
+        },
+        "opening_balance_lines_currency": {
+          "name": "opening_balance_lines_currency",
+          "value": "\"opening_balance_lines\".\"currency\" in ('NGN', 'USD', 'GBP', 'EUR')"
+        },
+        "opening_balance_lines_fx_together": {
+          "name": "opening_balance_lines_fx_together",
+          "value": "(\"opening_balance_lines\".\"fx_rate\" is null) = (\"opening_balance_lines\".\"fx_rate_source\" is null)\n        and (\"opening_balance_lines\".\"fx_rate\" is null) = (\"opening_balance_lines\".\"fx_rate_date\" is null)\n        and (\"opening_balance_lines\".\"fx_rate\" is null or (\"opening_balance_lines\".\"fx_rate\" <> 'NaN' and \"opening_balance_lines\".\"fx_rate\" > 0))"
+        },
+        "opening_balance_lines_amounts": {
+          "name": "opening_balance_lines_amounts",
+          "value": "case when \"opening_balance_lines\".\"currency\" = 'NGN'\n          then \"opening_balance_lines\".\"fx_rate\" is null and \"opening_balance_lines\".\"currency_amount\" = \"opening_balance_lines\".\"debit\" - \"opening_balance_lines\".\"credit\"\n          else \"opening_balance_lines\".\"fx_rate\" is not null and sign(\"opening_balance_lines\".\"currency_amount\") = sign(\"opening_balance_lines\".\"debit\" - \"opening_balance_lines\".\"credit\")\n            and \"opening_balance_lines\".\"debit\" + \"opening_balance_lines\".\"credit\" = round(abs(\"opening_balance_lines\".\"currency_amount\") * \"opening_balance_lines\".\"fx_rate\", 2)\n        end"
+        },
+        "opening_balance_lines_counterparty_other": {
+          "name": "opening_balance_lines_counterparty_other",
+          "value": "\"opening_balance_lines\".\"counterparty_entity_id\" is distinct from \"opening_balance_lines\".\"entity_id\""
+        },
+        "opening_balance_lines_memo": {
+          "name": "opening_balance_lines_memo",
+          "value": "\"opening_balance_lines\".\"memo\" is null or char_length(\"opening_balance_lines\".\"memo\") between 1 and 200"
+        },
+        "opening_balance_lines_file_row": {
+          "name": "opening_balance_lines_file_row",
+          "value": "\"opening_balance_lines\".\"file_row\" is null or \"opening_balance_lines\".\"file_row\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.opening_balances": {
+      "name": "opening_balances",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round": {
+          "name": "round",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "opening_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "start_on": {
+          "name": "start_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counted_grn_ids": {
+          "name": "counted_grn_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "total_debits": {
+          "name": "total_debits",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_by_user_id": {
+          "name": "sent_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_request_id": {
+          "name": "approval_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_approval_request_id": {
+          "name": "last_approval_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "opening_balances_one_open": {
+          "name": "opening_balances_one_open",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"opening_balances\".\"status\" in ('draft', 'sent')",
+          "concurrently": false
+        },
+        "opening_balances_round_idx": {
+          "name": "opening_balances_round_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "round",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "opening_balances_request_idx": {
+          "name": "opening_balances_request_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approval_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"opening_balances\".\"approval_request_id\" is not null",
+          "concurrently": false
+        },
+        "opening_balances_last_request_idx": {
+          "name": "opening_balances_last_request_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_approval_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"opening_balances\".\"last_approval_request_id\" is not null",
+          "concurrently": false
+        },
+        "opening_balances_sent_by_idx": {
+          "name": "opening_balances_sent_by_idx",
+          "columns": [
+            {
+              "expression": "sent_by_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "opening_balances_created_by_idx": {
+          "name": "opening_balances_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "opening_balances_organization_id_organizations_id_fk": {
+          "name": "opening_balances_organization_id_organizations_id_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "opening_balances_sent_by_user_id_users_id_fk": {
+          "name": "opening_balances_sent_by_user_id_users_id_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "sent_by_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "opening_balances_created_by_user_id_users_id_fk": {
+          "name": "opening_balances_created_by_user_id_users_id_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "opening_balances_entity_fk": {
+          "name": "opening_balances_entity_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "organization_id",
+            "entity_id"
+          ],
+          "tableTo": "entities",
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balances_request_fk": {
+          "name": "opening_balances_request_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "organization_id",
+            "approval_request_id"
+          ],
+          "tableTo": "approval_requests",
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balances_last_request_fk": {
+          "name": "opening_balances_last_request_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "organization_id",
+            "last_approval_request_id"
+          ],
+          "tableTo": "approval_requests",
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "opening_balances_entry_fk": {
+          "name": "opening_balances_entry_fk",
+          "tableFrom": "opening_balances",
+          "columnsFrom": [
+            "organization_id",
+            "entity_id",
+            "entry_id"
+          ],
+          "tableTo": "journal_entries",
+          "columnsTo": [
+            "organization_id",
+            "entity_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "opening_balances_org_id_unique": {
+          "name": "opening_balances_org_id_unique",
+          "columns": [
+            "organization_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "opening_balances_org_entity_id_unique": {
+          "name": "opening_balances_org_entity_id_unique",
+          "columns": [
+            "organization_id",
+            "entity_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "opening_balances_round_unique": {
+          "name": "opening_balances_round_unique",
+          "columns": [
+            "organization_id",
+            "entity_id",
+            "round"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "opening_balances_round": {
+          "name": "opening_balances_round",
+          "value": "\"opening_balances\".\"round\" >= 1"
+        },
+        "opening_balances_version_positive": {
+          "name": "opening_balances_version_positive",
+          "value": "\"opening_balances\".\"version\" >= 1"
+        },
+        "opening_balances_total": {
+          "name": "opening_balances_total",
+          "value": "\"opening_balances\".\"total_debits\" is null or (\"opening_balances\".\"total_debits\" <> 'NaN' and \"opening_balances\".\"total_debits\" >= 0)"
+        },
+        "opening_balances_status": {
+          "name": "opening_balances_status",
+          "value": "case \"opening_balances\".\"status\"\n        when 'draft' then \"opening_balances\".\"sent_at\" is null and \"opening_balances\".\"sent_by_user_id\" is null\n          and \"opening_balances\".\"approval_request_id\" is null and \"opening_balances\".\"start_on\" is null and \"opening_balances\".\"fingerprint\" is null\n          and \"opening_balances\".\"total_debits\" is null and \"opening_balances\".\"entry_id\" is null and \"opening_balances\".\"posted_at\" is null\n        when 'sent' then \"opening_balances\".\"sent_at\" is not null and \"opening_balances\".\"sent_by_user_id\" is not null\n          and \"opening_balances\".\"start_on\" is not null and \"opening_balances\".\"total_debits\" is not null\n          and \"opening_balances\".\"entry_id\" is null and \"opening_balances\".\"posted_at\" is null\n        else \"opening_balances\".\"entry_id\" is not null and \"opening_balances\".\"posted_at\" is not null and \"opening_balances\".\"start_on\" is not null\n          and \"opening_balances\".\"sent_at\" is not null and \"opening_balances\".\"total_debits\" is not null\n      end"
+        },
+        "opening_balances_worked_out": {
+          "name": "opening_balances_worked_out",
+          "value": "case when \"opening_balances\".\"round\" = 1\n        then \"opening_balances\".\"status\" = 'draft' or \"opening_balances\".\"fingerprint\" is not null\n        else \"opening_balances\".\"fingerprint\" is null and cardinality(\"opening_balances\".\"counted_grn_ids\") = 0\n      end"
+        },
+        "opening_balances_fingerprint": {
+          "name": "opening_balances_fingerprint",
+          "value": "\"opening_balances\".\"fingerprint\" is null or \"opening_balances\".\"fingerprint\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.posting_links": {
       "name": "posting_links",
       "schema": "",
@@ -13765,6 +14168,34 @@
           "with": {},
           "method": "btree",
           "where": "\"posting_links\".\"event\" in ('reversed', 'reversed_covered')",
+          "concurrently": false
+        },
+        "posting_links_one_undo": {
+          "name": "posting_links_one_undo",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"posting_links\".\"event\" in ('undone', 'undone_covered')",
           "concurrently": false
         },
         "posting_links_entity_source_idx": {
@@ -32187,38 +32618,6 @@
         "expired"
       ]
     },
-    "public.ask_answer_kind": {
-      "name": "ask_answer_kind",
-      "schema": "public",
-      "values": [
-        "answered",
-        "cannot_change",
-        "unclear",
-        "not_available",
-        "no_help"
-      ]
-    },
-    "public.ask_failure": {
-      "name": "ask_failure",
-      "schema": "public",
-      "values": [
-        "timeout",
-        "rate_limited",
-        "api_error",
-        "refusal",
-        "invalid_output",
-        "no_model"
-      ]
-    },
-    "public.ask_outcome": {
-      "name": "ask_outcome",
-      "schema": "public",
-      "values": [
-        "answered",
-        "refused",
-        "failed"
-      ]
-    },
     "public.auth_attempt_kind": {
       "name": "auth_attempt_kind",
       "schema": "public",
@@ -32588,7 +32987,8 @@
         "received",
         "imported",
         "undone",
-        "posted"
+        "posted",
+        "undone_covered"
       ]
     },
     "public.ledger_posting_role": {
@@ -32662,6 +33062,15 @@
         "manual_journal"
       ]
     },
+    "public.opening_status": {
+      "name": "opening_status",
+      "schema": "public",
+      "values": [
+        "draft",
+        "sent",
+        "posted"
+      ]
+    },
     "public.posting_outcome": {
       "name": "posting_outcome",
       "schema": "public",
@@ -32669,6 +33078,14 @@
         "posted",
         "covered",
         "empty"
+      ]
+    },
+    "public.vat_on_costs": {
+      "name": "vat_on_costs",
+      "schema": "public",
+      "values": [
+        "add_to_cost",
+        "claim_back"
       ]
     },
     "public.entity_status": {
