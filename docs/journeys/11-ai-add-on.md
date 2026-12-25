@@ -37,10 +37,10 @@ Every journey here has a manual twin elsewhere. With AI off, the screens look th
 
 ## J-AI-03 · Ask about your business (Ask)
 **Who / how often:** Members whose role has **AI → Ask** (Owner, Admin, Project manager and Finance by default), several times a week, often on a phone.
-**Starts from:** ⌘K, the top bar's **Ask**, or **Ask** in the phone menu. Needs the `ai.ask` feature on for the organization (the Vento Real Estate team switches it on) and AI view on the role. Without either, Ask isn't shown anywhere.
+**Starts from:** ⌘K, the top bar's **Ask**, **Ask** in the phone menu, or the *Ask* card on Home. Needs the `ai.ask` feature on for the organization (the Vento Real Estate team switches it on) and AI view on the role. Without either, Ask isn't shown anywhere.
 
 **Steps**
-1. Type a question in ⌘K ("How much is overdue in Parkview?") and press **Tab** (or choose the last row, **Ask “…”**). Or click **Ask** in the top bar, or open **More → Ask** on a phone. With no question typed yet, the empty panel says what Ask does and offers up to 5 example questions that fit the person's role and modules; tapping one asks it.
+1. Type a question in ⌘K ("How much is overdue in Parkview?") and press **Tab** (or choose the last row, **Ask “…”**). Or click **Ask** in the top bar, or open **More → Ask** on a phone. Or, on Home, type it in the *Ask* card under the greeting and press Return, or tap one of its three suggestions: the panel opens with it asked. With no question typed yet, the empty panel says what Ask does and offers up to 5 example questions that fit the person's role and modules; tapping one asks it.
 2. The Ask panel opens (a side panel of about 480 px, full screen on phones) with the question and "Working it out…", then the answer: the figure first, a line saying what it's based on ("Based on 14 sales you have access to."), suggestions only when the person asked for advice or a figure shows a clear problem, and up to 3 links to the pages where the person acts. The answer carries the AI marker.
 3. Click a link, for example **Overdue buyers · Parkview**. The page opens already filtered, the panel closes, and the conversation is kept for the next time Ask opens.
 4. Ask a follow-up in the same panel, up to 10 questions in a conversation. Enter sends, Shift+Enter starts a new line, 500 characters at most (a counter shows from 400). The 11th gets "Start a new conversation to keep asking." **New conversation** starts afresh.

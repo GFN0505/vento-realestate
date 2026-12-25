@@ -10,6 +10,7 @@ Ask only reads. It never changes anything, and it only uses what you can already
 - If you're limited to some companies or projects, Ask answers for those only, and the answer says so.
 
 **Open Ask**
+- On Home, type your question in the *Ask* box under the greeting and press Return, or tap one of its suggestions.
 - Press **⌘K** (Ctrl K on Windows), type your question and press **Tab**. Or choose the last row, **Ask “your question”**. To open Ask without a question, type "ask" and choose **Open Ask**.
 - Click **Ask** in the top bar (tablets and computers).
 - On a phone, open **More** and tap **Ask**.
