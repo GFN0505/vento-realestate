@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expectAccessible, expectNoSidewaysScroll } from '../support/allocation-click'
-import { answered, expect, lastTurnOf, panelOf, test } from '../support/ask'
+import { answered, expect, isPhone, lastTurnOf, panelOf, test } from '../support/ask'
 
 // Ask on Home (owner, 25 Dec 2026; CHANGES): the card under the greeting. A suggestion opens the
 // panel with it asked; a typed question goes the same way on Return and the box empties. Sales
@@ -8,7 +8,7 @@ import { answered, expect, lastTurnOf, panelOf, test } from '../support/ask'
 
 test.setTimeout(180_000)
 
-const cardOf = (page: Page) => page.getByRole('region', { name: 'Ask', exact: true })
+const cardOf = (page: Page) => page.getByRole('region', { name: 'Ask AI' })
 
 async function shoot(page: Page, testInfo: TestInfo, name: string) {
   // Colours ease for 150 ms after a theme flip (axe's): let them settle before each shot.
@@ -38,7 +38,8 @@ test('Olumide asks from the card on Home: a suggestion, then a typed question', 
   await expect(card.getByText('A short answer from your own figures')).toBeVisible()
   const chips = card.getByRole('list', { name: 'Try asking' }).getByRole('button')
   await expect(chips.first()).toBeVisible()
-  expect(await chips.count()).toBeLessThanOrEqual(3)
+  // Three from 640 px, two on phones (the third is hidden there).
+  await expect(chips.filter({ visible: true })).toHaveCount(isPhone(testInfo) ? 2 : 3)
   await expectNoSidewaysScroll(olumide)
   await expectAccessible(olumide)
   await shoot(olumide, testInfo, 'home card')
@@ -52,7 +53,7 @@ test('Olumide asks from the card on Home: a suggestion, then a typed question', 
   await expect(panelOf(olumide)).toBeHidden()
 
   const box = card.getByRole('textbox', { name: 'Ask about your business' })
-  await expect(card.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
+  await expect(card.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true')
   await box.fill('How much is overdue in Lekki Pearl?')
   await box.press('Enter')
   await expect(lastTurnOf(olumide)).toContainText('How much is overdue in Lekki Pearl?')

@@ -17,7 +17,8 @@ export function HomeAskExamples({ onPick }: { onPick: (question: string) => void
   return (
     <ul aria-label={ASK_UI.examples} className="flex flex-wrap gap-2">
       {shown.map((example) => (
-        <li key={example} className="max-w-full">
+        // Two on phones, so the numbers stay near the fold.
+        <li key={example} className="max-w-full max-sm:[&:nth-child(3)]:hidden">
           <button
             type="button"
             onClick={() => onPick(example)}

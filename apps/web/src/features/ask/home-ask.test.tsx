@@ -43,13 +43,13 @@ describe('Ask on Home', () => {
   it('is not there without Ask', () => {
     entry.can = false
     render()
-    expect(screen.queryByRole('heading', { name: HOME_ASK_COPY.title })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Ask/ })).toBeNull()
     expect(api.conversation).not.toHaveBeenCalled()
   })
 
   it("offers Home's first three examples; one opens the panel with it asked", async () => {
     const user = render()
-    expect(screen.getByRole('heading', { name: HOME_ASK_COPY.title })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Ask AI' })).toBeVisible()
     await user.click(await screen.findByRole('button', { name: EXAMPLES[0] }))
     expect(entry.openAsk).toHaveBeenCalledWith(EXAMPLES[0])
     expect(screen.getAllByRole('listitem')).toHaveLength(Math.min(3, EXAMPLES.length))
@@ -59,7 +59,9 @@ describe('Ask on Home', () => {
   it('asks what was typed on Enter and clears the box; a blank one sends nothing', async () => {
     const user = render()
     const send = screen.getByRole('button', { name: HOME_ASK_COPY.send })
-    expect(send).toBeDisabled()
+    // Focusable while blank, so the panel can give focus back to it.
+    expect(send).toHaveAttribute('aria-disabled', 'true')
+    expect(send).toBeEnabled()
     await user.type(box(), '   {Enter}')
     expect(entry.openAsk).not.toHaveBeenCalled()
     await user.clear(box())
