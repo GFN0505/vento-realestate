@@ -14,13 +14,24 @@ type Props<F extends string> = {
   words: MapWords
   draft: ImportDraft<F>
   onDraft: (draft: ImportDraft<F>) => void
+  /**
+   * Neutral where most columns are left on purpose (a trial balance's account names, opening
+   * columns); amber where a column left out is likely a missed match.
+   */
+  unmappedTone?: 'amber' | 'slate'
 }
 
 /**
  * Map columns (board ImportWizard, step 2): each column in the file → a field, or **Don't
  * import**, with a sample (the first value under it); each column says Matched or Not imported.
  */
-export function MapStep<F extends string>({ fields, words, draft, onDraft }: Props<F>) {
+export function MapStep<F extends string>({
+  fields,
+  words,
+  draft,
+  onDraft,
+  unmappedTone = 'amber',
+}: Props<F>) {
   const id = useId()
   const columns = columnsOf(draft)
   const fieldOf = (letter: string) =>
@@ -80,7 +91,7 @@ export function MapStep<F extends string>({ fields, words, draft, onDraft }: Pro
                     {/* Only the exception is marked (design review): a matched column shows its
                         field beside it, so a badge on every row was noise. */}
                     {!field && (
-                      <StatusBadge tone="amber" className="ml-2">
+                      <StatusBadge tone={unmappedTone} className="ml-2">
                         Not imported
                       </StatusBadge>
                     )}

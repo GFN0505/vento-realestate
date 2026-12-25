@@ -6,14 +6,14 @@ import { chooseRole, pasteEmails, uniqueAddress } from '../support/team'
 
 // J-ONB-01 step 7: the setup checklist on Home, for owners and admins.
 
-test('a new owner sees three of six done, with the other companies, Invite your team and the first project open', async ({
+test('a new owner sees three of seven done, with the other companies, Invite your team, the first project and the books open', async ({
   page,
 }) => {
   const owner = createMemberFixture()
   await signInWithTotp(page, owner)
 
   const card = page.getByRole('region', { name: 'Finish setting up' })
-  await expect(card).toContainText('3 of 6 done')
+  await expect(card).toContainText('3 of 7 done')
   await expect(card).toContainText('3 steps done')
   await expect(card).toContainText('two-step sign-in')
   await expect(card.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute(
@@ -23,6 +23,12 @@ test('a new owner sees three of six done, with the other companies, Invite your 
   await expect(card.getByText('Add your other companies (SPVs), to do')).toBeVisible()
   await expect(card.getByText('Invite your team, to do')).toBeVisible()
   await expect(card.getByText('Create your first project, to do')).toBeVisible()
+  // Accounting is on for internal organizations: Finance slice 3's step, linking to Books settings.
+  await expect(card.getByText(/^Start your books for .+, to do$/)).toBeVisible()
+  await expect(card.getByRole('link', { name: 'Start books' })).toHaveAttribute(
+    'href',
+    /\/finance\/accounting\/books\?entity=/,
+  )
 })
 
 test('Invite people opens the invite sheet over Home, and sending, then answering the companies step and adding a project, leaves only Add units', async ({
@@ -41,10 +47,10 @@ test('Invite people opens the invite sheet over Home, and sending, then answerin
   await sheet.getByRole('button', { name: 'Send invitation', exact: true }).click()
 
   await expect(page.getByText(/^Invitation sent to /)).toBeVisible()
-  await expect(card).toContainText('4 of 6 done')
+  await expect(card).toContainText('4 of 7 done')
   // This organization runs one company.
   await card.getByRole('button', { name: 'We only have one company' }).click()
-  await expect(card).toContainText('5 of 6 done')
+  await expect(card).toContainText('5 of 7 done')
   // The last open step has no button on the card: the project is made in Projects.
   await page.goto('/projects?sheet=new')
   const project = page.getByRole('dialog', { name: 'New project' })
@@ -59,7 +65,7 @@ test('Invite people opens the invite sheet over Home, and sending, then answerin
   await page.goto('/')
   // A project brings Sales' step: its units are added in Sales (units-and-prices.spec.ts
   // finishes the checklist there).
-  await expect(card).toContainText('6 of 7 done')
+  await expect(card).toContainText('6 of 8 done')
   await expect(card).toContainText('Add units')
   await expect(page.getByRole('heading', { name: HOME_GREETING })).toBeVisible()
 })

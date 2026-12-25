@@ -9,10 +9,10 @@ import { can } from '@/lib/permissions'
  * by the route tree's guards, so no copy beyond the labels and no other import.
  */
 
-export type AccountingPath = '/finance/accounting/chart'
+export type AccountingPath = '/finance/accounting/chart' | '/finance/accounting/books'
 
 export type AccountingItem = {
-  key: 'chart'
+  key: 'chart' | 'books'
   label: string
   /** The phone list's second line. */
   summary: string
@@ -26,6 +26,13 @@ export const ACCOUNTING_ITEMS: readonly AccountingItem[] = [
     label: 'Chart of accounts',
     summary: 'The accounts every company posts to',
     to: '/finance/accounting/chart',
+    feature: 'finance.ledger',
+  },
+  {
+    key: 'books',
+    label: 'Books settings',
+    summary: 'Start date, VAT on costs and opening balances',
+    to: '/finance/accounting/books',
     feature: 'finance.ledger',
   },
 ]
@@ -64,6 +71,14 @@ export function canChangeChart(access: Access & Pick<NavAccess, 'allEntities'>):
 
 /** Switching an account on or off needs Accounting edit in that company (any company in scope). */
 export function canSwitchAccounts(access: Access): boolean {
+  return canOpenAccounting(access) && can(access.permissions, 'accounting', 'edit')
+}
+
+/**
+ * Books settings and opening balances (Finance slice 3): changing them needs Accounting edit; the
+ * server checks the company.
+ */
+export function canEditBooks(access: Access): boolean {
   return canOpenAccounting(access) && can(access.permissions, 'accounting', 'edit')
 }
 

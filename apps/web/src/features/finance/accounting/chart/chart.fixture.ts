@@ -21,6 +21,8 @@ export function account(n: number, patch: Partial<AccountRow> = {}): AccountRow 
     subtype: 'operating_expense',
     parentId: null,
     isControl: false,
+    underControl: false,
+    requiredDimensions: [],
     revalues: false,
     currency: null,
     bankAccount: null,
@@ -55,6 +57,7 @@ export const WEMA = account(4, {
   class: 'asset',
   subtype: 'bank',
   parentId: BANK_NGN.id,
+  requiredDimensions: ['bank_account'],
   bankAccount: { id: id(90), entityId: VICTORIA, label: 'Wema Bank ··6789' },
 })
 

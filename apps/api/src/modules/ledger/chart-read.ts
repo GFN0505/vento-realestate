@@ -6,6 +6,7 @@ import {
   CHART_TEMPLATE_VERSION,
   type ChartList,
   type Currency,
+  type LedgerDimension,
   type listChartInput,
   type PostingRole,
 } from '@vento/shared'
@@ -41,6 +42,8 @@ type Raw = {
   subtype: AccountSubtype
   parent_id: string | null
   is_control: boolean
+  under_control: boolean
+  required_dimensions: LedgerDimension[]
   revalues: boolean
   currency: Currency | null
   collection_account_id: string | null
@@ -98,6 +101,8 @@ async function pageRows(tx: DbOrTx, where: SQL, limit: number, offset: number): 
       group by r.account_id
     )
     select a.id, a.code, a.name, a.class, a.subtype, a.parent_id, a.is_control, a.revalues,
+      coalesce(p.is_control, false) as under_control,
+      a.required_dimensions::text[] as required_dimensions,
       a.currency, a.collection_account_id, a.entity_id, ca.bank_name, ca.account_number,
       a.archived_at is not null as archived, a.version,
       coalesce(roles.roles, '{}') as roles,
@@ -107,6 +112,7 @@ async function pageRows(tx: DbOrTx, where: SQL, limit: number, offset: number): 
           and l.entity_id = e.id and l.account_id = a.id
         where e.organization_id = a.organization_id) as has_lines
     from ledger_accounts a
+    left join ledger_accounts p on p.organization_id = a.organization_id and p.id = a.parent_id
     left join collection_accounts ca
       on ca.organization_id = a.organization_id and ca.id = a.collection_account_id
     left join roles on roles.account_id = a.id
@@ -167,6 +173,8 @@ function toRow(r: Raw, off: string[]): AccountRow {
     subtype: r.subtype,
     parentId: r.parent_id,
     isControl: r.is_control,
+    underControl: r.under_control,
+    requiredDimensions: r.required_dimensions,
     revalues: r.revalues,
     currency: r.currency,
     bankAccount: bank,

@@ -4,6 +4,7 @@ import {
   accountingItems,
   accountingLanding,
   canChangeChart,
+  canEditBooks,
   canOpenAccounting,
   canSwitchAccounts,
 } from './accounting-nav'
@@ -22,9 +23,12 @@ const access = (
 })
 
 describe('Accounting access', () => {
-  it('opens for Finance with the flag, and lists the chart', () => {
+  it('opens for Finance with the flag, and lists the chart and Books settings', () => {
     expect(canOpenAccounting(access('finance'))).toBe(true)
-    expect(accountingItems(access('finance')).map((i) => i.label)).toEqual(['Chart of accounts'])
+    expect(accountingItems(access('finance')).map((i) => i.label)).toEqual([
+      'Chart of accounts',
+      'Books settings',
+    ])
   })
 
   it('stays shut without finance.ledger, for a Viewer, and for someone limited to projects', () => {
@@ -40,10 +44,16 @@ describe('Accounting access', () => {
     expect(canSwitchAccounts(access('viewer'))).toBe(false)
   })
 
-  it('lands on the only section, phone or not, and 404s with none', () => {
+  it('changes the books with Accounting edit; a Viewer only reads', () => {
+    expect(canEditBooks(access('finance', { allEntities: false }))).toBe(true)
+    expect(canEditBooks(access('viewer'))).toBe(false)
+  })
+
+  it('lands on the first section on a computer, the section list on a phone, 404 with none', () => {
     const items = accountingItems(access('finance'))
-    expect(accountingLanding(items, true)).toBe('/finance/accounting/chart')
+    expect(accountingLanding(items, true)).toBe('list')
     expect(accountingLanding(items, false)).toBe('/finance/accounting/chart')
+    expect(accountingLanding(items.slice(0, 1), true)).toBe('/finance/accounting/chart')
     expect(accountingLanding([], false)).toBeNull()
   })
 })

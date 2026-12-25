@@ -147,16 +147,20 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`${detail.approveLabel}?`}
-        confirmLabel={detail.approveLabel}
+        title={detail.summary.confirm?.title ?? `${detail.approveLabel}?`}
+        confirmLabel={detail.summary.confirm?.label ?? detail.approveLabel}
         pending={pending}
         onConfirm={() => {
           setConfirming(false)
           decide.mutate({ ...base, decision: 'approve', comment: trimmed || undefined })
         }}
       >
-        {amount ? `${detail.summary.title} · ${amount}. ` : `${detail.summary.title}. `}
-        This can't be undone once it's approved.
+        {detail.summary.confirm?.body ?? (
+          <>
+            {amount ? `${detail.summary.title} · ${amount}. ` : `${detail.summary.title}. `}
+            This can't be undone once it's approved.
+          </>
+        )}
       </ConfirmDialog>
     </div>
   )

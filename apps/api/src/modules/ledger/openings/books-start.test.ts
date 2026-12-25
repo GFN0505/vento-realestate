@@ -158,7 +158,7 @@ describe('approval', T, () => {
       const round = await getOpenings(w.tunde.ctx, w.victoria.id)
       expect(round).toMatchObject({
         status: 'posted',
-        posted: { number: 'JE-0001' },
+        posted: { number: 'JE-0001', approvedBy: expect.any(String) },
         canAdjust: true,
         workedOut: [{ kind: 'buyer_money_held', count: 1, ngn: '10000000.00' }],
         balanced: true,

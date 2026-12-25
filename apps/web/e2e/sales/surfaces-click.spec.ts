@@ -303,7 +303,7 @@ test('⌘K: Go to Units and Price lists, Add units, New price list, a unit found
   )
 })
 
-test("the setup checklist's last step opens Add units, and cancelling leaves it to do", async ({
+test("the setup checklist's units step opens Add units, and cancelling leaves it to do", async ({
   page,
 }) => {
   const owner = createMemberFixture()

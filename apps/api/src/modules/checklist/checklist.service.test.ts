@@ -14,7 +14,7 @@ import {
   startBooks,
 } from '@/test/factories'
 import { getChecklist, hideChecklist, showChecklist } from './checklist.service'
-import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist, START_BOOKS_ITEM } from './items'
+import { CHECKLIST_ITEMS, type ChecklistEntry, evaluateChecklist } from './items'
 
 const DAY = 24 * 3600_000
 const alwaysOpen: ChecklistEntry = {
@@ -122,8 +122,11 @@ describe('setup checklist', () => {
       const project = await createProject(tx, org, { entityId: first.id })
       // Sales slice 1's "Add units" item is done too.
       await createUnits(tx, org, project)
-      await createEntity(tx, org, { name: 'Lekki Pearl Estates Ltd' })
+      const lekki = await createEntity(tx, org, { name: 'Lekki Pearl Estates Ltd' })
       await createMember(tx, org, { role: 'sales' })
+      // Finance slice 3's "Start your books" too, for both companies.
+      await startBooks(tx, org, first.id, { startOn: '2026-10-31' })
+      await startBooks(tx, org, lekki.id, { startOn: '2026-10-31' })
       const ctx = await contextFor(tx, org.owner, org)
       // 10:00 Lagos; 23:30 UTC the same evening is already the next day in Lagos.
       const morning = new Date('2026-11-26T09:00:00Z')
@@ -314,18 +317,21 @@ describe('setup checklist', () => {
       }))
   })
 
-  describe('start your books (Finance slice 3, shown from PR 4)', () => {
+  describe('start your books (Finance slice 3)', () => {
     const books = async (ctx: Awaited<ReturnType<typeof contextFor>>) =>
-      (await getChecklist(ctx, new Date(), [...CHECKLIST_ITEMS, START_BOOKS_ITEM])).items.find(
-        (i) => i.key === 'start_books',
-      )
+      (await getChecklist(ctx)).items.find((i) => i.key === 'start_books')
 
-    it('is not on the checklist until its screens are built', () =>
+    it('is on the checklist, after the units step, with Accounting available', () =>
       withRollback(async (tx) => {
         const org = await createOrganization(tx)
         await createEntity(tx, org)
-        const items = (await getChecklist(await contextFor(tx, org.owner, org))).items
-        expect(items.map((i) => i.key)).not.toContain('start_books')
+        const keys = (await getChecklist(await contextFor(tx, org.owner, org))).items.map(
+          (i) => i.key,
+        )
+        expect(keys.at(-1)).toBe('start_books')
+        const starter = await createOrganization(tx, { planKey: 'starter' })
+        await createEntity(tx, starter)
+        expect(await books(await contextFor(tx, starter.owner, starter))).toBeUndefined()
       }))
 
     it('names the first company still to start, and ticks itself once every one has', () =>

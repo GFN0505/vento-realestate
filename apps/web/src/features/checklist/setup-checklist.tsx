@@ -5,14 +5,14 @@ import { useMe } from '@vento/ui/account/use-me'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { cn } from '@vento/ui/lib/utils'
 import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
-import { CheckIcon, EllipsisIcon, PlusIcon, UserPlusIcon } from 'lucide-react'
+import { BookOpenIcon, CheckIcon, EllipsisIcon, PlusIcon, UserPlusIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { toast } from 'sonner'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { preloadCompanySheet, preloadInvite, shellUi } from '@/features/shell/shell-ui'
 import { client } from '@/lib/orpc'
-import { ALL_DONE_LINE, CHECKLIST_COPY, unitsLabel } from './checklist-copy'
+import { ALL_DONE_LINE, booksLabel, CHECKLIST_COPY, unitsLabel } from './checklist-copy'
 import { checklistQuery } from './checklist-queries'
 
 export const checklistMenuTrigger =
@@ -134,7 +134,12 @@ function Tick({ done }: { done: boolean }) {
 function ChecklistRow({ item }: { item: ChecklistItem }) {
   const copy = CHECKLIST_COPY[item.key]
   const detail = copy.open
-  const label = item.key === 'first_units' ? unitsLabel(item.project) : copy.label
+  const label =
+    item.key === 'first_units'
+      ? unitsLabel(item.project)
+      : item.key === 'start_books'
+        ? booksLabel(item.entity)
+        : copy.label
   return (
     <li
       className={cn(
@@ -145,7 +150,8 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
     >
       <Tick done={false} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium text-sm">
+        {/* Two lines before it cuts: "Start your books for Parkview Residences SPV Ltd". */}
+        <span className="line-clamp-2 font-medium text-sm" title={label}>
           {label}
           <span className="sr-only">, to do</span>
         </span>
@@ -160,6 +166,17 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
         >
           <PlusIcon aria-hidden className="size-3.5" />
           Add units
+        </Link>
+      )}
+      {!item.done && item.key === 'start_books' && (
+        <Link
+          to="/finance/accounting/books"
+          search={{ entity: item.entity?.id }}
+          preload="intent"
+          className={rowAction}
+        >
+          <BookOpenIcon aria-hidden className="size-3.5" />
+          Start books
         </Link>
       )}
       {!item.done && item.key === 'invite_team' && (

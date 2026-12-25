@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
+  BookCheckIcon,
   BookOpenIcon,
   BookPlusIcon,
   CalendarClockIcon,
@@ -9,8 +10,13 @@ import {
   LoaderCircleIcon,
   ReceiptIcon,
   ReceiptTextIcon,
+  ScaleIcon,
 } from 'lucide-react'
-import { canChangeChart, canOpenAccounting } from '@/features/finance/accounting/accounting-nav'
+import {
+  canChangeChart,
+  canEditBooks,
+  canOpenAccounting,
+} from '@/features/finance/accounting/accounting-nav'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 import { can } from '@/lib/permissions'
@@ -26,6 +32,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/receipts',
   '/finance/bank-accounts',
   '/finance/accounting/chart',
+  '/finance/accounting/books',
 ] as const
 const SUBSCRIPTION_ROUTE = '/_app/_shell/sales/subscriptions/{-$subscriptionId}'
 
@@ -41,7 +48,8 @@ function useSubscriptionPageId(): string | undefined {
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
- * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company) and receipts the server
+ * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
+ * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
  */
@@ -53,6 +61,17 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
   const canEdit = viewable && can(access.permissions, 'finance', 'edit')
   const accounting = viewable && canOpenAccounting(access)
   const changeChart = accounting && canChangeChart(access)
+  const editBooks = accounting && canEditBooks(access)
+  // The picked company's books: started ones offer Adjust opening balances instead.
+  const entity = useRouterState({
+    select: (st) => (st.location.search as { entity?: string }).entity,
+  })
+  const books = useQuery({
+    ...orpc.accounting.books.get.queryOptions({ input: { entityId: entity ?? '' } }),
+    enabled: editBooks && Boolean(entity),
+    staleTime: 30_000,
+  }).data
+  const started = books !== undefined && books.state !== 'not_started'
   const subscriptionId = useSubscriptionPageId()
   const q = useDebouncedValue(search.trim(), 200)
   const asking = viewable && q.length >= MIN_SEARCH
@@ -174,6 +193,42 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           >
             <BookPlusIcon aria-hidden />
             Add account to the chart
+          </CommandItem>
+        )}
+        {accounting && (
+          <CommandItem
+            value="finance:books"
+            keywords={[
+              'Go to Books settings',
+              'accounting start date vat on costs opening balances',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/accounting/books',
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <BookCheckIcon aria-hidden />
+            Go to Books settings
+          </CommandItem>
+        )}
+        {editBooks && (
+          <CommandItem
+            value="finance:start-books"
+            keywords={[
+              started ? 'Adjust opening balances' : 'Start the books',
+              'opening balances trial balance import go live ledger',
+            ]}
+            onSelect={go(() =>
+              // With a company picked, straight to its opening balances; else pick one first.
+              entity
+                ? router.navigate({ to: '/finance/accounting/books/opening', search: { entity } })
+                : router.navigate({ to: '/finance/accounting/books' }),
+            )}
+          >
+            <ScaleIcon aria-hidden />
+            {started ? 'Adjust opening balances' : 'Start the books'}
           </CommandItem>
         )}
       </CommandGroup>

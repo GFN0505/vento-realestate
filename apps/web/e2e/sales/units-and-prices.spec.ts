@@ -196,7 +196,7 @@ test("a new owner's last setup step is Add units, and adding them finishes the c
   ).toBeVisible()
 
   await page.goto('/')
-  await expect(card).toContainText('6 of 7 done')
+  await expect(card).toContainText('6 of 8 done')
   await expect(card.getByText('Add units to Victoria Gardens Phase 2, to do')).toBeVisible()
   await card.getByRole('link', { name: 'Add units' }).click()
   const sheet = page.getByRole('dialog', { name: 'Add units' })
@@ -212,5 +212,7 @@ test("a new owner's last setup step is Add units, and adding them finishes the c
   await expect(page.getByText('4 units added to Victoria Gardens Phase 2')).toBeVisible()
 
   await page.goto('/')
-  await expect(card).toContainText("You're set up")
+  // Only the books are left (Finance slice 3: Accounting is on for internal organizations).
+  await expect(card).toContainText('7 of 8 done')
+  await expect(card.getByText(/^Start your books for .+, to do$/)).toBeVisible()
 })

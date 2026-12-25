@@ -131,16 +131,33 @@ export async function importOpeningLines(ctx: OpeningsCtx, input: Input): Promis
         memo: p.memo,
       })
       if (isRefusal(checked)) {
-        problem(
-          checked.field === 'counterparty' ? 'otherCompany' : checked.field,
-          checked.error.message,
-        )
+        // A row has no picker beside it: name the account that needs the project.
+        const words =
+          (checked.error.data as { reason?: string } | undefined)?.reason === 'project_needed'
+            ? `${p.code} needs a project`
+            : checked.error.message
+        problem(checked.field === 'counterparty' ? 'otherCompany' : checked.field, words)
         continue
       }
       planned.push({ row: p.row, line: checked })
     }
     if (problems.length > 0) {
       return { ok: false, problems: problems.sort((a, b) => a.row - b.row) }
+    }
+    const left = () =>
+      [...skipped.entries()].map(([code, sk]) => ({
+        code,
+        ngn: toMoneyString(sk.net.abs()),
+        why: workedOutSkippedMessage(sk.kind),
+      }))
+    // Checking only: the answer an import would give, with the round as it is.
+    if (input.check) {
+      return {
+        ok: true,
+        round: await readRound(tx, ctx, round),
+        added: planned.length,
+        skipped: left(),
+      }
     }
     const replaced = (await typedRows(tx, ctx.organizationId, round.id)).length
     await tx
@@ -178,11 +195,7 @@ export async function importOpeningLines(ctx: OpeningsCtx, input: Input): Promis
       ok: true,
       round: await readRound(tx, ctx, after),
       added: planned.length,
-      skipped: [...skipped.entries()].map(([code, s]) => ({
-        code,
-        ngn: toMoneyString(s.net.abs()),
-        why: workedOutSkippedMessage(s.kind),
-      })),
+      skipped: left(),
     }
   })
 }

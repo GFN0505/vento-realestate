@@ -246,6 +246,11 @@ export const approvalSummary = z.object({
   note: z.string().nullish(),
   /** Set by plug-ins whose record opens on its own screen. Optional: older summaries parse. */
   subjectRef: approvalSubjectRef.nullish(),
+  /**
+   * An irreversible action's confirm in the plug-in's words ("Start Victoria Gardens Dev. Ltd's
+   * books?"), else the generic one. Optional: older summaries parse.
+   */
+  confirm: z.object({ title: z.string(), body: z.string(), label: z.string() }).nullish(),
 })
 export type ApprovalSummary = z.infer<typeof approvalSummary>
 

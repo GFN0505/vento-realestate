@@ -134,26 +134,21 @@ export const CHECKLIST_ITEMS: readonly ChecklistEntry[] = [
       return { done: true, detail: `${n} in ${where}`, ...(project && { project }) }
     },
   },
-]
-
-/**
- * "Start your books for {company}" → Books settings (Finance slice 3), until every company in the
- * viewer's scope has started. Held out of CHECKLIST_ITEMS until slice 3 PR 4 builds the Books
- * settings and Opening balances screens it opens; PR 4 adds it to the list (its facts and copy
- * are ready and tested now).
- */
-export const START_BOOKS_ITEM: ChecklistEntry = {
-  key: 'start_books',
-  feature: 'finance.ledger',
-  visibleTo: (v) => v.startsBooks,
-  relevant: (f) => f.booksCompanies > 0,
-  check: (f) => {
-    const entity = f.firstUnstartedCompany ?? undefined
-    if (entity) return { done: false, detail: null, entity }
-    const n = f.booksStarted === 1 ? '1 company' : `${f.booksStarted} companies`
-    return { done: true, detail: `Started for ${n}` }
+  {
+    // "Start your books for {company}" → Books settings (Finance slice 3), until every company in
+    // the viewer's scope has started.
+    key: 'start_books',
+    feature: 'finance.ledger',
+    visibleTo: (v) => v.startsBooks,
+    relevant: (f) => f.booksCompanies > 0,
+    check: (f) => {
+      const entity = f.firstUnstartedCompany ?? undefined
+      if (entity) return { done: false, detail: null, entity }
+      const n = f.booksStarted === 1 ? '1 company' : `${f.booksStarted} companies`
+      return { done: true, detail: `Started for ${n}` }
+    },
   },
-}
+]
 
 /** The items this organization has the features for and this viewer may see, evaluated. */
 export function evaluateChecklist(

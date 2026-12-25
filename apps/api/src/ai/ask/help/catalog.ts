@@ -33,6 +33,7 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/reverse-a-receipt.md': area(['finance'], 'finance', 'receipts'),
   'finance/see-where-the-money-stands.md': area(['finance'], 'finance', 'finance_overview'),
   'finance/set-up-payment-plans.md': area(['finance'], 'finance'),
+  'finance/start-your-books.md': area(['finance.ledger'], 'accounting'),
   'finance/statement-of-account.md': area(['finance'], 'finance', 'subscriptions'),
   'finance/turn-on-automatic-reminders.md': area(['finance'], 'finance'),
 

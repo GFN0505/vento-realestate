@@ -14,6 +14,9 @@ import { rememberAccount } from './account-memory'
 import { outcomeLines } from './outcome-words'
 import { parseRecord, type RecordValues } from './record-values'
 
+/** Refusals about the received date (Finance slices 2 and 3), said at the field. */
+const DATE_REASONS = new Set(['books_before_start', 'books_locked'])
+
 export type Duplicate = { id: string; number: string; message: string }
 
 /** The match a `possible_duplicate_receipt` carries ("RCT-0031 has the same reference…"). */
@@ -92,6 +95,10 @@ export function useRecord(
       if (!out.held) recordedToast(out, outcome)
       onDone(out, outcome)
     } catch (caught) {
+      // The books' start or a locked month: said under the date, with everything typed kept.
+      if (DATE_REASONS.has(errorReason(caught) ?? '')) {
+        return { problems: { receivedOn: apiErrorMessage(caught) } }
+      }
       const match = duplicateOf(caught)
       if (match) setDuplicate(match)
       else setError(caught)

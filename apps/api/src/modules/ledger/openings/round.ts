@@ -402,16 +402,22 @@ export function totalsOf(lines: readonly Pick<DraftLine, 'side' | 'ngn'>[]) {
 }
 
 /** What came back: the last request that ended without posting, in the words it ended with. */
-async function cameBackNote(tx: DbOrTx, organizationId: string, requestId: string) {
+async function cameBackNote(
+  tx: DbOrTx,
+  organizationId: string,
+  requestId: string,
+  viewerMemberId: string,
+): Promise<{ note: string; cancelled: boolean } | null> {
   const result = await tx.execute<{
     status: string
     ended_reason: string | null
     maker_name: string
+    maker_member_id: string
     decided_by: string | null
     comment: string | null
     note: string | null
   }>(sql`
-    select q.status::text, q.ended_reason::text, q.maker_name,
+    select q.status::text, q.ended_reason::text, q.maker_name, q.maker_member_id,
       (select d.member_name from approval_decisions d where d.organization_id = q.organization_id
         and d.request_id = q.id and d.decision = 'reject' order by d.created_at desc limit 1)
         as decided_by,
@@ -427,15 +433,23 @@ async function cameBackNote(tx: DbOrTx, organizationId: string, requestId: strin
   if (!r) return null
   if (r.status === 'rejected') {
     const by = r.decided_by ?? 'the approver'
-    return r.comment ? `Rejected by ${by}: ${r.comment}` : `Rejected by ${by}.`
+    const note = r.comment ? `Rejected by ${by}: ${r.comment}` : `Rejected by ${by}.`
+    return { note, cancelled: false }
   }
   if (r.status === 'expired') {
-    return r.ended_reason === 'stale' ? (r.note ?? OPENINGS_CHANGED_MESSAGE) : APPROVAL_COPY.expired
+    const note =
+      r.ended_reason === 'stale' ? (r.note ?? OPENINGS_CHANGED_MESSAGE) : APPROVAL_COPY.expired
+    return { note, cancelled: false }
   }
   if (r.status === 'cancelled') {
-    return r.ended_reason === 'maker_left'
-      ? cancelledForLeaverText(r.maker_name)
-      : `Cancelled by ${r.maker_name}.`
+    if (r.ended_reason === 'maker_left') {
+      return { note: cancelledForLeaverText(r.maker_name), cancelled: true }
+    }
+    const mine = r.maker_member_id === viewerMemberId
+    return {
+      note: mine ? 'You cancelled the request.' : `Cancelled by ${r.maker_name}.`,
+      cancelled: true,
+    }
   }
   return null
 }
@@ -479,6 +493,20 @@ async function personName(tx: DbOrTx, userId: string | null): Promise<string> {
     sql`select name from users where id = ${userId}`,
   )
   return result.rows[0]?.name ?? 'Someone'
+}
+
+/** Who approved the post: the request's last approver, else the only owner who sent it. */
+async function approverName(tx: DbOrTx, organizationId: string, round: RoundRow) {
+  if (round.approvalRequestId) {
+    const result = await tx.execute<{ name: string }>(sql`
+      select member_name as name from approval_decisions
+      where organization_id = ${organizationId} and request_id = ${round.approvalRequestId}
+        and decision = 'approve'
+      order by position desc limit 1
+    `)
+    if (result.rows[0]) return result.rows[0].name
+  }
+  return personName(tx, round.sentByUserId)
 }
 
 async function entryNumber(tx: DbOrTx, organizationId: string, entryId: string) {
@@ -527,7 +555,7 @@ export async function readRound(
         : null,
     cameBack:
       round.status === 'draft' && round.lastApprovalRequestId
-        ? await cameBack(tx, org, round.lastApprovalRequestId)
+        ? await cameBack(tx, org, round.lastApprovalRequestId, ctx.member.id)
         : null,
     posted:
       round.status === 'posted' && round.entryId && round.postedAt
@@ -535,6 +563,7 @@ export async function readRound(
             entryId: round.entryId,
             number: journalRef(await entryNumber(tx, org, round.entryId)),
             at: round.postedAt.toISOString(),
+            approvedBy: await approverName(tx, org, round),
           }
         : null,
     canAdjust:
@@ -560,7 +589,7 @@ function ratesNotAtStart(typed: readonly TypedRow[], startOn: string) {
   )
 }
 
-async function cameBack(tx: DbOrTx, organizationId: string, requestId: string) {
-  const note = await cameBackNote(tx, organizationId, requestId)
-  return note ? { requestId, note } : null
+async function cameBack(tx: DbOrTx, organizationId: string, requestId: string, viewer: string) {
+  const back = await cameBackNote(tx, organizationId, requestId, viewer)
+  return back ? { requestId, ...back } : null
 }

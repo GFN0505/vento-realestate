@@ -103,9 +103,16 @@ describe('finance.opening_balances.post', () => {
         ['Company', w.victoria.name],
         ['Start', expect.stringMatching(/^after \d{1,2} \w{3} \d{4}$/)],
         ['Typed lines', '1'],
-        ['Buyer money held', '₦10,000,000.00 · worked out from 1 sales'],
+        ['Buyer money held', '₦10,000,000.00 · worked out from 1 sale'],
         ['Balanced', 'Yes'],
       ])
+      expect(described.summary.confirm).toEqual({
+        title: `Start ${w.victoria.name}'s books?`,
+        body: expect.stringMatching(
+          /^Posts ₦10,000,000\.00 of opening balances dated \d{1,2} \w{3} \d{4}\. Everything after is posted automatically\. Adjust later with another approval\.$/,
+        ),
+        label: 'Approve ₦10,000,000.00',
+      })
     }))
 
   it('says how far off a round is when its figures no longer balance', () =>
