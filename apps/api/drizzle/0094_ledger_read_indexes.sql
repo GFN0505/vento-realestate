@@ -1,0 +1,1 @@
+CREATE INDEX "journal_entries_source_idx" ON "journal_entries" USING btree ("organization_id","entity_id","source_type","entry_date","number");

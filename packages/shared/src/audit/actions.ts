@@ -475,6 +475,11 @@ export const AUDIT_ACTIONS = [
   'finance.books.started',
   'finance.books.caught_up',
   'finance.books.catch_up_stopped',
+  // Finance slice 4 (owner Q2): CSV exports of the ledger. Target the company (`entity`);
+  // `metadata` carries the account id and code (ledger only), the period (`from`, `to` or
+  // `asAt`, `period`) and the row count, never an amount.
+  'finance.trial_balance.exported',
+  'finance.account_ledger.exported',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

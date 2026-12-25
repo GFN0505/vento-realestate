@@ -3,6 +3,7 @@ import { forFeature } from '../common/errors'
 import { financeHome, financeHomeInput } from '../finance/home-schema'
 import { financeOverview, financeOverviewInput } from '../finance/overview-schema'
 import { listOwedInput, owedList } from '../finance/owed-schema'
+import { bankBalances, bankBalancesInput } from '../ledger/views'
 import {
   previewRemindersInput,
   reminderPreview,
@@ -118,6 +119,16 @@ export const collectionAccountsContract = {
   /** finance.edit. Idempotent. CONFLICT `account_taken`. */
   restore: finance.input(collectionAccountById).output(collectionAccountRow),
 }
+
+/**
+ * Finance slice 4 (decision 0073): each asked bank account's ledger balance, at booked rates.
+ * finance.view, on `finance.ledger`; ids outside scope or organization are left out, and a member
+ * limited to projects gets none. PR 2 adds it to `collectionAccountsContract` as `balances` with
+ * its handler (the router must implement every procedure in the tree).
+ */
+export const collectionAccountBalances = forFeature('finance.ledger')
+  .input(bankBalancesInput)
+  .output(bankBalances)
 
 export const receiptsContract = {
   /** finance.create. The Record receipt picker: SUB, buyer, phone or unit. Rate-limited. */

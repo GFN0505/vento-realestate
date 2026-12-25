@@ -1,0 +1,167 @@
+import {
+  grnSourceLabel,
+  type LedgerEvent,
+  type LedgerSource,
+  MANUAL_JOURNAL_SOURCE_LABEL,
+  openingBalanceSourceLabel,
+  openingPositionSourceLabel,
+  REMOVED_SOURCE_LABEL,
+  receiptRef,
+  receiptSourceLabel,
+  refundDueSourceLabel,
+  refundPaidSourceLabel,
+  type SourceRef,
+  type SourceTarget,
+  subscriptionRef,
+} from '@vento/shared'
+import { type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx } from '@/db/client'
+
+// Each entry's source as Journals and the entry show it (Finance slice 4 plan §5 "Sources"): a
+// label naming the record by its reference and, when the record is still there, where it opens.
+// For a page of entries (or lines), one query per source type present, never one per entry.
+// Every read is a left join or a lookup by id within the organization: a register import's Undo
+// deletes its sale and opening rows (decision 0066), so a missing row is worded, never an error.
+
+export type SourceKey = {
+  entryId: string
+  sourceType: LedgerSource
+  sourceId: string
+  event: LedgerEvent
+}
+
+type Found = { label: string; target: SourceTarget | null }
+type Reader = (tx: DbOrTx, organizationId: string, ids: SQL) => Promise<Map<string, Row>>
+type Row = Record<string, unknown> & { id: string }
+
+const REVERSALS: readonly LedgerEvent[] = ['reversed', 'reversed_covered']
+const UNDOS: readonly LedgerEvent[] = ['undone', 'undone_covered']
+
+async function rows(tx: DbOrTx, query: SQL): Promise<Map<string, Row>> {
+  const result = await tx.execute<Row>(query)
+  return new Map(result.rows.map((r) => [r.id, r]))
+}
+
+const READERS: Partial<Record<LedgerSource, Reader>> = {
+  receipt: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, number from receipts where organization_id = ${org} and id in (${ids})`,
+    ),
+  refund: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select f.id, s.id as subscription_id, s.number as sub_no from refunds f
+        join subscriptions s on s.organization_id = f.organization_id and s.id = f.subscription_id
+        where f.organization_id = ${org} and f.id in (${ids})`,
+    ),
+  refund_payment: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select p.id, s.id as subscription_id, s.number as sub_no from refund_payments p
+        join subscriptions s on s.organization_id = p.organization_id and s.id = p.subscription_id
+        where p.organization_id = ${org} and p.id in (${ids})`,
+    ),
+  grn: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, reference, purchase_order_id from goods_receipts
+        where organization_id = ${org} and id in (${ids})`,
+    ),
+  opening_position: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select r.id, s.id as subscription_id, s.number as sub_no from receipts r
+        join subscriptions s on s.organization_id = r.organization_id and s.id = r.subscription_id
+        where r.organization_id = ${org} and r.id in (${ids}) and r.kind = 'opening'`,
+    ),
+  opening_balance: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, round, entity_id from opening_balances
+        where organization_id = ${org} and id in (${ids})`,
+    ),
+}
+
+const sub = (r: Row): SourceTarget => ({
+  kind: 'subscription',
+  subscriptionId: String(r.subscription_id),
+})
+
+/** The label and link of one entry's source, from its row (undefined = gone). */
+export function describeSource(key: SourceKey, r: Row | undefined): Found {
+  const removed = { label: REMOVED_SOURCE_LABEL, target: null }
+  switch (key.sourceType) {
+    case 'receipt':
+      if (!r) return removed
+      return {
+        label: receiptSourceLabel(receiptRef(Number(r.number)), REVERSALS.includes(key.event)),
+        target: { kind: 'receipt', receiptId: r.id },
+      }
+    case 'refund':
+      return r
+        ? { label: refundDueSourceLabel(subscriptionRef(Number(r.sub_no))), target: sub(r) }
+        : removed
+    case 'refund_payment':
+      return r
+        ? { label: refundPaidSourceLabel(subscriptionRef(Number(r.sub_no))), target: sub(r) }
+        : removed
+    case 'grn':
+      if (!r) return removed
+      return {
+        label: grnSourceLabel(String(r.reference), REVERSALS.includes(key.event)),
+        target: {
+          kind: 'purchase_order',
+          purchaseOrderId: String(r.purchase_order_id),
+          goodsReceiptId: r.id,
+        },
+      }
+    case 'opening_position':
+      return {
+        label: openingPositionSourceLabel(
+          r ? subscriptionRef(Number(r.sub_no)) : null,
+          UNDOS.includes(key.event),
+        ),
+        target: r ? sub(r) : null,
+      }
+    case 'opening_balance':
+      if (!r) return removed
+      return {
+        label: openingBalanceSourceLabel(Number(r.round)),
+        target: { kind: 'opening_balances', entityId: String(r.entity_id) },
+      }
+    case 'manual_journal':
+      return { label: MANUAL_JOURNAL_SOURCE_LABEL, target: null }
+  }
+}
+
+/** Each entry's source, by entry id: one query per source type in `keys`. */
+export async function sourceRefs(
+  tx: DbOrTx,
+  organizationId: string,
+  keys: readonly SourceKey[],
+): Promise<Map<string, SourceRef>> {
+  const byType = new Map<LedgerSource, Set<string>>()
+  for (const k of keys) {
+    const set = byType.get(k.sourceType) ?? new Set<string>()
+    set.add(k.sourceId)
+    byType.set(k.sourceType, set)
+  }
+  const found = new Map<LedgerSource, Map<string, Row>>()
+  // One after another: a transaction is one connection, so they would queue anyway.
+  for (const [type, ids] of byType) {
+    const read = READERS[type]
+    if (!read) continue
+    const list = sql.join(
+      [...ids].map((v) => sql`${v}::uuid`),
+      sql`, `,
+    )
+    found.set(type, await read(tx, organizationId, list))
+  }
+  return new Map(
+    keys.map((k) => {
+      const { label, target } = describeSource(k, found.get(k.sourceType)?.get(k.sourceId))
+      return [k.entryId, { type: k.sourceType, event: k.event, label, target }]
+    }),
+  )
+}

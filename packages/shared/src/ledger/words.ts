@@ -242,3 +242,162 @@ export const undoneCoveredDescription = (openingRef: string | null): string =>
   openingRef
     ? `Sales register import undone (was in ${openingRef}, the opening balances)`
     : 'Sales register import undone (was in the opening balances)'
+
+// Finance slice 4: the ledger views (plan §4, §5, §7; spec UI copy). Dates and amounts come in
+// already worded ("12 Dec 2026", "₦29,750,000.00"), so this file stays free of decimal.js.
+
+/** Under every Journals header: JE numbers follow posting order, not dates (decision 0065). */
+export const JOURNALS_ORDER_NOTE = 'Numbered in the order posted'
+
+export const POSTED_AUTOMATICALLY = 'Posted automatically'
+
+/** "Posted 12 Dec 2026, 10:41 by Aisha Bello", or "Posted automatically". */
+export const postedByText = (atText: string, by: string | null): string =>
+  by ? `Posted ${atText} by ${by}` : POSTED_AUTOMATICALLY
+
+/** "Approved by Olumide Bankole" (the opening entry). */
+export const approvedByText = (name: string): string => `Approved by ${name}`
+
+export const ENTRY_BALANCED = 'Balanced'
+
+export const JOURNALS_EMPTY =
+  'No entries yet. Entries appear here as receipts, refunds and goods received are recorded.'
+export const JOURNALS_FILTERED_EMPTY = 'No entries match these filters'
+export const JOURNALS_SEARCH_PLACEHOLDER = 'JE, RCT, GRN or SUB number'
+export const JOURNALS_SEARCH_HINT = 'Search by a JE, RCT, GRN or SUB number, like RCT-0031.'
+export const ENTRY_NOT_FOUND = "This entry isn't in this company's books."
+
+export const PERIOD_ORDER_MESSAGE = 'The start of the period is after its end.'
+
+/** The source chips' words. */
+export const JOURNAL_SOURCE_LABELS = {
+  receipts: 'Receipts',
+  refunds: 'Refunds',
+  goods: 'Goods received',
+  openings: 'Opening balances',
+} as const
+
+// Source labels (plan §5 "Sources"). Each names the record by its reference.
+
+export const receiptSourceLabel = (ref: string, reversal: boolean): string =>
+  reversal ? `Reversal of receipt ${ref}` : `Receipt ${ref}`
+
+export const refundDueSourceLabel = (saleRef: string): string => `Refund due · ${saleRef}`
+
+export const refundPaidSourceLabel = (saleRef: string): string => `Refund paid · ${saleRef}`
+
+export const grnSourceLabel = (ref: string, reversal: boolean): string =>
+  reversal ? `Reversal of goods received ${ref}` : `Goods received ${ref}`
+
+/** A register import's opening; `null` once its Undo removed the sale (decision 0066). */
+export const openingPositionSourceLabel = (saleRef: string | null, undone: boolean): string => {
+  if (saleRef === null) return 'Sales register import · removed by import undo'
+  return undone ? `Sales register import undone · ${saleRef}` : `Sales register import · ${saleRef}`
+}
+
+/** Round 1 is "Opening balances"; later rounds "Opening balances adjustment 2". */
+export const openingBalanceSourceLabel = (round: number): string =>
+  round <= 1 ? 'Opening balances' : `Opening balances adjustment ${round}`
+
+export const MANUAL_JOURNAL_SOURCE_LABEL = 'Manual journal'
+
+/** A source row that isn't there any more (no link). */
+export const REMOVED_SOURCE_LABEL = 'Record removed'
+
+// Reversal sentences (plan §2 "Reversal states").
+
+/** On a mirrored original: "Reversed by JE-0230 on 9 Jan 2027". */
+export const reversedByText = (number: string, onText: string): string =>
+  `Reversed by ${number} on ${onText}`
+
+/** On a mirror: "Reverses JE-0214 of 12 Dec 2026". */
+export const reversesText = (number: string, ofText: string): string =>
+  `Reverses ${number} of ${ofText}`
+
+/**
+ * A reversal posted fresh: "Reverses receipt RCT-0007 of 28 Nov 2026, which is in the opening
+ * balances (JE-0001). Posted as a new entry because there is no entry to mirror."
+ */
+export const coveredReversalText = (
+  label: string,
+  onText: string,
+  openingNumber: string | null,
+): string =>
+  `Reverses ${label} of ${onText}, which is in the opening balances${openingNumber ? ` (${openingNumber})` : ''}. Posted as a new entry because there is no entry to mirror.`
+
+/**
+ * On an original a live reversal posted first: "Posted together with its reversal JE-0102:
+ * RCT-0057 was reversed before the catch-up reached it."
+ */
+export const postedWithReversalText = (reversalNumber: string, ref: string): string =>
+  `Posted together with its reversal ${reversalNumber}: ${ref} was reversed before the catch-up reached it.`
+
+/**
+ * On that reversal, worded by its source type: "Its receipt posted just before it as JE-0101, out
+ * of date order." / "Its goods received posted just before it as JE-0101, out of date order."
+ */
+export const postedEarlyForText = (source: 'receipt' | 'grn', originalNumber: string): string =>
+  `Its ${source === 'grn' ? 'goods received' : 'receipt'} posted just before it as ${originalNumber}, out of date order.`
+
+// The books notice (plan §7 `BooksNotice`), per state.
+
+export const booksNotStartedText = (company: string): string =>
+  `${company}'s books haven't started in Vento Real Estate.`
+
+export const BOOKS_ASK_TO_START =
+  'Start them in Books settings, or ask someone with Accounting edit.'
+
+export const booksSentText = (company: string): string =>
+  `Opening balances for ${company} are waiting for approval. Nothing posts until they're approved.`
+
+/** "Still posting records since 1 Dec 2026 · 120 of 214. Figures will change until it's done." */
+export const booksPostingText = (firstDayText: string, done: number, total: number): string =>
+  `Still posting records since ${firstDayText} · ${done} of ${total}. Figures will change until it's done.`
+
+/** "Posting stopped at receipt RCT-0057, so these figures are missing 94 records." */
+export const booksStoppedText = (label: string, missing: number): string =>
+  `Posting stopped at ${label}, so these figures are missing ${missing} ${missing === 1 ? 'record' : 'records'}.`
+
+// The trial balance and the account ledger (plan §7).
+
+export const DEBITS_EQUAL_CREDITS = 'Debits equal credits'
+
+/** "Debits and credits differ by ₦50,000.00." Never hidden, though 0090's guard prevents it. */
+export const tbDifferenceText = (differenceText: string): string =>
+  `Debits and credits differ by ${differenceText}`
+
+/** "Opening at 1 Dec 2026, the books' first day" or "Opening at 1 Jan 2027". */
+export const tbOpeningText = (fromText: string, booksFirstDay: boolean): string =>
+  booksFirstDay ? `Opening at ${fromText}, the books' first day` : `Opening at ${fromText}`
+
+/** Until slice 6: "December 2026 isn't locked yet. Figures can still change." */
+export const notLockedText = (monthText: string): string =>
+  `${monthText} isn't locked yet. Figures can still change.`
+
+/** The retained earnings row: "Includes ₦X result of earlier years". */
+export const earlierYearsText = (amountText: string): string =>
+  `Includes ${amountText} result of earlier years`
+
+export const OPENING_EQUITY_NOT_NIL = 'Opening balance equity should be nil'
+
+export const balanceBroughtForwardText = (amountText: string): string =>
+  `Balance brought forward ${amountText}`
+
+export const PICK_AN_ACCOUNT = 'Pick an account to see its lines.'
+
+/** "No entries on 1100-01 Wema Bank ··6789 from 1 to 25 Dec 2026." */
+export const accountEmptyText = (account: string, periodText: string): string =>
+  `No entries on ${account} ${periodText}.`
+
+export const ACCOUNT_OFF_IN_COMPANY = 'Off in this company'
+
+export const NO_CURRENCY_AMOUNT = 'No currency amount (adjustment)'
+
+export const AT_BOOKED_RATES = 'at booked rates'
+
+/** "Narrow the dates to export. This period has 64,210 lines." */
+export const tooManyLinesToExportMessage = (countText: string): string =>
+  `Narrow the dates to export. This period has ${countText} lines.`
+
+/** Bank accounts, before the company's books start. */
+export const BALANCES_ONCE_STARTED = 'Balances show once the books start'

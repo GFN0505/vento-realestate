@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
+import { cashTile } from '../ledger/views'
 import { OVERDUE_BUCKETS } from '../payments/catalog'
 import { overdueTotals } from '../sales/overdue-schema'
 
@@ -74,4 +75,12 @@ export const financeOverview = z.object({
   collected: collectedTile.optional(),
   owed: owedTile.optional(),
 })
+
+/**
+ * The overview with Finance slice 4's Cash tile (decision 0073): ledger balances of the bank
+ * accounts in scope; needs `finance.ledger`, absent for members limited to projects and when no
+ * company has started. PR 2 makes this the procedure's output with the tile's reader in
+ * `OVERVIEW_TILES` (the registry needs a reader for every key).
+ */
+export const financeOverviewWithCash = financeOverview.extend({ cash: cashTile.optional() })
 export type FinanceOverview = z.infer<typeof financeOverview>

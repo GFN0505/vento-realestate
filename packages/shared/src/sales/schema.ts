@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { approvalReason } from '../approvals/outcome'
 import { auditActor, auditFieldChange } from '../audit/schema'
-import { money } from '../common/money'
+import { ledgerTotal, money } from '../common/money'
 import { id, isoDate, paginated, paginationInput } from '../common/schemas'
 import {
   HIDDEN_CHARACTERS_IN_TEXT_MESSAGE,
@@ -400,7 +400,7 @@ export const salesHomeInput = z.strictObject({
 
 const moneyText = z.string().regex(/^\d{1,12}\.\d{2}$/)
 /** A sum of prices (Home, a run's value): it may pass numeric(14,2)'s ₦1tn. */
-const totalText = z.string().regex(/^\d{1,18}\.\d{2}$/)
+const totalText = ledgerTotal
 const sizeText = z.string().regex(/^\d{1,8}\.\d{2}$/)
 const percentStored = z.string().regex(/^\d{1,3}\.\d{4}$/)
 const named = z.object({ id, name: z.string() })

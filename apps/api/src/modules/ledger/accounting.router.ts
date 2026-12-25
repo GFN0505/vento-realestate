@@ -23,6 +23,8 @@ import {
 } from './openings/draft'
 import { importOpeningLines } from './openings/import'
 import { sendOpenings } from './openings/send'
+import { entryLinesPage, getEntry } from './views/entry'
+import { listJournals } from './views/journals'
 
 // Accounting (Finance slice 2 plan §6, owner Q2). `member.accounting.*` rides `finance.ledger`, so
 // the gate answers NOT_FOUND before any permission. Changing the chart needs Accounting edit and
@@ -45,6 +47,9 @@ const tryAgain = requirePermission('accounting', 'edit', 'carry on posting recor
 // The opening balances editor saves a line per Enter; an import or a send is one call each.
 const booksRead = userRateLimit('ledger-books-read', 120)
 const booksWrite = userRateLimit('ledger-books-write', 120)
+// Slice 4's ledger views (plan §6): Accounting view, company level, 120 reads a minute.
+const ledgerView = requirePermission('accounting', 'view', 'see the ledger')
+const viewsRead = userRateLimit('ledger-views-read', 120)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
 
@@ -153,5 +158,22 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(booksWrite)
       .handler(({ context, input }) => adjustOpenings(serviceContext(context), input.entityId)),
+  },
+  journals: {
+    list: member.accounting.journals.list
+      .use(ledgerView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(({ context, input }) => listJournals(serviceContext(context), input)),
+    get: member.accounting.journals.get
+      .use(ledgerView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(({ context, input }) => getEntry(serviceContext(context), input.id)),
+    lines: member.accounting.journals.lines
+      .use(ledgerView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(({ context, input }) => entryLinesPage(serviceContext(context), input)),
   },
 }
