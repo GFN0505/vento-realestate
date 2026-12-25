@@ -277,6 +277,9 @@ export type GuardName =
   | 'ledger_no_truncate'
   // Finance slice 2 PR 3 (0091): the open-date guards on the sources.
   | 'ledger_source_open'
+  // Finance slice 3 (0093): starting the books.
+  | 'opening_balances_flow'
+  | 'opening_balance_lines_draft'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

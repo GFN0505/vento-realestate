@@ -645,6 +645,20 @@
       "when": 1798114996491,
       "tag": "0091_ledger_source_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798137350012,
+      "tag": "0092_books_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798137371781,
+      "tag": "0093_books_start_guards",
+      "breakpoints": true
     }
   ]
 }

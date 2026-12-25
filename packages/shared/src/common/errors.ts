@@ -214,6 +214,15 @@ export const badRequestReason = z.enum([
   'next_due_on',
   /** The months make instalments too small to round ("Use fewer months."). */
   'too_small',
+  // Finance slice 3: starting the books (plan §4).
+  /** A start date that isn't the last day of its month. */
+  'start_not_month_end',
+  /** A start date on or after the month-end before today ("Pick a month-end before today."). */
+  'start_not_past',
+  /** An opening line on an account that needs a project, without one. */
+  'project_needed',
+  /** An opening line on a foreign bank account without its rate, source and date (or the reverse). */
+  'fx_needed',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -733,6 +742,26 @@ export const conflictReason = z.enum([
   'schedule_changed',
   /** The sale's rows don't add up to its money read, or it holds credit beside a balance. */
   'money_mismatch',
+  // Finance slice 3: starting the books (plan §4, §5). Each message names the company.
+  /** Changing the start date while the opening balances wait for approval. */
+  'start_frozen',
+  /** Changing the start date once the books have started. */
+  'books_started',
+  // `not_started` (above) also answers resuming a catch-up or adjusting before the books start.
+  /** Changing opening balances that wait for approval. */
+  'opening_sent',
+  /** A typed opening line on a control account (plan Q5). */
+  'control_account',
+  /** A typed opening line on an account archived or switched off in the company. */
+  'account_off',
+  /** Sending opening balances whose debits and credits differ. */
+  'not_balanced',
+  /** Sending opening balances with no start date. */
+  'start_not_set',
+  /** Opening balances above the entry's 30,000-line limit (plan §12). */
+  'too_many_lines',
+  /** A register import with paid to date, or its Undo, while the openings wait (plan Q1). */
+  'openings_waiting',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -1,4 +1,9 @@
-import { type AccountClass, POSTING_ROLE_LABELS, type PostingRole } from './enums'
+import {
+  type AccountClass,
+  POSTING_ROLE_LABELS,
+  type PostingRole,
+  type WorkedOutKind,
+} from './enums'
 
 // The chart of accounts' words (Finance slice 2 plan §4, §6): class names on screen, and the
 // refusals the API sends, so the server and the web say the same thing. "Company", never "entity".
@@ -63,3 +68,61 @@ export const chartAllCompaniesMessage = (ownerName: string | null): string =>
 
 export const COMPANY_LEVEL_MESSAGE =
   "Accounting is kept per company, so it isn't available to people limited to projects."
+
+// Finance slice 3: starting the books (plan §4, §5, spec UI copy). Each names the company.
+
+/**
+ * The start refusal, for any record dated on or before the start once the opening balances are
+ * sent: "Books for Victoria Gardens Dev. Ltd in Vento Real Estate start on 1 Dec 2026. Date it
+ * later, or ask your accountant to adjust the opening balances."
+ */
+export const booksBeforeStartMessage = (company: string, firstDayText: string): string =>
+  `Books for ${company} in Vento Real Estate start on ${firstDayText}. Date it later, or ask your accountant to adjust the opening balances.`
+
+export const OPENING_SENT_MESSAGE =
+  'These opening balances are waiting for approval. Cancel the request to change them.'
+
+export const OPENINGS_CHANGED_MESSAGE =
+  'The opening balances changed since they were sent. Check them and send again.'
+
+export const OPENINGS_LOCKED_MESSAGE = "Opening balances can't change once a month is locked."
+
+export const PROJECT_NEEDED_MESSAGE = 'Pick the project for this line.'
+
+/** "Debits and credits differ by ₦50,000.00." */
+export const notBalancedMessage = (differenceText: string): string =>
+  `Debits and credits differ by ${differenceText}.`
+
+/**
+ * A typed line on a control account (plan Q5): the four worked-out accounts say where their
+ * figure comes from; trade payables points at accrued expenses; the rest say Vento posts them.
+ */
+export function controlAccountMessage(code: string, name: string): string {
+  if (code === '2200')
+    return 'Buyer money held is worked out by Vento Real Estate from your receipts.'
+  if (code === '2210') {
+    return 'Buyer charges held is worked out by Vento Real Estate from your receipts.'
+  }
+  if (code === '2220') {
+    return 'Refunds payable is worked out by Vento Real Estate from your refunds.'
+  }
+  if (code === '2120') {
+    return 'Goods received not billed is worked out by Vento Real Estate from your deliveries.'
+  }
+  if (code === '2100') {
+    return 'Trade payables is posted by Vento Real Estate. Use accrued expenses for invoices still unpaid at the start.'
+  }
+  return `${name} is posted by Vento Real Estate, so it can't be typed into the opening balances.`
+}
+
+/** Why an imported trial balance row on a worked-out account is left out. */
+export function workedOutSkippedMessage(kind: WorkedOutKind): string {
+  const from = { refunds_payable: 'refunds', goods_not_billed: 'deliveries' } as const
+  return `Worked out by Vento Real Estate from your ${kind in from ? from[kind as keyof typeof from] : 'receipts'}`
+}
+
+/** A register import (or its Undo) while the company's opening balances wait for approval (Q1). */
+export const openingsWaitingMessage = (company: string, undo: boolean): string =>
+  undo
+    ? `Opening balances for ${company} are waiting for approval. Undo this import after they're approved, or cancel the request.`
+    : `Opening balances for ${company} are waiting for approval. Import paid to date after they're approved, or cancel the request.`

@@ -7,8 +7,10 @@ import {
   LEDGER_SOURCE_EVENTS,
   LEDGER_SOURCES,
   MIRROR_EVENTS,
+  OPENING_STATUSES,
   POSTING_OUTCOMES,
   POSTING_ROLES,
+  VAT_ON_COSTS,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -20,6 +22,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -51,6 +54,8 @@ export const ledgerPostingRole = pgEnum('ledger_posting_role', POSTING_ROLES)
 export const ledgerSource = pgEnum('ledger_source', LEDGER_SOURCES)
 export const ledgerEvent = pgEnum('ledger_event', LEDGER_EVENTS)
 export const postingOutcome = pgEnum('posting_outcome', POSTING_OUTCOMES)
+export const vatOnCosts = pgEnum('vat_on_costs', VAT_ON_COSTS)
+export const openingStatus = pgEnum('opening_status', OPENING_STATUSES)
 
 const org = () =>
   uuid()
@@ -250,6 +255,26 @@ export const booksSettings = pgTable(
     startedAt: timestamptz(),
     /** Always a month-end; entries on or before it are refused. */
     lockedThrough: date({ mode: 'string' }),
+    /** How VAT paid on costs is treated on bills dated after the choice (slice 8, Q6). */
+    vatOnCosts: vatOnCosts().notNull().default('add_to_cost'),
+    /** Optimistic concurrency for Books settings. */
+    version: integer().notNull().default(1),
+    // The catch-up (decision 0064, slice 3 plan §6): progress only moves forward (0093's guard).
+    catchUpStartedAt: timestamptz(),
+    catchUpTotal: integer(),
+    catchUpDone: integer().notNull().default(0),
+    /** The last entry date posted so far: the candidates' seek bound. */
+    catchUpThrough: date({ mode: 'string' }),
+    catchUpFinishedAt: timestamptz(),
+    catchUpStoppedAt: timestamptz(),
+    /** `{ source, sourceId, label, code, message }` of the record it stopped on. */
+    catchUpStop: jsonb().$type<{
+      source: string
+      sourceId: string
+      label: string
+      code: string
+      message: string
+    }>(),
     ...timestamps,
   },
   (t) => [
@@ -269,6 +294,18 @@ export const booksSettings = pgTable(
       sql`${t.lockedThrough} is null or (${t.startedAt} is not null
         and ${t.lockedThrough} >= ${t.ledgerStartOn}
         and ${t.lockedThrough} = (date_trunc('month', ${t.lockedThrough}) + interval '1 month - 1 day')::date)`,
+    ),
+    check('books_settings_version_positive', sql`${t.version} >= 1`),
+    check(
+      'books_settings_catch_up',
+      sql`(${t.catchUpStartedAt} is null or ${t.startedAt} is not null)
+        and (${t.catchUpTotal} is null or ${t.catchUpTotal} >= 0)
+        and ${t.catchUpDone} >= 0
+        and (${t.catchUpFinishedAt} is null or ${t.catchUpStartedAt} is not null)`,
+    ),
+    check(
+      'books_settings_catch_up_stop',
+      sql`(${t.catchUpStoppedAt} is null) = (${t.catchUpStop} is null)`,
     ),
   ],
 )
@@ -345,6 +382,11 @@ export const journalEntries = pgTable(
     uniqueIndex('journal_entries_one_reversal')
       .on(t.organizationId, t.sourceType, t.sourceId)
       .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
+    // An imported opening is undone once: mirrored, or posted fresh when it is inside the opening
+    // balances (slice 3 Q2), never both.
+    uniqueIndex('journal_entries_one_undo')
+      .on(t.organizationId, t.sourceType, t.sourceId)
+      .where(sql`${t.event} in ('undone', 'undone_covered')`),
     foreignKey({
       name: 'journal_entries_entity_fk',
       columns: [t.organizationId, t.entityId],
@@ -542,6 +584,9 @@ export const postingLinks = pgTable(
     uniqueIndex('posting_links_one_reversal')
       .on(t.organizationId, t.sourceType, t.sourceId)
       .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
+    uniqueIndex('posting_links_one_undo')
+      .on(t.organizationId, t.sourceType, t.sourceId)
+      .where(sql`${t.event} in ('undone', 'undone_covered')`),
     foreignKey({
       name: 'posting_links_entity_fk',
       columns: [t.organizationId, t.entityId],
@@ -559,5 +604,213 @@ export const postingLinks = pgTable(
       'posting_links_entry_iff_posted',
       sql`(${t.outcome} = 'posted') = (${t.entryId} is not null)`,
     ),
+  ],
+)
+
+/**
+ * A round of a company's opening balances (Finance slice 3 plan §2–§3, decisions 0057 and 0068).
+ * Round 1 starts the books; rounds 2+ adjust them with typed lines only. One open (draft or sent)
+ * round per company. A posted round never changes (0093's guard). The worked-out lines are never
+ * stored: the fingerprint and the counted deliveries, frozen at send, are what `execute` checks.
+ */
+export const openingBalances = pgTable(
+  'opening_balances',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    round: smallint().notNull(),
+    status: openingStatus().notNull().default('draft'),
+    version: integer().notNull().default(1),
+    /** The books' start date, frozen at send. */
+    startOn: date({ mode: 'string' }),
+    /** SHA-256 hex of the canonical worked-out lines, round 1 once sent. */
+    fingerprint: char({ length: 64 }),
+    /** The deliveries the goods received not billed line counted, frozen at send (0068). */
+    countedGrnIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
+    totalDebits: money(),
+    sentAt: timestamptz(),
+    sentByUserId: byUser(),
+    /** The request waiting now. Null while sent only when it ran at once (sole owner). */
+    approvalRequestId: uuid(),
+    /** The last request that ended without posting (its note shows as "came back"). */
+    lastApprovalRequestId: uuid(),
+    entryId: uuid(),
+    postedAt: timestamptz(),
+    createdByUserId: byUser(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('opening_balances_org_id_unique').on(t.organizationId, t.id),
+    // Lines point here with their company, so a line can't sit in another company's round.
+    unique('opening_balances_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    unique('opening_balances_round_unique').on(t.organizationId, t.entityId, t.round),
+    uniqueIndex('opening_balances_one_open')
+      .on(t.organizationId, t.entityId)
+      .where(sql`${t.status} in ('draft', 'sent')`),
+    foreignKey({
+      name: 'opening_balances_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    foreignKey({
+      name: 'opening_balances_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    foreignKey({
+      name: 'opening_balances_last_request_fk',
+      columns: [t.organizationId, t.lastApprovalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    // The opening entry is the round's company's.
+    foreignKey({
+      name: 'opening_balances_entry_fk',
+      columns: [t.organizationId, t.entityId, t.entryId],
+      foreignColumns: [journalEntries.organizationId, journalEntries.entityId, journalEntries.id],
+    }),
+    index('opening_balances_round_idx').on(t.organizationId, t.entityId, t.round.desc()),
+    index('opening_balances_request_idx')
+      .on(t.organizationId, t.approvalRequestId)
+      .where(sql`${t.approvalRequestId} is not null`),
+    index('opening_balances_last_request_idx')
+      .on(t.organizationId, t.lastApprovalRequestId)
+      .where(sql`${t.lastApprovalRequestId} is not null`),
+    index('opening_balances_sent_by_idx').on(t.sentByUserId),
+    index('opening_balances_created_by_idx').on(t.createdByUserId),
+    check('opening_balances_round', sql`${t.round} >= 1`),
+    check('opening_balances_version_positive', sql`${t.version} >= 1`),
+    check(
+      'opening_balances_total',
+      sql`${t.totalDebits} is null or (${t.totalDebits} <> 'NaN' and ${t.totalDebits} >= 0)`,
+    ),
+    // What each status carries (plan §3). A sent round's request id is set once the request is
+    // made, and stays null when a sole owner's approval ran at once.
+    check(
+      'opening_balances_status',
+      sql`case ${t.status}
+        when 'draft' then ${t.sentAt} is null and ${t.sentByUserId} is null
+          and ${t.approvalRequestId} is null and ${t.startOn} is null and ${t.fingerprint} is null
+          and ${t.totalDebits} is null and ${t.entryId} is null and ${t.postedAt} is null
+        when 'sent' then ${t.sentAt} is not null and ${t.sentByUserId} is not null
+          and ${t.startOn} is not null and ${t.totalDebits} is not null
+          and ${t.entryId} is null and ${t.postedAt} is null
+        else ${t.entryId} is not null and ${t.postedAt} is not null and ${t.startOn} is not null
+          and ${t.sentAt} is not null and ${t.totalDebits} is not null
+      end`,
+    ),
+    // Round 1 carries the worked-out lines' fingerprint once sent; adjustments never do (0068).
+    check(
+      'opening_balances_worked_out',
+      sql`case when ${t.round} = 1
+        then ${t.status} = 'draft' or ${t.fingerprint} is not null
+        else ${t.fingerprint} is null and cardinality(${t.countedGrnIds}) = 0
+      end`,
+    ),
+    check(
+      'opening_balances_fingerprint',
+      sql`${t.fingerprint} is null or ${t.fingerprint} ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+)
+
+/**
+ * A typed or imported opening line. Changes only while its round is a draft (0093's guard), on
+ * an account that is on in the company and not a control account. Amounts as journal lines'
+ * (invariant 6): one side above zero in naira, the currency amount signed (debit positive).
+ */
+export const openingBalanceLines = pgTable(
+  'opening_balance_lines',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    openingId: uuid().notNull(),
+    position: integer().notNull(),
+    accountId: uuid().notNull(),
+    debit: money().notNull().default('0'),
+    credit: money().notNull().default('0'),
+    currency: char({ length: 3 }).notNull().default('NGN'),
+    currencyAmount: money().notNull(),
+    fxRate: numeric({ precision: 18, scale: 6 }),
+    fxRateSource: fxRateSource(),
+    fxRateDate: date({ mode: 'string' }),
+    projectId: uuid(),
+    counterpartyEntityId: uuid(),
+    memo: text(),
+    /** The trial balance row it was imported from. */
+    fileRow: integer(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('opening_balance_lines_org_id_unique').on(t.organizationId, t.id),
+    unique('opening_balance_lines_position_unique').on(t.openingId, t.position),
+    foreignKey({
+      name: 'opening_balance_lines_opening_fk',
+      columns: [t.organizationId, t.entityId, t.openingId],
+      foreignColumns: [
+        openingBalances.organizationId,
+        openingBalances.entityId,
+        openingBalances.id,
+      ],
+    }),
+    foreignKey({
+      name: 'opening_balance_lines_account_fk',
+      columns: [t.organizationId, t.entityId, t.accountId],
+      foreignColumns: [
+        ledgerAccountCompanies.organizationId,
+        ledgerAccountCompanies.entityId,
+        ledgerAccountCompanies.accountId,
+      ],
+    }),
+    foreignKey({
+      name: 'opening_balance_lines_project_fk',
+      columns: [t.organizationId, t.projectId, t.entityId],
+      foreignColumns: [projects.organizationId, projects.id, projects.entityId],
+    }),
+    foreignKey({
+      name: 'opening_balance_lines_counterparty_fk',
+      columns: [t.organizationId, t.counterpartyEntityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    index('opening_balance_lines_opening_idx').on(t.organizationId, t.openingId, t.position),
+    index('opening_balance_lines_account_idx').on(t.organizationId, t.entityId, t.accountId),
+    index('opening_balance_lines_project_idx')
+      .on(t.organizationId, t.projectId)
+      .where(sql`${t.projectId} is not null`),
+    index('opening_balance_lines_counterparty_idx')
+      .on(t.organizationId, t.counterpartyEntityId)
+      .where(sql`${t.counterpartyEntityId} is not null`),
+    check('opening_balance_lines_position', sql`${t.position} >= 1`),
+    check(
+      'opening_balance_lines_one_side',
+      sql`${t.debit} <> 'NaN' and ${t.credit} <> 'NaN' and ${t.currencyAmount} <> 'NaN'
+        and ((${t.debit} > 0 and ${t.credit} = 0) or (${t.credit} > 0 and ${t.debit} = 0))`,
+    ),
+    check('opening_balance_lines_currency', sql`${t.currency} in ${KNOWN_CURRENCY}`),
+    check(
+      'opening_balance_lines_fx_together',
+      sql`(${t.fxRate} is null) = (${t.fxRateSource} is null)
+        and (${t.fxRate} is null) = (${t.fxRateDate} is null)
+        and (${t.fxRate} is null or (${t.fxRate} <> 'NaN' and ${t.fxRate} > 0))`,
+    ),
+    // As journal_lines_amounts, but a typed foreign line always carries its currency amount.
+    check(
+      'opening_balance_lines_amounts',
+      sql`case when ${t.currency} = 'NGN'
+          then ${t.fxRate} is null and ${t.currencyAmount} = ${t.debit} - ${t.credit}
+          else ${t.fxRate} is not null and sign(${t.currencyAmount}) = sign(${t.debit} - ${t.credit})
+            and ${t.debit} + ${t.credit} = round(abs(${t.currencyAmount}) * ${t.fxRate}, 2)
+        end`,
+    ),
+    check(
+      'opening_balance_lines_counterparty_other',
+      sql`${t.counterpartyEntityId} is distinct from ${t.entityId}`,
+    ),
+    check(
+      'opening_balance_lines_memo',
+      sql`${t.memo} is null or char_length(${t.memo}) between 1 and 200`,
+    ),
+    check('opening_balance_lines_file_row', sql`${t.fileRow} is null or ${t.fileRow} >= 1`),
   ],
 )
