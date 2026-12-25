@@ -229,6 +229,21 @@ Checks to run against production **before** the release step, for migrations tha
 - **`0089_ledger`** is additive: nine new, empty tables (chart, activations, posting roles, books settings, per-company counters, journal entries and lines, posting links). No column on an existing table.
 - **`0090_ledger_guards`** adds triggers on the new tables only, and gives Owner, Admin and Finance full Accounting in every organization (one `role.updated` audit event per role by "System", each role's version bumped). About 0.7 s for 16,000 roles. No pre-check.
 
+- **`0094_ledger_read_indexes`** adds `journal_entries_source_idx` on journal entries only (small). No pre-check.
+- **`0095_ledger_lines_cover`** (Finance slice 4, decision 0070) replaces `journal_lines_account_date_idx` with a covering index of the same name (`INCLUDE (debit, credit, currency_amount)`). Built inside the migrator's transaction it **blocks every posting** while it builds, and it gives up after `lock_timeout = '5s'` if it can't get its lock. Before the release, count the lines: `select count(*) from journal_lines;`. Up to about 1M lines, just deploy off-peak. Above that, build it by hand first:
+  1. Off-peak, as the tables' owner, outside any transaction:
+     ```sql
+     create index concurrently journal_lines_account_date_cover
+       on journal_lines (organization_id, entity_id, account_id, entry_date)
+       include (debit, credit, currency_amount);
+     ```
+  2. Check it is valid; the query must return `true`:
+     ```sql
+     select i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid
+     where c.relname = 'journal_lines_account_date_cover';
+     ```
+     If it returns `false` (a cancelled or failed build), `drop index concurrently journal_lines_account_date_cover;` and repeat step 1. The migration also drops and rebuilds an invalid one, but then under the lock.
+  3. Deploy. The migration finds the valid index, drops the old one and renames it, in milliseconds.
 ### 0061–0063 receipts
 Receipts, allocations and reversals are append-only by trigger (`payments_history_kept`, `receipts_flow`), with checks such as `reversed_at` set exactly when a receipt is reversed. A superuser or the table owner can turn triggers off (`session_replication_role = replica`), so in production the API **must** connect as `vento_app` (section 1): never a superuser and never the tables' owner. Run the migrations as the owner role only.
 

@@ -197,7 +197,7 @@ cashTile = z.object({ amountNgn: totalText (signed), accounts: count, byCurrency
 ## 5. Services and queries (`modules/ledger/views/`)
 
 **Shared steps.** Every read:
-- runs the scope check (`companyInScope` from `openings/round.ts`, and `entityScope`);
+- runs the read scope check (`companyInScopeForRead` from `openings/round.ts`, with `entityScope`): like `companyInScope` but an **archived company stays readable**, since its books must remain available for audit and tax. PR 1's journals and entry use it, and so do PR 2's account ledger, trial balance, exports and balances. Writes keep `companyInScope`, which refuses archived companies;
 - reads `books_settings` without a lock to build `booksStatus`;
 - filters every query by `organization_id` from context first, then `entity_id`.
 
@@ -548,7 +548,7 @@ group by account_id
 | PR | Branch | Builder | Contents | Size (non-test) |
 |---|---|---|---|---|
 | 1 | `feat/ledger-views-foundations` | finance | All shared schemas, contract, words and periods (pushed first); 0094 and 0095; `views/sources.ts`, `journals.ts`, `entry.ts`, `status.ts`; router for journals; isolation, permission and perf tests for them | ~900 |
-| 2 | `feat/ledger-views-balances` (on 1) | finance | `account-ledger.ts`, `running.ts`, `trial-balance.ts`, `exports.ts` (Q2), `balances.ts`, seam reads, `collectionAccounts.balances`, the Cash tile in `overview.service.ts` (and Home, Q6), the Q1 refusal; property, perf and isolation tests | ~1,100 |
+| 2 | `feat/ledger-views-balances` (on 1) | finance | `account-ledger.ts`, `running.ts`, `trial-balance.ts`, `exports.ts` (Q2), `balances.ts`, seam reads, `collectionAccounts.balances`, the Cash tile in `overview.service.ts` (and Home, Q6), the Q1 refusal; property, perf and isolation tests. PR 1 wrote these procedures' schemas and contract objects but left them out of the tree (the router must implement every procedure in it), so PR 2 mounts `accounting.ledger` (`accountLedgerContract`), `accounting.trialBalance` (`trialBalanceContract`) and `finance.collectionAccounts.balances` (`collectionAccountBalances`), and replaces `financeOverview` with the cash version (`financeOverviewWithCash` becomes `financeOverview`, so there is one schema) with its reader in `OVERVIEW_TILES` | ~1,100 |
 | 3 | `feat/ledger-views-web-journals` (on #118 and PR 1's shared part) | frontend | `@vento/ui` Combobox and its swap into the opening line sheet; nav items; Pick a company; `BooksNotice`; Journals; entry detail; source links; the View links; ⌘K; budgets; web tests | ~1,200 |
 | 4 | `feat/ledger-views-web-reports` (on 3) | frontend | Account ledger, Trial balance, exports, Bank accounts balances, Cash tile, Chart View ledger, Home tile (Q6); both e2e specs and the changed specs; docs (§11) | ~1,300 |
 
@@ -606,6 +606,7 @@ group by account_id
 - **Out-of-date-order numbers** (catch-up, original first) can surprise an auditor. "Numbered in the order posted" is on Journals and the reversal sentences explain each pair.
 - **Removed sources (0066).** Lines can name sales and buyers that a register Undo deleted. Every join is a left join with "removed by import undo"; a test covers it.
 - **Combobox swap on #118's sheet.** It touches merged slice 3 tests. PR 3 updates them in the same PR.
+- **Archived companies with started books.** A company can be archived after its books start; its ledger stays readable (`companyInScopeForRead`), but nothing stops the archive. Whether archiving should be refused once a company's books have started (or while it has balances) is left as a later owner question.
 - **Archived collection accounts with a balance** can be archived today (payments). They show their balance; refusing archive with a balance is a follow-up for payments, not this slice.
 
 ### For the accountant to confirm

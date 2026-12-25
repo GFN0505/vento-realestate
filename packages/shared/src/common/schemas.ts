@@ -7,8 +7,19 @@ export const id = z.uuid({ version: 'v7', message: 'Invalid ID' })
 export const currency = z.enum(['NGN', 'USD', 'GBP', 'EUR'])
 export type Currency = z.infer<typeof currency>
 
-/** A calendar date with no time (due dates, permit dates): "2026-11-25". */
-export const isoDate = z.iso.date({ message: 'Enter a valid date' })
+/**
+ * The earliest calendar date any input takes. `z.iso.date` accepts year 0000, which Postgres has
+ * no date for (an insert or a filter on it would be a server error), and nothing the product
+ * records is older than the oldest land titles it holds.
+ */
+export const EARLIEST_DATE = '1900-01-01'
+export const EARLIEST_DATE_MESSAGE = 'Enter a date from 1900 onwards'
+
+/** A calendar date with no time (due dates, permit dates): "2026-11-25", from 1900 on. */
+export const isoDate = z.iso
+  .date({ message: 'Enter a valid date' })
+  // `abort`: a schema's own date floor (encumbrances) mustn't repeat these words.
+  .refine((v) => v >= EARLIEST_DATE, { message: EARLIEST_DATE_MESSAGE, abort: true })
 
 // numeric(14,3): up to 11 digits before the point and 3 after.
 const QUANTITY_PATTERN = /^\d{1,11}(\.\d{1,3})?$/

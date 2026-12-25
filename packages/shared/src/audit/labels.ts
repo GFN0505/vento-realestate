@@ -722,6 +722,22 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       'Stopped posting records since the books started',
     ),
   ),
+  'finance.trial_balance.exported': s('accounting', 'Exported a trial balance', (e) => {
+    const n = count(e.metadata, 'count')
+    const what = e.targetLabel
+      ? `Exported the trial balance for ${e.targetLabel}`
+      : 'Exported a trial balance'
+    return n === null ? what : `${what} · ${n.toLocaleString('en-NG')} ${n === 1 ? 'row' : 'rows'}`
+  }),
+  'finance.account_ledger.exported': s('accounting', 'Exported an account ledger', (e) => {
+    const n = count(e.metadata, 'count')
+    const code = text(e.metadata, 'code')
+    const what = code ? `Exported the ledger of ${code}` : 'Exported an account ledger'
+    const where = e.targetLabel ? `${what} for ${e.targetLabel}` : what
+    return n === null
+      ? where
+      : `${where} · ${n.toLocaleString('en-NG')} ${n === 1 ? 'line' : 'lines'}`
+  }),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

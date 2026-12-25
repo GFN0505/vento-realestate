@@ -37,6 +37,13 @@ export const updateOrganizationInput = z.strictObject({
   financialYearStartMonth: monthNumber.optional(),
 })
 
+/**
+ * CONFLICT `financial_year_fixed` (Finance slice 4 owner Q1, decision 0070): reports roll income
+ * into retained earnings at the year start, so it can't move once any company's books started.
+ */
+export const FINANCIAL_YEAR_FIXED_MESSAGE =
+  "Your companies' books have started in Vento Real Estate, so the financial year can't move. Ask Vento Real Estate support."
+
 /** The Organization page's Security card. Counts are active members only. */
 export const organizationSecurity = z.object({
   /** "Require two-step sign-in for everyone". */

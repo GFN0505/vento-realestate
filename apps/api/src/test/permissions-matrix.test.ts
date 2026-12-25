@@ -3671,3 +3671,84 @@ describe('permissions matrix: books settings and opening balances', MATRIX, () =
       }
     }))
 })
+
+/**
+ * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
+ * need Accounting view at company level: a member limited to projects gets FORBIDDEN
+ * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.
+ */
+describe('permissions matrix: ledger views', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      throw error
+    }
+  }
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { entityId: string; entryId: string },
+  ): [string, () => Promise<unknown>][] => [
+    ['journals.list', () => c.accounting.journals.list({ entityId: ids.entityId })],
+    ['journals.get', () => c.accounting.journals.get({ id: ids.entryId })],
+    ['journals.lines', () => c.accounting.journals.lines({ id: ids.entryId })],
+  ]
+  const world = async (tx: DbOrTx) => {
+    const { journalWalkWorld } = await import('@/modules/ledger/views/views.test-world')
+    const w = await journalWalkWorld(tx)
+    return { w, ids: { entityId: w.victoria.id, entryId: w.entryId } }
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, call] of calls(clientAs(tx, actor).client, ids)) {
+        const allowed = defaultRoleAllows(role, 'accounting', 'view')
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('refuses a viewer in the Accounting words', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      await expect(
+        clientAs(tx, viewer.user).client.accounting.journals.list({ entityId: ids.entityId }),
+      ).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        message: expect.stringContaining('see the ledger'),
+      })
+    }))
+
+  it('refuses a project-limited finance member as company level only', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      for (const [name, call] of calls(clientAs(tx, halima.user).client, ids)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, call] of calls(clientAs(tx, user).client, ids)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})

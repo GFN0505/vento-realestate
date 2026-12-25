@@ -67,6 +67,32 @@ export async function companyInScope(
   return row
 }
 
+/**
+ * For reads only (Finance slice 4's ledger views): a company of the organization in the viewer's
+ * scope, archived or not, since an archived company's books stay readable for audit and tax
+ * (records kept for their retention period). Writes keep `companyInScope`, which refuses archived
+ * companies. NOT_FOUND outside the organization or scope.
+ */
+export async function companyInScopeForRead(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
+  entityId: string,
+): Promise<Company & { archived: boolean }> {
+  assertCompanyLevel(ctx)
+  const [row] = await tx
+    .select({ id: entities.id, name: entities.name, archivedAt: entities.archivedAt })
+    .from(entities)
+    .where(
+      and(
+        eq(entities.organizationId, ctx.organizationId),
+        eq(entities.id, entityId),
+        entityScope(ctx.member, entities.id),
+      ),
+    )
+  if (!row) throw notFound()
+  return { id: row.id, name: row.name, archived: row.archivedAt !== null }
+}
+
 export type BooksFacts = {
   ledgerStartOn: string | null
   openingSentAt: Date | null
