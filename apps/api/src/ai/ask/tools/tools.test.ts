@@ -153,6 +153,17 @@ describe('Ask tools: figures', { timeout: 60_000 }, () => {
       expect(vg.overdue).toEqual({
         not_found: 'No project by that name that you can open. Use "" for all.',
       })
+      // A project's name sent as the company is tried as a project; outside Funmi's company it
+      // is still not found.
+      const asCompany = await call(funmi, 'collection_figures', { ...input, company: 'Parkview' })
+      expect(asCompany.overdue?.by_project).toEqual([
+        expect.objectContaining({ project: 'Parkview Residences' }),
+      ])
+      const vgAsCompany = await call(funmi, 'collection_figures', {
+        ...input,
+        company: 'Victoria Gardens',
+      })
+      expect(vgAsCompany.overdue).toHaveProperty('not_found')
       const halima = await w.ctxOf(w.halima.user)
       const progress = await call(halima, 'project_figures', {
         parts: ['progress'],

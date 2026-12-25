@@ -180,6 +180,7 @@ async function saleHistory(ctx: ToolContext, sale: FoundSale, period: Period) {
     period: words,
     events,
     more,
+    ...restOf(more, sale.reference),
     reschedules: reschedules.slice(0, MAX_EVENTS).map((i) => rescheduleOf(i, rows, sale, names)),
     basis: eventsBasis(events.length + more, 'event', 'events', sale.reference, words),
     // An answer about the reschedules counts them, not every event.
@@ -272,6 +273,7 @@ async function unitHistory(ctx: ToolContext, unit: FoundUnit, period: Period) {
     period: words,
     events,
     more,
+    ...restOf(more, unit.number),
     price_changes: changes,
     basis: eventsBasis(events.length + more, 'event', 'events', unit.number, words),
     // An answer about prices counts the price changes; with no unit events to show, its link
@@ -310,7 +312,7 @@ export const recordLookup = withParts({
   name: 'record_lookup',
   description: [
     'One sale or unit, as its page shows it, and what happened to it, as its Activity shows it: events newest first (on, by, what, changes, reason, approved_by).',
-    `- At most ${MAX_EVENTS} events. When "more" is above 0, say "That's the latest ${MAX_EVENTS}. The rest are on {record}'s Activity tab." and link it.`,
+    `- At most ${MAX_EVENTS} events. When "rest" is there, say it as given and link the record's Activity.`,
     '- No events in the period: say "Nothing was recorded on {record} {period}." and link it.',
     '- An event or reschedule with reason or why null: "No reason is shown here. Open the sale to read it."',
     '- not_found: say its sentence as given, with no figures and no link.',
@@ -360,3 +362,12 @@ export const recordLookup = withParts({
     },
   },
 })
+
+/**
+ * The sentence for a history cut at 20, written out so the model only repeats it (the live eval
+ * of 25 Dec: given a bare count, it once listed events with no word of the rest and no link).
+ */
+function restOf(more: number, record: string): { rest?: string } {
+  if (more <= 0) return {}
+  return { rest: `That's the latest ${MAX_EVENTS}. The rest are on ${record}'s Activity tab.` }
+}
