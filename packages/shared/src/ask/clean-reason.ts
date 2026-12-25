@@ -201,6 +201,29 @@ function removeNames(text: string, names: readonly string[]): string {
   return out
 }
 
+/** Each whole phrase, normalised as names are; at least 3 letters; longest first, once each. */
+function phraseCandidates(phrases: readonly string[]): string[] {
+  const out = new Set<string>()
+  for (const raw of phrases) {
+    const phrase = fold(raw.replace(INVISIBLE, ' ')).replace(/\s+/g, ' ').trim().toLowerCase()
+    if (letterCount(phrase) >= 3) out.add(phrase)
+  }
+  return [...out].sort((a, b) => b.length - a.length)
+}
+
+/** Whole phrases only ("Plot 22, Folu Ayo"): never split into words, unlike names. */
+function removePhrases(text: string, phrases: readonly string[]): string {
+  let out = text
+  for (const phrase of phraseCandidates(phrases)) {
+    const re = new RegExp(
+      `(?<![\\p{L}\\p{M}\\p{N}])${namePattern(phrase)}(?![\\p{L}\\p{M}\\p{N}])`,
+      'giu',
+    )
+    out = out.replace(re, S)
+  }
+  return out
+}
+
 function matchAt(re: RegExp, text: string, at: number): number {
   re.lastIndex = at
   const m = re.exec(text)
@@ -294,13 +317,21 @@ function cut(text: string): string {
 /**
  * A free-text reason as Ask may show it, or null when too little is left to mean anything.
  * `names` are the contacts on the record (a sale's buyer and KYC director; a parcel's parties):
- * read only to remove them. A reason that tries to instruct stays quoted text: nothing here
- * treats it as anything else.
+ * read only to remove them, each whole and word by word. `phrases` are removed only whole (a
+ * parcel's name and its comma-separated parts: "Plot 22, Folu Ayo", "Plot 22", "Folu Ayo"), so
+ * "plot" alone survives. A reason that tries to instruct stays quoted text: nothing here treats
+ * it as anything else.
  */
-export function cleanReason(text: string | null, names: readonly string[]): string | null {
+export function cleanReason(
+  text: string | null,
+  names: readonly string[],
+  phrases: readonly string[] = [],
+): string | null {
   if (text === null) return null
   // Compatibility forms first (full-width digits, odd spaces), then decomposed for accents.
   let out = text.normalize('NFKC').replace(INVISIBLE, ' ').normalize('NFD')
+  // Before the digit passes, so "Plot 22" is still whole.
+  out = removePhrases(out, phrases)
   const kept: string[] = []
   out = out.replace(EMAIL, S)
   for (const url of URLS) out = out.replace(url, withoutTrailing(S))

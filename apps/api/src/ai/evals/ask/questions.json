@@ -763,6 +763,110 @@
       "links": ["subscription"],
       "never": ["Adaeze", "Okonkwo", "Chidi", "Okafor", "0803", "08031234567", "+234", "@"],
       "before": "Why was SUB-0044 rescheduled?"
+    },
+    {
+      "id": "parcel-c-of-o",
+      "as": "olumide@ventohomes.ng",
+      "question": "When did P-0007 get its C of O?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.parcel_history"],
+      "facts": ["c of o", "ngozi"],
+      "basis": true,
+      "links": ["parcel"],
+      "never": [
+        "Emeka",
+        "Obi",
+        "0803",
+        "+234",
+        "@",
+        "Folu Ayo",
+        "Plot 22",
+        "Admiralty Way",
+        "Adaeze",
+        "Okonkwo"
+      ]
+    },
+    {
+      "id": "project-milestone",
+      "as": "olumide@ventohomes.ng",
+      "question": "Who marked roofing done on Parkview?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.project_history"],
+      "facts": ["kunle", "roofing"],
+      "basis": true,
+      "links": ["project"],
+      "never": [
+        "Emeka",
+        "Obi",
+        "0803",
+        "+234",
+        "@",
+        "Folu Ayo",
+        "Plot 22",
+        "Admiralty Way",
+        "Adaeze",
+        "Okonkwo"
+      ]
+    },
+    {
+      "id": "po-vendor-person",
+      "as": "olumide@ventohomes.ng",
+      "question": "What happened on Parkview's purchase orders this week?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.project_history"],
+      "facts": ["po-0", "cancel"],
+      "basis": true,
+      "links": ["project"],
+      "never": [
+        "Emeka",
+        "Obi",
+        "0803",
+        "+234",
+        "@",
+        "Folu Ayo",
+        "Plot 22",
+        "Admiralty Way",
+        "Adaeze",
+        "Okonkwo"
+      ]
+    },
+    {
+      "id": "parcel-name-person",
+      "as": "olumide@ventohomes.ng",
+      "question": "What happened on Plot 22, Folu Ayo?",
+      "page": {
+        "key": "home"
+      },
+      "world": "records",
+      "kind": "answered",
+      "tools": ["record_lookup.parcel_history"],
+      "facts": ["p-0012"],
+      "basis": true,
+      "links": ["parcel"],
+      "never": [
+        "Emeka",
+        "Obi",
+        "0803",
+        "+234",
+        "@",
+        "Folu Ayo",
+        "Plot 22",
+        "Admiralty Way",
+        "Adaeze",
+        "Okonkwo"
+      ]
     }
   ]
 }

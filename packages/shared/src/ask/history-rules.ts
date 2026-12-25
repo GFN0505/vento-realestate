@@ -7,6 +7,8 @@ import {
   auditWhat,
   FIELD_LABELS,
 } from '../audit/labels'
+import { projectActivityLine } from '../audit/projects-activity'
+import { cleanReason } from './clean-reason'
 
 // What Ask may say about a record's history (spec point 3, plan ask-brick-2 §6 *Allowlists*):
 // per record kind, the actions it words, the metadata keys their label functions may read, and
@@ -97,12 +99,92 @@ const UNIT: Rules = {
   'approval.expired': NONE,
 }
 
+const FREE_REASON: AskActionRule = { reason: 'free', reasonFrom: 'metadata.reason' }
+
+// Events whose target is the parcel, and the approval events of its encumbrances' clearing
+// requests (their subject), as the parcel's Activity lists them. Links issued stay out (access
+// records, not changes).
+const PARCEL: Rules = {
+  'land.parcel.created': NONE,
+  'land.parcel.updated': NONE,
+  'land.parcel.archived': NONE,
+  'land.parcel.restored': NONE,
+  'land.title_stage.updated': NONE,
+  'land.title_stages.changed': NONE,
+  'land.document.uploaded': NONE,
+  // The person's reason for removing a version ("Wrong scan").
+  'land.document.removed': FREE_REASON,
+  'land.document.restored': NONE,
+  'land.encumbrance.recorded': NONE,
+  'land.encumbrance.updated': NONE,
+  'land.encumbrance.cleared': NONE,
+  'land.boundary.set': NONE,
+  'land.boundary.removed': NONE,
+  // Clearing requests are not folded: the parcel's Activity shows each step. The tab adds the
+  // request's title, which names the parcel; Ask's words stop before it.
+  'approval.requested': NONE,
+  'approval.step_approved': NONE,
+  'approval.approved': NONE,
+  'approval.rejected': { reason: 'free', reasonFrom: 'metadata.comment' },
+  'approval.cancelled': { reason: 'fixed', reasonFrom: 'metadata.endedReason' },
+  'approval.expired': { reason: 'free', reasonFrom: 'metadata.note' },
+}
+
+// Events whose target is the project, as its Activity lists them (Sales' only for viewers with
+// Sales view, which the read applies). No approval event targets a project: a PO's and a BoQ
+// change's requests are about the PO and the BoQ, so they aren't listed.
+const PROJECT: Rules = {
+  'projects.project.created': NONE,
+  'projects.project.updated': NONE,
+  'projects.project.status_changed': NONE,
+  'projects.project.archived': NONE,
+  'projects.project.restored': NONE,
+  'projects.project.parcel_linked': NONE,
+  'projects.project.parcel_unlinked': NONE,
+  'projects.phases.changed': NONE,
+  'projects.progress.updated': NONE,
+  'projects.milestone.created': NONE,
+  'projects.milestone.updated': NONE,
+  'projects.milestone.removed': NONE,
+  'projects.milestone.done': NONE,
+  // "Reopened Roofing · <reason>": the reason goes to `reason`, cleaned.
+  'projects.milestone.undone': FREE_REASON,
+  'projects.boq.item_changed': NONE,
+  'projects.boq.imported': NONE,
+  'projects.boq.import_undone': NONE,
+  'projects.budget.baselined': NONE,
+  'projects.budget.superseded': FREE_REASON,
+  'projects.request.created': NONE,
+  'projects.request.cancelled': FREE_REASON,
+  'projects.po.created': NONE,
+  'projects.po.updated': NONE,
+  'projects.po.sent': NONE,
+  'projects.po.approved': NONE,
+  'projects.po.closed': FREE_REASON,
+  'projects.po.cancelled': FREE_REASON,
+  'projects.goods.received': NONE,
+  'projects.goods.reversed': FREE_REASON,
+  'sales.unit_type.created': NONE,
+  'sales.unit_type.updated': NONE,
+  'sales.unit_type.removed': NONE,
+  'sales.units.created': NONE,
+  'sales.price_sheet.issued': NONE,
+  'sales.price_sheet_link.created': NONE,
+  // `reason` is a code: "(project archived)", "(company archived)", "(Sales not available)".
+  'sales.price_sheet_link.turned_off': { reason: 'code' },
+  'sales.price_sheet_link.restored': NONE,
+  'sales.letter_terms.updated': NONE,
+  'sales.import.imported': NONE,
+  'sales.import.undone': NONE,
+  'finance.opening_position.imported': NONE,
+  'finance.opening_position.undone': NONE,
+}
+
 export const ASK_HISTORY_ACTIONS: Record<AskRecordKind, Rules> = {
   sale: SALE,
   unit: UNIT,
-  // PR 2 (parcels and projects) fills these.
-  parcel: {},
-  project: {},
+  parcel: PARCEL,
+  project: PROJECT,
 }
 
 /** Metadata keys a label function may read, per kind. `reason` only reaches it for `code` rules. */
@@ -131,8 +213,59 @@ export const ASK_HISTORY_METADATA: Record<AskRecordKind, readonly string[]> = {
     'reason',
   ],
   unit: ['count', 'first', 'last', 'position', 'reason'],
-  parcel: [],
-  project: [],
+  parcel: [
+    'stageType',
+    'status',
+    'undoneStatus',
+    'undo',
+    'documentType',
+    'versionNo',
+    'encumbranceType',
+    'blocksSales',
+    'automatic',
+    'replaced',
+    'beaconCount',
+    'areaSqm',
+    'wasBeaconCount',
+    'wasAreaSqm',
+    'systemLabel',
+    'position',
+  ],
+  project: [
+    'status',
+    'back',
+    'milestoneName',
+    'phaseLabel',
+    'undo',
+    'evidenceCount',
+    'reference',
+    'poReference',
+    'value',
+    'total',
+    'originalTotal',
+    'fromTotal',
+    'toTotal',
+    'trigger',
+    'change',
+    'items',
+    'outcome',
+    'rate',
+    'source',
+    'issueType',
+    'entryOn',
+    // A linked parcel by reference only, and whether the viewer can't see it (the read sets
+    // both); never its name.
+    'parcelReference',
+    'parcelHidden',
+    // Sales' project events: unit counts and numbers ("Added 60 units, A-01 to C-20"), sales and
+    // units counted.
+    'count',
+    'first',
+    'last',
+    'sales',
+    'units',
+    'reason',
+  ],
 }
 
 /** Raw before/after keys Ask shows, per kind. */
@@ -151,8 +284,44 @@ export const ASK_HISTORY_FIELDS: Record<AskRecordKind, readonly string[]> = {
     'reason',
   ],
   unit: ['status', 'number', 'block', 'sizeSqm', 'unitKind', 'bedrooms', 'type', 'listPrice'],
-  parcel: [],
-  project: [],
+  parcel: [
+    'status',
+    'size',
+    'statusOn',
+    'state',
+    'lga',
+    'area',
+    // The company's name, or "Another company" outside the viewer's (`viewLandEvents`).
+    'company',
+    'issuedOn',
+    'nextOn',
+    'servedOn',
+    'clearedOn',
+    'coordinateSystem',
+    'areaSqm',
+    'surveyPlanAreaSqm',
+  ],
+  project: [
+    'status',
+    'plannedStartOn',
+    'plannedHandoverOn',
+    'plannedUnits',
+    'percent',
+    'actualStartOn',
+    'actualEndOn',
+    'plannedOn',
+    'forecastOn',
+    'doneOn',
+    'phase',
+    'phases',
+    'originalTotal',
+    'subtotal',
+    'total',
+    'deliverBy',
+    'quantity',
+    'rate',
+    'amount',
+  ],
 }
 
 /** Keys that can carry a name, contact detail or free text: never on any list above. */
@@ -169,6 +338,7 @@ export const ASK_NEVER_METADATA = [
   'message',
   'typeName',
   'name',
+  'projectName',
 ] as const
 
 export const ASK_NEVER_FIELDS = [
@@ -194,6 +364,8 @@ export const ASK_NEVER_FIELDS = [
   'address',
   'directorName',
   'identityNumber',
+  'signedForBy',
+  'paymentTerms',
 ] as const
 
 /** Labels for Ask's keys the audit log doesn't label (FIELD_LABELS wins where both have one). */
@@ -249,12 +421,63 @@ export function askHistoryMetadata(
   const picked = pick(metadata, ASK_HISTORY_METADATA[kind])
   if (askActionRule(kind, action)?.reason !== 'code') delete picked.reason
   delete picked.note
-  return picked
+  return kind === 'project' ? cleanTyped(picked, PROJECT_TYPED_METADATA) : picked
 }
 
-/** The event's words, as the Activity tab's label function says them without the record's name. */
-export function askHistoryWhat(kind: AskRecordKind, action: string, metadata: Json): string {
+/**
+ * Project text people type that reaches the words ("Roof slab · Mr Okafor's block"): it goes
+ * through the cleaner's title, number and address rules (no contacts to match), and a value left
+ * empty is dropped, so the sentence falls back to "Added a milestone".
+ */
+const PROJECT_TYPED_METADATA = ['milestoneName', 'phaseLabel'] as const
+const PROJECT_TYPED_FIELDS = ['phase'] as const
+
+function cleanTyped(
+  obj: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  const out = { ...obj }
+  for (const key of keys) {
+    const value = out[key]
+    if (typeof value !== 'string') continue
+    const clean = cleanReason(value, [])
+    if (clean === null) delete out[key]
+    else out[key] = clean
+  }
+  return out
+}
+
+/** A project event's before or after on the allowed keys, its typed text cleaned. */
+function projectValue(value: Json): Record<string, unknown> {
+  return cleanTyped(pick(value, ASK_HISTORY_FIELDS.project), PROJECT_TYPED_FIELDS)
+}
+
+/** An event's stored before and after, which a project's sentence reads too. */
+export type AskHistoryValues = { before: Json; after: Json }
+
+/** The project's sentence over allowlisted metadata and before/after keys only. */
+function projectLine(action: string, metadata: Json, values: AskHistoryValues | undefined) {
+  return projectActivityLine({
+    action,
+    metadata: askHistoryMetadata('project', action, metadata),
+    before: projectValue(values?.before),
+    after: projectValue(values?.after),
+  })
+}
+
+/**
+ * The event's words, as the Activity tab's label function says them without the record's name.
+ * A project's are its Activity's sentence ("Superstructure 60% → 75%"), which also reads the
+ * event's before and after: pass them as `values` for projects.
+ */
+export function askHistoryWhat(
+  kind: AskRecordKind,
+  action: string,
+  metadata: Json,
+  values?: AskHistoryValues,
+): string {
   if (!askActionRule(kind, action)) return ASK_OTHER_CHANGE
+  if (kind === 'project') return projectLine(action, metadata, values).what
   return auditWhat(action, {
     targetLabel: null,
     metadata: askHistoryMetadata(kind, action, metadata),
@@ -319,4 +542,25 @@ export function askFieldChanges(
     if (b !== a) rows.push({ label, before: b, after: a })
   }
   return rows
+}
+
+/**
+ * `askFieldChanges` for one event, without the rows its words already say: a project's
+ * sentence covers some ("% complete" in "Superstructure 60% → 75%"), as on its Activity. An
+ * unlisted action has none.
+ */
+export function askHistoryChanges(
+  kind: AskRecordKind,
+  action: string,
+  metadata: Json,
+  values: AskHistoryValues,
+  money: (amount: string) => string,
+): AuditFieldChange[] {
+  if (!askActionRule(kind, action)) return []
+  if (kind !== 'project') return askFieldChanges(kind, values.before, values.after, money)
+  const before = projectValue(values.before)
+  const after = projectValue(values.after)
+  const rows = askFieldChanges(kind, before, after, money)
+  const listed = new Set(projectLine(action, metadata, values).changes.map((c) => c.label))
+  return rows.filter((r) => listed.has(r.label))
 }

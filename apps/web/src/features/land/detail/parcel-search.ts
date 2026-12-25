@@ -50,6 +50,8 @@ export type ParcelSearch = {
   preview?: string
   /** The activity's page (newest first); page 1 is the bare address. */
   page?: number
+  /** An Ask answer's link: land on Activity once it loads, then dropped (Ask brick 2). */
+  activity?: 1
   /** The top bar's company (the shell's `?entity`). */
   entity?: string
 }
@@ -66,5 +68,6 @@ export function validateParcelSearch(search: Record<string, unknown>): ParcelSea
     // A preview sits over the page, never over a sheet.
     preview: sheet ? undefined : uuidParam(search.preview),
     page: pageParam(search.page),
+    activity: search.activity === 1 || search.activity === '1' ? 1 : undefined,
   }
 }

@@ -88,5 +88,6 @@ docs/help/
 | [Send a statement of account](finance/statement-of-account.md) | J-SAL-04 (step 4) | written |
 | [Ask about your business](ai/ask-about-your-business.md) | J-AI-03 | written |
 | [Ask about a sale or a unit](ai/ask-about-a-sale-or-unit.md) | J-AI-03 (steps 6–7, Ask brick 2 PR 1) | written |
+| [Ask about a parcel or a project](ai/ask-about-a-parcel-or-project.md) | J-AI-03 (steps 6–7, Ask brick 2 PR 2) | written |
 
 Status: `todo` · `written` · `published`

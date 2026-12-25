@@ -96,4 +96,13 @@ describe("a project's address", () => {
       units: undefined,
     })
   })
+
+  it('keeps an Ask link’s activity=1 beside the Activity tab, and nothing else for it', () => {
+    expect(validateProjectSearch({ tab: 'activity', activity: 1 })).toMatchObject({
+      tab: 'activity',
+      activity: 1,
+    })
+    expect(validateProjectSearch({ activity: '1' }).activity).toBe(1)
+    expect(validateProjectSearch({ activity: 'yes' }).activity).toBeUndefined()
+  })
 })

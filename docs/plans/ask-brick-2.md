@@ -67,7 +67,7 @@ The brick adds one strict tool, `record_lookup` (9 of 16), with six parts. Each 
 | subscription | /sales/subscriptions/$subscriptionId | activity | sales · sales | "SUB-0044 · Activity" (history), "SUB-0044" (facts) |
 | unit | /sales/units/$unitId | activity | sales · sales | "Unit B-12 · Parkview" |
 | parcel (PR 2) | /land/$parcelId | tab | land · land | "P-0007 · Activity" |
-| project (exists) | /projects/$projectId | tab | projects · projects | "Parkview · Activity" |
+| project (exists) | /projects/$projectId | tab | projects · projects | "Parkview Residences · Activity" (as built) |
 
 - `clean-reason.ts`, `history-rules.ts` (§6).
 - `model-prices.ts` (PR 3, §9).
@@ -131,7 +131,7 @@ A link to a record is built only after `recordLinkInScope` re-reads the record w
 ```
 - PR 1 ships four parts; PR 2 adds two.
 - The description also says:
-  - with `more`, say "That's the latest 20. The rest are on {record}'s Activity tab." and link it;
+  - with `more`, say "That's the latest 20. See the rest in Activity on {record}." (as built after the PR 2 UI review) and link it;
   - `reason: null` → "No reason is shown here. Open the sale to read it.";
   - `ambiguous` → ask which (kind unclear), no figures;
   - asked for a buyer's name or contact details → kind not_available, "Ask doesn't show buyers' names or contact details. Open {record} to see them." with the sale's link.
@@ -220,12 +220,12 @@ export const ASK_FIELD_LABELS: Readonly<Record<string, string>>             // F
   - Money keys (`regular`, `last`, `listPrice`, `subtotal`, `total`, `originalTotal`, `amount`, `rate`) are formatted with `money()` in the record's currency. Other values come from `auditFieldChanges` over the picked objects, keeping only rows whose value changed.
 - **Free reasons:**
   - sale: approval note on rejected, cancelled and expired; the ending's `note` (attached to the cancelled or defaulted event); the reschedule's `note` (in `reschedules[].why`).
-  - parcel: `land.document.removed` reason.
+  - parcel: `land.document.removed` reason; a clearing request's rejection comment (`approval.rejected`, `metadata.comment`) and expiry note (`approval.expired`, `metadata.note`). A cancelled request gets the fixed words for its cancel code, as on the sale. Parcel reasons are cleaned with the parcel's contacts' names and, as whole phrases, its name and comma-separated parts ("Plot 22, Folu Ayo", "Plot 22", "Folu Ayo"); project reasons with the linked parcels' names the same way.
   - project: milestone reopened, photo hidden, rate withdrawn, request cancelled, PO closed or cancelled, goods reversed, budget superseded.
 
 ### `cleanReason` — `packages/shared/src/ask/clean-reason.ts`
 Owner, 25 Dec 2026: names, emails and links become "someone"; phone, account, ID and reference numbers become "a number" ("Paid from a number, ask someone").
-`cleanReason(text: string | null, names: readonly string[]): string | null`, pure, in this order:
+`cleanReason(text: string | null, names: readonly string[], phrases: readonly string[] = []): string | null`, pure, in this order (`phrases` are removed whole first, normalised as names, never split into words):
 1. Strip control characters and newlines.
 2. Emails → "someone".
 3. URLs (`https?://…`, `www.…`, bare `word.tld/…` and `word.(ng|com|org|net|co.uk|io)`) → "someone".
@@ -248,7 +248,7 @@ Owner, 25 Dec 2026: names, emails and links become "someone"; phone, account, ID
 `sales_figures.sales` also mints `subscriptions` with label "Subscriptions · Offered" (plus " · {project}" when narrowed) and search `{ ...searchOf(n), status: 'offered' }`, beside the existing link.
 
 ### Examples
-`examplesFor(ctx, page)`: when the page points at a record in scope, the first example is "What happened on SUB-0044?" / "Who changed B-12's price?" / "What happened on P-0007 this month?" / "What happened on Parkview this week?". The rest are brick 1's, five in total.
+`examplesFor(ctx, page)`: when the page points at a record in scope, the first example is "What happened on SUB-0044?" / "Who changed B-12's price?" / "What happened on P-0007 this month?" / "What happened on Parkview Residences this week?". The rest are brick 1's, five in total.
 
 ## 7. UI (lane C)
 - **Ask panel · one record** (SCREENS row exists, `todo`): no new layout. `ask-page.ts` maps `/_app/_shell/sales/units_/$unitId` → `unit` with `recordId` from `unitId`. `use-ask.ts` sends `page` with the conversation query (key includes page key and record), so examples follow the page.

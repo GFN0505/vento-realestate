@@ -155,4 +155,13 @@ describe('ASK_LINKS', () => {
     expect(ASK_LINKS.subscription).toMatchObject({ feature: 'sales', permission: 'sales' })
     expect(ASK_LINKS.unit).toMatchObject({ feature: 'sales', permission: 'sales' })
   })
+
+  it('links one parcel, opening on its Activity tab (brick 2)', () => {
+    expect(askLinkParams('parcel')).toEqual(['parcelId'])
+    expect(askHref('parcel', { parcelId: conversationId }, { tab: 'activity', entity: 'e1' })).toBe(
+      `/land/${conversationId}?tab=activity`,
+    )
+    expect(askHref('parcel', {}, { tab: 'activity' })).toBeNull()
+    expect(ASK_LINKS.parcel).toMatchObject({ feature: 'land', permission: 'land' })
+  })
 })

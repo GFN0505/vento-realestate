@@ -47,9 +47,17 @@ import { recordAnswer, recordCall, recordTarget } from './scripted-records'
 //         (“{why}”). {asked_by} asked and {approvers} approved."; history about a price →
 //         "{record}'s price went {before} to {after} on {date} with {list}. {sent_by} sent it
 //         and {approvers} approved it."; other history → "{n} things happened on {record}
-//         {period}. The latest: “{what}” on {on} by {by}." (+ "That's the latest 20. The rest
-//         are on {record}'s Activity tab." when more), or "Nothing was recorded on {record}
+//         {period}. The latest: “{what}” on {on} by {by}." (+ the part's `rest`, "That's the
+//         latest 20. See the rest in Activity on {record}.", when more), or "Nothing was recorded on {record}
 //         {period}.". Each with the part's basis and its subscription or unit link.
+//   4c. a parcel or project (PR 2)            → record_lookup parcel_history / project_history:
+//       - the record: "P-0007" (four or more digits), "this parcel" / "this project", "on this" /
+//         "it" on their pages, or a capitalised name after "on" in a question with who, why,
+//         when, happened, history, changed, activity, marked, done or did ("Who marked roofing
+//         done on Parkview?", "What happened on Victoria Gardens Phase 2 this week?");
+//       - the answer: problems as 4b; else the event whose words hold a word of the question
+//         (four letters or more, or "c of o"): "{record}: “{what}” on {on} by {by}.", otherwise
+//         4b's "{n} things happened …" line; with the part's basis and its parcel or project link.
 //   5. "predict", "forecast", "will we", "next quarter", "next month" or "if everyone pays"
 //                                             → collection_figures.due_soon, then kind answered:
 //                                               the due-this-week figure and "I don't predict."

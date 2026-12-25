@@ -16,6 +16,7 @@ import { expectedAllocation } from '@/modules/payments/receipts-read'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { createApprovalRule, createCustomRole, createMember, type TestOrg } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
+import { placesWorld } from './records-world-places'
 
 // Ask brick 2's eval world (plan ask-brick-2 "Settled at plan time" 9): the record cases' sales,
 // made on the golden-thread seed through the real procedures inside the eval's one transaction,
@@ -32,7 +33,8 @@ import { clientAs } from '@/test/router-client'
 //   SUB-0085  VG A-08, cancelled; its Why? is only a name and a phone (cleaned to nothing)
 //   SUB-0098  VG A-09, deposit paid this month
 //   SUB-0112  VG A-10, offered, with 34 calls logged
-// Plus a member whose role sees Projects and Ask only (`projects_only`). B-12 is already in both
+// Plus a member whose role sees Projects and Ask only (`projects_only`), and PR 2's Parkview
+// events (records-world-places.ts). B-12 is already in both
 // Victoria Gardens Phase 2 and Parkview Residences in the seed.
 
 const VG = 'Victoria Gardens Phase 2'
@@ -55,7 +57,18 @@ export async function recordsWorld(db: DbOrTx, organizationId: string): Promise<
   const grace = await userOf('grace@ventohomes.ng')
   const aisha = await userOf('aisha@ventohomes.ng')
   const olumide = await userOf('olumide@ventohomes.ng')
-  const client = (u: User) => clientAs(db, u, { activeOrganizationId: organizationId, storage })
+  // Each person acts as they would signed in: two-step set up and just passed (the seed may have
+  // it off locally), in this transaction only; nothing about the user is written.
+  const client = (u: User) =>
+    clientAs(
+      db,
+      { ...u, twoFactorEnabled: true },
+      {
+        activeOrganizationId: organizationId,
+        storage,
+        session: { secondFactorAt: new Date() },
+      },
+    )
   const graceCtx = await seedContextOf(db, { organizationId, grace, storage })
 
   await ruleFor(db, organizationId, 'sales.schedule.reschedule', [['finance']])
@@ -253,6 +266,7 @@ export async function recordsWorld(db: DbOrTx, organizationId: string): Promise<
   )
   await number(s112, 112)
 
+  await placesWorld(db, await orgOf(db, organizationId))
   return { people: { projects_only: await projectsOnly(db, organizationId) } }
 }
 
@@ -276,13 +290,17 @@ async function orgOf(db: DbOrTx, organizationId: string): Promise<TestOrg> {
   const { syncSystemRoles } = await import('@/access/system-roles')
   const roleIds = await syncSystemRoles(db, organizationId)
   const [owner] = await db
-    .execute<{ member_id: string }>(sql`select m.id as member_id
+    .execute<{ member_id: string; user_id: string }>(sql`select m.id as member_id,
+      m.user_id as user_id
     from members m join roles r on r.id = m.role_id
     where m.organization_id = ${organizationId} and r.key = 'owner' limit 1`)
     .then((r) => r.rows)
+  const [ownerUser] = owner ? await db.select().from(users).where(eq(users.id, owner.user_id)) : []
+  // What the factories read: the id, role ids, and the owner (as member and as user).
   return {
     id: organizationId,
     roleIds,
+    owner: ownerUser,
     ownerMemberId: owner?.member_id ?? '',
   } as unknown as TestOrg
 }

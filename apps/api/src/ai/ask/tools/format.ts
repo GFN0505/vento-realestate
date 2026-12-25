@@ -55,6 +55,16 @@ export function eventsBasis(n: number, one: string, many: string, record: string
   return `Based on ${countOf(n, one, many)} on ${record}${when}.`
 }
 
+/**
+ * The basis for a history: every event when all are shown, else "Based on the latest 20 of 54
+ * events on SUB-0044." so the line never claims more than the answer saw.
+ */
+export function historyBasis(shown: number, more: number, record: string, period: string) {
+  if (more <= 0) return eventsBasis(shown, 'event', 'events', record, period)
+  const when = period === 'whole history' ? '' : ` ${period.replace(/^(\d)/, 'from $1')}`
+  return `Based on the latest ${shown} of ${shown + more} events on ${record}${when}.`
+}
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** A real calendar day as `YYYY-MM-DD` (no "2026-02-30"). */

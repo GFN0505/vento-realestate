@@ -31,7 +31,7 @@ Ask only reads. It never changes anything, and it only uses what you can already
 
 Name a project or company to narrow the answer ("How much is overdue in Parkview?"). The empty panel shows examples that fit your role and the modules your organization uses.
 
-You can also ask about one sale or unit and what happened to it ("Why was SUB-0044 rescheduled?"). See [Ask about a sale or a unit](ask-about-a-sale-or-unit.md).
+You can also ask about one record and what happened to it: a sale or unit ("Why was SUB-0044 rescheduled?", see [Ask about a sale or a unit](ask-about-a-sale-or-unit.md)), or a parcel or project ("When did P-0007 get its C of O?", see [Ask about a parcel or a project](ask-about-a-parcel-or-project.md)).
 
 **Keep asking**
 Ask remembers the conversation, so you can follow up ("And in Lekki Pearl?"). A conversation holds 10 questions. Questions that fail don't use one of the 10. After that, Ask says "Start a new conversation to keep asking." and shows a **New conversation** button above the box, with your question kept. Before then, **New conversation** at the top of the panel starts afresh any time.
@@ -52,6 +52,7 @@ Only you can read your questions and Ask's answers. They aren't shown to the Ven
 
 **Related**
 - [Ask about a sale or a unit](ask-about-a-sale-or-unit.md)
+- [Ask about a parcel or a project](ask-about-a-parcel-or-project.md)
 - [Find your way around](../getting-started/find-your-way-around.md)
 - [Make a role that fits the job](../getting-started/make-a-role.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)

@@ -2,7 +2,7 @@
 
 Ask can tell you about one sale or one unit: where it stands now, and what happened to it. "Why was SUB-0044 rescheduled?", "Who changed the price of unit B-12?" or "How much does SUB-0044 still owe?" get a short answer with the date, what changed and who did it, and a link to the record.
 
-Ask only reads, and it only tells you what the record's own page already shows you.
+Ask only reads, and it only tells you what the record's own page already shows you. For parcels and projects, see [Ask about a parcel or a project](ask-about-a-parcel-or-project.md).
 
 **Who can use it**
 - Everyone who can use Ask (see [Ask about your business](ask-about-your-business.md)) and can open sales: your role needs **Sales** view as well as **AI → Ask**.
@@ -27,7 +27,7 @@ Follow up in the same conversation ("And how much is overdue?") and Ask stays on
 - **When and what changed**, as the record's *Activity* shows it: dates, statuses, months, amounts, before → after. Amounts keep the sale's currency; a foreign sale's contract value also shows the naira, as on its page. List price changes are always in naira.
 - **Who did it.** Your colleagues are named as the *Activity* names them; a reschedule that went through is named by whoever approved it, and the request by whoever asked. Buyers, vendors and anyone outside your organization are never named.
 - **Why.** The reason label ("Buyer asked for more time") and, when there is one, a short version of what was typed in **Why?** (see below). A cancelled request says how it ended in fixed words, such as "Cancelled by the person who asked" or "Cancelled automatically".
-- **At most the latest 20 entries.** With more, Ask says "That's the latest 20. The rest are on SUB-0012's Activity tab." and links it. Name a period to narrow it ("this month", "since 1 December").
+- **At most the latest 20 entries.** With more, Ask says "That's the latest 20. See the rest in Activity on SUB-0012." and links it; the line under the answer says so too ("Based on the latest 20 of 54 events on SUB-0012."). Name a period to narrow it ("this month", "since 1 December").
 - If nothing happened in the period: "Nothing was recorded on SUB-0098 this month."
 
 **How reasons are shortened**
@@ -52,6 +52,7 @@ Only you can read your questions and Ask's answers, and their text is erased aft
 
 **Related**
 - [Ask about your business](ask-about-your-business.md)
+- [Ask about a parcel or a project](ask-about-a-parcel-or-project.md)
 - [Reschedule a payment plan](../sales/reschedule-a-payment-plan.md)
 - [Set unit prices with a price list](../sales/set-unit-prices.md)
 - [Read the audit log](../getting-started/read-the-audit-log.md)

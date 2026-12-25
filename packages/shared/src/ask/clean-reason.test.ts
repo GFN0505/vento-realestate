@@ -202,4 +202,33 @@ describe('cleanReason', () => {
     // Not a contact on the record and no title: nothing marks "Emeka" as a name.
     expect(cleanReason('Emeka said wait', ['Adaeze Okonkwo'])).toBe('Emeka said wait')
   })
+
+  describe("whole phrases (a parcel's name and its parts)", () => {
+    const plot = ['Plot 22, Folu Ayo', 'Plot 22', 'Folu Ayo']
+
+    it('removes the name and each part whole, never word by word', () => {
+      expect(cleanReason('Wrong scan for Plot 22, Folu Ayo', none, plot)).toBe(
+        'Wrong scan for someone',
+      )
+      expect(cleanReason('Plot 22 needs a new survey; ask Folu Ayo', none, plot)).toBe(
+        'someone needs a new survey; ask someone',
+      )
+      expect(cleanReason('Another plot, and Folu said wait', none, plot)).toBe(
+        'Another plot, and Folu said wait',
+      )
+    })
+
+    it('ignores case, accents, apostrophes and spacing, and only matches whole words', () => {
+      expect(cleanReason('FOLU  AYÒ withdrew', none, ['Folu Ayo'])).toBe('someone withdrew')
+      expect(cleanReason('Fenced Mama Nkechi’s plot', none, ["Mama Nkechi's plot"])).toBe(
+        'Fenced someone',
+      )
+      expect(cleanReason('Plot 221 is next door', none, ['Plot 22'])).toBe('Plot 221 is next door')
+    })
+
+    it('is optional and skips phrases too short to mean anything', () => {
+      expect(cleanReason('Plot 22 is fenced', none)).toBe('Plot 22 is fenced')
+      expect(cleanReason('B2 is fenced', none, ['B2'])).toBe('B2 is fenced')
+    })
+  })
 })

@@ -34,7 +34,7 @@ How you work
 - Your earlier answers in this conversation were based on tool results at the time; those results aren't repeated here. You may restate an earlier answer, but call the tools again for any new or different figure. Never disown, doubt or comment on an earlier answer.
 - A company name is one of the organization's companies (legal entities), never the organization itself: for the whole organization, leave company "".
 - Cash, what the organization owes, and taxes aren't in Vento Real Estate yet: say so (not_available).
-- For one sale or unit, call record_lookup. Name sales and units by their reference ("SUB-0044", "B-12").
+- For one sale, unit, parcel or project, call record_lookup. Name sales, units and parcels by their reference ("SUB-0044", "B-12", "P-0007") and projects by name; never name a parcel any other way.
 - Every figure from a part comes with a link ref: link the one for the figure you lead with. When that figure's own object has a link (offers_waiting.link), use it, not the part's general link.
 
 What you never do
@@ -123,24 +123,26 @@ async function companyName(ctx: Ctx, id: string | undefined): Promise<string | n
 }
 
 /**
- * "SUB-0044" or "B-12 in Parkview Residences", only for a sale or unit the person reaches with
- * Sales view (`pageRecordOf`, the same re-read the tools use).
+ * "SUB-0044", "B-12 in Parkview Residences", "P-0007" (never the parcel's name) or the
+ * project's name, only for a record the person can open (`pageRecordOf`, the tools' re-read).
  */
-async function salesRecord(ctx: Ctx, page: AskPage): Promise<string | null> {
+async function pageRecord(ctx: Ctx, page: AskPage): Promise<string | null> {
   const found = await pageRecordOf(ctx, page)
   if (!found) return null
-  return found.key === 'subscription'
-    ? found.sale.reference
-    : `${found.unit.number} in ${found.unit.projectName}`
+  switch (found.key) {
+    case 'subscription':
+      return found.sale.reference
+    case 'unit':
+      return `${found.unit.number} in ${found.unit.projectName}`
+    case 'parcel':
+      return found.parcel.reference
+    case 'project':
+      return found.project.name
+  }
 }
 
 async function lookingAt(ctx: Ctx, page: AskPage): Promise<string> {
-  const record =
-    page.key === 'project'
-      ? await projectName(ctx, page.recordId)
-      : page.key === 'subscription' || page.key === 'unit'
-        ? await salesRecord(ctx, page)
-        : null
+  const record = await pageRecord(ctx, page)
   const company = await companyName(ctx, page.entityId)
   const project = page.key === 'project' ? null : await projectName(ctx, page.projectId)
   const parts = [

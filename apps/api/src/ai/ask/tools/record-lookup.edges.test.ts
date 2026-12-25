@@ -191,7 +191,7 @@ describe('record_lookup: the 20-event cap', T, () => {
       const after = (await lookup(ctx, ['unit_history'], { reference: 'A-02' })).unit_history
       expect(eventsIn(after)).toHaveLength(20)
       expect(after?.more).toBe(had + 25 - 20)
-      expect(after?.rest).toBe("That's the latest 20. The rest are on A-02's Activity tab.")
+      expect(after?.rest).toBe("That's the latest 20. See the rest in Activity on A-02.")
     }))
 
   it('answers with the “latest 20” line and the Activity link', () =>
@@ -206,7 +206,7 @@ describe('record_lookup: the 20-event cap', T, () => {
         { model: scriptedAskModel() },
       )
       expect(out.turn.reply?.answer).toContain(
-        `That's the latest 20. The rest are on ${ref}'s Activity tab.`,
+        `That's the latest 20. See the rest in Activity on ${ref}.`,
       )
       expect(out.turn.reply?.links).toEqual([
         expect.objectContaining({ href: `/sales/subscriptions/${sub}?activity=1` }),
