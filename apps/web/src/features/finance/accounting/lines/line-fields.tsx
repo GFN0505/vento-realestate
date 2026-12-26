@@ -9,14 +9,21 @@ import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { accountGroups, type LineAccount } from './line-accounts'
 import { type LineValues, ngnOf } from './line-values'
 
+/*
+ * A typed line's fields, shared by opening balances (one line per sheet) and manual journals
+ * (many lines in one form): `formId` keeps each line's ids apart ("journal-line-3-amount").
+ */
+
 export const LINE_FORM_ID = 'opening-line'
-const fid = (key: string) => `${LINE_FORM_ID}-${key}`
-const common = (key: string, error?: string, hint = false) => ({
-  id: fid(key),
+const fid = (key: string, formId = LINE_FORM_ID) => `${formId}-${key}`
+const common = (key: string, error?: string, hint = false, formId = LINE_FORM_ID) => ({
+  id: fid(key, formId),
   name: key,
   autoComplete: 'off',
-  ...describedBy(fid(key), error, hint),
+  ...describedBy(fid(key, formId), error, hint),
 })
+
+const OPENINGS_ACCOUNT_HINT = "Accounts Vento Real Estate posts itself aren't listed."
 
 type Props = {
   values: LineValues
@@ -24,26 +31,42 @@ type Props = {
   problems: Record<string, string>
   accounts: readonly LineAccount[] | undefined
   account: LineAccount | undefined
+  formId?: string
+  /** Under Account; opening balances say control accounts aren't listed. */
+  accountHint?: string
+  /** A saved line's account when the picker doesn't list it (archived since). */
+  valueLabel?: string
 }
 
 /** Account (by code or name), Debit or Credit, and the amount in the account's own currency. */
-export function AccountAmountFields({ values, set, problems, accounts, account }: Props) {
+export function AccountAmountFields({
+  values,
+  set,
+  problems,
+  accounts,
+  account,
+  formId = LINE_FORM_ID,
+  accountHint = OPENINGS_ACCOUNT_HINT,
+  valueLabel,
+}: Props) {
   const currency = account?.currency ?? 'NGN'
+  const f = (key: string) => fid(key, formId)
   return (
     <>
       <LabeledField
-        id={fid('accountId')}
+        id={f('accountId')}
         label="Account"
         error={problems.accountId}
-        hint="Accounts Vento Real Estate posts itself aren't listed."
+        hint={accountHint}
       >
         <Combobox
-          id={fid('accountId')}
+          id={f('accountId')}
           name="accountId"
-          {...describedBy(fid('accountId'), problems.accountId, true)}
+          {...describedBy(f('accountId'), problems.accountId, Boolean(accountHint))}
           value={values.accountId}
           onChange={(accountId) => set({ accountId })}
           groups={accountGroups(accounts ?? [])}
+          valueLabel={valueLabel}
           loading={!accounts}
           loadingText="Loading accounts…"
           placeholder="Pick an account"
@@ -53,18 +76,18 @@ export function AccountAmountFields({ values, set, problems, accounts, account }
         />
       </LabeledField>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr]">
-        <SideField value={values.side} onChange={(side) => set({ side })} />
+        <SideField value={values.side} onChange={(side) => set({ side })} formId={formId} />
         <LabeledField
-          id={fid('amount')}
+          id={f('amount')}
           label={currency === 'NGN' ? 'Amount' : `Amount in ${currency}`}
           error={problems.amount}
         >
           <MoneyInput
-            {...common('amount', problems.amount)}
+            {...common('amount', problems.amount, false, formId)}
             currency={currency}
             value={values.amount}
             onChange={(amount) => set({ amount })}
-            className="h-11"
+            className="h-11 md:h-11"
           />
         </LabeledField>
       </div>
@@ -78,22 +101,25 @@ const sideChoice =
 function SideField({
   value,
   onChange,
+  formId,
 }: {
   value: LineValues['side']
   onChange: (side: LineValues['side']) => void
+  formId: string
 }) {
+  const f = (key: string) => fid(key, formId)
   return (
     <div className="flex flex-col gap-1.5">
       {/* The other fields' label style (FieldLabel). */}
       <span
-        id={fid('side-label')}
+        id={f('side-label')}
         className="font-semibold text-muted-foreground text-xs leading-snug"
       >
         Side
       </span>
       <RadioGroup
-        id={fid('side')}
-        aria-labelledby={fid('side-label')}
+        id={f('side')}
+        aria-labelledby={f('side-label')}
         value={value}
         onValueChange={(v) => onChange(v as LineValues['side'])}
         className="flex gap-2"
@@ -101,7 +127,7 @@ function SideField({
         {(['debit', 'credit'] as const).map((s) => (
           <label
             key={s}
-            htmlFor={fid(`side-${s}`)}
+            htmlFor={f(`side-${s}`)}
             className={cn(
               sideChoice,
               value === s
@@ -109,7 +135,7 @@ function SideField({
                 : 'bg-card hover:bg-muted',
             )}
           >
-            <RadioGroupItem id={fid(`side-${s}`)} value={s} className="sr-only" />
+            <RadioGroupItem id={f(`side-${s}`)} value={s} className="sr-only" />
             {s === 'debit' ? 'Debit' : 'Credit'}
           </label>
         ))}
@@ -118,30 +144,37 @@ function SideField({
   )
 }
 
-/** A foreign bank account's rate at the start: rate, source and date, with the naira it posts. */
+/**
+ * A foreign bank account's rate: rate, source and date (on or before `rateOnOrBefore`: the start,
+ * or the journal's date), with the naira it posts.
+ */
 export function LineFxFields({
   values,
   set,
   problems,
   currency,
-  startOn,
+  rateOnOrBefore,
+  formId = LINE_FORM_ID,
+  legend = 'Exchange rate at the start',
 }: {
   values: LineValues
   set: (patch: Partial<LineValues>) => void
   problems: Record<string, string>
   currency: string
-  startOn: string | null
+  rateOnOrBefore: string | null
+  formId?: string
+  legend?: string
 }) {
+  const f = (key: string) => fid(key, formId)
+  const c = (key: string) => common(key, problems[key], false, formId)
   const fx = values.fx
   const put = (patch: Partial<LineValues['fx']>) => set({ fx: { ...fx, ...patch } })
   const ngn = ngnOf(values.amount, fx.rate)
   return (
     <fieldset className="flex flex-col gap-3 rounded-[10px] border p-3.5">
-      <legend className="px-1 font-semibold text-muted-foreground text-xs">
-        Exchange rate at the start
-      </legend>
+      <legend className="px-1 font-semibold text-muted-foreground text-xs">{legend}</legend>
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_8rem_10rem]">
-        <LabeledField id={fid('fx.rate')} label={`1 ${currency} =`} error={problems['fx.rate']}>
+        <LabeledField id={f('fx.rate')} label={`1 ${currency} =`} error={problems['fx.rate']}>
           <div className="relative">
             <span
               aria-hidden
@@ -150,21 +183,21 @@ export function LineFxFields({
               ₦
             </span>
             <Input
-              {...common('fx.rate', problems['fx.rate'])}
+              {...c('fx.rate')}
               inputMode="decimal"
               value={fx.rate}
               placeholder="e.g. 1960"
               onChange={(e) => put({ rate: e.target.value.replace(/[^\d.]/g, '') })}
-              className="h-11 pl-7 tabular-nums"
+              className="h-11 md:h-11 pl-7 tabular-nums"
             />
           </div>
         </LabeledField>
-        <LabeledField id={fid('fx.source')} label="Source" error={problems['fx.source']}>
+        <LabeledField id={f('fx.source')} label="Source" error={problems['fx.source']}>
           <NativeSelect
-            {...common('fx.source', problems['fx.source'])}
+            {...c('fx.source')}
             value={fx.source}
             onChange={(e) => put({ source: e.target.value as FxRateSource | '' })}
-            className="h-11"
+            className="h-11 md:h-11"
           >
             <option value="">Choose</option>
             {FX_RATE_SOURCES.map((s) => (
@@ -174,14 +207,14 @@ export function LineFxFields({
             ))}
           </NativeSelect>
         </LabeledField>
-        <LabeledField id={fid('fx.date')} label="Rate date" error={problems['fx.date']}>
+        <LabeledField id={f('fx.date')} label="Rate date" error={problems['fx.date']}>
           <Input
-            {...common('fx.date', problems['fx.date'])}
+            {...c('fx.date')}
             type="date"
-            max={startOn ?? undefined}
+            max={rateOnOrBefore ?? undefined}
             value={fx.date}
             onChange={(e) => put({ date: e.target.value })}
-            className="h-11 tabular-nums"
+            className="h-11 md:h-11 tabular-nums"
           />
         </LabeledField>
       </div>

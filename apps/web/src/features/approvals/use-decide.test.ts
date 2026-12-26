@@ -24,6 +24,15 @@ describe('refreshing records after a decision', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.checklist.key() })
   })
 
+  it('refreshes Accounting once a manual journal is decided or its request cancelled', () => {
+    const queryClient = new QueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    refreshRecords(queryClient, 'finance.journal.post')
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: orpc.accounting.key() })
+  })
+
   it('leaves sales and finance alone for an unrelated action', () => {
     const queryClient = new QueryClient()
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
@@ -65,5 +74,17 @@ describe('the Approve toast', () => {
     })
     const role = { title: 'Site engineer: permissions', actionKey: 'access.role.update' }
     expect(approvedToast(role, { notice: 'x approved', ran: true }).title).toBe('Approved')
+  })
+
+  it('says the posted journal’s number once the last approval posts it', () => {
+    const notice = 'JE-0231 posted for Victoria Gardens Dev. Ltd'
+    const journal = {
+      title: 'Post journal · Prepaid site insurance',
+      actionKey: 'finance.journal.post',
+    }
+    expect(approvedToast(journal, { notice, ran: true })).toEqual({
+      title: notice,
+      description: undefined,
+    })
   })
 })

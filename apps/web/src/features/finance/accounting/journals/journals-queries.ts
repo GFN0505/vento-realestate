@@ -17,7 +17,8 @@ export const ENTRY_LINES_PAGE_SIZE = 100
 export function journalsListInput(entityId: string, search: JournalsSearch) {
   return {
     entityId,
-    page: search.page ?? 1,
+    // On the drafts chips the page is theirs; the posted list behind them stays on its first.
+    page: search.drafts ? 1 : (search.page ?? 1),
     pageSize: JOURNALS_PAGE_SIZE,
     from: search.from,
     to: search.to,
@@ -53,6 +54,39 @@ export function entryLinesQuery(id: string, page: number) {
   })
 }
 
+/** The Drafts and Waiting for approval chips (slice 5): newest change first, 50 a page. */
+export const DRAFTS_PAGE_SIZE = 50
+
+export function draftsListQuery(entityId: string, status: 'draft' | 'sent', page: number) {
+  return orpc.accounting.journals.drafts.list.queryOptions({
+    input: { entityId, status, page, pageSize: DRAFTS_PAGE_SIZE },
+    staleTime: STALE_MS,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Both chips' counts, read beside the posted list: one row, the counts are what's wanted. */
+export function draftCountsQuery(entityId: string) {
+  return orpc.accounting.journals.drafts.list.queryOptions({
+    input: { entityId, page: 1, pageSize: 1 },
+    staleTime: STALE_MS,
+    retry: 1,
+  })
+}
+
+/** A draft for the Manual journal sheet, with what would stop it being sent. */
+export function draftQuery(id: string) {
+  return orpc.accounting.journals.drafts.get.queryOptions({
+    input: { id },
+    staleTime: STALE_MS,
+    retry: 1,
+  })
+}
+
+/** Every draft read: a save, send or discard refreshes the chips and the tables. */
+export const draftsKey = () => orpc.accounting.journals.drafts.key()
+
 /** Every ledger read: refreshed together when the books move (a catch-up finishing). */
 export const journalsKey = () => orpc.accounting.journals.key()
 
@@ -76,9 +110,12 @@ export function prefetchJournals(
     void queryClient.prefetchQuery(entryLinesQuery(entryId, s.page ?? 1))
     return
   }
+  const s = validateJournalsSearch(search)
+  // The sheet's draft beside the list, never after it.
+  if (s.journal && s.journal !== 'new') void queryClient.prefetchQuery(draftQuery(s.journal))
   const entityId = uuidParam(search.entity)
   if (!entityId) return void queryClient.prefetchQuery(booksListQuery())
-  void queryClient.prefetchQuery(
-    journalsListQuery(journalsListInput(entityId, validateJournalsSearch(search))),
-  )
+  void queryClient.prefetchQuery(journalsListQuery(journalsListInput(entityId, s)))
+  void queryClient.prefetchQuery(draftCountsQuery(entityId))
+  if (s.drafts) void queryClient.prefetchQuery(draftsListQuery(entityId, s.drafts, s.page ?? 1))
 }

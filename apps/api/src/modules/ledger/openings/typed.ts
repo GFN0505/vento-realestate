@@ -2,8 +2,10 @@ import type { ORPCError } from '@orpc/server'
 import {
   AMOUNT_ZERO_MESSAGE,
   accountOffForCompanyMessage,
+  bankParentMessage,
   COUNTERPARTY_INVALID_MESSAGE,
   COUNTERPARTY_NEEDED_MESSAGE,
+  COUNTERPARTY_NOT_TAKEN_MESSAGE,
   controlAccountMessage,
   Decimal,
   dimensionNotCarriedMessage,
@@ -46,6 +48,11 @@ export type AccountFacts = {
   required: LedgerDimension[]
   collectionAccountId: string | null
   bankEntityId: string | null
+  /**
+   * A bank parent: the account the bank_ngn or bank_foreign role names (1100, 1150), or any with
+   * bank accounts under it. Its bank accounts take the lines, never it.
+   */
+  bankParent: boolean
   /** The worked-out kind this account takes, if it is one of the four. */
   workedOut: WorkedOutKind | null
 }
@@ -61,6 +68,7 @@ type FactsRow = {
   required: string[] | null
   collection_account_id: string | null
   bank_entity_id: string | null
+  bank_parent: boolean
   roles: string[] | null
 }
 
@@ -81,6 +89,10 @@ export async function accountFacts(
       (c.account_id is not null and c.switched_off_at is null) as on,
       coalesce(a.currency, 'NGN') as currency, a.required_dimensions::text[] as required,
       a.collection_account_id, a.entity_id as bank_entity_id,
+      (exists (select 1 from ledger_accounts b where b.organization_id = a.organization_id
+          and b.parent_id = a.id and b.collection_account_id is not null)
+        or exists (select 1 from ledger_posting_roles r where r.organization_id = a.organization_id
+          and r.account_id = a.id and r.role::text in ('bank_ngn', 'bank_foreign'))) as bank_parent,
       (select array_agg(r.role::text) from ledger_posting_roles r
         where r.organization_id = a.organization_id and r.account_id = a.id) as roles
     from ledger_accounts a
@@ -102,6 +114,7 @@ export async function accountFacts(
     ),
     collectionAccountId: r.collection_account_id,
     bankEntityId: r.bank_entity_id,
+    bankParent: r.bank_parent,
     workedOut: (r.roles ?? []).map((role) => ROLE_KIND.get(role)).find((k) => k) ?? null,
   }))
 }
@@ -154,6 +167,13 @@ export function accountRefusal(
   if (a.archived || !a.on || (a.bankEntityId !== null && a.bankEntityId !== company.id)) {
     const words = accountOffForCompanyMessage(`${a.code} ${a.name}`, company.name)
     return { field: 'code', error: conflict('account_off', words) }
+  }
+  // Money in a bank sits on the bank account's own ledger account (1100-01 …), so balances,
+  // revaluation (foreign) and bank reconciliation see it; a line on the parent would be cash in
+  // no bank at all. 0101's line guard refuses it in the ledger too.
+  if (a.bankParent) {
+    const error = conflict('bank_parent', bankParentMessage(`${a.code} ${a.name}`))
+    return { field: 'code', error }
   }
   return null
 }
@@ -221,6 +241,12 @@ export function checkLine(
   const other = input.counterpartyEntityId
   if (other && (other === company.id || !companies.has(other))) {
     const error = badRequest('counterparty_invalid', COUNTERPARTY_INVALID_MESSAGE)
+    return { field: 'counterparty', error }
+  }
+  // A company of the group, then on an account that takes one. Refused rather than dropped: what the maker typed (and approvers see) is what posts, and an
+  // other company on any other account would sit in no Between companies pair.
+  if (other && !a.required.includes('counterparty_entity')) {
+    const error = badRequest('counterparty_not_taken', COUNTERPARTY_NOT_TAKEN_MESSAGE)
     return { field: 'counterparty', error }
   }
   // A typed line can't name a sale, buyer or phase: only control accounts need those.

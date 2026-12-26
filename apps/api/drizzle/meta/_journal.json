@@ -708,6 +708,13 @@
       "when": 1798289970572,
       "tag": "0100_manual_journals_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798315512981,
+      "tag": "0101_bank_parent_guard",
+      "breakpoints": true
     }
   ]
 }

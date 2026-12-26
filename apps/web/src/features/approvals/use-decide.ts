@@ -17,6 +17,7 @@ const RECEIPT_REVERSE = 'finance.receipt.reverse'
 const SUBSCRIPTION_END = 'sales.subscription.end'
 const SCHEDULE_RESCHEDULE: ApprovalActionKey = 'sales.schedule.reschedule'
 const OPENINGS_POST: ApprovalActionKey = 'finance.opening_balances.post'
+const JOURNAL_POST: ApprovalActionKey = 'finance.journal.post'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -81,6 +82,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // Opening balances (Finance slice 3), approved, rejected or cancelled: the round, the books'
   // state and catch-up, and the setup checklist.
   if (actionKey === OPENINGS_POST) keys.push(orpc.accounting.key(), orpc.checklist.key())
+  // A manual journal (Finance slice 5), posted, reversed, sent back or cancelled: the draft, the
+  // Drafts and Waiting chips, Journals and the entry.
+  if (actionKey === JOURNAL_POST) keys.push(orpc.accounting.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -107,11 +111,14 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
  * records since 1 Dec 2026", Finance slice 3 plan §8); every other approval says "Approved" over
  * the request's title.
  */
+// The action's own notice once it ran ("JE-0231 posted for Victoria Gardens Dev. Ltd").
+const NOTICE_WHEN_RAN = new Set<string>([SCHEDULE_RESCHEDULE, OPENINGS_POST, JOURNAL_POST])
+
 export function approvedToast(
   words: { title: string; actionKey: string },
   out: { notice: string; ran: boolean },
 ): { title: string; description: string | undefined } {
-  if ((words.actionKey === SCHEDULE_RESCHEDULE || words.actionKey === OPENINGS_POST) && out.ran) {
+  if (NOTICE_WHEN_RAN.has(words.actionKey) && out.ran) {
     return { title: out.notice, description: undefined }
   }
   return { title: 'Approved', description: words.title }

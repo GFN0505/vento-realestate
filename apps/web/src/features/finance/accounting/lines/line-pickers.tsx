@@ -13,6 +13,8 @@ type FieldProps = {
   values: LineValues
   set: (patch: Partial<LineValues>) => void
   problems: Record<string, string>
+  /** Keeps each journal line's ids apart; opening balances' one line by default. */
+  formId?: string
 }
 
 export function ProjectField({
@@ -21,6 +23,7 @@ export function ProjectField({
   values,
   set,
   problems,
+  formId,
 }: FieldProps & { required: boolean }) {
   const projects = useQuery(
     orpc.projects.options.queryOptions({
@@ -31,12 +34,12 @@ export function ProjectField({
   )
   return (
     <LabeledField
-      id={lineFieldId('projectId')}
+      id={lineFieldId('projectId', formId)}
       label={required ? 'Project' : 'Project (optional)'}
       error={problems.projectId ?? (projects.isError ? "Projects couldn't load." : undefined)}
     >
       <NativeSelect
-        {...lineFieldProps('projectId', problems.projectId)}
+        {...lineFieldProps('projectId', problems.projectId, false, formId)}
         value={values.projectId}
         onChange={(e) => set({ projectId: e.target.value })}
         className="h-11"
@@ -52,16 +55,23 @@ export function ProjectField({
   )
 }
 
-export function OtherCompanyField({ entityId, values, set, problems }: FieldProps) {
+export function OtherCompanyField({
+  entityId,
+  values,
+  set,
+  problems,
+  formId,
+  label = 'Other company',
+}: FieldProps & { label?: string }) {
   const companies = useQuery(entitiesQuery()).data?.items.filter((c) => c.id !== entityId)
   return (
     <LabeledField
-      id={lineFieldId('counterpartyEntityId')}
-      label="Other company"
+      id={lineFieldId('counterpartyEntityId', formId)}
+      label={label}
       error={problems.counterpartyEntityId}
     >
       <NativeSelect
-        {...lineFieldProps('counterpartyEntityId', problems.counterpartyEntityId)}
+        {...lineFieldProps('counterpartyEntityId', problems.counterpartyEntityId, false, formId)}
         value={values.counterpartyEntityId}
         onChange={(e) => set({ counterpartyEntityId: e.target.value })}
         className="h-11"

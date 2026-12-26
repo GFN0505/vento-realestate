@@ -1,5 +1,6 @@
 import { isJournalReference } from '@vento/shared'
 import { useState } from 'react'
+import { useOverlayHistory } from '@/lib/overlay-history'
 import { journalsRoute } from './journals-route'
 import type { JournalsSearch } from './journals-search'
 
@@ -11,10 +12,28 @@ type Search = JournalsSearch & { entity?: string }
  */
 let lastList: Search = {}
 export const rememberList = (search: Search) => {
-  lastList = search
+  // The list, not the sheet that was open over it.
+  const { journal: _, ...list } = search
+  lastList = list
 }
 export const lastJournalsList = (entity: string | undefined): Search =>
   lastList.entity === entity ? lastList : { entity }
+
+/** The Manual journal sheet's moves through the address (slice 5): Back closes it. */
+export function useJournalSheetAddress() {
+  const navigate = journalsRoute.useNavigate()
+  const overlay = useOverlayHistory()
+  const nav = (patch: (prev: Search) => Search, replace = false) =>
+    navigate({ search: patch, replace })
+  return {
+    /** The sheet over the list: `new`, or a draft. */
+    open: (journal: string) => overlay.opened(nav((prev) => ({ ...prev, journal }))),
+    /** A new journal's first save: the address names the draft (and its company) from now on. */
+    adopt: (journal: string, entity: string) =>
+      overlay.replaced(nav((prev) => ({ ...prev, entity, journal }), true)),
+    close: () => overlay.close(() => void nav((prev) => ({ ...prev, journal: undefined }), true)),
+  }
+}
 
 /** Journals' moves through its address: filters, order and pages. */
 export function useJournalsAddress() {
@@ -25,7 +44,8 @@ export function useJournalsAddress() {
     /** Filters start again at page 1, replacing as filters do. */
     filter: (patch: Partial<JournalsSearch>) =>
       go((prev) => ({ ...prev, ...patch, page: undefined }), true),
-    clear: () => go((prev) => ({ entity: prev.entity, sort: prev.sort }), true),
+    clear: () =>
+      go((prev) => ({ entity: prev.entity, sort: prev.sort, journal: prev.journal }), true),
     page: (page: number) => go((prev) => ({ ...prev, page: page > 1 ? page : undefined })),
     /** A page past the end, corrected: the address it replaces was never a real page. */
     correctPage: (page: number) =>

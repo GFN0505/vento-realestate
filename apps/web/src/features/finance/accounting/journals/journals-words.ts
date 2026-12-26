@@ -1,5 +1,6 @@
 import {
   type Currency,
+  type DraftList,
   dueDateText,
   FX_RATE_SOURCE_LABELS,
   JOURNAL_SOURCE_LABELS,
@@ -33,18 +34,35 @@ export const JOURNALS_COPY = {
   sortDate: 'Entry date',
   sortPosted: 'Order posted',
   postingEmpty: 'Entries appear as records post.',
+  newJournal: 'New journal',
+  draftsLoadError: "The drafts couldn't load. Check your connection and try again.",
+  waitingEmpty: 'Nothing is waiting for approval. Journals sent for approval show here.',
+  draftsNote: 'Journals get their JE number when they post.',
 } as const
 
-export type JournalChip = JournalSourceFilter | 'all'
+/** The Drafts and Waiting for approval chips sit beside the sources (plan §7, owner Q9). */
+export type JournalChip = JournalSourceFilter | 'all' | 'drafts' | 'waiting'
+
+/** The chip's draft status in the address (`drafts=draft|sent`). */
+export const CHIP_DRAFTS = { drafts: 'draft', waiting: 'sent' } as const
 
 const n = (v: number) => v.toLocaleString('en-NG')
 
-/** The source chips with their counts in the period: "All · 214", "Receipts · 120". */
-export function journalChips(counts: JournalList['counts'] | undefined) {
+/**
+ * The source chips with their counts in the period ("All · 214", "Receipts · 120"), then the
+ * drafts' ("Drafts · 2", "Waiting for approval · 1").
+ */
+export function journalChips(
+  counts: JournalList['counts'] | undefined,
+  drafts: DraftList['counts'] | undefined,
+) {
   const label = (text: string, count: number | undefined) =>
     count === undefined ? text : `${text} · ${n(count)}`
   return [
     { value: 'all' as const, label: label('All', counts?.all) },
+    // What needs someone first: the drafts and those waiting, then where entries came from.
+    { value: 'drafts' as const, label: label('Drafts', drafts?.draft) },
+    { value: 'waiting' as const, label: label('Waiting for approval', drafts?.sent) },
     ...(Object.keys(JOURNAL_SOURCE_LABELS) as JournalSourceFilter[]).map((key) => ({
       value: key,
       label: label(JOURNAL_SOURCE_LABELS[key], counts?.[key]),

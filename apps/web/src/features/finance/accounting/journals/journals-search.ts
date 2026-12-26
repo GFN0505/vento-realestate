@@ -4,13 +4,15 @@ import {
   JOURNAL_SOURCE_FILTERS,
   type JournalSourceFilter,
 } from '@vento/shared'
-import { dateParam, oneOf, pageParam, textParam } from '@vento/ui/lib/search-params'
+import { dateParam, oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-params'
 
 /*
  * Journals' address (Finance slice 4 plan §7):
  * `/finance/accounting/journals?from=2026-12-01&to=2026-12-25&source=receipts&q=RCT-0031&sort=posted&page=2`,
  * and an entry at `/finance/accounting/journals/<id>?page=2` (its lines' page). Entry date, all
  * sources and every date are the bare address. The company is the shell's `?entity`.
+ * Slice 5 (plan §7): `drafts=draft|sent` shows the Drafts or Waiting for approval chip instead of
+ * posted entries, and `journal=new|<draftId>` opens the Manual journal sheet over the list.
  * Hand-written, read in the pages' own chunk: the route takes the address as typed.
  */
 
@@ -26,6 +28,10 @@ export type JournalsSearch = {
   sort?: 'posted'
   /** The list's page, or on an entry its lines' page. */
   page?: number
+  /** The Drafts (`draft`) or Waiting for approval (`sent`) chip. */
+  drafts?: 'draft' | 'sent'
+  /** The Manual journal sheet: a new journal, or a draft by id. */
+  journal?: string
 }
 
 /** A typed `?q=214` arrives as a number: still a search. */
@@ -49,6 +55,8 @@ export function validateJournalsSearch(search: Record<string, unknown>): Journal
     q: searchText(search.q),
     sort: oneOf(search.sort, ['posted'] as const),
     page: pageParam(search.page),
+    drafts: oneOf(search.drafts, ['draft', 'sent'] as const),
+    journal: search.journal === 'new' ? 'new' : uuidParam(search.journal),
   }
 }
 

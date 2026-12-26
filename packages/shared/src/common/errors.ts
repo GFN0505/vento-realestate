@@ -229,6 +229,8 @@ export const badRequestReason = z.enum([
   'counterparty_needed',
   /** An opening line naming its own company, or one outside the group, as the other company. */
   'counterparty_invalid',
+  /** A typed or journal line naming another company on an account that doesn't take one. */
+  'counterparty_not_taken',
   /** A foreign opening line that comes to ₦0.00 at its rate. */
   'amount_zero',
   /** A foreign opening line whose rate is dated after the start (set, import or send). */
@@ -774,6 +776,8 @@ export const conflictReason = z.enum([
   'control_account',
   /** A typed opening line on an account archived or switched off in the company. */
   'account_off',
+  /** A typed or journal line on a bank parent (1100, 1150): its bank accounts take the lines. */
+  'bank_parent',
   /** Sending opening balances whose debits and credits differ. */
   'not_balanced',
   /** Sending opening balances with no start date. */

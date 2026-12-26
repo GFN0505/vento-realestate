@@ -4,6 +4,7 @@ import {
   accountingItems,
   accountingLanding,
   canChangeChart,
+  canDraftJournals,
   canEditBooks,
   canOpenAccounting,
   canSwitchAccounts,
@@ -50,6 +51,13 @@ describe('Accounting access', () => {
   it('changes the books with Accounting edit; a Viewer only reads', () => {
     expect(canEditBooks(access('finance', { allEntities: false }))).toBe(true)
     expect(canEditBooks(access('viewer'))).toBe(false)
+  })
+
+  it('lets Accounting create draft journals, never a viewer or a member limited to projects', () => {
+    expect(canDraftJournals(access('finance'))).toBe(true)
+    expect(canDraftJournals(access('viewer'))).toBe(false)
+    expect(canDraftJournals(access('finance', { projectLimited: true }))).toBe(false)
+    expect(canDraftJournals(access('finance', { ledger: false }))).toBe(false)
   })
 
   it('lands on the first section on a computer, the section list on a phone, 404 with none', () => {

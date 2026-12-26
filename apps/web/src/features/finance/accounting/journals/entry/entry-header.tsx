@@ -1,5 +1,6 @@
 import {
   approvedByText,
+  draftedAndApprovedText,
   ENTRY_BALANCED,
   type EntryDetail,
   POSTED_AUTOMATICALLY,
@@ -9,18 +10,20 @@ import { StatusBadge } from '@vento/ui/components/status-badge'
 import { ReversalBadge } from '../journals-table'
 import { entryTitle, postedAtText, SOURCE_ACTIONS } from '../journals-words'
 import { SourceLink, TAP, useCanOpenSource } from '../source-link'
-import { sourceLine } from './entry-words'
+import { reversalSentences, sourceLine } from './entry-words'
 
 /**
  * The entry's header (detail archetype): the company, "JE-0214 · 12 Dec 2026" with *Balanced*,
  * the description, then where it came from (with its link), who posted it and, for the opening
- * balances, who approved them.
+ * balances, who approved them; a manual journal's drafter and approver, and its reason when it
+ * gave one (a control account) and no reversal sentence already shows it.
  */
 export function EntryHeader({ e }: { e: EntryDetail }) {
   const target = e.source.target
   const canOpen = useCanOpenSource(target)
   // The opening entry's link sits on its approval line instead.
   const sourceAction = canOpen && !e.approvedBy
+  const reasonHere = e.reason && reversalSentences(e).length === 0
   return (
     <header className="flex flex-col gap-2">
       <p className="truncate font-semibold text-muted-foreground text-xs uppercase tracking-[0.04em]">
@@ -49,7 +52,8 @@ export function EntryHeader({ e }: { e: EntryDetail }) {
         <li>
           {e.postedBy ? postedByText(postedAtText(e.postedAt), e.postedBy) : POSTED_AUTOMATICALLY}
         </li>
-        {e.approvedBy && (
+        {e.draftedBy && <li>{draftedAndApprovedText(e.draftedBy, e.approvedBy)}</li>}
+        {e.approvedBy && !e.draftedBy && (
           <li>
             {approvedByText(e.approvedBy)}
             {canOpen && target && (
@@ -62,6 +66,7 @@ export function EntryHeader({ e }: { e: EntryDetail }) {
             )}
           </li>
         )}
+        {reasonHere && <li className="[overflow-wrap:anywhere]">Reason: {e.reason}</li>}
       </ul>
     </header>
   )

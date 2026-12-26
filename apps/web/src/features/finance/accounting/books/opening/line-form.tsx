@@ -11,15 +11,15 @@ import { SaveErrorAlert } from '@/components/access-changed-alert'
 import { type Guard, SheetFooter } from '@/features/land/parcel-sheet/sheet-parts'
 import { useDiscard } from '@/features/projects/detail/use-discard'
 import { focusFirst, LabeledField } from '@/features/sales/form-parts'
-import { lineAccountsQuery } from './line-accounts'
+import { lineAccountsQuery } from '../../lines/line-accounts'
 import {
   AccountAmountFields,
   LINE_FORM_ID,
   LineFxFields,
   lineFieldId,
   lineFieldProps,
-} from './line-fields'
-import { OtherCompanyField, ProjectField } from './line-pickers'
+} from '../../lines/line-fields'
+import { OtherCompanyField, ProjectField } from '../../lines/line-pickers'
 import {
   blankLine,
   LINE_FIELDS,
@@ -28,7 +28,7 @@ import {
   lineValues,
   parseLine,
   REASON_FIELDS,
-} from './line-values'
+} from '../../lines/line-values'
 import type { OpeningActions } from './use-opening-actions'
 
 type Props = {
@@ -131,7 +131,7 @@ export function LineForm({ entityId, startOn, line, actions, guard, onClose }: P
           set={set}
           problems={problems}
           currency={account.currency}
-          startOn={startOn}
+          rateOnOrBefore={startOn}
         />
       )}
       {account?.intercompany && (

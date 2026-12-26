@@ -200,6 +200,14 @@ export const adjustNotStartedMessage = (company: string): string =>
 
 export const COUNTERPARTY_INVALID_MESSAGE = 'Pick another company of the group.'
 
+/** Only the due-from and due-to related companies accounts name the other company. */
+export const COUNTERPARTY_NOT_TAKEN_MESSAGE =
+  "This account doesn't take another company. Clear the other company, or pick Due from or Due to related companies."
+
+/** "Pick the bank account itself, not 1150 Bank: foreign." */
+export const bankParentMessage = (account: string): string =>
+  `Pick the bank account itself, not ${account}.`
+
 export const AMOUNT_ZERO_MESSAGE = 'This comes to ₦0.00 at that rate. Check the amount and rate.'
 
 /** "A rate dated after 30 Nov 2026 can't value a balance at the start. Use the rate on 30 Nov 2026." */
@@ -624,3 +632,7 @@ export const JOURNAL_EDITOR_EXCLUDED = 'You changed this journal, so someone els
 
 /** "Sent to Finance or Owner for approval": a send repeated after it landed. */
 export const JOURNAL_ALREADY_SENT_MESSAGE = 'This journal was already sent for approval.'
+
+/** "Drafted by Tunde Ola · approved by Aisha Bello" on a manual journal's entry (slice 5). */
+export const draftedAndApprovedText = (draftedBy: string, approvedBy: string | null): string =>
+  approvedBy ? `${draftedByText(draftedBy)} · approved by ${approvedBy}` : draftedByText(draftedBy)
