@@ -2,6 +2,7 @@ import {
   adjustNotStartedMessage,
   isMonthEnd,
   lagosTodayIso,
+  MONEY_LIMIT,
   moneyText,
   NOTHING_TO_SEND_MESSAGE,
   notBalancedMessage,
@@ -13,6 +14,7 @@ import {
   START_NOT_SET_MESSAGE,
   type sendOpeningsInput,
   TOO_MANY_LINES_MESSAGE,
+  TOTALS_TOO_LARGE_MESSAGE,
   toMoneyString,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
@@ -106,6 +108,9 @@ export async function sendOpenings(ctx: ServiceContext, input: Input): Promise<S
     if (lines.length === 0) throw conflict('nothing_to_send', NOTHING_TO_SEND_MESSAGE)
     if (lines.length > MAX_LINES) throw conflict('too_many_lines', TOO_MANY_LINES_MESSAGE)
     const totals = totalsOf(lines)
+    if (totals.debits.gt(MONEY_LIMIT) || totals.credits.gt(MONEY_LIMIT)) {
+      throw badRequest('amount_too_large', TOTALS_TOO_LARGE_MESSAGE, { field: 'amount' })
+    }
     if (!totals.net.isZero()) {
       throw conflict('not_balanced', notBalancedMessage(moneyText(totals.net.abs(), 'NGN')))
     }

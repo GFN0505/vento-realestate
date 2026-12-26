@@ -121,13 +121,18 @@ async function company(o: { owner: 'active' | 'removed'; started?: boolean; rule
   return { org, entity, member }
 }
 
+// 0093's rule only: later migrations (0100's manual journal rule) add their own beside it.
 const ruleCounts = (org: string) =>
   one<{ rules: number; steps: number; roles: number; audits: number }>(
     `select
        (select count(*) from approval_rules where organization_id = $1 and action_key = $2)::int as rules,
-       (select count(*) from approval_rule_steps where organization_id = $1)::int as steps,
-       (select count(*) from approval_rule_step_roles where organization_id = $1)::int as roles,
-       (select count(*) from audit_events where organization_id = $1 and action = 'approval_rule.created')::int as audits`,
+       (select count(*) from approval_rule_steps s join approval_rules r on r.id = s.rule_id
+          where s.organization_id = $1 and r.action_key = $2)::int as steps,
+       (select count(*) from approval_rule_step_roles sr
+          join approval_rule_steps s on s.id = sr.step_id join approval_rules r on r.id = s.rule_id
+          where sr.organization_id = $1 and r.action_key = $2)::int as roles,
+       (select count(*) from audit_events where organization_id = $1
+          and action = 'approval_rule.created' and metadata->>'actionKey' = $2)::int as audits`,
     [org, ACTION],
   )
 

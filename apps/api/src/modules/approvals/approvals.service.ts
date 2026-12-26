@@ -503,6 +503,7 @@ export async function previewApproval(
       entityId,
       projectId: applies.projectId ?? null,
       makerUserId: ctx.user.id,
+      companyLevel: meta.companyLevel === true,
     },
     [],
   )

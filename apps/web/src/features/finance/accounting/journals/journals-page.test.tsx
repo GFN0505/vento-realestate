@@ -109,9 +109,12 @@ describe('Journals', () => {
   })
 
   it('says no entries match, with Clear filters', async () => {
-    open(list([], { counts: { all: 0, receipts: 0, refunds: 0, goods: 0, openings: 0 } }), {
-      source: 'goods',
-    })
+    open(
+      list([], { counts: { all: 0, receipts: 0, refunds: 0, goods: 0, openings: 0, manual: 0 } }),
+      {
+        source: 'goods',
+      },
+    )
     expect(screen.getByText('No entries match these filters.')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     const patch = navigate.mock.calls[0]?.[0] as { search: (p: object) => object }

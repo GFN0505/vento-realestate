@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents } from '@/db/schema'
+import { approvedJournalRequest } from '@/test/approved-request'
 import { withRollback } from '@/test/db'
 import { createCustomRole, createMember } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
@@ -160,9 +161,9 @@ describe('ledger exports', TIMEOUT, () => {
       await tx.execute(sql`
         with e as (
           insert into journal_entries (organization_id, entity_id, number, entry_date,
-            source_type, source_id, event, description, line_count)
+            source_type, source_id, event, description, line_count, approval_request_id)
           select ${w.org.id}, ${w.victoria.id}, n, date '2026-12-01' + (n % 28), 'manual_journal',
-            uuidv7(), 'posted', 'Bulk', 2
+            uuidv7(), 'posted', 'Bulk', 2, ${await approvedJournalRequest(tx, w.org.id)}::uuid
           from generate_series(1, 50001) n
           returning id, entry_date
         )

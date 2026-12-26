@@ -34,7 +34,14 @@ import {
   typedRows,
   workedOutOf,
 } from './round'
-import { accountFacts, checkLine, companyProjects, groupCompanies, isRefusal } from './typed'
+import {
+  accountFacts,
+  checkLine,
+  companyProjects,
+  groupCompanies,
+  isRefusal,
+  startBound,
+} from './typed'
 
 /** A typed line as the audit trail keeps it: account, side and amounts, never the memo. */
 export type LineAudit = {
@@ -219,7 +226,7 @@ export async function setOpeningLine(ctx: OpeningsCtx, input: SetLineInput): Pro
       company,
       projects: new Set((await companyProjects(tx, ctx.organizationId, company.id)).keys()),
       companies: await groupCompanies(tx, ctx.organizationId),
-      startOn: round.startOn ?? books?.ledgerStartOn ?? null,
+      rateOnOrBefore: startBound(round.startOn ?? books?.ledgerStartOn ?? null),
     }
     const checked = checkLine(account, scope, {
       side: line.side,

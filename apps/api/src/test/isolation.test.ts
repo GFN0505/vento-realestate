@@ -3019,6 +3019,78 @@ describe('organization isolation: books settings and opening balances (Finance s
     }))
 })
 
+describe('organization isolation: manual journals (Finance slice 5)', { timeout: 90_000 }, () => {
+  it("answers not found for another organization's or an out-of-scope company's drafts, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { manualWorld, draftInput, sentJournal } = await import(
+        '@/modules/ledger/manual/manual.test-world'
+      )
+      const { saveDraft } = await import('@/modules/ledger/manual/draft')
+      const { journalDrafts } = await import('@/db/schema')
+      const w = await manualWorld(tx)
+      const theirs = await saveDraft(w.ctx.aisha, draftInput(w))
+      const { draft: sent } = await sentJournal(w)
+      const victoria = w.victoria.id
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const outsiders = [clientAs(tx, mine.owner).client, clientAs(tx, kemi.user).client]
+      for (const c of outsiders) {
+        const j = c.accounting.journals
+        const calls: [string, () => Promise<unknown>][] = [
+          ['drafts.list', () => j.drafts.list({ entityId: victoria })],
+          ['drafts.get', () => j.drafts.get({ id: theirs.id })],
+          ['drafts.get sent', () => j.drafts.get({ id: sent.id })],
+          [
+            'drafts.save theirs',
+            () => j.drafts.save({ ...draftInput(w), id: theirs.id, version: theirs.version }),
+          ],
+          ['drafts.save new in their company', () => j.drafts.save(draftInput(w))],
+          [
+            'drafts.send',
+            () =>
+              j.drafts.send({
+                ...draftInput(w),
+                id: theirs.id,
+                version: theirs.version,
+                note: 'Paid ahead',
+              }),
+          ],
+          ['drafts.discard', () => j.drafts.discard({ id: theirs.id, version: theirs.version })],
+        ]
+        for (const [name, call] of calls) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+      // My own company, started, with their accounts: not found either.
+      const { startBooks } = await import('@/test/factories')
+      await startBooks(tx, mine, myCompany, { startOn: '2026-11-30' })
+      const me = clientAs(tx, mine.owner).client
+      await expect(
+        me.accounting.journals.drafts.save({ ...draftInput(w), entityId: myCompany }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Theirs is unchanged; nothing was made in their organization or mine.
+      const rows = await tx
+        .select({
+          id: journalDrafts.id,
+          status: journalDrafts.status,
+          version: journalDrafts.version,
+        })
+        .from(journalDrafts)
+        .where(eq(journalDrafts.organizationId, w.org.id))
+      expect(rows).toHaveLength(2)
+      expect(rows.find((r) => r.id === theirs.id)).toMatchObject({
+        status: 'draft',
+        version: theirs.version,
+      })
+      const made = await tx
+        .select({ id: journalDrafts.id })
+        .from(journalDrafts)
+        .where(eq(journalDrafts.organizationId, mine.id))
+      expect(made).toEqual([])
+    }))
+})
+
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {

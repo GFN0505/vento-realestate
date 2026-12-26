@@ -1,0 +1,387 @@
+import { ORPCError } from '@orpc/server'
+import {
+  type CameBackKind,
+  type Currency,
+  controlReasonNeededMessage,
+  Decimal,
+  type DraftList,
+  type DraftProblem,
+  type DraftRow,
+  type FxRateSource,
+  type JournalDraft,
+  type JournalField,
+  journalRef,
+  LEDGER_DIMENSIONS,
+  type LedgerDimension,
+  type listDraftsInput,
+  MIN_JOURNAL_LINES,
+  moneyText,
+  notBalancedMessage,
+  TOO_FEW_LINES_MESSAGE,
+  toMoneyString,
+} from '@vento/shared'
+import { sql } from 'drizzle-orm'
+import type { z } from 'zod'
+import type { ServiceContext } from '@/access/context'
+import type { DbOrTx } from '@/db/client'
+import { consistentRead } from '@/db/consistent-read'
+import { notFound } from '@/lib/errors'
+import { booksClosedError, closedFor, readBooks } from '../books'
+import { type Company, companyInScopeForRead } from '../openings/round'
+import { checkJournalLine, journalScope, linesAccounts, type ManualLine } from './lines'
+
+// A journal draft as the sheet reads it (Finance slice 5 plan §4 `journalDraft`, §5 "Reads"),
+// and the Drafts and Waiting for approval chips. A draft's `problems` are worked out on read with
+// the same checks save makes, against the chart and books as they are now and the viewer's own
+// permissions: an account archived since, a requirement added since (0100's other company), a
+// control line without Accounting approve, unbalanced, a reason missing, a month locked since.
+// So the sheet can say why Send is off before anyone presses it.
+
+type ReadCtx = Pick<ServiceContext, 'organizationId' | 'member'>
+
+type DraftHead = {
+  id: string
+  entity_id: string
+  company_name: string
+  status: JournalDraft['status']
+  version: number
+  entry_on: string
+  description: string
+  reason: string | null
+  created_by: string
+  sent_by: string | null
+  sent_at: string | null
+  approval_request_id: string | null
+  last_approval_request_id: string | null
+  entry_id: string | null
+  entry_number: number | null
+}
+
+async function draftHead(tx: DbOrTx, organizationId: string, id: string) {
+  const result = await tx.execute<DraftHead>(sql`
+    select d.id, d.entity_id, e.name as company_name, d.status::text as status, d.version,
+      d.entry_on::text as entry_on, d.description, d.reason, cu.name as created_by,
+      su.name as sent_by, d.sent_at, d.approval_request_id, d.last_approval_request_id,
+      d.entry_id, je.number as entry_number
+    from journal_drafts d
+    join entities e on e.organization_id = d.organization_id and e.id = d.entity_id
+    join users cu on cu.id = d.created_by_user_id
+    left join users su on su.id = d.sent_by_user_id
+    left join journal_entries je on je.organization_id = d.organization_id and je.id = d.entry_id
+    where d.organization_id = ${organizationId} and d.id = ${id}
+  `)
+  return result.rows[0] ?? null
+}
+
+type StoredRow = {
+  id: string
+  position: number
+  account_id: string
+  code: string
+  account_name: string
+  control: boolean
+  required: string[] | null
+  debit: string
+  credit: string
+  currency: string
+  currency_amount: string
+  fx_rate: string | null
+  fx_rate_source: FxRateSource | null
+  fx_rate_date: string | null
+  project_id: string | null
+  counterparty_entity_id: string | null
+  memo: string | null
+}
+
+/** A draft's lines in position order, with their accounts as they are now. */
+export async function storedLines(
+  tx: DbOrTx,
+  organizationId: string,
+  draftId: string,
+): Promise<StoredRow[]> {
+  const result = await tx.execute<StoredRow>(sql`
+    select l.id, l.position, l.account_id, a.code, a.name as account_name,
+      (a.is_control or coalesce(p.is_control, false)) as control,
+      a.required_dimensions::text[] as required, l.debit::text, l.credit::text, l.currency,
+      l.currency_amount::text, l.fx_rate::text, l.fx_rate_source, l.fx_rate_date::text,
+      l.project_id, l.counterparty_entity_id, l.memo
+    from journal_draft_lines l
+    join ledger_accounts a on a.organization_id = l.organization_id and a.id = l.account_id
+    left join ledger_accounts p on p.organization_id = a.organization_id and p.id = a.parent_id
+    where l.organization_id = ${organizationId} and l.draft_id = ${draftId}
+    order by l.position
+  `)
+  return result.rows
+}
+
+const fxOf = (r: StoredRow) =>
+  r.fx_rate && r.fx_rate_source && r.fx_rate_date
+    ? { rate: new Decimal(r.fx_rate).toFixed(6), source: r.fx_rate_source, date: r.fx_rate_date }
+    : null
+
+const sideOf = (r: Pick<StoredRow, 'debit'>) => (new Decimal(r.debit).gt(0) ? 'debit' : 'credit')
+
+/** A stored line as the sheet would send it again. */
+export function asInput(r: StoredRow): ManualLine {
+  const fx = fxOf(r)
+  return {
+    accountId: r.account_id,
+    side: sideOf(r),
+    amount: toMoneyString(new Decimal(r.currency_amount).abs()),
+    ...(fx && { fx }),
+    ...(r.project_id && { projectId: r.project_id }),
+    ...(r.counterparty_entity_id && { counterpartyEntityId: r.counterparty_entity_id }),
+    ...(r.memo && { memo: r.memo }),
+  }
+}
+
+const dimensionsOf = (r: StoredRow): LedgerDimension[] =>
+  (r.required ?? []).filter((d): d is LedgerDimension =>
+    (LEDGER_DIMENSIONS as readonly string[]).includes(d),
+  )
+
+function toLine(r: StoredRow): JournalDraft['lines'][number] {
+  const debit = sideOf(r) === 'debit'
+  return {
+    id: r.id,
+    position: r.position,
+    accountId: r.account_id,
+    code: r.code,
+    accountName: r.account_name,
+    side: debit ? 'debit' : 'credit',
+    // A draft line is in its account's currency (checked at save): one of ours.
+    currency: r.currency as Currency,
+    amount: toMoneyString(new Decimal(r.currency_amount).abs()),
+    fx: fxOf(r),
+    ngn: toMoneyString(debit ? r.debit : r.credit),
+    projectId: r.project_id,
+    counterpartyEntityId: r.counterparty_entity_id,
+    memo: r.memo,
+    control: r.control,
+    requires: dimensionsOf(r),
+  }
+}
+
+/** The words and field of a refusal, as a problem. */
+function asProblem(error: unknown, position: number | null): DraftProblem | null {
+  if (!(error instanceof ORPCError)) throw error
+  const data = (error.data ?? {}) as { field?: JournalField }
+  return { position, field: data.field ?? 'account', message: error.message }
+}
+
+/** What would stop the draft being sent, worked out now (a draft only). */
+async function problemsOf(
+  tx: DbOrTx,
+  ctx: ReadCtx,
+  company: Company,
+  head: DraftHead,
+  rows: readonly StoredRow[],
+  totals: { net: Decimal },
+): Promise<DraftProblem[]> {
+  const out: DraftProblem[] = []
+  // Unlocked: this runs in consistentRead's read-only transaction, which refuses FOR SHARE.
+  const books = await readBooks(tx, ctx.organizationId, company.id, { lock: false })
+  const closed = books ? closedFor(books, head.entry_on) : null
+  if (books && closed) {
+    out.push({ position: null, field: 'date', message: booksClosedError(books, closed).message })
+  }
+  const accounts = await linesAccounts(
+    tx,
+    ctx.organizationId,
+    company.id,
+    rows.map((r) => r.account_id),
+  )
+  const scope = await journalScope(tx, ctx, company, head.entry_on)
+  for (const r of rows) {
+    const account = accounts.get(r.account_id)
+    if (!account) continue
+    try {
+      checkJournalLine(account, scope, asInput(r), r.position)
+    } catch (error) {
+      const problem = asProblem(error, r.position)
+      if (problem) out.push(problem)
+    }
+  }
+  if (rows.length < MIN_JOURNAL_LINES) {
+    out.push({ position: null, field: 'account', message: TOO_FEW_LINES_MESSAGE })
+  }
+  if (!totals.net.isZero()) {
+    const words = notBalancedMessage(moneyText(totals.net.abs(), 'NGN'))
+    out.push({ position: null, field: 'amount', message: words })
+  }
+  const control = rows.find((r) => r.control)
+  if (control && !head.reason) {
+    const words = controlReasonNeededMessage(control.account_name)
+    out.push({ position: null, field: 'reason', message: words })
+  }
+  return out
+}
+
+type Ended = {
+  status: string
+  ended_reason: string | null
+  maker_name: string
+  decided_by: string | null
+  comment: string | null
+  note: string | null
+}
+
+/** Why the last request ended without posting: who, their note, and how. */
+async function cameBack(
+  tx: DbOrTx,
+  organizationId: string,
+  requestId: string,
+): Promise<JournalDraft['cameBack']> {
+  const result = await tx.execute<Ended>(sql`
+    select q.status::text, q.ended_reason::text, q.maker_name,
+      (select d.member_name from approval_decisions d where d.organization_id = q.organization_id
+        and d.request_id = q.id and d.decision = 'reject' order by d.created_at desc limit 1)
+        as decided_by,
+      (select d.comment from approval_decisions d where d.organization_id = q.organization_id
+        and d.request_id = q.id and d.decision = 'reject' order by d.created_at desc limit 1)
+        as comment,
+      (select a.metadata->>'note' from audit_events a where a.organization_id = q.organization_id
+        and a.action = 'approval.expired' and a.metadata->>'approvalRequestId' = q.id::text
+        order by a.created_at desc limit 1) as note
+    from approval_requests q where q.organization_id = ${organizationId} and q.id = ${requestId}
+  `)
+  const r = result.rows[0]
+  if (!r) return null
+  const kind: CameBackKind | null =
+    r.status === 'rejected'
+      ? 'rejected'
+      : r.status === 'cancelled'
+        ? 'cancelled'
+        : r.status === 'expired'
+          ? r.ended_reason === 'stale'
+            ? 'stale'
+            : 'expired'
+          : null
+  if (!kind) return null
+  if (kind === 'rejected') return { kind, by: r.decided_by, note: r.comment }
+  if (kind === 'cancelled') return { kind, by: r.maker_name, note: null }
+  return { kind, by: null, note: kind === 'stale' ? r.note : null }
+}
+
+/** The draft as the sheet reads it. The caller has checked the company is in scope. */
+export async function readDraft(tx: DbOrTx, ctx: ReadCtx, id: string): Promise<JournalDraft> {
+  const head = await draftHead(tx, ctx.organizationId, id)
+  if (!head) throw notFound()
+  const company = { id: head.entity_id, name: head.company_name }
+  const rows = await storedLines(tx, ctx.organizationId, head.id)
+  const debits = rows.reduce((t, r) => t.plus(r.debit), new Decimal(0))
+  const credits = rows.reduce((t, r) => t.plus(r.credit), new Decimal(0))
+  const net = debits.minus(credits)
+  const isDraft = head.status === 'draft'
+  return {
+    id: head.id,
+    entityId: head.entity_id,
+    companyName: head.company_name,
+    status: head.status,
+    version: head.version,
+    entryOn: head.entry_on,
+    description: head.description,
+    reason: head.reason,
+    lines: rows.map(toLine),
+    totals: {
+      debits: toMoneyString(debits),
+      credits: toMoneyString(credits),
+      difference: toMoneyString(net.abs()),
+    },
+    balanced: rows.length > 0 && net.isZero(),
+    problems: isDraft ? await problemsOf(tx, ctx, company, head, rows, { net }) : [],
+    needsReason: rows.some((r) => r.control),
+    createdBy: head.created_by,
+    sentBy: head.sent_by,
+    sentAt: head.sent_at ? new Date(head.sent_at).toISOString() : null,
+    waiting:
+      head.status === 'sent' && head.approval_request_id
+        ? { requestId: head.approval_request_id }
+        : null,
+    cameBack:
+      isDraft && head.last_approval_request_id
+        ? await cameBack(tx, ctx.organizationId, head.last_approval_request_id)
+        : null,
+    entry:
+      head.entry_id && head.entry_number !== null
+        ? { id: head.entry_id, number: journalRef(head.entry_number) }
+        : null,
+  }
+}
+
+/** One draft. NOT_FOUND for another organization's, or one in a company outside scope. */
+export async function getDraft(
+  ctx: ReadCtx & Pick<ServiceContext, 'db'>,
+  id: string,
+): Promise<JournalDraft> {
+  return consistentRead(ctx.db, async (tx) => {
+    const head = await draftHead(tx, ctx.organizationId, id)
+    if (!head) throw notFound()
+    await companyInScopeForRead(tx, ctx, head.entity_id)
+    return readDraft(tx, ctx, id)
+  })
+}
+
+type ListRow = {
+  id: string
+  entry_on: string
+  description: string
+  total_debits: string
+  line_count: number
+  status: 'draft' | 'sent'
+  created_by: string
+  sent_at: string | null
+}
+
+const toRow = (r: ListRow): DraftRow => ({
+  id: r.id,
+  entryOn: r.entry_on,
+  description: r.description,
+  totalNgn: toMoneyString(r.total_debits),
+  lineCount: r.line_count,
+  status: r.status,
+  createdBy: r.created_by,
+  sentAt: r.sent_at ? new Date(r.sent_at).toISOString() : null,
+})
+
+/**
+ * The company's drafts and sent drafts (one status, or both), newest change first, with both
+ * chips' counts (`journal_drafts_list_idx`). NOT_FOUND for a company outside scope.
+ */
+export async function listDrafts(
+  ctx: ReadCtx & Pick<ServiceContext, 'db'>,
+  input: z.output<typeof listDraftsInput>,
+): Promise<DraftList> {
+  return consistentRead(ctx.db, async (tx) => {
+    const company = await companyInScopeForRead(tx, ctx, input.entityId)
+    const statuses = input.status ? [input.status] : ['draft', 'sent']
+    const where = sql`d.organization_id = ${ctx.organizationId} and d.entity_id = ${company.id}
+      and d.status in (${sql.join(
+        statuses.map((s) => sql`${s}::journal_draft_status`),
+        sql`, `,
+      )})`
+    const offset = (input.page - 1) * input.pageSize
+    const page = await tx.execute<ListRow>(sql`
+      select d.id, d.entry_on::text as entry_on, d.description, d.total_debits::text,
+        d.line_count, d.status::text as status, u.name as created_by, d.sent_at
+      from journal_drafts d join users u on u.id = d.created_by_user_id
+      where ${where}
+      order by d.updated_at desc, d.id desc limit ${input.pageSize} offset ${offset}
+    `)
+    const counted = await tx.execute<{ status: string; n: number }>(sql`
+      select d.status::text as status, count(*)::int as n from journal_drafts d
+      where d.organization_id = ${ctx.organizationId} and d.entity_id = ${company.id}
+        and d.status in ('draft', 'sent')
+      group by d.status
+    `)
+    const by = new Map(counted.rows.map((r) => [r.status, r.n]))
+    const counts = { draft: by.get('draft') ?? 0, sent: by.get('sent') ?? 0 }
+    return {
+      items: page.rows.map(toRow),
+      page: input.page,
+      pageSize: input.pageSize,
+      total: statuses.reduce((n, s) => n + (by.get(s) ?? 0), 0),
+      counts,
+    }
+  })
+}

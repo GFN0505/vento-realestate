@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { logger } from '@/lib/logger'
+import { approvedJournalRequest } from '@/test/approved-request'
 import { withRollback } from '@/test/db'
 import { contextFor } from '@/test/factories'
 import { entryLinesPage, getEntry } from './entry'
@@ -40,11 +41,12 @@ async function fill(tx: DbOrTx, org: string, entity: string, dr: string, cr: str
   await tx.execute(sql`set local session_replication_role = replica`)
   await tx.execute(sql`
     insert into journal_entries (organization_id, entity_id, number, entry_date, source_type,
-      source_id, event, description, posted_by_user_id, line_count)
+      source_id, event, description, posted_by_user_id, line_count, approval_request_id)
     select ${org}, ${entity}, n + 1, date '2026-01-01' + (n * 365 / ${ENTRIES}),
       (array['receipt', 'grn', 'refund', 'manual_journal', 'refund_payment'])[1 + n % 5]::ledger_source,
       uuidv7(), (array['recorded', 'received', 'due', 'posted', 'paid'])[1 + n % 5]::ledger_event,
-      'Bulk entry ' || n, null, 2
+      'Bulk entry ' || n, null, 2,
+      case when n % 5 = 3 then ${await approvedJournalRequest(tx, org)}::uuid end
     from generate_series(1, ${ENTRIES}) n
   `)
   await tx.execute(sql`

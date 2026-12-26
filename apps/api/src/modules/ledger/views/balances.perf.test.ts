@@ -5,6 +5,7 @@ import { Client } from 'pg'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { logger } from '@/lib/logger'
+import { approvedJournalRequest } from '@/test/approved-request'
 import { contextFor, createMember, startBooks } from '@/test/factories'
 import { START } from '../ledger.test-world'
 import { accountLines } from './account-ledger'
@@ -81,9 +82,10 @@ async function batch(
     await tx.execute(sql`
       with e as (
         insert into journal_entries (organization_id, entity_id, number, entry_date, source_type,
-          source_id, event, description, line_count)
+          source_id, event, description, line_count, approval_request_id)
         select ${q.org}, ${q.entity}, ${first}::int + g - ${offset}::int, ${date},
-          'manual_journal', uuidv7(), 'posted', 'Bulk entry ' || g, 2
+          'manual_journal', uuidv7(), 'posted', 'Bulk entry ' || g, 2,
+          ${await approvedJournalRequest(tx, q.org)}::uuid
         from generate_series(${offset}::int, ${offset + size - 1}::int) g
         returning id, number, entry_date
       )

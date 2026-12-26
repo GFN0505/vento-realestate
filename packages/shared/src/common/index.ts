@@ -6,6 +6,7 @@ export type {
   ConflictReason,
   ForbiddenData,
   ForbiddenReason,
+  JournalField,
   NotFoundData,
   ProcedureMeta,
   UnauthorizedReason,
@@ -17,6 +18,7 @@ export {
   errorMap,
   forbiddenReason,
   forFeature,
+  JOURNAL_FIELDS,
   platform,
   unauthorizedReason,
 } from './errors'

@@ -20,7 +20,7 @@ describe('chart list', T, () => {
       await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
       const client = clientAs(tx, org.owner).client
       const first = await client.accounting.chart.list({ pageSize: 10 })
-      expect(first).toMatchObject({ setUpNow: true, templateVersion: 1, page: 1, pageSize: 10 })
+      expect(first).toMatchObject({ setUpNow: true, templateVersion: 2, page: 1, pageSize: 10 })
       expect(first.items.map((a) => a.code)).toEqual([...first.items.map((a) => a.code)].sort())
       expect(first.total).toBe(first.counts.active)
       expect(first.total).toBeGreaterThanOrEqual(55)

@@ -11,6 +11,8 @@ import {
   codeTakenMessage,
   type createAccountInput,
   hasBalanceMessage,
+  INTERCOMPANY_DIMENSIONS,
+  INTERCOMPANY_SUBTYPES,
   LEDGER_NOT_SET_UP_MESSAGE,
   moneyText,
   type PostingRole,
@@ -202,10 +204,18 @@ export async function createAccount(
       `)
       if (used.rows[0])
         throw conflict('code_taken', codeTakenMessage(input.code, used.rows[0].name))
+      // Intercompany accounts name the company on the other side, as the template's do (v2,
+      // decision 0074), so a company's own 1711 can't escape the requirement.
+      const required = INTERCOMPANY_SUBTYPES.includes(input.subtype) ? INTERCOMPANY_DIMENSIONS : []
+      const dims = sql`array[${sql.join(
+        required.map((d) => sql`${d}`),
+        sql`, `,
+      )}]::ledger_dimension[]`
       const made = await tx.execute<{ id: string }>(sql`
-        insert into ledger_accounts (organization_id, code, name, class, subtype, created_by_user_id)
+        insert into ledger_accounts (organization_id, code, name, class, subtype,
+          required_dimensions, created_by_user_id)
         values (${ctx.organizationId}, ${input.code}, ${input.name}, ${input.class},
-          ${input.subtype}, ${ctx.user.id})
+          ${input.subtype}, ${dims}, ${ctx.user.id})
         returning id
       `)
       const id = made.rows[0]?.id
@@ -222,7 +232,12 @@ export async function createAccount(
         action: 'finance.account.created',
         actor: actorOf(ctx),
         target: { type: TARGET, id, label: label(input) },
-        after: { name: input.name, class: input.class, subtype: input.subtype },
+        after: {
+          name: input.name,
+          class: input.class,
+          subtype: input.subtype,
+          ...(required.length > 0 && { requiredDimensions: [...required] }),
+        },
         metadata: { companies: on.rowCount ?? 0 },
       })
       return accountRowOf(tx, ctx, id)

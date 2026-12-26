@@ -8,6 +8,7 @@ import {
   isUniqueViolation,
 } from '@/lib/errors'
 import { receiptsWorld } from '@/modules/payments/receipts.test-world'
+import { approvedJournalRequest } from '@/test/approved-request'
 import { withRollback } from '@/test/db'
 import {
   createEntity,
@@ -689,13 +690,14 @@ describe('raw SQL: the ledger is append-only, even before it commits', () => {
       const w = await ledgerWorld(tx)
       const [a, b] = [await accountOf(tx, w.org, '1240'), await accountOf(tx, w.org, '6900')]
       const e = await rawPair(tx, w.org, { entityId: w.victoria.id, debit: a, credit: b })
+      const approval = await approvedJournalRequest(tx, w.org.id)
       const none = await refused(tx, (t) =>
         t.execute(sql`update journal_entries set description = 'x' where id = ${randomUUID()}`),
       )
       expect(none).toBeUndefined()
       const again = await refused(tx, (t) =>
-        t.execute(sql`insert into journal_entries (organization_id, entity_id, number, entry_date, source_type, source_id, event, description, line_count)
-          values (${w.org.id}, ${w.victoria.id}, 900, ${DAY}, 'manual_journal', ${e.sourceId}, 'posted', 'Replay', 2)
+        t.execute(sql`insert into journal_entries (organization_id, entity_id, number, entry_date, source_type, source_id, event, description, line_count, approval_request_id)
+          values (${w.org.id}, ${w.victoria.id}, 900, ${DAY}, 'manual_journal', ${e.sourceId}, 'posted', 'Replay', 2, ${approval})
           on conflict (organization_id, source_type, source_id, event) do nothing`),
       )
       expect(again).toBeUndefined()

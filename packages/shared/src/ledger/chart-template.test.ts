@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHART_TEMPLATE } from './chart-template'
+import { CHART_TEMPLATE, CHART_TEMPLATE_VERSION, INTERCOMPANY_SUBTYPES } from './chart-template'
 import {
   ACCOUNT_CODE_PATTERN,
   ACCOUNT_SUBTYPE_CLASS,
@@ -11,7 +11,7 @@ import {
 const byCode = new Map(CHART_TEMPLATE.map((t) => [t.code, t]))
 const holderOf = (role: string) => CHART_TEMPLATE.filter((t) => t.roles?.includes(role as never))
 
-describe('chart template v1', () => {
+describe('chart template v2', () => {
   it('has about 60 accounts, each code unique and four digits', () => {
     expect(CHART_TEMPLATE.length).toBeGreaterThanOrEqual(55)
     expect(CHART_TEMPLATE.length).toBeLessThanOrEqual(70)
@@ -41,6 +41,15 @@ describe('chart template v1', () => {
     }
     expect(byCode.get('1420')?.requiredDimensions).toEqual(['project'])
     expect(byCode.get('2120')?.requiredDimensions).toEqual(['contact', 'project'])
+  })
+
+  it('asks for the other company on due from and due to related companies (version 2)', () => {
+    for (const code of ['1710', '2510']) {
+      expect(byCode.get(code)?.requiredDimensions, code).toEqual(['counterparty_entity'])
+    }
+    const intercompany = CHART_TEMPLATE.filter((t) => INTERCOMPANY_SUBTYPES.includes(t.subtype))
+    expect(intercompany.map((t) => t.code)).toEqual(['1710', '2510'])
+    expect(CHART_TEMPLATE_VERSION).toBe(2)
   })
 
   it('revalues only refunds payable, never buyer money held (IAS 21: non-monetary)', () => {

@@ -63,6 +63,12 @@ export type ApprovalActionMeta = {
   rulesFrom: ApprovalActionKey | null
   approveLabel: (s: ApproveLabelInput) => string
   defaults: readonly DefaultApprovalRule[]
+  /**
+   * The action works at company level only (decision 0060: Accounting is never project-scoped),
+   * so a member limited to projects can't approve it, see it in the inbox or be emailed about it,
+   * whatever their role, even though the request names no project.
+   */
+  companyLevel?: true
 }
 
 export const APPROVAL_ACTION_KEYS = [
@@ -78,6 +84,7 @@ export const APPROVAL_ACTION_KEYS = [
   'sales.subscription.end',
   'sales.schedule.reschedule',
   'finance.opening_balances.post',
+  'finance.journal.post',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -283,6 +290,7 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
   // (`sole_owner`, marked in the audit trail).
   'finance.opening_balances.post': {
     module: 'accounting',
+    companyLevel: true,
     feature: 'finance.ledger',
     label: 'Post opening balances',
     doing: 'Posting opening balances',
@@ -296,7 +304,36 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     approveLabel: () => 'Approve opening balances',
     defaults: [{ minAmount: null, steps: [['owner']] }],
   },
+  // Finance slice 5 (plan §6, decision 0074): a manual journal posts only on someone else's
+  // approval, never on one person's word, and its reversal goes through the same rule. Reverse
+  // exists, so approving is one click on a button that already names the amount.
+  'finance.journal.post': {
+    module: 'accounting',
+    companyLevel: true,
+    feature: 'finance.ledger',
+    label: 'Post a manual journal',
+    doing: 'Posting a manual journal',
+    chip: 'Journals',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever drafted it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.title.startsWith('Reverse')
+        ? 'Approve reversal'
+        : s.amountText
+          ? `Approve ${s.amountText} journal`
+          : 'Approve journal',
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
 }
+
+/** Actions a member limited to projects never approves or sees (decision 0060). */
+export const COMPANY_LEVEL_ACTION_KEYS: readonly ApprovalActionKey[] = APPROVAL_ACTION_KEYS.filter(
+  (key) => APPROVAL_ACTIONS[key].companyLevel === true,
+)
 
 export function isApprovalActionKey(value: string): value is ApprovalActionKey {
   return (APPROVAL_ACTION_KEYS as readonly string[]).includes(value)
