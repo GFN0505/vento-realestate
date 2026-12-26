@@ -9,17 +9,21 @@ import {
   CalendarClockIcon,
   LandmarkIcon,
   LoaderCircleIcon,
+  NotebookPenIcon,
   ReceiptIcon,
   ReceiptTextIcon,
   ScaleIcon,
 } from 'lucide-react'
 import {
   canChangeChart,
+  canDraftJournals,
   canEditBooks,
   canOpenAccounting,
 } from '@/features/finance/accounting/accounting-nav'
+import { validateJournalsSearch } from '@/features/finance/accounting/journals/journals-search'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
+import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { AccountingReportCommands } from './accounting-report-commands'
@@ -55,7 +59,7 @@ function useSubscriptionPageId(): string | undefined {
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
- * Journals**, **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
+ * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
@@ -69,6 +73,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
   const accounting = viewable && canOpenAccounting(access)
   const changeChart = accounting && canChangeChart(access)
   const editBooks = accounting && canEditBooks(access)
+  const draftJournals = accounting && canDraftJournals(access)
   // The picked company's books: started ones offer Adjust opening balances instead.
   const entity = useRouterState({
     select: (st) => (st.location.search as { entity?: string }).entity,
@@ -90,6 +95,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
     }),
     enabled: asking,
   })
+  const overlay = useOverlayHistory()
   if (!viewable) return null
   const go = (fn: () => Promise<void>) => () => {
     close()
@@ -101,6 +107,22 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
       params: { receiptId: undefined },
       search: (prev) => ({ entity: prev.entity, sheet }),
     })
+  // The picked company's, or the sheet asks for one under All companies. Already on Journals it
+  // opens over the list as it is, like the page's own button, so Back closes it.
+  const newJournal = () => {
+    const onJournals = /^\/finance\/accounting\/journals\/?$/.test(router.state.location.pathname)
+    const opening = router.navigate({
+      to: '/finance/accounting/journals/{-$entryId}',
+      params: { entryId: undefined },
+      search: (prev) => ({
+        ...(onJournals && validateJournalsSearch(prev)),
+        entity: prev.entity,
+        journal: 'new',
+      }),
+    })
+    if (onJournals) overlay.opened(opening)
+    return opening
+  }
   const items = asking ? (results.data?.items ?? []) : []
   const searching =
     asking && (q !== search.trim() || (results.isFetching && results.isPlaceholderData))
@@ -186,6 +208,19 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           >
             <BookOpenTextIcon aria-hidden />
             Go to Journals
+          </CommandItem>
+        )}
+        {draftJournals && (
+          <CommandItem
+            value="finance:new-journal"
+            keywords={[
+              'New journal',
+              'manual journal entry JE accrual prepayment correction adjust ledger',
+            ]}
+            onSelect={go(() => newJournal())}
+          >
+            <NotebookPenIcon aria-hidden />
+            New journal
           </CommandItem>
         )}
         {accounting && <AccountingReportCommands close={close} />}

@@ -109,6 +109,11 @@ export function canEditBooks(access: Access): boolean {
   return canOpenAccounting(access) && can(access.permissions, 'accounting', 'edit')
 }
 
+/** Drafting manual journals (Finance slice 5): Accounting create; the server checks the company. */
+export function canDraftJournals(access: Access): boolean {
+  return canOpenAccounting(access) && can(access.permissions, 'accounting', 'create')
+}
+
 /** Where `/finance/accounting` lands: the only section, or the first on a computer; null = 404. */
 export function accountingLanding(
   items: readonly AccountingItem[],

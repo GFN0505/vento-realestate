@@ -12,23 +12,37 @@ import {
 
 describe('Journals words', () => {
   it('counts each source chip in the period', () => {
-    const chips = journalChips({
-      all: 1214,
-      receipts: 120,
-      refunds: 3,
-      goods: 0,
-      openings: 2,
-      manual: 5,
-    })
+    const chips = journalChips(
+      {
+        all: 1214,
+        receipts: 120,
+        refunds: 3,
+        goods: 0,
+        openings: 2,
+        manual: 5,
+      },
+      { draft: 2, sent: 1 },
+    )
     expect(chips.map((c) => c.label)).toEqual([
       'All · 1,214',
+      'Drafts · 2',
+      'Waiting for approval · 1',
       'Receipts · 120',
       'Refunds · 3',
       'Goods received · 0',
       'Opening balances · 2',
       'Manual · 5',
     ])
-    expect(journalChips(undefined)[0]?.label).toBe('All')
+    expect(journalChips(undefined, undefined).map((c) => c.label)).toEqual([
+      'All',
+      'Drafts',
+      'Waiting for approval',
+      'Receipts',
+      'Refunds',
+      'Goods received',
+      'Opening balances',
+      'Manual',
+    ])
   })
 
   it('names a side by its first account and how many others', () => {

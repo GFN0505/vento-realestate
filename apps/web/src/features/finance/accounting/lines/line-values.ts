@@ -125,4 +125,8 @@ export const REASON_FIELDS: Readonly<Record<string, (typeof LINE_FIELDS)[number]
   project_other_company: 'projectId',
   counterparty_needed: 'counterpartyEntityId',
   counterparty_invalid: 'counterpartyEntityId',
+  // The other company is only asked on 1710/2510, so a refusal about it sits under the account.
+  counterparty_not_taken: 'accountId',
+  // 1100 or 1150 with bank accounts under it: money moves on the bank account's own.
+  bank_parent: 'accountId',
 }

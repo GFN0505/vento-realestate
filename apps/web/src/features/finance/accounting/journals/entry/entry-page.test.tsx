@@ -70,6 +70,21 @@ function open(e: EntryDetail, lines = LINES, page = 1, entity?: string) {
 }
 
 describe('Journal entry', () => {
+  it('says who drafted a manual journal and who approved it, with its reason', () => {
+    open(
+      entry({
+        source: { type: 'manual_journal', event: 'posted', label: 'Manual journal', target: null },
+        postedBy: 'Tunde Ola',
+        draftedBy: 'Tunde Ola',
+        approvedBy: 'Aisha Bello',
+        reason: 'Clearing a duplicate supplier bill',
+      }),
+    )
+    expect(screen.getByText('Drafted by Tunde Ola · approved by Aisha Bello')).toBeVisible()
+    expect(screen.queryByText('Approved by Aisha Bello')).toBeNull()
+    expect(screen.getByText('Reason: Clearing a duplicate supplier bill')).toBeVisible()
+  })
+
   it('says what it is, where it came from and who posted it', () => {
     open(entry())
     expect(screen.getByRole('heading', { level: 1, name: 'JE-0214 · 12 Dec 2026' })).toBeVisible()

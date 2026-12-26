@@ -571,6 +571,14 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/journals/entry/entry-route.tsx'],
     kb: 20,
   },
+  // Finance slice 5 plan §7 (PR 3): the Manual journal sheet in its own chunk ≤ 30 KB, fetched
+  // the first time New journal or a draft is pointed at (Journals' own budget above covers the
+  // chips, the drafts tables and the door).
+  {
+    name: 'Manual journal sheet',
+    roots: ['src/features/finance/accounting/journals/manual/journal-sheet.tsx'],
+    kb: 30,
+  },
   // Finance slice 4 plan §7 (PR 4): the account ledger and the trial balance ≤ 25 KB each (the
   // route's door and loader, and the page behind it).
   {

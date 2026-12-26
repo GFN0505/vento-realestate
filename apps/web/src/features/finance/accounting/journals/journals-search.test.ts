@@ -47,4 +47,11 @@ describe('Journals’ address', () => {
     expect(isFiltered({ to: '2026-12-01' })).toBe(true)
     expect(isFiltered({ q: 'x' })).toBe(true)
   })
+
+  it('keeps the drafts chips and the journal sheet, and drops anything else there', () => {
+    const draft = '0193f6a0-0000-7000-8000-000000000001'
+    expect(read({ drafts: 'sent', journal: draft })).toEqual({ drafts: 'sent', journal: draft })
+    expect(read({ drafts: 'draft', journal: 'new' })).toEqual({ drafts: 'draft', journal: 'new' })
+    expect(read({ drafts: 'posted', journal: 'JE-0231' })).toEqual({})
+  })
 })
