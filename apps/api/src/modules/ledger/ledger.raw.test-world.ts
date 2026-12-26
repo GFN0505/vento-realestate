@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { nextEntityNumber } from '@/lib/counters'
+import { approvedJournalRequest } from '@/test/approved-request'
 import type { TestOrg } from '@/test/factories'
 import { DAY } from './ledger.test-world'
 
@@ -57,6 +58,10 @@ export async function rawEntry(tx: DbOrTx, org: Pick<TestOrg, 'id'>, o: RawEntry
     description: 'Raw entry',
     reverses_entry_id: o.reverses ?? null,
     line_count: o.lineCount ?? 2,
+    approval_request_id:
+      (o.sourceType ?? 'manual_journal') === 'manual_journal'
+        ? await approvedJournalRequest(tx, org.id)
+        : null,
     ...o.more,
   })
   return entry

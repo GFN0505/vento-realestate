@@ -73,7 +73,14 @@ describe('journals list', TIMEOUT, () => {
       ])
       // Cr 3200 and Cr 2200: the first credit and one more account.
       expect(opening?.credit).toEqual({ code: '3200', name: 'Opening balance equity', more: 1 })
-      expect(list.counts).toEqual({ all: 5, receipts: 4, refunds: 0, goods: 0, openings: 1 })
+      expect(list.counts).toEqual({
+        all: 5,
+        receipts: 4,
+        refunds: 0,
+        goods: 0,
+        openings: 1,
+        manual: 0,
+      })
     }))
 
   it('sorts by the order posted and pages', () =>
@@ -110,7 +117,14 @@ describe('journals list', TIMEOUT, () => {
       expect(openings.counts.all).toBe(5)
       const today = await j.list({ entityId: w.victoria.id, from: TODAY, to: TODAY })
       expect(today.total).toBe(4)
-      expect(today.counts).toEqual({ all: 4, receipts: 4, refunds: 0, goods: 0, openings: 0 })
+      expect(today.counts).toEqual({
+        all: 4,
+        receipts: 4,
+        refunds: 0,
+        goods: 0,
+        openings: 0,
+        manual: 0,
+      })
       const old = await j.list({ entityId: w.victoria.id, to: BEFORE })
       expect(old).toMatchObject({ items: [], total: 0, notAReference: false })
     }))

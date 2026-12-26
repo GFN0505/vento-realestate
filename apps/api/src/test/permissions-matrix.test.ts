@@ -3673,6 +3673,99 @@ describe('permissions matrix: books settings and opening balances', MATRIX, () =
 })
 
 /**
+ * Accounting: manual journals (Finance slice 5 plan §6, §9). Drafts and Between companies need
+ * Accounting view; saving, sending, discarding and reversing need Accounting create; all at
+ * company level (a project-limited member gets FORBIDDEN `company_level_required`), and
+ * `finance.ledger` off answers NOT_FOUND before any permission. Past the gate, a made-up id is
+ * NOT_FOUND and a refused draft a CONFLICT or BAD_REQUEST: both count as passing it.
+ */
+describe('permissions matrix: manual journals', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (['CONFLICT', 'BAD_REQUEST', 'NOT_FOUND'].includes(e.code ?? '')) return 'allowed'
+      throw error
+    }
+  }
+  async function journalCases(tx: DbOrTx) {
+    const { manualWorld, draftInput } = await import('@/modules/ledger/manual/manual.test-world')
+    const w = await manualWorld(tx)
+    return { w, input: draftInput(w) }
+  }
+  type Cases = Awaited<ReturnType<typeof journalCases>>
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    { w, input }: Cases,
+  ): [string, 'view' | 'create', () => Promise<unknown>][] => {
+    const entityId = w.victoria.id
+    const missing = '019b5a00-0000-7000-8000-0000000000ff'
+    const j = c.accounting.journals
+    return [
+      ['journals.drafts.list', 'view', () => j.drafts.list({ entityId })],
+      ['journals.drafts.get', 'view', () => j.drafts.get({ id: missing })],
+      [
+        'betweenCompanies.get',
+        'view',
+        () => c.accounting.betweenCompanies.get({ asAt: '2026-12-15', entityId }),
+      ],
+      ['journals.drafts.save', 'create', () => j.drafts.save(input)],
+      ['journals.drafts.send', 'create', () => j.drafts.send({ ...input, note: 'Paid ahead' })],
+      ['journals.drafts.discard', 'create', () => j.drafts.discard({ id: missing, version: 1 })],
+      [
+        'journals.reverse',
+        'create',
+        () => j.reverse({ entryId: missing, on: '2026-12-15', reason: 'Posted twice' }),
+      ],
+    ]
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const cases = await journalCases(tx)
+      const { w } = cases
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, cases)) {
+        const allowed = defaultRoleAllows(role, 'accounting', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('refuses a project-limited finance member at company level', () =>
+    withRollback(async (tx) => {
+      const cases = await journalCases(tx)
+      const { w } = cases
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      for (const [name, , call] of calls(clientAs(tx, halima.user).client, cases)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const cases = await journalCases(tx)
+      const { w } = cases
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, cases)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
  * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
  * need Accounting view at company level: a member limited to projects gets FORBIDDEN
  * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.

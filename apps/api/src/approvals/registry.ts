@@ -1,6 +1,7 @@
 import type { ApprovalActionKey } from '@vento/shared'
 import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
+import { journalPlugin } from '@/modules/ledger/manual/approvals'
 import { openingsPlugin } from '@/modules/ledger/openings/approvals'
 import { makeOwnerPlugin } from '@/modules/members/approvals'
 import { receiptReversePlugin } from '@/modules/payments/receipt-reverse.approvals'
@@ -31,5 +32,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'sales.subscription.end': registerPlugin(endPlugin),
     'sales.schedule.reschedule': registerPlugin(reschedulePlugin),
     'finance.opening_balances.post': registerPlugin(openingsPlugin),
+    'finance.journal.post': registerPlugin(journalPlugin),
   }
 }

@@ -348,6 +348,27 @@ describe('adding an account: refusals', T, () => {
     }))
 })
 
+describe('creating an intercompany account (Finance slice 5, owner Q10)', T, () => {
+  it('makes it need the other company on every line, and says so in its audit', () =>
+    withRollback(async (tx) => {
+      const w = await chartWorld(tx)
+      const made = await w.client().accounting.chart.create({
+        code: '1720',
+        name: 'Due from group companies, loans',
+        class: 'asset',
+        subtype: 'intercompany_receivable',
+      })
+      const [row] = await tx
+        .select({ required: ledgerAccounts.requiredDimensions })
+        .from(ledgerAccounts)
+        .where(eq(ledgerAccounts.id, made.id))
+      expect(row?.required).toEqual(['counterparty_entity'])
+      expect(await w.events(made.id)).toMatchObject([
+        { after: { requiredDimensions: ['counterparty_entity'] } },
+      ])
+    }))
+})
+
 describe('renaming: refusals and repeats', T, () => {
   it('says to use Bank accounts for a bank account’s own ledger account, in those words', () =>
     withRollback(async (tx) => {

@@ -5,6 +5,7 @@ import type {
   ConflictReason,
   CountLimitKey,
   ForbiddenReason,
+  JournalField,
 } from '@vento/shared'
 
 // Services throw these; oRPC formats them. Messages are end-user copy.
@@ -19,7 +20,13 @@ export function notFound(
 export function badRequest(
   reason: BadRequestReason,
   message: string,
-  extra?: { swapSuggested?: boolean; fileIds?: string[] },
+  extra?: {
+    swapSuggested?: boolean
+    fileIds?: string[]
+    /** A manual journal's line refusal: the line and the field its words sit under. */
+    position?: number
+    field?: JournalField
+  },
 ) {
   return new ORPCError('BAD_REQUEST', { message, data: { reason, ...extra } })
 }

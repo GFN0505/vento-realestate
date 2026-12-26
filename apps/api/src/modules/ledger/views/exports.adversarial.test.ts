@@ -2,6 +2,7 @@ import { CSV_BOM } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { approvedJournalRequest } from '@/test/approved-request'
 import { withRollback } from '@/test/db'
 import { createCustomRole, createMember } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
@@ -32,9 +33,10 @@ async function bulk(
   await tx.execute(sql`
     with e as (
       insert into journal_entries (organization_id, entity_id, number, entry_date,
-        source_type, source_id, event, description, line_count)
+        source_type, source_id, event, description, line_count, approval_request_id)
       select ${w.org.id}, ${w.victoria.id}, n, date '2026-12-01' + (n % ${o.days}::int),
-        'manual_journal', uuidv7(), 'posted', 'Bulk', 2
+        'manual_journal', uuidv7(), 'posted', 'Bulk', 2,
+        ${await approvedJournalRequest(tx, w.org.id)}::uuid
       from generate_series(1, ${o.count}::int) n
       returning id, entry_date
     )

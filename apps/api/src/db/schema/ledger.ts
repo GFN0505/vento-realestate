@@ -430,6 +430,11 @@ export const journalEntries = pgTable(
       'journal_entries_mirror_names_original',
       sql`(${t.event}::text in (${MIRRORS})) = (${t.reversesEntryId} is not null)`,
     ),
+    // A manual journal never posts on one person's word (Finance slice 5, decision 0074).
+    check(
+      'journal_entries_manual_approved',
+      sql`${t.sourceType} <> 'manual_journal' or ${t.approvalRequestId} is not null`,
+    ),
   ],
 )
 

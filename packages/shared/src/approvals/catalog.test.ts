@@ -6,6 +6,7 @@ import { FEATURE_KEYS } from '../features/catalog'
 import {
   APPROVAL_ACTION_KEYS,
   APPROVAL_ACTIONS,
+  COMPANY_LEVEL_ACTION_KEYS,
   isApprovalActionKey,
   RULE_ACTION_KEYS,
   ruleActionKey,
@@ -128,6 +129,7 @@ describe('approvals catalog', () => {
       'sales.subscription.end',
       'sales.schedule.reschedule',
       'finance.opening_balances.post',
+      'finance.journal.post',
     ])
   })
 
@@ -152,6 +154,30 @@ describe('approvals catalog', () => {
       amountText: '₦1,903,000,000.00',
     })
     expect(label).toBe('Approve opening balances')
+  })
+
+  it('posts a manual journal only on Finance’s or an Owner’s approval, never the drafter’s (Finance slice 5)', () => {
+    const meta = APPROVAL_ACTIONS['finance.journal.post']
+    expect(meta).toMatchObject({
+      module: 'accounting',
+      feature: 'finance.ledger',
+      label: 'Post a manual journal',
+      chip: 'Journals',
+      hasAmount: true,
+      irreversible: false,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      extraCondition: 'Not whoever drafted it',
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+    })
+    const post = { title: 'Post journal · Prepaid site insurance', recordLabel: 'Victoria Gardens' }
+    expect(meta.approveLabel({ ...post, amountText: '₦1,250,000.00' })).toBe(
+      'Approve ₦1,250,000.00 journal',
+    )
+    expect(meta.approveLabel({ ...post, amountText: null })).toBe('Approve journal')
+    const reverse = { title: 'Reverse JE-0231 · Prepaid site insurance', recordLabel: 'VG' }
+    expect(meta.approveLabel({ ...reverse, amountText: '₦1,250,000.00' })).toBe('Approve reversal')
   })
 
   it('sends a reschedule to Finance, never anyone else and never the maker (Sales slice 8)', () => {
@@ -263,5 +289,14 @@ describe('approvals catalog', () => {
   it('recognises its own keys only', () => {
     expect(isApprovalActionKey('access.role.update')).toBe(true)
     expect(isApprovalActionKey('finance.receipt.refund')).toBe(false)
+  })
+
+  it('marks the Accounting actions company-level only (decision 0060), and nothing else', () => {
+    expect(COMPANY_LEVEL_ACTION_KEYS).toEqual([
+      'finance.opening_balances.post',
+      'finance.journal.post',
+    ])
+    for (const key of COMPANY_LEVEL_ACTION_KEYS)
+      expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
   })
 })

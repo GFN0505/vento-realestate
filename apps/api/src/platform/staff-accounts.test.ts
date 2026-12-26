@@ -123,6 +123,12 @@ describe('discarding unfinished staff accounts', () => {
           'import_jobs.imported_by_user_id',
           'import_jobs.undone_by_user_id',
           'invitations.invited_by_user_id',
+          // Manual journal drafts (Finance slice 5): drafted, sent and discarded only through
+          // `member` procedures (and the seed).
+          'journal_drafts.created_by_user_id',
+          'journal_drafts.discarded_by_user_id',
+          'journal_drafts.sent_by_user_id',
+          'journal_drafts.updated_by_user_id',
           // The ledger (Finance slice 2): set up, changed and posted to only inside `member`
           // procedures (and the seed), never by a staff account.
           'journal_entries.posted_by_user_id',

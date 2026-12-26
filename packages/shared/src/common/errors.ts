@@ -238,6 +238,13 @@ export const badRequestReason = z.enum([
   'period_order',
   /** A CSV export over 50,000 lines, with the count in the message. */
   'too_many_lines',
+  // Finance slice 5: manual journals (plan §4). Line refusals carry `{ position, field }`.
+  /** A naira line given a rate, source and date. */
+  'fx_not_needed',
+  /** A foreign line whose rate is dated after the journal's date. */
+  'fx_after_date',
+  /** A reversal dated before the journal it reverses. */
+  'before_original',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -783,8 +790,38 @@ export const conflictReason = z.enum([
   'account_dimension',
   /** Moving the financial year once any company's books have started (slice 4 owner Q1). */
   'financial_year_fixed',
+  // Finance slice 5: manual journals (plan §4).
+  /** Changing a journal draft that waits for approval. */
+  'draft_sent',
+  /** Changing a journal draft that is posted or discarded. */
+  'draft_closed',
+  /** Drafting a journal before the company's books have started. */
+  'books_not_started',
+  /** Sending a journal with fewer than two lines. */
+  'too_few_lines',
+  /** Reversing an entry that is itself a reversal. */
+  'is_reversal',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
+
+/**
+ * A manual journal's line refusal (Finance slice 5 plan §4): the line (1-based, as the sheet
+ * numbers them; absent for the journal as a whole) and the field the words sit under.
+ */
+export const JOURNAL_FIELDS = [
+  'account',
+  'amount',
+  'project',
+  'counterparty',
+  'rate',
+  'reason',
+  'date',
+] as const
+export type JournalField = (typeof JOURNAL_FIELDS)[number]
+const lineRefusal = {
+  position: z.number().int().min(1).optional(),
+  field: z.enum(JOURNAL_FIELDS).optional(),
+}
 
 /**
  * Errors every procedure may return. `message` is always end-user copy from the spec;
@@ -804,6 +841,7 @@ export const errorMap = {
       swapSuggested: z.boolean().optional(),
       /** `file_unavailable` on a diary save: the uploads to send again (the outbox re-uploads them). */
       fileIds: z.array(id).optional(),
+      ...lineRefusal,
     }),
   },
   UNAUTHORIZED: {
@@ -893,6 +931,7 @@ export const errorMap = {
       newListPrice: z.string().nullable().optional(),
       /** `possible_duplicate_receipt`: the receipt with the same reference and amount. */
       receipt: z.object({ id, number: z.string(), receivedOn: z.string() }).optional(),
+      ...lineRefusal,
     }),
   },
   TOO_MANY_REQUESTS: {

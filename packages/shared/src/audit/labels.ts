@@ -739,6 +739,44 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       ? where
       : `${where} · ${n.toLocaleString('en-NG')} ${n === 1 ? 'line' : 'lines'}`
   }),
+  'finance.journal.drafted': s(
+    'accounting',
+    'Drafted a journal',
+    named('Drafted journal', 'Drafted a journal'),
+  ),
+  'finance.journal.draft_saved': s(
+    'accounting',
+    'Changed a journal draft',
+    named('Changed journal draft', 'Changed a journal draft'),
+  ),
+  'finance.journal.discarded': s(
+    'accounting',
+    'Discarded a journal draft',
+    named('Discarded journal draft', 'Discarded a journal draft'),
+  ),
+  'finance.journal.requested': s('accounting', 'Sent a journal for approval', (e) =>
+    e.targetLabel ? `Sent journal ${e.targetLabel} for approval` : 'Sent a journal for approval',
+  ),
+  'finance.journal.posted': s('accounting', 'Posted a manual journal', (e) => {
+    const number = text(e.metadata, 'number')
+    const what = number ? `Posted manual journal ${number}` : 'Posted a manual journal'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
+  'finance.journal.reversal_requested': s(
+    'accounting',
+    'Asked to reverse a journal',
+    named('Asked to reverse', 'Asked to reverse a journal'),
+  ),
+  'finance.journal.reversed': s('accounting', 'Reversed a manual journal', (e) => {
+    const number = text(e.metadata, 'number')
+    const what = number ? `Reversed a manual journal with ${number}` : 'Reversed a manual journal'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
+  'finance.account.dimension_required': s(
+    'accounting',
+    'Required the other company on an account',
+    named('Required the other company on', 'Required the other company on an account'),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

@@ -1,6 +1,7 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
+import { notFound } from '@/lib/errors'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
 import { getBooks, listBooks, updateBooks } from './books-settings'
@@ -13,6 +14,9 @@ import {
   switchAccount,
 } from './chart.service'
 import { listChart } from './chart-read'
+import { discardDraft, saveDraft } from './manual/draft'
+import { getDraft, listDrafts } from './manual/read'
+import { sendDraft } from './manual/send'
 import {
   adjustOpenings,
   balanceWithEquity,
@@ -56,6 +60,13 @@ const viewsRead = userRateLimit('ledger-views-read', 120)
 // The CSVs (owner Q2): Accounting export, which needs two-step (the role rule), 10 a minute.
 const ledgerExport = requirePermission('accounting', 'export', 'export the ledger')
 const exportLimit = userRateLimit('ledger-views-export', 10)
+// Slice 5's manual journals (plan §5 "Router", §6): Accounting view to read, create to draft,
+// send, discard and reverse (two-step: Accounting above view), company level; 120 reads and 60
+// writes a minute.
+const journalsView = requirePermission('accounting', 'view', 'see the ledger')
+const journalsCreate = requirePermission('accounting', 'create', 'draft journals')
+const draftsRead = userRateLimit('ledger-drafts-read', 120)
+const draftsWrite = userRateLimit('ledger-drafts-write', 60)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
 
@@ -181,6 +192,48 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(viewsRead)
       .handler(({ context, input }) => entryLinesPage(serviceContext(context), input)),
+    drafts: {
+      list: member.accounting.journals.drafts.list
+        .use(journalsView)
+        .use(companyLevel)
+        .use(draftsRead)
+        .handler(({ context, input }) => listDrafts(serviceContext(context), input)),
+      get: member.accounting.journals.drafts.get
+        .use(journalsView)
+        .use(companyLevel)
+        .use(draftsRead)
+        .handler(({ context, input }) => getDraft(serviceContext(context), input.id)),
+      save: member.accounting.journals.drafts.save
+        .use(journalsCreate)
+        .use(companyLevel)
+        .use(draftsWrite)
+        .handler(({ context, input }) => saveDraft(serviceContext(context), input)),
+      send: member.accounting.journals.drafts.send
+        .use(journalsCreate)
+        .use(companyLevel)
+        .use(draftsWrite)
+        .handler(async ({ context, input }) => {
+          const sent = await sendDraft(serviceContext(context), input)
+          // After commit: the approvers' emails (and, should the approval ever run at once, the
+          // posted notice).
+          const notice = await runAfterCommit(context, context.organizationId, sent)
+          return { draft: sent.draft, notice: notice ?? sent.notice }
+        }),
+      discard: member.accounting.journals.drafts.discard
+        .use(journalsCreate)
+        .use(companyLevel)
+        .use(draftsWrite)
+        .handler(({ context, input }) => discardDraft(serviceContext(context), input)),
+    },
+    // Reverse journal is the plug-in's second kind, built in slice 5 PR 2 (plan §10). Until then
+    // the procedure exists with its guards, and finds no entry it can reverse.
+    reverse: member.accounting.journals.reverse
+      .use(journalsCreate)
+      .use(companyLevel)
+      .use(draftsWrite)
+      .handler(() => {
+        throw notFound()
+      }),
   },
   ledger: {
     accountLines: member.accounting.ledger.accountLines
@@ -206,5 +259,16 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(exportLimit)
       .handler(({ context, input }) => exportTrialBalance(serviceContext(context), input)),
+  },
+  // Between companies rides `finance.intercompany` and is built in slice 5 PR 2 (plan §10). Until
+  // then it has its guards and finds nothing.
+  betweenCompanies: {
+    get: member.accounting.betweenCompanies.get
+      .use(journalsView)
+      .use(companyLevel)
+      .use(viewsRead)
+      .handler(() => {
+        throw notFound()
+      }),
   },
 }

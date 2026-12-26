@@ -694,6 +694,20 @@
       "when": 1798199953946,
       "tag": "0098_ledger_lines_cover",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798289969354,
+      "tag": "0099_manual_journals",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798289970572,
+      "tag": "0100_manual_journals_guards",
+      "breakpoints": true
     }
   ]
 }

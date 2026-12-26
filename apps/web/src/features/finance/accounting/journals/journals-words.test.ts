@@ -12,13 +12,21 @@ import {
 
 describe('Journals words', () => {
   it('counts each source chip in the period', () => {
-    const chips = journalChips({ all: 1214, receipts: 120, refunds: 3, goods: 0, openings: 2 })
+    const chips = journalChips({
+      all: 1214,
+      receipts: 120,
+      refunds: 3,
+      goods: 0,
+      openings: 2,
+      manual: 5,
+    })
     expect(chips.map((c) => c.label)).toEqual([
       'All · 1,214',
       'Receipts · 120',
       'Refunds · 3',
       'Goods received · 0',
       'Opening balances · 2',
+      'Manual · 5',
     ])
     expect(journalChips(undefined)[0]?.label).toBe('All')
   })
@@ -74,7 +82,8 @@ describe('Journals address', () => {
       sort: 'posted',
       page: 2,
     })
-    expect(validateJournalsSearch({ source: 'manual', sort: 'date', page: '1', q: 214 })).toEqual({
+    expect(validateJournalsSearch({ source: 'manual' }).source).toBe('manual')
+    expect(validateJournalsSearch({ source: 'payroll', sort: 'date', page: '1', q: 214 })).toEqual({
       from: undefined,
       to: undefined,
       source: undefined,

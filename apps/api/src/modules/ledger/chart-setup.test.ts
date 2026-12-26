@@ -55,7 +55,7 @@ const chartEvents = (tx: DbOrTx, org: TestOrg) =>
     )
 
 describe('ensureLedgerReady', () => {
-  it('copies template v1 once, with its roles, and says so only the first time', () =>
+  it('copies the template once, with its roles, and says so only the first time', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)
       const company = await createEntity(tx, org, { name: 'Victoria Gardens Dev. Ltd' })
@@ -83,7 +83,10 @@ describe('ensureLedgerReady', () => {
       expect(chart?.templateVersion).toBe(CHART_TEMPLATE_VERSION)
       const events = await chartEvents(tx, org)
       expect(events).toHaveLength(1)
-      expect(events[0]?.metadata).toEqual({ templateVersion: 1, accounts: CHART_TEMPLATE.length })
+      expect(events[0]?.metadata).toEqual({
+        templateVersion: CHART_TEMPLATE_VERSION,
+        accounts: CHART_TEMPLATE.length,
+      })
       expect(await onIn(tx, org, company.id)).toBe(CHART_TEMPLATE.length)
     }))
 

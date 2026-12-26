@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { collectionAccounts, journalEntries, journalLines, ledgerAccounts } from '@/db/schema'
 import { nextEntityNumber } from '@/lib/counters'
+import { approvedJournalRequest } from '@/test/approved-request'
 import {
   createEntity,
   createOrganization,
@@ -121,6 +122,10 @@ export async function writeEntry(tx: DbOrTx, org: TestOrg, e: TestEntry) {
       event: e.event ?? (e.reverses ? 'reversed' : 'posted'),
       description: 'Test entry',
       reversesEntryId: e.reverses ?? null,
+      approvalRequestId:
+        (e.sourceType ?? 'manual_journal') === 'manual_journal'
+          ? await approvedJournalRequest(tx, org.id)
+          : null,
       postedByUserId: org.owner.id,
       lineCount: e.lineCount ?? e.lines.length,
     })

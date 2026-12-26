@@ -480,6 +480,23 @@ export const AUDIT_ACTIONS = [
   // `asAt`, `period`) and the row count, never an amount.
   'finance.trial_balance.exported',
   'finance.account_ledger.exported',
+  // Finance slice 5: manual journals (plan §5, decision 0074). Target the draft (`journal_draft`,
+  // labelled with its description); metadata carries the company, line count, NGN totals and
+  // the accounts (codes), never a memo. `posted` and `reversed` add the entry and its JE number
+  // with the approvers; `reversal_requested` and `reversed` target the entry. A sent draft
+  // coming back as a draft (its request rejected, expired, cancelled or its maker gone) has no
+  // event of its own: the request's `approval.rejected` / `approval.expired` /
+  // `approval.cancelled` event, written in the same transaction, records who, when and why, and
+  // the draft keeps that request as `last_approval_request_id` (as opening balances do).
+  'finance.journal.drafted',
+  'finance.journal.draft_saved',
+  'finance.journal.discarded',
+  'finance.journal.requested',
+  'finance.journal.posted',
+  'finance.journal.reversal_requested',
+  'finance.journal.reversed',
+  // 0100: an intercompany account now needs the other company (by "System", metadata migration).
+  'finance.account.dimension_required',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

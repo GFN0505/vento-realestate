@@ -50,9 +50,12 @@ async function personName(tx: DbOrTx, userId: string | null): Promise<string | n
   return result.rows[0]?.name ?? null
 }
 
-/** The opening balances' approver: the request's last approving decision. */
+/** Sources an approval posts: their entries name the approver (the last approving decision). */
+const APPROVED_SOURCES = new Set(['opening_balance', 'manual_journal'])
+
+/** The approver of an opening balances or manual journal entry: the last approving decision. */
 async function approver(tx: DbOrTx, organizationId: string, h: EntryHeader) {
-  if (h.source_type !== 'opening_balance' || !h.approval_request_id) return null
+  if (!APPROVED_SOURCES.has(h.source_type) || !h.approval_request_id) return null
   const result = await tx.execute<{ member_name: string }>(sql`
     select member_name from approval_decisions
     where organization_id = ${organizationId} and request_id = ${h.approval_request_id}
@@ -60,6 +63,16 @@ async function approver(tx: DbOrTx, organizationId: string, h: EntryHeader) {
     order by position desc limit 1
   `)
   return result.rows[0]?.member_name ?? null
+}
+
+/** A manual journal's drafter (its draft is the entry's source record, decision 0074). */
+async function drafter(tx: DbOrTx, organizationId: string, h: EntryHeader) {
+  if (h.source_type !== 'manual_journal') return null
+  const result = await tx.execute<{ name: string }>(sql`
+    select u.name from journal_drafts d join users u on u.id = d.created_by_user_id
+    where d.organization_id = ${organizationId} and d.id = ${h.source_id}
+  `)
+  return result.rows[0]?.name ?? null
 }
 
 /**
@@ -148,6 +161,10 @@ export async function getEntry(ctx: ViewsCtx, id: string): Promise<EntryDetail> 
       postedBy: await personName(tx, h.posted_by_user_id),
       lineCount: h.line_count,
       approvedBy: await approver(tx, ctx.organizationId, h),
+      draftedBy: await drafter(tx, ctx.organizationId, h),
+      // Reverse journal and its waiting state come with the reverse branch (Finance slice 5
+      // PR 2); until then no entry offers it.
+      reversal: null,
       reason: h.reason,
       covered: await covered(tx, ctx.organizationId, h),
       ...(await postedTogether(tx, ctx.organizationId, h)),

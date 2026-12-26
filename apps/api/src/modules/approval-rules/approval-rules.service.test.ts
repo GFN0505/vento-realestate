@@ -65,8 +65,10 @@ describe('approval rules: reading', () => {
         ['sales.subscription.end', ['Finance → Owner']],
         ['sales.schedule.reschedule', ['Finance']],
         ['finance.opening_balances.post', ['Owner']],
+        ['finance.journal.post', ['Finance or Owner']],
       ])
       expect(list.items.map((g) => g.uncovered)).toEqual([
+        [],
         [],
         [],
         [],

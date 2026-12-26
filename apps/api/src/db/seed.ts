@@ -61,6 +61,7 @@ import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { seedEndings } from './seed-endings'
+import { seedJournals } from './seed-journals'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedLedger } from './seed-ledger'
 import { seedOverdue } from './seed-overdue'
@@ -591,6 +592,7 @@ async function seed() {
   const applied = await seedVentoApplications()
   const chart = await seedVentoLedger()
   const books = await seedVentoBooks()
+  const journals = await seedVentoJournals()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -634,6 +636,7 @@ async function seed() {
     companiesWithBooksStarted: books.started,
     recordsPostedByCatchUp: books.posted,
     catchUpsStopped: books.stopped,
+    journalsWaiting: journals.waiting,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1203,6 +1206,21 @@ async function seedVentoBooks() {
     owner: await person('olumide@ventohomes.ng'),
     storage: seedStorage,
   })
+}
+
+/** Aisha's prepaid insurance journal, sent through the real service and waiting. After the books. */
+async function seedVentoJournals() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [aisha] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'aisha@ventohomes.ng'))
+  if (!aisha) throw new Error('Seed person missing: aisha@ventohomes.ng')
+  return seedJournals(db, { organizationId: org.id, aisha, storage: seedStorage })
 }
 
 async function seedVentoBranding() {

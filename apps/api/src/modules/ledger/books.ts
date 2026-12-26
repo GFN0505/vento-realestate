@@ -28,12 +28,15 @@ export function companyLockKey(organizationId: SQL | string, entityId: SQL | str
 
 /**
  * The books row, FOR SHARE (the books row only: the company's name is read with it, unlocked);
- * null when the company has none (ledger never opened).
+ * null when the company has none (ledger never opened). Reads that only show the books (a
+ * draft's problems, inside consistentRead's read-only transaction, where FOR SHARE is refused)
+ * pass `{ lock: false }`; anything that writes on the strength of it keeps the lock.
  */
 export async function readBooks(
   tx: DbOrTx,
   organizationId: string,
   entityId: string,
+  options: { lock: boolean } = { lock: true },
 ): Promise<Books | null> {
   const result = await tx.execute<{
     company_name: string
@@ -47,7 +50,7 @@ export async function readBooks(
     from books_settings b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
     where b.organization_id = ${organizationId} and b.entity_id = ${entityId}
-    for share of b
+    ${options.lock ? sql`for share of b` : sql``}
   `)
   const row = result.rows[0]
   if (!row) return null
