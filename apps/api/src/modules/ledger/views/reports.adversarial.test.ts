@@ -98,6 +98,21 @@ describe('trial balance edges', TIMEOUT, () => {
       expect(row(april, '3100')).toEqual(['-7.00', '0.00', '0.00', '-7.00'])
     }))
 
+  it('brings forward the old year’s balance when the year turns at a page boundary', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await w.post('2026-12-31', [dr(w.prepay, '100.00'), cr(w.rent, '100.00')])
+      await w.post('2027-01-02', [dr(w.prepay, '30.00'), cr(w.rent, '30.00')])
+      const second = await w.ledger(w.rent, '2026-12-01', '2027-01-31', 2, 1)
+      // The line before the page is 31 Dec's, before the roll; the page's line starts again.
+      expect(second.broughtForward).toEqual({
+        balance: { ngn: '-100.00', currency: null },
+        entryDate: '2026-12-31',
+      })
+      expect(second.items.map((l) => l.balance.ngn)).toEqual(['-30.00'])
+      expect((await w.ledger(w.rent, '2026-12-01', '2027-01-31', 1, 1)).broughtForward).toBeNull()
+    }))
+
   it('counts 29 February in a leap month and nothing from 1 March', () =>
     withRollback(async (tx) => {
       const w = await world(tx)

@@ -1,4 +1,6 @@
 import {
+  AT_BOOKED_RATES,
+  type CashTile,
   type CollectedTile,
   type Currency,
   Decimal,
@@ -23,6 +25,7 @@ export const OVERVIEW_COPY = {
   byCompany: 'By company',
   loadError: 'Couldn’t load the overview.',
   record: 'Record receipt',
+  cash: 'Cash',
 } as const
 
 const n = (count: number) => count.toLocaleString('en-NG')
@@ -128,3 +131,36 @@ export function owedByCompany(tile: OwedTile): CompanyLine[] {
 }
 
 const capitalise = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+/**
+ * Cash (Finance slice 4, decision 0073): "₦1.27bn" · "4 accounts", a line per foreign currency
+ * ("£168,450.00 at booked rates"), the companies whose books haven't started, and the ones still
+ * posting. Stopped ones are the warning: their figures are missing records.
+ */
+export function cashWords(tile: CashTile): TileWords & { warnings: string[] } {
+  const foreign = tile.byCurrency
+    .filter((c) => c.currency !== 'NGN')
+    .map((c) => `${moneyText(c.amount, c.currency)} ${AT_BOOKED_RATES}`)
+  const first = tile.notStarted[0]
+  const notStarted =
+    tile.notStarted.length > 1
+      ? [`${n(tile.notStarted.length)} companies’ books haven’t started`]
+      : first
+        ? [`${first.name}’s books haven’t started`]
+        : []
+  const posting = tile.unfinished
+    .filter((u) => u.state === 'posting')
+    .map((u) => `Still posting for ${u.name}`)
+  return {
+    value: naira(tile.amountNgn),
+    lines: [plural(tile.accounts, 'account'), ...foreign, ...notStarted, ...posting],
+    warnings: tile.unfinished
+      .filter((u) => u.state === 'stopped')
+      .map((u) => `Posting stopped for ${u.name}, so Cash is missing records`),
+    empty: false,
+  }
+}
+
+export function cashByCompany(tile: CashTile): CompanyLine[] {
+  return tile.byEntity.map((e) => ({ key: e.entityId, name: e.name, value: naira(e.amountNgn) }))
+}

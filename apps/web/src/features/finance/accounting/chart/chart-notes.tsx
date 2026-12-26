@@ -3,7 +3,7 @@ import { Button } from '@vento/ui/ui/button'
 import { SparklesIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useCurrentEntity } from '@/features/entity/use-current-entity'
-import { chartReadyNoted, forgetChartReady } from './chart-queries'
+import { chartReadyNoted, forgetChartReady } from './chart-ready'
 import { CHART_COPY } from './chart-words'
 
 /**
@@ -60,4 +60,13 @@ export function ChartCompanyLine({ name }: { name: string }) {
       )}
     </p>
   )
+}
+
+/**
+ * The same note where Accounting opens (Journals, the reports' company cards): Books settings'
+ * list there is the read that copied the template, so the chart's own list won't say it again.
+ */
+export function ChartReadyNote({ answered }: { answered: boolean }) {
+  const ready = useReadyAlert(answered)
+  return ready.shown ? <ReadyAlert onDismiss={ready.dismiss} /> : null
 }

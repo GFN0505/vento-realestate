@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query'
 import { uuidParam } from '@vento/ui/lib/search-params'
 import { client, orpc } from '@/lib/orpc'
+import { noteChartReady } from './chart-ready'
 import { type ChartSearch, validateChartSearch } from './chart-search'
 
 /* Chart of accounts' reads (Finance slice 2). No copy here: the route's loader imports it. */
@@ -25,15 +26,7 @@ export function chartListInput(search: Filters) {
   }
 }
 
-/**
- * When this tab saw the list that copied the template (`setUpNow`), for "Your chart is ready".
- * Kept outside the cache, so a later read (which answers false) can't hide the note.
- */
-let readyNoted = false
-export const chartReadyNoted = () => readyNoted
-export const forgetChartReady = () => {
-  readyNoted = false
-}
+export { chartReadyNoted, forgetChartReady } from './chart-ready'
 
 export function chartListQuery(input: ReturnType<typeof chartListInput>) {
   const options = orpc.accounting.chart.list.queryOptions({
@@ -58,7 +51,7 @@ export function chartListQuery(input: ReturnType<typeof chartListInput>) {
         meta: context.meta,
         signal: new AbortController().signal,
       })
-      if (list.setUpNow) readyNoted = true
+      noteChartReady(list.setUpNow)
       return list
     },
   }
@@ -70,7 +63,7 @@ export type ChartCode = { code: string; name: string }
 async function readEveryCode(): Promise<ChartCode[]> {
   const input = chartListInput({ show: 'all' })
   const first = await client.accounting.chart.list(input)
-  if (first.setUpNow) readyNoted = true
+  noteChartReady(first.setUpNow)
   const pages = Math.ceil(first.total / CHART_PAGE_SIZE)
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>

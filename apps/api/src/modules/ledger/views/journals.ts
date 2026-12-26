@@ -1,6 +1,7 @@
 import {
   grnReference,
   JOURNAL_FILTER_SOURCES,
+  JOURNAL_REFERENCE,
   JOURNAL_SOURCE_FILTERS,
   type JournalList,
   type JournalSourceFilter,
@@ -44,7 +45,7 @@ const PREFIX: Record<string, Exclude<Search['kind'], 'none' | 'invalid'>> = {
 export function parseSearch(q: string | undefined): Search {
   const text = q?.trim()
   if (!text) return { kind: 'none' }
-  const m = /^(JE|RCT|GRN|SUB)[\s-]?0*(\d{1,9})$/i.exec(text)
+  const m = JOURNAL_REFERENCE.exec(text)
   const kind = m ? PREFIX[(m[1] ?? '').toUpperCase()] : undefined
   const number = Number(m?.[2])
   if (!kind || !Number.isSafeInteger(number) || number < 1) return { kind: 'invalid' }

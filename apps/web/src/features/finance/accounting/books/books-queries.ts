@@ -1,7 +1,12 @@
-import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  type QueryClient,
+  type QueryFunctionContext,
+} from '@tanstack/react-query'
 import type { BooksRow, WorkedOutKind } from '@vento/shared'
 import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
+import { noteChartReady } from '../chart/chart-ready'
 
 /*
  * Books settings' and opening balances' reads (Finance slice 3 plan §8). No copy here: the routes'
@@ -18,12 +23,29 @@ export const catchingUp = (b: BooksRow | undefined): boolean =>
   Boolean(b?.catchUp && !b.catchUp.finished && !b.catchUp.stopped)
 
 export function booksListQuery(page = 1) {
-  return orpc.accounting.books.list.queryOptions({
+  const options = orpc.accounting.books.list.queryOptions({
     input: { page, pageSize: BOOKS_PAGE_SIZE },
     staleTime: 30_000,
     retry: 1,
     placeholderData: keepPreviousData,
   })
+  const read = options.queryFn
+  return {
+    ...options,
+    // The first read of Accounting copies the chart template: "Your chart is ready" follows it.
+    // Never aborted, as the chart's list: only this answer says the copy happened.
+    queryFn: async (context: QueryFunctionContext<typeof options.queryKey>) => {
+      if (typeof read !== 'function') throw new Error('The books list has no reader')
+      const list = await read({
+        client: context.client,
+        queryKey: context.queryKey,
+        meta: context.meta,
+        signal: new AbortController().signal,
+      })
+      noteChartReady(list.setUpNow)
+      return list
+    },
+  }
 }
 
 export function booksQuery(entityId: string) {

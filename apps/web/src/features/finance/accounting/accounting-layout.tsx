@@ -29,16 +29,18 @@ function AccountingTabs({ items }: { items: readonly AccountingItem[] }) {
   return (
     <nav
       aria-label="Accounting sections"
-      className="flex w-fit gap-0.5 rounded-[10px] border bg-card p-1 max-md:hidden lg:hidden"
+      className="flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-[10px] border bg-card p-1 max-md:hidden lg:hidden"
     >
       {items.map((item) => (
         <Link
           key={item.key}
           to={item.to}
+          // Journals has an optional entry id: a section link always opens the list.
+          params={{ entryId: undefined }}
           search={(prev: { entity?: string }) => ({ entity: prev.entity })}
           preload="intent"
           activeOptions={{ includeSearch: false }}
-          className="inline-flex h-9 items-center rounded-lg px-3 font-medium text-[13px] text-foreground outline-hidden transition-colors hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring data-[status=active]:bg-selected data-[status=active]:font-semibold data-[status=active]:text-selected-foreground"
+          className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 font-medium text-[13px] text-foreground outline-hidden transition-colors hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring data-[status=active]:bg-selected data-[status=active]:font-semibold data-[status=active]:text-selected-foreground"
         >
           {item.label}
         </Link>
@@ -61,6 +63,8 @@ function AccountingNav({ items }: { items: readonly AccountingItem[] }) {
         <Link
           key={item.key}
           to={item.to}
+          // Journals has an optional entry id: a section link always opens the list.
+          params={{ entryId: undefined }}
           search={(prev: { entity?: string }) => ({ entity: prev.entity })}
           preload="intent"
           activeOptions={{ includeSearch: false }}

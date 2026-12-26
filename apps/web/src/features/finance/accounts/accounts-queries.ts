@@ -32,3 +32,15 @@ export const accountsKey = () => orpc.finance.collectionAccounts.key()
 export function prefetchAccounts(queryClient: QueryClient, search: Record<string, unknown>) {
   void queryClient.prefetchQuery(accountsQuery(accountsInput(search)))
 }
+
+/**
+ * Each account's ledger balance (Finance slice 4, decision 0073), read after the cards so they
+ * never wait on it. Ids sorted, so the same accounts share one read.
+ */
+export function balancesQuery(ids: readonly string[]) {
+  return orpc.finance.collectionAccounts.balances.queryOptions({
+    input: { ids: [...ids].sort() },
+    staleTime: 30_000,
+    retry: 1,
+  })
+}

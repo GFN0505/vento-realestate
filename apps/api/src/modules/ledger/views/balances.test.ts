@@ -108,7 +108,7 @@ describe('bank balances', TIMEOUT, () => {
       const none = await clientAs(tx, halima.user).client.finance.collectionAccounts.balances({
         ids: [w.wema, w.vgGbp],
       })
-      expect(none).toEqual({ items: [], notStarted: [] })
+      expect(none).toEqual({ items: [], notStarted: [], companies: [], unfinished: [] })
     }))
 
   it('leaves out bank accounts of companies outside the member’s limit', () =>
@@ -121,7 +121,28 @@ describe('bank balances', TIMEOUT, () => {
       expect(out).toEqual({
         items: [],
         notStarted: [{ entityId: w.parkview.id, name: PARKVIEW }],
+        companies: [],
+        unfinished: [],
       })
+    }))
+
+  it('totals each company as Cash does, an archived account holding money included', () =>
+    withRollback(async (tx) => {
+      const w = await viewsWorld(tx)
+      await tx.execute(sql`
+        update collection_accounts set archived_at = now(), archived_by_user_id = ${w.tunde.user.id}
+        where id = ${w.vgGbp}
+      `)
+      const c = clientAs(tx, w.tunde.user).client
+      // Only Wema is asked (the In use list): the archived GBP account still holds £12,600.
+      const out = await c.finance.collectionAccounts.balances({ ids: [w.wema] })
+      const victoria = out.companies.find((e) => e.entityId === w.victoria.id)
+      const cash = (await c.finance.overview({})).cash
+      const fromCash = cash?.byEntity.find((e) => e.entityId === w.victoria.id)
+      expect(victoria?.amountNgn).toBe(fromCash?.amountNgn)
+      expect(victoria?.accounts).toBe(fromCash?.accounts)
+      expect(victoria?.byCurrency).toEqual([{ currency: 'GBP', amount: '12600.00' }])
+      expect(out.unfinished).toEqual([])
     }))
 })
 

@@ -63,12 +63,24 @@ export async function addLine(
   line: { account: string; side: 'Debit' | 'Credit'; amount: string },
 ) {
   const sheet = sheetOf(page, 'Add line')
-  await sheet.getByLabel('Account').selectOption({ label: line.account })
+  await pickAccount(sheet, line.account)
   await sheet.getByText(line.side, { exact: true }).click()
   await sheet.getByLabel('Amount').fill(line.amount)
   await sheet.getByRole('button', { name: 'Add line' }).click()
   await expect(sheet.getByText(new RegExp(`^Added ${line.account.split(' ')[0]} ·`))).toBeVisible()
   return sheet
+}
+
+/** Picks an account in the line sheet's Account picker: searched by code, then clicked. */
+export async function pickAccount(sheet: Locator, label: string) {
+  const picker = sheet.getByRole('combobox', { name: 'Account' })
+  await expect(picker).not.toHaveText('Loading accounts…')
+  await picker.click()
+  // The list is portalled beside the sheet, so it is found on the page.
+  const page = sheet.page()
+  await page.getByRole('combobox', { name: 'Search accounts' }).fill(label.split(' ')[0] ?? label)
+  await page.getByRole('option', { name: label, exact: true }).click()
+  await expect(picker).toContainText(label)
 }
 
 /** The owner approves the opening balances from the inbox. */

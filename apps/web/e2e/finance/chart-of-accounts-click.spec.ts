@@ -31,11 +31,17 @@ test('the page: tab, landing, Try again, Dismiss, search, classes, chips and the
   const aisha = await signIn('finance')
   const fail = await failCall(aisha, 'accounting/chart/list')
   await aisha.goto('/finance/accounting')
-  // Phones get the section list (Chart of accounts and Books settings) first.
+  // Phones get the section list first; computers land on Journals (Finance slice 4) with the
+  // section card beside it.
   if (phone(testInfo)) {
     await expect(aisha.getByRole('link', { name: /^Books settings/ })).toBeVisible()
-    await aisha.getByRole('link', { name: /^Chart of accounts/ }).click()
+  } else {
+    await expect(aisha).toHaveURL(/\/finance\/accounting\/journals/)
   }
+  await aisha
+    .getByRole('link', { name: /^Chart of accounts/ })
+    .first()
+    .click()
   await expect(aisha).toHaveURL(/\/finance\/accounting\/chart$/)
   await expect(aisha.getByRole('alert')).toContainText("The chart couldn't load.", {
     timeout: 15_000,
@@ -43,6 +49,8 @@ test('the page: tab, landing, Try again, Dismiss, search, classes, chips and the
   await fail.release()
   await aisha.getByRole('button', { name: 'Try again' }).click()
   await expect(classOf(aisha, 'Costs')).toBeVisible({ timeout: 20_000 })
+  // "Your chart is ready" follows whichever read copied the template (Journals' on a computer),
+  // and stays until dismissed.
   const ready = aisha.getByRole('status').filter({ hasText: 'Your chart is ready' })
   await ready.getByRole('button', { name: 'Dismiss' }).click()
   await expect(ready).toHaveCount(0)
@@ -165,13 +173,13 @@ test('the sheets and every ⋯ item, and ⌘K', async ({ signIn, fixture }, test
   await (await menuOf(aisha, label)).getByRole('menuitem', { name: 'Restore' }).click()
   await expect(toastOf(aisha, `${label} restored`)).toBeVisible()
 
-  // A bank account's own account: only the way to Bank accounts.
+  // A bank account's own account: its ledger (Finance slice 4) and the way to Bank accounts.
   const bank = classOf(aisha, 'Assets')
     .getByRole('button', { name: /^Actions for 11[05]0-\d{2} / })
     .first()
   await bank.click()
   const menu = aisha.getByRole('menu')
-  await expect(menu.getByRole('menuitem')).toHaveCount(1)
+  await expect(menu.getByRole('menuitem')).toHaveText(['View ledger', 'Managed in Bank accounts'])
   await menu.getByRole('menuitem', { name: 'Managed in Bank accounts' }).click()
   await expect(aisha).toHaveURL(/\/finance\/bank-accounts/)
 

@@ -1,11 +1,12 @@
 import { FX_RATE_SOURCE_LABELS, FX_RATE_SOURCES, type FxRateSource, moneyText } from '@vento/shared'
+import { Combobox } from '@vento/ui/components/combobox'
 import { NativeSelect } from '@vento/ui/components/native-select'
 import { cn } from '@vento/ui/lib/utils'
 import { Input } from '@vento/ui/ui/input'
 import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import { MoneyInput } from '@/components/money-input'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
-import { byClass, type LineAccount } from './line-accounts'
+import { accountGroups, type LineAccount } from './line-accounts'
 import { type LineValues, ngnOf } from './line-values'
 
 export const LINE_FORM_ID = 'opening-line'
@@ -36,25 +37,20 @@ export function AccountAmountFields({ values, set, problems, accounts, account }
         error={problems.accountId}
         hint="Accounts Vento Real Estate posts itself aren't listed."
       >
-        <NativeSelect
-          {...common('accountId', problems.accountId, true)}
+        <Combobox
+          id={fid('accountId')}
+          name="accountId"
+          {...describedBy(fid('accountId'), problems.accountId, true)}
           value={values.accountId}
-          disabled={!accounts}
-          onChange={(e) => set({ accountId: e.target.value })}
-          className="h-11"
-        >
-          <option value="">{accounts ? 'Pick an account' : 'Loading accounts…'}</option>
-          {byClass(accounts ?? []).map((g) => (
-            <optgroup key={g.label} label={g.label}>
-              {g.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} {a.name}
-                  {a.currency ? ` · ${a.currency}` : ''}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </NativeSelect>
+          onChange={(accountId) => set({ accountId })}
+          groups={accountGroups(accounts ?? [])}
+          loading={!accounts}
+          loadingText="Loading accounts…"
+          placeholder="Pick an account"
+          searchLabel="Search accounts"
+          searchPlaceholder="Code or name"
+          emptyText="No account matches."
+        />
       </LabeledField>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr]">
         <SideField value={values.side} onChange={(side) => set({ side })} />

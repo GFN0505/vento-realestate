@@ -21,6 +21,10 @@ export const ledgerEventType = z.enum(LEDGER_EVENTS)
 const count = z.number().int().min(0)
 const at = z.iso.datetime({ offset: true })
 const entryRef = z.object({ id, number: z.string() })
+/** A link to another entry: its id and "JE-0214". */
+export type EntryRef = z.infer<typeof entryRef>
+/** A reversal link, with the other entry's date: "Reverses JE-0214 of 12 Dec 2026". */
+const datedEntryRef = entryRef.extend({ on: isoDate })
 
 /** A line's rate, its source and date: foreign lines only. */
 export const ledgerFx = z.object({ rate: fxRate, source: fxRateSource, date: isoDate })
@@ -81,6 +85,15 @@ export const JOURNAL_FILTER_SOURCES = {
 
 export const journalSort = z.enum(['date', 'posted'])
 
+/** The longest search Journals takes. */
+export const JOURNAL_SEARCH_MAX = 20
+
+/** A JE, RCT, GRN or SUB number as people type it: "rct-0031", "RCT 31", "JE-0214". */
+export const JOURNAL_REFERENCE = /^(JE|RCT|GRN|SUB)[\s-]?0*(\d{1,9})$/i
+
+/** Whether Journals can search by this text (anything else says how to search). */
+export const isJournalReference = (q: string): boolean => JOURNAL_REFERENCE.test(q.trim())
+
 /** Pages of 50 (up to 100). `q` is a JE, RCT, GRN or SUB number. */
 export const listJournalsInput = paginationInput
   .extend({
@@ -89,7 +102,7 @@ export const listJournalsInput = paginationInput
     from: isoDate.optional(),
     to: isoDate.optional(),
     source: journalSourceFilter.optional(),
-    q: z.string().trim().max(20).optional(),
+    q: z.string().trim().max(JOURNAL_SEARCH_MAX).optional(),
     sort: journalSort.default('date'),
   })
   .strict()
@@ -112,8 +125,8 @@ export const journalRow = z.object({
   foreign: z.array(z.object({ currency, amount: ledgerTotal })),
   debit: sideAccount,
   credit: sideAccount,
-  reversedBy: z.object({ id, number: z.string(), on: isoDate }).nullable(),
-  reverses: entryRef.nullable(),
+  reversedBy: datedEntryRef.nullable(),
+  reverses: datedEntryRef.nullable(),
 })
 export type JournalRow = z.infer<typeof journalRow>
 
@@ -273,6 +286,11 @@ export const accountLedger = paginated(accountLine).extend({
   to: isoDate,
   opening: ledgerBalance,
   closing: ledgerBalance,
+  /**
+   * Pages after the first: the balance after the line before the page (the year roll applied as
+   * on that line) and that line's entry date. Null on page 1 and past the last line.
+   */
+  broughtForward: z.object({ balance: ledgerBalance, entryDate: isoDate }).nullable(),
   debits: ledgerTotal,
   credits: ledgerTotal,
   books: booksStatus,
@@ -304,6 +322,8 @@ export const trialBalanceAccount = z.object({
     class: accountClass,
     parentId: id.nullable(),
     isControl: z.boolean(),
+    /** Opening balance equity: a closing that isn't nil is flagged (close checklist). */
+    openingEquity: z.boolean(),
   }),
   opening: signedTotal,
   debits: ledgerTotal,
@@ -335,6 +355,16 @@ export type TrialBalance = z.infer<typeof trialBalance>
 
 // --- Bank balances and Cash (plan §4, decision 0073) ------------------------------------------
 
+/** A started company still posting its records since the start (or stopped on one). */
+export const unfinishedCompany = z.object({
+  entityId: id,
+  name: z.string(),
+  state: z.enum(['posting', 'stopped']),
+  done: count,
+  total: count,
+})
+export type UnfinishedCompany = z.infer<typeof unfinishedCompany>
+
 export const bankBalancesInput = z.strictObject({ ids: z.array(id).min(1).max(100) })
 
 export const bankBalances = z.object({
@@ -348,6 +378,20 @@ export const bankBalances = z.object({
   ),
   /** Companies of the asked accounts whose books haven't started. */
   notStarted: z.array(z.object({ entityId: id, name: z.string() })),
+  /**
+   * Per started company of the asked accounts, every bank account counted as Cash counts it (an
+   * archived one while it holds money), so a company's total and Cash agree.
+   */
+  companies: z.array(
+    z.object({
+      entityId: id,
+      amountNgn: signedTotal,
+      accounts: count,
+      byCurrency: z.array(z.object({ currency, amount: signedTotal })),
+    }),
+  ),
+  /** Started companies still posting their records since the start, or stopped. */
+  unfinished: z.array(unfinishedCompany),
 })
 export type BankBalances = z.infer<typeof bankBalances>
 
@@ -363,15 +407,7 @@ export const cashTile = z.object({
     z.object({ entityId: id, name: z.string(), amountNgn: signedTotal, accounts: count }),
   ),
   notStarted: z.array(z.object({ entityId: id, name: z.string() })),
-  unfinished: z.array(
-    z.object({
-      entityId: id,
-      name: z.string(),
-      state: z.enum(['posting', 'stopped']),
-      done: count,
-      total: count,
-    }),
-  ),
+  unfinished: z.array(unfinishedCompany),
 })
 export type CashTile = z.infer<typeof cashTile>
 

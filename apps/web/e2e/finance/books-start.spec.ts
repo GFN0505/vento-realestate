@@ -119,6 +119,39 @@ test('Aisha starts the books, the owner approves, and an adjustment follows', as
   await expect(aisha.getByText(/^Posted as JE-\d{4} on .*, approved by /)).toBeVisible()
   await expect(aisha.getByText('Fixed because the books have started.').first()).toBeVisible()
 
+  // Finance slice 4: the entry is one click away, balanced, and Journals lists it.
+  const posted = await aisha.getByText(/^Posted as JE-\d{4} on/).textContent()
+  const number = posted?.match(/JE-\d{4}/)?.[0] ?? 'JE-?'
+  await aisha.getByRole('link', { name: `View entry ${number}` }).click()
+  await expect(
+    aisha.getByRole('heading', { level: 1, name: new RegExp(`^${number} · `) }),
+  ).toBeVisible()
+  await expect(aisha.getByText('Balanced', { exact: true })).toBeVisible()
+  await expect(aisha.getByText(/^Approved by /)).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
+  await aisha.getByRole('link', { name: 'Journals', exact: true }).first().click()
+  await expect(aisha.getByText(`${COMPANY} · Numbered in the order posted`)).toBeVisible()
+  await expect(aisha.getByRole('link', { name: new RegExp(number) }).first()).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
+  await testInfo.attach('journals', {
+    body: await aisha.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+
+  // Finance slice 4 (J-FIN-10 done when): the trial balance opens on the books' first day with
+  // the old books' balances, and debits equal credits.
+  const entity = new URL(aisha.url()).searchParams.get('entity') ?? ''
+  await aisha.goto(`/finance/accounting/trial-balance?entity=${entity}`)
+  await expect(aisha.getByText(`${COMPANY} · as at`, { exact: false })).toBeVisible()
+  await expect(aisha.getByText(/^Opening at .*, the books' first day$/)).toBeVisible()
+  await expect(aisha.getByText('Debits equal credits')).toBeVisible()
+  await expect(aisha.getByRole('link', { name: '1240 Prepayments' }).first()).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
+  await openBooks(aisha, COMPANY)
+
   // A month later, a missing prepayment: one balanced pair, sent and approved.
   await aisha.getByRole('button', { name: 'Adjust opening balances' }).click()
   await expect(

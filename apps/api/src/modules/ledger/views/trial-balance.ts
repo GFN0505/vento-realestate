@@ -45,6 +45,8 @@ type AccountFacts = {
   parent_id: string | null
   is_control: boolean
   currency: Currency | null
+  /** Mapped to the opening balance equity role: its closing should be nil (close checklist). */
+  opening_equity: boolean
 }
 
 export const RESULT_CLASSES: readonly AccountClass[] = ['income', 'expense']
@@ -102,7 +104,9 @@ async function accounts(
           and ac.account_id = a.id and ac.switched_off_at is null)`
     : sql``
   const result = await tx.execute<AccountFacts>(sql`
-    select a.id, a.code, a.name, a.class::text as class, a.parent_id, a.is_control, a.currency
+    select a.id, a.code, a.name, a.class::text as class, a.parent_id, a.is_control, a.currency,
+      exists (select 1 from ledger_posting_roles r where r.organization_id = a.organization_id
+        and r.account_id = a.id and r.role = 'opening_balance_equity') as opening_equity
     from ledger_accounts a
     where a.organization_id = ${org} and (${listed} ${on})
     order by a.code
@@ -162,6 +166,7 @@ export function buildRows(
         class: f.class,
         parentId: f.parent_id,
         isControl: f.is_control,
+        openingEquity: f.opening_equity,
       },
       opening: signedText(opening),
       debits: signedText(debits),

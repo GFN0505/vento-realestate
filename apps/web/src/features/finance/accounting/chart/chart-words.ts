@@ -32,6 +32,7 @@ export const CHART_COPY = {
   archivedEmpty: 'No archived accounts. Archive one from its ⋯ menu; it stays in past entries.',
   empty: 'No accounts yet.',
   bankManaged: 'Managed in Bank accounts',
+  viewLedger: 'View ledger',
   addHint: "It will be on in every company. Switch it off where it isn't used.",
   rename: 'Rename',
   saveName: 'Save name',

@@ -29,6 +29,8 @@ export { ERROR_REFERENCE_PATTERN, errorReference } from './reference'
 export type { Currency, PaginationInput } from './schemas'
 export {
   currency,
+  EARLIEST_DATE,
+  EARLIEST_DATE_MESSAGE,
   id,
   isoDate,
   MAX_PAGE,

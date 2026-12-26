@@ -8,7 +8,9 @@ import { lazy, type ReactNode, Suspense, useLayoutEffect, useState } from 'react
 import { openAsk, useCanAsk } from '@/features/ask/ask-entry'
 import { AskRow, askRowScore, EnterHint, OpenAskRow } from './ask-row'
 import { commandScore } from './command-filter'
+import { journalRowScore } from './journal-row'
 import { navHref } from './nav-paths'
+import { BestFirst, useBestFirst } from './palette-best-first'
 import { shellUi, useOverlay } from './shell-ui'
 
 // The results (every module's commands and their reads) come in their own chunk on first open;
@@ -32,6 +34,7 @@ export function CommandPalette() {
   const open = useOverlay('palette')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState<'root' | 'preview'>('root')
+  const best = useBestFirst(search)
   const navigate = useNavigate()
   const [ready, setReady] = useState(resultsPromise !== null)
   // Ask (plan §6): with `ai.ask` and AI view, Tab on a typed search asks it instead.
@@ -73,12 +76,16 @@ export function CommandPalette() {
           <Command
             label="Search or run a command"
             loop
+            onPointerMove={best.onPointerMove}
             filter={(value, text, keywords) =>
-              // Ask “…” always matches and sorts last; "ask…" puts Open Ask first (ask-row.tsx).
+              // Ask “…” always matches and sorts last; "ask…" puts Open Ask first (ask-row.tsx); a
+              // JE number's row goes first (journal-commands.tsx).
               askRowScore(value, text) ??
+              journalRowScore(value) ??
               commandScore(keywords?.[0] ?? '', text, keywords?.slice(1))
             }
             onKeyDown={(event) => {
+              best.onKeyDown(event)
               if (event.key === 'Backspace' && search === '' && page !== 'root') {
                 event.preventDefault()
                 setPage('root')
@@ -131,6 +138,7 @@ export function CommandPalette() {
               {canAsk && <OpenAskRow onSelect={() => ask(false)} />}
               {asking && <AskRow question={question} onSelect={() => ask()} />}
             </ResultsList>
+            <BestFirst search={search} moved={best.moved} />
             <div className="flex gap-4 border-t px-[18px] py-2.5 text-[11px] text-muted-foreground max-sm:hidden">
               <span>↑↓ to move</span>
               <EnterHint />
