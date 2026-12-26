@@ -1,6 +1,6 @@
 # Plan: Finance, slice 5 (manual journals)
 
-- **Status:** proposed, 26 Dec 2026. Waiting on the owner for the [questions](#13-questions-for-the-owner) and for decision 0074.
+- **Status:** approved by the owner, 26 Dec 2026: the ten [questions](#13-questions-for-the-owner) answered as recommended; 0074 accepted.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 5
   - *The ledger (slice 2)*: "System entries are reversed only through their source", and the control-account rule
@@ -13,7 +13,7 @@
   - *Seed data* (Aisha's draft)
   - Owner questions 11, 14 and 18
 - **Decisions relied on:** 0011, 0012, 0014, 0024/0026 (approvals; refuse when there is no rule), 0056 (one posting per source and event, append-only), 0057, 0059 (chart, required dimensions), **0060** (Accounting is company-level; FORBIDDEN vs NOT_FOUND), **0063** (locked through a date, refused at the source), **0065** (JE numbers are given at posting, per company, with no gaps), 0066, 0072.
-- **New decision:** [0074](../decisions/0074-manual-journals-post-only-on-approval-and-are-keyed-to-their-draft.md) Manual journals post only on approval and are keyed to their draft. Lines on intercompany accounts must name the other company.
+- **New decision (accepted):** [0074](../decisions/0074-manual-journals-post-only-on-approval-and-are-keyed-to-their-draft.md) Manual journals post only on approval and are keyed to their draft. Lines on intercompany accounts must name the other company.
 - **Built on:**
   - **Main:**
     - `modules/ledger/*`: `post.ts`, `write.ts` `writeEntries`, `books.ts` (`holdBooks`, `readBooks`, `closedFor`, `booksClosedError`, `isBooksClosed`), `lines.ts` (`mirror`, `{ accountId }` targets), `links.ts` (`entryLines`, `readLink`), `access.ts` `requireCompanyLevel`.

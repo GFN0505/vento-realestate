@@ -1,7 +1,7 @@
 # 0074 · Manual journals post only on approval and are keyed to their draft
 
 - **Date:** 2026-12-26
-- **Status:** proposed (Finance slice 5 plan). Builds on 0024, 0026, 0056, 0059, 0060, 0063 and 0065.
+- **Status:** accepted 26 Dec 2026 (Finance slice 5 plan). Builds on 0024, 0026, 0056, 0059, 0060, 0063 and 0065.
 
 ## Context
 The finance spec (slice 5, Q11, Q14) lets the accountant post journals by hand, with maker-checker, a reverse that mirrors, and intercompany lines tagged with the other company. The ledger keys every entry by (source, record, event) and allows one reversal per record. Its mirror guard needs the reversal to share the original's source and record. `post()` builds lines from a source row, and the approval engine has one plug-in per action. The chart template didn't require a company on due from or due to related companies.
