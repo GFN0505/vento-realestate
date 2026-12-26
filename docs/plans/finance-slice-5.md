@@ -127,6 +127,7 @@ Manual entry:  posted ─Reverse journal─▶ [request waiting] ─approved─�
     - `total_debits numeric(14,2)`: frozen at send;
     - `line_count smallint`;
     - `created_by_user_id`, `updated_by_user_id`;
+    - `editor_user_ids uuid[] not null default '{}'`: everyone who saved it while a draft, the creator first; all of them are excluded from approving it (owner Q8). Added in the build;
     - `sent_at`, `sent_by_user_id`;
     - `approval_request_id`, `last_approval_request_id`;
     - `entry_id`, `posted_at`;
@@ -145,18 +146,18 @@ Manual entry:  posted ─Reverse journal─▶ [request waiting] ─approved─�
   - **Checks**, copied from `opening_balance_lines`: one side, the currency is known, FX fields together, amounts, the other company isn't the line's own, memo 1–200, position 1–100.
   - **Indexes:** `(org, draft_id, position)`, `(org, entity, account_id)`, partial `(org, project_id)` and `(org, counterparty_entity_id)`.
 - No phase, sale, contact or bank-account columns. The bank account comes from the account when the line posts (§5).
+- **`journal_entries_manual_approved`** (moved here from 0100 in the build): `CHECK (source_type <> 'manual_journal' OR approval_request_id IS NOT NULL)`. It is declared in the Drizzle schema, so it belongs in the generated migration, which keeps the snapshot matching the database. It is added `NOT VALID` and then `VALIDATE`d, so the scan doesn't block postings. Before deploying, check `select count(*) from journal_entries where source_type = 'manual_journal' and approval_request_id is null` returns 0.
 
 **`0100_manual_journals_guards`** (custom SQL, the same style as 0093):
 1. **`journal_drafts_flow`** (before update, delete and truncate):
    - only the transitions in §2;
+   - `sent → posted` only onto the draft's own entry: `entry_id` must be the `(manual_journal, this draft, posted)` entry in its company;
    - `entity_id`, `client_key`, `created_by` and `created_at` never change;
    - date, description, reason and lines' totals change only while status is `draft`;
    - no delete.
-2. **`journal_draft_lines_draft`** (before insert, update, delete and truncate): the parent draft, read FOR KEY SHARE, must be `draft`.
+2. **`journal_draft_lines_draft`** (before insert, update, delete and truncate): the parent draft, read **FOR SHARE**, must be `draft`. The build uses FOR SHARE, not the FOR KEY SHARE first planned: sending is an UPDATE of a non-key column (`status`), which a KEY SHARE lock doesn't conflict with, so a send could commit while a line edit was still in flight. FOR SHARE makes the send wait for the edit, and every later edit sees the draft as sent.
 3. **`ledger_source_open_check`**, `CREATE OR REPLACE`, gains `journal_drafts`: `ledger_source_open(org, entity, entry_on, 'a journal')`. Trigger: `BEFORE INSERT OR UPDATE OF entry_on ON journal_drafts`, only when status is `draft`.
-4. **`journal_entries_manual_approved`:**
-   - SQL: `ALTER TABLE journal_entries ADD CONSTRAINT … CHECK (source_type <> 'manual_journal' OR approval_request_id IS NOT NULL)`.
-   - Production has no manual entries yet, so it validates at once on a small table.
+4. **`journal_entries_manual_approved`:** moved to 0099 (see above).
 5. **Intercompany dimension backfill.** Every `ledger_accounts` row with subtype `intercompany_receivable` or `intercompany_payable` that lacks `counterparty_entity` gets it appended, with `version + 1`. One `audit_events` row per changed account (System actor, `finance.account.dimension_required`, metadata migration `0100`). No existing line is touched: the guard is insert-only.
 6. **Default rule `finance.journal.post`:** any amount, one step, roles Finance **or** Owner, all companies. It is written for every organization with an active owner and no rule yet, idempotent and audited, as 0093's statement does.
 
@@ -166,7 +167,8 @@ Manual entry:  posted ─Reverse journal─▶ [request waiting] ─approved─�
 
 **Migration safety:**
 - Both migrations only add things. The new tables are empty.
-- The constraint in step 4 scans `journal_entries` once (small, `finance.ledger` is still `internal`).
+- The manual-approval constraint (now in 0099) scans `journal_entries` once, at `VALIDATE`, under a lock that doesn't block postings (small, `finance.ledger` is still `internal`).
+- `ledger_charts.template_version` stays as copied: 0090's `ledger_chart_kept` guard refuses changing it, because it records the template the chart was copied from. The backfill in step 5 brings older charts to v2's rule and audits each changed account.
 - The backfill touches at most two accounts per organization.
 - There are no long locks. Postings keep working, because nothing locks `journal_lines`.
 

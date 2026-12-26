@@ -253,11 +253,18 @@ describe('journals sources and chips', TIMEOUT, () => {
       }
       const j = clientAs(tx, w.org.owner).client.accounting.journals
       const all = await j.list({ entityId: w.victoria.id })
-      expect(all.counts).toEqual({ all: 9, receipts: 2, refunds: 2, goods: 2, openings: 2 })
+      expect(all.counts).toEqual({
+        all: 9,
+        receipts: 2,
+        refunds: 2,
+        goods: 2,
+        openings: 2,
+        manual: 1,
+      })
       expect(all.items.every((e) => e.source.target === null)).toBe(true)
-      for (const chip of ['receipts', 'refunds', 'goods', 'openings'] as const) {
+      for (const chip of ['receipts', 'refunds', 'goods', 'openings', 'manual'] as const) {
         const out = await j.list({ entityId: w.victoria.id, source: chip })
-        expect(out.total, chip).toBe(2)
+        expect(out.total, chip).toBe(chip === 'manual' ? 1 : 2)
         expect(out.counts, chip).toEqual(all.counts)
       }
       for (const e of all.items) {

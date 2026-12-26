@@ -4,6 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import { postingLinks } from '@/db/schema'
 import { booksClosedError, closedFor, companyLockKey, readBooks } from './books'
 import type { LedgerActor } from './chart-setup'
+import type { DraftLine } from './lines'
 import { readLink } from './links'
 import { resolveAccounts } from './roles'
 import { grnSource } from './sources/grn'
@@ -145,6 +146,66 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   const closed = closedFor(books, built.entryDate, opening)
   if (closed) throw booksClosedError(books, closed)
   const accounts = await resolveAccounts(tx, ctx, built.lines)
+  const [written] = await writeEntries(tx, ctx, entityId, [{ key, built, accounts }])
+  if (!written) throw new Error('ledger: the entry was not written')
+  return { outcome: 'posted', ...written }
+}
+
+/**
+ * Sources whose lines come from outside the source row (Finance slice 5, decision 0074): an
+ * approval's execute brings them, with its own date, reason and request. The table each key's
+ * company is read from.
+ */
+const PREPARED_TABLES: Partial<Record<LedgerSource, string>> = {
+  manual_journal: 'journal_drafts',
+}
+
+/** An entry the caller has built: its key, header and lines (in posting order). */
+export type Prepared = {
+  key: LedgerKey
+  entryDate: string
+  description: string
+  reason: string | null
+  approvalRequestId: string | null
+  reversesEntryId: string | null
+  lines: readonly DraftLine[]
+}
+
+/**
+ * Steps 1 to 4 of `post` with the caller's lines, in the caller's transaction (ledger-internal:
+ * manual journals' execute). The key's lock and the company's (shared), the books FOR SHARE (not
+ * started: nothing written), an existing link (`already`, no JE number burnt), the closed date in
+ * the person's words, then the company's next number and the entry. The database checks it all
+ * again at commit (0090), the mirror line for line on a reversal.
+ */
+export async function postPrepared(
+  tx: DbOrTx,
+  ctx: PostCtx,
+  prepared: Prepared,
+): Promise<PostResult> {
+  const { key } = prepared
+  const table = PREPARED_TABLES[key.source]
+  if (!table) throw new Error(`ledger: ${key.source} doesn't post prepared lines`)
+  const { organizationId } = ctx
+  const entityId = await lockCompany(tx, organizationId, table, key)
+  const books = await readBooks(tx, organizationId, entityId)
+  if (!books?.startedAt) return { outcome: 'not_started' }
+  const events = SAME_KEY[key.event] ?? [key.event]
+  if (await readLink(tx, organizationId, key.source, key.id, events)) return { outcome: 'already' }
+  const closed = closedFor(books, prepared.entryDate)
+  if (closed) throw booksClosedError(books, closed)
+  const lines = [...prepared.lines]
+  const accounts = await resolveAccounts(tx, ctx, lines)
+  const built = {
+    kind: 'entry' as const,
+    event: key.event,
+    entryDate: prepared.entryDate,
+    description: prepared.description,
+    reversesEntryId: prepared.reversesEntryId,
+    reason: prepared.reason,
+    approvalRequestId: prepared.approvalRequestId,
+    lines,
+  }
   const [written] = await writeEntries(tx, ctx, entityId, [{ key, built, accounts }])
   if (!written) throw new Error('ledger: the entry was not written')
   return { outcome: 'posted', ...written }

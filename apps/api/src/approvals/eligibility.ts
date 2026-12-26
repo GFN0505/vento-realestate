@@ -1,6 +1,11 @@
-import type { PermissionModule } from '@vento/shared'
+import { COMPANY_LEVEL_ACTION_KEYS, type PermissionModule } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
-import { coversEntitySql, coversProjectSql, isOrganizationWideSql } from '@/access/effective-limits'
+import {
+  coversEntitySql,
+  coversProjectSql,
+  isOrganizationWideSql,
+  isProjectLimitedSql,
+} from '@/access/effective-limits'
 import type { DbOrTx } from '@/db/client'
 
 // Who may approve a step (plan §5), as SQL, so the inbox, the count, the emails, the rules page's
@@ -26,7 +31,15 @@ export type StepTarget = {
   /** null unless the action is on one project (a BoQ change). */
   projectId: SQL
   makerUserId: SQL
+  /** The action works at company level only (catalog `companyLevel`, decision 0060). */
+  companyLevel: SQL
 }
+
+/** `r.action_key` is a company-level action (catalog `companyLevel`). */
+const COMPANY_LEVEL_KEYS = sql`array[${sql.join(
+  COMPANY_LEVEL_ACTION_KEYS.map((k) => sql`${k}`),
+  sql`, `,
+)}]::text[]`
 
 /** The current step of a saved request `r`. */
 export const SAVED_REQUEST: StepTarget = {
@@ -38,6 +51,7 @@ export const SAVED_REQUEST: StepTarget = {
   entityId: sql`r.entity_id`,
   projectId: sql`r.project_id`,
   makerUserId: sql`r.maker_user_id`,
+  companyLevel: sql`(r.action_key = any(${COMPANY_LEVEL_KEYS}))`,
 }
 
 /** A step of a request about to be saved (or a rule's step, for the rules page). */
@@ -47,6 +61,7 @@ export function draftTarget(input: {
   entityId: string | null
   projectId?: string | null
   makerUserId: string | null
+  companyLevel?: boolean
 }): StepTarget {
   return {
     roleInStep: sql`m.role_id = any(${uuidArray(input.roleIds)})`,
@@ -54,6 +69,7 @@ export function draftTarget(input: {
     entityId: sql`${input.entityId}::uuid`,
     projectId: sql`${input.projectId ?? null}::uuid`,
     makerUserId: sql`${input.makerUserId}::uuid`,
+    companyLevel: input.companyLevel ? sql`true` : sql`false`,
   }
 }
 
@@ -61,8 +77,10 @@ export function draftTarget(input: {
  * An active member holding a role in the step, whose role has Approve in the module, whose
  * effective company access covers the request (organization-wide: no company or project limits
  * at all; decision 0030) and, for a request on one project, whose project limits cover that
- * project too (security H1: an admin limited to one project never approves another's budget), and
- * who isn't the maker. Being an owner gives no exemption. Exclusions and earlier decisions are
+ * project too (security H1: an admin limited to one project never approves another's budget),
+ * who isn't limited to projects when the action is company-level (decision 0060: a project limit
+ * gives no Accounting, so it never approves a journal or opening balances), and who isn't the
+ * maker. Being an owner gives no exemption. Exclusions and earlier decisions are
  * separate, so the detail can say why someone who sees a request can't decide it.
  */
 export function couldApprove(t: StepTarget): SQL {
@@ -78,6 +96,7 @@ export function couldApprove(t: StepTarget): SQL {
       or (${t.entityId} is not null and ${coversEntitySql(sql`m.id`, t.entityId)})
     )
     and (${t.projectId} is null or ${coversProjectSql(sql`m.id`, t.projectId)})
+    and not (${t.companyLevel} and ${isProjectLimitedSql(sql`m.id`)})
     and m.user_id is distinct from ${t.makerUserId}
   )`
 }
@@ -178,6 +197,7 @@ export async function chainGap(
     entityId: string | null
     projectId?: string | null
     makerUserId: string
+    companyLevel?: boolean
   },
   excludedUserIds: readonly string[],
 ): Promise<number | null> {
@@ -192,6 +212,7 @@ export async function chainGap(
         entityId: chain.entityId,
         projectId: chain.projectId ?? null,
         makerUserId: chain.makerUserId,
+        companyLevel: chain.companyLevel ?? false,
       }),
       excludedUserIds,
     )

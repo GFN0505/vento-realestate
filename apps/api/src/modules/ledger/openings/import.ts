@@ -2,8 +2,10 @@ import {
   Decimal,
   type importOpeningLinesInput,
   type importOpeningLinesResult,
+  MONEY_LIMIT,
   otherCompanyUnknownMessage,
   parseTrialBalanceRow,
+  TOTALS_TOO_LARGE_MESSAGE,
   type TrialBalanceProblem,
   toMoneyString,
   type WorkedOutKind,
@@ -15,6 +17,7 @@ import { actorOf } from '@/access/context'
 import { eachChunk } from '@/db/bulk'
 import type { DbOrTx } from '@/db/client'
 import { openingBalanceLines } from '@/db/schema'
+import { badRequest } from '@/lib/errors'
 import { ensureLedgerReady } from '../chart-setup'
 import { auditDraft, bumpVersion, lockDraft } from './draft'
 import { booksFacts, companyInScope, type OpeningsCtx, readRound, typedRows } from './round'
@@ -26,6 +29,7 @@ import {
   companyProjects,
   groupCompanies,
   isRefusal,
+  startBound,
 } from './typed'
 
 // Import trial balance (Finance slice 3 plan §4 `importLines`, decision 0033): every cell parsed
@@ -92,7 +96,7 @@ export async function importOpeningLines(ctx: OpeningsCtx, input: Input): Promis
       company,
       projects: new Set(projectsById.keys()),
       companies,
-      startOn: round.startOn ?? books?.ledgerStartOn ?? null,
+      rateOnOrBefore: startBound(round.startOn ?? books?.ledgerStartOn ?? null),
     }
     const skipped = new Map<string, { kind: WorkedOutKind; net: Decimal }>()
     const planned: Planned[] = []
@@ -158,6 +162,13 @@ export async function importOpeningLines(ctx: OpeningsCtx, input: Input): Promis
         added: planned.length,
         skipped: left(),
       }
+    }
+    const sums = planned.reduce(
+      (t, p) => ({ debits: t.debits.plus(p.line.debit), credits: t.credits.plus(p.line.credit) }),
+      { debits: new Decimal(0), credits: new Decimal(0) },
+    )
+    if (sums.debits.gt(MONEY_LIMIT) || sums.credits.gt(MONEY_LIMIT)) {
+      throw badRequest('amount_too_large', TOTALS_TOO_LARGE_MESSAGE, { field: 'amount' })
     }
     const replaced = (await typedRows(tx, ctx.organizationId, round.id)).length
     await tx

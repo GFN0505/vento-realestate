@@ -5,8 +5,10 @@ import type { AccountSubtype, LedgerDimension, PostingRole } from './enums'
 // never changes a chart already copied; it reaches existing organizations only by a migration.
 // Codes are permanent once used; names are the organization's to change. Bank accounts get their
 // own child accounts under 1100 and 1150 when the ledger is set up (chart-setup.ts).
+// Version 2 (Finance slice 5, decision 0074): due from and due to related companies need the
+// other company on every line; 0100 brought charts copied from version 1 to the same.
 
-export const CHART_TEMPLATE_VERSION = 1
+export const CHART_TEMPLATE_VERSION = 2
 
 export type TemplateAccount = {
   code: string
@@ -29,6 +31,12 @@ const a = (
 ): TemplateAccount => ({ code, name, subtype, ...more })
 
 const SALE: readonly LedgerDimension[] = ['subscription']
+/** Intercompany accounts name the company on the other side (decision 0074). */
+export const INTERCOMPANY_DIMENSIONS: readonly LedgerDimension[] = ['counterparty_entity']
+export const INTERCOMPANY_SUBTYPES: readonly AccountSubtype[] = [
+  'intercompany_receivable',
+  'intercompany_payable',
+]
 
 export const CHART_TEMPLATE: readonly TemplateAccount[] = [
   // Assets
@@ -64,6 +72,7 @@ export const CHART_TEMPLATE: readonly TemplateAccount[] = [
   a('1650', 'Computer equipment', 'fixed_asset'),
   a('1690', 'Accumulated depreciation', 'fixed_asset'),
   a('1710', 'Due from related companies', 'intercompany_receivable', {
+    requiredDimensions: INTERCOMPANY_DIMENSIONS,
     roles: ['due_from_related'],
   }),
   // Liabilities
@@ -104,7 +113,10 @@ export const CHART_TEMPLATE: readonly TemplateAccount[] = [
   a('2410', 'Construction loans', 'loan', { roles: ['construction_loans'] }),
   a('2420', 'Loan interest payable', 'accrual', { roles: ['loan_interest_payable'] }),
   a('2430', 'Shareholder and director loans', 'loan'),
-  a('2510', 'Due to related companies', 'intercompany_payable', { roles: ['due_to_related'] }),
+  a('2510', 'Due to related companies', 'intercompany_payable', {
+    requiredDimensions: INTERCOMPANY_DIMENSIONS,
+    roles: ['due_to_related'],
+  }),
   // Equity
   a('3010', 'Share capital', 'equity_capital'),
   a('3100', 'Retained earnings', 'retained_earnings', { roles: ['retained_earnings'] }),

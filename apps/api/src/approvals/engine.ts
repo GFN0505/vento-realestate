@@ -128,6 +128,7 @@ export async function requestOrRun<P, R extends ExecuteResult>(
       entityId: described.entityId,
       projectId,
       makerUserId: ctx.user.id,
+      companyLevel: meta.companyLevel === true,
     },
     exclusions.map((e) => e.userId),
   )
@@ -557,6 +558,24 @@ async function approversOf(tx: DbOrTx, requestId: string): Promise<Approver[]> {
 }
 
 /** "Owner or Admin": the roles of a step. */
+/**
+ * "Sent to Finance or Owner for approval", for a pending request's current step: what a send
+ * repeated after it landed says again (it neither saves nor emails anything).
+ */
+export async function waitingNotice(
+  tx: DbOrTx,
+  organizationId: string,
+  requestId: string,
+): Promise<string> {
+  const [request] = await tx
+    .select({ step: approvalRequests.currentStep })
+    .from(approvalRequests)
+    .where(
+      and(eq(approvalRequests.organizationId, organizationId), eq(approvalRequests.id, requestId)),
+    )
+  return `Sent to ${await stepWords(tx, requestId, request?.step ?? 1)} for approval`
+}
+
 async function stepWords(tx: DbOrTx, requestId: string, position: number): Promise<string> {
   const result = await tx.execute<{ name: string }>(sql`
     select ro.name from approval_request_step_roles sr

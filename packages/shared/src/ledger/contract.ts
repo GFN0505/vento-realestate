@@ -1,6 +1,19 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
+import { between, betweenInput } from './between'
 import { booksEntityInput, booksList, booksRow, listBooksInput, updateBooksInput } from './books'
+import {
+  discardDraftInput,
+  draftIdInput,
+  draftList,
+  journalDraft,
+  listDraftsInput,
+  reverseEntryInput,
+  reverseEntryResult,
+  saveDraftInput,
+  sendDraftInput,
+  sendDraftResult,
+} from './manual'
 import {
   balanceOpeningsInput,
   importOpeningLinesInput,
@@ -121,6 +134,36 @@ export const openingsContract = {
 // FORBIDDEN `company_level_required`; a company or record outside scope or organization is
 // NOT_FOUND. 120 reads a minute; 10 exports a minute.
 
+// Finance slice 5 (plan §4, §6; decision 0074): manual journals. Drafts, sending, posting and
+// reversing ride `finance.ledger`; Between companies rides `finance.intercompany`. Accounting view
+// to read, create ("draft journals") to change, company level; a company or record outside scope
+// or organization is NOT_FOUND. Line refusals carry `{ position, field }` in `data`.
+
+/** Journal drafts, per company. */
+export const journalDraftsContract = {
+  /** accounting.view. Drafts and sent drafts, newest change first, with both chips' counts. */
+  list: ledger.input(listDraftsInput).output(draftList),
+  /** accounting.view. With what would stop it being sent (`problems`). */
+  get: ledger.input(draftIdInput).output(journalDraft),
+  /**
+   * accounting.create. A new draft (the same `clientKey` returns it again) or a change at
+   * `version`. CONFLICT `stale`, `draft_sent`, `draft_closed`, `books_not_started`,
+   * `books_locked`, `books_before_start`, `control_account`, `account_off`, `account_dimension`;
+   * BAD_REQUEST `date_in_future`, `fx_needed`, `fx_not_needed`, `fx_after_date`,
+   * `project_needed`, `project_other_company`, `counterparty_needed`, `counterparty_invalid`,
+   * `amount_zero`.
+   */
+  save: ledger.input(saveDraftInput).output(journalDraft),
+  /**
+   * accounting.create. Saves, then sends for approval. As save, plus CONFLICT `not_balanced`,
+   * `too_few_lines`, the engine's `no_rule` and `no_approver` (nothing saved); BAD_REQUEST
+   * `reason_required`.
+   */
+  send: ledger.input(sendDraftInput).output(sendDraftResult),
+  /** accounting.create. Idempotent. CONFLICT `stale`, `draft_sent`, `draft_closed` (posted). */
+  discard: ledger.input(discardDraftInput).output(journalDraft),
+}
+
 /** Journals and each entry. */
 export const journalsContract = {
   /**
@@ -133,6 +176,13 @@ export const journalsContract = {
   get: ledger.input(journalEntryInput).output(entryDetail),
   /** accounting.view. 100 lines a page: the opening entry can hold 10,000+. */
   lines: ledger.input(entryLinesInput).output(entryLines),
+  drafts: journalDraftsContract,
+  /**
+   * accounting.create. Manual entries only (NOT_FOUND otherwise). CONFLICT `already_reversed`,
+   * `is_reversal`, `reversal_waiting`, `books_locked`, `books_before_start`, `account_off`, the
+   * engine's `no_rule`; BAD_REQUEST `date_in_future`, `before_original`.
+   */
+  reverse: ledger.input(reverseEntryInput).output(reverseEntryResult),
 }
 
 /** One account's lines with running balances. */
@@ -154,6 +204,15 @@ export const trialBalanceContract = {
   export: ledger.input(trialBalanceExportInput).output(z.file()),
 }
 
+/** Money owed inside the group, pair by pair (`finance.intercompany`). */
+export const betweenCompaniesContract = {
+  /**
+   * accounting.view, company level. Only pairs with both companies in scope. NOT_FOUND for an
+   * `entityId` outside scope (and, first, with `finance.intercompany` off).
+   */
+  get: forFeature('finance.intercompany').input(betweenInput).output(between),
+}
+
 export const accountingContract = {
   chart: chartContract,
   books: booksContract,
@@ -161,4 +220,5 @@ export const accountingContract = {
   journals: journalsContract,
   ledger: accountLedgerContract,
   trialBalance: trialBalanceContract,
+  betweenCompanies: betweenCompaniesContract,
 }

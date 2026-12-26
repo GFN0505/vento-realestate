@@ -216,9 +216,15 @@ const DIMENSION_WORDS: Record<LedgerDimension, string> = {
   bank_account: 'bank account',
 }
 
-/** "1460 Phase costs needs a phase, which opening balances can't carry." */
-export const dimensionNotCarriedMessage = (account: string, dimension: LedgerDimension): string =>
-  `${account} needs a ${DIMENSION_WORDS[dimension]}, which opening balances can't carry.`
+/**
+ * "1460 Phase costs needs a phase, which opening balances can't carry." Manual journals say
+ * "which manual journals can't carry".
+ */
+export const dimensionNotCarriedMessage = (
+  account: string,
+  dimension: LedgerDimension,
+  carrier = 'opening balances',
+): string => `${account} needs a ${DIMENSION_WORDS[dimension]}, which ${carrier} can't carry.`
 
 /** A trial balance row naming a company that isn't in the group. */
 export const otherCompanyUnknownMessage = (name: string): string =>
@@ -281,6 +287,7 @@ export const JOURNAL_SOURCE_LABELS = {
   refunds: 'Refunds',
   goods: 'Goods received',
   openings: 'Opening balances',
+  manual: 'Manual',
 } as const
 
 // Source labels (plan §5 "Sources"). Each names the record by its reference; a reversal names the
@@ -406,3 +413,173 @@ export const tooManyLinesToExportMessage = (countText: string): string =>
 
 /** Bank accounts, before the company's books start. */
 export const BALANCES_ONCE_STARTED = 'Balances show once the books start'
+
+// Finance slice 5: manual journals (plan §4–§7, spec UI copy, decision 0074).
+
+/** The control accounts whose figures belong to a sale or a delivery: never typed by hand (Q2). */
+const SOURCE_ONLY_CONTROL: Readonly<Record<string, string>> = {
+  '2200': 'Use the receipt or refund instead.',
+  '2210': 'Use the receipt or refund instead.',
+  '2220': 'Use the refund instead.',
+  '2120': 'Record the delivery in goods received instead.',
+}
+
+/**
+ * A manual line on a control account by someone without Accounting approve: "Buyer money held is
+ * posted by Vento Real Estate. Use the receipt or refund instead." / "Trade payables is posted by
+ * Vento Real Estate. Ask someone with Accounting approve to post this."
+ */
+export function manualControlMessage(code: string, name: string): string {
+  const instead = SOURCE_ONLY_CONTROL[code] ?? 'Ask someone with Accounting approve to post this.'
+  return `${name} is posted by Vento Real Estate. ${instead}`
+}
+
+export const MANUAL_JOURNALS_CARRIER = 'manual journals'
+
+export const DRAFT_SENT_MESSAGE =
+  'This journal is waiting for approval. Cancel the request to change it.'
+
+export const DRAFT_POSTED_MESSAGE = 'This journal is posted. Reverse it to undo it.'
+
+export const DRAFT_DISCARDED_MESSAGE = "This draft was discarded, so it can't change."
+
+export const DRAFT_STALE_MESSAGE = 'Someone changed this draft. Reload to see their changes.'
+
+export const JOURNAL_DATE_IN_FUTURE_MESSAGE = 'Pick today or an earlier day.'
+
+export const TOO_FEW_LINES_MESSAGE = 'A journal needs at least two lines.'
+
+/** Drafting before the company's books start. */
+export const journalBooksNotStartedMessage = (company: string): string =>
+  `${company}'s books haven't started in Vento Real Estate, so journals can't be drafted yet.`
+
+/** "Use a rate dated on or before 12 Dec 2026, the journal's date." */
+export const fxAfterJournalDateMessage = (dateText: string): string =>
+  `Use a rate dated on or before ${dateText}, the journal's date.`
+
+/** The reason field on a control journal: "Why this journal posts to Trade payables". */
+export const controlReasonLabel = (accountName: string): string =>
+  `Why this journal posts to ${accountName}`
+
+/** Its helper: "Trade payables is normally posted by Vento Real Estate. Your approver sees this." */
+export const controlReasonHelper = (accountName: string): string =>
+  `${accountName} is normally posted by Vento Real Estate. Your approver sees this.`
+
+/** Sending a control journal without a reason. */
+export const controlReasonNeededMessage = (accountName: string): string =>
+  `Say why this journal posts to ${accountName}.`
+
+/** Who can't approve a journal (plan §5 `excluded`). */
+export const JOURNAL_DRAFTER_EXCLUDED = 'You drafted this journal, so someone else approves it.'
+export const JOURNAL_SENDER_EXCLUDED = 'You sent this journal, so someone else approves it.'
+
+/** "You drafted JE-0231, so someone else approves its reversal." */
+export const reversalDrafterExcluded = (number: string): string =>
+  `You drafted ${number}, so someone else approves its reversal.`
+
+/** Execute found something moved since the journal was sent (the maker, the draft, a project). */
+export const JOURNAL_CHANGED_MESSAGE =
+  'Something about this journal changed after it was sent. Check it and send again.'
+
+/** "1240 Prepayments was archived or switched off for Victoria Gardens Dev. Ltd after this journal was sent. Change the line and send again." */
+export const journalAccountOffMessage = (account: string, company: string): string =>
+  `${account} was archived or switched off for ${company} after this journal was sent. Change the line and send again.`
+
+/**
+ * An account that needs a detail its line doesn't carry, found when the approval lands (the
+ * requirement changed after it was sent): "Pick the other company for 1710 Due from related
+ * companies, then send again."
+ */
+export const pickDimensionThenSendMessage = (account: string, dimension: LedgerDimension): string =>
+  `Pick the ${DIMENSION_WORDS[dimension]} for ${account}, then send again.`
+
+/** The maker lost Accounting approve with a control line waiting. */
+export const journalControlLostMessage = (accountName: string): string =>
+  `Posting to ${accountName} needs Accounting approve, which the person who sent this no longer has. Ask someone with it to send the journal again.`
+
+/** The approver's toast, replacing the engine's "… approved": "JE-0231 posted for Victoria Gardens Dev. Ltd". */
+export const journalPostedNotice = (number: string, company: string): string =>
+  `${number} posted for ${company}`
+
+/** A journal's request description (the inbox title). */
+export const postJournalTitle = (description: string): string => `Post journal · ${description}`
+
+/** A reversal's request title: "Reverse JE-0231 · Prepaid site insurance". */
+export const reverseJournalTitle = (number: string, description: string): string =>
+  `Reverse ${number} · ${description}`
+
+/** "+ 14 more lines", after the first 20 on the approval. */
+export const moreLinesText = (n: number): string => `+ ${n} more ${n === 1 ? 'line' : 'lines'}`
+
+/** The drafter on the entry: "Drafted by Tunde Ola". */
+export const draftedByText = (name: string): string => `Drafted by ${name}`
+
+/** Reversing a reversal: "JE-0240 reverses another entry, so it can't be reversed." */
+export const isReversalMessage = (number: string): string =>
+  `${number} reverses another entry, so it can't be reversed.`
+
+/** "JE-0231 is already reversed by JE-0240." */
+export const alreadyReversedMessage = (number: string, by: string): string =>
+  `${number} is already reversed by ${by}.`
+
+export const REVERSAL_WAITING_MESSAGE =
+  'A reversal of this journal is waiting for approval. Cancel that request first.'
+
+/** "Date the reversal on or after 12 Dec 2026, the journal's date." */
+export const beforeOriginalMessage = (dateText: string): string =>
+  `Date the reversal on or after ${dateText}, the journal's date.`
+
+/** "1240 Prepayments was archived. Restore it to reverse this journal." */
+export const reverseAccountOffMessage = (account: string): string =>
+  `${account} was archived. Restore it to reverse this journal.`
+
+/** The approver's toast for a reversal: "JE-0240 reverses JE-0231". */
+export const journalReversedNotice = (reversal: string, original: string): string =>
+  `${reversal} reverses ${original}`
+
+/** Journals' empty drafts chip. */
+export const DRAFTS_EMPTY = 'No drafts. New journal starts one.'
+
+/** The journal sheet's description placeholder. */
+export const JOURNAL_DESCRIPTION_PLACEHOLDER =
+  "What it's for, like Prepaid site insurance, Jan–Jun 2027"
+
+// Between companies (plan §7).
+
+export const BETWEEN_COMPANIES_NOTE = "Each company's own books, not consolidated."
+
+export const BETWEEN_COMPANIES_EMPTY =
+  'Nothing owed between companies yet. Journal lines on Due from or Due to related companies show here.'
+
+export const BETWEEN_AGREES = 'Agrees'
+
+/** "Differs by ₦2,500,000.00" */
+export const betweenDiffersText = (amountText: string): string => `Differs by ${amountText}`
+
+/** "1 pair involves a company outside your access." */
+export const hiddenPairsText = (n: number): string =>
+  n === 1
+    ? '1 pair involves a company outside your access.'
+    : `${n} pairs involve a company outside your access.`
+
+/** "₦12,000,000.00 on Due from related companies in Parkview Homes Ltd names no company. Reverse it and post it again with the company." */
+export const untaggedText = (amountText: string, account: string, company: string): string =>
+  `${amountText} on ${account} in ${company} names no company. Reverse it and post it again with the company.`
+
+/** "Parkview Homes Ltd's books haven't started." */
+export const betweenNotStartedText = (company: string): string =>
+  `${company}'s books haven't started.`
+
+/** A line's naira, at its rate, past what the ledger holds (₦999,999,999,999.99). */
+export const LINE_TOO_LARGE_MESSAGE =
+  'This amount is too large for one line. Enter ₦999,999,999,999.99 or less in naira.'
+
+/** The debits (or credits) together past what the ledger holds: split it into two journals. */
+export const TOTALS_TOO_LARGE_MESSAGE =
+  'These lines add up to more than ₦999,999,999,999.99. Split them into two journals.'
+
+/** Someone who changed the draft before it was sent (decision 0074, owner Q8). */
+export const JOURNAL_EDITOR_EXCLUDED = 'You changed this journal, so someone else approves it.'
+
+/** "Sent to Finance or Owner for approval": a send repeated after it landed. */
+export const JOURNAL_ALREADY_SENT_MESSAGE = 'This journal was already sent for approval.'

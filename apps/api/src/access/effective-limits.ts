@@ -70,6 +70,11 @@ export function projectIdsSql(id: SQL, holder: LimitHolder = 'member'): SQL {
     from ${t.project} xl_p3 where xl_p3.${t.owner} = ${id})`
 }
 
+/** The holder is limited to projects (decision 0030), so it never acts at company level (0060). */
+export function isProjectLimitedSql(id: SQL, holder: LimitHolder = 'member'): SQL {
+  return hasProjectRows(id, holder)
+}
+
 /** No company rows and no project rows: every company, and organization-wide requests. */
 export function isOrganizationWideSql(id: SQL, holder: LimitHolder = 'member'): SQL {
   return sql`(not ${hasEntityRows(id, holder)} and not ${hasProjectRows(id, holder)})`

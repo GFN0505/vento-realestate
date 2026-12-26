@@ -14,6 +14,8 @@ import {
   fxAfterStartMessage,
   LEDGER_DIMENSIONS,
   type LedgerDimension,
+  LINE_TOO_LARGE_MESSAGE,
+  MONEY_LIMIT,
   PROJECT_NEEDED_MESSAGE,
   projectOfCompanyMessage,
   toMoneyString,
@@ -115,7 +117,7 @@ export type TypedInput = {
 }
 
 /** Where a refusal belongs on a trial balance row. */
-export type Field = 'code' | 'project' | 'rate' | 'counterparty'
+export type Field = 'code' | 'project' | 'rate' | 'counterparty' | 'amount'
 
 export type Refusal = { field: Field; error: ORPCError<string, unknown> }
 
@@ -134,11 +136,16 @@ export type CheckedLine = {
 }
 
 /**
- * The account's refusal for this company, if any: a control account, or one archived, switched
- * off, or another company's bank account.
+ * The account's refusal for this company, if any: a control account (unless the caller allows
+ * them: a manual journal by someone with Accounting approve), or one archived, switched off, or
+ * another company's bank account.
  */
-export function accountRefusal(a: AccountFacts, company: Company): Refusal | null {
-  if (a.control) {
+export function accountRefusal(
+  a: AccountFacts,
+  company: Company,
+  controlAllowed = false,
+): Refusal | null {
+  if (a.control && !controlAllowed) {
     return {
       field: 'code',
       error: conflict('control_account', controlAccountMessage(a.code, a.name)),
@@ -151,14 +158,24 @@ export function accountRefusal(a: AccountFacts, company: Company): Refusal | nul
   return null
 }
 
-/** What a line is checked against: the company, its projects, the group, and the start. */
+/** The last day a foreign line's rate may be dated, and the refusal after it. */
+export type RateBound = { on: string; refusal: () => ORPCError<string, unknown> }
+
+/**
+ * What a line is checked against: the company, its projects, the group, and the day its rate
+ * must be on or before (the books' start for opening balances; the journal's date for manual
+ * journals, Finance slice 5).
+ */
 export type LineScope = {
   company: Company
   projects: ReadonlySet<string>
   /** The organization's live companies, id → name. */
   companies: ReadonlyMap<string, string>
-  /** The books' start, when set: a rate dated after it can't value a balance at it. */
-  startOn: string | null
+  rateOnOrBefore: RateBound | null
+  /** Manual journals: control lines pass (the caller has checked Accounting approve). */
+  controlAllowed?: boolean
+  /** Who can't carry a sale, buyer or phase, for the words ("opening balances" by default). */
+  carrier?: string
 }
 
 /** A foreign line's rate dated after the start (refused on set, import and send). */
@@ -168,14 +185,18 @@ export const rateAfterStart = (fxDate: string | null, startOn: string | null): b
 export const fxAfterStart = (startOn: string) =>
   badRequest('fx_after_start', fxAfterStartMessage(dueDateText(startOn)))
 
+/** Opening balances' bound: a rate dated after the start can't value a balance at it. */
+export const startBound = (startOn: string | null): RateBound | null =>
+  startOn ? { on: startOn, refusal: () => fxAfterStart(startOn) } : null
+
 /** The line as stored, or the first thing wrong with it. */
 export function checkLine(
   a: AccountFacts,
   scope: LineScope,
   input: TypedInput,
 ): CheckedLine | Refusal {
-  const { company, projects, companies, startOn } = scope
-  const refused = accountRefusal(a, company)
+  const { company, projects, companies, rateOnOrBefore: bound } = scope
+  const refused = accountRefusal(a, company, scope.controlAllowed)
   if (refused) return refused
   const foreign = a.currency !== 'NGN'
   if (foreign && !input.fx)
@@ -183,8 +204,8 @@ export function checkLine(
   if (!foreign && input.fx) {
     return { field: 'rate', error: badRequest('fx_needed', FX_NOT_NEEDED_MESSAGE) }
   }
-  if (startOn && rateAfterStart(input.fx?.date ?? null, startOn)) {
-    return { field: 'rate', error: fxAfterStart(startOn) }
+  if (bound && rateAfterStart(input.fx?.date ?? null, bound.on)) {
+    return { field: 'rate', error: bound.refusal() }
   }
   if (a.required.includes('project') && !input.projectId) {
     return { field: 'project', error: badRequest('project_needed', PROJECT_NEEDED_MESSAGE) }
@@ -207,9 +228,15 @@ export function checkLine(
     (d) => !['project', 'counterparty_entity', 'bank_account'].includes(d),
   )
   if (unsupported) {
-    const words = dimensionNotCarriedMessage(`${a.code} ${a.name}`, unsupported)
+    const words = dimensionNotCarriedMessage(`${a.code} ${a.name}`, unsupported, scope.carrier)
     const error = conflict('account_dimension', words)
     return { field: 'code', error }
+  }
+  // The naira (and the amount itself) must fit numeric(14,2): refused in words, never a
+  // RangeError or a database error.
+  const naira = new Decimal(input.amount).times(input.fx?.rate ?? 1).toDecimalPlaces(2)
+  if (naira.abs().gt(MONEY_LIMIT) || new Decimal(input.amount).abs().gt(MONEY_LIMIT)) {
+    return { field: 'amount', error: badRequest('amount_too_large', LINE_TOO_LARGE_MESSAGE) }
   }
   const ngn = input.fx ? atRate(input.amount, input.fx.rate) : toMoneyString(input.amount)
   if (!new Decimal(ngn).gt(0)) {

@@ -1,6 +1,7 @@
-import { addDays, dueDateText } from '@vento/shared'
+import { addDays, dueDateText, pickDimensionThenSendMessage } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { eligibleForRequest } from '@/approvals/eligibility'
 import {
   auditEvents,
   booksSettings,
@@ -11,6 +12,7 @@ import {
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor, createMember, createOrganization } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
 import { runCatchUp } from '../catch-up/run'
 import { ledgerOf } from '../posting.test-world'
 import { BEFORE, type BooksWorld, booksWorld, S } from './books-start.test-world'
@@ -262,6 +264,47 @@ describe('approval', T, () => {
       expect(round.cameBack?.note).toBe(
         `1240 Prepayments was archived or switched off for ${w.victoria.name} after these were sent. Check them and send again.`,
       )
+    }))
+
+  it('expires when an account it posts to needs a detail the line lacks, added after the send', () =>
+    withRollback(async (tx) => {
+      const w = await booksWorld(tx)
+      const prepaid = await w.code('1240')
+      await w.setStart(w.victoria.id)
+      await w.addLines(w.victoria.id, [{ accountId: prepaid, side: 'debit', amount: '1000' }])
+      await w.balance(w.victoria.id)
+      const sent = await w.send(w.victoria.id)
+      // Slice 5's re-check at execute: a requirement added since (as 0100 adds the other company).
+      await tx.execute(sql`update ledger_accounts
+        set required_dimensions = array['project']::ledger_dimension[], version = version + 1
+        where organization_id = ${w.org.id} and id = ${prepaid}`)
+      await expect(
+        w.decideAs(w.owner, sent.round.sent?.requestId ?? '', 'approve'),
+      ).rejects.toMatchObject({ data: { reason: 'approval_stale' } })
+      const round = await getOpenings(w.tunde.ctx, w.victoria.id)
+      expect(round.cameBack?.note).toBe(pickDimensionThenSendMessage('1240 Prepayments', 'project'))
+      expect((await books(w))?.startedAt).toBeNull()
+    }))
+
+  it('keeps an owner limited to projects from approving, seeing or being emailed (0060)', () =>
+    withRollback(async (tx) => {
+      const w = await booksWorld(tx)
+      const limited = await createMember(tx, w.org, { role: 'owner', projectIds: [w.pv.id] })
+      await w.setStart(w.victoria.id)
+      await w.addLines(w.victoria.id, await wema(w, '1000')())
+      await w.balance(w.victoria.id)
+      const sent = await w.send(w.victoria.id)
+      const requestId = sent.round.sent?.requestId ?? ''
+      const emailed = await eligibleForRequest(tx, w.org.id, requestId)
+      expect(emailed.map((p) => p.userId)).not.toContain(limited.user.id)
+      const ctx = await contextFor(tx, limited.user, w.org)
+      await expect(w.decideAs(ctx, requestId, 'approve')).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      await expect(
+        clientAs(tx, limited.user).client.approvals.get({ id: requestId }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      expect((await books(w))?.startedAt).toBeNull()
     }))
 
   it('a sole owner’s send posts at once, marked as nobody else could approve', () =>

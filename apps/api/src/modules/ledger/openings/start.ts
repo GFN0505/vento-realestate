@@ -4,6 +4,7 @@ import {
   journalRef,
   OPENINGS_CHANGED_MESSAGE,
   OPENINGS_LOCKED_MESSAGE,
+  pickDimensionThenSendMessage,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
@@ -12,6 +13,7 @@ import { approvalMetadata, type ExecuteMeta, type ExecuteResult } from '@/approv
 import type { DbOrTx } from '@/db/client'
 import { openingBalances } from '@/db/schema'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { missingDimension, unusableAccount } from '../accounts-usable'
 import { companyLockKey } from '../books'
 import { countCandidates } from '../catch-up/candidates'
 import { startCatchUp } from '../catch-up/run'
@@ -30,7 +32,8 @@ import { fingerprint, workedOutLines } from './worked-out'
 //      project they name), then the books row and the round, FOR UPDATE.
 //   2. Re-checked: the round is sent at the version asked about; round 1 before the start,
 //      adjustments after; no month locked; round 1's worked-out lines, worked out again with the
-//      frozen deliveries, match the fingerprint; every account is still on and not archived.
+//      frozen deliveries, match the fingerprint; every account is still on and not archived,
+//      and each line carries what its account requires now (accounts-usable.ts).
 //      Anything else: StaleError, and the engine expires the request with the words.
 //   3. Round 1: `started_at` (the entry guard needs it first).
 //   4. One entry, `opening_balance · posted`, dated the start: typed lines first, then the
@@ -63,31 +66,6 @@ async function roundCompany(tx: DbOrTx, organizationId: string, openingId: strin
 /** The company lock, exclusive: the lock order's first company-level lock (plan §6). */
 export async function lockCompanyExclusive(tx: DbOrTx, organizationId: string, entityId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(${companyLockKey(organizationId, entityId)})`)
-}
-
-/** Any account the entry would post to that is archived or off in the company now. */
-async function unusableAccount(
-  tx: DbOrTx,
-  organizationId: string,
-  entityId: string,
-  accountIds: readonly string[],
-) {
-  const unique = [...new Set(accountIds)]
-  if (unique.length === 0) return null
-  const result = await tx.execute<{ code: string; name: string }>(sql`
-    select a.code, a.name from ledger_accounts a
-    left join ledger_account_companies c on c.organization_id = a.organization_id
-      and c.entity_id = ${entityId} and c.account_id = a.id
-    where a.organization_id = ${organizationId}
-      and a.id in (${sql.join(
-        unique.map((id) => sql`${id}::uuid`),
-        sql`, `,
-      )})
-      and (a.archived_at is not null or c.account_id is null or c.switched_off_at is not null)
-    order by a.code
-    limit 1
-  `)
-  return result.rows[0] ?? null
 }
 
 /** "Opening balances at 30 Nov 2026" or "Opening balances adjustment 2 at 30 Nov 2026". */
@@ -146,6 +124,12 @@ export async function executeOpenings(
     throw stale(
       `${off.code} ${off.name} was archived or switched off for ${company.name} after these were sent. Check them and send again.`,
     )
+  }
+  // An account's requirements can change while the round waits (0100 asked for the other
+  // company on intercompany accounts): the line guard would refuse the entry at insert.
+  const missing = await missingDimension(tx, org, lines, accounts)
+  if (missing) {
+    throw stale(pickDimensionThenSendMessage(`${missing.code} ${missing.name}`, missing.dimension))
   }
   const books1 = sql`organization_id = ${org} and entity_id = ${company.id}`
   if (first) {

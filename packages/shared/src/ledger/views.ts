@@ -70,8 +70,14 @@ export type SourceRef = z.infer<typeof sourceRef>
 
 // --- Journals (plan §4 `journals.*`) ----------------------------------------------------------
 
-/** The source chips. Slice 5 adds `manual`. */
-export const JOURNAL_SOURCE_FILTERS = ['receipts', 'refunds', 'goods', 'openings'] as const
+/** The source chips (`manual`: Finance slice 5). */
+export const JOURNAL_SOURCE_FILTERS = [
+  'receipts',
+  'refunds',
+  'goods',
+  'openings',
+  'manual',
+] as const
 export type JournalSourceFilter = (typeof JOURNAL_SOURCE_FILTERS)[number]
 export const journalSourceFilter = z.enum(JOURNAL_SOURCE_FILTERS)
 
@@ -81,6 +87,7 @@ export const JOURNAL_FILTER_SOURCES = {
   refunds: ['refund', 'refund_payment'],
   goods: ['grn'],
   openings: ['opening_balance', 'opening_position'],
+  manual: ['manual_journal'],
 } as const satisfies Record<JournalSourceFilter, readonly (typeof LEDGER_SOURCES)[number][]>
 
 export const journalSort = z.enum(['date', 'posted'])
@@ -136,6 +143,7 @@ export const journalCounts = z.object({
   refunds: count,
   goods: count,
   openings: count,
+  manual: count,
 })
 
 export const journalList = paginated(journalRow).extend({
@@ -155,8 +163,15 @@ export const entryDetail = journalRow.extend({
   /** The person who posted it; null = "Posted automatically". */
   postedBy: z.string().nullable(),
   lineCount: count,
-  /** Opening balances: who approved them (the last approval). */
+  /** Opening balances and manual journals: who approved them (the last approval). */
   approvedBy: z.string().nullable(),
+  /** Manual journals: who drafted it ("Drafted by Tunde Ola · approved by Aisha Bello"). */
+  draftedBy: z.string().nullable(),
+  /**
+   * Manual journals that aren't a reversal (Finance slice 5): the reversal waiting for approval,
+   * if any, and whether the viewer can ask for one now. Null on system entries and reversals.
+   */
+  reversal: z.object({ waitingRequestId: id.nullable(), canReverse: z.boolean() }).nullable(),
   /** The reversal's reason (as the source recorded it). */
   reason: z.string().nullable(),
   /** A reversal posted fresh because its original was in the opening balances. */
