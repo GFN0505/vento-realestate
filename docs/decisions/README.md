@@ -79,5 +79,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0071](0071-ask-names-staff-as-the-activity-tab-does.md) | Ask names staff as the Activity tab does; never buyers, vendors or outsiders | accepted (Ask brick 2) |
 | [0072](0072-ledger-reports-read-lines-in-one-order-and-roll-the-year-on-read.md) | Ledger reports read lines in one order and roll the financial year when read | accepted 25 Dec 2026 (Finance slice 4 plan) |
 | [0073](0073-bank-balances-and-cash-are-finance-figures-read-from-the-ledger.md) | Bank balances and Cash are Finance figures read from the ledger | accepted 25 Dec 2026 (Finance slice 4 plan) |
+| [0074](0074-manual-journals-post-only-on-approval-and-are-keyed-to-their-draft.md) | Manual journals post only on approval and are keyed to their draft | proposed (Finance slice 5 plan) |
 
 Template: [0000-template.md](0000-template.md)
