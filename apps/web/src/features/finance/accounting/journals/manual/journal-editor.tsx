@@ -98,6 +98,7 @@ export function JournalEditor({
     labelOf,
     accountHint: canApprove ? JOURNAL_COPY.accountHintControl : JOURNAL_COPY.accountHint,
     noCompany: !form.values.entityId,
+    accountsFailed: accountsRead.isError && !accountsRead.data,
   }
 
   async function startSend() {

@@ -36,6 +36,8 @@ type Props = {
    * Send stays off, since the answer decides what Send does.
    */
   chainState?: { status: 'loading' } | { status: 'failed'; onRetry: () => void }
+  /** Where focus goes once it closes, when the opener has gone (the record now waits, say). */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /**
@@ -62,6 +64,7 @@ function SendBody({
   initialReason = '',
   onReasonChange,
   chainState,
+  onCloseAutoFocus,
 }: Omit<Props, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
   const id = useId()
   const online = useOnline()
@@ -91,6 +94,7 @@ function SendBody({
       title={APPROVAL_COPY.sendTitle}
       lead={lead}
       description="Nothing changes until it's approved."
+      onCloseAutoFocus={onCloseAutoFocus}
       onOpenAutoFocus={(event) => {
         // The cursor goes in Why? on desktop only; phones keep the keyboard down.
         event.preventDefault()

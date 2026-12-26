@@ -218,35 +218,63 @@ async function problemsOf(
 }
 
 type Ended = {
+  draft_id: string
   status: string
   ended_reason: string | null
   maker_name: string
+  decided_at: string | Date | null
   decided_by: string | null
   comment: string | null
   note: string | null
 }
 
-/** Why the last request ended without posting: who, their note, and how. */
-async function cameBack(
+export type CameBack = NonNullable<DraftRow['cameBack']>
+
+/**
+ * Why each draft's last request ended without posting: how, who, their note and when. From
+ * `last_approval_request_id` to its request, in this organization: the rejecting decision for a
+ * rejection; for a request gone out of date, the note its expiry was audited with, found through
+ * the draft (the audit's target, `audit_events_org_target_idx`), never across organizations. One
+ * query for a page of drafts.
+ */
+export async function cameBackOf(
   tx: DbOrTx,
   organizationId: string,
-  requestId: string,
-): Promise<JournalDraft['cameBack']> {
+  draftIds: readonly string[],
+): Promise<Map<string, CameBack>> {
+  if (draftIds.length === 0) return new Map()
   const result = await tx.execute<Ended>(sql`
-    select q.status::text, q.ended_reason::text, q.maker_name,
-      (select d.member_name from approval_decisions d where d.organization_id = q.organization_id
-        and d.request_id = q.id and d.decision = 'reject' order by d.created_at desc limit 1)
-        as decided_by,
-      (select d.comment from approval_decisions d where d.organization_id = q.organization_id
-        and d.request_id = q.id and d.decision = 'reject' order by d.created_at desc limit 1)
-        as comment,
-      (select a.metadata->>'note' from audit_events a where a.organization_id = q.organization_id
-        and a.action = 'approval.expired' and a.metadata->>'approvalRequestId' = q.id::text
+    select d.id as draft_id, q.status::text, q.ended_reason::text, q.maker_name, q.decided_at,
+      rej.member_name as decided_by, rej.comment,
+      (select a.metadata->>'note' from audit_events a
+        where a.organization_id = d.organization_id and a.target_type = 'journal_draft'
+          and a.target_id = d.id and a.action = 'approval.expired'
+          and a.metadata->>'approvalRequestId' = q.id::text
         order by a.created_at desc limit 1) as note
-    from approval_requests q where q.organization_id = ${organizationId} and q.id = ${requestId}
+    from journal_drafts d
+    join approval_requests q on q.organization_id = d.organization_id
+      and q.id = d.last_approval_request_id
+    left join lateral (
+      select x.member_name, x.comment from approval_decisions x
+      where x.organization_id = q.organization_id and x.request_id = q.id
+        and x.decision = 'reject'
+      order by x.created_at desc limit 1
+    ) rej on true
+    where d.organization_id = ${organizationId} and d.status = 'draft'
+      and d.id in (${sql.join(
+        draftIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
   `)
-  const r = result.rows[0]
-  if (!r) return null
+  const out = new Map<string, CameBack>()
+  for (const r of result.rows) {
+    const ended = toCameBack(r)
+    if (ended) out.set(r.draft_id, ended)
+  }
+  return out
+}
+
+function toCameBack(r: Ended): CameBack | null {
   const kind: CameBackKind | null =
     r.status === 'rejected'
       ? 'rejected'
@@ -257,10 +285,17 @@ async function cameBack(
             ? 'stale'
             : 'expired'
           : null
-  if (!kind) return null
-  if (kind === 'rejected') return { kind, by: r.decided_by, note: r.comment }
-  if (kind === 'cancelled') return { kind, by: r.maker_name, note: null }
-  return { kind, by: null, note: kind === 'stale' ? r.note : null }
+  if (!kind || !r.decided_at) return null
+  const at = new Date(r.decided_at).toISOString()
+  if (kind === 'rejected') return { kind, by: r.decided_by, note: r.comment, at }
+  if (kind === 'cancelled') return { kind, by: r.maker_name, note: null, at }
+  return { kind, by: null, note: kind === 'stale' ? r.note : null, at }
+}
+
+/** The sheet's came-back state: the list's, without the time (the sheet doesn't show it). */
+async function sheetCameBack(tx: DbOrTx, organizationId: string, draftId: string) {
+  const ended = (await cameBackOf(tx, organizationId, [draftId])).get(draftId)
+  return ended ? { kind: ended.kind, by: ended.by, note: ended.note } : null
 }
 
 /** The draft as the sheet reads it. The caller has checked the company is in scope. */
@@ -298,10 +333,7 @@ export async function readDraft(tx: DbOrTx, ctx: ReadCtx, id: string): Promise<J
       head.status === 'sent' && head.approval_request_id
         ? { requestId: head.approval_request_id }
         : null,
-    cameBack:
-      isDraft && head.last_approval_request_id
-        ? await cameBack(tx, ctx.organizationId, head.last_approval_request_id)
-        : null,
+    cameBack: isDraft ? await sheetCameBack(tx, ctx.organizationId, head.id) : null,
     entry:
       head.entry_id && head.entry_number !== null
         ? { id: head.entry_id, number: journalRef(head.entry_number) }
@@ -333,7 +365,7 @@ type ListRow = {
   sent_at: string | null
 }
 
-const toRow = (r: ListRow): DraftRow => ({
+const toRow = (r: ListRow, ended: ReadonlyMap<string, CameBack>): DraftRow => ({
   id: r.id,
   entryOn: r.entry_on,
   description: r.description,
@@ -342,6 +374,7 @@ const toRow = (r: ListRow): DraftRow => ({
   status: r.status,
   createdBy: r.created_by,
   sentAt: r.sent_at ? new Date(r.sent_at).toISOString() : null,
+  cameBack: (r.status === 'draft' && ended.get(r.id)) || null,
 })
 
 /**
@@ -374,10 +407,12 @@ export async function listDrafts(
         and d.status in ('draft', 'sent')
       group by d.status
     `)
+    const drafts = page.rows.filter((r) => r.status === 'draft').map((r) => r.id)
+    const ended = await cameBackOf(tx, ctx.organizationId, drafts)
     const by = new Map(counted.rows.map((r) => [r.status, r.n]))
     const counts = { draft: by.get('draft') ?? 0, sent: by.get('sent') ?? 0 }
     return {
-      items: page.rows.map(toRow),
+      items: page.rows.map((r) => toRow(r, ended)),
       page: input.page,
       pageSize: input.pageSize,
       total: statuses.reduce((n, s) => n + (by.get(s) ?? 0), 0),

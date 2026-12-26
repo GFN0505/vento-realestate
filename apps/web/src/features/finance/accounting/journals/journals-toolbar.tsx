@@ -48,13 +48,14 @@ export function JournalsToolbar({ search, data, drafts, address, query }: Props)
     [startOn, fyStart],
   )
   const chip = chipOf(search)
-  // A phone's chip row scrolls: the chosen one (Waiting, from a link) comes into view.
+  // A phone's chip row scrolls: the chosen one (Waiting, from a link) comes into the middle,
+  // clear of the row's edge fade, count and all.
   const chips = useRef<HTMLDivElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs again when another chip is chosen
   useEffect(() => {
     chips.current
       ?.querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   }, [chip])
   return (
     <div className="flex flex-col gap-2">

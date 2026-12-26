@@ -37,6 +37,7 @@
 1. *Bank accounts* → Wema ··6789 ⋯ **Import statement** (1): upload the bank's CSV or Excel export; the columns are remembered per account. Lines already imported are skipped ("12 lines already imported").
 2. **Import 42 lines** (2). *Bank statement import and matching* shows each credit with its match, by exact rules only: *Already recorded · RCT-0031* (same account and amount within 3 days), a Paystack settlement, *Exact · SUB-0142* (the narration has a SUB number and the amount is what's due), or *Check · amount differs*.
 3. **Confirm 31 exact matches · ₦96,400,000.00** (3). *Check* lines are confirmed one by one. Everything else waits in *Unmatched money in*: **Find buyer** → **Match and issue receipt**, or **Not buyer money** → *Record bank item* (bank charges, interest, WHT deducted by the bank) or *Leave for later*.
+4. *(Future step, moved from J-FIN-11 with Finance slice 5.)* **Record bank item** → *Bank charges* → **Record ₦2,350.00 bank charges** posts at once with no approval, and the line is matched.
 
 **Behind the scenes:** a confirmed line becomes a receipt (J-FIN-01 logic) and posts like one; a line linked to an existing receipt or settlement posts nothing; a bank item posts at once with no approval. The account shows its balance check: statement closing balance against the ledger ("Agrees" or "Differs by ₦45,000.00").
 **Watch for:** overlapping statements (no doubles); a SUB number with a different amount (never in the bulk confirm); a foreign account (the line's currency, the FX rate for its date); debits are not matched in Release 1 (R2). AI suggestions only with the add-on (J-AI-02), never confirmed without a person.
@@ -139,16 +140,18 @@ While it waits, the receipt shows "Reversal waiting for approval by …" (with *
 
 ## J-FIN-11 · Post a manual journal and record a bank item
 **Who / how often:** Accountant, weekly; finance manager approves.
-**Starts from:** *Accounting → Journals* → **New journal**, ⌘K "New journal", or a statement line in *Unmatched money in*.
+**Starts from:** *Accounting → Journals* → **New journal**, ⌘K "New journal", or (with slice 14) a statement line in *Unmatched money in*.
 
 **Steps** (finance spec, slice 5)
-1. *Manual journal* (1): company, date, description, lines (account, debit or credit, project or other company where the account needs it). "Debits ₦1,250,000.00 · Credits ₦1,250,000.00 · Balanced". **Send for approval** (2).
-2. Aisha **Approve ₦1,250,000.00 journal** in the *Approvals inbox*. It posts with the next JE number.
-3. Bank item: on an imported statement line, **Not buyer money** → *Record bank item* → *Bank charges* → **Record ₦2,350.00 bank charges** (2 clicks). It posts at once and the line is matched.
+1. *Manual journal* (1) for Victoria Gardens Dev. Ltd: date (today), description, lines (account, debit or credit; *Details* asks for a project or the company on the other side where the account needs it). Dr 1240 Prepayments ₦1,250,000.00; picking Wema Bank ··6789 on line 2 fills the credit. "Debits ₦1,250,000.00 · Credits ₦1,250,000.00 · Balanced". **Save draft** keeps it under **Drafts**. **Send for approval** (2) → the shared sheet with the lines and Why? → **Send for approval**; it waits under **Waiting for approval**, read-only, with **Cancel request**.
+2. The owner **Approve ₦1,250,000.00 journal** in the *Approvals inbox*, the lines in front of them. It posts with the next JE number; the toast names it and Journals → **Manual** lists it, "Drafted by Aisha Bello · approved by Olumide Bankole". A request sent back, expired or out of date returns the draft marked *Sent back*, *Expired* or *Out of date* with the comment.
+3. *(With slice 14.)* Bank item: on an imported statement line, **Not buyer money** → *Record bank item* → *Bank charges* → **Record ₦2,350.00 bank charges** (2 clicks). It posts at once and the line is matched.
+4. Reverse: the entry's ⋯ **Reverse journal** → *Reverse JE-0231?* with **Date** (today) and **Reason** → **Send for approval** → the shared sheet (Why? starts with the reason) → **Send for approval**. The entry shows "Reversal waiting for approval by …" with **Cancel request**. On **Approve reversal** the mirror posts on the day picked: "Reversed by JE-0240 on …" and "Reverses JE-0231 of …".
+5. *Between companies* (Accounting, or ⌘K **Go to Between companies**): each pair of companies with each one's own figure as at a day and *Agrees* or *Differs by …*; each side opens its ledger.
 
-**Behind the scenes:** drafts can be edited until sent; posted entries never change. **Reverse journal** on a manual entry goes through the same approval and posts a mirror. Lines on due from or due to related companies need the other company and feed the *Between companies* check.
-**Watch for:** unbalanced drafts (can't be sent); no approval rule (refused before saving); the maker approving (refused); a line on buyer money held or another account Vento Real Estate posts itself (refused without Accounting approve and a reason); a locked month.
-**Target:** 2 clicks, then the approver's 1. **Test:** `e2e/finance/manual-journal.spec.ts` **Status:** draft
+**Behind the scenes:** drafts can be edited until sent; posted entries never change. **Reverse journal** on a manual entry goes through the same approval and posts a mirror. Lines on due from or due to related companies need the other company and feed the *Between companies* check (each company's own books, not consolidated).
+**Watch for:** unbalanced drafts (Send off, with the difference); no approval rule (refused before saving); the maker approving (no approve button; refused); a line on buyer money held or another account Vento Real Estate posts itself (refused without Accounting approve and a reason); a locked month (under the date); a reversal dated before the journal or in the future (under Date); a reversal already waiting or posted (said on the reverse sheet, Send off).
+**Target:** 2 clicks plus the shared Send, then the approver's 1. **Test:** `e2e/finance/manual-journal.spec.ts`, `e2e/finance/manual-journal-click.spec.ts`, `e2e/finance/manual-journal-gaps.spec.ts` (these two also cover *Between companies*; there is no separate `between-companies.spec.ts`) **Status:** built (journals; bank item with slice 14) (changed: the waiting line reads "Reversal waiting for approval by …", as every record's does; Between companies shows balances per pair, not transactions)
 
 ## J-FIN-12 · See where the money stands
 **Who / how often:** MD, finance manager, daily, often on a phone.

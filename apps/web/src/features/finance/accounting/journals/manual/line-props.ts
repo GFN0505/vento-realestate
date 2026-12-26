@@ -16,6 +16,8 @@ export type LineContext = {
   accountHint: string
   /** No company picked yet (All companies): the accounts wait for one. */
   noCompany: boolean
+  /** The accounts couldn't be read: the picker says so instead of "No account matches." */
+  accountsFailed: boolean
 }
 
 export type LineProps = {

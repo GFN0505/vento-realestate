@@ -36,6 +36,8 @@ type Props = {
   accountHint?: string
   /** A saved line's account when the picker doesn't list it (archived since). */
   valueLabel?: string
+  /** The picker's words when nothing is listed: the accounts couldn't load, say. */
+  emptyText?: string
 }
 
 /** Account (by code or name), Debit or Credit, and the amount in the account's own currency. */
@@ -48,6 +50,7 @@ export function AccountAmountFields({
   formId = LINE_FORM_ID,
   accountHint = OPENINGS_ACCOUNT_HINT,
   valueLabel,
+  emptyText,
 }: Props) {
   const currency = account?.currency ?? 'NGN'
   const f = (key: string) => fid(key, formId)
@@ -72,7 +75,7 @@ export function AccountAmountFields({
           placeholder="Pick an account"
           searchLabel="Search accounts"
           searchPlaceholder="Code or name"
-          emptyText="No account matches."
+          emptyText={emptyText ?? 'No account matches.'}
         />
       </LabeledField>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr]">

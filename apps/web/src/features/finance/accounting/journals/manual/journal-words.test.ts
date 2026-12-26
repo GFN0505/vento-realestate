@@ -31,6 +31,8 @@ describe('the journal sheet’s words', () => {
     ).toEqual({
       title: 'Aisha Bello sent this back: “Use 1250 Advances instead.”',
       detail: 'Change it and send again.',
+      badge: 'Sent back',
+      line: 'Sent back by Aisha Bello: Use 1250 Advances instead.',
     })
     expect(cameBackText({ kind: 'expired', by: null, note: null }).title).toBe(
       'This request expired. Send it again.',

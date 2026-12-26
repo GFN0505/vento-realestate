@@ -513,7 +513,7 @@ group by 1, 2
 - `…/accounting/between/between-page.tsx`, `between-rows.tsx`, `between-queries.ts`, `between-words.ts` (+test) (new); route `src/routes/_app/_shell/finance/accounting/between-companies.tsx` (new).
 - `…/accounting/accounting-nav.ts` (+test); `src/features/shell/finance-commands.tsx`.
 - `scripts/bundle-check.mjs`: two budgets.
-- `e2e/finance/manual-journal.spec.ts`, `manual-journal-click.spec.ts`, `between-companies.spec.ts` (new).
+- `e2e/finance/manual-journal.spec.ts`, `manual-journal-click.spec.ts`, `manual-journal-gaps.spec.ts` (new). Built in PR 4: no separate `between-companies.spec.ts`; Between companies is covered by `manual-journal-click.spec.ts` (a pair that can't compare yet, then *Agrees* once the other company's books start and it posts its side; each ledger link, As at, the company filter, ⌘K, the nav item, dark) and `manual-journal-gaps.spec.ts` (skeleton, Try again, a future day, a pair outside the viewer's access).
 
 ## 9. Tests
 

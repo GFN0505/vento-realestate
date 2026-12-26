@@ -3,6 +3,7 @@ import { dueDateText, moneyText } from '@vento/shared'
 import { formatDate } from '@vento/ui/lib/format'
 import { ChevronRightIcon } from 'lucide-react'
 import { linesText } from '../books/opening-words'
+import { CameBackBadge, CameBackLine } from './draft-came-back'
 import { type DraftsProps, draftSearch, openOnClick } from './drafts-table'
 import { loadJournalSheet } from './journal-sheet-door'
 
@@ -34,6 +35,12 @@ export function DraftsCards({ rows, sent, onOpen }: DraftsProps) {
               <span className="line-clamp-2 font-medium text-[13px] [overflow-wrap:anywhere]">
                 {r.description}
               </span>
+              {r.cameBack && (
+                <span className="flex flex-col items-start gap-0.5">
+                  <CameBackBadge cameBack={r.cameBack} />
+                  <CameBackLine cameBack={r.cameBack} />
+                </span>
+              )}
               <span className="truncate text-muted-foreground text-xs">
                 {[
                   r.createdBy,

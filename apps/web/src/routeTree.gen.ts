@@ -84,6 +84,7 @@ import { Route as AppShellSettingsSecurityRouteImport } from './routes/_app/_she
 import { Route as AppShellSettingsTeamRouteImport } from './routes/_app/_shell/settings/team'
 import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './routes/_app/_shell/vendors.{-$vendorId}'
 import { Route as AppShellFinanceAccountingIndexRouteImport } from './routes/_app/_shell/finance/accounting/index'
+import { Route as AppShellFinanceAccountingBetweenCompaniesRouteImport } from './routes/_app/_shell/finance/accounting/between-companies'
 import { Route as AppShellFinanceAccountingChartRouteImport } from './routes/_app/_shell/finance/accounting/chart'
 import { Route as AppShellFinanceAccountingLedgerRouteImport } from './routes/_app/_shell/finance/accounting/ledger'
 import { Route as AppShellFinanceAccountingTrialBalanceRouteImport } from './routes/_app/_shell/finance/accounting/trial-balance'
@@ -491,6 +492,12 @@ const AppShellFinanceAccountingIndexRoute =
     path: '/',
     getParentRoute: () => AppShellFinanceAccountingRoute,
   } as any)
+const AppShellFinanceAccountingBetweenCompaniesRoute =
+  AppShellFinanceAccountingBetweenCompaniesRouteImport.update({
+    id: '/between-companies',
+    path: '/between-companies',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
 const AppShellFinanceAccountingChartRoute =
   AppShellFinanceAccountingChartRouteImport.update({
     id: '/chart',
@@ -642,6 +649,7 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof AppShellProjectsIndexRoute
   '/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/settings/': typeof AppShellSettingsIndexRoute
+  '/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
@@ -721,6 +729,7 @@ export interface FileRoutesByTo {
   '/projects': typeof AppShellProjectsIndexRoute
   '/purchase-orders': typeof AppShellPurchaseOrdersIndexRoute
   '/settings': typeof AppShellSettingsIndexRoute
+  '/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
@@ -812,6 +821,7 @@ export interface FileRoutesById {
   '/_app/_shell/projects/': typeof AppShellProjectsIndexRoute
   '/_app/_shell/purchase-orders/': typeof AppShellPurchaseOrdersIndexRoute
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
+  '/_app/_shell/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/_app/_shell/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
   '/_app/_shell/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/_app/_shell/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
@@ -901,6 +911,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/purchase-orders/'
     | '/settings/'
+    | '/finance/accounting/between-companies'
     | '/finance/accounting/chart'
     | '/finance/accounting/ledger'
     | '/finance/accounting/trial-balance'
@@ -980,6 +991,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/purchase-orders'
     | '/settings'
+    | '/finance/accounting/between-companies'
     | '/finance/accounting/chart'
     | '/finance/accounting/ledger'
     | '/finance/accounting/trial-balance'
@@ -1070,6 +1082,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/projects/'
     | '/_app/_shell/purchase-orders/'
     | '/_app/_shell/settings/'
+    | '/_app/_shell/finance/accounting/between-companies'
     | '/_app/_shell/finance/accounting/chart'
     | '/_app/_shell/finance/accounting/ledger'
     | '/_app/_shell/finance/accounting/trial-balance'
@@ -1620,6 +1633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceAccountingIndexRouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
+    '/_app/_shell/finance/accounting/between-companies': {
+      id: '/_app/_shell/finance/accounting/between-companies'
+      path: '/between-companies'
+      fullPath: '/finance/accounting/between-companies'
+      preLoaderRoute: typeof AppShellFinanceAccountingBetweenCompaniesRouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
     '/_app/_shell/finance/accounting/chart': {
       id: '/_app/_shell/finance/accounting/chart'
       path: '/chart'
@@ -1729,6 +1749,7 @@ const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
 )
 
 interface AppShellFinanceAccountingRouteChildren {
+  AppShellFinanceAccountingBetweenCompaniesRoute: typeof AppShellFinanceAccountingBetweenCompaniesRoute
   AppShellFinanceAccountingChartRoute: typeof AppShellFinanceAccountingChartRoute
   AppShellFinanceAccountingLedgerRoute: typeof AppShellFinanceAccountingLedgerRoute
   AppShellFinanceAccountingTrialBalanceRoute: typeof AppShellFinanceAccountingTrialBalanceRoute
@@ -1740,6 +1761,8 @@ interface AppShellFinanceAccountingRouteChildren {
 
 const AppShellFinanceAccountingRouteChildren: AppShellFinanceAccountingRouteChildren =
   {
+    AppShellFinanceAccountingBetweenCompaniesRoute:
+      AppShellFinanceAccountingBetweenCompaniesRoute,
     AppShellFinanceAccountingChartRoute: AppShellFinanceAccountingChartRoute,
     AppShellFinanceAccountingLedgerRoute: AppShellFinanceAccountingLedgerRoute,
     AppShellFinanceAccountingTrialBalanceRoute:

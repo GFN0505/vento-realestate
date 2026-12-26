@@ -1,122 +1,39 @@
-import type { Locator, Page } from '@playwright/test'
-import { expectAccessible, expectNoSidewaysScroll, phone } from '../support/allocation-click'
-import { command, entryRows, expect, JOURNALS, test, toastOf } from '../support/ledger-views'
+import type { Locator } from '@playwright/test'
+import { phone } from '../support/allocation-click'
+import { command, entryRows, expect, test, toastOf } from '../support/ledger-views'
+import {
+  accountBox,
+  amountBox,
+  approve,
+  checked,
+  chip,
+  close,
+  draftLink,
+  journalSheet,
+  lineOf,
+  newJournalButton,
+  openJournals,
+  openReverse,
+  pickAccount,
+  postJournal,
+  removeLine,
+  reverseSheet,
+  save,
+  send,
+  typeAmount,
+  typeInsurance,
+} from '../support/manual-journal'
 
 // J-FIN-11, the journal part, clicked through (Finance slice 5 PR 3; PR 4 adds Reverse journal):
 // Aisha (Finance) starts a journal from Journals, uses every line action, saves, discards,
 // sends, cancels and sends again; the owner approves and it posts as a JE she opens. Drafts and
 // Waiting for approval chips, the leave guards, stale Reload, Try again and ⌘K New journal.
+// PR 4: Reverse journal (every check, Back, Cancel, a refusal from another tab, cancel request,
+// approval, both sentences) and Between companies (each link, the company filter, ⌘K).
 // 1280 px and 375 px, axe in light and dark, no sideways scroll.
 
 test.setTimeout(300_000)
 test.use({ actionTimeout: 15_000 })
-
-async function checked(page: Page) {
-  // Toasts keep their theme when the class is flipped for the second axe run: let them leave.
-  await expect(
-    page.getByRole('region', { name: /^Notifications/ }).getByRole('listitem'),
-  ).toHaveCount(0, { timeout: 15_000 })
-  await expectAccessible(page)
-  await expectNoSidewaysScroll(page)
-  // The sheet and any table inside it mustn't scroll sideways either.
-  const over = await page.getByRole('dialog').evaluateAll((dialogs) =>
-    dialogs.flatMap((d) =>
-      [d, ...d.querySelectorAll('*')]
-        .filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowX))
-        .filter((el) => el.scrollWidth - el.clientWidth > 1)
-        .map((el) => el.tagName),
-    ),
-  )
-  expect(over, 'something in the sheet scrolls sideways').toEqual([])
-}
-
-const journalSheet = (page: Page) =>
-  page.getByRole('dialog', { name: /^(New journal|Journal draft|Waiting for approval)/ })
-const lineOf = (page: Page, n: number) =>
-  journalSheet(page).getByRole('group', { name: `Line ${n}`, exact: true })
-
-/** A table cell on a computer, the card's side and one Amount on a phone. */
-async function typeAmount(
-  page: Page,
-  isPhone: boolean,
-  n: number,
-  side: 'debit' | 'credit',
-  amount: string,
-) {
-  const line = lineOf(page, n)
-  if (!isPhone) return line.getByRole('textbox', { name: `Line ${n} ${side}` }).fill(amount)
-  await line.getByText(side === 'debit' ? 'Debit' : 'Credit', { exact: true }).click()
-  await line.getByRole('textbox', { name: 'Amount' }).fill(amount)
-}
-
-const amountBox = (page: Page, isPhone: boolean, n: number, side: 'debit' | 'credit') =>
-  lineOf(page, n).getByRole('textbox', { name: isPhone ? 'Amount' : `Line ${n} ${side}` })
-
-const accountBox = (page: Page, n: number) =>
-  lineOf(page, n).getByRole('combobox', { name: /account$/i })
-
-async function pickAccount(page: Page, n: number, code: string) {
-  const box = accountBox(page, n)
-  await expect(box).not.toHaveText('Loading accounts…')
-  await box.click()
-  await page.getByRole('combobox', { name: 'Search accounts' }).fill(code)
-  await page.getByRole('option', { name: new RegExp(`^${code} `) }).click()
-  await expect(box).toContainText(code)
-}
-
-async function removeLine(page: Page, n: number) {
-  await lineOf(page, n)
-    .getByRole('button', { name: `More for line ${n}` })
-    .click()
-  await page.getByRole('menuitem', { name: 'Remove line' }).click()
-}
-
-/** Types the prepaid insurance journal (₦1,250,000.00) on the open sheet's two lines. */
-async function typeInsurance(page: Page, isPhone: boolean, description: string) {
-  await journalSheet(page).getByLabel('Description').fill(description)
-  await pickAccount(page, 1, '1240')
-  await typeAmount(page, isPhone, 1, 'debit', '1250000')
-  await pickAccount(page, 2, '1100-01')
-  await expect(amountBox(page, isPhone, 2, 'credit')).toHaveValue('1,250,000.00')
-  await expect(journalSheet(page).getByText('Balanced', { exact: true })).toBeVisible()
-}
-
-const newJournalButton = (page: Page) =>
-  page.getByRole('button', { name: 'New journal', exact: true }).first()
-
-const chip = (page: Page, name: RegExp) =>
-  page.getByRole('group', { name: 'Source' }).getByRole('button', { name })
-
-/** A draft's link on the Drafts or Waiting chip (table row or phone card). */
-const draftLink = (page: Page, description: string) =>
-  page.getByRole('main').getByRole('link', { name: new RegExp(description) })
-
-async function save(page: Page) {
-  await journalSheet(page).getByRole('button', { name: 'Save draft' }).click()
-  await expect(toastOf(page, 'Draft saved').first()).toBeVisible()
-  await expect(page).toHaveURL(/journal=[0-9a-f-]{36}/)
-}
-
-async function send(page: Page) {
-  await journalSheet(page).getByRole('button', { name: 'Send for approval' }).click()
-  const approval = page.getByRole('dialog', { name: 'Send for approval' })
-  await expect(approval.getByText(/^Needs approval by /)).toBeVisible()
-  await checked(page)
-  await approval.getByRole('button', { name: 'Send for approval' }).click()
-  await expect(toastOf(page, /for approval/).first()).toBeVisible()
-  await expect(journalSheet(page)).toBeHidden()
-}
-
-async function close(page: Page) {
-  await journalSheet(page).getByRole('button', { name: 'Close' }).click()
-  await expect(journalSheet(page)).toBeHidden()
-}
-
-async function openJournals(page: Page, companyId: string) {
-  await page.goto(`${JOURNALS}?entity=${companyId}`)
-  await expect(page.getByRole('heading', { level: 1, name: 'Journals' })).toBeVisible()
-  await expect(chip(page, /^All · \d+/)).toBeVisible({ timeout: 20_000 })
-}
 
 test('Aisha posts a manual journal: draft, send, the owner approves, the JE opens', async ({
   signIn,
@@ -417,4 +334,242 @@ test('stale Reload, Try again, a refused discard and ⌘K New journal', async ({
     const said = still ? await confirm.textContent() : await sheet.textContent()
     expect(said).toContain('waiting for approval')
   }).toPass({ timeout: 8_000 })
+})
+
+const today = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
+const dayBefore = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+const dayAfter = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+test('Reverse journal: every check, Back, a refusal from another tab, cancel, approve', async ({
+  signIn,
+  fixture,
+}, testInfo) => {
+  const isPhone = phone(testInfo)
+  const { victoria } = fixture.views.companies
+  const description = 'Insurance posted twice'
+  const aisha = await signIn('finance')
+  const owner = await signIn('owner')
+  const number = await postJournal(aisha, owner, isPhone, victoria.id, description, [
+    { code: '1240', debit: '1250000' },
+    { code: '1100-01' },
+  ])
+  await entryRows(aisha, isPhone)
+    .filter({ hasText: description })
+    .getByRole('link', { name: number })
+    .first()
+    .click()
+  await expect(
+    aisha.getByRole('heading', { level: 1, name: new RegExp(`^${number} · `) }),
+  ).toBeVisible()
+  const entryUrl = aisha.url()
+
+  // ⋯ → Reverse journal; Back closes it and focus is the ⋯ again on Cancel.
+  await openReverse(aisha)
+  await expect(aisha).toHaveURL(/sheet=reverse/)
+  const sheet = reverseSheet(aisha)
+  await expect(sheet.getByText(/^Posts the same lines the other way round/)).toBeVisible()
+  await expect(sheet.getByLabel('Date')).toHaveValue(today())
+  if (!isPhone) await expect(sheet.getByLabel('Reason')).toBeFocused()
+  await checked(aisha)
+  await aisha.goBack()
+  await expect(sheet).toBeHidden()
+  await openReverse(aisha)
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(aisha.getByRole('button', { name: 'Journal actions' })).toBeFocused()
+
+  // The checks, each under its field.
+  await openReverse(aisha)
+  const sendButton = sheet.getByRole('button', { name: 'Send for approval' })
+  await sendButton.click()
+  await expect(sheet.getByLabel('Reason')).toBeFocused()
+  await expect(sheet.getByText('Say why it is being reversed')).toBeVisible()
+  await sheet.getByLabel('Reason').fill('Posted twice by mistake')
+  await sheet.getByLabel('Date').fill(dayAfter(today()))
+  await sendButton.click()
+  await expect(sheet.getByLabel('Date')).toBeFocused()
+  await expect(sheet.getByText('Pick today or an earlier day.')).toBeVisible()
+  await sheet.getByLabel('Date').fill(dayBefore(today()))
+  await sendButton.click()
+  await expect(
+    sheet.getByText(/^Date the reversal on or after .+, the journal's date\.$/),
+  ).toBeVisible()
+  await checked(aisha)
+  await sheet.getByLabel('Date').fill(today())
+
+  // The shared sheet: Why? starts with the reason; Cancel goes back with both kept.
+  await sendButton.click()
+  const approval = aisha.getByRole('dialog', { name: 'Send for approval' })
+  await expect(approval.getByText(/^Needs approval by /)).toBeVisible()
+  await expect(approval.getByLabel('Why?')).toHaveValue('Posted twice by mistake')
+  await expect(approval.getByText(`${number} · ${description}`)).toBeVisible()
+  await checked(aisha)
+  await approval.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet.getByLabel('Reason')).toHaveValue('Posted twice by mistake')
+
+  // Another tab asks first: this one is told in place, Send off.
+  const second = await aisha.context().newPage()
+  await second.setViewportSize(aisha.viewportSize() ?? { width: 1280, height: 720 })
+  await second.goto(entryUrl)
+  await openReverse(second)
+  await reverseSheet(second).getByLabel('Reason').fill('From the other tab')
+  await reverseSheet(second).getByRole('button', { name: 'Send for approval' }).click()
+  await second
+    .getByRole('dialog', { name: 'Send for approval' })
+    .getByRole('button', { name: 'Send for approval' })
+    .click()
+  await expect(second.getByText(/^Reversal waiting for approval by /)).toBeVisible()
+  await expect(second.getByRole('button', { name: 'Journal actions' })).toHaveCount(0)
+
+  await sendButton.click()
+  await approval.getByRole('button', { name: 'Send for approval' }).click()
+  await expect(
+    sheet.getByText(
+      'A reversal of this journal is waiting for approval. Cancel that request first.',
+    ),
+  ).toBeVisible()
+  await expect(sendButton).toBeDisabled()
+  await checked(aisha)
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  // The entry was read again: the waiting banner, no ⋯.
+  const waiting = aisha.getByRole('region', { name: 'Approval' })
+  await expect(waiting.getByText(/^Reversal waiting for approval by /)).toBeVisible()
+  await expect(aisha.getByRole('button', { name: 'Journal actions' })).toHaveCount(0)
+  await checked(aisha)
+
+  // Cancel request: ⋯ comes back; send again from here, focus lands on the banner.
+  await waiting.getByRole('button', { name: 'Cancel request' }).click()
+  const confirm = aisha.getByRole('alertdialog')
+  if (await confirm.isVisible())
+    await confirm
+      .getByRole('button', { name: /^Cancel/ })
+      .last()
+      .click()
+  await expect(aisha.getByRole('button', { name: 'Journal actions' })).toBeVisible()
+  await openReverse(aisha)
+  await sheet.getByLabel('Reason').fill('Posted twice by mistake')
+  await sendButton.click()
+  await approval.getByRole('button', { name: 'Send for approval' }).click()
+  await expect(toastOf(aisha, /for approval/).first()).toBeVisible()
+  await expect(sheet).toBeHidden()
+  await expect(aisha.locator('#entry-reversal-waiting')).toBeFocused()
+  await expect(aisha).not.toHaveURL(/sheet=reverse/)
+
+  // The owner approves; both entries say so, each linking the other.
+  await approve(owner, new RegExp(`Reverse ${number} · ${description}`), /^Approve reversal$/)
+  await aisha.reload()
+  const by = aisha.getByText(/^Reversed by JE-\d{4} on /)
+  await expect(by).toBeVisible()
+  await expect(aisha.getByRole('button', { name: 'Journal actions' })).toHaveCount(0)
+  await checked(aisha)
+  await by.getByRole('link', { name: /JE-\d{4}/ }).click()
+  await expect(aisha.getByText(new RegExp(`^Reverses ${number} of `))).toBeVisible()
+  // The mirror carries the reason it was reversed for.
+  await expect(aisha.getByText('Reason: Posted twice by mistake')).toBeVisible()
+  await expect(aisha.getByRole('button', { name: 'Journal actions' })).toHaveCount(0)
+  await checked(aisha)
+})
+
+test("Between companies: a pair that can't compare yet, then agrees; links, filter and ⌘K", async ({
+  signIn,
+  fixture,
+}, testInfo) => {
+  const isPhone = phone(testInfo)
+  const { victoria, lekki, parkview } = fixture.views.companies
+  const aisha = await signIn('finance')
+  const owner = await signIn('owner')
+
+  // ⌘K: Go to Between companies, before anything is owed.
+  await aisha.goto('/finance')
+  await command(aisha, 'Go to Between companies')
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Between companies' })).toBeVisible()
+  await expect(aisha.getByText("Each company's own books, not consolidated.")).toBeVisible()
+  await expect(aisha.getByText(/^Nothing owed between companies yet\./)).toBeVisible()
+  await expect(aisha.getByText(`${parkview.name}'s books haven't started.`)).toBeVisible()
+  await checked(aisha)
+
+  // Victoria Gardens lends to Lekki Pearl; Lekki's books haven't started, so they can't compare.
+  await postJournal(aisha, owner, isPhone, victoria.id, 'Loan to Lekki Pearl', [
+    { code: '1710', debit: '570000000', other: lekki.name },
+    { code: '1100-01' },
+  ])
+  await aisha.goto('/finance/accounting/between-companies')
+  const pairs = aisha.getByRole('list', { name: 'Pairs of companies' })
+  await expect(pairs.getByText("Can't compare yet")).toBeVisible()
+  await expect(pairs.getByText(`Can't compare until ${lekki.name}'s books start.`)).toBeVisible()
+  await expect(
+    pairs.getByRole('link', { name: `${victoria.name}: due from ${lekki.name} ₦570,000,000.00` }),
+  ).toBeVisible()
+  await expect(pairs.getByText('Books not started')).toBeVisible()
+  await expect(aisha.getByText(`${lekki.name}'s books haven't started.`)).toBeVisible()
+  await checked(aisha)
+
+  // Lekki's opening balances are approved, and it records its side: they agree.
+  await approve(owner, /^Post opening balances for Lekki/, /^Approve opening balances$/)
+  await postJournal(aisha, owner, isPhone, lekki.id, 'Loan from Victoria Gardens', [
+    { code: '1240', debit: '570000000' },
+    { code: '2510', other: victoria.name },
+  ])
+  await aisha.goto('/finance/accounting/between-companies')
+  await expect(pairs.getByText('Agrees', { exact: true })).toBeVisible()
+  await expect(
+    pairs.getByRole('link', { name: `${lekki.name}: due to ${victoria.name} ₦570,000,000.00` }),
+  ).toBeVisible()
+  await checked(aisha)
+  await testInfo.attach('between-companies', {
+    body: await aisha.screenshot(),
+    contentType: 'image/png',
+  })
+
+  // Each side opens its own company's ledger for that account, up to the day.
+  await pairs.getByRole('link', { name: new RegExp(`^${victoria.name}: due from`) }).click()
+  await expect(aisha).toHaveURL(new RegExp(`/finance/accounting/ledger\\?.*entity=${victoria.id}`))
+  await expect(aisha.getByText(/Due from related companies/).first()).toBeVisible()
+  await aisha.goBack()
+  await pairs.getByRole('link', { name: new RegExp(`^${lekki.name}: due to`) }).click()
+  await expect(aisha).toHaveURL(new RegExp(`entity=${lekki.id}`))
+  await expect(aisha.getByText(/Due to related companies/).first()).toBeVisible()
+  await aisha.goBack()
+
+  // As at before today: nothing yet. The top bar's company narrows it; Show all companies.
+  await aisha.getByLabel('As at').fill('2000-01-01')
+  await expect(aisha).toHaveURL(/asAt=2000-01-01/)
+  await expect(aisha.getByText(/^Nothing owed between companies yet\./)).toBeVisible()
+  await aisha.goto(`/finance/accounting/between-companies?entity=${parkview.id}`)
+  await expect(aisha.getByText(`Pairs with ${parkview.name}`)).toBeVisible()
+  await expect(pairs).toHaveCount(0)
+  await expect(
+    aisha.getByText(
+      `Nothing owed between ${parkview.name} and the other companies as at this day.`,
+    ),
+  ).toBeVisible()
+  await checked(aisha)
+  await aisha.getByRole('button', { name: 'Show all companies' }).click()
+  await expect(aisha).not.toHaveURL(/entity=/)
+  await expect(pairs.getByText('Agrees', { exact: true })).toBeVisible()
+
+  // The nav item, and dark from the start.
+  await aisha.addInitScript(() => localStorage.setItem('vento-theme', 'dark'))
+  // Phones reach the sections from Accounting's list; computers from the section card.
+  await aisha.goto(isPhone ? '/finance/accounting' : '/finance/accounting/trial-balance')
+  await aisha
+    .getByRole('link', { name: /^Between companies/ })
+    .first()
+    .click()
+  await expect(aisha.locator('html')).toHaveClass(/dark/)
+  await expect(pairs.getByText('Agrees', { exact: true })).toBeVisible()
+  await checked(aisha)
+  await testInfo.attach('between-companies-dark', {
+    body: await aisha.screenshot(),
+    contentType: 'image/png',
+  })
 })

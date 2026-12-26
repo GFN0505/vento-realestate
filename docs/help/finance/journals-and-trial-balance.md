@@ -48,6 +48,7 @@ Right after the books start, Vento Real Estate posts every record since the star
 Owners, admins and Finance have Accounting by default; others need Accounting view. People limited to projects don't have Accounting, as the books are kept per company. Anyone with Finance view sees bank balances and Cash.
 
 **Related**
+- [Post a manual journal](manual-journals.md)
 - [Start your books](start-your-books.md)
 - [Keep your chart of accounts](chart-of-accounts.md)
 - [See where the money stands](see-where-the-money-stands.md)

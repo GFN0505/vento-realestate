@@ -84,7 +84,7 @@ async function threePairs(tx: DbOrTx) {
   return w
 }
 
-const named = (pairs: { a: { name: string }; b: { name: string }; difference: string }[]) =>
+const named = (pairs: { a: { name: string }; b: { name: string }; difference: string | null }[]) =>
   pairs.map((p) => [p.a.name.split(' ')[0], p.b.name.split(' ')[0], p.difference])
 
 async function limited(tx: DbOrTx, w: ManualWorld, entityIds: string[]) {
@@ -102,7 +102,7 @@ describe('Between companies: several pairs', () => {
         ['Lekki', 'Victoria', '0.00'],
         ['Parkview', 'Victoria', '777.77'],
       ])
-      expect(pairs.filter((p) => p.agrees)).toHaveLength(1)
+      expect(pairs.filter((p) => p.state === 'agrees')).toHaveLength(1)
     }))
 
   it('gives a member of two companies their pair, counts the two others and leaks no amount', () =>
@@ -149,12 +149,19 @@ describe('Between companies: several pairs', () => {
 })
 
 describe('Between companies: companies at the edges', () => {
-  it('shows what one books says about a company that hasn’t started, and names it', () =>
+  it('shows what one books says about a company that hasn’t started, without comparing them', () =>
     withRollback(async (tx) => {
       const w = await manualWorld(tx)
       await owe(tx, w, w.victoria.id, w.parkview.id, '50.00', 'from')
       const result = await betweenCompanies(w.ctx.owner, ask({ entityId: w.victoria.id }))
-      expect(result.pairs).toMatchObject([{ aNet: '50.00', bNet: '0.00', agrees: false }])
+      expect(result.pairs).toMatchObject([
+        {
+          a: { id: w.victoria.id, started: true, net: '50.00' },
+          b: { id: w.parkview.id, started: false, net: '0.00' },
+          state: 'cant_compare',
+          difference: null,
+        },
+      ])
       expect(result.notStarted).toEqual([{ entityId: w.parkview.id, name: 'Parkview Homes Ltd' }])
     }))
 

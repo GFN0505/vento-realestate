@@ -6,7 +6,15 @@ import { EntryPage } from './entry-page'
 export function EntryRoute() {
   const { entryId } = journalsRoute.useParams()
   const raw = journalsRoute.useSearch() as Record<string, unknown> & { entity?: string }
-  const page = validateJournalsSearch(raw).page ?? 1
+  const search = validateJournalsSearch(raw)
   if (!entryId) return null
-  return <EntryPage key={entryId} id={entryId} page={page} entity={raw.entity} />
+  return (
+    <EntryPage
+      key={entryId}
+      id={entryId}
+      page={search.page ?? 1}
+      entity={raw.entity}
+      reversing={search.sheet === 'reverse'}
+    />
+  )
 }
