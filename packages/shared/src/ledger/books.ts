@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, isoDate, paginationInput } from '../common/schemas'
+import { id, isoDate, paginated, paginationInput } from '../common/schemas'
 import { addDays } from '../projects/days'
 import { BOOKS_STATES, VAT_ON_COSTS } from './enums'
 
@@ -60,6 +60,10 @@ export const booksRow = z.object({
   version: z.number().int().min(1),
 })
 export type BooksRow = z.infer<typeof booksRow>
+
+/** The companies' books; `setUpNow` when this read copied the chart template (first open). */
+export const booksList = paginated(booksRow).extend({ setUpNow: z.boolean() })
+export type BooksList = z.infer<typeof booksList>
 
 export const listBooksInput = paginationInput.extend({
   pageSize: z.coerce.number().int().min(1).max(50).default(25),

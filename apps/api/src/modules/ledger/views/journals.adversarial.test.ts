@@ -159,7 +159,7 @@ describe('reversal links across pages', TIMEOUT, () => {
       const q = { entityId: w.victoria.id, q: 'RCT-0002', pageSize: 1 }
       const [mirror] = (await j.list({ ...q, page: 1 })).items
       const [original] = (await j.list({ ...q, page: 2 })).items
-      expect(mirror?.reverses).toEqual({ id: original?.id, number: 'JE-0002' })
+      expect(mirror?.reverses).toEqual({ id: original?.id, number: 'JE-0002', on: TODAY })
       expect(original?.reversedBy).toEqual({ id: mirror?.id, number: 'JE-0004', on: TODAY })
     }))
 })

@@ -45,14 +45,19 @@ vi.mock('@/lib/orpc', async (importOriginal) => {
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 const read = vi.hoisted(() => ({ fn: vi.fn(), ready: false }))
+vi.mock('./chart-ready', () => ({
+  chartReadyNoted: () => read.ready,
+  noteChartReady: (setUpNow: boolean) => {
+    if (setUpNow) read.ready = true
+  },
+  forgetChartReady: () => {
+    read.ready = false
+  },
+}))
 vi.mock('./chart-queries', async (importOriginal) => {
   const real = await importOriginal<typeof import('./chart-queries')>()
   return {
     ...real,
-    chartReadyNoted: () => read.ready,
-    forgetChartReady: () => {
-      read.ready = false
-    },
     chartListQuery: (input: Parameters<typeof real.chartListQuery>[0]) => ({
       ...real.chartListQuery(input),
       queryFn: read.fn,

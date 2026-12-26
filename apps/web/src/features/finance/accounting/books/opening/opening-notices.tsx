@@ -10,7 +10,8 @@ import { Alert, AlertDescription, AlertTitle } from '@vento/ui/ui/alert'
 import { CircleCheckIcon, Clock3Icon, TriangleAlertIcon, Undo2Icon } from 'lucide-react'
 import { WaitingForApproval } from '@/features/approvals/send/waiting-for-approval'
 import { orpc } from '@/lib/orpc'
-import { OPENING_COPY, postedLine, sentLine } from '../opening-words'
+import { OPENING_COPY, sentLine } from '../opening-words'
+import { PostedEntry } from '../posted-entry'
 
 export const OPENINGS_ACTION = 'finance.opening_balances.post'
 
@@ -70,7 +71,9 @@ export function OpeningNotices({ r }: { r: OpeningRound }) {
       {r.status === 'posted' && r.posted && (
         <Alert variant="success" role="status">
           <CircleCheckIcon aria-hidden />
-          <AlertDescription>{postedLine(r.posted)}</AlertDescription>
+          <AlertDescription className="block">
+            <PostedEntry posted={r.posted} />
+          </AlertDescription>
         </Alert>
       )}
       {r.status !== 'posted' &&

@@ -556,6 +556,21 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/books/opening/import/tb-import-sheet.tsx'],
     kb: 25,
   },
+  // Finance slice 4 plan §7 (PR 3): Journals ≤ 30 KB (the route's door and loader, and the list
+  // behind it) and an entry ≤ 20 KB, each its own chunk, both fetched as the door runs.
+  {
+    name: 'Journals',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/journals.{-$entryId}.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/journals/journals-list-route.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Journal entry',
+    roots: ['src/features/finance/accounting/journals/entry/entry-route.tsx'],
+    kb: 20,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

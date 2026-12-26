@@ -94,6 +94,7 @@ import { Route as AppShellSettingsRolesIndexRouteImport } from './routes/_app/_s
 import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_shell/settings/roles/$roleId'
 import { Route as AppShellFinanceAccountingBooksIndexRouteImport } from './routes/_app/_shell/finance/accounting/books/index'
 import { Route as AppShellFinanceAccountingBooksOpeningRouteImport } from './routes/_app/_shell/finance/accounting/books/opening'
+import { Route as AppShellFinanceAccountingJournalsChar123EntryIdChar125RouteImport } from './routes/_app/_shell/finance/accounting/journals.{-$entryId}'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -548,6 +549,12 @@ const AppShellFinanceAccountingBooksOpeningRoute =
     path: '/books/opening',
     getParentRoute: () => AppShellFinanceAccountingRoute,
   } as any)
+const AppShellFinanceAccountingJournalsChar123EntryIdChar125Route =
+  AppShellFinanceAccountingJournalsChar123EntryIdChar125RouteImport.update({
+    id: '/journals/{-$entryId}',
+    path: '/journals/{-$entryId}',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppShellIndexRoute
@@ -631,6 +638,7 @@ export interface FileRoutesByFullPath {
   '/finance/accounting/': typeof AppShellFinanceAccountingIndexRoute
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
   '/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
+  '/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
   '/finance/accounting/books/': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRoutesByTo {
@@ -707,6 +715,7 @@ export interface FileRoutesByTo {
   '/finance/accounting': typeof AppShellFinanceAccountingIndexRoute
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
   '/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
+  '/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
   '/finance/accounting/books': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRoutesById {
@@ -795,6 +804,7 @@ export interface FileRoutesById {
   '/_app/_shell/finance/accounting/': typeof AppShellFinanceAccountingIndexRoute
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
   '/_app/_shell/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
+  '/_app/_shell/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
   '/_app/_shell/finance/accounting/books/': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRouteTypes {
@@ -881,6 +891,7 @@ export interface FileRouteTypes {
     | '/finance/accounting/'
     | '/settings/roles/'
     | '/finance/accounting/books/opening'
+    | '/finance/accounting/journals/{-$entryId}'
     | '/finance/accounting/books/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -957,6 +968,7 @@ export interface FileRouteTypes {
     | '/finance/accounting'
     | '/settings/roles'
     | '/finance/accounting/books/opening'
+    | '/finance/accounting/journals/{-$entryId}'
     | '/finance/accounting/books'
   id:
     | '__root__'
@@ -1044,6 +1056,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/finance/accounting/'
     | '/_app/_shell/settings/roles/'
     | '/_app/_shell/finance/accounting/books/opening'
+    | '/_app/_shell/finance/accounting/journals/{-$entryId}'
     | '/_app/_shell/finance/accounting/books/'
   fileRoutesById: FileRoutesById
 }
@@ -1651,6 +1664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceAccountingBooksOpeningRouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
+    '/_app/_shell/finance/accounting/journals/{-$entryId}': {
+      id: '/_app/_shell/finance/accounting/journals/{-$entryId}'
+      path: '/journals/{-$entryId}'
+      fullPath: '/finance/accounting/journals/{-$entryId}'
+      preLoaderRoute: typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125RouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
   }
 }
 
@@ -1672,6 +1692,7 @@ interface AppShellFinanceAccountingRouteChildren {
   AppShellFinanceAccountingChartRoute: typeof AppShellFinanceAccountingChartRoute
   AppShellFinanceAccountingIndexRoute: typeof AppShellFinanceAccountingIndexRoute
   AppShellFinanceAccountingBooksOpeningRoute: typeof AppShellFinanceAccountingBooksOpeningRoute
+  AppShellFinanceAccountingJournalsChar123EntryIdChar125Route: typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
   AppShellFinanceAccountingBooksIndexRoute: typeof AppShellFinanceAccountingBooksIndexRoute
 }
 
@@ -1681,6 +1702,8 @@ const AppShellFinanceAccountingRouteChildren: AppShellFinanceAccountingRouteChil
     AppShellFinanceAccountingIndexRoute: AppShellFinanceAccountingIndexRoute,
     AppShellFinanceAccountingBooksOpeningRoute:
       AppShellFinanceAccountingBooksOpeningRoute,
+    AppShellFinanceAccountingJournalsChar123EntryIdChar125Route:
+      AppShellFinanceAccountingJournalsChar123EntryIdChar125Route,
     AppShellFinanceAccountingBooksIndexRoute:
       AppShellFinanceAccountingBooksIndexRoute,
   }

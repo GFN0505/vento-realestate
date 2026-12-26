@@ -43,7 +43,7 @@ describe('entry detail', TIMEOUT, () => {
       expect(await j.get({ id: mirror?.id ?? '' })).toMatchObject({
         postedBy: 'Tunde Ola',
         reason: 'Wrong buyer',
-        reverses: { id: caught?.id, number: 'JE-0002' },
+        reverses: { id: caught?.id, number: 'JE-0002', on: TODAY },
         covered: null,
         postedEarlyFor: null,
       })

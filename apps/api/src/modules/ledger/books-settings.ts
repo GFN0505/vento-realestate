@@ -162,10 +162,18 @@ function companyLevel(ctx: BooksCtx) {
  * same transaction as the read. Empty for a member limited to projects (decision 0060).
  */
 export async function listBooks(ctx: BooksCtx, input: z.output<typeof listBooksInput>) {
-  const empty = { items: [], page: input.page, pageSize: input.pageSize, total: 0 }
+  const empty = {
+    items: [],
+    page: input.page,
+    pageSize: input.pageSize,
+    total: 0,
+    setUpNow: false,
+  }
   if (ctx.member.projectIds !== null) return empty
   return ctx.db.transaction(async (tx) => {
-    await ready(ctx, tx)
+    // Journals' company cards read this first: when it copies the chart, "Your chart is ready"
+    // shows there too (the chart's own list would answer false afterwards).
+    const { setUpNow } = await ready(ctx, tx)
     const offset = (input.page - 1) * input.pageSize
     const items = await rows(tx, ctx, sql`true`, { limit: input.pageSize, offset })
     const [count] = (
@@ -177,7 +185,12 @@ export async function listBooks(ctx: BooksCtx, input: z.output<typeof listBooksI
       `)
     ).rows
     const today = lagosTodayIso()
-    return { ...empty, items: items.map((r) => toBooksRow(r, today)), total: count?.n ?? 0 }
+    return {
+      ...empty,
+      items: items.map((r) => toBooksRow(r, today)),
+      total: count?.n ?? 0,
+      setUpNow,
+    }
   })
 }
 

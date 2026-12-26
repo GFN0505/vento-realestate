@@ -7,6 +7,7 @@ import {
   expect,
   lineOf,
   openBooks,
+  pickAccount,
   sheetOf,
   test,
   toastOf,
@@ -233,8 +234,7 @@ test('a pound bank line carries its rate, source and date through send and appro
   await toOpening(aisha, PARKVIEW)
   await aisha.getByRole('button', { name: 'Add line' }).first().click()
   const sheet = sheetOf(aisha, 'Add line')
-  await expect(sheet.getByLabel('Account').locator('option')).not.toHaveText(['Loading accounts…'])
-  await sheet.getByLabel('Account').selectOption({ label: '1150-01 Access Bank ··7890 · GBP' })
+  await pickAccount(sheet, '1150-01 Access Bank ··7890 · GBP')
   // A pound account asks for the amount in pounds and the rate, its source and date.
   await sheet.getByText('Debit', { exact: true }).click()
   await sheet.getByLabel('Amount in GBP').fill('12600')

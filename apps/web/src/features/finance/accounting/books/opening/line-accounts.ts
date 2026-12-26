@@ -47,6 +47,18 @@ export function typeable(a: AccountRow, entityId: string): boolean {
   return a.requiredDimensions.every((d) => CARRIED.has(d))
 }
 
+/** The picker's groups: by class, "1150-01 Access Bank ··7890" with its currency beside. */
+export function accountGroups(accounts: readonly LineAccount[]) {
+  return byClass(accounts).map((g) => ({
+    label: g.label,
+    options: g.accounts.map((a) => ({
+      value: a.id,
+      label: `${a.code} ${a.name}`,
+      detail: a.currency ?? undefined,
+    })),
+  }))
+}
+
 /** By class, in the chart's order, for the account picker's groups. */
 export function byClass(accounts: readonly LineAccount[]) {
   return ACCOUNT_CLASSES.map((c) => ({

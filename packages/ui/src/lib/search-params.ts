@@ -25,10 +25,16 @@ export function pageParam(value: unknown): number | undefined {
   return Number.isInteger(n) && n > 1 && n < 10_000 ? n : undefined
 }
 
-/** A real calendar date, "2026-11-27". */
+/** A real calendar date, "2026-11-27": "2026-02-30" is refused (Date.parse would roll it on). */
 export function dateParam(value: unknown): string | undefined {
   const date = matching(value, DATE)
-  return date && !Number.isNaN(Date.parse(date)) ? date : undefined
+  if (!date) return undefined
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(Date.UTC(y ?? 0, (m ?? 0) - 1, d ?? 0))
+  // Date.UTC reads years 0–99 as 1900–1999; a year that far back is no date anyone means.
+  const same =
+    day.getUTCFullYear() === y && day.getUTCMonth() === (m ?? 0) - 1 && day.getUTCDate() === d
+  return same ? date : undefined
 }
 
 export const oneOf = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>

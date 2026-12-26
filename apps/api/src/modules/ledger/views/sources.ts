@@ -34,7 +34,6 @@ type Found = { label: string; target: SourceTarget | null }
 type Reader = (tx: DbOrTx, organizationId: string, ids: SQL) => Promise<Map<string, Row>>
 type Row = Record<string, unknown> & { id: string }
 
-const REVERSALS: readonly LedgerEvent[] = ['reversed', 'reversed_covered']
 const UNDOS: readonly LedgerEvent[] = ['undone', 'undone_covered']
 
 async function rows(tx: DbOrTx, query: SQL): Promise<Map<string, Row>> {
@@ -95,7 +94,7 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
     case 'receipt':
       if (!r) return removed
       return {
-        label: receiptSourceLabel(receiptRef(Number(r.number)), REVERSALS.includes(key.event)),
+        label: receiptSourceLabel(receiptRef(Number(r.number))),
         target: { kind: 'receipt', receiptId: r.id },
       }
     case 'refund':
@@ -109,7 +108,7 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
     case 'grn':
       if (!r) return removed
       return {
-        label: grnSourceLabel(String(r.reference), REVERSALS.includes(key.event)),
+        label: grnSourceLabel(String(r.reference)),
         target: {
           kind: 'purchase_order',
           purchaseOrderId: String(r.purchase_order_id),

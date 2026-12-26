@@ -35,6 +35,8 @@ function AccountingTabs({ items }: { items: readonly AccountingItem[] }) {
         <Link
           key={item.key}
           to={item.to}
+          // Journals has an optional entry id: a section link always opens the list.
+          params={{ entryId: undefined }}
           search={(prev: { entity?: string }) => ({ entity: prev.entity })}
           preload="intent"
           activeOptions={{ includeSearch: false }}
@@ -61,6 +63,8 @@ function AccountingNav({ items }: { items: readonly AccountingItem[] }) {
         <Link
           key={item.key}
           to={item.to}
+          // Journals has an optional entry id: a section link always opens the list.
+          params={{ entryId: undefined }}
           search={(prev: { entity?: string }) => ({ entity: prev.entity })}
           preload="intent"
           activeOptions={{ includeSearch: false }}

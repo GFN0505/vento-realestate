@@ -1,0 +1,68 @@
+import {
+  approvedByText,
+  ENTRY_BALANCED,
+  type EntryDetail,
+  POSTED_AUTOMATICALLY,
+  postedByText,
+} from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { ReversalBadge } from '../journals-table'
+import { entryTitle, postedAtText, SOURCE_ACTIONS } from '../journals-words'
+import { SourceLink, TAP, useCanOpenSource } from '../source-link'
+import { sourceLine } from './entry-words'
+
+/**
+ * The entry's header (detail archetype): the company, "JE-0214 · 12 Dec 2026" with *Balanced*,
+ * the description, then where it came from (with its link), who posted it and, for the opening
+ * balances, who approved them.
+ */
+export function EntryHeader({ e }: { e: EntryDetail }) {
+  const target = e.source.target
+  const canOpen = useCanOpenSource(target)
+  // The opening entry's link sits on its approval line instead.
+  const sourceAction = canOpen && !e.approvedBy
+  return (
+    <header className="flex flex-col gap-2">
+      <p className="truncate font-semibold text-muted-foreground text-xs uppercase tracking-[0.04em]">
+        {e.companyName}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h1 className="font-heading font-semibold text-2xl tabular-nums tracking-[-0.02em]">
+          {entryTitle(e)}
+        </h1>
+        <StatusBadge tone="emerald">{ENTRY_BALANCED}</StatusBadge>
+        <ReversalBadge row={e} />
+      </div>
+      <p className="text-[15px] [overflow-wrap:anywhere]">{e.description}</p>
+      <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground tabular-nums">
+        <li>
+          <span className="text-foreground">{sourceLine(e.source.label)}</span>
+          {sourceAction && (
+            <>
+              {' · '}
+              <SourceLink target={target} className={TAP}>
+                {SOURCE_ACTIONS[target.kind]}
+              </SourceLink>
+            </>
+          )}
+        </li>
+        <li>
+          {e.postedBy ? postedByText(postedAtText(e.postedAt), e.postedBy) : POSTED_AUTOMATICALLY}
+        </li>
+        {e.approvedBy && (
+          <li>
+            {approvedByText(e.approvedBy)}
+            {canOpen && target && (
+              <>
+                {' · '}
+                <SourceLink target={target} className={TAP}>
+                  {SOURCE_ACTIONS[target.kind]}
+                </SourceLink>
+              </>
+            )}
+          </li>
+        )}
+      </ul>
+    </header>
+  )
+}

@@ -26,7 +26,7 @@ describe('source words', () => {
       'Receipt RCT-0031',
     )
     expect(describeSource(key('receipt', 'reversed_covered'), { id: ID, number: 7 }).label).toBe(
-      'Reversal of receipt RCT-0007',
+      'Receipt RCT-0007',
     )
     expect(describeSource(key('refund', 'due'), sub).label).toBe('Refund due · SUB-0098')
     expect(describeSource(key('refund_payment', 'paid'), sub)).toEqual({
@@ -34,9 +34,7 @@ describe('source words', () => {
       target: { kind: 'subscription', subscriptionId: ID },
     })
     const grn = { id: ID, reference: 'GRN-0003', purchase_order_id: ID }
-    expect(describeSource(key('grn', 'reversed'), grn).label).toBe(
-      'Reversal of goods received GRN-0003',
-    )
+    expect(describeSource(key('grn', 'reversed'), grn).label).toBe('Goods received GRN-0003')
     expect(describeSource(key('opening_position', 'imported'), sub).label).toBe(
       'Sales register import · SUB-0098',
     )
@@ -81,7 +79,7 @@ describe('sources through their services', { timeout: 120_000 }, () => {
       const j = clientAs(tx, w.org.owner).client.accounting.journals
       const list = await j.list({ entityId: w.victoria.id, q: out.receipt.reference })
       expect(list.items.map((e) => e.source.label)).toEqual([
-        `Reversal of goods received ${out.receipt.reference}`,
+        `Goods received ${out.receipt.reference}`,
         `Goods received ${out.receipt.reference}`,
       ])
       expect(list.items[1]?.source.target).toEqual({

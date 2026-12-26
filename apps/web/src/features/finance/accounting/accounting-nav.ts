@@ -9,10 +9,13 @@ import { can } from '@/lib/permissions'
  * by the route tree's guards, so no copy beyond the labels and no other import.
  */
 
-export type AccountingPath = '/finance/accounting/chart' | '/finance/accounting/books'
+export type AccountingPath =
+  | '/finance/accounting/journals/{-$entryId}'
+  | '/finance/accounting/chart'
+  | '/finance/accounting/books'
 
 export type AccountingItem = {
-  key: 'chart' | 'books'
+  key: 'journals' | 'chart' | 'books'
   label: string
   /** The phone list's second line. */
   summary: string
@@ -21,6 +24,15 @@ export type AccountingItem = {
 }
 
 export const ACCOUNTING_ITEMS: readonly AccountingItem[] = [
+  // Finance slice 4: the books themselves come first. PR 4 adds Trial balance and Account ledger
+  // after Journals.
+  {
+    key: 'journals',
+    label: 'Journals',
+    summary: 'Every entry, numbered in the order posted',
+    to: '/finance/accounting/journals/{-$entryId}',
+    feature: 'finance.ledger',
+  },
   {
     key: 'chart',
     label: 'Chart of accounts',
