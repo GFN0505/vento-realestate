@@ -111,6 +111,8 @@ test('still posting and stopped are said above the entries', async ({ signIn, fi
   await checked(aisha)
   await aisha.getByRole('link', { name: 'Open Books settings' }).click()
   await expect(aisha.getByRole('heading', { level: 1, name: 'Books settings' })).toBeVisible()
+  // A request still in flight when the page closes would throw outside the test and fail the run.
+  await aisha.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('Journals: every chip, period, order, page and search', async ({
@@ -565,6 +567,7 @@ test('without the module, a source is words; without Accounting there is nothing
     // On phones the card is one link: the source's own link is on the entry.
     await expect(aisha.getByRole('link', { name: label, exact: true })).toHaveCount(isPhone ? 0 : 1)
   }
+  await aisha.unrouteAll({ behavior: 'ignoreErrors' })
   await rewrite(kemi)
   await kemi.goto(list)
   await expect(entryRows(kemi, isPhone)).toHaveCount(50)
@@ -574,7 +577,7 @@ test('without the module, a source is words; without Accounting there is nothing
   }
   await kemi.getByRole('searchbox', { name: 'Search journals' }).fill(standing.receipt)
   await checked(kemi)
-  await kemi.unroute('**/rpc/accounting/journals/list')
+  await kemi.unrouteAll({ behavior: 'ignoreErrors' })
   await kemi.goto(`${list}&q=${standing.receipt}`)
   await openEntry(kemi, isPhone, standing.number)
   await expect(kemi.getByRole('link', { name: 'Open receipt' })).toBeVisible()
