@@ -6,6 +6,7 @@ import {
   type EntryLine,
   type entryLinesInput,
   type FxRateSource,
+  hasPermission,
   journalRef,
   PHASE_LABELS,
   type ProjectPhase,
@@ -15,9 +16,11 @@ import {
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { z } from 'zod'
+import { pendingRequestId } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
 import { notFound } from '@/lib/errors'
+import { ENTRY_TARGET, JOURNAL_ACTION } from '../manual/keys'
 import { companyInScopeForRead } from '../openings/round'
 import type { ViewsCtx } from './journals'
 import { ENTRY_COLUMNS, type EntryHeader, journalRows } from './rows'
@@ -73,6 +76,44 @@ async function drafter(tx: DbOrTx, organizationId: string, h: EntryHeader) {
     where d.organization_id = ${organizationId} and d.id = ${h.source_id}
   `)
   return result.rows[0]?.name ?? null
+}
+
+/**
+ * A manual journal's reversal state (Finance slice 5 plan §5 "Reads"): the reversal waiting for
+ * approval, if any, and whether this viewer may ask for one now (Accounting create, the company
+ * live, not reversed, nothing waiting, and Accounting approve when a line is on a control
+ * account). Null on system entries and on reversals themselves. `canReverse` is a hint for the
+ * button only: Reverse journal checks everything again (reverse-checks.ts), the date and the
+ * accounts included, and refuses in its own words.
+ */
+async function reversalState(
+  tx: DbOrTx,
+  ctx: ViewsCtx,
+  h: EntryHeader,
+  archived: boolean,
+): Promise<EntryDetail['reversal']> {
+  if (h.source_type !== 'manual_journal' || h.event !== 'posted') return null
+  const waitingRequestId = await pendingRequestId(tx, ctx.organizationId, JOURNAL_ACTION, {
+    type: ENTRY_TARGET,
+    id: h.id,
+  })
+  const reversed = await tx.execute(sql`select 1 from journal_entries
+    where organization_id = ${ctx.organizationId} and reverses_entry_id = ${h.id} limit 1`)
+  const control = await tx.execute(sql`select 1 from journal_lines l
+    join ledger_accounts a on a.organization_id = l.organization_id and a.id = l.account_id
+    left join ledger_accounts p on p.organization_id = a.organization_id and p.id = a.parent_id
+    where l.organization_id = ${ctx.organizationId} and l.entry_id = ${h.id}
+      and (a.is_control or coalesce(p.is_control, false))
+    limit 1`)
+  const can = (action: 'create' | 'approve') =>
+    hasPermission(ctx.member.permissions, 'accounting', action)
+  const canReverse =
+    waitingRequestId === null &&
+    reversed.rows.length === 0 &&
+    !archived &&
+    can('create') &&
+    (control.rows.length === 0 || can('approve'))
+  return { waitingRequestId, canReverse }
 }
 
 /**
@@ -162,9 +203,7 @@ export async function getEntry(ctx: ViewsCtx, id: string): Promise<EntryDetail> 
       lineCount: h.line_count,
       approvedBy: await approver(tx, ctx.organizationId, h),
       draftedBy: await drafter(tx, ctx.organizationId, h),
-      // Reverse journal and its waiting state come with the reverse branch (Finance slice 5
-      // PR 2); until then no entry offers it.
-      reversal: null,
+      reversal: await reversalState(tx, ctx, h, company.archived),
       reason: h.reason,
       covered: await covered(tx, ctx.organizationId, h),
       ...(await postedTogether(tx, ctx.organizationId, h)),

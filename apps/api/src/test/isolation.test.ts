@@ -3022,7 +3022,7 @@ describe('organization isolation: books settings and opening balances (Finance s
 describe('organization isolation: manual journals (Finance slice 5)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's drafts, and changes nothing", () =>
     withRollback(async (tx) => {
-      const { manualWorld, draftInput, sentJournal } = await import(
+      const { manualWorld, draftInput, sentJournal, postedJournal, reverseInput } = await import(
         '@/modules/ledger/manual/manual.test-world'
       )
       const { saveDraft } = await import('@/modules/ledger/manual/draft')
@@ -3030,6 +3030,7 @@ describe('organization isolation: manual journals (Finance slice 5)', { timeout:
       const w = await manualWorld(tx)
       const theirs = await saveDraft(w.ctx.aisha, draftInput(w))
       const { draft: sent } = await sentJournal(w)
+      const posted = await postedJournal(w, { description: 'Posted prepayment' })
       const victoria = w.victoria.id
       const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
       const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
@@ -3057,6 +3058,11 @@ describe('organization isolation: manual journals (Finance slice 5)', { timeout:
               }),
           ],
           ['drafts.discard', () => j.drafts.discard({ id: theirs.id, version: theirs.version })],
+          ['reverse', () => j.reverse(reverseInput(posted.entryId))],
+          [
+            'betweenCompanies.get theirs',
+            () => c.accounting.betweenCompanies.get({ asAt: '2026-12-15', entityId: victoria }),
+          ],
         ]
         for (const [name, call] of calls) {
           await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -3078,7 +3084,24 @@ describe('organization isolation: manual journals (Finance slice 5)', { timeout:
         })
         .from(journalDrafts)
         .where(eq(journalDrafts.organizationId, w.org.id))
-      expect(rows).toHaveLength(2)
+      expect(rows).toHaveLength(3)
+      // No reversal was asked for or posted, and Between companies shows mine nothing of theirs.
+      const { approvalRequests, journalEntries } = await import('@/db/schema')
+      const asked = await tx
+        .select({ id: approvalRequests.id })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.subjectId, posted.entryId))
+      expect(asked).toEqual([])
+      const reversed = await tx
+        .select({ id: journalEntries.id })
+        .from(journalEntries)
+        .where(eq(journalEntries.reversesEntryId, posted.entryId))
+      expect(reversed).toEqual([])
+      expect(await me.accounting.betweenCompanies.get({ asAt: '2026-12-15' })).toMatchObject({
+        pairs: [],
+        untagged: [],
+        hiddenPairs: 0,
+      })
       expect(rows.find((r) => r.id === theirs.id)).toMatchObject({
         status: 'draft',
         version: theirs.version,

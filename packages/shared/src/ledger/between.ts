@@ -32,7 +32,14 @@ export const between = z.object({
   pairs: z.array(betweenPair),
   /** Intercompany lines naming no company (posted before the requirement, 0100). */
   untagged: z.array(
-    z.object({ entityId: id, name: z.string(), accountName: z.string(), amount: signedTotal }),
+    z.object({
+      entityId: id,
+      name: z.string(),
+      accountName: z.string(),
+      amount: signedTotal,
+      /** Where it came from, for the words (`untaggedText`). */
+      source: z.enum(['opening_balance', 'posted']),
+    }),
   ),
   /** Pairs with one side outside the viewer's companies: counted, never shown. */
   hiddenPairs: count,

@@ -1,7 +1,7 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
-import { notFound } from '@/lib/errors'
+import { logger } from '@/lib/logger'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
 import { getBooks, listBooks, updateBooks } from './books-settings'
@@ -16,6 +16,7 @@ import {
 import { listChart } from './chart-read'
 import { discardDraft, saveDraft } from './manual/draft'
 import { getDraft, listDrafts } from './manual/read'
+import { reverseEntry } from './manual/reverse'
 import { sendDraft } from './manual/send'
 import {
   adjustOpenings,
@@ -28,6 +29,7 @@ import {
 import { importOpeningLines } from './openings/import'
 import { sendOpenings } from './openings/send'
 import { accountLines } from './views/account-ledger'
+import { betweenCompanies } from './views/between'
 import { entryLinesPage, getEntry } from './views/entry'
 import { exportAccountLedger, exportTrialBalance } from './views/exports'
 import { listJournals } from './views/journals'
@@ -225,14 +227,26 @@ export const accountingRouter = {
         .use(draftsWrite)
         .handler(({ context, input }) => discardDraft(serviceContext(context), input)),
     },
-    // Reverse journal is the plug-in's second kind, built in slice 5 PR 2 (plan §10). Until then
-    // the procedure exists with its guards, and finds no entry it can reverse.
+    // Reverse journal: the plug-in's second kind. The entry is read after commit, so it shows
+    // the reversal waiting (or, should the approval ever run at once, posted).
     reverse: member.accounting.journals.reverse
       .use(journalsCreate)
       .use(companyLevel)
       .use(draftsWrite)
-      .handler(() => {
-        throw notFound()
+      .handler(async ({ context, input }) => {
+        const ctx = serviceContext(context)
+        const asked = await reverseEntry(ctx, input)
+        const notice = await runAfterCommit(context, context.organizationId, asked)
+        // Committed already: a failed read of the entry mustn't turn the request into an error the
+        // maker would retry (it would answer reversal_waiting). The notice stands; the web reloads.
+        const entry = await getEntry(ctx, input.entryId).catch((error: unknown) => {
+          logger.warn('reverse journal: entry read after commit failed', {
+            entryId: input.entryId,
+            error: error instanceof Error ? error.message : String(error),
+          })
+          return null
+        })
+        return { notice: notice ?? asked.notice, entry }
       }),
   },
   ledger: {
@@ -260,15 +274,13 @@ export const accountingRouter = {
       .use(exportLimit)
       .handler(({ context, input }) => exportTrialBalance(serviceContext(context), input)),
   },
-  // Between companies rides `finance.intercompany` and is built in slice 5 PR 2 (plan §10). Until
-  // then it has its guards and finds nothing.
+  // Between companies rides `finance.intercompany` (the contract's forFeature answers NOT_FOUND
+  // first when it is off).
   betweenCompanies: {
     get: member.accounting.betweenCompanies.get
       .use(journalsView)
       .use(companyLevel)
       .use(viewsRead)
-      .handler(() => {
-        throw notFound()
-      }),
+      .handler(({ context, input }) => betweenCompanies(serviceContext(context), input)),
   },
 }

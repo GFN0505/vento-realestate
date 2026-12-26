@@ -26,8 +26,8 @@ import { missingDimension, unusableAccount } from '../accounts-usable'
 import { booksClosedError, closedFor, holdBooks, readBooks } from '../books'
 import type { DraftLine } from '../lines'
 import { postPrepared } from '../post'
-import type { PostPayload } from './approvals'
 import { lockDraft, totalsOf } from './draft'
+import type { PostPayload } from './keys'
 
 // The last approval of a manual journal (Finance slice 5 plan §5 "Execute", decision 0074), in
 // the approving transaction, as the maker (whoever sent it):
