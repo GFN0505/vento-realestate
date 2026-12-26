@@ -576,6 +576,9 @@ test('without the module, a source is words; without Accounting there is nothing
     await expect(kemi.getByRole('link', { name: label, exact: true })).toHaveCount(0)
   }
   await kemi.getByRole('searchbox', { name: 'Search journals' }).fill(standing.receipt)
+  // The list is dimmed while the search loads; axe on the dimmed list fails contrast.
+  await expect(kemi).toHaveURL(new RegExp(`q=${standing.receipt}`))
+  await expect(kemi.locator('[aria-busy="true"]')).toHaveCount(0)
   await checked(kemi)
   await kemi.unrouteAll({ behavior: 'ignoreErrors' })
   await kemi.goto(`${list}&q=${standing.receipt}`)
