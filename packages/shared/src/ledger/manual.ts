@@ -200,4 +200,8 @@ export const reverseEntryInput = z.strictObject({
 })
 export type ReverseEntryInput = z.input<typeof reverseEntryInput>
 
-export const reverseEntryResult = z.object({ notice: z.string(), entry: entryDetail })
+/**
+ * `entry`: the entry as read after the request committed; null when that read failed, so the
+ * maker still sees the notice (the web then reloads the entry).
+ */
+export const reverseEntryResult = z.object({ notice: z.string(), entry: entryDetail.nullable() })

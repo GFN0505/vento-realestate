@@ -205,7 +205,8 @@ betweenInput = z.strictObject({ asAt: isoDate, entityId: id.optional() })      /
 betweenPair = z.object({ a: { id, name }, b: { id, name }, aNet: signedTotal, bNet: signedTotal,
   difference: signedTotal, agrees: z.boolean() })                            // aNet > 0 = due from b
 between = z.object({ asAt, pairs: z.array(betweenPair),
-  untagged: z.array({ entityId: id, name, accountName, amount: signedTotal }),
+  untagged: z.array({ entityId: id, name, accountName, amount: signedTotal,
+    source: z.enum(['opening_balance','posted']) }),   // PR 2: the words fit the source
   hiddenPairs: count, notStarted: z.array({ entityId: id, name }) })
 ```
 
@@ -282,7 +283,7 @@ journalPayload = z.discriminatedUnion('kind', [
   - Amount: total debits, in NGN.
   - Changes: Company; Date; Description; one row per line, e.g. "Dr 1240 Prepayments" → "₦1,250,000.00 · Project Victoria Gardens Phase 1 · Site insurance", foreign lines with "£12,600.00 at ₦1,960.00 · CBN official · 13 Dec 2026", the first 20 lines and then "+ 14 more lines"; *Balanced: Yes*; *Reason*.
   - `actionLabel` "Approve journal" or "Approve reversal". `entityId` is the company.
-- **`excluded`:** whoever created the draft and whoever sent it ("You drafted this journal, so someone else approves it."). For a reversal, the requester, which the engine already excludes, plus the original's drafter ("You drafted JE-0231, so someone else approves its reversal.").
+- **`excluded`:** whoever created the draft and whoever sent it ("You drafted this journal, so someone else approves it."). For a reversal, the requester, which the engine already excludes, plus everyone who wrote the original (PR 2 fix pass, owner Q8): its drafter ("You drafted JE-0231, so someone else approves its reversal."), its sender ("You sent JE-0231 for approval, …") and anyone who changed it before it was sent ("You changed JE-0231 before it was sent, …").
 - **`ownStaleNote: true`.**
 - **`appliesTo`** reads the draft or entry, with NOT_FOUND outside scope.
 - **`released`** (post only): `sent → draft`, `last_approval_request_id = ended`, the version bumped. Same lock order. Reversals hold nothing.
@@ -312,9 +313,10 @@ journalPayload = z.discriminatedUnion('kind', [
   1. Read the entry in scope: it must be `manual_journal · posted`, not a reversal, not reversed, with no pending request (`pendingRequestId`).
   2. Check the date: not in the future, on or after the original's date, `closedFor` open.
   3. Check the original's accounts are still usable (the mirror must reuse them).
+  3a. A line on a control account (its own flag or its parent's) needs a maker with Accounting approve, as posting one does (decision 0074): otherwise CONFLICT `control_account` with `manualControlMessage` (PR 2 fix pass).
   4. Audit `finance.journal.reversal_requested`.
   5. `requestOrRun(… { kind: 'reverse', entryId, on, reason })`.
-- **Execute:** the same steps 1, 2 and 4 against the entry. Then `mirror(entryLines(original))` and `postPrepared` with key `(manual_journal, draftId, reversed)`, `reversesEntryId`, `reason`, `entryOn = on`. Audit `finance.journal.reversed`. Notice "JE-0240 reverses JE-0231".
+- **Execute:** the same steps 1, 2 and 4 against the entry, with the request's checks again (the control line's Accounting approve and each other company still live included, as post's step 4). Then `mirror(entryLines(original))` and `postPrepared` with key `(manual_journal, draftId, reversed)`, `reversesEntryId`, `reason`, `entryOn = on`. Audit `finance.journal.reversed`. Notice "JE-0240 reverses JE-0231".
 - The database's mirror guard checks every line at commit.
 
 **Reads:**
@@ -336,9 +338,9 @@ group by 1, 2
 ```
 - **Pairs:** for each unordered {A, B} with both in scope, `difference = aNet + bNet` and `agrees = difference = 0`.
 - **Hidden pairs:** pairs where only one side is in scope are counted in `hiddenPairs` and never shown (Q6).
-- **Untagged lines:** rows with a null counterparty become `untagged` (lines posted before 0100).
+- **Untagged lines:** rows with a null counterparty become `untagged` (lines posted before 0100), per company, account and source (opening balances or anything else), where they don't net to zero.
 - **`entityId` given:** only pairs touching that company.
-- **Budget:** p95 ≤ 200 ms at 1M lines in the organization. Intercompany lines are few; the plan is checked with `EXPLAIN` in the perf test, and an index is added only if it misses.
+- **Budget:** p95 ≤ 200 ms at 1M lines in the organization. Intercompany lines are few; the plan is checked with `EXPLAIN` in the perf test, and an index is added only if it misses. PR 2: the planner takes the partial `journal_lines_counterparty_idx`; p95 5 ms locally at 1,004,000 lines, no new index.
 
 **Router (`accounting.router.ts`):**
 - view: `requirePermission('accounting', 'view', 'see the ledger')`;
@@ -361,6 +363,7 @@ group by 1, 2
 | `journals.drafts.list`, `.get`, `betweenCompanies.get` | `accounting.view` | Owner, Admin, Finance | `requireCompanyLevel` (0060). Company in scope, else NOT_FOUND. Between companies also needs `finance.intercompany`, and shows only pairs with both companies in scope. |
 | `journals.drafts.save`, `.send`, `.discard`, `journals.reverse` | `accounting.create` ("draft journals") | Owner, Admin, Finance | The same, plus two-step (Accounting above view, built). Archived companies are refused. |
 | A control-account line as maker | `accounting.approve`, checked in the service, plus a reason | Owner, Admin, Finance | Checked again in execute |
+| Reversing a journal with a control-account line | `accounting.approve`, checked in the service (PR 2 fix pass) | Owner, Admin, Finance | Checked again in execute; `canReverse` hints it |
 | Approving `finance.journal.post` | `accounting.approve` (engine), in the rule, not excluded | Finance or Owner (default rule) | The approver must cover the company (engine, `describe.entityId`) |
 
 - Missing Accounting answers FORBIDDEN, for example "Only people with Accounting can draft journals. Ask your organization owner."
@@ -454,7 +457,7 @@ group by 1, 2
 **Between companies.**
 - `PageHeader` "Between companies" · **As at** (today) · "Each company's own books, not consolidated."
 - One row per pair: "Vento Homes Ltd: due from Victoria Gardens ₦570,000,000.00 · Victoria Gardens Dev. Ltd: due to Vento Homes ₦570,000,000.00", with the badge *Agrees* (success) or *Differs by ₦2,500,000.00* (warning). Each side opens that company's account ledger for 1710 or 2510 up to the as-at day.
-- **Untagged:** "₦12,000,000.00 on Due from related companies in Parkview Homes Ltd names no company. Reverse it and post it again with the company."
+- **Untagged** (worded per source in PR 2, since 0100 refuses both an untagged offsetting line and an untagged mirror, so "Reverse it" can never work): opening balances "₦12,000,000.00 on Due from related companies in Parkview Homes Ltd came in with the opening balances without naming the other company, so no pair counts it. Check it against the other company's books by hand."; anything else "… was posted without naming the other company, …". How such a balance can be moved in the product is open for the owner and accountant.
 - **Hidden pairs:** "1 pair involves a company outside your access."
 - **Not started:** "Parkview Homes Ltd's books haven't started."
 - **Empty:** "Nothing owed between companies yet. Journal lines on Due from or Due to related companies show here."

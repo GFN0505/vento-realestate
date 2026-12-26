@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { type ManualLineInput, saveDraftInput, sendDraftInput } from '@vento/shared'
+import {
+  type ManualLineInput,
+  reverseEntryInput,
+  saveDraftInput,
+  sendDraftInput,
+} from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { decide } from '@/approvals/engine'
 import { approvalPlugins } from '@/approvals/registry'
@@ -110,4 +115,18 @@ export async function postedEntry(tx: DbOrTx, orgId: string, draftId: string) {
     group by e.id
   `)
   return result.rows
+}
+
+/** Aisha's prepaid journal, sent and approved by Musa: the posted entry's id and JE number. */
+export async function postedJournal(w: ManualWorld, more: Record<string, unknown> = {}) {
+  const { draft, requestId } = await sentJournal(w, more)
+  await approve(w.ctx.musa, requestId)
+  const [entry] = await postedEntry(w.ctx.aisha.db, w.org.id, draft.id)
+  if (!entry) throw new Error('journal not posted')
+  return { draftId: draft.id, entryId: entry.id, number: entry.number, requestId }
+}
+
+/** Reverse journal's input: dated the journal's own day by default. */
+export function reverseInput(entryId: string, more: Record<string, unknown> = {}) {
+  return reverseEntryInput.parse({ entryId, on: DAY, reason: 'Posted twice', ...more })
 }

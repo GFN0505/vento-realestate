@@ -477,6 +477,14 @@ export const JOURNAL_SENDER_EXCLUDED = 'You sent this journal, so someone else a
 export const reversalDrafterExcluded = (number: string): string =>
   `You drafted ${number}, so someone else approves its reversal.`
 
+/** "You sent JE-0231 for approval, so someone else approves its reversal." */
+export const reversalSenderExcluded = (number: string): string =>
+  `You sent ${number} for approval, so someone else approves its reversal.`
+
+/** "You changed JE-0231 before it was sent, so someone else approves its reversal." */
+export const reversalEditorExcluded = (number: string): string =>
+  `You changed ${number} before it was sent, so someone else approves its reversal.`
+
 /** Execute found something moved since the journal was sent (the maker, the draft, a project). */
 export const JOURNAL_CHANGED_MESSAGE =
   'Something about this journal changed after it was sent. Check it and send again.'
@@ -533,6 +541,21 @@ export const beforeOriginalMessage = (dateText: string): string =>
 export const reverseAccountOffMessage = (account: string): string =>
   `${account} was archived. Restore it to reverse this journal.`
 
+/** "1240 Prepayments is switched off for Victoria Gardens Dev. Ltd. Switch it back on to reverse this journal." */
+export const reverseAccountSwitchedOffMessage = (account: string, company: string): string =>
+  `${account} is switched off for ${company}. Switch it back on to reverse this journal.`
+
+/**
+ * An account that needs a detail the original line doesn't name (the requirement came later):
+ * a reversal mirrors line for line, so it can't add one.
+ */
+export const reverseDimensionMessage = (account: string, dimension: LedgerDimension): string =>
+  `${account} now needs the ${DIMENSION_WORDS[dimension]}, which this journal's line doesn't name, so it can't be reversed. Post a correcting journal instead.`
+
+/** Execute found the journal, its company or the requester moved since the reversal was asked for. */
+export const REVERSAL_CHANGED_MESSAGE =
+  'Something about this journal changed after its reversal was asked for. Check it and ask again.'
+
 /** The approver's toast for a reversal: "JE-0240 reverses JE-0231". */
 export const journalReversedNotice = (reversal: string, original: string): string =>
   `${reversal} reverses ${original}`
@@ -562,9 +585,27 @@ export const hiddenPairsText = (n: number): string =>
     ? '1 pair involves a company outside your access.'
     : `${n} pairs involve a company outside your access.`
 
-/** "₦12,000,000.00 on Due from related companies in Parkview Homes Ltd names no company. Reverse it and post it again with the company." */
-export const untaggedText = (amountText: string, account: string, company: string): string =>
-  `${amountText} on ${account} in ${company} names no company. Reverse it and post it again with the company.`
+/**
+ * Where an untagged intercompany balance came from. Neither can be moved by a later posting: since
+ * 0100 every line on these accounts names a company, so neither an offsetting line nor a mirror
+ * of the old one can be written. The words say so rather than offer a fix that would be refused.
+ */
+export type UntaggedSource = 'opening_balance' | 'posted'
+
+/**
+ * "₦12,000,000.00 on Due from related companies in Parkview Homes Ltd came in with the opening
+ * balances without naming the other company, so no pair counts it. Check it against the other
+ * company's books by hand."
+ */
+export const untaggedText = (
+  amountText: string,
+  account: string,
+  company: string,
+  source: UntaggedSource,
+): string =>
+  source === 'opening_balance'
+    ? `${amountText} on ${account} in ${company} came in with the opening balances without naming the other company, so no pair counts it. Check it against the other company's books by hand.`
+    : `${amountText} on ${account} in ${company} was posted without naming the other company, so no pair counts it. Check it against the other company's books by hand.`
 
 /** "Parkview Homes Ltd's books haven't started." */
 export const betweenNotStartedText = (company: string): string =>
