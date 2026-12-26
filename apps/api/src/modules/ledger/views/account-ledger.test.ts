@@ -34,6 +34,9 @@ describe('account ledger', TIMEOUT, () => {
             page,
             pageSize,
           })
+          // Each later page is headed by the balance the page before ended on, and its date.
+          const before = out.at(-1)
+          expect(p.broughtForward?.balance.ngn ?? null).toBe(before ? before[2] : null)
           out.push(
             ...p.items.map(
               (l) => [l.number, l.source.label, l.balance.ngn] as [string, string, string],
@@ -78,6 +81,10 @@ describe('account ledger', TIMEOUT, () => {
       expect(p.items.map((l) => [l.number, l.debit, l.credit, l.balance.ngn])).toEqual([
         ['JE-0005', '0.00', '1000000.00', '149000000.00'],
       ])
+      expect(p.broughtForward).toEqual({
+        balance: { ngn: '150000000.00', currency: null },
+        entryDate: TODAY,
+      })
     }))
 
   it('runs a foreign bank account in its own currency beside the naira', () =>

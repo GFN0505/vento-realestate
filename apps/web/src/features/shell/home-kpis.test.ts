@@ -25,7 +25,9 @@ const all = (key: (typeof SYSTEM_ROLE_KEYS)[number]) => navAccess(perms(key))
 
 describe('home numbers', () => {
   it.each(SYSTEM_ROLE_KEYS)('gives %s four numbers it can view', (key) => {
-    expect(homeKpis(all(key), key)).toEqual(HOME_KPIS[key].slice(0, 4))
+    // Without `finance.ledger` (not a nav flag) Finance's Cash stays the placeholder after it.
+    const own = HOME_KPIS[key].filter((k) => k.live !== 'finance_cash')
+    expect(homeKpis(all(key), key)).toEqual(own.slice(0, 4))
     expect(homeKpis(all(key), key)).toHaveLength(4)
   })
 
@@ -146,6 +148,13 @@ describe('home numbers', () => {
         live: 'sales_units_available',
       },
       { label: 'Offers waiting', icon: 'file-pen', module: 'sales', live: 'sales_offers' },
+      {
+        label: 'Cash, all companies',
+        icon: 'landmark',
+        module: 'finance',
+        live: 'finance_cash',
+        flag: 'finance.ledger',
+      },
       { label: 'Overdue', icon: 'calendar-clock', module: 'finance', live: 'finance_overdue' },
     ])
   })
@@ -161,6 +170,17 @@ describe('home numbers', () => {
       features: NAV_FLAGS.filter((f) => f !== 'finance'),
     })
     expect(homeKpis(noFinance, 'finance').some((k) => k.module === 'finance')).toBe(false)
+  })
+
+  it('makes Cash, all companies live with the ledger, in the same slot (Finance slice 4, Q6)', () => {
+    const ledger = navAccess(perms('finance'), { features: [...NAV_FLAGS, 'finance.ledger'] })
+    expect(homeKpis(ledger, 'finance').map((k) => k.live ?? k.label)).toEqual([
+      'finance_cash',
+      'finance_overdue',
+      'Receipts held for AML',
+      'finance_collected',
+    ])
+    expect(waitingModules(homeKpis(ledger, 'finance'))).toEqual(['compliance'])
   })
 
   it("puts the site diary's tiles in the project manager's slots 2 and 4, purchasing's in 3", () => {

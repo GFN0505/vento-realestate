@@ -3804,6 +3804,8 @@ describe('permissions matrix: bank balances and Cash', MATRIX, () => {
       expect(await c.finance.collectionAccounts.balances({ ids: [w.wema] })).toEqual({
         items: [],
         notStarted: [],
+        companies: [],
+        unfinished: [],
       })
       expect(await c.finance.overview({})).not.toHaveProperty('cash')
     }))

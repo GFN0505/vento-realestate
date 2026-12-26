@@ -17,12 +17,14 @@ import { OVERVIEW_COPY } from './overview-words'
 /**
  * Finance → Overview (decision 0055, Finance slice 1, boards Finance and FinanceMobile: the header
  * and KPI strip): where the money stands for the top bar's company or all companies. Collected
- * this month and Owed to you, each opening the page behind it. **Record receipt** for Finance
+ * this month, Owed to you and Cash (Finance slice 4), each opening the page behind it. **Record receipt** for Finance
  * create. Follows the shell's company only (no project filter, as Receipts).
  */
 export function OverviewPage() {
   usePageTitle(OVERVIEW_COPY.title, { module: 'finance' })
-  const canRecord = can(useEffectiveAccess().permissions, 'finance', 'create')
+  const access = useEffectiveAccess()
+  const canRecord = can(access.permissions, 'finance', 'create')
+  const cashMayShow = access.features.has('finance.ledger') && access.projectLimited !== true
   const current = useCurrentEntity()
   // The address's company, as the loader read it, so the page uses the loader's request.
   const entity = useSearch({ from: '/_app/_shell', select: (s) => s.entity })
@@ -67,7 +69,7 @@ export function OverviewPage() {
             retrying={overview.isFetching}
           />
         ) : (
-          <OverviewTilesSkeleton />
+          <OverviewTilesSkeleton cash={cashMayShow} />
         )}
       </section>
     </div>

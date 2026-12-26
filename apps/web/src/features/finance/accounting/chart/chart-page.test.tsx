@@ -134,21 +134,21 @@ describe('Chart of accounts', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Rename'])
+    ).toEqual(['View ledger', 'Rename'])
     await userEvent.keyboard('{Escape}')
     menu = await menuOf('1100-01 Wema Bank ··6789')
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Managed in Bank accounts'])
+    ).toEqual(['View ledger', 'Managed in Bank accounts'])
     await userEvent.keyboard('{Escape}')
     menu = await menuOf('6100 Marketing')
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Rename', 'Switch on or off', 'Archive'])
+    ).toEqual(['View ledger', 'Rename', 'Switch on or off', 'Archive'])
   })
 
   it('reads only, and switches in her company, for Finance limited to one company', async () => {
@@ -166,7 +166,7 @@ describe('Chart of accounts', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Switch off for Victoria Gardens Dev. Ltd'])
+    ).toEqual(['View ledger', 'Switch off for Victoria Gardens Dev. Ltd'])
   })
 
   it('switches off for the chosen company and says so with Undo', async () => {

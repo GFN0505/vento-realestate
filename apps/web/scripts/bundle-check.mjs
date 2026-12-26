@@ -571,6 +571,24 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/journals/entry/entry-route.tsx'],
     kb: 20,
   },
+  // Finance slice 4 plan §7 (PR 4): the account ledger and the trial balance ≤ 25 KB each (the
+  // route's door and loader, and the page behind it).
+  {
+    name: 'Account ledger',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/ledger.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/ledger/ledger-main.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Trial balance',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/trial-balance.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/trial-balance/tb-main.tsx',
+    ],
+    kb: 25,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

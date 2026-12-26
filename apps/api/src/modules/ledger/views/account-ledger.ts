@@ -333,10 +333,20 @@ export async function accountLines(ctx: ViewsCtx, input: Input): Promise<Account
     const firstDay = s.days[at.first]
     const lastDay = s.days[at.last]
     let items: AccountLine[] = []
+    let broughtForward: AccountLedger['broughtForward'] = null
     if (firstDay && lastDay) {
       const earlier = sumBefore(s.days, at.first)
       const prefix = await dayPrefix(tx, s.where, firstDay.day, at.skip)
       const before = plus(plus(s.ownBefore, earlier), prefix)
+      // The line before the page: later on the page's first day, or the last of the day before.
+      const previousDay = at.skip > 0 ? firstDay.day : s.days[at.first - 1]?.day
+      if (offset > 0 && previousDay) {
+        const forward = plus(before, s.roll(previousDay))
+        broughtForward = {
+          balance: toBalance(forward.net, forward.currency, s.account.currency),
+          entryDate: previousDay,
+        }
+      }
       const rows = await ledgerRows(tx, s.where, {
         fromDay: firstDay.day,
         toDay: lastDay.day,
@@ -363,6 +373,7 @@ export async function accountLines(ctx: ViewsCtx, input: Input): Promise<Account
       to: input.to,
       opening: toBalance(opening.net, opening.currency, s.account.currency),
       closing: toBalance(closing.net, closing.currency, s.account.currency),
+      broughtForward,
       debits: signedText(s.debits),
       credits: signedText(s.credits),
       books: await booksStatus(tx, ctx.organizationId, company),

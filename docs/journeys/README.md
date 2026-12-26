@@ -68,9 +68,10 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
 | J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built |
-| J-FIN-10 | Start a company's books | Accountant + MD | [05-finance](05-finance.md) | draft |
+| J-FIN-10 | Start a company's books | Accountant + MD | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-11 | Post a manual journal and record a bank item | Accountant + approver | [05-finance](05-finance.md) | draft |
-| J-FIN-12 | See where the money stands | MD, finance manager | [05-finance](05-finance.md) | draft |
+| J-FIN-12 | See where the money stands | MD, finance manager | [05-finance](05-finance.md) | built (changed) |
+| J-FIN-13 | Check the books | Accountant | [05-finance](05-finance.md) | built (changed) |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |

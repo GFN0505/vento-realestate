@@ -140,6 +140,16 @@ test('Aisha starts the books, the owner approves, and an adjustment follows', as
     contentType: 'image/png',
   })
 
+  // Finance slice 4 (J-FIN-10 done when): the trial balance opens on the books' first day with
+  // the old books' balances, and debits equal credits.
+  const entity = new URL(aisha.url()).searchParams.get('entity') ?? ''
+  await aisha.goto(`/finance/accounting/trial-balance?entity=${entity}`)
+  await expect(aisha.getByText(`${COMPANY} · as at`, { exact: false })).toBeVisible()
+  await expect(aisha.getByText(/^Opening at .*, the books' first day$/)).toBeVisible()
+  await expect(aisha.getByText('Debits equal credits')).toBeVisible()
+  await expect(aisha.getByRole('link', { name: '1240 Prepayments' }).first()).toBeVisible()
+  await expectAccessible(aisha)
+  await expectNoSidewaysScroll(aisha)
   await openBooks(aisha, COMPANY)
 
   // A month later, a missing prepayment: one balanced pair, sent and approved.

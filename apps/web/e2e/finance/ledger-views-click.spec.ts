@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectAccessible, expectNoSidewaysScroll, phone } from '../support/allocation-click'
+import { menuOf } from '../support/chart'
 import {
   command,
   commandOptions,
@@ -622,5 +623,263 @@ test('dark theme: the list and an entry', async ({ signIn, fixture }, testInfo) 
       body: await aisha.screenshot({ fullPage: !phone(testInfo) }),
       contentType: 'image/png',
     })
+  }
+})
+
+// --- PR 4: the trial balance, the account ledger, exports, bank balances and Cash -------------
+
+const TRIAL_BALANCE = '/finance/accounting/trial-balance'
+const LEDGER = '/finance/accounting/ledger'
+
+/** The ledger's lines: table rows on a computer, cards on a phone. */
+const ledgerLines = (page: Page) =>
+  page
+    .getByRole('table', { name: /^Lines on / })
+    .locator('tbody tr')
+    .or(page.getByRole('list', { name: /^Lines on / }).locator(':scope > li'))
+    .filter({ has: page.getByRole('link', { name: /^JE-\d{4}$/ }) })
+
+/** Picks an account in the ledger's picker by typing its code. */
+async function pickAccount(page: Page, code: string) {
+  await page.getByRole('combobox', { name: 'Account' }).click()
+  await page.getByRole('combobox', { name: 'Search accounts' }).fill(code)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Account' })).toContainText(code)
+}
+
+test('Trial balance: every control, the rows, the notes and Export', async ({
+  signIn,
+  fixture,
+}) => {
+  const { companies } = fixture.views
+  const aisha = await signIn('finance')
+  await aisha.goto(TRIAL_BALANCE)
+  await expect(aisha.getByText('Pick a company to see its trial balance.')).toBeVisible()
+  await aisha
+    .getByRole('list', { name: 'Companies' })
+    .getByRole('link', { name: new RegExp(`^${companies.victoria.name}`) })
+    .click()
+  await expect(aisha.getByText('Debits equal credits')).toBeVisible()
+  await expect(aisha.getByText(/^Opening at .*, the books' first day$/)).toBeVisible()
+  await expect(aisha.getByText(/isn't locked yet\. Figures can still change\.$/)).toBeVisible()
+  await expect(aisha.getByText('Opening balance equity should be nil')).toBeVisible()
+  await checked(aisha)
+
+  // This month, then back to Year to date.
+  await aisha.getByRole('button', { name: 'This month' }).click()
+  await expect.poll(() => param(aisha, 'period')).toBe('month')
+  await expect(aisha.getByRole('button', { name: 'This month' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await aisha.getByRole('button', { name: 'Year to date' }).click()
+  await expect.poll(() => param(aisha, 'period')).toBeNull()
+
+  // Accounts with no balance join the list, and leave it again.
+  const accounts = aisha.getByRole('link', { name: /^\d{4}(-\d{2})? / })
+  const withBalance = await accounts.count()
+  await aisha.getByRole('switch', { name: 'Show accounts with no balance' }).click()
+  await expect.poll(() => param(aisha, 'show')).toBe('all')
+  await expect.poll(() => accounts.count()).toBeGreaterThan(withBalance)
+  await aisha.getByRole('switch', { name: 'Show accounts with no balance' }).click()
+  await expect.poll(() => accounts.count()).toBe(withBalance)
+
+  // As at the books' start: the opening entry is the movement, the opening at the year's start.
+  const start = fixture.views.opening
+  expect(start.number).toMatch(/^JE-/)
+  const asAt = aisha.getByLabel('As at')
+  await asAt.fill('2020-01-31')
+  await expect.poll(() => param(aisha, 'asAt')).toBe('2020-01-31')
+  await expect(aisha.getByText(/^Opening at 1 Jan 2020$/)).toBeVisible()
+  await expect(aisha.getByText('No account has a balance as at this day.')).toBeVisible()
+  // A year typed too early is said in place and never asked for.
+  await asAt.fill('0202-12-01')
+  await expect(aisha.getByText('Enter a date from 1900 onwards')).toBeVisible()
+  await expect.poll(() => param(aisha, 'asAt')).toBe('2020-01-31')
+  await aisha.goto(`${TRIAL_BALANCE}?entity=${companies.victoria.id}`)
+
+  // Export CSV downloads the file.
+  const download = aisha.waitForEvent('download')
+  await aisha.getByRole('button', { name: 'Export CSV' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/)
+  await expect(aisha.getByText('Trial balance exported')).toBeVisible()
+
+  // A row opens its ledger for the same days.
+  await aisha.getByRole('link', { name: '3200 Opening balance equity' }).click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Account ledger' })).toBeVisible()
+  expect(param(aisha, 'from')).toMatch(isoDay)
+  expect(param(aisha, 'to')).toMatch(isoDay)
+  await expect(ledgerLines(aisha).first()).toBeVisible()
+})
+
+test('Trial balance and the ledger that fail can be tried again', async ({ signIn, fixture }) => {
+  const { companies } = fixture.views
+  const aisha = await signIn('finance')
+  const tb = await failing(aisha, 'accounting/trialBalance/get')
+  await aisha.goto(`${TRIAL_BALANCE}?entity=${companies.victoria.id}`)
+  await expect(aisha.getByText(/^The trial balance couldn't load\./)).toBeVisible()
+  await checked(aisha)
+  tb()
+  await aisha.getByRole('button', { name: 'Try again' }).click()
+  await expect(aisha.getByText('Debits equal credits')).toBeVisible()
+
+  const lines = await failing(aisha, 'accounting/ledger/accountLines')
+  await aisha.goto(`${LEDGER}?entity=${companies.victoria.id}`)
+  await pickAccount(aisha, '1240')
+  await expect(aisha.getByText(/^This ledger couldn't load\./)).toBeVisible()
+  lines()
+  await aisha.getByRole('button', { name: 'Try again' }).click()
+  await expect(ledgerLines(aisha).first()).toBeVisible()
+})
+
+test('Account ledger: the picker, presets, pages, Latest, links and Export', async ({
+  signIn,
+  fixture,
+}, testInfo) => {
+  const isPhone = phone(testInfo)
+  const { companies, opening } = fixture.views
+  const aisha = await signIn('finance')
+  await aisha.goto(`${LEDGER}?entity=${companies.victoria.id}`)
+  await expect(aisha.getByText('Pick an account to see its lines.')).toBeVisible()
+  await expect(aisha.getByRole('combobox', { name: 'Account' })).toBeFocused()
+  await checked(aisha)
+
+  // By keyboard: ↓ opens the picker, typing finds the account, Enter picks it.
+  await aisha.keyboard.press('ArrowDown')
+  await aisha.getByRole('combobox', { name: 'Search accounts' }).fill('prepay')
+  await aisha.keyboard.press('Enter')
+  await expect(aisha.getByRole('combobox', { name: 'Account' })).toContainText('1240 Prepayments')
+  await expect(aisha.getByRole('region', { name: 'Period figures' })).toBeVisible()
+  await checked(aisha)
+
+  // Pages: Next, Previous, Latest.
+  const pages = aisha.getByRole('navigation', { name: 'Pages' })
+  await pages.getByRole('button', { name: 'Next' }).click()
+  await expect.poll(() => param(aisha, 'page')).toBe('2')
+  await expect(aisha.getByText(/^Balance brought forward ₦/)).toBeVisible()
+  await pages.getByRole('button', { name: 'Previous' }).click()
+  await expect.poll(() => param(aisha, 'page')).toBeNull()
+  await pages.getByRole('button', { name: 'Latest' }).click()
+  await expect(pages.getByRole('button', { name: 'Latest' })).toBeDisabled()
+  await expect(pages.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+  // Presets: Since the books started starts with the opening entry.
+  await pickPeriod(aisha, 'Since the books started')
+  await expect.poll(() => param(aisha, 'page')).toBeNull()
+  await expect(ledgerLines(aisha).first()).toContainText(opening.number)
+  await pickPeriod(aisha, 'Last month')
+  await expect(ledgerLines(aisha)).toHaveCount(1)
+  await pickPeriod(aisha, 'This month')
+  await expect(ledgerLines(aisha).first()).toBeVisible()
+
+  // Export CSV, then the refusal over 50,000 lines in plain words.
+  const download = aisha.waitForEvent('download')
+  await aisha.getByRole('button', { name: 'Export CSV' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/)
+  await expect(aisha.getByText('Account ledger exported')).toBeVisible()
+  await aisha.route('**/rpc/accounting/ledger/export', (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        json: {
+          defined: false,
+          code: 'BAD_REQUEST',
+          status: 400,
+          message: 'Narrow the dates to export. This period has 64,210 lines.',
+          data: { reason: 'too_many_lines' },
+        },
+      }),
+    }),
+  )
+  await aisha.getByRole('button', { name: 'Export CSV' }).click()
+  await expect(
+    aisha.getByText('Narrow the dates to export. This period has 64,210 lines.'),
+  ).toBeVisible()
+  await expect(
+    aisha.getByText('One export holds up to 50,000 lines. Pick a shorter period.'),
+  ).toBeVisible()
+
+  // An entry from a line; its lines' account opens the ledger again.
+  await ledgerLines(aisha)
+    .first()
+    .getByRole('link', { name: /^JE-\d{4}$/ })
+    .click()
+  await expect(aisha.getByRole('heading', { level: 1, name: /^JE-\d{4} · / })).toBeVisible()
+  const lineList = isPhone ? aisha.getByRole('list', { name: 'Lines' }) : aisha.getByRole('table')
+  await lineList
+    .getByRole('link', { name: /^1240 Prepayments/ })
+    .first()
+    .click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Account ledger' })).toBeVisible()
+  await expect(aisha.getByRole('combobox', { name: 'Account' })).toContainText('1240 Prepayments')
+  await expectNoSidewaysScroll(aisha)
+})
+
+test('View ledger from the Chart and Bank accounts, and ⌘K', async ({ signIn, fixture }) => {
+  const { companies } = fixture.views
+  const aisha = await signIn('finance')
+  await aisha.goto(`/finance/accounting/chart?entity=${companies.victoria.id}`)
+  await (await menuOf(aisha, '1240 Prepayments'))
+    .getByRole('menuitem', { name: 'View ledger' })
+    .click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Account ledger' })).toBeVisible()
+  await expect(aisha.getByRole('combobox', { name: 'Account' })).toContainText('1240 Prepayments')
+  expect(param(aisha, 'entity')).toBe(companies.victoria.id)
+
+  await aisha.goto('/finance/bank-accounts')
+  const victoria = aisha.getByRole('region', { name: companies.victoria.name })
+  await victoria
+    .getByRole('button', { name: /^Actions for / })
+    .first()
+    .click()
+  await aisha.getByRole('menuitem', { name: 'View ledger' }).click()
+  await expect(aisha.getByRole('combobox', { name: 'Account' })).toContainText(/^1\d{3}-\d{2} /)
+  await expect.poll(() => param(aisha, 'bank')).toBeNull()
+  expect(param(aisha, 'account')).toMatch(/^[0-9a-f-]{36}$/)
+
+  await command(aisha, 'Go to Trial balance')
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Trial balance' })).toBeVisible()
+  await command(aisha, 'Go to Account ledger')
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Account ledger' })).toBeVisible()
+})
+
+test('Cash on the overview and Home, and balances on Bank accounts', async ({
+  signIn,
+  fixture,
+}) => {
+  const { companies } = fixture.views
+  const aisha = await signIn('finance')
+  await aisha.goto('/finance')
+  const cash = aisha.getByRole('group', { name: 'Cash' })
+  await expect(cash.getByText(/^\d+ accounts?$/)).toBeVisible()
+  // Parkview, Lekki Pearl (waiting for approval) and the fixture's third company.
+  await expect(cash.getByText('3 companies’ books haven’t started')).toBeVisible()
+  await checked(aisha)
+  await cash.getByRole('link', { name: 'Cash' }).click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Bank accounts' })).toBeVisible()
+  await expect(
+    aisha
+      .getByRole('region', { name: companies.victoria.name })
+      .getByText(/^₦[\d,]+\.\d{2} in \d+ accounts?$/),
+  ).toBeVisible()
+  // Accounting edit links the not-started company to Books settings.
+  await aisha
+    .getByRole('region', { name: companies.parkview.name })
+    .getByRole('link', { name: 'Balances show once the books start' })
+    .click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Books settings' })).toBeVisible()
+
+  // Home: Cash, all companies opens Bank accounts; a project hides it and says why.
+  await aisha.goto('/')
+  const tile = aisha.getByRole('link', { name: /Cash, all companies/ })
+  await expect(tile).toContainText(/\d+ accounts?/)
+  await tile.click()
+  await expect(aisha.getByRole('heading', { level: 1, name: 'Bank accounts' })).toBeVisible()
+  const project = fixture.projects?.['Victoria Gardens Phase 2']
+  if (project) {
+    await aisha.goto(`/?project=${project}`)
+    await expect(aisha.getByText('Cash is per company.')).toBeVisible()
+    await expect(aisha.getByRole('link', { name: 'Show all projects' })).toBeVisible()
   }
 })

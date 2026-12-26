@@ -20,6 +20,11 @@
 - Sales in another currency count at the rate fixed on the sale, so the figure starts with "≈". It's never in your accounts: buyer money only becomes income at handover.
 - Click **Owed to you** to open **Buyers who owe**.
 
+**Cash**
+- Once a company's books have started, Cash is the money in its bank accounts, from the books: "₦1.27bn" with "4 accounts" underneath. Foreign accounts add a line in their own money, for example "£168,450.00 at booked rates" (the rates each amount was recorded at, until the month-end revaluation).
+- Companies whose books haven't started are named ("Parkview Residences SPV Ltd’s books haven’t started") and left out. While the books are still catching up it says "Still posting for …"; if posting stopped, an amber line says Cash is missing records.
+- Click **Cash** to open **Bank accounts**, where each account shows its balance. See [Check your books](journals-and-trial-balance.md).
+
 **Buyers who owe**
 The top line shows the same split as the overview, then the total, for example "₦12,600,000 overdue · ₦654,169 due this week · ₦13,254,169 owed in all · 1 buyer late".
 - **All** (where it opens) shows everyone who owes. **Overdue** shows only buyers who are behind, oldest first. **Due this week** shows buyers with an instalment due in the next 7 days.

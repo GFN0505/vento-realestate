@@ -1,4 +1,10 @@
-import { Decimal, type FinanceHome, type RefundDueRow } from '@vento/shared'
+import {
+  AT_BOOKED_RATES,
+  Decimal,
+  type FinanceHome,
+  moneyText,
+  type RefundDueRow,
+} from '@vento/shared'
 import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
 import { amountText } from '@/features/sales/home/sales-home-words'
@@ -62,4 +68,69 @@ export function refundQueueRows(
       action: FINANCE_QUEUE_COPY.action,
     }
   })
+}
+
+export const CASH_TILE_COPY = {
+  /** With a project picked, before **Show all projects**. */
+  perCompany: 'Cash is per company.',
+  showAllProjects: 'Show all projects',
+  byProject: 'Cash is per company. Your access is by project.',
+  notStarted: 'Shows once the books start',
+  /** With one company picked: the label names no companies. */
+  oneCompany: 'Cash',
+} as const
+
+const count = (n: number, one: string, many: string) =>
+  `${n.toLocaleString('en-NG')} ${n === 1 ? one : many}`
+
+export type CashTileWords = {
+  value: string
+  detail: string
+  /** Amber, under the detail: "Posting stopped for Victoria Gardens Dev. Ltd". */
+  warning: string | null
+  /** With a project picked: the detail offers **Show all projects**. */
+  showAllProjects: boolean
+}
+
+/**
+ * *Cash, all companies* (Finance slice 4, owner Q6): "₦1.27bn" · "4 accounts" (a foreign
+ * currency's own amount after it), then the companies not in it ("3 companies not started");
+ * a company whose posting stopped is the amber line. Absent with a project picked (said so,
+ * with **Show all projects**) and before any company's books start.
+ */
+export function cashTileWords(
+  cash: FinanceHome['cash'],
+  context: { project: boolean; projectLimited: boolean },
+): CashTileWords {
+  if (!cash) {
+    const detail = context.project
+      ? CASH_TILE_COPY.perCompany
+      : context.projectLimited
+        ? CASH_TILE_COPY.byProject
+        : CASH_TILE_COPY.notStarted
+    return { value: '—', detail, warning: null, showAllProjects: context.project }
+  }
+  const accounts = count(cash.accounts, 'account', 'accounts')
+  const foreign = cash.byCurrency
+    .filter((c) => c.currency !== 'NGN')
+    .map((c) => `${moneyText(c.amount, c.currency)} ${AT_BOOKED_RATES}`)
+  const [first, ...rest] = cash.notStarted
+  const notStarted = !first
+    ? []
+    : rest.length === 0
+      ? [`${first.name} not started`]
+      : [`${count(cash.notStarted.length, 'company', 'companies')} not started`]
+  const stopped = cash.unfinished.filter((u) => u.state === 'stopped')
+  const warning =
+    stopped.length === 0
+      ? null
+      : stopped.length === 1
+        ? `Posting stopped for ${stopped[0]?.name}`
+        : `Posting stopped for ${count(stopped.length, 'company', 'companies')}`
+  return {
+    value: compactNaira(cash.amountNgn),
+    detail: [accounts, ...foreign, ...notStarted].join(' · '),
+    warning,
+    showAllProjects: false,
+  }
 }

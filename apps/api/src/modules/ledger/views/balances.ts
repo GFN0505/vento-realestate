@@ -157,10 +157,11 @@ export async function collectionAccountBalances(
   ids: readonly string[],
   on: string,
 ): Promise<BankBalances> {
-  if (ctx.member.projectIds !== null) return { items: [], notStarted: [] }
+  const none: BankBalances = { items: [], notStarted: [], companies: [], unfinished: [] }
+  if (ctx.member.projectIds !== null) return none
   return consistentRead(ctx.db, async (tx) => {
     const limit = ctx.member.entityIds
-    if (limit?.length === 0) return { items: [], notStarted: [] }
+    if (limit?.length === 0) return none
     const owners = await tx.execute<Company>(sql`
       select distinct e.id, e.name from collection_accounts ca
       join entities e on e.organization_id = ca.organization_id and e.id = ca.entity_id
@@ -171,22 +172,89 @@ export async function collectionAccountBalances(
     const companies = owners.rows
     const statuses = await booksStatuses(tx, ctx.organizationId, companies)
     const started = companies.filter((c) => isStarted(statuses.get(c.id)?.state))
-    const rows = await bankBalances(tx, {
+    // Every bank account of those companies, so their totals count what Cash counts.
+    const all = await bankBalances(tx, {
       organizationId: ctx.organizationId,
       entityIds: started.map((c) => c.id),
       on,
-      ids,
     })
+    const asked = new Set(ids)
+    const totals = cashTotals(all)
     return {
-      items: rows.map((b) => ({
-        collectionAccountId: b.collectionAccountId,
-        balance: asBalance(b),
-        lastEntryOn: b.lastEntryOn,
-      })),
+      items: all
+        .filter((b) => asked.has(b.collectionAccountId))
+        .map((b) => ({
+          collectionAccountId: b.collectionAccountId,
+          balance: asBalance(b),
+          lastEntryOn: b.lastEntryOn,
+        })),
       notStarted: companies
         .filter((c) => !isStarted(statuses.get(c.id)?.state))
         .map((c) => ({ entityId: c.id, name: c.name })),
+      companies: started.map((c) => {
+        const e = totals.perEntity.get(c.id)
+        return {
+          entityId: c.id,
+          amountNgn: signedText(e?.ngn ?? new Decimal(0)),
+          accounts: e?.accounts ?? 0,
+          byCurrency: currencyLines(e?.perCurrency ?? new Map()),
+        }
+      }),
+      unfinished: unfinishedOf(started, statuses),
     }
+  })
+}
+
+type Totals = { ngn: Decimal; accounts: number; perCurrency: Map<Currency, Decimal> }
+
+const emptyTotals = (): Totals => ({ ngn: new Decimal(0), accounts: 0, perCurrency: new Map() })
+
+function add(t: Totals, b: BankBalance): Totals {
+  const perCurrency = new Map(t.perCurrency)
+  if (b.currency) {
+    perCurrency.set(b.currency, (perCurrency.get(b.currency) ?? new Decimal(0)).plus(b.amount))
+  }
+  return { ngn: t.ngn.plus(b.ngn), accounts: t.accounts + 1, perCurrency }
+}
+
+/**
+ * What Cash counts, in all and per company: an archived bank account still counts while it holds
+ * money; an empty one is left out. Bank accounts' company totals use the same rule.
+ */
+function cashTotals(rows: readonly BankBalance[]) {
+  const counted = rows.filter((b) => !b.archived || !b.ngn.isZero() || !b.amount.isZero())
+  let all = emptyTotals()
+  const perEntity = new Map<string, Totals>()
+  for (const b of counted) {
+    all = add(all, b)
+    perEntity.set(b.entityId, add(perEntity.get(b.entityId) ?? emptyTotals(), b))
+  }
+  return { all, perEntity }
+}
+
+/** A foreign account holding nothing in its own money adds no line ("$0.00 at booked rates"). */
+const currencyLines = (perCurrency: ReadonlyMap<Currency, Decimal>) =>
+  [...perCurrency]
+    .filter(([, amount]) => !amount.isZero())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, amount]) => ({ currency, amount: signedText(amount) }))
+
+function unfinishedOf(
+  started: readonly Company[],
+  statuses: Awaited<ReturnType<typeof booksStatuses>>,
+) {
+  return started.flatMap((c) => {
+    const s = statuses.get(c.id)
+    if (!s?.catchUp || (s.state !== 'posting' && s.state !== 'stopped')) return []
+    return [
+      {
+        entityId: c.id,
+        name: c.name,
+        state: s.state,
+        done: s.catchUp.done,
+        total: s.catchUp.total,
+      },
+    ]
   })
 }
 
@@ -222,31 +290,15 @@ async function cashIn(
     entityIds: started.map((c) => c.id),
     on: q.on,
   })
-  // An archived bank account still counts while it holds money; an empty one is left out.
-  const counted = rows.filter((b) => !b.archived || !b.ngn.isZero() || !b.amount.isZero())
-  const perCurrency = new Map<Currency, Decimal>()
-  const perEntity = new Map<string, { ngn: Decimal; accounts: number }>()
-  let total = new Decimal(0)
-  for (const b of counted) {
-    total = total.plus(b.ngn)
-    if (b.currency) {
-      perCurrency.set(b.currency, (perCurrency.get(b.currency) ?? new Decimal(0)).plus(b.amount))
-    }
-    const e = perEntity.get(b.entityId) ?? { ngn: new Decimal(0), accounts: 0 }
-    perEntity.set(b.entityId, { ngn: e.ngn.plus(b.ngn), accounts: e.accounts + 1 })
-  }
+  const { all, perEntity } = cashTotals(rows)
   return {
-    amountNgn: signedText(total),
-    accounts: counted.length,
-    // A foreign account holding nothing in its own money adds no line ("$0.00 at booked rates").
-    byCurrency: [...perCurrency]
-      .filter(([, amount]) => !amount.isZero())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([currency, amount]) => ({ currency, amount: signedText(amount) })),
+    amountNgn: signedText(all.ngn),
+    accounts: all.accounts,
+    byCurrency: currencyLines(all.perCurrency),
     byEntity: q.entityId
       ? []
       : started
-          .map((c) => ({ c, e: perEntity.get(c.id) ?? { ngn: new Decimal(0), accounts: 0 } }))
+          .map((c) => ({ c, e: perEntity.get(c.id) ?? emptyTotals() }))
           .sort((a, b) => b.e.ngn.comparedTo(a.e.ngn) || a.c.name.localeCompare(b.c.name))
           .map(({ c, e }) => ({
             entityId: c.id,
@@ -258,18 +310,6 @@ async function cashIn(
     notStarted: companies
       .filter((c) => !c.archived && !isStarted(statuses.get(c.id)?.state))
       .map((c) => ({ entityId: c.id, name: c.name })),
-    unfinished: started.flatMap((c) => {
-      const s = statuses.get(c.id)
-      if (!s?.catchUp || (s.state !== 'posting' && s.state !== 'stopped')) return []
-      return [
-        {
-          entityId: c.id,
-          name: c.name,
-          state: s.state,
-          done: s.catchUp.done,
-          total: s.catchUp.total,
-        },
-      ]
-    }),
+    unfinished: unfinishedOf(started, statuses),
   }
 }

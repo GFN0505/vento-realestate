@@ -1,6 +1,6 @@
 import type { CollectedTile, MonthFigure, OverdueTotals, OwedTile } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { collectedWords, owedByCompany, owedWords } from './overview-words'
+import { cashWords, collectedWords, owedByCompany, owedWords } from './overview-words'
 
 const month = (patch: Partial<MonthFigure> = {}): MonthFigure => ({
   amountNgn: '184000000.00',
@@ -142,5 +142,38 @@ describe('Owed to you', () => {
       'Lekki Pearl Estates Ltd ₦12.6m',
       'Parkview Residences SPV Ltd ≈ ₦9.6m',
     ])
+  })
+})
+
+describe('Cash', () => {
+  const cash = {
+    amountNgn: '612480150.00',
+    accounts: 1,
+    byCurrency: [{ currency: 'NGN' as const, amount: '612480150.00' }],
+    byEntity: [],
+    notStarted: [
+      { entityId: 'p', name: 'Parkview Residences SPV Ltd' },
+      { entityId: 'l', name: 'Lekki Pearl Estates Ltd' },
+    ],
+    unfinished: [
+      {
+        entityId: 'v',
+        name: 'Victoria Gardens Dev. Ltd',
+        state: 'posting' as const,
+        done: 1,
+        total: 2,
+      },
+    ],
+  }
+
+  it('counts accounts, names the books not started and the ones still posting', () => {
+    const words = cashWords(cash)
+    expect(words.value).toEqual({ short: '₦612m', exact: '₦612,480,150.00' })
+    expect(words.lines).toEqual([
+      '1 account',
+      '2 companies’ books haven’t started',
+      'Still posting for Victoria Gardens Dev. Ltd',
+    ])
+    expect(words.warnings).toEqual([])
   })
 })

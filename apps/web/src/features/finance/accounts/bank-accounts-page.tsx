@@ -15,7 +15,9 @@ import { ReadOnlyNote } from '@/features/settings/read-only-note'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
+import { canEditBooks, canOpenAccounting } from '../accounting/accounting-nav'
 import { ACCOUNTS_COPY } from '../finance-words'
+import { useBalances } from './account-balances'
 import { AccountGroups } from './account-groups'
 import { AccountMenu } from './account-menu'
 import { AccountSheet } from './account-sheet'
@@ -36,7 +38,9 @@ export function BankAccountsPage() {
   const entityId = uuidParam(raw.entity)
   const navigate = route.useNavigate()
   const overlay = useOverlayHistory()
-  const canEdit = can(useEffectiveAccess().permissions, 'finance', 'edit')
+  const access = useEffectiveAccess()
+  const canEdit = can(access.permissions, 'finance', 'edit')
+  const ledger = canOpenAccounting(access)
   const list = useQuery(
     accountsQuery(accountsInput({ archived: search.archived, entity: entityId })),
   )
@@ -53,6 +57,7 @@ export function BankAccountsPage() {
       ? 'new'
       : data?.items.find((a) => a.id === search.account && !a.archived)
   const rows = data?.items ?? []
+  const balances = useBalances(rows)
   const archived = search.archived === 1
 
   return (
@@ -97,9 +102,18 @@ export function BankAccountsPage() {
         ) : (
           <AccountGroups
             rows={rows}
+            balances={balances}
+            canStartBooks={canEditBooks(access)}
             onOpen={canEdit ? open : null}
             menu={(a) =>
-              canEdit ? <AccountMenu account={a} actions={actions} onEdit={() => open(a)} /> : null
+              canEdit || ledger ? (
+                <AccountMenu
+                  account={a}
+                  actions={canEdit ? actions : null}
+                  onEdit={() => open(a)}
+                  ledger={ledger}
+                />
+              ) : null
             }
           />
         )}

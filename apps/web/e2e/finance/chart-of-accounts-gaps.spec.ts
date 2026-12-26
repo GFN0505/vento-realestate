@@ -225,8 +225,10 @@ test('switching on after off, with Undo, round-trips for the one company', async
   await expect(toastOf(aisha, `6174 Scratch switched on for ${parkview.name}`)).toBeVisible()
   await undoOn(aisha, `6174 Scratch switched on for ${parkview.name}`).click()
   await expect(row.getByText('Off', { exact: true })).toBeVisible()
-  const rows = await chartRows(aisha, parkview.id)
-  expect(rowOf(rows, '6174').off).toEqual([parkview.id])
+  // The Undo's save lands just after the row shows Off.
+  await expect
+    .poll(async () => rowOf(await chartRows(aisha, parkview.id), '6174').off)
+    .toEqual([parkview.id])
 })
 
 test('the address carries search, class and chip, survives a reload and ignores what is invalid', async ({
@@ -350,10 +352,13 @@ test('the ⋯ and both sheets work from the keyboard alone', async ({
   await aisha.goto(CHART_PATH)
   await expect(classOf(aisha, 'Costs')).toBeVisible({ timeout: 20_000 })
   const trigger = aisha.getByRole('button', { name: 'Actions for 6176 Scratch' })
-  // Enter opens the menu, Enter on the first item (Rename) opens the sheet with Name focused.
+  // Enter opens the menu on View ledger (Finance slice 4); ↓ then Enter on Rename opens the sheet
+  // with Name focused.
   await trigger.focus()
   await aisha.keyboard.press('Enter')
   await expect(aisha.getByRole('menu')).toBeVisible()
+  await aisha.keyboard.press('ArrowDown')
+  await expect(aisha.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
   await aisha.keyboard.press('Enter')
   const rename = sheetOf(aisha, 'Rename 6176 Scratch')
   // Touch screens keep the field unfocused so the keyboard doesn't cover the sheet (the title
@@ -369,6 +374,8 @@ test('the ⋯ and both sheets work from the keyboard alone', async ({
   const again = aisha.getByRole('button', { name: 'Actions for 6176 Scratch two' })
   await again.focus()
   await aisha.keyboard.press('Enter')
+  await expect(aisha.getByRole('menuitem', { name: 'View ledger' })).toBeFocused()
+  await aisha.keyboard.press('ArrowDown')
   await expect(aisha.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
   await aisha.keyboard.press('ArrowDown')
   await expect(aisha.getByRole('menuitem', { name: 'Switch on or off' })).toBeFocused()
@@ -435,15 +442,17 @@ test('Bisi sees only her company on the page, and Switch needs no submenu', asyn
   await bisi.goto(CHART_PATH)
   await expect(classOf(bisi, 'Costs')).toBeVisible({ timeout: 20_000 })
   const menu = await menuOf(bisi, '6100 Marketing')
-  await expect(menu.getByRole('menuitem')).toHaveCount(1)
+  // View ledger (Finance slice 4) and the one switch.
+  await expect(menu.getByRole('menuitem')).toHaveCount(2)
+  await expect(menu.getByRole('menuitem', { name: 'View ledger' })).toBeVisible()
   await expect(
     menu.getByRole('menuitem', { name: `Switch off for ${fixture.entities.victoria.name}` }),
   ).toBeVisible()
   await bisi.keyboard.press('Escape')
-  // An account Vento posts to, and a bank account's own, give her no switch.
-  await expect(bisi.getByRole('button', { name: 'Actions for 2200 Buyer money held' })).toHaveCount(
-    0,
-  )
+  // An account Vento posts to, and a bank account's own, give her no switch: only View ledger.
+  const held = await menuOf(bisi, '2200 Buyer money held')
+  await expect(held.getByRole('menuitem')).toHaveText(['View ledger'])
+  await bisi.keyboard.press('Escape')
   for (const other of Object.values(fixture.entities)) {
     if (other.id !== fixture.entities.victoria.id) {
       await expect(bisi.getByText(other.name)).toHaveCount(0)

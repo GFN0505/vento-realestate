@@ -173,13 +173,13 @@ test('the sheets and every ⋯ item, and ⌘K', async ({ signIn, fixture }, test
   await (await menuOf(aisha, label)).getByRole('menuitem', { name: 'Restore' }).click()
   await expect(toastOf(aisha, `${label} restored`)).toBeVisible()
 
-  // A bank account's own account: only the way to Bank accounts.
+  // A bank account's own account: its ledger (Finance slice 4) and the way to Bank accounts.
   const bank = classOf(aisha, 'Assets')
     .getByRole('button', { name: /^Actions for 11[05]0-\d{2} / })
     .first()
   await bank.click()
   const menu = aisha.getByRole('menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Managed in Bank accounts'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['View ledger', 'Managed in Bank accounts'])
   await menu.getByRole('menuitem', { name: 'Managed in Bank accounts' }).click()
   await expect(aisha).toHaveURL(/\/finance\/bank-accounts/)
 

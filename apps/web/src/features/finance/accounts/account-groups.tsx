@@ -1,8 +1,14 @@
-import type { CollectionAccountRow } from '@vento/shared'
+import { Link } from '@tanstack/react-router'
+import { BALANCES_ONCE_STARTED, type BankBalances, type CollectionAccountRow } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { Building2Icon, ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ACCOUNTS_COPY } from '../finance-words'
+import { type Balances, balanceParts, companyTotalText, unfinishedText } from './account-balances'
+
+type BankBalance = BankBalances['items'][number]
 
 type Group = { entityId: string; entityName: string; accounts: CollectionAccountRow[] }
 
@@ -19,6 +25,9 @@ export function groupByCompany(rows: readonly CollectionAccountRow[]): Group[] {
 
 type Props = {
   rows: readonly CollectionAccountRow[]
+  balances: Balances
+  /** Accounting edit: "Balances show once the books start" links to Books settings. */
+  canStartBooks: boolean
   /** Opens the account's sheet (finance edit), or null to read only. */
   onOpen: ((a: CollectionAccountRow) => void) | null
   menu: (a: CollectionAccountRow) => ReactNode
@@ -28,7 +37,8 @@ type Props = {
  * Bank accounts by company (board Finance, accounts part): "Wema Bank · 0123456789 · NGN" and
  * whether letters and reminders show it. The full number is shown: the server gives it here.
  */
-export function AccountGroups({ rows, onOpen, menu }: Props) {
+export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu }: Props) {
+  const shown = (a: CollectionAccountRow) => balances.on && !balances.notStarted.has(a.entityId)
   return (
     <div className="flex flex-col gap-4">
       {groupByCompany(rows).map((g) => (
@@ -37,17 +47,31 @@ export function AccountGroups({ rows, onOpen, menu }: Props) {
           aria-labelledby={`company-${g.entityId}`}
           className="overflow-hidden rounded-[10px] border bg-card"
         >
-          <h2
-            id={`company-${g.entityId}`}
-            className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2.5 font-heading font-semibold text-[14px] sm:px-5"
-          >
-            <Building2Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 truncate">{g.entityName}</span>
-          </h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b bg-muted/40 px-4 py-2.5 sm:px-5">
+            <h2
+              id={`company-${g.entityId}`}
+              className="flex min-w-0 items-center gap-2 font-heading font-semibold text-[14px]"
+            >
+              <Building2Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 truncate" title={g.entityName}>
+                {g.entityName}
+              </span>
+            </h2>
+            <CompanyBalance group={g} balances={balances} canStartBooks={canStartBooks} />
+            <CompanyUnfinished entityId={g.entityId} balances={balances} />
+          </div>
           <ul className="divide-y">
             {g.accounts.map((a) => (
               <li key={a.id} className="flex items-center gap-2 pr-2 sm:pr-3">
-                <Row account={a} onOpen={onOpen} />
+                <Row
+                  account={a}
+                  onOpen={onOpen}
+                  balance={
+                    shown(a) ? (
+                      <Balance balance={balances.of(a.id)} loading={balances.loading} />
+                    ) : null
+                  }
+                />
                 {menu(a)}
               </li>
             ))}
@@ -58,27 +82,35 @@ export function AccountGroups({ rows, onOpen, menu }: Props) {
   )
 }
 
-function Row({ account: a, onOpen }: { account: CollectionAccountRow; onOpen: Props['onOpen'] }) {
+type RowProps = {
+  account: CollectionAccountRow
+  onOpen: Props['onOpen']
+  balance: ReactNode
+}
+
+function Row({ account: a, onOpen, balance }: RowProps) {
+  // Below sm the balance takes its own line under the name, left-aligned (375 px).
   const body = (
-    <>
+    <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-semibold">{a.bankName}</span>
-          <span className="font-medium tabular-nums tracking-wide">{a.accountNumber}</span>
-        </span>
+          <span className="font-semibold">{a.bankName}</span>{' '}
+          <span className="font-medium tabular-nums tracking-wide">{a.accountNumber}</span>{' '}
+          <span className="self-center rounded-md border px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground tabular-nums">
+            {a.currency}
+          </span>
+        </span>{' '}
         <span className="truncate text-muted-foreground text-xs">
           {a.accountName}
           {/* The page says once that letters show the accounts; only the exceptions say so. */}
           {!a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="flex items-center gap-2 sm:shrink-0">
         {a.archived && <StatusBadge tone="slate">Archived</StatusBadge>}
-        <span className="rounded-md border px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground tabular-nums">
-          {a.currency}
-        </span>
+        {balance}
       </span>
-    </>
+    </span>
   )
   if (!onOpen || a.archived) {
     return (
@@ -91,11 +123,75 @@ function Row({ account: a, onOpen }: { account: CollectionAccountRow; onOpen: Pr
     <button
       type="button"
       onClick={() => onOpen(a)}
-      aria-label={`${a.bankName} ${a.accountNumber}, ${a.currency}`}
       className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-md py-3 pl-4 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring sm:pl-5"
     >
       {body}
       <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground md:hidden" />
     </button>
+  )
+}
+
+/** "₦612,480,150.00", foreign "£168,450.00" over "₦330,162,000.00 at booked rates". */
+function Balance({ balance, loading }: { balance: BankBalance | undefined; loading: boolean }) {
+  if (!balance) {
+    return loading ? <Skeleton aria-hidden className="h-4 w-28" /> : null
+  }
+  const { own, naira } = balanceParts(balance)
+  return (
+    <span className="flex flex-col items-start tabular-nums sm:items-end sm:text-right">
+      <span className="font-semibold text-sm">{own}</span>{' '}
+      {naira && <span className="text-muted-foreground text-xs">{naira}</span>}
+    </span>
+  )
+}
+
+/** "₦796,701,050.00 in 2 accounts", or "Balances show once the books start". */
+function CompanyBalance({
+  group,
+  balances,
+  canStartBooks,
+}: {
+  group: Group
+  balances: Balances
+  canStartBooks: boolean
+}) {
+  if (!balances.on) return null
+  const cls =
+    'ml-auto shrink-0 pl-3 font-sans font-normal text-[13px] text-muted-foreground tabular-nums'
+  if (balances.notStarted.has(group.entityId)) {
+    return canStartBooks ? (
+      <Link
+        to="/finance/accounting/books"
+        search={{ entity: group.entityId }}
+        className={cn(
+          cls,
+          'inline-flex items-center rounded-sm text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11',
+        )}
+      >
+        {BALANCES_ONCE_STARTED}
+      </Link>
+    ) : (
+      <span className={cls}>{BALANCES_ONCE_STARTED}</span>
+    )
+  }
+  const total = balances.company(group.entityId)
+  if (!total) return balances.loading ? <Skeleton aria-hidden className="ml-auto h-4 w-40" /> : null
+  return <span className={cls}>{companyTotalText(total)}</span>
+}
+
+/** "Still posting: 40 of 120 records", or amber "Posting stopped, so balances are missing records". */
+function CompanyUnfinished({ entityId, balances }: { entityId: string; balances: Balances }) {
+  const u = balances.on ? balances.unfinished(entityId) : undefined
+  if (!u) return null
+  const { text, stopped } = unfinishedText(u)
+  return (
+    <p
+      className={cn(
+        'basis-full text-[12px]',
+        stopped ? 'font-medium text-status-amber-fg' : 'text-muted-foreground',
+      )}
+    >
+      {text}
+    </p>
   )
 }
