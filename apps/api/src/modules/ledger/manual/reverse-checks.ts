@@ -205,7 +205,7 @@ export async function reversalRefusal(
     return conflict('books_not_started', journalBooksNotStartedMessage(e.company_name))
   }
   const closed = closedFor(books, on)
-  if (closed) return booksClosedError(books, closed)
+  if (closed) return booksClosedError(books, closed, on)
   const off = await offAccount(tx, organizationId, e.entity_id, e.id)
   if (off) {
     const account = `${off.code} ${off.name}`

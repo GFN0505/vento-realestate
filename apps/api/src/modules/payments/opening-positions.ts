@@ -3,8 +3,9 @@ import {
   amountNgn,
   type Currency,
   Decimal,
-  dueDateText,
   lagosTodayIso,
+  monthLockedNoDayMessage,
+  openingPositionsLockedMessage,
   openingsWaitingMessage,
   type ScheduleInputParsed,
   type ScheduleResult,
@@ -19,11 +20,11 @@ import { importJobs, projects, receiptAllocations, receipts, subscriptions } fro
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import {
-  booksStartOn,
   holdBooks,
   isBooksClosed,
   openingsWaiting,
   postOpenings,
+  readBooks,
 } from '@/modules/ledger/seam'
 import { projectTarget } from '@/modules/projects/project-access'
 import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
@@ -81,18 +82,16 @@ function totalsOf(rows: readonly { amount: string; currency: string }[]): Openin
 }
 
 /**
- * Openings are dated the books' start (0090), so once that month is locked an import with paid
- * to date, or its Undo, can't post: refused in words that say what to do (owner to confirm).
+ * Openings are dated the books' start (0090), so once a month after it is locked an import with
+ * paid to date, or its Undo, can't post: the spec's words (Finance slice 6 plan §5), naming the
+ * lock and the month to reopen from.
  */
-async function startLocked(tx: DbOrTx, ctx: Ctx, entityId: string, undo: boolean) {
-  const start = await booksStartOn(tx, ctx.organizationId, entityId)
-  const on = start ? dueDateText(start) : 'the start date'
-  return conflict(
-    'books_locked',
-    undo
-      ? `Paid to date came into the books on their start, ${on}, and that month is locked. Ask Finance to reopen it to undo this import.`
-      : `Paid to date goes into the books on their start, ${on}, and that month is locked. Ask Finance to reopen it to import.`,
-  )
+async function startLocked(tx: DbOrTx, ctx: Ctx, entityId: string) {
+  const books = await readBooks(tx, ctx.organizationId, entityId, { lock: false })
+  const message = books?.lockedThrough
+    ? openingPositionsLockedMessage(books.companyName, books.lockedThrough, books.ledgerStartOn)
+    : monthLockedNoDayMessage(books?.companyName ?? 'this company')
+  return conflict('books_locked', message)
 }
 
 /**
@@ -116,7 +115,7 @@ async function postAll(
   } catch (error) {
     // The ledger's own refusal (no database error), so the transaction can still read.
     if (isBooksClosed(error) && reasonOf(error) === 'books_locked') {
-      throw await startLocked(tx, ctx, entityId, event === 'undone')
+      throw await startLocked(tx, ctx, entityId)
     }
     throw error
   }

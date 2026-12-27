@@ -18,6 +18,7 @@ import {
   ledgerReady,
   startBooks,
 } from '@/test/factories'
+import { lockBooksForTest } from '@/test/lock-books'
 import { accountOf, rawEntry, rawInsert, rawLine, rawPair, why } from './ledger.raw.test-world'
 import {
   bankAccount,
@@ -507,18 +508,19 @@ describe('raw SQL: an entry posts only into open books', () => {
         refused(tx, (t) =>
           rawPair(t, w.org, { entityId: w.victoria.id, entryDate, debit: a, credit: b }),
         )
+      // The check alone (0103's move guard, a trigger, is off for these three).
       const lock = (day: string) =>
         refused(tx, (t) =>
           t.execute(
             sql`update books_settings set locked_through = ${day} where entity_id = ${w.victoria.id}`,
           ),
         )
+      await tx.execute(sql`set local session_replication_role = replica`)
       expect(isCheckViolation(await lock('2028-02-28'), 'books_settings_locked')).toBe(true)
       expect(isCheckViolation(await lock('2027-04-29'), 'books_settings_locked')).toBe(true)
       expect(isCheckViolation(await lock('2026-10-31'), 'books_settings_locked')).toBe(true)
-      await tx.execute(
-        sql`update books_settings set locked_through = '2028-02-29' where entity_id = ${w.victoria.id}`,
-      )
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await lockBooksForTest(tx, w.org, w.victoria.id, '2028-02-29')
       expect(hit(await post('2028-02-29'), 'ledger_period_locked')).toBe(true)
       expect(hit(await post('2028-02-01'), 'ledger_period_locked')).toBe(true)
       expect(await post('2028-03-01')).toBeUndefined()

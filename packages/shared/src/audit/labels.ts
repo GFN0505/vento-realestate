@@ -777,6 +777,21 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Required the other company on an account',
     named('Required the other company on', 'Required the other company on an account'),
   ),
+  'finance.period.locked': s('accounting', 'Locked a month', (e) => {
+    const span = text(e.metadata, 'span')
+    const what = span ? `Locked ${span}` : 'Locked a month'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
+  'finance.period.reopen_requested': s('accounting', 'Asked to reopen a month', (e) => {
+    const span = text(e.metadata, 'span')
+    const what = span ? `Asked to reopen ${span}` : 'Asked to reopen a month'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
+  'finance.period.reopened': s('accounting', 'Reopened a month', (e) => {
+    const span = text(e.metadata, 'span')
+    const what = span ? `Reopened ${span}` : 'Reopened a month'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

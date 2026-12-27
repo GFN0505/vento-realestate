@@ -183,7 +183,11 @@ async function problemsOf(
   const books = await readBooks(tx, ctx.organizationId, company.id, { lock: false })
   const closed = books ? closedFor(books, head.entry_on) : null
   if (books && closed) {
-    out.push({ position: null, field: 'date', message: booksClosedError(books, closed).message })
+    out.push({
+      position: null,
+      field: 'date',
+      message: booksClosedError(books, closed, head.entry_on).message,
+    })
   }
   const accounts = await linesAccounts(
     tx,

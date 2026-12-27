@@ -11,6 +11,7 @@ import {
 } from '@/modules/projects/procurement.test-world'
 import { withRollback } from '@/test/db'
 import { createOrganization, createPurchaseOrder, startBooks } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { ledgerOf, ledgerRowCount, monthEndOf } from './posting.test-world'
 import { post } from './seam'
 
@@ -126,8 +127,7 @@ describe('goods received post', () => {
     withRollback(async (tx) => {
       const { w, po, day } = await setUp(tx)
       const locked = monthEndOf(day)
-      await tx.execute(sql`update books_settings set locked_through = ${locked}
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, locked)
       const out = await receive(w, po, { lines: delivery(po) })
       expect(out.receipt.reference).toBe('GRN-0001')
       const [entry] = await ledgerOf(tx, w.org.id)

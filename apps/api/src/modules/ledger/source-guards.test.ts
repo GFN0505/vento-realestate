@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ORPCError } from '@orpc/server'
-import { addDays, dueDateText as dueText, subscriptionRef } from '@vento/shared'
+import { addDays, monthLockedMessage, subscriptionRef } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { StaleError } from '@/approvals/errors'
@@ -11,6 +11,7 @@ import { recordRefundDue } from '@/modules/payments/refunds/record-due'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { ledgerReady, startBooks } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { ledgerOf, monthEndOf, type PostingWorld, postingWorld, START } from './posting.test-world'
 import { sourceClosedError } from './seam'
 
@@ -21,14 +22,8 @@ import { sourceClosedError } from './seam'
 // or whose openings aren't sent, takes them as before.
 
 const LOCKED = monthEndOf(TODAY)
-/** Victoria Gardens' books locked through this month (as slice 6's lock will). */
-const lockToday = (w: PostingWorld) =>
-  w.tx
-    .update(booksSettings)
-    .set({ lockedThrough: LOCKED })
-    .where(
-      and(eq(booksSettings.organizationId, w.org.id), eq(booksSettings.entityId, w.victoria.id)),
-    )
+/** Victoria Gardens' books locked through this month, with its event (decision 0075). */
+const lockToday = (w: PostingWorld) => setLockForTest(w.tx, w.org, w.victoria.id, LOCKED)
 
 /** Runs `write` and returns the error it raised (the transaction is then aborted). */
 async function raised(write: () => Promise<unknown>): Promise<unknown> {
@@ -58,8 +53,8 @@ async function receiptCount(w: PostingWorld) {
   return rows.length
 }
 
-const lockedWords = (until: string) =>
-  `The books are locked through ${until}. Pick a later day, or ask Finance to reopen the month.`
+/** The spec's lock words for a record dated today (Finance slice 6 plan §5). */
+const lockedWords = (w: PostingWorld) => monthLockedMessage(w.victoria.name, TODAY, LOCKED)
 
 describe('receipts', () => {
   it('refuses a receipt dated in a locked month in the books’ words, and records nothing', () =>
@@ -70,7 +65,7 @@ describe('receipts', () => {
       await expect(w.record(w.tunde.user, sub, '1000000.00')).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'books_locked' },
-        message: lockedWords(dueText(LOCKED)),
+        message: lockedWords(w),
       })
       expect(await receiptCount(w)).toBe(0)
     }))
@@ -107,7 +102,7 @@ describe('receipts', () => {
       expect(sourceClosedError(error)).toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'books_locked' },
-        message: lockedWords(dueText(LOCKED)),
+        message: lockedWords(w),
       })
     }))
   it('lets an opening receipt dated in a locked month through (its entry is dated the start)', () =>
@@ -210,7 +205,7 @@ describe('refunds due', () => {
         )
       const stale = await raised(() => due(true))
       expect(stale).toBeInstanceOf(StaleError)
-      expect((stale as StaleError).note).toBe(lockedWords(dueText(LOCKED)))
+      expect((stale as StaleError).note).toBe(lockedWords(w))
       const closed = await raised(() => due(false))
       expect(closed).toBeInstanceOf(ORPCError)
       expect(closed).toMatchObject({ code: 'CONFLICT', data: { reason: 'books_locked' } })

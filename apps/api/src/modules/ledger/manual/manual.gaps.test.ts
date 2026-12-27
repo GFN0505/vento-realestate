@@ -27,6 +27,7 @@ import {
   setOverride,
   startBooks,
 } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { clientAs } from '@/test/router-client'
 import { bankAccount, cr, DAY, dr, refused, START, writeEntry } from '../ledger.test-world'
 import { discardDraft, saveDraft } from './draft'
@@ -343,11 +344,9 @@ describe('manual journals: numbering and how a request ends', () => {
       await expireDue(tx, new Date(Date.now() + 8 * 86_400_000), w.org.id)
       expect(await requestStatus(tx, expired.requestId)).toBe('expired')
       const stale = await sentJournal(w)
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, '2026-12-31')
       await refusal(approve(w.ctx.owner, stale.requestId))
-      await tx.execute(sql`update books_settings set locked_through = null
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, null)
 
       const two = await sentJournal(w)
       await approve(w.ctx.owner, two.requestId)
@@ -448,10 +447,9 @@ describe('manual journals: execute re-checks what changed', () => {
   it('month locked: says so in the lock words', () =>
     withRollback(async (tx) => {
       const back = await staleAfter(tx, (w) =>
-        tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-          where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`),
+        setLockForTest(tx, w.org, w.victoria.id, '2026-12-31'),
       )
-      expect(back?.note).toContain('locked through 31 Dec 2026')
+      expect(back?.note).toContain('December 2026 is locked for')
     }))
 
   it('account archived', () =>
@@ -716,8 +714,7 @@ describe('manual journals: the database on its own', () => {
   it('refuses a draft inserted into a locked month', () =>
     withRollback(async (tx) => {
       const w = await manualWorld(tx)
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, '2026-12-31')
       const error = await refused(tx, (inner) =>
         inner.insert(journalDrafts).values({
           organizationId: w.org.id,

@@ -1,9 +1,10 @@
-import { Decimal } from '@vento/shared'
+import { Decimal, monthLockedMessage } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { withRollback } from '@/test/db'
 import { contextFor } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { throwingDb } from '@/test/throwing-db'
 import { ledgerOf, monthEndOf, START } from '../posting.test-world'
 import { post, startCatchUp, unfinishedCatchUps } from '../seam'
@@ -181,14 +182,14 @@ describe('a record on a closed month or an archived account', () => {
       const a = await saleWith(w, 'A-02', w.adaeze.id)
       const r = await w.record(w.tunde.user, a, '1000000.00', { receivedOn: AFTER(2) })
       await w.start()
-      await tx.execute(sql`update books_settings set locked_through = ${monthEndOf(AFTER(2))}::date
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, monthEndOf(AFTER(2)))
       expect(await run(w)).toMatchObject({ outcome: 'stopped', posted: 0 })
       const stop = (await w.progress())?.stop
       expect(stop).toMatchObject({ sourceId: r.receipt.id, label: `receipt ${r.receipt.number}` })
       expect(stop).toMatchObject({
         code: 'books_locked',
-        message: expect.stringContaining('locked through 30 Nov 2026'),
+        // The spec's words, with the receipt's own date ("<Month> is locked for …").
+        message: monthLockedMessage('Victoria Gardens Dev. Ltd', AFTER(2), monthEndOf(AFTER(2))),
       })
       expect(stop?.message).not.toBe('')
       expect(await ledgerOf(tx, w.org.id)).toEqual([])

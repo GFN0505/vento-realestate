@@ -17,6 +17,7 @@ import type { DbOrTx } from '@/db/client'
 import { approvalRequests, auditEvents, journalEntries } from '@/db/schema'
 import { withRollback } from '@/test/db'
 import { contextFor, createCustomRole, createMember, createOrganization } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { rawPair } from '../ledger.raw.test-world'
 import { DAY, settle } from '../ledger.test-world'
 import { getEntry } from '../views/entry'
@@ -58,8 +59,7 @@ const refusal = async (p: Promise<unknown>) => {
 
 /** Locks must end a month (books_settings_locked); null opens the books again. */
 const lockThrough = (tx: DbOrTx, w: ManualWorld, on: string | null) =>
-  tx.execute(sql`update books_settings set locked_through = ${on}
-    where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+  setLockForTest(tx, w.org, w.victoria.id, on)
 
 const switchOff = (tx: DbOrTx, w: ManualWorld, accountId: string) =>
   tx.execute(sql`insert into ledger_account_companies

@@ -1,4 +1,6 @@
+import { openingPositionsLockedMessage } from '@vento/shared'
 import type { DbOrTx } from '@/db/client'
+import { conflict } from '@/lib/errors'
 import { booksClosedError, closedFor, holdBooks, readBooks } from './books'
 import { entriesLines, readLinks } from './links'
 import type { PostCtx } from './post'
@@ -62,7 +64,14 @@ export async function postOpenings(
   const todo = receiptIds.filter((id) => !done.has(id) && !doneFresh.has(id))
   if (todo.length === 0) return { outcome: 'posted', count: 0 }
   const closed = closedFor(books, start, true)
-  if (closed) throw booksClosedError(books, closed)
+  // Dated the start, which is never a month a person can reopen: name the first that can be.
+  if (closed === 'books_locked' && books.lockedThrough) {
+    throw conflict(
+      'books_locked',
+      openingPositionsLockedMessage(books.companyName, books.lockedThrough, start),
+    )
+  }
+  if (closed) throw booksClosedError(books, closed, start)
   const built = await buildAll(tx, organizationId, event, todo, facts, start)
   const accounts = await resolveAccounts(
     tx,

@@ -8,6 +8,7 @@ import {
   LEDGER_SOURCES,
   MIRROR_EVENTS,
   OPENING_STATUSES,
+  PERIOD_LOCK_KINDS,
   POSTING_OUTCOMES,
   POSTING_ROLES,
   VAT_ON_COSTS,
@@ -292,7 +293,7 @@ export const booksSettings = pgTable(
     check(
       'books_settings_locked',
       sql`${t.lockedThrough} is null or (${t.startedAt} is not null
-        and ${t.lockedThrough} >= ${t.ledgerStartOn}
+        and ${t.lockedThrough} > ${t.ledgerStartOn}
         and ${t.lockedThrough} = (date_trunc('month', ${t.lockedThrough}) + interval '1 month - 1 day')::date)`,
     ),
     check('books_settings_version_positive', sql`${t.version} >= 1`),
@@ -829,5 +830,84 @@ export const openingBalanceLines = pgTable(
       sql`${t.memo} is null or char_length(${t.memo}) between 1 and 200`,
     ),
     check('opening_balance_lines_file_row', sql`${t.fileRow} is null or ${t.fileRow} >= 1`),
+  ],
+)
+
+export const periodLockKind = pgEnum('period_lock_kind', PERIOD_LOCK_KINDS)
+
+/**
+ * A company's month locks and reopens (Finance slice 6 plan §3, decision 0075): one append-only
+ * row per move of `books_settings.locked_through`, written in the same transaction (0103's guard
+ * refuses a move without one). A lock keeps what the close checklist showed (keys, states, counts
+ * and amounts only); a reopen its approval request, or the sole-owner mark.
+ */
+export const periodLocks = pgTable(
+  'period_locks',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    kind: periodLockKind().notNull(),
+    /** The days locked or reopened. */
+    spanFrom: date({ mode: 'string' }).notNull(),
+    spanTo: date({ mode: 'string' }).notNull(),
+    /** The lock date before and after (null = nothing locked). */
+    previousThrough: date({ mode: 'string' }),
+    through: date({ mode: 'string' }),
+    reason: text(),
+    openCount: smallint().notNull().default(0),
+    checklist: jsonb()
+      .$type<{ key: string; state: string; count: number | null; amount: string | null }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    approvalRequestId: uuid(),
+    noApprover: boolean().notNull().default(false),
+    byUserId: uuid()
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('period_locks_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'period_locks_books_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [booksSettings.organizationId, booksSettings.entityId],
+    }),
+    foreignKey({
+      name: 'period_locks_approval_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('period_locks_history_idx').on(t.organizationId, t.entityId, t.createdAt.desc()),
+    index('period_locks_approval_idx')
+      .on(t.organizationId, t.approvalRequestId)
+      .where(sql`${t.approvalRequestId} is not null`),
+    index('period_locks_by_user_idx').on(t.byUserId),
+    check(
+      'period_locks_span',
+      sql`${t.spanFrom} <= ${t.spanTo}
+        and ${t.spanTo} = (date_trunc('month', ${t.spanTo}) + interval '1 month - 1 day')::date`,
+    ),
+    check(
+      'period_locks_locked',
+      sql`${t.kind} <> 'locked' or (${t.through} is not null and ${t.through} = ${t.spanTo}
+        and (${t.previousThrough} is null or ${t.through} > ${t.previousThrough})
+        and (${t.openCount} = 0 or ${t.reason} is not null)
+        and ${t.approvalRequestId} is null and not ${t.noApprover})`,
+    ),
+    check(
+      'period_locks_reopened',
+      sql`${t.kind} <> 'reopened' or (${t.previousThrough} is not null
+        and ${t.previousThrough} = ${t.spanTo}
+        and (${t.through} is null or ${t.through} < ${t.previousThrough})
+        and ${t.reason} is not null and ${t.openCount} = 0
+        and (${t.approvalRequestId} is not null or ${t.noApprover}))`,
+    ),
+    check(
+      'period_locks_reason',
+      sql`${t.reason} is null or char_length(${t.reason}) between 3 and 500`,
+    ),
+    check('period_locks_open_count', sql`${t.openCount} between 0 and 100`),
   ],
 )

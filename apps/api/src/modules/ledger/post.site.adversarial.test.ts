@@ -17,6 +17,7 @@ import {
   ledgerReady,
   startBooks,
 } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { ledgerOf, ledgerRowCount, monthEndOf } from './posting.test-world'
 
 // Goods received, adversarially (Finance slice 2 plan §2, §9; decision 0063, owner Q4): phases
@@ -28,8 +29,7 @@ type World = ProcurementWorld
 const Q = 'Entered on the wrong PO'
 
 async function lockedThrough(w: World, entityId: string, day: string | null) {
-  await w.tx.execute(sql`update books_settings set locked_through = ${day}
-    where organization_id = ${w.org.id} and entity_id = ${entityId}`)
+  await setLockForTest(w.tx, w.org, entityId, day)
 }
 
 async function description(w: World, entryId: string) {

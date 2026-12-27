@@ -144,7 +144,7 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   }
   const opening = (OPENING_SOURCES as readonly LedgerSource[]).includes(key.source)
   const closed = closedFor(books, built.entryDate, opening)
-  if (closed) throw booksClosedError(books, closed)
+  if (closed) throw booksClosedError(books, closed, built.entryDate)
   const accounts = await resolveAccounts(tx, ctx, built.lines)
   const [written] = await writeEntries(tx, ctx, entityId, [{ key, built, accounts }])
   if (!written) throw new Error('ledger: the entry was not written')
@@ -193,7 +193,7 @@ export async function postPrepared(
   const events = SAME_KEY[key.event] ?? [key.event]
   if (await readLink(tx, organizationId, key.source, key.id, events)) return { outcome: 'already' }
   const closed = closedFor(books, prepared.entryDate)
-  if (closed) throw booksClosedError(books, closed)
+  if (closed) throw booksClosedError(books, closed, prepared.entryDate)
   const lines = [...prepared.lines]
   const accounts = await resolveAccounts(tx, ctx, lines)
   const built = {

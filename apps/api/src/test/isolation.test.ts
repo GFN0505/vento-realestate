@@ -3114,6 +3114,68 @@ describe('organization isolation: manual journals (Finance slice 5)', { timeout:
     }))
 })
 
+describe('organization isolation: month locking (Finance slice 6)', { timeout: 90_000 }, () => {
+  it("answers not found for another organization's or an out-of-scope company's months, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { closeWorld, lockAs, lockEvents, lockedThrough, DEC } = await import(
+        '@/modules/ledger/close/close.test-world'
+      )
+      const w = await closeWorld(tx)
+      await lockAs(w.ctx.aisha, w, DEC)
+      const victoria = w.victoria.id
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const outsiders = [clientAs(tx, mine.owner).client, clientAs(tx, kemi.user).client]
+      for (const c of outsiders) {
+        const close = c.accounting.close
+        const calls: [string, () => Promise<unknown>][] = [
+          ['close.company', () => close.company({ entityId: victoria })],
+          ['close.checklist', () => close.checklist({ entityId: victoria, through: DEC })],
+          [
+            'close.lock',
+            () =>
+              close.lock({
+                entityId: victoria,
+                through: '2027-01-31',
+                seenLockedThrough: DEC,
+                seenOpen: 0,
+              }),
+          ],
+          [
+            'close.lockMany',
+            () =>
+              close.lockMany({
+                through: '2027-01-31',
+                companies: [{ entityId: victoria, seenLockedThrough: DEC, seenOpen: 0 }],
+              }),
+          ],
+          [
+            'close.reopen',
+            () =>
+              close.reopen({
+                entityId: victoria,
+                from: '2026-12-01',
+                seenLockedThrough: DEC,
+                reason: 'Missed bank charges',
+              }),
+          ],
+        ]
+        for (const [name, call] of calls) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+      // Theirs is as it was: one lock event, December locked, no reopen asked for.
+      expect(await lockEvents(tx, w)).toHaveLength(1)
+      expect(await lockedThrough(tx, w)).toMatchObject({ locked: DEC })
+      const { approvalRequests } = await import('@/db/schema')
+      const asked = await tx
+        .select({ id: approvalRequests.id })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.subjectId, victoria))
+      expect(asked).toEqual([])
+    }))
+})
+
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {

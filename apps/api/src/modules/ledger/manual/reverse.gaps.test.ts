@@ -6,6 +6,7 @@ import type { DbOrTx } from '@/db/client'
 import { approvalRequests, auditEvents, journalEntries, ledgerAccounts } from '@/db/schema'
 import { withRollback } from '@/test/db'
 import { contextFor, createCustomRole, createMember, ledgerReady } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { clientAs } from '@/test/router-client'
 import { bankAccount, DAY } from '../ledger.test-world'
 import { getEntry } from '../views/entry'
@@ -66,8 +67,7 @@ const statusOf = async (tx: DbOrTx, id: string) => {
 }
 
 const lockThrough = (tx: DbOrTx, w: ManualWorld, on: string) =>
-  tx.execute(sql`update books_settings set locked_through = ${on}
-    where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+  setLockForTest(tx, w.org, w.victoria.id, on)
 
 const archiveCompany = (tx: DbOrTx, id: string) =>
   tx.execute(sql`update entities set status = 'archived', archived_at = now() where id = ${id}`)
@@ -191,8 +191,7 @@ describe('Reverse journal: how a request ends', () => {
       const stale = await asked(w, posted.entryId)
       await lockThrough(tx, w, '2026-12-31')
       await reasonOf(approve(w.ctx.musa, stale))
-      await tx.execute(sql`update books_settings set locked_through = null
-        where organization_id = ${w.org.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, null)
       await approve(w.ctx.musa, await asked(w, posted.entryId))
       const [mirror] = await reversalsOf(tx, posted.entryId)
       expect(mirror?.number).toBe(posted.number + 1)

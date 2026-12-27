@@ -3766,6 +3766,109 @@ describe('permissions matrix: manual journals', MATRIX, () => {
 })
 
 /**
+ * Accounting: month locking (Finance slice 6 plan §6, §9). The page and the checklist need
+ * Accounting view; lock, lock many and reopen need Accounting edit; all at company level (a
+ * project-limited member gets FORBIDDEN `company_level_required`), and `finance.close` off answers
+ * NOT_FOUND before any permission. Past the gate a refusal (CONFLICT, BAD_REQUEST) or PR 2's
+ * not-yet-built procedures (NOT_FOUND) count as passing it.
+ */
+describe('permissions matrix: month locking', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (['CONFLICT', 'BAD_REQUEST', 'NOT_FOUND'].includes(e.code ?? '')) return 'allowed'
+      throw error
+    }
+  }
+  async function closeCases(tx: DbOrTx) {
+    const { closeWorld } = await import('@/modules/ledger/close/close.test-world')
+    return closeWorld(tx)
+  }
+  type Cases = Awaited<ReturnType<typeof closeCases>>
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    w: Cases,
+  ): [string, 'view' | 'edit', () => Promise<unknown>][] => {
+    const entityId = w.victoria.id
+    const close = c.accounting.close
+    // November 2027 hasn't ended: a lock past the gate is refused, never written.
+    const through = '2027-11-30'
+    return [
+      ['close.overview', 'view', () => close.overview({})],
+      ['close.company', 'view', () => close.company({ entityId })],
+      ['close.checklist', 'view', () => close.checklist({ entityId, through })],
+      [
+        'close.lock',
+        'edit',
+        () => close.lock({ entityId, through, seenLockedThrough: null, seenOpen: 0 }),
+      ],
+      [
+        'close.lockMany',
+        'edit',
+        () =>
+          close.lockMany({
+            through,
+            companies: [{ entityId, seenLockedThrough: null, seenOpen: 0 }],
+          }),
+      ],
+      [
+        'close.reopen',
+        'edit',
+        () =>
+          close.reopen({
+            entityId,
+            from: '2026-12-01',
+            seenLockedThrough: '2026-12-31',
+            reason: 'Missed bank charges',
+          }),
+      ],
+    ]
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const w = await closeCases(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, w)) {
+        const allowed = defaultRoleAllows(role, 'accounting', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('refuses a project-limited finance member at company level', () =>
+    withRollback(async (tx) => {
+      const w = await closeCases(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      for (const [name, , call] of calls(clientAs(tx, halima.user).client, w)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when month locking is off', () =>
+    withRollback(async (tx) => {
+      const w = await closeCases(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.close', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, w)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
  * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
  * need Accounting view at company level: a member limited to projects gets FORBIDDEN
  * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.

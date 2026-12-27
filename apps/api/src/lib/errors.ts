@@ -287,6 +287,9 @@ export type GuardName =
   // Finance slice 3 (0093): starting the books.
   | 'opening_balances_flow'
   | 'opening_balance_lines_draft'
+  // Finance slice 6 (0103): month locks move only with their record.
+  | 'books_settings_lock_moves'
+  | 'period_locks_append_only'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

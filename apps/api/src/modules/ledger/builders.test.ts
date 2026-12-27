@@ -296,11 +296,28 @@ describe('books and Lagos days', () => {
   })
 
   it('names the company and its first day when a record is dated before the start', () => {
-    const error = booksClosedError(books(), 'books_before_start')
+    const error = booksClosedError(books(), 'books_before_start', '2026-11-15')
     expect(error.message).toBe(
       'Books for Victoria Gardens Dev. Ltd in Vento Real Estate start on 1 Dec 2026. Date it later, or ask your accountant to adjust the opening balances.',
     )
     expect(error.data).toMatchObject({ reason: 'books_before_start' })
+  })
+
+  it('words a locked month as the spec does: the month typed, then the month after the lock', () => {
+    const b = books({ lockedThrough: '2026-10-31' })
+    expect(booksClosedError(b, 'books_locked', '2026-10-15').message).toBe(
+      'October 2026 is locked for Victoria Gardens Dev. Ltd. Date it in November or ask for October to be reopened.',
+    )
+    expect(booksClosedError(b, 'books_locked', null).message).toBe(
+      'That month is locked for Victoria Gardens Dev. Ltd. Date it in November or ask for it to be reopened.',
+    )
+    const yearEnd = books({ lockedThrough: '2026-12-31' })
+    expect(booksClosedError(yearEnd, 'books_locked', '2026-12-05').message).toBe(
+      'December 2026 is locked for Victoria Gardens Dev. Ltd. Date it in January 2027 or ask for December to be reopened.',
+    )
+    expect(booksClosedError(yearEnd, 'books_locked', '2026-12-05').data).toMatchObject({
+      reason: 'books_locked',
+    })
   })
 
   it('finds the first open day for goods received', () => {

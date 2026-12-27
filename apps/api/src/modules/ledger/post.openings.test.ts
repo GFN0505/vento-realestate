@@ -1,5 +1,5 @@
-import { addDays, dueDateText } from '@vento/shared'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { addDays, openingPositionsLockedMessage } from '@vento/shared'
+import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { booksSettings, importJobs, postingLinks, receipts, subscriptions } from '@/db/schema'
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/modules/sales/register-import/register-import.test-world'
 import { withRollback } from '@/test/db'
 import { ledgerReady, startBooks } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { post } from './post'
 import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.test-world'
 import { postedNaming } from './seam'
@@ -22,6 +23,8 @@ import { postedNaming } from './seam'
 // deletes the sales and buyers the lines name; an import before the start posts nothing.
 
 const START = addDays(TODAY, -30)
+/** The first month-end after the start: a lock must be strictly after it (0102). */
+const LOCKED = monthEndOf(addDays(START, 1))
 
 async function imported(w: RegisterWorld, rows = [soldRow(1), soldRow(2)]) {
   const c = w.client()
@@ -161,7 +164,7 @@ describe('opening positions post', () => {
     withRollback(async (tx) => {
       const w = await registerWorld(tx)
       const { jobId } = await imported(w, [soldRow(1)])
-      await started(w, monthEndOf(START))
+      await started(w, LOCKED)
       // Just the covered link: nothing posts.
       expect(await ledgerRowCount(tx, w.org.id)).toBe(1)
       await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
@@ -174,12 +177,12 @@ describe('opening positions post', () => {
   it('an import into a locked start is refused whole, saying Finance reopens it (owner, 24 Dec)', () =>
     withRollback(async (tx) => {
       const w = await registerWorld(tx)
-      await started(w, monthEndOf(START))
+      await started(w, LOCKED)
       const before = await tableCounts(tx, w.org.id)
       await expect(imported(w, [soldRow(1)])).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'books_locked' },
-        message: `Paid to date goes into the books on their start, ${dueDateText(START)}, and that month is locked. Ask Finance to reopen it to import.`,
+        message: openingPositionsLockedMessage(w.victoria.name, LOCKED, START),
       })
       expect(await tableCounts(tx, w.org.id)).toEqual(before)
     }))
@@ -189,12 +192,11 @@ describe('opening positions post', () => {
       const w = await registerWorld(tx)
       await started(w)
       const { jobId } = await imported(w, [soldRow(1)])
-      await tx.execute(sql`update books_settings set locked_through = ${monthEndOf(START)}
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'books_locked' },
-        message: `Paid to date came into the books on their start, ${dueDateText(START)}, and that month is locked. Ask Finance to reopen it to undo this import.`,
+        message: openingPositionsLockedMessage(w.victoria.name, LOCKED, START),
       })
     }))
 

@@ -1,5 +1,12 @@
 import { ORPCError } from '@orpc/server'
-import { addDays, booksBeforeStartMessage, dueDateText, MONTHS } from '@vento/shared'
+import {
+  addDays,
+  booksBeforeStartMessage,
+  dueDateText,
+  MONTHS,
+  monthLockedMessage,
+  monthLockedNoDayMessage,
+} from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { conflict, guardDetail, isGuardViolation } from '@/lib/errors'
@@ -79,14 +86,16 @@ export function closedFor(books: Books | null, on: string, opening = false): Boo
   return null
 }
 
-/** The refusal a person sees, naming the first day they can use. */
-export function booksClosedError(books: Books, reason: BooksClosed) {
+/**
+ * The refusal a person sees: for the lock, the spec's words with the month of `on` (the date
+ * typed or checked) and the month after the lock; for the start, the first day the books take.
+ */
+export function booksClosedError(books: Books, reason: BooksClosed, on: string | null) {
   if (reason === 'books_locked') {
-    const until = dueDateText(books.lockedThrough ?? '')
-    return conflict(
-      'books_locked',
-      `The books are locked through ${until}. Pick a later day, or ask Finance to reopen the month.`,
-    )
+    const message = books.lockedThrough
+      ? monthLockedMessage(books.companyName, on, books.lockedThrough)
+      : monthLockedNoDayMessage(books.companyName)
+    return conflict('books_locked', message)
   }
   const first = books.ledgerStartOn ? dueDateText(addDays(books.ledgerStartOn, 1)) : ''
   return conflict('books_before_start', booksBeforeStartMessage(books.companyName, first))
@@ -162,7 +171,7 @@ export async function assertOpen(
   await holdBooks(tx, input.organizationId, input.entityId)
   const books = await readBooks(tx, input.organizationId, input.entityId)
   const reason = closedFor(books, input.on, input.opening)
-  if (books && reason) throw booksClosedError(books, reason)
+  if (books && reason) throw booksClosedError(books, reason, input.on)
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -174,12 +183,16 @@ function isDay(v: unknown): v is string {
 }
 
 /**
- * The hint as 0093 writes it, `{"on": day, "company": name}`; 0091's plain day before that. Any
- * other shape (`{}`, `[]`, `null`, a stray word) gives no day, so the words leave it out rather
- * than throw.
+ * The hint as 0103 writes it, `{"on": day, "company": name, "date": day typed}`; 0093's without
+ * `date`; 0091's plain day before that. Any other shape (`{}`, `[]`, `null`, a stray word) gives
+ * no day, so the words leave it out rather than throw.
  */
-export function readHint(hint: string): { on: string | null; company: string } {
-  const fallback = { on: isDay(hint) ? hint : null, company: 'this company' }
+export function readHint(hint: string): {
+  on: string | null
+  company: string
+  date: string | null
+} {
+  const fallback = { on: isDay(hint) ? hint : null, company: 'this company', date: null }
   let parsed: unknown
   try {
     parsed = JSON.parse(hint)
@@ -187,26 +200,27 @@ export function readHint(hint: string): { on: string | null; company: string } {
     return fallback
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback
-  const { on, company } = parsed as { on?: unknown; company?: unknown }
+  const { on, company, date } = parsed as { on?: unknown; company?: unknown; date?: unknown }
   return {
     on: isDay(on) ? on : null,
     company: typeof company === 'string' && company.trim() !== '' ? company : 'this company',
+    date: isDay(date) ? date : null,
   }
 }
 
 /**
- * The source guard (0093 `ledger_source_open`) as the CONFLICT assertOpen throws, or null for
+ * The source guard (0103 `ledger_source_open`) as the CONFLICT assertOpen throws, or null for
  * any other error. The service checks first under the same lock, so this maps a forgotten path,
- * in the same words: the hint names the day and the company.
+ * in the same words: the hint names the lock or start day, the company and the date typed.
  */
 export function sourceClosedError(error: unknown) {
   if (!isGuardViolation(error, 'ledger_source_open')) return null
   const { detail, hint = '' } = guardDetail(error)
   const reason: BooksClosed = detail === 'books_locked' ? 'books_locked' : 'books_before_start'
-  const { on, company } = readHint(hint)
+  const { on, company, date } = readHint(hint)
   if (on === null) {
     return reason === 'books_locked'
-      ? conflict(reason, BOOKS_LOCKED_NO_DAY)
+      ? conflict(reason, monthLockedNoDayMessage(company))
       : conflict(reason, booksBeforeStartNoDay(company))
   }
   return booksClosedError(
@@ -218,12 +232,11 @@ export function sourceClosedError(error: unknown) {
       startedAt: null,
     },
     reason,
+    date,
   )
 }
 
 // With no day to name (a hint of the wrong shape): the same advice, without the date.
-const BOOKS_LOCKED_NO_DAY =
-  'The books are locked for that day. Pick a later day, or ask Finance to reopen the month.'
 const booksBeforeStartNoDay = (company: string) =>
   `That day is before the books for ${company} in Vento Real Estate start. Date it later, or ask your accountant to adjust the opening balances.`
 

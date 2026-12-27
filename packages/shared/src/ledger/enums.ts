@@ -124,6 +124,10 @@ export type VatOnCosts = (typeof VAT_ON_COSTS)[number]
 export const OPENING_STATUSES = ['draft', 'sent', 'posted'] as const
 export type OpeningStatus = (typeof OPENING_STATUSES)[number]
 
+/** A row of a company's month-lock history (Finance slice 6, decision 0075). */
+export const PERIOD_LOCK_KINDS = ['locked', 'reopened'] as const
+export type PeriodLockKind = (typeof PERIOD_LOCK_KINDS)[number]
+
 /** What a company's books are, from its settings row (not stored: plan §2 Lifecycles). */
 export const BOOKS_STATES = ['not_started', 'sent', 'started'] as const
 export type BooksState = (typeof BOOKS_STATES)[number]

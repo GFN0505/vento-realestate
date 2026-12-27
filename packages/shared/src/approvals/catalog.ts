@@ -85,6 +85,7 @@ export const APPROVAL_ACTION_KEYS = [
   'sales.schedule.reschedule',
   'finance.opening_balances.post',
   'finance.journal.post',
+  'finance.period.reopen',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -327,6 +328,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
           ? `Approve ${s.amountText} journal`
           : 'Approve journal',
     defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Finance slice 6 (plan §6, decisions 0063 and 0075): locking only restricts, so it needs no
+  // approval; reopening changes figures the outside accountant already has, so it does. A sole
+  // owner confirms their own (audited as such); with no rule it's refused.
+  'finance.period.reopen': {
+    module: 'accounting',
+    companyLevel: true,
+    feature: 'finance.close',
+    label: 'Reopen a month',
+    doing: 'Reopening a month',
+    chip: 'Books',
+    hasAmount: false,
+    irreversible: false,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.actionLabel ? `Approve: ${s.actionLabel}` : 'Approve reopening'),
+    defaults: [{ minAmount: null, steps: [['owner']] }],
   },
 }
 

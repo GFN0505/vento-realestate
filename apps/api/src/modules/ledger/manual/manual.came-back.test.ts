@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { cancelRequest, expireDue } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { withRollback } from '@/test/db'
+import { setLockForTest } from '@/test/lock-books'
 import { approve, type ManualWorld, manualWorld, reject, sentJournal } from './manual.test-world'
 import { getDraft, listDrafts } from './read'
 
@@ -17,8 +18,7 @@ const list = (w: ManualWorld) =>
 const rowOf = async (w: ManualWorld, id: string) => (await list(w)).items.find((r) => r.id === id)
 
 const lockThrough = (tx: DbOrTx, w: ManualWorld, on: string) =>
-  tx.execute(sql`update books_settings set locked_through = ${on}
-    where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+  setLockForTest(tx, w.org, w.victoria.id, on)
 
 describe('a draft that came back', () => {
   it('shows who sent it back, their note and when, on the row and the sheet', () =>

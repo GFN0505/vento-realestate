@@ -141,6 +141,7 @@ import { incomingKey, keptKey, type Storage } from '@/storage'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { SEEDED_COORDINATE_SYSTEMS, type SeededSystemCode, systemRow } from './coordinate-systems'
 import { uniqueEmail, uniqueSuffix } from './db'
+import { setLockForTest } from './lock-books'
 
 // Meets every password rule; apps/web/e2e signs up with the same literal.
 export const TEST_PASSWORD = 'Parkview-gate-2026'
@@ -2404,7 +2405,6 @@ export async function startBooks(
     ledgerStartOn: options.startOn,
     openingSentAt: new Date(),
     startedAt: new Date(),
-    lockedThrough: options.lockedThrough ?? null,
   }
   await db
     .insert(booksSettings)
@@ -2413,6 +2413,8 @@ export async function startBooks(
       target: [booksSettings.organizationId, booksSettings.entityId],
       set: values,
     })
+  // The lock moves only with its event (decision 0075), so it is set the way the database allows.
+  await setLockForTest(db, org, entityId, options.lockedThrough ?? null)
   const company = { organizationId: org.id, entityId, startOn: options.startOn }
   await writeCoveredLinks(db, { ...company, countedGrnIds: await countedGrnIds(db, company) })
 }

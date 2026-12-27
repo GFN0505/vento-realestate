@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { addDays } from '@vento/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { approvalRequests, booksSettings, receiptReversals } from '@/db/schema'
+import { approvalRequests, receiptReversals } from '@/db/schema'
 import { isGuardViolation, isUniqueViolation } from '@/lib/errors'
 import { booksOpenOrStale, closedOr } from '@/modules/payments/ledger-seam'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { createOrganization, startBooks } from '@/test/factories'
-import { ledgerOf, monthEndOf, type PostingWorld, postingWorld, START } from './posting.test-world'
+import { setLockForTest } from '@/test/lock-books'
+import { ledgerOf, monthEndOf, postingWorld, START } from './posting.test-world'
 import { sourceClosedError } from './seam'
 
 // 0091 adversarially (Finance slice 2 plan §3, §9, §10; decisions 0057 and 0063): the boundary
@@ -44,18 +45,6 @@ function cloneRow(tx: DbOrTx, table: string, id: string, changes: Record<string,
   `)
 }
 
-const setBooks = (
-  tx: DbOrTx,
-  w: PostingWorld,
-  values: Partial<typeof booksSettings.$inferInsert>,
-) =>
-  tx
-    .update(booksSettings)
-    .set(values)
-    .where(
-      and(eq(booksSettings.organizationId, w.org.id), eq(booksSettings.entityId, w.victoria.id)),
-    )
-
 describe('the guard function at its boundaries', () => {
   it('lock day inclusive, the day after open; start day refused only once the openings are sent', () =>
     withRollback(async (tx) => {
@@ -64,7 +53,7 @@ describe('the guard function at its boundaries', () => {
       const on = (d: string) => check(tx, w.org.id, w.victoria.id, d)
       expect(isGuardViolation(await attempt(tx, () => on(LOCKED)), 'ledger_source_open')).toBe(true)
       await expect(on(addDays(LOCKED, 1))).resolves.toBeTruthy()
-      await setBooks(tx, w, { lockedThrough: null })
+      await setLockForTest(tx, w.org, w.victoria.id, null)
       expect(isGuardViolation(await attempt(tx, () => on(START)), 'ledger_source_open')).toBe(true)
       await expect(on(addDays(START, 1))).resolves.toBeTruthy()
     }))
@@ -126,7 +115,7 @@ describe('the triggers on raw writes', () => {
       const sub = await w.paidSale('A-02')
       const { refundId } = await w.endWithRefund(sub, 'cancelled')
       const first = await w.pay(w.tunde.user, refundId, '100000.00')
-      await setBooks(tx, w, { lockedThrough: LOCKED })
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       const error = (await attempt(tx, (inner) =>
         cloneRow(inner, 'refund_payments', first.payment.id, {
           request_key: randomUUID(),
@@ -150,7 +139,7 @@ describe('the triggers on raw writes', () => {
         note: 'Wrong buyer',
       })
       if (out.status !== 'pending') throw new Error('expected pending')
-      await setBooks(tx, w, { lockedThrough: LOCKED })
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       const row = (createdAt: Date) => (inner: DbOrTx) =>
         inner.insert(receiptReversals).values({
           organizationId: w.org.id,
@@ -216,7 +205,7 @@ describe('the mapping inside and outside an approval', () => {
   it('a reversal run at once into a locked day is a CONFLICT, in an approval a StaleError', () =>
     withRollback(async (tx) => {
       const w = await postingWorld(tx)
-      await setBooks(tx, w, { lockedThrough: LOCKED })
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       const input = { organizationId: w.org.id, entityId: w.victoria.id, on: TODAY }
       const stale = await raised(() => booksOpenOrStale(tx, input, true))
       expect(stale).toMatchObject({ name: 'StaleError', note: expect.stringContaining('locked') })
@@ -265,7 +254,7 @@ describe('the mapping inside and outside an approval', () => {
   it('a different organization’s id never trips the guard of this one', () =>
     withRollback(async (tx) => {
       const w = await postingWorld(tx)
-      await setBooks(tx, w, { lockedThrough: LOCKED })
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       const other = await createOrganization(tx)
       await expect(
         booksOpenOrStale(

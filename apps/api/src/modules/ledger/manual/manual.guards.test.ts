@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { withRollback } from '@/test/db'
+import { setLockForTest } from '@/test/lock-books'
 import { cr, DAY, dr, writeEntry } from '../ledger.test-world'
 import { saveDraft } from './draft'
 import { approve, draftInput, manualWorld, sentJournal } from './manual.test-world'
@@ -135,8 +136,7 @@ describe('journal_drafts guards', () => {
           sql`update journal_drafts set entry_on = '2026-11-01' where id = ${draft.id}`,
         ),
       ).not.toBeNull()
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, '2026-12-31')
       expect(
         await refused(
           tx,
