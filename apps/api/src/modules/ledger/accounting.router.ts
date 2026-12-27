@@ -1,7 +1,6 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
-import { notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
@@ -15,7 +14,10 @@ import {
   switchAccount,
 } from './chart.service'
 import { listChart } from './chart-read'
+import { closeChecklistOf } from './close/checklist-read'
 import { lockCompany } from './close/lock'
+import { lockMany } from './close/lock-many'
+import { closeOverview } from './close/overview'
 import { requestReopen } from './close/reopen'
 import { closeCompany } from './close/status'
 import { discardDraft, saveDraft } from './manual/draft'
@@ -286,16 +288,13 @@ export const accountingRouter = {
       .use(exportLimit)
       .handler(({ context, input }) => exportTrialBalance(serviceContext(context), input)),
   },
-  // Month locking rides `finance.close`. The overview, the checklist and lock many are built in
-  // slice 6 PR 2 (plan §10); until then they have their guards and find nothing.
+  // Month locking rides `finance.close` (Finance slice 6 plan §5 "Router").
   close: {
     overview: member.accounting.close.overview
       .use(closeView)
       .use(companyLevel)
       .use(closeRead)
-      .handler(() => {
-        throw notFound()
-      }),
+      .handler(({ context }) => closeOverview(serviceContext(context))),
     company: member.accounting.close.company
       .use(closeView)
       .use(companyLevel)
@@ -305,9 +304,7 @@ export const accountingRouter = {
       .use(closeView)
       .use(companyLevel)
       .use(closeRead)
-      .handler(() => {
-        throw notFound()
-      }),
+      .handler(({ context, input }) => closeChecklistOf(serviceContext(context), input)),
     lock: member.accounting.close.lock
       .use(closeEdit)
       .use(companyLevel)
@@ -317,9 +314,7 @@ export const accountingRouter = {
       .use(closeEdit)
       .use(companyLevel)
       .use(closeMany)
-      .handler(() => {
-        throw notFound()
-      }),
+      .handler(({ context, input }) => lockMany(serviceContext(context), input)),
     reopen: member.accounting.close.reopen
       .use(closeEdit)
       .use(companyLevel)

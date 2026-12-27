@@ -62,7 +62,15 @@ describe('locking with open items', T, () => {
   it('locks when fewer are open than seen, keeping keys, states, counts and amounts only', () =>
     withRollback(async (tx) => {
       const w = await closeWorld(tx)
-      await lockAs(w.ctx.aisha, w, DEC, { seenOpen: 3, reason: '  Signed off  ' })
+      await lockAs(w.ctx.aisha, w, DEC, {
+        seenOpen: 3,
+        seenItems: [
+          { key: 'aml_holds', amount: '14000000.00' },
+          { key: 'between_companies', amount: null },
+          { key: 'suspense', amount: '10.00' },
+        ],
+        reason: '  Signed off  ',
+      })
       const [event] = await lockEvents(tx, w)
       expect(event).toMatchObject({ openCount: 2, reason: 'Signed off' })
       expect(event?.checklist).toEqual([

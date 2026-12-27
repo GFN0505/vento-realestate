@@ -1,7 +1,9 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
 import { ledgerOf } from '@/modules/ledger/posting.test-world'
 import { withRollback } from '@/test/db'
+import { contextFor } from '@/test/factories'
 import { approvalRequests, booksSettings, openingBalances } from './schema'
 import { seedBooks } from './seed-books'
 import { seedLedger } from './seed-ledger'
@@ -144,5 +146,33 @@ describe('seedBooks', { timeout: 120_000 }, () => {
         'Cr 3010 10000000.00',
         'Cr 2430 25000000.00',
       ])
+    }))
+
+  it('leaves every close checklist item done as at 31 Dec 2026 but Kelechi’s held cash, nothing locked', () =>
+    withRollback(async (tx) => {
+      const w = await threadWorld(tx)
+      await seedLedger(tx, { organizationId: w.org.id, owner: w.org.owner })
+      await seedBooks(tx, {
+        organizationId: w.org.id,
+        aisha: w.aisha.user,
+        owner: w.org.owner,
+        storage: w.storage,
+      })
+      const ctx = await contextFor(tx, w.org.owner, w.org)
+      const books = await tx
+        .select({ entityId: booksSettings.entityId, locked: booksSettings.lockedThrough })
+        .from(booksSettings)
+        .where(eq(booksSettings.organizationId, w.org.id))
+      for (const b of books) {
+        expect(b.locked).toBeNull()
+        const list = await closeChecklistOf(ctx, { entityId: b.entityId, through: '2026-12-31' })
+        // The seed holds Kelechi's ₦6m cash for AML review (seed-receipts.ts): the one open item.
+        const open = list.items.filter((i) => i.state !== 'done').map((i) => [i.key, i.detail])
+        expect(open, list.companyName).toEqual(
+          list.companyName === 'Lekki Pearl Estates Ltd'
+            ? [['aml_holds', '1 receipt held for AML review · ₦6,000,000.00']]
+            : [],
+        )
+      }
     }))
 })

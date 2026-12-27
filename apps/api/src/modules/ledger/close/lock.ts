@@ -3,6 +3,7 @@ import {
   alreadyLockedMessage,
   beforeBooksMessage,
   checklistChangedMessage,
+  checklistItemsChangedMessage,
   isMonthEnd,
   type LockInput,
   type LockResult,
@@ -31,7 +32,8 @@ import { badRequest, conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { holdBooks } from '../books'
 import { type Company, companyInScopeForRead } from '../openings/round'
-import { availableChecks, type ChecklistRun, runChecklist, seenOf } from './checklist/run'
+import { type ChecklistRun, seenOf } from './checklist/run'
+import { checksFor } from './checklist-read'
 import { companyLockFor, pendingReopen } from './status'
 
 // **Lock through** a month-end (Finance slice 6 plan §5 "Lock", decisions 0063 and 0075):
@@ -96,26 +98,14 @@ export async function liveCompany(
 }
 
 /** The checklist a lock through `through` would see, in its own consistent read. */
-async function checklistFor(ctx: LockCtx, company: Company, through: string) {
-  return consistentRead(ctx.db, async (tx) => {
-    const result = await tx.execute<{ start: string | null; locked: string | null }>(sql`
-      select ledger_start_on::text as start, locked_through::text as locked from books_settings
-      where organization_id = ${ctx.organizationId} and entity_id = ${company.id}`)
-    const row = result.rows[0]
-    if (!row?.start) return null
-    const span = spanOf(row.locked, row.start, through)
-    const scope = {
-      organizationId: ctx.organizationId,
-      entityId: company.id,
-      companyName: company.name,
-      span,
-      startOn: row.start,
-    }
-    return { span, run: await runChecklist(tx, scope, availableChecks(ctx.features)) }
-  })
+function checklistFor(ctx: LockCtx, company: Company, through: string) {
+  return consistentRead(ctx.db, (tx) => checksFor(tx, ctx, company, through))
 }
 
-/** Open items need a reason; more open than the person saw sends them back to the list. */
+/**
+ * Open items need a reason. The person must have seen what's open now: more open than they saw,
+ * an open item they didn't see, or an open amount that moved since sends them back to the list.
+ */
 function assertSeen(run: ChecklistRun, input: LockInput) {
   if (run.open > 0 && !input.reason?.trim()) {
     throw badRequest('reason_required', lockReasonRequiredMessage(run.open))
@@ -123,6 +113,11 @@ function assertSeen(run: ChecklistRun, input: LockInput) {
   if (run.open > input.seenOpen) {
     throw conflict('checklist_changed', checklistChangedMessage(run.open, input.seenOpen))
   }
+  const seen = new Map((input.seenItems ?? []).map((i) => [i.key, i.amount]))
+  const moved = run.items.some(
+    (i) => i.state !== 'done' && (!seen.has(i.key) || seen.get(i.key) !== i.amount),
+  )
+  if (moved) throw conflict('checklist_changed', checklistItemsChangedMessage)
 }
 
 /** Step 5's checks, in the plan's order, under the books row's lock. */
@@ -211,6 +206,34 @@ export async function lockInTx(
   return span
 }
 
+/**
+ * One company's lock, steps 1–6: its checklist in its own read, then its own write transaction.
+ * Lock many calls it once per company, so one company's refusal or wait never holds the others.
+ */
+export async function lockOne(
+  ctx: LockCtx,
+  input: LockInput,
+  today: string,
+  o: { reasonOnlyIfOpen?: boolean } = {},
+) {
+  const seen = await liveCompany(ctx.db, ctx, input.entityId)
+  const checked = await checklistFor(ctx, seen, input.through)
+  // Already locked wins over the list: nothing would change, so there is nothing to check.
+  if (checked.kind === 'ready' && checked.locked !== null && checked.locked >= input.through) {
+    throw conflict('already_locked', alreadyLockedMessage(input.through, seen.name))
+  }
+  // Not started or before the books: the write's checks refuse it in words, under the lock.
+  const run = checked.kind === 'ready' ? checked.run : { items: [], done: 0, open: 0, total: 0 }
+  if (checked.kind === 'ready') assertSeen(run, input)
+  // Lock many shares one reason across companies: kept only where something was open (owner Q7).
+  const kept = o.reasonOnlyIfOpen && run.open === 0 ? { ...input, reason: undefined } : input
+  const span = await ctx.db.transaction(async (tx) => {
+    const company = await liveCompany(tx, ctx, input.entityId)
+    return lockInTx(tx, ctx, company, kept, run, today)
+  })
+  return { span, company: seen }
+}
+
 /** `close.lock`: locks the company through `input.through`. */
 export async function lockCompany(
   ctx: LockCtx,
@@ -218,14 +241,7 @@ export async function lockCompany(
   today: string = lagosTodayIso(),
 ): Promise<LockResult> {
   if (!isMonthEnd(input.through)) throw badRequest('not_month_end', NOT_MONTH_END_MESSAGE)
-  const seen = await liveCompany(ctx.db, ctx, input.entityId)
-  const checked = await checklistFor(ctx, seen, input.through)
-  if (checked) assertSeen(checked.run, input)
-  const run = checked?.run ?? { items: [], done: 0, open: 0, total: 0 }
-  const span = await ctx.db.transaction(async (tx) => {
-    const company = await liveCompany(tx, ctx, input.entityId)
-    return lockInTx(tx, ctx, company, input, run, today)
-  })
+  const { span } = await lockOne(ctx, input, today)
   const company = await companyInScopeForRead(ctx.db, ctx, input.entityId)
   return {
     company: await companyLockFor(ctx.db, ctx, company, today),

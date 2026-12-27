@@ -1,6 +1,7 @@
 export * from './between'
 export * from './books'
 export * from './chart-template'
+export * from './close-words'
 export * from './enums'
 export * from './manual'
 export * from './month-lock'

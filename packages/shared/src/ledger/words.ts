@@ -706,6 +706,10 @@ export const lockReasonRequiredMessage = (open: number): string =>
   `Say why you're locking with ${items(open)}.`
 
 /** "3 items are open now, not 2. Check the list and lock again." */
+/** An open item that wasn't open when the person looked, or an open amount that moved since. */
+export const checklistItemsChangedMessage =
+  'The open items changed since you looked. Check the list and lock again.'
+
 export const checklistChangedMessage = (now: number, seen: number): string =>
   `${now} ${now === 1 ? 'item is' : 'items are'} open now, not ${seen}. Check the list and lock again.`
 

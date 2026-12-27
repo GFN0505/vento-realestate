@@ -191,11 +191,14 @@ companyLock = z.object({ entityId: id, companyName: z.string(), state: booksView
 overviewRow = companyLock.pick({ entityId, companyName, state, lockedThrough, blocked, reopenWaiting })
   .extend({ next: monthSpan.nullable() })
 overview = z.object({ through: isoDate.nullable(), label: z.string().nullable(), rows: z.array(overviewRow) })
+seenOpenItems = z.array(z.strictObject({ key: closeCheckKey, amount: signedTotal.nullable() }))
+  .max(8).default([])   // PR 2 review: the open (or unchecked) items the person saw
 lockInput = z.strictObject({ entityId: id, through: isoDate, seenLockedThrough: isoDate.nullable(),
-  seenOpen: z.number().int().min(0).max(100), reason: z.string().trim().min(3).max(500).optional() })
+  seenOpen: z.number().int().min(0).max(100), seenItems: seenOpenItems,
+  reason: z.string().trim().min(3).max(500).optional() })
 lockManyInput = z.strictObject({ through: isoDate, reason: z.string().trim().min(3).max(500).optional(),
   companies: z.array(z.strictObject({ entityId: id, seenLockedThrough: isoDate.nullable(),
-    seenOpen: z.number().int().min(0).max(100) })).min(1).max(50) })
+    seenOpen: z.number().int().min(0).max(100), seenItems: seenOpenItems })).min(1).max(50) })
 lockManyResult = z.object({ results: z.array(z.object({ entityId: id, companyName: z.string(),
   outcome: z.enum(['locked','already','skipped']), message: z.string().nullable() })), notice: z.string() })
 reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: isoDate,
@@ -228,7 +231,7 @@ reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: i
 **Lock (`close/lock.ts`)**, `lockCompany(ctx, input)`:
 1. `companyInScope`. Validate `through` is a month-end.
 2. Work out the checklist for `spanOf(locked_through, start, through)` in its own read (`consistentRead`), **before** the write transaction, so postings are never held back while it runs (see Checklist below).
-3. `open > 0` and no reason: BAD_REQUEST `reason_required`. `open > seenOpen`: CONFLICT `checklist_changed`.
+3. Already locked through `through` (as the read saw it): CONFLICT `already_locked`, before anything about the list (lock many reports it as *already*). `open > 0` and no reason: BAD_REQUEST `reason_required`. `open > seenOpen`: CONFLICT `checklist_changed`. **Tightened in PR 2 (review):** also `checklist_changed` ("The open items changed since you looked. Check the list and lock again.") when an item open now (or unchecked) isn't in `seenItems`, or its amount differs from the one seen; the lock sheet sends every open item's key and amount as shown. A count alone let a different item, or a bigger amount, through.
 4. Open the write transaction: `holdBooks`, then `select … from books_settings … for update`.
 5. Re-check under the lock, in this order: started; catch-up finished and not stopped; `locked_through` equals `seenLockedThrough` (else `lock_changed`, or `already_locked` when it already covers `through`); `through > ledger_start_on`; `through < monthStartOf(lagosToday)`; no pending reopen (`reopen_waiting`).
 6. Insert the `period_locks` row (`kind locked`, span, previous, through, reason, `open_count`, the snapshot), then update `locked_through` (the 0103 guard checks the pair). `books_settings.version` is not bumped (it guards the Books settings form, which never writes `locked_through`; PR 1 asserts that).
@@ -461,6 +464,7 @@ reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: i
   - J-FIN-08: steps 1 and 3 built; step 1's list says which items are in R1; status "built (checklist and lock; revaluation with slice 7; statements with slice 15)"; test `e2e/finance/period-lock.spec.ts`.
   - J-FIN-01 and J-SAL-07 *Watch for*: the spec's lock words; an ending dated in a locked month is refused when asked.
   - J-ALL-00 step 17: "Month end (from 1 Jan 2027 on the seed): Aisha locks December …" (Q9).
+- **Help notes from PR 2:** a member limited to some companies can see a different checklist from a group-wide one: a pair with a company they can't see is *unchecked*, and *unchecked* counts as open (a lock needs a reason). *Construction cost* compares 1420's goods-received postings since the start with the deliveries behind them, not with a figure Projects holds on its own; other costs on 1420 (opening balance, bills in later slices) aren't in it.
 - **Help:** `docs/help/finance/month-locking.md`: what a lock does, the checklist and what each item means and where to fix it, locking with open items, All companies, reopening and who approves, late deliveries, what happens to waiting approvals. Added to `docs/help/README.md` and the Ask help catalog.
 - **CHANGELOG:** "Accounting (early access): lock a finished month per company or for all companies at once, with a worked-out close checklist; reopen a month with approval."
 - **Decisions:** 0075 and 0076 accepted, README rows; 0063 gains "Amended by 0075 (`period_reopens` became `period_locks`)".
@@ -468,11 +472,28 @@ reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: i
 ## 12. Risks
 
 - **Checklist cost.** It reads every subscription, refund and delivery of the company as at the month-end. Budget 400 ms at 1M lines (a departure from the 200 ms list budget, as slice 5 recorded for Cash), measured in PR 2. If it misses, the remedy is 0072's month-end totals for locked months, under a new record, not a cache.
+  - **Measured in PR 2**, local Docker Postgres, committed and vacuumed, p95 of 20 runs, default planner settings (`close/checklist/checklist.perf.test.ts`, `PERF=1`):
+    - *First fill (lines only):* 1,000,000 lines in one company, half on 2200 naming 5,000 sales, no records behind them, the company's lines in one run of pages: **196–324 ms**.
+    - *Realistic fill (the review's ask):* 5,000 sales with ten receipts each (50,000 receipts), 250 ended with a refund, 3,000 deliveries, each receipt and delivery with its own entry on 2200 or 1420/2120, the rest on the company's other accounts to 1,000,000 lines; another company in the organization and a company in another organization post about as many again, interleaved row by row. First run **445–502 ms** (over budget). The ledger side was never the cost: the per-sale sum on 2200 took 15–45 ms through `journal_lines_account_date_idx` (a bitmap scan), so adding the dimensions to 0098's INCLUDE (a 0104 migration) would not have helped, and none was added. The time was the records side in Node: the worked-out rules split each of the 47,500 receipts one by one (about 150 ms) and the openings' goods-not-billed query was asked again with 3,000 delivery ids (about 135 ms). Two changes, same rules: as at a month-end the worked-out rules sum naira receipts per sale and buyer in SQL (one line per sale and buyer in naira anyway; foreign receipts stay one row each, at their own rate; `worked-out.as-at.test.ts` proves the lines equal the openings' per-receipt path), and 2120's records come from the deliveries already read (the same phases rule). After: **188–193 ms** over two runs; the openings path is unchanged (fingerprint, property and adversarial tests pass as they were).
+    - The receipts in the fill carry no allocations, so no sale has charges; allocations add one index probe per receipt to the receipts query (about 60 ms in total at this size).
 - **The worked-out refactor touches openings.** The fingerprint and property tests guard it; PR 2 changes only parameters, never the rules.
 - **The test switch-over** (~18 files) is mechanical but wide. It lands in PR 1 with the guard so main never has a guard the tests bypass.
 - **Waiting approvals expire after a lock** rather than being cancelled at the lock (Q4). The lock sheet lists waiting journals; endings and receipt reversals (dated today, so never in an ended month) aren't listed.
 - **Postings wait on a lock.** The lock holds the books row only for its own few statements (the checklist is worked out before), so a live posting waits milliseconds. Lock many uses one transaction per company for the same reason.
 - **Lagos month boundary.** "Ended" uses the Lagos day; a test covers 23:30 UTC on the last day.
+- **PR 2 departures.**
+  - `close.overview` lists live companies only (archived ones are left out); it reads each company's status in turn rather than one grouped pass (a group has few companies).
+  - Lock events in the history don't yet carry their late deliveries (`lockEvent` has no field for them); the checklist's `late` and the reopen's *Since then* row do. A later PR adds the field if the page needs it.
+  - The control checks' amount is the total of the differences counted however each leans (so two never cancel), and each row's amount is the ledger less the records (credit positive on 2200, 2210, 2220 and 2120; debit positive on 1420).
+  - The golden thread isn't all done as at 31 Dec 2026: Lekki Pearl Estates Ltd has Kelechi's ₦6,000,000.00 cash held for AML review (seed-receipts.ts), so its *Money held for AML review* item is open. `seed-books.test.ts` asserts exactly that and every other item done.
+  - `close.checklist` for a month-end on or before the books' start is refused CONFLICT `before_books` (the lock's own words); nothing before the start can be checked, the opening balances hold it.
+  - A pair with a company whose books haven't started (`cant_compare`) makes *Between companies* `unchecked`, named ("Parkview Homes Ltd hasn't started its books, so that pair can't be compared yet"), so locking needs a reason; it never reads "Every pair agrees".
+  - A delivery reversed on or before the start (its reversal link `covered`) counts as reversed on its Lagos day, as the openings count it.
+  - The reopen's *Since then* counts deliveries received in any month of the reopened range that posted after **their own** month (October's delivery posted 1 November, with October–November reopened), and names the months they were received in.
+  - The overview's `next` is worked out from the latest ended month-end on its own, not from `lockable` (capped at 24 months), and reads no history.
+  - Lock many turns an unexpected (non-oRPC) error for one company into that company's *skipped* row ("Something went wrong locking this company. Try locking it on its own."), logged, so the companies already locked still report. Up to 50 companies a call.
+  - Merged 2200/2210 differences for one sale total |held| + |charges|, so money on the wrong one of the two accounts never nets to nothing.
+  - Check feature keys: buyer money and refunds ride `sales`; goods received not billed and construction cost ride `projects.procurement`; Between companies rides `finance.intercompany`; the rest need none beyond the ledger.
 - **Golden thread can't show a lock until January.** The e2e uses its own world; demos before 1 Jan 2027 use it too.
 
 ### For the accountant to confirm

@@ -301,11 +301,22 @@ const monthEndDay = isoDate
 export const closeCompanyInput = z.strictObject({ entityId: id })
 export const closeChecklistInput = z.strictObject({ entityId: id, through: monthEndDay })
 
+/**
+ * The open (or unchecked) items the person saw, by key and amount: a lock is refused when an item
+ * is open now that wasn't seen, or an open amount changed since (plan §5 "Lock", tightening
+ * `open > seenOpen`). Defaults to none seen.
+ */
+export const seenOpenItems = z
+  .array(z.strictObject({ key: closeCheckKey, amount: signedTotal.nullable() }))
+  .max(CLOSE_CHECK_KEYS.length)
+  .default([])
+
 export const lockInput = z.strictObject({
   entityId: id,
   through: monthEndDay,
   seenLockedThrough: isoDate.nullable(),
   seenOpen,
+  seenItems: seenOpenItems,
   reason: reason.optional(),
 })
 export type LockInput = z.input<typeof lockInput>
@@ -317,7 +328,14 @@ export const lockManyInput = z.strictObject({
   through: monthEndDay,
   reason: reason.optional(),
   companies: z
-    .array(z.strictObject({ entityId: id, seenLockedThrough: isoDate.nullable(), seenOpen }))
+    .array(
+      z.strictObject({
+        entityId: id,
+        seenLockedThrough: isoDate.nullable(),
+        seenOpen,
+        seenItems: seenOpenItems,
+      }),
+    )
     .min(1)
     .max(50),
 })

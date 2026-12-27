@@ -62,13 +62,13 @@ export function blockOf(
 
 type StatusCtx = Pick<ServiceContext, 'organizationId' | 'member'>
 
-/** The company's lock, for a company already in the viewer's scope. */
-export async function companyLockFor(
+/** The company's lock without its history (the overview's rows), for a company in scope. */
+export async function companyLockBase(
   tx: DbOrTx,
   ctx: StatusCtx,
   company: { id: string; name: string; archived: boolean },
   today: string,
-): Promise<CompanyLock> {
+): Promise<Omit<CompanyLock, 'history'>> {
   const status = await booksStatus(tx, ctx.organizationId, company)
   const started = status.state !== 'not_started' && status.state !== 'sent'
   const start = status.ledgerStartOn
@@ -88,10 +88,20 @@ export async function companyLockFor(
     firstLockableOn: started ? firstLockableOn(start, locked) : null,
     reopenable: started ? reopenableFrom(start, locked) : [],
     reopenWaiting: waiting,
-    history: await lockHistory(tx, ctx.organizationId, company.id),
     canLock: edit && blocked === null,
     canReopen: edit && started && locked !== null && waiting === null,
   }
+}
+
+/** The company's lock, for a company already in the viewer's scope. */
+export async function companyLockFor(
+  tx: DbOrTx,
+  ctx: StatusCtx,
+  company: { id: string; name: string; archived: boolean },
+  today: string,
+): Promise<CompanyLock> {
+  const base = await companyLockBase(tx, ctx, company, today)
+  return { ...base, history: await lockHistory(tx, ctx.organizationId, company.id) }
 }
 
 /** `close.company`: NOT_FOUND for a company outside the organization or the viewer's scope. */

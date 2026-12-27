@@ -6,6 +6,7 @@ import {
   reopenActionLabel,
   reopenTarget,
   reopenTitle,
+  sinceThenText,
   spanLabel,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
@@ -13,13 +14,15 @@ import type { ApprovalPlugin } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
 import { companyInScopeForRead } from '../openings/round'
+import { lateDeliveries } from './late'
 import { executeReopen, type ReopenPayload, reopenPayload } from './reopen-execute'
 import { BOOKS_SUBJECT, REOPEN_ACTION } from './status'
 
 // `finance.period.reopen` (Finance slice 6 plan §5 "The plug-in", §6): Owner by default, refused
 // with no rule, a sole owner may approve their own. The subject is the company's books, so one
 // reopen waits per company. What approvers see is worked out once at request time; reopen.ts
-// raises the request; `execute` (reopen-execute.ts) moves the lock back.
+// raises the request; `execute` (reopen-execute.ts) moves the lock back. *Since then* names the
+// deliveries received in the months that posted after them (late.ts): reopening doesn't move them.
 
 /** Each lock in the months reopened: "Locked 4 Nov 2026 by Aisha Bello · 2 open items". */
 async function locksIn(tx: DbOrTx, organizationId: string, p: ReopenPayload) {
@@ -38,6 +41,27 @@ async function locksIn(tx: DbOrTx, organizationId: string, p: ReopenPayload) {
     order by p.created_at, p.id
     limit 24`)
   return result.rows
+}
+
+/**
+ * Deliveries received in the reopened months that posted after their own month (each month of the
+ * range, not only after its end): they stay where they posted. Named by the months received.
+ */
+async function sinceThen(tx: DbOrTx, organizationId: string, p: ReopenPayload) {
+  const late = await lateDeliveries(
+    tx,
+    organizationId,
+    p.entityId,
+    { from: p.from, through: p.lockedThrough },
+    { byMonth: true },
+  )
+  if (late.count === 0 || !late.received) return []
+  const after = sinceThenText(
+    late.received,
+    late.count,
+    late.rows.map((r) => r.postedOn),
+  )
+  return [{ field: 'Since then', before: null, after }]
 }
 
 export const reopenPlugin: ApprovalPlugin<ReopenPayload> = {
@@ -65,6 +89,7 @@ export const reopenPlugin: ApprovalPlugin<ReopenPayload> = {
         before: null,
         after: lockedByText(l.at, l.by_name, l.open_count),
       })),
+      ...(await sinceThen(tx, ctx.organizationId, p)),
       { field: 'Reason', before: null, after: p.reason },
     ]
     return {
