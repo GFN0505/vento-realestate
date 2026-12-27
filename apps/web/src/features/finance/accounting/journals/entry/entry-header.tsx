@@ -7,6 +7,7 @@ import {
   postedByText,
 } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
+import type { ReactNode } from 'react'
 import { ReversalBadge } from '../journals-table'
 import { entryTitle, postedAtText, SOURCE_ACTIONS } from '../journals-words'
 import { SourceLink, TAP, useCanOpenSource } from '../source-link'
@@ -18,7 +19,7 @@ import { reversalSentences, sourceLine } from './entry-words'
  * balances, who approved them; a manual journal's drafter and approver, and its reason when it
  * gave one (a control account) and no reversal sentence already shows it.
  */
-export function EntryHeader({ e }: { e: EntryDetail }) {
+export function EntryHeader({ e, actions }: { e: EntryDetail; actions?: ReactNode }) {
   const target = e.source.target
   const canOpen = useCanOpenSource(target)
   // The opening entry's link sits on its approval line instead.
@@ -30,11 +31,16 @@ export function EntryHeader({ e }: { e: EntryDetail }) {
         {e.companyName}
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h1 className="font-heading font-semibold text-2xl tabular-nums tracking-[-0.02em]">
+        <h1
+          id="entry-title"
+          tabIndex={-1}
+          className="font-heading font-semibold text-2xl tabular-nums tracking-[-0.02em] outline-hidden"
+        >
           {entryTitle(e)}
         </h1>
         <StatusBadge tone="emerald">{ENTRY_BALANCED}</StatusBadge>
         <ReversalBadge row={e} />
+        {actions}
       </div>
       <p className="text-[15px] [overflow-wrap:anywhere]">{e.description}</p>
       <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground tabular-nums">

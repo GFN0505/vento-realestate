@@ -95,13 +95,36 @@ export function balanceAnnouncement(debits: string, credits: string, difference:
 export const removedText = (label: string | null, position: number): string =>
   `${label ?? lineName(position)} removed.`
 
+/** The draft list's badge per way a request ended. */
+const CAME_BACK_BADGE: Record<CameBackKind, string> = {
+  rejected: 'Sent back',
+  expired: 'Expired',
+  stale: 'Out of date',
+  cancelled: 'Cancelled',
+}
+
+/** The list's one line under a draft: "Sent back by Aisha Bello: Use 1250 Advances instead." */
+function cameBackLine(c: NonNullable<JournalDraft['cameBack']>): string {
+  const by = c.by ? ` by ${c.by}` : ''
+  const lines: Record<CameBackKind, () => string> = {
+    rejected: () => (c.note ? `Sent back${by}: ${c.note}` : `Sent back${by}`),
+    expired: () => 'Expired before anyone approved it',
+    stale: () => (c.note ? `Out of date: ${c.note}` : 'Out of date: send it again'),
+    cancelled: () => `Request cancelled${by}`,
+  }
+  return lines[c.kind]()
+}
+
 /**
- * Why the draft is back with the maker: "Aisha Bello sent this back: “Use 1250 Advances
- * instead.” Change it and send again." / "This request expired. Send it again." / execute's words.
+ * Why the draft is back with the maker, in one place for the sheet and the list. The sheet:
+ * "Aisha Bello sent this back: “Use 1250 Advances instead.” Change it and send again." /
+ * "This request expired. Send it again." / execute's words. The list: its badge and one line.
  */
 export function cameBackText(c: NonNullable<JournalDraft['cameBack']>): {
   title: string
   detail: string | null
+  badge: string
+  line: string
 } {
   const kinds: Record<CameBackKind, () => { title: string; detail: string | null }> = {
     rejected: () => ({
@@ -120,7 +143,7 @@ export function cameBackText(c: NonNullable<JournalDraft['cameBack']>): {
       detail: 'Check it and send again.',
     }),
   }
-  return kinds[c.kind]()
+  return { ...kinds[c.kind](), badge: CAME_BACK_BADGE[c.kind], line: cameBackLine(c) }
 }
 
 /** "Sent by Tunde Ola on 24 Dec 2026". */

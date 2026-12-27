@@ -14,6 +14,7 @@ import { EntryPage } from './entry-page'
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useNavigate: () => navigate }),
+  useRouter: () => ({ history: { location: { state: {} }, back: vi.fn() } }),
   Link: ({
     to,
     params,

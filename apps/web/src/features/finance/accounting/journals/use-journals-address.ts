@@ -35,6 +35,24 @@ export function useJournalSheetAddress() {
   }
 }
 
+/** The Reverse journal sheet over an entry (slice 5): Back closes it. */
+export function useReverseSheetAddress() {
+  const navigate = journalsRoute.useNavigate()
+  const overlay = useOverlayHistory()
+  return {
+    open: () =>
+      overlay.opened(navigate({ search: (prev: Search) => ({ ...prev, sheet: 'reverse' }) })),
+    close: () =>
+      overlay.close(
+        () =>
+          void navigate({
+            search: (prev: Search) => ({ ...prev, sheet: undefined }),
+            replace: true,
+          }),
+      ),
+  }
+}
+
 /** Journals' moves through its address: filters, order and pages. */
 export function useJournalsAddress() {
   const navigate = journalsRoute.useNavigate()

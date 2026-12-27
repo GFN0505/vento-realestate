@@ -597,6 +597,21 @@ const CHUNK_BUDGETS = [
     ],
     kb: 25,
   },
+  // Finance slice 5 PR 4: Reverse journal, lazy from the entry's ⋯.
+  {
+    name: 'Reverse journal sheet',
+    roots: ['src/features/finance/accounting/journals/entry/reverse-sheet.tsx'],
+    kb: 15,
+  },
+  // Finance slice 5 PR 4: Between companies (plan §7, ≤ 15 KB).
+  {
+    name: 'Between companies',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/between-companies.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/between/between-page.tsx',
+    ],
+    kb: 15,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

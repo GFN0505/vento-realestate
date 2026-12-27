@@ -12,12 +12,13 @@ import { can } from '@/lib/permissions'
 export type AccountingPath =
   | '/finance/accounting/journals/{-$entryId}'
   | '/finance/accounting/trial-balance'
+  | '/finance/accounting/between-companies'
   | '/finance/accounting/ledger'
   | '/finance/accounting/chart'
   | '/finance/accounting/books'
 
 export type AccountingItem = {
-  key: 'journals' | 'trial-balance' | 'ledger' | 'chart' | 'books'
+  key: 'journals' | 'trial-balance' | 'between-companies' | 'ledger' | 'chart' | 'books'
   label: string
   /** The phone list's second line. */
   summary: string
@@ -40,6 +41,14 @@ export const ACCOUNTING_ITEMS: readonly AccountingItem[] = [
     summary: 'Every account as at a day; debits equal credits',
     to: '/finance/accounting/trial-balance',
     feature: 'finance.ledger',
+  },
+  // Finance slice 5 (plan §7): money owed inside the group, pair by pair.
+  {
+    key: 'between-companies',
+    label: 'Between companies',
+    summary: 'What each company owes the others; each pair agrees or differs',
+    to: '/finance/accounting/between-companies',
+    feature: 'finance.intercompany',
   },
   {
     key: 'ledger',

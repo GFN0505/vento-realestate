@@ -83,6 +83,7 @@ docs/help/
 | [Keep your chart of accounts](finance/chart-of-accounts.md) | Finance slice 2 (Chart of accounts; no journey yet) | written |
 | [Start your books](finance/start-your-books.md) | J-FIN-10 | written |
 | [Check your books: journals, account ledgers and the trial balance](finance/journals-and-trial-balance.md) | J-FIN-13 | written |
+| [Post a manual journal](finance/manual-journals.md) | J-FIN-11 | written (journals; bank items with slice 14) |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
 | [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
 | [Cancel or default a sale](sales/cancel-or-default-a-sale.md) | J-SAL-06 (steps 1–2) | written |

@@ -53,7 +53,7 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 14. Adaeze's deposit is in the bank statement import and gets matched. A separate large cash deposit from another buyer is held for AML review; Ngozi clears it with notes. → J-FIN-03, J-CMP-02
 15. Lekki Realty's commission on its sale is earned on cleared receipts and paid after approval, with WHT shown. → J-SAL-08
 16. Aisha draws down ₦500,000,000 from the construction facility and pays the roofing contractor's bill net of WHT. → J-FIN-07, J-FIN-06
-17. Month end: Aisha closes the period and prints the SPV's trial balance and P&L. → J-FIN-08
+17. Month end: Aisha posts the prepaid site insurance for Victoria Gardens Dev. Ltd as a manual journal (Dr 1240 Prepayments ₦1,250,000.00, Cr Wema ··6789); she drafted it, so it waits for Olumide or another Finance member, and the seed leaves it waiting. Then she closes the period and prints the SPV's trial balance and P&L. → J-FIN-11, J-FIN-08
 
 ### 5. Trouble (Grace, Aisha)
 18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. *Overdue buyers* ages him to 61–90 days; reminders go out by email (WhatsApp with `platform.whatsapp`), and Grace logs his promise to pay. → J-SAL-04 (built, slice 7)

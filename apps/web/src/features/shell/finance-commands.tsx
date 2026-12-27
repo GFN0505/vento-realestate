@@ -223,7 +223,12 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             New journal
           </CommandItem>
         )}
-        {accounting && <AccountingReportCommands close={close} />}
+        {accounting && (
+          <AccountingReportCommands
+            close={close}
+            between={access.features.has('finance.intercompany')}
+          />
+        )}
         {accounting && (
           <CommandItem
             value="finance:chart"

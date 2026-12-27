@@ -1,7 +1,7 @@
 import { AccountAmountFields } from '../../lines/line-fields'
 import type { LineValues } from '../../lines/line-values'
 import { lineFormId } from './journal-values'
-import { lineName } from './journal-words'
+import { JOURNAL_COPY, lineName } from './journal-words'
 import { detailsCount, LineDetails, LineRate } from './line-details'
 import { DetailsToggle, LineMenu } from './line-menu'
 import type { LineProps } from './line-props'
@@ -43,6 +43,7 @@ export function JournalLineCard({ line, position, problems, ctx, form, canRemove
         // Said while picking; once an account is chosen it is only noise on every card.
         accountHint={line.accountId ? '' : ctx.accountHint}
         valueLabel={ctx.labelOf(line.accountId)}
+        emptyText={ctx.accountsFailed ? JOURNAL_COPY.accountsError : undefined}
       />
       <LineRate line={line} account={account} problems={problems} set={set} entryOn={ctx.entryOn} />
       <DetailsToggle

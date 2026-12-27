@@ -1,4 +1,10 @@
-import { type Between, type BetweenPair, type betweenInput, Decimal } from '@vento/shared'
+import {
+  type Between,
+  type BetweenPair,
+  type BetweenSide,
+  type betweenInput,
+  Decimal,
+} from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { DbOrTx } from '@/db/client'
@@ -22,7 +28,12 @@ import { uuidList } from './rows'
 type Input = z.output<typeof betweenInput>
 
 type CompanyRow = { id: string; name: string; archived: boolean; started: boolean }
-type NetRow = { entity_id: string; counterparty_entity_id: string; net: string }
+type NetRow = { entity_id: string; counterparty_entity_id: string; account_id: string; net: string }
+type IcAccount = {
+  id: string
+  code: string
+  subtype: 'intercompany_receivable' | 'intercompany_payable'
+}
 type UntaggedRow = {
   entity_id: string
   account_name: string
@@ -44,13 +55,14 @@ async function companies(tx: DbOrTx, organizationId: string) {
   return result.rows
 }
 
-/** The intercompany accounts' ids (children included: the subtype is on the account). */
+/** The intercompany accounts (children included: the subtype is on the account), by code. */
 async function intercompanyAccounts(tx: DbOrTx, organizationId: string) {
-  const result = await tx.execute<{ id: string }>(sql`
-    select id from ledger_accounts
+  const result = await tx.execute<IcAccount>(sql`
+    select id, code, subtype::text as subtype from ledger_accounts
     where organization_id = ${organizationId} and subtype::text in ${SUBTYPES}
+    order by code
   `)
-  return result.rows.map((r) => r.id)
+  return result.rows
 }
 
 /**
@@ -65,7 +77,8 @@ export function netsQuery(
   asAt: string,
 ): SQL {
   return sql`
-    select l.entity_id, l.counterparty_entity_id, sum(l.debit - l.credit)::text as net
+    select l.entity_id, l.counterparty_entity_id, l.account_id,
+      sum(l.debit - l.credit)::text as net
     from journal_lines l
     where l.organization_id = ${organizationId}
       and l.entity_id in (${uuidList(entityIds)})
@@ -73,7 +86,7 @@ export function netsQuery(
       and l.entry_date <= ${asAt}
       and l.counterparty_entity_id is not null
       and l.counterparty_entity_id <> l.entity_id
-    group by l.entity_id, l.counterparty_entity_id
+    group by l.entity_id, l.counterparty_entity_id, l.account_id
   `
 }
 
@@ -103,19 +116,55 @@ async function untaggedRows(
   return result.rows
 }
 
-type Side = { id: string; name: string }
+type Nets = {
+  /** `entity:other` → net. */
+  net: Map<string, Decimal>
+  /** `entity:other` → the accounts its lines naming the other used. */
+  used: Map<string, Set<string>>
+  accounts: readonly IcAccount[]
+}
 
-function pairOf(a: Side, b: Side, net: Map<string, Decimal>): BetweenPair {
-  const aNet = net.get(`${a.id}:${b.id}`) ?? new Decimal(0)
-  const bNet = net.get(`${b.id}:${a.id}`) ?? new Decimal(0)
-  const difference = aNet.plus(bNet)
+function netsOf(rows: readonly NetRow[], accounts: readonly IcAccount[]): Nets {
+  const net = new Map<string, Decimal>()
+  const used = new Map<string, Set<string>>()
+  for (const r of rows) {
+    const key = `${r.entity_id}:${r.counterparty_entity_id}`
+    net.set(key, (net.get(key) ?? new Decimal(0)).plus(r.net))
+    used.set(key, (used.get(key) ?? new Set()).add(r.account_id))
+  }
+  return { net, used, accounts }
+}
+
+/** The account of a subtype this side used naming the other, else the chart's first. */
+function accountFor(n: Nets, key: string, subtype: IcAccount['subtype']): string | null {
+  const used = n.used.get(key)
+  const ofType = n.accounts.filter((a) => a.subtype === subtype)
+  return (ofType.find((a) => used?.has(a.id)) ?? ofType[0])?.id ?? null
+}
+
+function sideOf(c: CompanyRow, other: CompanyRow, n: Nets): BetweenSide {
+  const key = `${c.id}:${other.id}`
   return {
-    a,
-    b,
-    aNet: aNet.toFixed(2),
-    bNet: bNet.toFixed(2),
+    id: c.id,
+    name: c.name,
+    started: c.started,
+    net: (n.net.get(key) ?? new Decimal(0)).toFixed(2),
+    accounts: {
+      receivableId: accountFor(n, key, 'intercompany_receivable'),
+      payableId: accountFor(n, key, 'intercompany_payable'),
+    },
+  }
+}
+
+/** A pair; a side not started can't be compared, so it has no difference. */
+export function pairOf(a: CompanyRow, b: CompanyRow, n: Nets): BetweenPair {
+  const sides = { a: sideOf(a, b, n), b: sideOf(b, a, n) }
+  if (!a.started || !b.started) return { ...sides, state: 'cant_compare', difference: null }
+  const difference = new Decimal(sides.a.net).plus(sides.b.net)
+  return {
+    ...sides,
+    state: difference.isZero() ? 'agrees' : 'differs',
     difference: difference.toFixed(2),
-    agrees: difference.isZero(),
   }
 }
 
@@ -128,16 +177,15 @@ export async function betweenCompanies(ctx: ViewsCtx, input: Input): Promise<Bet
     const limit = ctx.member.entityIds
     const visible = (id: string) => limit === null || limit.includes(id)
     const byId = new Map(all.map((c) => [c.id, c]))
-    const accounts = await intercompanyAccounts(tx, org)
+    const icAccounts = await intercompanyAccounts(tx, org)
+    const accounts = icAccounts.map((a) => a.id)
     const started = all.filter((c) => c.started).map((c) => c.id)
     const scoped = started.filter(visible)
     const ok = accounts.length > 0 && started.length > 0
     const rows = ok
       ? (await tx.execute<NetRow>(netsQuery(org, started, accounts, input.asAt))).rows
       : []
-    const net = new Map(
-      rows.map((r) => [`${r.entity_id}:${r.counterparty_entity_id}`, new Decimal(r.net)]),
-    )
+    const nets = netsOf(rows, icAccounts)
     // Every unordered pair with a line either way, keyed in name order.
     const keys = new Map<string, [CompanyRow, CompanyRow]>()
     for (const r of rows) {
@@ -157,9 +205,7 @@ export async function betweenCompanies(ctx: ViewsCtx, input: Input): Promise<Bet
       if (seen[0] && seen[1]) {
         // The filtered company first, so its net reads as "A's".
         const [first, second] = b.id === input.entityId ? [b, a] : [a, b]
-        pairs.push(
-          pairOf({ id: first.id, name: first.name }, { id: second.id, name: second.name }, net),
-        )
+        pairs.push(pairOf(first, second, nets))
       } else if (seen[0] || seen[1]) {
         hiddenPairs += 1
       }

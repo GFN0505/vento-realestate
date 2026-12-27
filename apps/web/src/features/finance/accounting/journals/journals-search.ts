@@ -12,7 +12,8 @@ import { dateParam, oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib
  * and an entry at `/finance/accounting/journals/<id>?page=2` (its lines' page). Entry date, all
  * sources and every date are the bare address. The company is the shell's `?entity`.
  * Slice 5 (plan §7): `drafts=draft|sent` shows the Drafts or Waiting for approval chip instead of
- * posted entries, and `journal=new|<draftId>` opens the Manual journal sheet over the list.
+ * posted entries, and `journal=new|<draftId>` opens the Manual journal sheet over the list. On an
+ * entry, `sheet=reverse` opens Reverse journal (PR 4).
  * Hand-written, read in the pages' own chunk: the route takes the address as typed.
  */
 
@@ -32,6 +33,8 @@ export type JournalsSearch = {
   drafts?: 'draft' | 'sent'
   /** The Manual journal sheet: a new journal, or a draft by id. */
   journal?: string
+  /** On an entry: the Reverse journal sheet. */
+  sheet?: 'reverse'
 }
 
 /** A typed `?q=214` arrives as a number: still a search. */
@@ -57,6 +60,7 @@ export function validateJournalsSearch(search: Record<string, unknown>): Journal
     page: pageParam(search.page),
     drafts: oneOf(search.drafts, ['draft', 'sent'] as const),
     journal: search.journal === 'new' ? 'new' : uuidParam(search.journal),
+    sheet: oneOf(search.sheet, ['reverse'] as const),
   }
 }
 
