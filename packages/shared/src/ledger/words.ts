@@ -1,3 +1,5 @@
+import { dueDateText } from '../payments/words'
+import { addDays } from '../projects/days'
 import {
   type AccountClass,
   type LedgerDimension,
@@ -5,6 +7,7 @@ import {
   type PostingRole,
   type WorkedOutKind,
 } from './enums'
+import { monthLabel, monthName, monthsText, spanLabel } from './month-lock'
 
 // The chart of accounts' words (Finance slice 2 plan §4, §6): class names on screen, and the
 // refusals the API sends, so the server and the web say the same thing. "Company", never "entity".
@@ -636,3 +639,137 @@ export const JOURNAL_ALREADY_SENT_MESSAGE = 'This journal was already sent for a
 /** "Drafted by Tunde Ola · approved by Aisha Bello" on a manual journal's entry (slice 5). */
 export const draftedAndApprovedText = (draftedBy: string, approvedBy: string | null): string =>
   approvedBy ? `${draftedByText(draftedBy)} · approved by ${approvedBy}` : draftedByText(draftedBy)
+
+// Finance slice 6: month locking (plan §4, spec UI copy "Month locking" and "Locked / start
+// refusals"). Each names the company; the month typed first, then the month after the lock.
+
+/** The month alone when it is in `sameYearAs`'s year, else with its year ("January 2027"). */
+const monthIn = (day: string, sameYearAs: string): string =>
+  day.slice(0, 4) === sameYearAs.slice(0, 4) ? monthName(day) : monthLabel(day)
+
+/**
+ * A record dated in a locked month: "October 2026 is locked for Victoria Gardens Dev. Ltd. Date it
+ * in November or ask for October to be reopened." With no date known: "That month is locked for
+ * … Date it in November or ask for it to be reopened."
+ */
+export function monthLockedMessage(
+  company: string,
+  on: string | null,
+  lockedThrough: string,
+): string {
+  const open = addDays(lockedThrough, 1)
+  if (!on) {
+    return `That month is locked for ${company}. Date it in ${monthIn(open, lockedThrough)} or ask for it to be reopened.`
+  }
+  return `${monthLabel(on)} is locked for ${company}. Date it in ${monthIn(open, on)} or ask for ${monthName(on)} to be reopened.`
+}
+
+/** A hint with no lock day at all (an older or stray shape): the same advice, no dates. */
+export const monthLockedNoDayMessage = (company: string): string =>
+  `That month is locked for ${company}. Date it later or ask for it to be reopened.`
+
+/**
+ * A register import (or its Undo) once a month after the start is locked: "Victoria Gardens Dev.
+ * Ltd's books are locked through 31 Dec 2026. Record this money as receipts, or ask for December
+ * to be reopened." The month named is the first after the start: openings are dated the start,
+ * so only reopening from there lets them post.
+ */
+export function openingPositionsLockedMessage(
+  company: string,
+  lockedThrough: string,
+  startOn: string | null,
+): string {
+  const from = startOn ? addDays(startOn, 1) : lockedThrough
+  return `${company}'s books are locked through ${dueDateText(lockedThrough)}. Record this money as receipts, or ask for ${monthName(from)} to be reopened.`
+}
+
+/** "Locked through 31 Oct 2026". */
+export const lockedThroughText = (lockedThrough: string): string =>
+  `Locked through ${dueDateText(lockedThrough)}`
+
+/** The lock's toast: "November 2026 locked for Victoria Gardens Dev. Ltd". */
+export const lockedNotice = (span: { from: string; through: string }, company: string): string =>
+  `${spanLabel(span)} locked for ${company}`
+
+/** The reopen's toast: "October and November 2026 reopened for Victoria Gardens Dev. Ltd". */
+export const reopenedNotice = (span: { from: string; through: string }, company: string): string =>
+  `${monthsText(span)} reopened for ${company}`
+
+const items = (n: number) => `${n} open ${n === 1 ? 'item' : 'items'}`
+
+/** "Say why you're locking with 2 open items." */
+export const lockReasonRequiredMessage = (open: number): string =>
+  `Say why you're locking with ${items(open)}.`
+
+/** "3 items are open now, not 2. Check the list and lock again." */
+export const checklistChangedMessage = (now: number, seen: number): string =>
+  `${now} ${now === 1 ? 'item is' : 'items are'} open now, not ${seen}. Check the list and lock again.`
+
+/** The catch-up still running. */
+export const lockCatchingUpMessage = (company: string, firstDay: string): string =>
+  `Vento Real Estate is still posting records since ${dueDateText(firstDay)} for ${company}. Lock once it's done.`
+
+/** The catch-up stopped on a record. */
+export const lockCatchUpStoppedMessage = (company: string, firstDay: string): string =>
+  `Posting records since ${dueDateText(firstDay)} stopped for ${company}. Fix it in Books settings, then lock.`
+
+/** "December 2026 hasn't ended yet. You can lock it from 1 Jan 2027." */
+export const monthNotEndedMessage = (through: string): string =>
+  `${monthLabel(through)} hasn't ended yet. You can lock it from ${dueDateText(addDays(through, 1))}.`
+
+/** "Victoria Gardens Dev. Ltd's books start on 1 Dec 2026, so December 2026 is the first month to lock." */
+export const beforeBooksMessage = (company: string, startOn: string): string => {
+  const first = addDays(startOn, 1)
+  return `${company}'s books start on ${dueDateText(first)}, so ${monthLabel(first)} is the first month to lock.`
+}
+
+/** "November 2026 is already locked for Victoria Gardens Dev. Ltd." */
+export const alreadyLockedMessage = (through: string, company: string): string =>
+  `${monthLabel(through)} is already locked for ${company}.`
+
+/** "Reopening October 2026 is waiting for approval. Cancel the request to lock instead." */
+export const reopenWaitingMessage = (from: string): string =>
+  `Reopening ${monthLabel(from)} is waiting for approval. Cancel the request to lock instead.`
+
+/** The lock moved while the person looked (a lock or reopen input). */
+export const lockChangedMessage = (company: string): string =>
+  `The lock for ${company} changed while you were here. Check it and try again.`
+
+/** A reopen request whose lock moved before its approval (rule 5). */
+export const reopenLockChangedMessage = (company: string): string =>
+  `The lock for ${company} changed after this was asked. Ask again.`
+
+/** The company itself changed (archived, out of the maker's scope) before the reopen landed. */
+export const REOPEN_COMPANY_CHANGED_MESSAGE =
+  'Something about this company changed after this was asked. Ask again.'
+
+/** "October 2026 isn't locked." */
+export const notLockedMessage = (from: string): string => `${monthLabel(from)} isn't locked.`
+
+/** Locking before the books have started. */
+export const lockNotStartedMessage = (company: string): string =>
+  `The books for ${company} haven't started yet, so there's nothing to lock.`
+
+/** Locking while the opening balances wait for approval. */
+export const lockOpeningsSentMessage = (company: string): string =>
+  `Opening balances for ${company} are waiting for approval. Lock once the books start.`
+
+/** An archived company: its books stay readable, but nothing moves. */
+export const lockArchivedMessage = (company: string): string =>
+  `${company} is archived, so its months can't be locked or reopened.`
+
+export const NOT_MONTH_END_MESSAGE = 'Pick a month-end.'
+export const NOT_MONTH_START_MESSAGE = 'Pick the first day of a month.'
+
+/** The reopen request's title: "Reopen October–November 2026 · Victoria Gardens Dev. Ltd". */
+export const reopenTitle = (span: { from: string; through: string }, company: string): string =>
+  `Reopen ${spanLabel(span)} · ${company}`
+
+/** The approve button's own words: "Reopen from October 2026". */
+export const reopenActionLabel = (from: string): string => `Reopen from ${monthLabel(from)}`
+
+/** One lock in the history: "Locked 4 Nov 2026 by Aisha Bello · 2 open items". */
+export const lockedByText = (atDay: string, by: string, open: number): string =>
+  open > 0
+    ? `Locked ${dueDateText(atDay)} by ${by} · ${items(open)}`
+    : `Locked ${dueDateText(atDay)} by ${by}`

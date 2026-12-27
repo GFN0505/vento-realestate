@@ -12,6 +12,7 @@ import { RAN_AT_ONCE } from '@/approvals/plugin'
 import type { EmailMessage } from '@/email/mailer'
 import { conflict } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { assertOpen } from '@/modules/ledger/seam'
 import { refundQuoteFor, subscriptionMoney } from '@/modules/payments/seam'
 import { staleConflict } from '../allocation/allocate'
 import { seamCtxOf, subscriptionTarget } from '../subscription-access'
@@ -82,6 +83,14 @@ async function run(
       money,
     )
     if (!quote) throw new Error('end: money received but no quote')
+    // The refund due posts dated the ending (0063): a date in a locked month, or on or before the
+    // books' start, is refused now in the lock's words, not a week later when the request expires
+    // (Finance slice 6 plan §5). The execute checks again (applyEnding → recordRefundDue).
+    await assertOpen(tx, {
+      organizationId: ctx.organizationId,
+      entityId: sub.entityId,
+      on: input.effectiveOn,
+    })
     const payload: EndPayload = { ...base, quote }
     const out = await requestOrRun(tx, ctx, endPlugin, { payload, reason: input.note })
     // whenNoRule and whenNoApprover both refuse: with money received it never runs at once.

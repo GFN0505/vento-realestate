@@ -28,6 +28,7 @@ import {
   ledgerReady,
   startBooks,
 } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { clientAs } from '@/test/router-client'
 import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.test-world'
 
@@ -37,6 +38,8 @@ import { ledgerOf, ledgerRowCount, monthEndOf, saleBalance } from './posting.tes
 // the import, and real concurrent connections for a live receipt against an Undo.
 
 const START = addDays(TODAY, -30)
+/** The first month-end after the start: a lock must be strictly after it (0102). */
+const LOCKED = monthEndOf(addDays(START, 1))
 const started = (w: RegisterWorld, lockedThrough?: string) =>
   startBooks(w.tx, w.org, w.victoria.id, { startOn: START, lockedThrough })
 
@@ -280,8 +283,7 @@ describe('Undo of a register import with openings posted', () => {
       const w = await registerWorld(tx)
       await started(w)
       const { jobId } = await imported(w, [soldRow(1)])
-      await tx.execute(sql`update books_settings set locked_through = ${monthEndOf(START)}
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, LOCKED)
       const before = await tableCounts(tx, w.org.id)
       await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
         code: 'CONFLICT',

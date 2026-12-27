@@ -1,5 +1,11 @@
-import { addDays, monthEndBefore, type OpeningLineInput, setOpeningLineInput } from '@vento/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import {
+  addDays,
+  monthEndBefore,
+  monthEndOf,
+  type OpeningLineInput,
+  setOpeningLineInput,
+} from '@vento/shared'
+import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { decide } from '@/approvals/engine'
 import { approvalPlugins } from '@/approvals/registry'
@@ -13,6 +19,7 @@ import {
   type TestOrg,
   type TestUser,
 } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { getBooks, updateBooks } from '../books-settings'
 import { runCatchUp } from '../catch-up/run'
 import { postingWorld } from '../posting.test-world'
@@ -30,6 +37,8 @@ import { sendOpenings } from './send'
 
 /** The last month-end before today: a start the service accepts. */
 export const S = monthEndBefore(TODAY)
+/** The first month-end a lock can take: strictly after the start (0102). */
+export const AFTER_S = monthEndOf(addDays(S, 1))
 /** A day inside the old books. */
 export const BEFORE = addDays(S, -5)
 
@@ -125,10 +134,9 @@ export async function booksWorld(tx: DbOrTx) {
     const caught = await runCatchUp(tx, w.org.id, w.victoria.id)
     return { sent, decided, caught, requestId }
   }
-  /** Raw: the books' lock (slice 6 sets it), past the services. */
+  /** The books' lock, with its event (decision 0075), past the close services. */
   const lockThrough = async (entityId: string, day: string) => {
-    await tx.execute(sql`update books_settings set locked_through = ${day}
-      where organization_id = ${w.org.id} and entity_id = ${entityId}`)
+    await setLockForTest(tx, w.org, entityId, day)
   }
   const gbpAccount = async () => {
     const [a] = await tx

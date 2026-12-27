@@ -247,6 +247,11 @@ export const badRequestReason = z.enum([
   'fx_after_date',
   /** A reversal dated before the journal it reverses. */
   'before_original',
+  // Finance slice 6: month locking (plan §4).
+  /** A lock through a day that isn't a month-end. */
+  'not_month_end',
+  /** A reopen from a day that isn't the first of a month. */
+  'not_month_start',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -805,6 +810,25 @@ export const conflictReason = z.enum([
   'too_few_lines',
   /** Reversing an entry that is itself a reversal. */
   'is_reversal',
+  // Finance slice 6: month locking (plan §4).
+  /** Locking while the catch-up is still posting records since the start. */
+  'catching_up',
+  /** Locking while the catch-up is stopped on a record. */
+  'catch_up_stopped',
+  /** Locking a month that hasn't ended in Lagos. */
+  'month_not_ended',
+  /** Locking through the books' start month or earlier. */
+  'before_books',
+  /** The month is already locked. */
+  'already_locked',
+  /** Locking while a reopen for the company waits for approval. */
+  'reopen_waiting',
+  /** The lock moved since the person looked. */
+  'lock_changed',
+  /** More close checklist items are open than the person saw. */
+  'checklist_changed',
+  /** Reopening a month that isn't locked. */
+  'not_locked',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

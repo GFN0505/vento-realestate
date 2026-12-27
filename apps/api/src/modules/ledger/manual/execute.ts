@@ -157,7 +157,7 @@ export async function executePost(
   const books = await readBooks(tx, org, company.id)
   if (!books?.startedAt) throw stale(JOURNAL_CHANGED_MESSAGE)
   const closed = closedFor(books, draft.entryOn)
-  if (closed) throw stale(booksClosedError(books, closed).message)
+  if (closed) throw stale(booksClosedError(books, closed, draft.entryOn).message)
   const accounts = rows.map((r) => r.account_id)
   const off = await unusableAccount(tx, org, company.id, accounts)
   if (off) throw stale(journalAccountOffMessage(`${off.code} ${off.name}`, company.name))

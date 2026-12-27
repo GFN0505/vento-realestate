@@ -130,6 +130,7 @@ describe('approvals catalog', () => {
       'sales.schedule.reschedule',
       'finance.opening_balances.post',
       'finance.journal.post',
+      'finance.period.reopen',
     ])
   })
 
@@ -178,6 +179,30 @@ describe('approvals catalog', () => {
     expect(meta.approveLabel({ ...post, amountText: null })).toBe('Approve journal')
     const reverse = { title: 'Reverse JE-0231 · Prepaid site insurance', recordLabel: 'VG' }
     expect(meta.approveLabel({ ...reverse, amountText: '₦1,250,000.00' })).toBe('Approve reversal')
+  })
+
+  it('reopens a month only on an Owner’s approval, a sole owner confirming their own (Finance slice 6)', () => {
+    const meta = APPROVAL_ACTIONS['finance.period.reopen']
+    expect(meta).toMatchObject({
+      module: 'accounting',
+      companyLevel: true,
+      feature: 'finance.close',
+      label: 'Reopen a month',
+      doing: 'Reopening a month',
+      chip: 'Books',
+      hasAmount: false,
+      irreversible: false,
+      whenNoApprover: 'sole_owner',
+      whenNoRule: 'refuse',
+      extraCondition: 'Not whoever asked for it',
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['owner']] }],
+    })
+    const s = { title: 'Reopen October 2026 · VG', recordLabel: 'VG', amountText: null }
+    expect(meta.approveLabel({ ...s, actionLabel: 'Reopen from October 2026' })).toBe(
+      'Approve: Reopen from October 2026',
+    )
+    expect(meta.approveLabel(s)).toBe('Approve reopening')
   })
 
   it('sends a reschedule to Finance, never anyone else and never the maker (Sales slice 8)', () => {
@@ -295,6 +320,7 @@ describe('approvals catalog', () => {
     expect(COMPANY_LEVEL_ACTION_KEYS).toEqual([
       'finance.opening_balances.post',
       'finance.journal.post',
+      'finance.period.reopen',
     ])
     for (const key of COMPANY_LEVEL_ACTION_KEYS)
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')

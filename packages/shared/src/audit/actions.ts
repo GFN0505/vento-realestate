@@ -497,6 +497,13 @@ export const AUDIT_ACTIONS = [
   'finance.journal.reversed',
   // 0100: an intercompany account now needs the other company (by "System", metadata migration).
   'finance.account.dimension_required',
+  // Finance slice 6: month locking (plan §5, decision 0075). Target the company (`entity`,
+  // labelled with its name); metadata carries the lock date before and after, the span, the open
+  // count, the reason and the `period_locks` row, and for a reopen its approvers. Never a buyer's
+  // name, a sale number or a memo.
+  'finance.period.locked',
+  'finance.period.reopen_requested',
+  'finance.period.reopened',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

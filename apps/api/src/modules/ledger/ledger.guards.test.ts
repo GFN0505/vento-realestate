@@ -11,6 +11,7 @@ import {
 } from '@/lib/errors'
 import { truncateGuardedTables, withRollback } from '@/test/db'
 import { createEntity, createOrganization, createProject, ledgerReady } from '@/test/factories'
+import { lockBooksForTest } from '@/test/lock-books'
 import { cr, DAY, dr, ledgerWorld, lineRow, refused, START, writeEntry } from './ledger.test-world'
 
 // Every journal guard and check of 0089–0090 (plan §9, "Database guards"). The posting code of
@@ -480,8 +481,7 @@ describe('0090 entries post only into open books (0057, 0063)', () => {
       expect(hit(await write('2026-12-01', 'opening_balance'), 'ledger_before_start')).toBe(true)
       expect(await write(START, 'opening_balance')).toBeUndefined()
       expect(await write('2026-12-01')).toBeUndefined()
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where entity_id = ${w.victoria.id}`)
+      await lockBooksForTest(tx, w.org, w.victoria.id, '2026-12-31')
       expect(hit(await write('2026-12-31'), 'ledger_period_locked')).toBe(true)
       expect(hit(await write(START, 'opening_balance'), 'ledger_period_locked')).toBe(true)
       expect(await write('2027-01-01')).toBeUndefined()
@@ -564,9 +564,12 @@ describe('0089–0090 the chart and the books keep their shape', () => {
       ]) {
         expect(hit(await run(q), 'books_settings_flow')).toBe(true)
       }
+      // The check alone: 0103's move guard (a trigger) would refuse the unrecorded move first.
+      await tx.execute(sql`set local session_replication_role = replica`)
       const notMonthEnd = await run(
         sql`update books_settings set locked_through = '2026-12-30' ${where}`,
       )
+      await tx.execute(sql`set local session_replication_role = origin`)
       expect(isCheckViolation(notMonthEnd, 'books_settings_locked')).toBe(true)
       const beforeStart = await run(
         sql`update books_settings set ledger_start_on = '2026-12-31' where entity_id = ${w.parkview.id}`,

@@ -1,6 +1,7 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
+import { notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
@@ -14,6 +15,9 @@ import {
   switchAccount,
 } from './chart.service'
 import { listChart } from './chart-read'
+import { lockCompany } from './close/lock'
+import { requestReopen } from './close/reopen'
+import { closeCompany } from './close/status'
 import { discardDraft, saveDraft } from './manual/draft'
 import { getDraft, listDrafts } from './manual/read'
 import { reverseEntry } from './manual/reverse'
@@ -69,6 +73,14 @@ const journalsView = requirePermission('accounting', 'view', 'see the ledger')
 const journalsCreate = requirePermission('accounting', 'create', 'draft journals')
 const draftsRead = userRateLimit('ledger-drafts-read', 120)
 const draftsWrite = userRateLimit('ledger-drafts-write', 60)
+// Slice 6's month locking (plan §5 "Router", §6): Accounting view to read, edit ("lock months") to
+// lock and ask to reopen (two-step: Accounting above view), company level; 120 reads, 30 locks or
+// reopens and 10 lock-manys a minute.
+const closeView = requirePermission('accounting', 'view', 'see month locking')
+const closeEdit = requirePermission('accounting', 'edit', 'lock months')
+const closeRead = userRateLimit('ledger-close-read', 120)
+const closeWrite = userRateLimit('ledger-close-write', 30)
+const closeMany = userRateLimit('ledger-close-many', 10)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
 
@@ -273,6 +285,51 @@ export const accountingRouter = {
       .use(companyLevel)
       .use(exportLimit)
       .handler(({ context, input }) => exportTrialBalance(serviceContext(context), input)),
+  },
+  // Month locking rides `finance.close`. The overview, the checklist and lock many are built in
+  // slice 6 PR 2 (plan §10); until then they have their guards and find nothing.
+  close: {
+    overview: member.accounting.close.overview
+      .use(closeView)
+      .use(companyLevel)
+      .use(closeRead)
+      .handler(() => {
+        throw notFound()
+      }),
+    company: member.accounting.close.company
+      .use(closeView)
+      .use(companyLevel)
+      .use(closeRead)
+      .handler(({ context, input }) => closeCompany(serviceContext(context), input)),
+    checklist: member.accounting.close.checklist
+      .use(closeView)
+      .use(companyLevel)
+      .use(closeRead)
+      .handler(() => {
+        throw notFound()
+      }),
+    lock: member.accounting.close.lock
+      .use(closeEdit)
+      .use(companyLevel)
+      .use(closeWrite)
+      .handler(({ context, input }) => lockCompany(serviceContext(context), input)),
+    lockMany: member.accounting.close.lockMany
+      .use(closeEdit)
+      .use(companyLevel)
+      .use(closeMany)
+      .handler(() => {
+        throw notFound()
+      }),
+    reopen: member.accounting.close.reopen
+      .use(closeEdit)
+      .use(companyLevel)
+      .use(closeWrite)
+      .handler(async ({ context, input }) => {
+        const asked = await requestReopen(serviceContext(context), input)
+        // After commit: the approvers' emails, and (a sole owner's reopen ran now) its notice.
+        const notice = await runAfterCommit(context, context.organizationId, asked)
+        return { company: asked.company, notice: notice ?? asked.notice }
+      }),
   },
   // Between companies rides `finance.intercompany` (the contract's forFeature answers NOT_FOUND
   // first when it is off).

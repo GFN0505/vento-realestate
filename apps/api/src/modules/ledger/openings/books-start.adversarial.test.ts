@@ -9,7 +9,7 @@ import { contextFor, createMember } from '@/test/factories'
 import { getBooks, updateBooks } from '../books-settings'
 import { runCatchUp } from '../catch-up/run'
 import { ledgerOf, saleBalance } from '../posting.test-world'
-import { BEFORE, type BooksWorld, booksWorld, S } from './books-start.test-world'
+import { AFTER_S, BEFORE, type BooksWorld, booksWorld, S } from './books-start.test-world'
 import { adjustOpenings, getOpenings } from './draft'
 import { sendOpenings } from './send'
 
@@ -311,7 +311,7 @@ describe('approval while the figures or the people move', T, () => {
         { accountId: await w.code('3200'), side: 'credit', amount: '2000000.00' },
       ])
       const sent = await w.send(w.victoria.id)
-      await w.lockThrough(w.victoria.id, S)
+      await w.lockThrough(w.victoria.id, AFTER_S)
       await expect(
         w.decideAs(w.owner, sent.round.sent?.requestId ?? '', 'approve'),
       ).rejects.toMatchObject({ data: { reason: 'approval_stale' } })
@@ -454,7 +454,7 @@ describe('adjusting after the books start', T, () => {
       await w.startVictoria()
       await adjustOpenings(w.tunde.ctx, w.victoria.id)
       await w.addLines(w.victoria.id, await pair(w, '1000.00'))
-      await w.lockThrough(w.victoria.id, S)
+      await w.lockThrough(w.victoria.id, AFTER_S)
       await expect(w.send(w.victoria.id)).rejects.toMatchObject({
         data: { reason: 'books_locked' },
         message: OPENINGS_LOCKED_MESSAGE,

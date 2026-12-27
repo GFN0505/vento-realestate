@@ -10,6 +10,7 @@ import {
 } from '@/lib/errors'
 import { withRollback } from '@/test/db'
 import { createEntity, createOrganization, ledgerReady } from '@/test/factories'
+import { lockBooksForTest } from '@/test/lock-books'
 import { accountOf, rawInsert, rawPair, why } from './ledger.raw.test-world'
 import { bankAccount, ledgerWorld, refused, START } from './ledger.test-world'
 
@@ -327,17 +328,22 @@ describe('0089–0090 the books row', () => {
         ['sent with no start date', sql`opening_sent_at = now()`, 'books_settings_sent'],
         ['locked before it started', sql`locked_through = '2026-12-31'`, 'books_settings_locked'],
       ]
+      // The checks alone: 0103's move guard (a trigger) would refuse the unrecorded lock first.
+      await tx.execute(sql`set local session_replication_role = replica`)
       for (const [name, set, check] of cases) {
         const error = await run(tx, sql`update books_settings set ${set} ${park}`)
         expect(isCheckViolation(error, check), `${name}: ${why(error)}`).toBe(true)
       }
+      await tx.execute(sql`set local session_replication_role = origin`)
     }))
 
-  it('takes a lock on a month’s last day only, and not before the start', () =>
+  it('takes a lock on a month’s last day only, and strictly after the start (0102)', () =>
     withRollback(async (tx) => {
       const w = await ledgerWorld(tx)
       const set = (day: string) =>
         run(tx, sql`update books_settings set locked_through = ${day} ${where(w, 'victoria')}`)
+      // The check alone: 0103's move guard (a trigger) is off here; its own tests are in close/.
+      await tx.execute(sql`set local session_replication_role = replica`)
       for (const day of [
         '2026-12-30',
         '2026-12-01',
@@ -345,10 +351,12 @@ describe('0089–0090 the books row', () => {
         '2028-02-28',
         '2026-10-31',
         '2026-11-29',
+        START,
       ])
         expect(isCheckViolation(await set(day), 'books_settings_locked'), day).toBe(true)
-      for (const day of ['2026-11-30', '2026-12-31', '2027-02-28', '2028-02-29', '2027-04-30'])
+      for (const day of ['2026-12-31', '2027-02-28', '2028-02-29', '2027-04-30'])
         expect(await set(day), day).toBeUndefined()
+      await tx.execute(sql`set local session_replication_role = origin`)
     }))
 
   it('lets a draft change freely, freezes the start once sent (0093), and everything once started', () =>
@@ -383,19 +391,15 @@ describe('0089–0090 the books row', () => {
       }
     }))
 
-  it('moves the lock forward after the start, and an untouched start passes', () =>
+  it('moves the lock forward after the start with its event, and an untouched start passes', () =>
     withRollback(async (tx) => {
       const w = await ledgerWorld(tx)
       const v = where(w, 'victoria')
-      expect(
-        await run(tx, sql`update books_settings set locked_through = '2026-12-31' ${v}`),
-      ).toBeUndefined()
-      expect(
-        await run(
-          tx,
-          sql`update books_settings set locked_through = '2027-01-31', updated_at = now() ${v}`,
-        ),
-      ).toBeUndefined()
+      const raw = await run(tx, sql`update books_settings set locked_through = '2026-12-31' ${v}`)
+      expect(hit(raw, 'books_settings_lock_moves'), why(raw)).toBe(true)
+      await lockBooksForTest(tx, w.org, w.victoria.id, '2026-12-31')
+      await lockBooksForTest(tx, w.org, w.victoria.id, '2027-01-31')
+      expect(await run(tx, sql`update books_settings set updated_at = now() ${v}`)).toBeUndefined()
     }))
 
   it('refuses deleting a books row, started or not', () =>

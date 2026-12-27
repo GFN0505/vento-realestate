@@ -715,6 +715,20 @@
       "when": 1798315512981,
       "tag": "0101_bank_parent_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798334349799,
+      "tag": "0102_month_locking",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798334355880,
+      "tag": "0103_month_locking_guards",
+      "breakpoints": true
     }
   ]
 }

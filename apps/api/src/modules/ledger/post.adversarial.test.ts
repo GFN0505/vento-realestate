@@ -16,6 +16,7 @@ import { TODAY } from '@/modules/sales/sales.test-world'
 import { saleInput } from '@/modules/sales/subscriptions.test-world'
 import { withRollback } from '@/test/db'
 import { createPriceList, startBooks } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { DEPOSIT } from '../payments/receipts.test-world'
 import {
   ledgerOf,
@@ -373,8 +374,7 @@ describe('a closed date refuses with CONFLICT and rolls the source back', () => 
   })
   /** Locks the started company's books through the end of this month (covers today). */
   const lockThisMonth = (w: PostingWorld) =>
-    w.tx.execute(sql`update books_settings set locked_through = ${monthEnd(TODAY)}
-      where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+    setLockForTest(w.tx, w.org, w.victoria.id, monthEnd(TODAY))
   /** Receipts can't predate their sale, so the sale is made older (test-only, behind the guards). */
   const ageSale = async (w: PostingWorld) => {
     // Needs a superuser or GRANT SET ON PARAMETER session_replication_role (test DB only).
@@ -802,8 +802,7 @@ describe('the Lagos day of a reversal across midnight', () => {
       const id = await reversedAt(w, '2026-12-31T23:30:00Z', '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
       await cover(w, id)
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, '2026-12-31')
       expect(await post1(w, id)).toMatchObject({ outcome: 'posted' })
       const [entry] = await ledgerOf(tx, w.org.id)
       expect(entry).toMatchObject({ key: 'receipt:reversed_covered', entryDate: '2027-01-01' })
@@ -816,8 +815,7 @@ describe('the Lagos day of a reversal across midnight', () => {
       const id = await reversedAt(w, '2026-12-31T22:59:00Z', '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
       await cover(w, id)
-      await tx.execute(sql`update books_settings set locked_through = '2026-12-31'
-        where organization_id = ${w.org.id} and entity_id = ${w.victoria.id}`)
+      await setLockForTest(tx, w.org, w.victoria.id, '2026-12-31')
       await expect(post1(w, id)).rejects.toMatchObject({
         code: 'CONFLICT',
         data: { reason: 'books_locked' },

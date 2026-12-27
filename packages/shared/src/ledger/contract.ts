@@ -15,6 +15,18 @@ import {
   sendDraftResult,
 } from './manual'
 import {
+  closeChecklist,
+  closeChecklistInput,
+  closeCompanyInput,
+  closeOverview,
+  companyLock,
+  lockInput,
+  lockManyInput,
+  lockManyResult,
+  lockResult,
+  reopenInput,
+} from './month-lock'
+import {
   balanceOpeningsInput,
   importOpeningLinesInput,
   importOpeningLinesResult,
@@ -213,6 +225,44 @@ export const betweenCompaniesContract = {
   get: forFeature('finance.intercompany').input(betweenInput).output(between),
 }
 
+// Finance slice 6 (plan §4, §6; decisions 0063, 0075 and 0076): month locking, per company. Every
+// procedure rides `finance.close`; the lock refusals on posting paths don't (they exist whatever
+// the flag says). Accounting view to read, edit ("lock months") to lock and ask to reopen,
+// company level; a company outside scope or organization is NOT_FOUND.
+const close = forFeature('finance.close')
+
+export const closeContract = {
+  /**
+   * accounting.view. Every company in scope with its lock and next month; `through` is the latest
+   * ended month-end. FORBIDDEN `company_level_required`.
+   */
+  overview: close.input(z.strictObject({})).output(closeOverview),
+  /** accounting.view. The company's lock, what it can lock or reopen, and its history. */
+  company: close.input(closeCompanyInput).output(companyLock),
+  /**
+   * accounting.view. The close checklist for the span ending `through`, worked out on read.
+   * BAD_REQUEST `not_month_end`; CONFLICT `books_not_started`.
+   */
+  checklist: close.input(closeChecklistInput).output(closeChecklist),
+  /**
+   * accounting.edit, two-step. BAD_REQUEST `not_month_end`, `reason_required`; CONFLICT
+   * `books_not_started`, `catching_up`, `catch_up_stopped`, `month_not_ended`, `before_books`,
+   * `already_locked`, `reopen_waiting`, `lock_changed`, `checklist_changed`, `entity_archived`.
+   */
+  lock: close.input(lockInput).output(lockResult),
+  /**
+   * accounting.edit, two-step. Each company in its own transaction; refusals come back per company
+   * in `results`. BAD_REQUEST `not_month_end`.
+   */
+  lockMany: close.input(lockManyInput).output(lockManyResult),
+  /**
+   * accounting.edit, two-step. Sends *Reopen a month* for approval (a sole owner's runs at once).
+   * BAD_REQUEST `not_month_start`; CONFLICT `not_locked`, `lock_changed`, `books_not_started`,
+   * `entity_archived`, the engine's `no_rule` and `approval_pending`.
+   */
+  reopen: close.input(reopenInput).output(lockResult),
+}
+
 export const accountingContract = {
   chart: chartContract,
   books: booksContract,
@@ -221,4 +271,5 @@ export const accountingContract = {
   ledger: accountLedgerContract,
   trialBalance: trialBalanceContract,
   betweenCompanies: betweenCompaniesContract,
+  close: closeContract,
 }

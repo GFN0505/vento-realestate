@@ -1,0 +1,30 @@
+import type { CloseCheck, CloseCheckKey, FeatureKey, MonthSpan } from '@vento/shared'
+import type { DbOrTx } from '@/db/client'
+
+// The close checklist's checks (decision 0076): code, registered once, in the spec's order. Each
+// answers done, open or unchecked for one company and a span of months, as at the span's last
+// day, from the records. A check whose feature the organization doesn't have is left out. A later
+// slice adds one file and one line here; until then its item simply isn't on the list (Finance
+// slice 6 plan §5: the eight R1 checks land in PR 2).
+
+/** What a check is asked about: one company and the months a lock would cover. */
+export type CheckScope = {
+  organizationId: string
+  entityId: string
+  companyName: string
+  span: MonthSpan
+  /** The books' start date (the last day before the books in Vento Real Estate begin). */
+  startOn: string
+}
+
+/** A check's answer: the item without its key (the registry adds it). */
+export type CheckResult = Omit<CloseCheck, 'key'>
+
+export type CloseCheckDef = {
+  key: CloseCheckKey
+  /** The feature the check's source belongs to; null for the ledger itself. */
+  feature: FeatureKey | null
+  run(tx: DbOrTx, scope: CheckScope): Promise<CheckResult>
+}
+
+export const CLOSE_CHECKS: readonly CloseCheckDef[] = []

@@ -120,7 +120,7 @@ async function checkDate(tx: DbOrTx, organizationId: string, company: Company, e
     throw badRequest('date_in_future', JOURNAL_DATE_IN_FUTURE_MESSAGE, { field: 'date' })
   }
   const closed = closedFor(books, entryOn)
-  if (closed) throw atLine(booksClosedError(books, closed), null, 'date')
+  if (closed) throw atLine(booksClosedError(books, closed, entryOn), null, 'date')
 }
 
 export type Saved = { draft: DraftRecord; company: Company; lines: JournalLine[] | null }

@@ -7,6 +7,7 @@ import { guardDetail } from '@/lib/errors'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { ledgerReady } from '@/test/factories'
+import { lockBooksForTest } from '@/test/lock-books'
 import { booksClosedError, readBooks } from './books'
 import { ledgerWorld } from './ledger.test-world'
 import { postingWorld } from './posting.test-world'
@@ -58,15 +59,21 @@ describe('the start refusal from the database', () => {
         message: wording('Parkview Homes Ltd', '1 Dec 2026'),
       })
       const books = await readBooks(tx, w.org.id, w.parkview.id)
-      expect(books && booksClosedError(books, 'books_before_start').message).toBe(mapped?.message)
+      expect(books && booksClosedError(books, 'books_before_start', '2026-11-30').message).toBe(
+        mapped?.message,
+      )
     }))
 
-  it('carries a JSON hint with exactly the day and the company', () =>
+  it('carries a JSON hint with exactly the day, the company and the date typed (0103)', () =>
     withRollback(async (tx) => {
       const w = await world(tx, '2026-11-30')
       const { detail, hint } = guardDetail(await guard(tx, w, '2026-10-01'))
       expect(detail).toBe('books_before_start')
-      expect(JSON.parse(hint ?? '')).toEqual({ on: '2026-11-30', company: 'Parkview Homes Ltd' })
+      expect(JSON.parse(hint ?? '')).toEqual({
+        on: '2026-11-30',
+        company: 'Parkview Homes Ltd',
+        date: '2026-10-01',
+      })
     }))
 
   it('names the first day across a month end, a year end, and a leap February', () =>
@@ -114,17 +121,19 @@ describe('the start refusal from the database', () => {
   it('words the lock by its date, with the company in the hint', () =>
     withRollback(async (tx) => {
       const w = await world(tx, '2026-10-31')
-      // A lock needs started books.
-      await tx.execute(sql`update books_settings set started_at = now(), locked_through = '2026-11-30'
+      // A lock needs started books, and moves only with its event (0103).
+      await tx.execute(sql`update books_settings set started_at = now()
         where organization_id = ${w.org.id} and entity_id = ${w.parkview.id}`)
+      await lockBooksForTest(tx, w.org, w.parkview.id, '2026-11-30')
       const error = await guard(tx, w, '2026-11-30')
       expect(guardDetail(error).detail).toBe('books_locked')
       expect(JSON.parse(guardDetail(error).hint ?? '')).toEqual({
         on: '2026-11-30',
         company: 'Parkview Homes Ltd',
+        date: '2026-11-30',
       })
       expect(sourceClosedError(error)?.message).toBe(
-        'The books are locked through 30 Nov 2026. Pick a later day, or ask Finance to reopen the month.',
+        'November 2026 is locked for Parkview Homes Ltd. Date it in December or ask for November to be reopened.',
       )
     }))
 })
@@ -155,8 +164,8 @@ describe('the start refusal from a database not yet on 0093', () => {
       expect(before?.message).toMatch(
         /^That day is before the books for .+ in Vento Real Estate start\./,
       )
-      expect(sourceClosedError(guard('books_locked'))?.message).toBe(
-        'The books are locked for that day. Pick a later day, or ask Finance to reopen the month.',
+      expect(sourceClosedError(guard('books_locked'))?.message).toMatch(
+        /^That month is locked for .+\. Date it later or ask for it to be reopened\.$/,
       )
     },
   )
@@ -169,7 +178,7 @@ describe('the start refusal from the service', () => {
       const w = await world(tx, today)
       const books = await readBooks(tx, w.org.id, w.parkview.id)
       if (!books) throw new Error('no books')
-      expect(booksClosedError(books, 'books_before_start').message).toBe(
+      expect(booksClosedError(books, 'books_before_start', today).message).toBe(
         wording('Parkview Homes Ltd', dueDateText(addDays(today, 1))),
       )
     }))

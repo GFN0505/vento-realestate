@@ -15,7 +15,7 @@ import { contextFor, createMember, createOrganization } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { runCatchUp } from '../catch-up/run'
 import { ledgerOf } from '../posting.test-world'
-import { BEFORE, type BooksWorld, booksWorld, S } from './books-start.test-world'
+import { AFTER_S, BEFORE, type BooksWorld, booksWorld, S } from './books-start.test-world'
 import { adjustOpenings, getOpenings } from './draft'
 import { backdate } from './openings.test-world'
 
@@ -361,7 +361,7 @@ describe('adjusting opening balances', T, () => {
       await getOpenings(w.tunde.ctx, w.victoria.id)
       await expect(adjustOpenings(w.tunde.ctx, w.victoria.id)).resolves.toMatchObject({ round: 1 })
       await w.startVictoria()
-      await w.lockThrough(w.victoria.id, S)
+      await w.lockThrough(w.victoria.id, AFTER_S)
       await expect(adjustOpenings(w.tunde.ctx, w.victoria.id)).rejects.toMatchObject({
         data: { reason: 'books_locked' },
         message: "Opening balances can't change once a month is locked.",

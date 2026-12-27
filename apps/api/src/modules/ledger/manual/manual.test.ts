@@ -7,11 +7,13 @@ import { approvalRequests, auditEvents, journalDrafts, ledgerAccounts } from '@/
 import { createMemoryTransport } from '@/email/transports/memory'
 import { withRollback } from '@/test/db'
 import { contextFor, createMember, createOrganization, ledgerReady } from '@/test/factories'
+import { setLockForTest } from '@/test/lock-books'
 import { bankAccount, DAY, START } from '../ledger.test-world'
 import { discardDraft, saveDraft } from './draft'
 import {
   approve,
   draftInput,
+  type ManualWorld,
   manualWorld,
   postedEntry,
   prepaidLines,
@@ -26,10 +28,9 @@ import { sendDraft } from './send'
 // balanced entry in the company's ledger; every refusal at save and at send; who can't approve;
 // a rejected journal coming back as a draft; execute re-checking what changed since it was sent.
 
-/** The month-end lock moved on, as Books settings would (slice 6 locks months). */
-const lockThrough = (tx: DbOrTx, orgId: string, entityId: string, on: string) =>
-  tx.execute(sql`update books_settings set locked_through = ${on}
-    where organization_id = ${orgId} and entity_id = ${entityId}`)
+/** The month-end lock moved on, with its event (decision 0075). */
+const lockThrough = (tx: DbOrTx, w: ManualWorld, on: string) =>
+  setLockForTest(tx, w.org, w.victoria.id, on)
 
 const refusal = async (p: Promise<unknown>) => {
   try {
@@ -119,7 +120,7 @@ describe('manual journals: save', () => {
   it('refuses a date in a locked month (period lock)', () =>
     withRollback(async (tx) => {
       const w = await manualWorld(tx)
-      await lockThrough(tx, w.org.id, w.victoria.id, '2026-12-31')
+      await lockThrough(tx, w, '2026-12-31')
       await expect(refusal(saveDraft(w.ctx.aisha, draftInput(w)))).resolves.toMatchObject({
         code: 'CONFLICT',
         reason: 'books_locked',
@@ -335,7 +336,7 @@ describe('manual journals: send, approve, post', () => {
     withRollback(async (tx) => {
       const w = await manualWorld(tx)
       const { draft, requestId } = await sentJournal(w)
-      await lockThrough(tx, w.org.id, w.victoria.id, '2026-12-31')
+      await lockThrough(tx, w, '2026-12-31')
       await expect(refusal(approve(w.ctx.owner, requestId))).resolves.toMatchObject({
         code: 'CONFLICT',
       })
