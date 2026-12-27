@@ -1,6 +1,6 @@
 # Plan: Finance, slice 6 (month locking)
 
-- **Status:** proposed, 27 Dec 2026. Waiting for the owner's answers to the [questions](#13-questions-for-the-owner) and for decisions 0075 and 0076 to be accepted.
+- **Status:** accepted, 27 Dec 2026. The owner accepted every recommendation in [§13](#13-questions-for-the-owner-all-answered-27-dec-2026-every-recommendation-accepted) and decisions 0075 and 0076.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 6 (`finance.close`, SCREENS "Period close and lock")
   - *Month locking (slice 6, Q4)*
@@ -12,7 +12,7 @@
   - *UI copy* (Month locking; Locked / start refusals)
   - Owner questions 4 and 18
 - **Decisions relied on:** 0024/0026 (approvals; refuse with no rule), 0031 (offline GRNs), 0056, 0057 (start freeze), 0060 (Accounting is company-level), **0063** (locked through a date per company, refused at the source, GRN exception), 0064 (catch-up), 0072 (reports from lines), 0074.
-- **New decisions (proposed):**
+- **New decisions (accepted 27 Dec 2026):**
   - [0075](../decisions/0075-month-locks-move-only-through-recorded-locks-and-approved-reopens.md) Month locks move only through recorded locks and approved reopens. Amends 0063's `period_reopens` into one `period_locks` history, adds the database guard on `locked_through`, and the rules for which months can be locked and how a reopen lands.
   - [0076](../decisions/0076-the-close-checklist-is-computed-from-registered-checks.md) The close checklist is computed on read from registered checks; a lock stores what it saw.
 - **Built on (main at 419a4ec3):**
@@ -479,7 +479,7 @@ reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: i
 - The eight R1 items are the right minimum before handing over a trial balance, and the control checks per subscription, refund, vendor and project (not only in total) are what they reconcile.
 - A month with open items can be locked with a reason (the spec's rule), and the reason plus what the checklist saw is enough for their file.
 
-## 13. Questions for the owner
+## 13. Questions for the owner (all answered 27 Dec 2026: every recommendation accepted)
 
 1. **Only finished months can be locked.**
    - **Recommend:** a month can be locked only once it has ended in Lagos time (November from 1 December). Locking is by month, never a mid-month day.

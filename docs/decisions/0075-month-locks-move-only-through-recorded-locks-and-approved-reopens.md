@@ -1,7 +1,7 @@
 # 0075 · Month locks move only through recorded locks and approved reopens
 
 - **Date:** 2026-12-27
-- **Status:** proposed (Finance slice 6 plan). Amends 0063. Builds on 0024, 0026, 0057, 0060 and 0064.
+- **Status:** accepted 27 Dec 2026 (Finance slice 6 plan). Amends 0063. Builds on 0024, 0026, 0057, 0060 and 0064.
 
 ## Context
 0063 put the lock in one place, `books_settings.locked_through`, and made every posting path refuse a date on or before it, in the service and by trigger. Finance slice 6 is the first code that sets that date. Until now the date could be changed by any SQL statement with no record of who did it or why, and 0063 named a `period_reopens` table only for reopens, so a lock itself, and what the close checklist showed when it was taken, would live only in the audit trail. Four edge cases were also left open: locking a month that hasn't ended, locking through the start date's own month, locking while the catch-up is still posting, and a reopen approved after someone has locked again.

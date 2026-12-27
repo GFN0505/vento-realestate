@@ -1,7 +1,7 @@
 # 0076 · The close checklist is computed on read from registered checks
 
 - **Date:** 2026-12-27
-- **Status:** proposed (Finance slice 6 plan). Builds on 0063, 0068, 0072 and 0075.
+- **Status:** accepted 27 Dec 2026 (Finance slice 6 plan). Builds on 0063, 0068, 0072 and 0075.
 
 ## Context
 The finance spec lists ten close checklist items, each worked out from the records and linking to where it is fixed, and says items without a built source are left out. Only some sources exist at slice 6: receipts and AML holds, refunds, goods received, the ledger itself and Between companies. Bills, WHT, revaluation, Paystack and bank statements arrive in later slices, each of which must add its item without reworking the checklist. Some items compare a control account with its sub-ledger (buyer money held, refunds payable, goods received not billed, construction cost), which the opening balances already work out as at the start date (0068). The design board shows a ticked, assigned checklist for the whole group.
