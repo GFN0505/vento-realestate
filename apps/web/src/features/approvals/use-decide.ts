@@ -18,6 +18,7 @@ const SUBSCRIPTION_END = 'sales.subscription.end'
 const SCHEDULE_RESCHEDULE: ApprovalActionKey = 'sales.schedule.reschedule'
 const OPENINGS_POST: ApprovalActionKey = 'finance.opening_balances.post'
 const JOURNAL_POST: ApprovalActionKey = 'finance.journal.post'
+const PERIOD_REOPEN: ApprovalActionKey = 'finance.period.reopen'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -85,6 +86,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // A manual journal (Finance slice 5), posted, reversed, sent back or cancelled: the draft, the
   // Drafts and Waiting chips, Journals and the entry.
   if (actionKey === JOURNAL_POST) keys.push(orpc.accounting.key())
+  // Reopening a month (Finance slice 6), approved or cancelled: the lock, its history and every
+  // ledger view that says what's locked.
+  if (actionKey === PERIOD_REOPEN) keys.push(orpc.accounting.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -112,7 +116,12 @@ function dropFromWaiting(queryClient: QueryClient, id: string) {
  * the request's title.
  */
 // The action's own notice once it ran ("JE-0231 posted for Victoria Gardens Dev. Ltd").
-const NOTICE_WHEN_RAN = new Set<string>([SCHEDULE_RESCHEDULE, OPENINGS_POST, JOURNAL_POST])
+const NOTICE_WHEN_RAN = new Set<string>([
+  SCHEDULE_RESCHEDULE,
+  OPENINGS_POST,
+  JOURNAL_POST,
+  PERIOD_REOPEN,
+])
 
 export function approvedToast(
   words: { title: string; actionKey: string },

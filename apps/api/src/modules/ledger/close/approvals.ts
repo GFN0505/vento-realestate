@@ -24,7 +24,10 @@ import { BOOKS_SUBJECT, REOPEN_ACTION } from './status'
 // raises the request; `execute` (reopen-execute.ts) moves the lock back. *Since then* names the
 // deliveries received in the months that posted after them (late.ts): reopening doesn't move them.
 
-/** Each lock in the months reopened: "Locked 4 Nov 2026 by Aisha Bello · 2 open items". */
+/**
+ * Each lock in force in the months reopened: "Locked 4 Nov 2026 by Aisha Bello · 2 open items"
+ * (the Lagos day it was made).
+ */
 async function locksIn(tx: DbOrTx, organizationId: string, p: ReopenPayload) {
   const result = await tx.execute<{
     span_from: string
@@ -38,6 +41,12 @@ async function locksIn(tx: DbOrTx, organizationId: string, p: ReopenPayload) {
     from period_locks p join users u on u.id = p.by_user_id
     where p.organization_id = ${organizationId} and p.entity_id = ${p.entityId}
       and p.kind = 'locked' and p.span_to >= ${p.from} and p.span_from <= ${p.lockedThrough}
+      -- Only the lock in force: one a later reopen undid (it reopened from on or before the
+      -- lock's last day) was replaced by the lock after it.
+      and not exists (select 1 from period_locks r
+        where r.organization_id = p.organization_id and r.entity_id = p.entity_id
+          and r.kind = 'reopened' and r.span_from <= p.span_to
+          and (r.created_at, r.id) > (p.created_at, p.id))
     order by p.created_at, p.id
     limit 24`)
   return result.rows

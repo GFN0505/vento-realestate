@@ -12,13 +12,21 @@ import { can } from '@/lib/permissions'
 export type AccountingPath =
   | '/finance/accounting/journals/{-$entryId}'
   | '/finance/accounting/trial-balance'
+  | '/finance/accounting/month-locking'
   | '/finance/accounting/between-companies'
   | '/finance/accounting/ledger'
   | '/finance/accounting/chart'
   | '/finance/accounting/books'
 
 export type AccountingItem = {
-  key: 'journals' | 'trial-balance' | 'between-companies' | 'ledger' | 'chart' | 'books'
+  key:
+    | 'journals'
+    | 'trial-balance'
+    | 'month-locking'
+    | 'between-companies'
+    | 'ledger'
+    | 'chart'
+    | 'books'
   label: string
   /** The phone list's second line. */
   summary: string
@@ -41,6 +49,14 @@ export const ACCOUNTING_ITEMS: readonly AccountingItem[] = [
     summary: 'Every account as at a day; debits equal credits',
     to: '/finance/accounting/trial-balance',
     feature: 'finance.ledger',
+  },
+  // Finance slice 6 (plan §7): lock a finished month once its checklist is worked out.
+  {
+    key: 'month-locking',
+    label: 'Month locking',
+    summary: 'Lock finished months; reopen by approval',
+    to: '/finance/accounting/month-locking',
+    feature: 'finance.close',
   },
   // Finance slice 5 (plan §7): money owed inside the group, pair by pair.
   {

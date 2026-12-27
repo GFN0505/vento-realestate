@@ -161,6 +161,9 @@ export const checkLink = z.discriminatedUnion('kind', [
     kind: z.literal('account_ledger'),
     entityId: id,
     accountId: id,
+    /** For the link's words: "Open 2200 ledger". */
+    accountCode: z.string(),
+    accountName: z.string(),
     from: isoDate,
     to: isoDate,
   }),
@@ -176,7 +179,10 @@ export const closeCheck = z.object({
   detail: z.string(),
   count: z.number().int().nullable(),
   amount: signedTotal.nullable(),
-  rows: z.array(z.object({ label: z.string(), amount: signedTotal })).max(5),
+  /** Up to five rows; a row naming a sale (SUB-0001) carries the sale's id, otherwise null. */
+  rows: z
+    .array(z.object({ label: z.string(), amount: signedTotal, subscriptionId: id.nullable() }))
+    .max(5),
   more: count,
   link: checkLink.nullable(),
 })

@@ -25,6 +25,7 @@ import { balanceText } from '../ledger/ledger-words'
  */
 
 export const TB_COPY = {
+  openMonthLocking: 'Open month locking',
   title: 'Trial balance',
   pickCompany: 'Pick a company to see its trial balance.',
   loadError: "The trial balance couldn't load. Check your connection and try again.",

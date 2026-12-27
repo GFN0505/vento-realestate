@@ -35,6 +35,21 @@ describe('Accounting access', () => {
     ])
   })
 
+  it('adds Month locking after Trial balance with finance.close', () => {
+    const withClose = {
+      ...access('finance'),
+      features: features('finance', 'finance.ledger', 'finance.close'),
+    }
+    expect(accountingItems(withClose).map((i) => i.key)).toEqual([
+      'journals',
+      'trial-balance',
+      'month-locking',
+      'ledger',
+      'chart',
+      'books',
+    ])
+  })
+
   it('stays shut without finance.ledger, for a Viewer, and for someone limited to projects', () => {
     expect(accountingItems(access('finance', { ledger: false }))).toEqual([])
     expect(canOpenAccounting(access('viewer'))).toBe(false)

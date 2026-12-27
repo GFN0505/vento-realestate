@@ -612,6 +612,20 @@ const CHUNK_BUDGETS = [
     ],
     kb: 15,
   },
+  // Finance slice 6 PR 3: Month locking (plan §7, route ≤ 25 KB; sheets lazy).
+  {
+    name: 'Month locking',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/month-locking.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/close/close-main.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Lock and Reopen sheets',
+    roots: ['src/features/finance/accounting/close/close-sheets.tsx'],
+    kb: 15,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

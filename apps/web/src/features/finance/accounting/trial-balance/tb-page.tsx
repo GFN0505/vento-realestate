@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type { TrialBalance } from '@vento/shared'
 import { EmptyState } from '@vento/ui/components/empty-state'
 import { PageHeader } from '@vento/ui/components/page-header'
@@ -50,7 +51,10 @@ export function TbPage({ entityId, search }: Props) {
   const query = useQuery(tbQuery(input))
   const tb = query.data
   const groups = useMemo(() => (tb ? tbGroups(tb.items) : []), [tb])
-  const canExport = can(useEffectiveAccess().permissions, 'accounting', 'export')
+  const effective = useEffectiveAccess()
+  const canExport = can(effective.permissions, 'accounting', 'export')
+  // Finance slice 6: the "isn't locked yet" line opens where the month is locked.
+  const canClose = effective.features.has('finance.close')
   const exporter = useBooksExport({
     read: (i: typeof input) =>
       client.accounting.trialBalance.export({
@@ -122,7 +126,21 @@ export function TbPage({ entityId, search }: Props) {
               <div className="flex flex-col gap-0.5 text-[13px]">
                 <p>{openingLine(tb)}</p>
                 {before && <p className="text-muted-foreground">{before}</p>}
-                {notLocked && <p className="text-muted-foreground">{notLocked}</p>}
+                {notLocked && (
+                  <p className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+                    <span>{notLocked}</span>
+                    {canClose && (
+                      <Link
+                        to="/finance/accounting/month-locking"
+                        search={{ entity: entityId }}
+                        preload="intent"
+                        className="inline-flex min-h-11 items-center rounded-sm font-semibold text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:min-h-8"
+                      >
+                        {TB_COPY.openMonthLocking}
+                      </Link>
+                    )}
+                  </p>
+                )}
               </div>
               {tb.items.length === 0 ? (
                 <EmptyState icon={ScaleIcon}>{TB_COPY.empty}</EmptyState>

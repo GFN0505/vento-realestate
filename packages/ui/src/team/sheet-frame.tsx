@@ -25,6 +25,7 @@ export function SheetFrame({
   children,
   className,
   style,
+  onOpenAutoFocus,
   ...props
 }: Props) {
   return (
@@ -35,6 +36,15 @@ export function SheetFrame({
         className,
       )}
       style={height ? { ...style, height } : style}
+      onOpenAutoFocus={(event) => {
+        onOpenAutoFocus?.(event)
+        // A sheet that keeps focus off its first field (a phone, where the keyboard would cover
+        // it) still takes focus once, on its title, so screen readers and Tab start inside it.
+        if (!event.defaultPrevented) return
+        const content = event.currentTarget
+        if (!(content instanceof HTMLElement) || content.contains(document.activeElement)) return
+        content.querySelector<HTMLElement>('[data-slot="sheet-title"]')?.focus()
+      }}
       {...props}
     >
       <header className="flex flex-col gap-1 border-b px-5 pt-5 pb-4 pr-16 sm:px-6">

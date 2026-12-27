@@ -50,6 +50,7 @@
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
+ *   tsx src/test/e2e-fixtures.ts period-lock            Month locking (Finance slice 6): see e2e-period-lock.ts; `sole-owner` leaves out the second owner
  *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer; `reschedules` adds to `endings` Adaeze's ₦1,000,000.00 transfer (Aisha records), oldest due first: it finishes instalment 7 and part-pays instalment 8 with ₦345,831.00 (J-SAL-05); `finance-overview` adds to `overdue` a receipt moved to the 10th of last month, Adaeze due in 3 days, an empty Ikoyi Crest Ltd, a Finance member limited to Victoria Gardens and a Viewer (J-FIN-12); `ledger` adds to `finance-overview` a Finance member limited to Victoria Gardens Phase 2 (Chart of accounts, Finance slice 2: the organization is internal, so `finance.ledger` is on, and nobody has opened Accounting yet)
  *   tsx src/test/e2e-fixtures.ts subscriptions          Reserve and subscribe (Sales slice 3): the buyers fixture plus the starter plans and the golden thread's offers (Adaeze A-14, Chidi Parkview B-02 in GBP), Bola Ade's 7% discount waiting for the owner and Ifeoma's hold on C-05
  *   tsx src/test/e2e-fixtures.ts costs <organizationId> unbaselined  BoQ and budget (slice 3): adds Ikoyi Court to that organization, in construction with a BoQ and no original budget (Keep as original budget); original budgets can't be reset, so each scenario is a fresh project
@@ -1785,6 +1786,70 @@ async function createSubscriptionsFixture() {
 }
 
 /**
+ * Month locking (Finance slice 6, J-FIN-08): the subscriptions fixture with books started on
+ * 30 Sep 2026 and open items in November (e2e-period-lock.ts), Tunde Ola (Finance), Kemi Ade
+ * (Accounting view only), Chioma Obi (Viewer) and a second owner, Folake Ade, unless
+ * `sole-owner`.
+ */
+async function createPeriodLockFixture(option?: string) {
+  if (option !== undefined && option !== 'sole-owner') {
+    throw new Error('Use: period-lock [sole-owner]')
+  }
+  const fixture = await createSubscriptionsFixture()
+  const { db } = await import('@/db/client')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const { periodLockExtras } = await import('./e2e-period-lock')
+  const { accountingOnlyMember } = await import('./e2e-ledger-views')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The period lock fixture is missing ${email}`)
+    return u
+  }
+  const aisha = await person(people.finance?.email)
+  const owner = await person(people.owner?.email)
+  const companies = await periodLockExtras(db, {
+    organizationId: fixture.organizationId,
+    aisha,
+    owner,
+  })
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  } as Parameters<typeof f.createMember>[1]
+  const twoStep = async (name: string, prefix: string, role: 'finance' | 'owner') => {
+    const user = await passwordUser(db, name, prefix)
+    await f.createMember(db, org, { role, user })
+    return { email: user.email, name, totpSecret: await turnOnTwoStep(user.email) }
+  }
+  const tunde = await twoStep('Tunde Ola', 'e2e.lock.tunde', 'finance')
+  const secondOwner =
+    option === 'sole-owner' ? null : await twoStep('Folake Ade', 'e2e.lock.owner', 'owner')
+  const kemi = await passwordUser(db, 'Kemi Ade', 'e2e.lock.reader')
+  await accountingOnlyMember(db, fixture.organizationId, kemi.id)
+  const chioma = await passwordUser(db, 'Chioma Obi', 'e2e.lock.viewer')
+  await f.createMember(db, org, { role: 'viewer', user: chioma })
+  return {
+    ...fixture,
+    companies,
+    members: {
+      ...fixture.members,
+      tunde,
+      ...(secondOwner && { secondOwner }),
+      reader: { email: kemi.email, name: kemi.name },
+      viewer: { email: chioma.email, name: chioma.name },
+    },
+  }
+}
+
+/**
  * Receipts (payments slice 2 PR 7): the subscriptions fixture plus the companies' bank accounts,
  * Tunde Bakare's sale behind on its instalments and Kelechi's ₦6m in cash held for AML review,
  * all recorded by Aisha (Finance). Adaeze's A-14 and Chidi's B-02 stay offered: the specs record
@@ -2577,6 +2642,7 @@ async function main() {
     subscriptions: createSubscriptionsFixture,
     receipts: createReceiptsFixture,
     allocations: () => createAllocationsFixture(arg),
+    'period-lock': () => createPeriodLockFixture(arg),
     ask: createAskFixture,
     costs: () => costsFixture(arg, arg2),
   }

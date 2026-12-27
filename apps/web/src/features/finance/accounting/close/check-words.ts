@@ -1,0 +1,26 @@
+import type { CheckLink, CloseCheck } from '@vento/shared'
+
+// The checklist items' own words (split from close-words).
+
+/** The words on each item's link to where it's fixed. */
+export function checkLinkText(link: CheckLink): string {
+  switch (link.kind) {
+    case 'held_receipts':
+      return 'Open held receipts'
+    case 'account_ledger':
+      return `Open ${link.accountCode} ledger`
+    case 'between_companies':
+      return 'Open Between companies'
+    case 'opening_balances':
+      return 'Open opening balances'
+  }
+}
+
+/** Open items first, then the ones that can't be answered, then done; the API's order within. */
+export function orderedChecks(items: readonly CloseCheck[]): CloseCheck[] {
+  const rank = { open: 0, unchecked: 1, done: 2 } as const
+  return [...items].sort((a, b) => rank[a.state] - rank[b.state])
+}
+
+/** "Done", "Open", "Can't check" for a screen reader beside the icon. */
+export const CHECK_STATE_TEXT = { done: 'Done', open: 'Open', unchecked: "Can't check" } as const

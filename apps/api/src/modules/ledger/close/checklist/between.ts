@@ -31,8 +31,9 @@ async function betweenCheck(tx: DbOrTx, scope: CheckScope): Promise<CheckResult>
       // Pairs are keyed in name order, so the other company may be either side.
       label: other(p),
       amount: new Decimal(p.difference ?? 0).toFixed(2),
+      subscriptionId: null,
     })),
-    ...untagged.map((u) => ({ label: u.accountName, amount: u.amount })),
+    ...untagged.map((u) => ({ label: u.accountName, amount: u.amount, subscriptionId: null })),
   ]
   return {
     state,
