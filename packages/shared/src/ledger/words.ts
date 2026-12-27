@@ -618,6 +618,10 @@ export const untaggedText = (
     ? `${amountText} on ${account} in ${company} came in with the opening balances without naming the other company, so no pair counts it. Check it against the other company's books by hand.`
     : `${amountText} on ${account} in ${company} was posted without naming the other company, so no pair counts it. Check it against the other company's books by hand.`
 
+/** A pair with a side not started: "Can't compare until Parkview Homes Ltd's books start." */
+export const betweenCantCompareText = (company: string): string =>
+  `Can't compare until ${company}'s books start.`
+
 /** "Parkview Homes Ltd's books haven't started." */
 export const betweenNotStartedText = (company: string): string =>
   `${company}'s books haven't started.`

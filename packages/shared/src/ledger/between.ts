@@ -8,22 +8,38 @@ import { signedTotal } from './views'
 // the viewer can see both companies (owner Q6).
 
 const count = z.number().int().min(0)
-const named = z.object({ id, name: z.string() })
 
 /** `entityId`: only the pairs touching that company. */
 export const betweenInput = z.strictObject({ asAt: isoDate, entityId: id.optional() })
 export type BetweenInput = z.input<typeof betweenInput>
 
+/**
+ * One side of a pair: the company, whether its books have started, its net naming the other
+ * company, and the intercompany accounts to open its ledger on (by id: names are the
+ * organization's to change). Each is the account of that subtype its lines naming the other
+ * company used (the lowest code if several), else the chart's (1710, 2510 by default); null when
+ * the chart has none.
+ */
+export const betweenSide = z.object({
+  id,
+  name: z.string(),
+  started: z.boolean(),
+  /** Debit positive: above zero, the other company owes this one. Zero when not started. */
+  net: signedTotal,
+  accounts: z.object({ receivableId: id.nullable(), payableId: id.nullable() }),
+})
+export type BetweenSide = z.infer<typeof betweenSide>
+
+/** `cant_compare`: a side's books haven't started, so its books say nothing yet. */
+export const BETWEEN_STATES = ['agrees', 'differs', 'cant_compare'] as const
+export type BetweenState = (typeof BETWEEN_STATES)[number]
+
 export const betweenPair = z.object({
-  a: named,
-  b: named,
-  /** A's net naming B, debit positive: above zero, B owes A. */
-  aNet: signedTotal,
-  /** B's net naming A, debit positive. */
-  bNet: signedTotal,
-  /** `aNet + bNet`: zero when the two books agree. */
-  difference: signedTotal,
-  agrees: z.boolean(),
+  a: betweenSide,
+  b: betweenSide,
+  state: z.enum(BETWEEN_STATES),
+  /** `a.net + b.net`: zero when the two books agree; null when they can't be compared. */
+  difference: signedTotal.nullable(),
 })
 export type BetweenPair = z.infer<typeof betweenPair>
 

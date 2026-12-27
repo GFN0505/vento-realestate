@@ -4,6 +4,7 @@ import { formatDate } from '@vento/ui/lib/format'
 import { cn } from '@vento/ui/lib/utils'
 import type { MouseEvent } from 'react'
 import { linesText } from '../books/opening-words'
+import { CameBackBadge, CameBackLine } from './draft-came-back'
 import { loadJournalSheet } from './journal-sheet-door'
 
 const th =
@@ -44,11 +45,13 @@ export function DraftsTable({ rows, sent, onOpen }: DraftsProps) {
           {sent ? 'Journals waiting for approval' : 'Journal drafts'}
         </caption>
         <colgroup>
-          <col className="w-32" />
+          {/* Date and Total stay narrow; Drafted by and Sent join only where the description
+              keeps 16rem or more beside them. */}
+          <col className="w-28" />
           <col />
-          <col className="w-44" />
-          <col className="hidden w-[20%] @2xl:table-column" />
-          {sent && <col className="hidden w-32 @3xl:table-column" />}
+          <col className="w-36" />
+          <col className="hidden w-[16%] @3xl:table-column" />
+          {sent && <col className="hidden w-32 @4xl:table-column" />}
         </colgroup>
         <thead className="border-b bg-muted/40">
           <tr>
@@ -61,11 +64,11 @@ export function DraftsTable({ rows, sent, onOpen }: DraftsProps) {
             <th scope="col" className={cn(th, 'text-right')}>
               Total
             </th>
-            <th scope="col" className={cn(th, 'hidden @2xl:table-cell')}>
+            <th scope="col" className={cn(th, 'hidden @3xl:table-cell')}>
               Drafted by
             </th>
             {sent && (
-              <th scope="col" className={cn(th, 'hidden @3xl:table-cell')}>
+              <th scope="col" className={cn(th, 'hidden @4xl:table-cell')}>
                 Sent
               </th>
             )}
@@ -87,23 +90,30 @@ export function DraftsTable({ rows, sent, onOpen }: DraftsProps) {
                 >
                   {r.description}
                 </Link>
+                {/* The badge on its own line, so the description keeps the cell's width. */}
+                {r.cameBack && (
+                  <span className="mt-1.5 flex flex-col items-start gap-0.5">
+                    <CameBackBadge cameBack={r.cameBack} />
+                    <CameBackLine cameBack={r.cameBack} />
+                  </span>
+                )}
                 <span className="mt-0.5 block text-muted-foreground text-xs">
                   {linesText(r.lineCount)}
                   {/* Below the columns' breakpoints, who drafted it and when it was sent. */}
-                  <span className="@2xl:hidden"> · {r.createdBy}</span>
+                  <span className="@3xl:hidden"> · {r.createdBy}</span>
                   {sent && r.sentAt && (
-                    <span className="@3xl:hidden"> · sent {formatDate(r.sentAt)}</span>
+                    <span className="@4xl:hidden"> · sent {formatDate(r.sentAt)}</span>
                   )}
                 </span>
               </td>
               <td className={cn(td, 'whitespace-nowrap text-right font-medium tabular-nums')}>
                 {moneyText(r.totalNgn, 'NGN')}
               </td>
-              <td className={cn(td, 'hidden truncate @2xl:table-cell')} title={r.createdBy}>
+              <td className={cn(td, 'hidden truncate @3xl:table-cell')} title={r.createdBy}>
                 {r.createdBy}
               </td>
               {sent && (
-                <td className={cn(td, 'hidden whitespace-nowrap tabular-nums @3xl:table-cell')}>
+                <td className={cn(td, 'hidden whitespace-nowrap tabular-nums @4xl:table-cell')}>
                   {r.sentAt ? formatDate(r.sentAt) : ''}
                 </td>
               )}

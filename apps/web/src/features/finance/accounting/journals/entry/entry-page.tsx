@@ -5,24 +5,38 @@ import { EmptyState } from '@vento/ui/components/empty-state'
 import { isNotFound } from '@vento/ui/lib/error-data'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ArrowLeftIcon, BookOpenTextIcon } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LoadError } from '@/features/contacts/contacts-states'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { ENTRY_LINES_PAGE_SIZE, entryQuery } from '../journals-queries'
 import { JOURNALS_COPY } from '../journals-words'
-import { lastJournalsList, useJournalsAddress } from '../use-journals-address'
+import {
+  lastJournalsList,
+  useJournalsAddress,
+  useReverseSheetAddress,
+} from '../use-journals-address'
 import { EntryHeader } from './entry-header'
 import { EntryLines } from './entry-lines'
+import { ENTRY_MENU_ID, EntryMenu } from './entry-menu'
 import { EntryReversal } from './entry-reversal'
+import { EntryWaiting } from './entry-waiting'
+import { ReverseDoor } from './reverse-door'
 
-type Props = { id: string; page: number; entity: string | undefined }
+type Props = {
+  id: string
+  page: number
+  entity: string | undefined
+  /** `?sheet=reverse`: the Reverse journal sheet is open. */
+  reversing?: boolean
+}
 
 /**
  * A journal entry (detail archetype, `pattern`, needs-design: no board): the header with its
- * source, who posted it and *Balanced*; the reversal sentences; then its lines. No ⋯ menu until
- * slice 5 (Reverse journal). Back returns to the list as it was left.
+ * source, who posted it and *Balanced*, and ⋯ **Reverse journal** on a manual journal (slice 5);
+ * a reversal waiting for approval; the reversal sentences; then its lines. Back returns to the
+ * list as it was left.
  */
-export function EntryPage({ id, page, entity }: Props) {
+export function EntryPage({ id, page, entity, reversing = false }: Props) {
   const query = useQuery(entryQuery(id))
   // Another company's entry under this company's address isn't in these books.
   const elsewhere =
@@ -33,6 +47,22 @@ export function EntryPage({ id, page, entity }: Props) {
   useEffect(() => {
     if (page > lastPage) address.correctPage(lastPage)
   }, [page, lastPage, address])
+  const reverse = useReverseSheetAddress()
+  const canReverse = Boolean(e?.reversal?.canReverse && !e.reversal.waitingRequestId)
+  // Kept once opened, so what was typed survives closing it.
+  const [door, setDoor] = useState(false)
+  if (reversing && canReverse && !door) setDoor(true)
+  // Only an entry that can be reversed opens it; once open, a refusal that changes the entry
+  // (a reversal now waiting) stays on the sheet until it's closed.
+  const open = reversing && (canReverse || door)
+  const [sent, setSent] = useState(false)
+  // Cancel request: the banner leaves and ⋯ comes back once the entry is read again.
+  const menuNext = useRef(false)
+  useEffect(() => {
+    if (!canReverse || !menuNext.current) return
+    menuNext.current = false
+    document.getElementById(ENTRY_MENU_ID)?.focus()
+  }, [canReverse])
   usePageTitle(e ? `${e.number} · ${e.companyName}` : JOURNALS_COPY.entryTitle, {
     module: 'finance',
     recent: e !== undefined,
@@ -71,8 +101,27 @@ export function EntryPage({ id, page, entity }: Props) {
         <EntrySkeleton />
       ) : (
         <>
-          <EntryHeader e={e} />
+          <EntryHeader e={e} actions={<EntryMenu e={e} onReverse={reverse.open} />} />
+          <EntryWaiting
+            e={e}
+            focus={sent}
+            onCancelled={() => {
+              setSent(false)
+              menuNext.current = true
+            }}
+          />
           <EntryReversal e={e} />
+          {door && (
+            <ReverseDoor
+              e={e}
+              open={open}
+              onClose={reverse.close}
+              onSent={() => {
+                setSent(true)
+                reverse.close()
+              }}
+            />
+          )}
           <EntryLines e={e} page={Math.min(page, lastPage)} onPage={address.page} />
         </>
       )}

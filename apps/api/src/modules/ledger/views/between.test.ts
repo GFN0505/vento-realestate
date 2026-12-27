@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import {
   BETWEEN_AGREES,
+  betweenCantCompareText,
   betweenDiffersText,
   betweenInput,
+  createAccountInput,
   hiddenPairsText,
   moneyText,
   untaggedText,
@@ -20,6 +22,7 @@ import {
   startBooks,
 } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
+import { createAccount } from '../chart.service'
 import { cr, DAY, dr, START, writeEntry } from '../ledger.test-world'
 import { manualWorld } from '../manual/manual.test-world'
 import { betweenCompanies } from './between'
@@ -63,12 +66,22 @@ describe('Between companies', () => {
         asAt: DAY,
         pairs: [
           {
-            a: { id: w.parkview.id, name: 'Parkview Homes Ltd' },
-            b: { id: w.victoria.id, name: 'Victoria Gardens Dev. Ltd' },
-            aNet: '-570000000.00',
-            bNet: '570000000.00',
+            a: {
+              id: w.parkview.id,
+              name: 'Parkview Homes Ltd',
+              started: true,
+              net: '-570000000.00',
+              accounts: { receivableId: w.dueFrom, payableId: w.dueTo },
+            },
+            b: {
+              id: w.victoria.id,
+              name: 'Victoria Gardens Dev. Ltd',
+              started: true,
+              net: '570000000.00',
+              accounts: { receivableId: w.dueFrom, payableId: w.dueTo },
+            },
+            state: 'agrees',
             difference: '0.00',
-            agrees: true,
           },
         ],
         untagged: [],
@@ -84,7 +97,11 @@ describe('Between companies', () => {
         ],
       })
       const [pair] = (await betweenCompanies(w.ctx.owner, ask())).pairs
-      expect(pair).toMatchObject({ bNet: '572500000.00', difference: '2500000.00', agrees: false })
+      expect(pair).toMatchObject({
+        b: { net: '572500000.00' },
+        difference: '2500000.00',
+        state: 'differs',
+      })
       expect(betweenDiffersText(moneyText(pair?.difference ?? '0', 'NGN'))).toBe(
         'Differs by ₦2,500,000.00',
       )
@@ -110,7 +127,7 @@ describe('Between companies', () => {
         ],
       })
       const [pair] = (await betweenCompanies(w.ctx.owner, ask())).pairs
-      expect(pair).toMatchObject({ difference: '0.00', agrees: true })
+      expect(pair).toMatchObject({ difference: '0.00', state: 'agrees' })
     }))
 
   it('reads as at a past day, and puts the company asked about first', () =>
@@ -119,10 +136,8 @@ describe('Between companies', () => {
       expect((await betweenCompanies(w.ctx.owner, ask({ asAt: '2026-12-14' }))).pairs).toEqual([])
       const [pair] = (await betweenCompanies(w.ctx.owner, ask({ entityId: w.victoria.id }))).pairs
       expect(pair).toMatchObject({
-        a: { id: w.victoria.id },
-        b: { id: w.parkview.id },
-        aNet: '570000000.00',
-        bNet: '-570000000.00',
+        a: { id: w.victoria.id, net: '570000000.00' },
+        b: { id: w.parkview.id, net: '-570000000.00' },
       })
     }))
 
@@ -169,7 +184,7 @@ describe('Between companies', () => {
       })
       await tx.execute(sql`set local session_replication_role = origin`)
       const { untagged, pairs } = await betweenCompanies(w.ctx.owner, ask())
-      expect(pairs[0]?.agrees).toBe(true)
+      expect(pairs[0]?.state).toBe('agrees')
       expect(untagged).toEqual([
         {
           entityId: w.parkview.id,
@@ -195,6 +210,59 @@ describe('Between companies', () => {
           'opening_balance',
         ),
       ).toContain('came in with the opening balances')
+    }))
+
+  it('links each side to the intercompany account its lines used, by id, else the chart’s', () =>
+    withRollback(async (tx) => {
+      const w = await manualWorld(tx)
+      await startBooks(tx, w.org, w.parkview.id, { startOn: START })
+      const loans = await createAccount(
+        w.ctx.owner,
+        createAccountInput.parse({
+          code: '1720',
+          name: 'Loans to related companies',
+          class: 'asset',
+          subtype: 'intercompany_receivable',
+        }),
+      )
+      await writeEntry(tx, w.org, {
+        entityId: w.victoria.id,
+        lines: [
+          dr(loans.id, '100.00', { counterpartyEntityId: w.parkview.id }),
+          cr(w.prepaid, '100.00'),
+        ],
+      })
+      const [pair] = (await betweenCompanies(w.ctx.owner, ask({ entityId: w.victoria.id }))).pairs
+      const dueFrom = await w.accountId('1710')
+      const dueTo = await w.accountId('2510')
+      // Victoria's lines used 1720; Parkview has none naming Victoria, so it gets the chart's.
+      expect(pair?.a.accounts).toEqual({ receivableId: loans.id, payableId: dueTo })
+      expect(pair?.b.accounts).toEqual({ receivableId: dueFrom, payableId: dueTo })
+    }))
+
+  it('can’t compare a pair whose other company hasn’t started', () =>
+    withRollback(async (tx) => {
+      const w = await manualWorld(tx)
+      await writeEntry(tx, w.org, {
+        entityId: w.victoria.id,
+        lines: [
+          dr(await w.accountId('1710'), '570000000.00', { counterpartyEntityId: w.parkview.id }),
+          cr(w.prepaid, '570000000.00'),
+        ],
+      })
+      const result = await betweenCompanies(w.ctx.owner, ask())
+      expect(result.pairs).toMatchObject([
+        {
+          a: { id: w.parkview.id, started: false, net: '0.00' },
+          b: { id: w.victoria.id, started: true, net: '570000000.00' },
+          state: 'cant_compare',
+          difference: null,
+        },
+      ])
+      expect(result.notStarted).toEqual([{ entityId: w.parkview.id, name: 'Parkview Homes Ltd' }])
+      expect(betweenCantCompareText('Parkview Homes Ltd')).toBe(
+        "Can't compare until Parkview Homes Ltd's books start.",
+      )
     }))
 
   it('names companies whose books haven’t started', () =>

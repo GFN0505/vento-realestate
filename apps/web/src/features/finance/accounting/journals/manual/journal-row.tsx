@@ -92,7 +92,7 @@ export function JournalRow({ line, position, problems, ctx, form, canRemove }: L
             valueLabel={ctx.labelOf(line.accountId)}
             searchLabel="Search accounts"
             searchPlaceholder="Code or name"
-            emptyText="No account matches."
+            emptyText={ctx.accountsFailed ? JOURNAL_COPY.accountsError : 'No account matches.'}
           />
         </Cell>
         {side('debit')}

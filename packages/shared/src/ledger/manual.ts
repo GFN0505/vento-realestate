@@ -178,6 +178,19 @@ export const draftRow = z.object({
   status: z.enum(['draft', 'sent']),
   createdBy: z.string(),
   sentAt: at.nullable(),
+  /**
+   * A draft whose last request ended without posting: how (Sent back, Expired, Cancelled, or
+   * Out of date), who (the rejecter, or the maker who cancelled; null for expiries), their note
+   * (the rejection comment, or what went out of date), and when it ended. Null otherwise.
+   */
+  cameBack: z
+    .object({
+      kind: z.enum(CAME_BACK_KINDS),
+      by: z.string().nullable(),
+      note: z.string().nullable(),
+      at,
+    })
+    .nullable(),
 })
 export type DraftRow = z.infer<typeof draftRow>
 

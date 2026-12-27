@@ -63,6 +63,7 @@ const DRAFT = {
   status: 'sent' as const,
   createdBy: 'Aisha Bello',
   sentAt: '2026-12-12T09:41:00.000+01:00',
+  cameBack: null,
 }
 const drafts = (items: DraftList['items'] = []): DraftList => ({
   items,
