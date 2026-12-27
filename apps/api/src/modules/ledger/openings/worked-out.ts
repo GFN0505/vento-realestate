@@ -29,7 +29,8 @@ import { lagosDay, uuidArray } from './sql'
 //  - Goods received not billed (2120): per vendor and project, the accepted value of the counted
 //    deliveries, frozen at send (0068): received on or before S, not reversed on or before S, and
 //    recorded before the send.
-// One query per kind; the arithmetic runs in TypeScript with the builders' own functions.
+// One query per kind; the arithmetic runs in TypeScript with the builders' own functions. The
+// queries take the day as a parameter: the close checklist asks the same rules at a month-end.
 
 export type WorkedOutLine = DraftLine & { kind: WorkedOutKind }
 
@@ -61,15 +62,30 @@ type ReceiptRow = {
   charges: string
 }
 
-async function heldReceipts(tx: DbOrTx, input: WorkedOutInput): Promise<ReceiptRow[]> {
-  const { organizationId: org, entityId, startOn } = input
-  const result = await tx.execute<ReceiptRow>(sql`
+/** Where and as at which day the worked-out rules are asked (the start; the close a month-end). */
+export type AsAt = { organizationId: string; entityId: string; asAt: string }
+
+/**
+ * The receipts the rules hold as at `asAt`. With `groupNaira`, naira receipts come summed per
+ * sale and buyer (amount, and charges each capped at its receipt's amount), which is what
+ * `heldLines` adds up for them anyway (one line per sale and buyer, no rounding in naira), so the
+ * lines are the same; foreign receipts stay one row each (each has its own rate). The close
+ * checklist asks grouped, over a whole company's receipts; the openings ask per receipt.
+ */
+async function heldReceipts(
+  tx: DbOrTx,
+  input: AsAt,
+  o: { groupNaira?: boolean } = {},
+): Promise<ReceiptRow[]> {
+  const { organizationId: org, entityId, asAt: startOn } = input
+  const rows = sql`
     select r.id, r.subscription_id, r.contact_id, s.project_id, r.amount, r.amount_ngn,
       r.currency, r.fx_rate, r.fx_rate_source, r.fx_rate_date::text as fx_rate_date,
+      r.received_on,
       coalesce((select sum(a.amount) from receipt_allocations a
         join schedule_rows sr on sr.organization_id = a.organization_id and sr.id = a.schedule_row_id
         where a.organization_id = r.organization_id and a.receipt_id = r.id
-          and a.moved_from_allocation_id is null and sr.kind = 'charge'), 0)::text as charges
+          and a.moved_from_allocation_id is null and sr.kind = 'charge'), 0) as charges
     from receipts r
     join subscriptions s on s.organization_id = r.organization_id and s.id = r.subscription_id
     where r.organization_id = ${org} and r.entity_id = ${entityId}
@@ -80,9 +96,24 @@ async function heldReceipts(tx: DbOrTx, input: WorkedOutInput): Promise<ReceiptR
       and not exists (select 1 from refunds f
         join subscription_endings e on e.organization_id = f.organization_id and e.id = f.ending_id
         where f.organization_id = r.organization_id and f.subscription_id = r.subscription_id
-          and e.ended_on <= ${startOn})
-    order by r.subscription_id, r.received_on, r.id
-  `)
+          and e.ended_on <= ${startOn})`
+  const columns = sql`id, subscription_id, contact_id, project_id, amount, amount_ngn, currency,
+    fx_rate, fx_rate_source, fx_rate_date`
+  const result = o.groupNaira
+    ? await tx.execute<ReceiptRow>(sql`
+        with held as (${rows})
+        select ${columns}, charges::text as charges from held where currency <> 'NGN'
+        union all
+        select (array_agg(id order by id))[1], subscription_id, contact_id, project_id,
+          sum(amount), sum(amount_ngn), currency, null, null, null,
+          sum(least(charges, amount))::text
+        from held where currency = 'NGN'
+        group by subscription_id, contact_id, project_id, currency
+        order by 2, 1`)
+    : await tx.execute<ReceiptRow>(sql`
+        with held as (${rows})
+        select ${columns}, charges::text as charges from held
+        order by subscription_id, received_on, id`)
   return result.rows
 }
 
@@ -160,8 +191,8 @@ export type RefundRow = {
   paid: string[]
 }
 
-async function refundsDue(tx: DbOrTx, input: WorkedOutInput): Promise<RefundRow[]> {
-  const { organizationId: org, entityId, startOn } = input
+async function refundsDue(tx: DbOrTx, input: AsAt): Promise<RefundRow[]> {
+  const { organizationId: org, entityId, asAt: startOn } = input
   const result = await tx.execute<RefundRow>(sql`
     select f.id, f.subscription_id, s.contact_id, s.project_id, f.currency, f.due, f.fx_rate,
       s.fx_rate_source, s.fx_rate_date::text as fx_rate_date,
@@ -237,7 +268,10 @@ export async function countedGrnIds(
 type GrnRow = { vendor_id: string; project_id: string; value: string; deliveries: number }
 
 /** What the counted deliveries accepted, per vendor and project (phases worth nothing left out). */
-async function goodsNotBilled(tx: DbOrTx, input: WorkedOutInput): Promise<GrnRow[]> {
+async function goodsNotBilled(
+  tx: DbOrTx,
+  input: Pick<WorkedOutInput, 'organizationId' | 'entityId' | 'countedGrnIds'>,
+): Promise<GrnRow[]> {
   if (input.countedGrnIds.length === 0) return []
   const result = await tx.execute<GrnRow>(sql`
     with phases as (
@@ -275,8 +309,9 @@ function grnLines(rows: readonly GrnRow[]): { lines: WorkedOutLine[]; deliveries
 
 /** The four worked-out lines as at the start date, in canonical order. */
 export async function workedOutLines(tx: DbOrTx, input: WorkedOutInput): Promise<WorkedOutResult> {
-  const held = heldLines(await heldReceipts(tx, input))
-  const refunds = refundLines(await refundsDue(tx, input))
+  const at = { organizationId: input.organizationId, entityId: input.entityId, asAt: input.startOn }
+  const held = heldLines(await heldReceipts(tx, at))
+  const refunds = refundLines(await refundsDue(tx, at))
   const grns = grnLines(await goodsNotBilled(tx, input))
   const sales = (kind: WorkedOutKind) =>
     new Set(held.filter((l) => l.kind === kind).map((l) => l.dims.subscriptionId)).size
@@ -289,6 +324,23 @@ export async function workedOutLines(tx: DbOrTx, input: WorkedOutInput): Promise
       goods_not_billed: grns.deliveries,
     },
   }
+}
+
+/**
+ * The same rules as at any day (the close checklist's sub-ledger side, Finance slice 6 plan §5):
+ * buyer money and charges held, refunds payable, and what a set of deliveries accepted, each as
+ * the lines the builders would leave on the control accounts. Openings ask at the start with the
+ * counted deliveries; the checklist at a month-end with the deliveries posted by then.
+ */
+export async function workedOutAsAt(
+  tx: DbOrTx,
+  at: AsAt,
+  grnIds: readonly string[],
+): Promise<WorkedOutLine[]> {
+  const held = heldLines(await heldReceipts(tx, at, { groupNaira: true }))
+  const refunds = refundLines(await refundsDue(tx, at))
+  const grns = grnLines(await goodsNotBilled(tx, { ...at, countedGrnIds: grnIds }))
+  return [...held, ...refunds.lines, ...grns.lines]
 }
 
 /** The fields that make a line what it is, in a fixed order. */

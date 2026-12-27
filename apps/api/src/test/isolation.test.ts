@@ -3142,14 +3142,6 @@ describe('organization isolation: month locking (Finance slice 6)', { timeout: 9
               }),
           ],
           [
-            'close.lockMany',
-            () =>
-              close.lockMany({
-                through: '2027-01-31',
-                companies: [{ entityId: victoria, seenLockedThrough: DEC, seenOpen: 0 }],
-              }),
-          ],
-          [
             'close.reopen',
             () =>
               close.reopen({
@@ -3163,6 +3155,22 @@ describe('organization isolation: month locking (Finance slice 6)', { timeout: 9
         for (const [name, call] of calls) {
           await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
         }
+        // Lock many answers per company: theirs is skipped, never named.
+        const many = await close.lockMany({
+          through: '2027-01-31',
+          companies: [{ entityId: victoria, seenLockedThrough: DEC, seenOpen: 0 }],
+        })
+        expect(many.results).toEqual([
+          {
+            entityId: victoria,
+            companyName: 'A company',
+            outcome: 'skipped',
+            message: "You can't lock this company.",
+          },
+        ])
+        // The overview lists none of theirs.
+        const overview = await close.overview({})
+        expect(overview.rows.map((r) => r.entityId)).not.toContain(victoria)
       }
       // Theirs is as it was: one lock event, December locked, no reopen asked for.
       expect(await lockEvents(tx, w)).toHaveLength(1)

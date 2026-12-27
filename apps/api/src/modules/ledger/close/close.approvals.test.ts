@@ -126,7 +126,12 @@ describe('finance.period.reopen', T, () => {
       const [request] = await tx
         .select()
         .from(approvalRequests)
-        .where(eq(approvalRequests.actionKey, REOPEN_ACTION))
+        .where(
+          and(
+            eq(approvalRequests.organizationId, w.org.id),
+            eq(approvalRequests.actionKey, REOPEN_ACTION),
+          ),
+        )
       if (!request) throw new Error('no request')
       expect(request).toMatchObject({
         status: 'pending',
@@ -221,7 +226,12 @@ describe('finance.period.reopen', T, () => {
         await tx
           .select()
           .from(approvalRequests)
-          .where(eq(approvalRequests.actionKey, REOPEN_ACTION)),
+          .where(
+            and(
+              eq(approvalRequests.organizationId, w.org.id),
+              eq(approvalRequests.actionKey, REOPEN_ACTION),
+            ),
+          ),
       ).toEqual([])
     }))
 
@@ -279,7 +289,12 @@ describe('finance.period.reopen', T, () => {
         const [row] = await tx
           .select({ id: approvalRequests.id })
           .from(approvalRequests)
-          .where(eq(approvalRequests.actionKey, REOPEN_ACTION))
+          .where(
+            and(
+              eq(approvalRequests.organizationId, w.org.id),
+              eq(approvalRequests.actionKey, REOPEN_ACTION),
+            ),
+          )
         return row?.id ?? ''
       })()
       expect(await lockedThrough(tx, w)).toMatchObject({ locked: JAN })

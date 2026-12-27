@@ -138,6 +138,42 @@ export function lineText(l: WorkedOutLine): string {
 class Rolled extends Error {}
 
 /**
+ * Posts the worked-out lines as the opening entry (balanced on 3200), dated the start, in the
+ * caller's transaction, with the books marked started on `startOn` as approval leaves them.
+ * Returns how many lines it wrote.
+ */
+export async function postWorkedOut(
+  tx: DbOrTx,
+  c: Company & { userId: string },
+  lines: readonly WorkedOutLine[],
+): Promise<number> {
+  const equity = balancingLine({ role: 'opening_balance_equity' }, lines, {}, 'Opening balances')
+  const all = present([...lines, equity])
+  if (all.length === 0) return 0
+  const actor = { organizationId: c.organizationId, userId: c.userId, name: 'Test' }
+  await ensureLedgerReady(tx, actor)
+  // Started as approval will start it (PR 3), so the entry is dated the start.
+  const books = sql`organization_id = ${c.organizationId} and entity_id = ${c.entityId}`
+  await tx.execute(sql`update books_settings
+    set ledger_start_on = ${c.startOn}, opening_sent_at = now() where ${books}`)
+  await tx.execute(sql`update books_settings set started_at = now() where ${books}`)
+  const accounts = await resolveAccounts(tx, actor, all)
+  const built = {
+    kind: 'entry' as const,
+    event: 'posted' as const,
+    entryDate: c.startOn,
+    description: 'Opening balances',
+    reversesEntryId: null,
+    reason: null,
+    approvalRequestId: null,
+    lines: all,
+  }
+  const key = { source: 'opening_balance' as const, id: randomUUID(), event: 'posted' as const }
+  await writeEntries(tx, actor, c.entityId, [{ key, built, accounts }])
+  return all.length
+}
+
+/**
  * Writes the worked-out lines as one entry (balanced on 3200) in a savepoint, then rolls it back:
  * every line must pass the journal line checks as written, not just sum right. Throws what the
  * database refused.
@@ -147,35 +183,14 @@ export async function writeWorkedOut(
   c: Company & { userId: string },
   lines: readonly WorkedOutLine[],
 ): Promise<number> {
-  const equity = balancingLine({ role: 'opening_balance_equity' }, lines, {}, 'Opening balances')
-  const all = present([...lines, equity])
-  if (all.length === 0) return 0
-  const actor = { organizationId: c.organizationId, userId: c.userId, name: 'Test' }
+  let written = 0
   await tx
     .transaction(async (inner) => {
-      await ensureLedgerReady(inner, actor)
-      // Started as approval will start it (PR 3), so the entry is dated the start.
-      const books = sql`organization_id = ${c.organizationId} and entity_id = ${c.entityId}`
-      await inner.execute(sql`update books_settings
-        set ledger_start_on = ${c.startOn}, opening_sent_at = now() where ${books}`)
-      await inner.execute(sql`update books_settings set started_at = now() where ${books}`)
-      const accounts = await resolveAccounts(inner, actor, all)
-      const built = {
-        kind: 'entry' as const,
-        event: 'posted' as const,
-        entryDate: c.startOn,
-        description: 'Opening balances',
-        reversesEntryId: null,
-        reason: null,
-        approvalRequestId: null,
-        lines: all,
-      }
-      const key = { source: 'opening_balance' as const, id: randomUUID(), event: 'posted' as const }
-      await writeEntries(inner, actor, c.entityId, [{ key, built, accounts }])
+      written = await postWorkedOut(inner, c, lines)
       throw new Rolled()
     })
     .catch((e: unknown) => {
       if (!(e instanceof Rolled)) throw e
     })
-  return all.length
+  return written
 }
