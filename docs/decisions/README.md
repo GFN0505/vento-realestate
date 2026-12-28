@@ -84,5 +84,8 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0076](0076-the-close-checklist-is-computed-from-registered-checks.md) | The close checklist is computed on read from registered checks | accepted 27 Dec 2026 (Finance slice 6 plan) |
 | [0077](0077-exchange-rates-are-organization-data-and-a-used-rate-is-withdrawn-never-changed.md) | Exchange rates are organization data, and a used rate is withdrawn, never changed | accepted 28 Dec 2026 (Finance slice 7 plan) |
 | [0078](0078-revaluation-is-worked-out-from-the-ledger-per-foreign-balance-and-corrected-by-running-again.md) | Revaluation is worked out from the ledger per foreign balance, and corrected by running again (refines 0056) | accepted 28 Dec 2026 (Finance slice 7 plan) |
+| [0079](0079-a-bill-clears-goods-received-line-by-line-at-their-received-value.md) | A bill clears goods received line by line at their received value | proposed 28 Dec 2026 (Finance slice 8 plan) |
+| [0080](0080-a-bill-is-booked-on-an-open-day-after-the-books-start-and-keeps-the-vendors-invoice-date.md) | A bill is booked on an open day after the books start, and keeps the vendor's invoice date | proposed 28 Dec 2026 (Finance slice 8 plan) |
+| [0081](0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) | An individual vendor's tax ID is sealed whichever form it takes (refines 0062) | proposed 28 Dec 2026 (Finance slice 8 plan) |
 
 Template: [0000-template.md](0000-template.md)
