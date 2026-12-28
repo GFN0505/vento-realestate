@@ -1,6 +1,6 @@
 # Plan: Finance, slice 7 (FX rates and month-end revaluation)
 
-- **Status:** proposed, 28 Dec 2026. Waiting for the owner on [§13](#13-questions-for-the-owner) and decisions 0077 and 0078.
+- **Status:** accepted, 28 Dec 2026. The owner accepted every recommendation in [§13](#13-questions-for-the-owner-all-answered-28-dec-2026-every-recommendation-accepted) and decisions 0077 and 0078. Q1 (which CBN figure is official) still wants the accountant to confirm before PR 1 seeds anything.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 7 (`finance.ledger`; SCREENS "FX rates · Revaluation run · Record receipt")
   - *FX rates and revaluation (slice 7, Q9)*
@@ -19,7 +19,7 @@
   - [Finance slice 4](finance-slice-4.md) §12: bank balances and Cash say "at booked rates" until revaluation.
   - [Finance slice 6](finance-slice-6.md) §5: the checklist's revaluation item lands with this slice as one registered check.
 - **Decisions relied on:** 0004, 0012, 0056 (adjust-to-closing revaluation, inputs stored, currency amount 0 lines), 0057 (opening sources dated the start), 0059 (posting roles), 0060 (Accounting is company-level), 0063 and 0075 (locks refused at the source), 0064 (no jobs), 0066 (lines name sales without a foreign key), 0068, 0072 and 0073 (balances from lines), 0076 (registered checks).
-- **New decisions (proposed):**
+- **New decisions (accepted 28 Dec 2026):**
   - [0077](../decisions/0077-exchange-rates-are-organization-data-and-a-used-rate-is-withdrawn-never-changed.md) Exchange rates are organization data, and a used rate is withdrawn, never changed.
   - [0078](../decisions/0078-revaluation-is-worked-out-from-the-ledger-per-foreign-balance-and-corrected-by-running-again.md) Revaluation is worked out from the ledger per foreign balance, and corrected by running again. Refines 0056.
 - **Built on (main at 12fadc1a):**
@@ -702,7 +702,7 @@ One extra grouped query over the same index, still inside slice 4's 200 ms budge
 - Carried over from slices 2 and 3: refunds payable (2220) is recognised at the sale's fixed rate, not the spot rate on the ending day (IAS 21.21). Revaluation now brings it to closing each month-end, so the difference shows in 7110 instead of waiting for payment. Deductions kept (4100) stay at the sale's rate. Buyer money held (2200, 2210) is non-monetary (IFRIC 22) and never revalued.
 - Whether revaluing only at the last month-end of a locked span is acceptable for monthly reporting.
 
-## 13. Questions for the owner
+## 13. Questions for the owner (all answered 28 Dec 2026: every recommendation accepted)
 
 1. **Which CBN figure to type as "CBN official".**
    - **Recommend:** for US dollars, the NFEM rate the CBN publishes as the official rate for the day; for pounds and euros, the central rate in its exchange rates by currency. The Add rate sheet says so under *Source*. The accountant confirms before the first pilot month-end.

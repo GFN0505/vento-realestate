@@ -1,7 +1,7 @@
 # 0077 · Exchange rates are organization data, and a used rate is withdrawn, never changed
 
 - **Date:** 2026-12-28
-- **Status:** proposed (Finance slice 7 plan). Builds on 0004, 0012, 0056 and the finance spec's Q9.
+- **Status:** accepted 28 Dec 2026 (Finance slice 7 plan). Builds on 0004, 0012, 0056 and the finance spec's Q9.
 
 ## Context
 Since payments slice 2, every foreign receipt has stored its own rate, source and date, typed by the person or carried over from the last receipt. Nothing held "the CBN rate for 8 January", so Record receipt could not pre-fill it, could not say a typed rate was edited, and month-end revaluation had no closing rate to read. The spec's Q9 says rates are typed per organization in Release 1 (no feed), that a rate can be corrected until a posting or revaluation used it, and that Record receipt pre-fills the CBN rate for the received-on date or the last one before it.

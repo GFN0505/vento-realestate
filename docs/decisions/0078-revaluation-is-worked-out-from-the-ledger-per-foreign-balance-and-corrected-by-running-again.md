@@ -1,7 +1,7 @@
 # 0078 · Revaluation is worked out from the ledger per foreign balance, and corrected by running again
 
 - **Date:** 2026-12-28
-- **Status:** proposed (Finance slice 7 plan). Refines 0056 (adjust-to-closing revaluation). Builds on 0057, 0063, 0068, 0075, 0076 and 0077.
+- **Status:** accepted 28 Dec 2026 (Finance slice 7 plan). Refines 0056 (adjust-to-closing revaluation). Builds on 0057, 0063, 0068, 0075, 0076 and 0077.
 
 ## Context
 0056 settled the shape: revaluation adjusts each *revalues* account to the closing rate, posts one entry per run with every input stored, writes lines with a currency amount of 0, and never touches 2200 *Buyer money held*. The spec adds two rules: a second run for the same date posts only what changed, and realised FX is posted only on settlement (foreign refunds in Release 1, already built by the refund and refund payment builders).
