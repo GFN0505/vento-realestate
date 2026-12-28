@@ -115,5 +115,9 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
           {children}
         </Link>
       )
+    case 'revaluation':
+      // The revaluation page ships with Finance slice 7 PR 4; until then the item says what to do
+      // in its detail and offers no link to a page that isn't there.
+      return null
   }
 }

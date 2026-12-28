@@ -428,6 +428,15 @@ export const revaluedWords = (on: string, laterBooked: boolean): string =>
     ? `revalued ${dueDateText(on)}, later money at booked rates`
     : `at the ${dueDateText(on)} rate`
 
+/** A foreign balance's naira, said once: revalued, or at booked rates (never revalued). */
+export const foreignNairaWords = (r: {
+  revaluedOn: string | null
+  laterBooked: boolean
+}): string => (r.revaluedOn ? revaluedWords(r.revaluedOn, r.laterBooked) : AT_BOOKED_RATES)
+
+/** The exports' amounts row for foreign money (Finance slice 7). */
+export const EXPORT_BOOKED_RATES = 'at booked rates, adjusted at each revaluation'
+
 /** "Narrow the dates to export. This period has 64,210 lines." */
 export const tooManyLinesToExportMessage = (countText: string): string =>
   `Narrow the dates to export. This period has ${countText} lines.`

@@ -21,8 +21,14 @@ const DEC = '2026-12-31'
 
 async function world(tx: DbOrTx) {
   const w = await receiptsWorld(tx)
-  const sale = await w.offer('A-02', w.adaeze.id)
-  const second = await w.offer('A-03', w.chidi.id)
+  // Real foreign sales (0106 ties a sale's input to its currency, buyer and project): Adaeze's in
+  // GBP, Chidi's in USD, and a second GBP one of Adaeze's.
+  const sale = await w.offer('A-02', w.adaeze.id, { fx: { rate: '1960', currency: 'GBP' } })
+  const second = await w.offer('A-03', w.chidi.id, { fx: { rate: '1450', currency: 'USD' } })
+  const third = await w.offer('A-01', w.adaeze.id, {
+    listPrice: '90000000.00',
+    fx: { rate: '1990', currency: 'GBP' },
+  })
   await startBooks(tx, w.org, w.victoria.id, { startOn: START })
   const usdBank = await bankAccount(tx, w.org, w.victoria.id, {
     bankName: 'Zenith USD',
@@ -43,6 +49,7 @@ async function world(tx: DbOrTx) {
     ...w,
     sale,
     second,
+    third,
     usdBank,
     usdAccount: await one(sql`select id from ledger_accounts
       where organization_id = ${w.org.id} and collection_account_id = ${usdBank}`),
@@ -75,9 +82,13 @@ type Unit = {
   carrying: string
   sale?: string
   contact?: string
+  project?: string
   rateId?: string
   rateDate?: string
 }
+
+/** The sale's own buyer (Chidi's USD sale; Adaeze's otherwise). */
+const buyerOf = (w: W, sale: string) => (sale === w.second ? w.chidi.id : w.adaeze.id)
 
 /** One input; a sale unit on 2220, else the USD bank account. */
 const input = (tx: DbOrTx, w: W, runId: string, position: number, u: Unit) => {
@@ -89,7 +100,7 @@ const input = (tx: DbOrTx, w: W, runId: string, position: number, u: Unit) => {
       new_ngn, difference_ngn)
     values (${w.org.id}, ${w.victoria.id}, ${runId}, ${position},
       ${u.sale ? w.payable : w.usdAccount}, ${u.currency}, ${u.sale ?? null},
-      ${u.sale ? (u.contact ?? w.adaeze.id) : null}, ${u.sale ? w.vg.id : null},
+      ${u.sale ? (u.contact ?? buyerOf(w, u.sale)) : null}, ${u.sale ? (u.project ?? w.vg.id) : null},
       ${u.sale ? null : w.usdBank}, ${u.balance}, ${u.carrying},
       ${u.rateId ?? w.rates[u.currency]}, ${rate}, 'cbn_official', ${u.rateDate ?? DEC},
       round(${u.balance}::numeric * ${rate}::numeric, 2),
@@ -115,7 +126,7 @@ const saleLine = (
   side(w.payable, amount, {
     ...fx(o.currency ?? 'GBP', o.date),
     subscriptionId: sale,
-    contactId: w.adaeze.id,
+    contactId: buyerOf(w, sale),
     projectId: w.vg.id,
     ...o.more,
   })
@@ -333,9 +344,9 @@ describe('0105 the entry says exactly what refunds-payable inputs do', T, () => 
     withRollback(async (tx) => {
       const w = await world(tx)
       const up = gbpUnit(w)
-      const down: Unit = { ...up, sale: w.second, carrying: '-1990000.00' }
+      const down: Unit = { ...up, sale: w.third, carrying: '-1990000.00' }
       const still: Unit = { currency: 'USD', balance: '10.00', carrying: '14000.00' }
-      const moved = [saleLine(w, cr, '15000.00', w.sale), saleLine(w, dr, '15000.00', w.second)]
+      const moved = [saleLine(w, cr, '15000.00', w.sale), saleLine(w, dr, '15000.00', w.third)]
       const padded = await attempt(tx, w, () => [up, down, still], [
         ...moved,
         dr(w.unrealised, '1.00'),
@@ -347,7 +358,7 @@ describe('0105 the entry says exactly what refunds-payable inputs do', T, () => 
     }))
 
   it.each([
-    ['the other sale', (w: W) => ({ subscriptionId: w.second })],
+    ['the other sale', (w: W) => ({ subscriptionId: w.third })],
     ['another buyer', (w: W) => ({ contactId: w.chidi.id })],
     ['no project', () => ({ projectId: null })],
     ['another rate date', () => ({ fxRateDate: '2026-12-30' })],
@@ -410,6 +421,44 @@ describe('0105 the entry says exactly what refunds-payable inputs do', T, () => 
       })
       expect(isGuardViolation(e, 'fx_revaluation_lines_check'), why(e)).toBe(true)
       expect(guardDetail(e).detail).toBe('sale')
+    }))
+})
+
+describe('0106 a sale’s input is in the sale’s currency, for its buyer and project', T, () => {
+  const inputRefused = async (tx: DbOrTx, w: W, u: Unit) => {
+    const runId = await run(tx, w)
+    return refused(tx, (t) => input(t, w, runId, 1, u))
+  }
+
+  it('refuses a GBP input on a USD sale', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const e = await inputRefused(tx, w, { ...gbpUnit(w), sale: w.second })
+      expect(isGuardViolation(e, 'fx_revaluation_lines_check'), why(e)).toBe(true)
+      expect(guardDetail(e).detail).toBe('sale_currency')
+    }))
+
+  it.each([
+    ['another buyer', (w: W) => ({ contact: w.chidi.id })],
+    ['another project', (w: W) => ({ project: w.pv.id })],
+  ])('refuses an input naming %s than the sale’s', (_name, change) =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const e = await inputRefused(tx, w, { ...gbpUnit(w), ...change(w) })
+      expect(isGuardViolation(e, 'fx_revaluation_lines_check'), why(e)).toBe(true)
+      expect(guardDetail(e).detail).toBe('sale_dimensions')
+    }),
+  )
+
+  it('takes the sale’s own currency, buyer and project', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const runId = await run(tx, w)
+      await input(tx, w, runId, 1, gbpUnit(w))
+      await input(tx, w, runId, 2, usdUnit(w))
+      const { rows } = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from fx_revaluation_lines where revaluation_id = ${runId}`)
+      expect(rows[0]?.n).toBe(2)
     }))
 })
 

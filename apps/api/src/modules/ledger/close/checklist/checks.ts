@@ -200,7 +200,16 @@ async function controls(tx: DbOrTx, scope: CheckScope): Promise<Controls> {
   }
   const held = differences(await sums('contract_liability', 'subscription_id'), records.held)
   const charges = differences(await sums('buyer_charges_held', 'subscription_id'), records.charges)
-  const refunds = differences(await sums('refunds_payable', 'subscription_id'), records.refunds)
+  // Revaluation moves 2220 to the closing rate; the refunds are kept at their own rate, so the
+  // comparison leaves revaluation entries out (decision 0078) and the revaluation check owns them.
+  const refunds = differences(
+    await sums(
+      'refunds_payable',
+      'subscription_id',
+      sql`e.source_type not in ('fx_revaluation', 'opening_revaluation')`,
+    ),
+    records.refunds,
+  )
   const goods = differences(await sums('grni', 'contact_id, project_id'), records.goods)
   // 1420 is debit positive, and only goods received since the start count (the opening 1420 was
   // typed from the old books; bills and other costs post there in later slices).
@@ -271,7 +280,10 @@ function controlsOnce(tx: DbOrTx, scope: CheckScope) {
 const control = (key: ControlCheckKey) => async (tx: DbOrTx, scope: CheckScope) =>
   (await controlsOnce(tx, scope))[key]
 
-export const LEDGER_CHECKS: Record<Exclude<CloseCheckKey, 'between_companies'>, CloseCheckDef> = {
+export const LEDGER_CHECKS: Record<
+  Exclude<CloseCheckKey, 'between_companies' | 'revaluation'>,
+  CloseCheckDef
+> = {
   aml_holds: { key: 'aml_holds', feature: null, run: amlHolds },
   suspense: { key: 'suspense', feature: null, run: nilBalance('suspense', 'suspense') },
   buyer_money: { key: 'buyer_money', feature: 'sales', run: control('buyer_money') },

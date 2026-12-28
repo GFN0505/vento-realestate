@@ -389,8 +389,9 @@ It runs in one read (`consistentRead`), never holds a lock, and stays under 200 
 **Refunds payable check (`close/checklist/checks.ts`):** the 2220 `sums` call gains `more: sql\`e.source_type not in ('fx_revaluation','opening_revaluation')\``. Nothing else in the control checks changes. 2200 and 2210 are never revalued, and their sums are untouched.
 
 **Bank balances (`views/balances.ts`).** Per foreign bank account:
-- `revaluedOn` = the latest `fx_revaluation` entry date with a line on it;
-- `laterBooked` = any line on it with currency amount ≠ 0 dated after that day.
+- `revaluedOn` = the date of the latest run, on or before the day read, that stored the account as a unit (its `fx_revaluation_lines` by `collection_account_id`). A run that found the account already at the rate counts, though it posted no line on it;
+- `laterBooked` = any line on it with a currency amount other than 0 dated after that day, or posted after that run's entry (a later entry number in the company), so a receipt dated on the run's day but recorded after the run counts.
+- Cash per currency ignores an account holding nothing in its currency or in naira. Otherwise `revaluedOn` is null if any account in the currency was never revalued, and `laterBooked` is set if any account was booked after its run or the accounts' run dates differ.
 
 One extra grouped query over the same index, still inside slice 4's 200 ms budget. Exports' "Naira at booked rates" becomes "Naira at booked rates, adjusted at each revaluation".
 
@@ -687,6 +688,9 @@ One extra grouped query over the same index, still inside slice 4's 200 ms budge
 ## 12. Risks
 
 - **The run holds the books row.** Postings in the company wait while a run works out and posts (expected tens of milliseconds; measured in PR 2). If the 1M-line case is over 400 ms, the remedy is narrowing the units query (it already reads only revalues accounts), not releasing the lock: without it, a receipt could land between reading balances and posting.
+  - *Measured in PR 2* (`fx/revaluation.perf.test.ts`, 1,000,000 GBP lines on one bank account, a laptop shared with other test runs). The units query has two branches. A bank account's lines are all in its currency (0101's `journal_lines_valid` makes every line on it name the bank account, and `journal_lines_bank_fk` ties the line's currency to the bank account's), so its sums read 0098's covering index alone (an index-only scan). 2220 is grouped by currency and sale, so it reads the matching rows. Before the split, preview p95 was 176–309 ms (a bitmap heap scan over every bank line). After it, preview p95 is 66 ms and post 146–156 ms. With 100,000 more GBP lines on 2220: preview p95 147 ms.
+  - *Remedy if one account passes about 100,000 foreign lines* (2220 in a large refund book): a partial covering index `journal_lines (organization_id, entity_id, account_id, entry_date) INCLUDE (currency, subscription_id, debit, credit, currency_amount) WHERE collection_account_id IS NULL AND currency <> 'NGN'`, built `CONCURRENTLY` in its own migration, so the 2220 branch is index-only too.
+- **The run's lock order** (PR 2). A 2220 unit's input and line name its project (foreign keys take KEY SHARE), and its buyer and sale (`journal_lines_valid` takes KEY SHARE). Taken after the books row, those deadlocked with a goods receipt, an ending or a register Undo (project FOR UPDATE → sale → books) and with a money path (sale FOR UPDATE → books). The run therefore reads its units unlocked, takes their projects, buyers and sales FOR KEY SHARE in id order, then the books row. A re-read naming a row it didn't take refuses with `revaluation_changed`. 0106 reads the sale plainly. `fx/revaluation.races.test.ts` deadlocks without this.
 - **2220 no longer equals each refund in naira** after a revaluation. The *Refunds payable* check ignores revaluation entries (0078), and the help article explains it. An accountant reading 2220's ledger sees revaluation lines per sale, each named.
 - **A rate correction is refused by the service, not the database, for copied uses.** A raw SQL update of a rate a receipt used would go through (only revaluation inputs are keyed). Postings keep their copies, so nothing posted changes. The audit trail names who corrected what.
 - **The 7-day window** can offer a stale rate after a long holiday (a Friday rate on the following Wednesday). The label always shows the date. A rate older than 7 days is none.
@@ -701,7 +705,7 @@ One extra grouped query over the same index, still inside slice 4's 200 ms budge
 ### For the accountant to confirm
 - Which CBN figure is "CBN official": for USD, the NFEM rate the CBN calls the official rate for the day (volume-weighted average) or the NFEM closing rate it publishes beside it; for GBP and EUR, the central rate in its rates by currency (Q1). IAS 21.26 asks for the rate the balance could be settled at. The CBN official rate is the usual choice in Nigeria, and the accountant may prefer the bank's rate for a domiciliary account.
 - Settled balances cleared to 7110 (unrealised), with realised FX only as posted at payment (Q6).
-- The start revaluation against 3200 Opening balance equity (Q5).
+- The start revaluation against 3200 Opening balance equity (Q5). Consequence for PR 4's help article: a start revaluation leaves a balance on 3200, so the close checklist's *Opening balance equity* item opens until the accountant journals 3200 out to retained earnings, as with any opening difference.
 - Carried over from slices 2 and 3: refunds payable (2220) is recognised at the sale's fixed rate, not the spot rate on the ending day (IAS 21.21). Revaluation now brings it to closing each month-end, so the difference shows in 7110 instead of waiting for payment. Deductions kept (4100) stay at the sale's rate. Buyer money held (2200, 2210) is non-monetary (IFRIC 22) and never revalued.
 - Whether revaluing only at the last month-end of a locked span is acceptable for monthly reporting.
 

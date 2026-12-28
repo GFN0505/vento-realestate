@@ -115,7 +115,9 @@ describe('ledger export attacks', TIMEOUT, () => {
       const w = await rawViewsWorld(tx)
       await bulk(tx, w, { account: w.gbpChild, count: 12_000, days: 8, gbp: true })
       const rows = await rowsOf(await exportLedger(tx, w, w.gbpChild))
-      expect(rows[6]).toBe('"Amounts","Naira at booked rates; GBP beside"')
+      expect(rows[6]).toBe(
+        '"Amounts","Naira at booked rates, adjusted at each revaluation; GBP beside"',
+      )
       expect(rows[10]?.endsWith('"Balance","Balance (GBP)"')).toBe(true)
       const lines = rows.slice(11)
       expect(lines).toHaveLength(12_000)

@@ -63,9 +63,9 @@ describe('locking a month', T, () => {
         byUserId: w.aisha.user.id,
       })
       // What the lock saw: every R1 item, each done (keys, states, counts and amounts only).
-      expect(event?.checklist).toHaveLength(8)
+      expect(event?.checklist).toHaveLength(9)
       const seen = (event?.checklist ?? []) as { state: string }[]
-      expect(seen.map((c) => c.state)).toEqual(Array(8).fill('done'))
+      expect(seen.map((c) => c.state)).toEqual(Array(9).fill('done'))
       // The Books settings form's version guards only that form: a lock leaves it alone.
       expect(await lockedThrough(tx, w)).toEqual({ locked: DEC, version: before?.version })
       const [audit] = await auditsOf(tx, w, 'finance.period.locked')

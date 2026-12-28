@@ -380,15 +380,33 @@ export const unfinishedCompany = z.object({
 })
 export type UnfinishedCompany = z.infer<typeof unfinishedCompany>
 
+/**
+ * Foreign bank accounts' own money in one currency, with how its naira reads (Finance slice 7):
+ * `revaluedOn` is the earliest of the accounts' latest revaluations when every one holding money
+ * was revalued, else null ("at booked rates"); `laterBooked` when money moved since, or the
+ * accounts were revalued on different days.
+ */
+export const foreignCash = z.object({
+  currency,
+  amount: signedTotal,
+  revaluedOn: isoDate.nullable(),
+  laterBooked: z.boolean(),
+})
+export type ForeignCash = z.infer<typeof foreignCash>
+
 export const bankBalancesInput = z.strictObject({ ids: z.array(id).min(1).max(100) })
 
 export const bankBalances = z.object({
   items: z.array(
     z.object({
       collectionAccountId: id,
-      /** At booked rates (each line's own) until revaluation. */
+      /** At booked rates (each line's own), adjusted at each revaluation. */
       balance: ledgerBalance,
       lastEntryOn: isoDate.nullable(),
+      /** A foreign account's latest revaluation on or before the day (Finance slice 7); else null. */
+      revaluedOn: isoDate.nullable(),
+      /** Money moved on it after that revaluation (at booked rates since). */
+      laterBooked: z.boolean(),
     }),
   ),
   /** Companies of the asked accounts whose books haven't started. */
@@ -402,7 +420,7 @@ export const bankBalances = z.object({
       entityId: id,
       amountNgn: signedTotal,
       accounts: count,
-      byCurrency: z.array(z.object({ currency, amount: signedTotal })),
+      byCurrency: z.array(foreignCash),
     }),
   ),
   /** Started companies still posting their records since the start, or stopped. */
@@ -416,7 +434,7 @@ export const cashTile = z.object({
   amountNgn: signedTotal,
   accounts: count,
   /** Foreign bank accounts' own money, per currency A–Z. */
-  byCurrency: z.array(z.object({ currency, amount: signedTotal })),
+  byCurrency: z.array(foreignCash),
   /** Per company, largest first; empty with ?entity=. */
   byEntity: z.array(
     z.object({ entityId: id, name: z.string(), amountNgn: signedTotal, accounts: count }),

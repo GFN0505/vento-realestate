@@ -117,8 +117,8 @@ describe('Finance overview', () => {
           amountNgn: '1270000000.00',
           accounts: 4,
           byCurrency: [
-            { currency: 'GBP', amount: '168450.00' },
-            { currency: 'NGN', amount: '939838000.00' },
+            { currency: 'GBP', amount: '168450.00', revaluedOn: null, laterBooked: false },
+            { currency: 'NGN', amount: '939838000.00', revaluedOn: null, laterBooked: false },
           ],
           byEntity: [],
           notStarted: [{ entityId: 'p', name: 'Parkview Residences SPV Ltd' }],

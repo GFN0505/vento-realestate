@@ -1,7 +1,7 @@
 import {
-  AT_BOOKED_RATES,
   Decimal,
   type FinanceHome,
+  foreignNairaWords,
   moneyText,
   type RefundDueRow,
 } from '@vento/shared'
@@ -113,7 +113,7 @@ export function cashTileWords(
   const accounts = count(cash.accounts, 'account', 'accounts')
   const foreign = cash.byCurrency
     .filter((c) => c.currency !== 'NGN')
-    .map((c) => `${moneyText(c.amount, c.currency)} ${AT_BOOKED_RATES}`)
+    .map((c) => `${moneyText(c.amount, c.currency)} ${foreignNairaWords(c)}`)
   const [first, ...rest] = cash.notStarted
   const notStarted = !first
     ? []

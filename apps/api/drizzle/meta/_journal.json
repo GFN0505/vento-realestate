@@ -743,6 +743,13 @@
       "when": 1798459965465,
       "tag": "0105_fx_revaluation_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798464130790,
+      "tag": "0106_fx_revaluation_sale_inputs",
+      "breakpoints": true
     }
   ]
 }

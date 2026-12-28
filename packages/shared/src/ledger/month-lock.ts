@@ -147,6 +147,9 @@ export const CLOSE_CHECK_KEYS = [
   'construction_cost',
   'opening_equity',
   'between_companies',
+  // Finance slice 7 (decision 0078): appended, so the keys stored in lock snapshots keep their
+  // meaning; the registry lists it in the spec's order (after suspense).
+  'revaluation',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -169,6 +172,8 @@ export const checkLink = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('between_companies'), entityId: id, asAt: isoDate }),
   z.object({ kind: z.literal('opening_balances'), entityId: id }),
+  /** The revaluation run page for the company and month-end (Finance slice 7). */
+  z.object({ kind: z.literal('revaluation'), entityId: id, on: isoDate }),
 ])
 export type CheckLink = z.infer<typeof checkLink>
 

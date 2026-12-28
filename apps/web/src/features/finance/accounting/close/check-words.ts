@@ -1,4 +1,4 @@
-import type { CheckLink, CloseCheck } from '@vento/shared'
+import { type CheckLink, type CloseCheck, revalueAtText } from '@vento/shared'
 
 // The checklist items' own words (split from close-words).
 
@@ -13,6 +13,8 @@ export function checkLinkText(link: CheckLink): string {
       return 'Open Between companies'
     case 'opening_balances':
       return 'Open opening balances'
+    case 'revaluation':
+      return revalueAtText(link.on)
   }
 }
 

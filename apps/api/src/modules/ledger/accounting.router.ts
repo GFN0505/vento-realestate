@@ -8,7 +8,6 @@ import {
 import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
-import { notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
@@ -28,6 +27,9 @@ import { lockMany } from './close/lock-many'
 import { closeOverview } from './close/overview'
 import { requestReopen } from './close/reopen'
 import { closeCompany } from './close/status'
+import { revaluationCompanyOf } from './fx/company'
+import { postRevaluation } from './fx/post-run'
+import { previewRevaluation } from './fx/preview'
 import {
   addFxRate,
   correctFxRate,
@@ -36,6 +38,7 @@ import {
   removeFxRate,
   withdrawFxRate,
 } from './fx/rates'
+import { revaluationRunOf } from './fx/runs-read'
 import { discardDraft, saveDraft } from './manual/draft'
 import { getDraft, listDrafts } from './manual/read'
 import { reverseEntry } from './manual/reverse'
@@ -392,37 +395,33 @@ export const accountingRouter = {
         .use(fxWrite)
         .handler(({ context, input }) => withdrawFxRate(serviceContext(context), input)),
     },
-    // Revaluation is built in slice 7 PR 2 (plan §10); until then it has its guards and finds
-    // nothing.
     revaluation: {
       company: member.accounting.fx.revaluation.company
         .use(fxView)
         .use(companyLevel)
         .use(fxRead)
-        .handler(() => {
-          throw notFound()
-        }),
+        .handler(({ context, input }) =>
+          revaluationCompanyOf(serviceContext(context), input, lagosTodayIso()),
+        ),
       preview: member.accounting.fx.revaluation.preview
         .use(fxView)
         .use(companyLevel)
         .use(fxRead)
-        .handler(() => {
-          throw notFound()
-        }),
+        .handler(({ context, input }) =>
+          previewRevaluation(serviceContext(context), input, lagosTodayIso()),
+        ),
       post: member.accounting.fx.revaluation.post
         .use(fxCreate)
         .use(companyLevel)
         .use(fxPost)
-        .handler(() => {
-          throw notFound()
-        }),
+        .handler(({ context, input }) =>
+          postRevaluation(serviceContext(context), input, lagosTodayIso()),
+        ),
       run: member.accounting.fx.revaluation.run
         .use(fxView)
         .use(companyLevel)
         .use(fxRead)
-        .handler(() => {
-          throw notFound()
-        }),
+        .handler(({ context, input }) => revaluationRunOf(serviceContext(context), input)),
     },
   },
   // Between companies rides `finance.intercompany` (the contract's forFeature answers NOT_FOUND

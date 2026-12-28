@@ -1,9 +1,9 @@
 import {
-  AT_BOOKED_RATES,
   type CashTile,
   type CollectedTile,
   type Currency,
   Decimal,
+  foreignNairaWords,
   moneyText,
   type OverdueBucket,
   type OwedTile,
@@ -140,7 +140,7 @@ const capitalise = (text: string) => `${text.charAt(0).toUpperCase()}${text.slic
 export function cashWords(tile: CashTile): TileWords & { warnings: string[] } {
   const foreign = tile.byCurrency
     .filter((c) => c.currency !== 'NGN')
-    .map((c) => `${moneyText(c.amount, c.currency)} ${AT_BOOKED_RATES}`)
+    .map((c) => `${moneyText(c.amount, c.currency)} ${foreignNairaWords(c)}`)
   const first = tile.notStarted[0]
   const notStarted =
     tile.notStarted.length > 1
