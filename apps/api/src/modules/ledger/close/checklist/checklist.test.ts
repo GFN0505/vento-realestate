@@ -165,9 +165,9 @@ describe('buyer money, AML holds and refunds', T, () => {
         count: 1,
         amount: '250000.00',
         detail: "1 sale differs from payments' record · ₦250,000.00",
-        rows: [{ label: 'SUB-0001', amount: '250000.00' }],
+        rows: [{ label: 'SUB-0001', amount: '250000.00', subscriptionId: sub }],
         more: 0,
-        link: { kind: 'account_ledger', accountId: held },
+        link: { kind: 'account_ledger', accountId: held, accountCode: '2200' },
       })
     }))
 

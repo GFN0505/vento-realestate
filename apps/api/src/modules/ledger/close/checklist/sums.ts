@@ -8,7 +8,7 @@ import type { DbOrTx } from '@/db/client'
 // index-only scan); a per-dimension sum reads the line for its dimension. Amounts are Decimal
 // strings from Postgres numeric, never floats.
 
-export type RoleAccount = { id: string; code: string }
+export type RoleAccount = { id: string; code: string; name: string }
 
 /** The account each role maps to in the organization (0059); a role mapped to none is left out. */
 export async function roleAccounts(
@@ -17,15 +17,20 @@ export async function roleAccounts(
   roles: readonly PostingRole[],
 ): Promise<Map<PostingRole, RoleAccount>> {
   if (roles.length === 0) return new Map()
-  const result = await tx.execute<{ role: PostingRole; id: string; code: string }>(sql`
-    select r.role, a.id, a.code from ledger_posting_roles r
+  const result = await tx.execute<{
+    role: PostingRole
+    id: string
+    code: string
+    name: string
+  }>(sql`
+    select r.role, a.id, a.code, a.name from ledger_posting_roles r
     join ledger_accounts a on a.organization_id = r.organization_id and a.id = r.account_id
     where r.organization_id = ${organizationId}
       and r.role::text in (${sql.join(
         roles.map((r) => sql`${r}`),
         sql`, `,
       )})`)
-  return new Map(result.rows.map((r) => [r.role, { id: r.id, code: r.code }]))
+  return new Map(result.rows.map((r) => [r.role, { id: r.id, code: r.code, name: r.name }]))
 }
 
 /** Credit less debit: what a liability or equity account holds (negative: a debit balance). */

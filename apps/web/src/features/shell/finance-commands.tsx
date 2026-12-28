@@ -40,6 +40,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/bank-accounts',
   '/finance/accounting/journals',
   '/finance/accounting/trial-balance',
+  '/finance/accounting/month-locking',
   '/finance/accounting/ledger',
   '/finance/accounting/chart',
   '/finance/accounting/books',
@@ -227,6 +228,9 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           <AccountingReportCommands
             close={close}
             between={access.features.has('finance.intercompany')}
+            monthLocking={
+              access.features.has('finance.close') ? (editBooks ? 'lock' : 'view') : 'none'
+            }
           />
         )}
         {accounting && (

@@ -22,6 +22,7 @@ import {
   heldBy,
   heldOn,
   type KeyColumns,
+  type RoleAccount,
   roleAccounts,
   totalOf,
 } from './sums'
@@ -35,11 +36,13 @@ const MAX_ROWS = 5
 const money = (d: Decimal) => d.toFixed(2)
 const title = (key: CloseCheckKey) => CLOSE_CHECK_TITLES[key]
 
-function ledgerLink(scope: CheckScope, accountId: string) {
+function ledgerLink(scope: CheckScope, account: RoleAccount) {
   return {
     kind: 'account_ledger' as const,
     entityId: scope.entityId,
-    accountId,
+    accountId: account.id,
+    accountCode: account.code,
+    accountName: account.name,
     from: scope.span.from,
     to: scope.span.through,
   }
@@ -88,7 +91,7 @@ function nilBalance(key: 'suspense' | 'opening_equity', role: PostingRole) {
       amount: money(balance),
       rows: [],
       more: 0,
-      link: account ? ledgerLink(scope, account.id) : null,
+      link: account ? ledgerLink(scope, account) : null,
     }
   }
 }
@@ -99,7 +102,9 @@ function controlResult(
   scope: CheckScope,
   ds: readonly Difference[],
   labels: ReadonlyMap<string, string>,
-  accountId: string | null,
+  account: RoleAccount | null,
+  /** Rows keyed by sale: each row carries the sale's id. */
+  bySale = false,
 ): CheckResult {
   const total = totalOf(ds)
   return {
@@ -111,9 +116,10 @@ function controlResult(
     rows: ds.slice(0, MAX_ROWS).map((d) => ({
       label: labels.get(d.key) ?? 'Not named',
       amount: money(d.difference),
+      subscriptionId: bySale && d.key !== '' ? d.key : null,
     })),
     more: Math.max(0, ds.length - MAX_ROWS),
-    link: accountId ? ledgerLink(scope, accountId) : null,
+    link: account ? ledgerLink(scope, account) : null,
   }
 }
 
@@ -178,7 +184,8 @@ async function controls(tx: DbOrTx, scope: CheckScope): Promise<Controls> {
     { organizationId: org, entityId: scope.entityId, asAt: through },
     ds,
   )
-  const on = (role: PostingRole) => accounts.get(role)?.id ?? null
+  const account = (role: PostingRole) => accounts.get(role) ?? null
+  const on = (role: PostingRole) => account(role)?.id ?? null
   const sums = async (role: PostingRole, by: KeyColumns, more?: SQL) => {
     const accountId = on(role)
     if (!accountId) return new Map<string, Decimal>()
@@ -223,21 +230,29 @@ async function controls(tx: DbOrTx, scope: CheckScope): Promise<Controls> {
     [...goods, ...construction].map((d) => d.key),
   )
   return {
-    buyer_money: controlResult('buyer_money', scope, buyer, saleNames, on('contract_liability')),
+    buyer_money: controlResult(
+      'buyer_money',
+      scope,
+      buyer,
+      saleNames,
+      account('contract_liability'),
+      true,
+    ),
     refunds_payable: controlResult(
       'refunds_payable',
       scope,
       refunds,
       saleNames,
-      on('refunds_payable'),
+      account('refunds_payable'),
+      true,
     ),
-    goods_not_billed: controlResult('goods_not_billed', scope, goods, vp, on('grni')),
+    goods_not_billed: controlResult('goods_not_billed', scope, goods, vp, account('grni')),
     construction_cost: controlResult(
       'construction_cost',
       scope,
       construction,
       vp,
-      on('wip_construction'),
+      account('wip_construction'),
     ),
   }
 }
