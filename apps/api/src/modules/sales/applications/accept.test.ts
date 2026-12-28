@@ -584,7 +584,7 @@ describe('key rotation (decision 0047)', () => {
       const before = await details(tx, app.id)
       const rotated = await rotateDataKey(tx, w.org.id, keyring())
       // Chidi's KYC and the application's copy.
-      expect(rotated).toEqual({ kyc: 1, applications: 1 })
+      expect(rotated).toEqual({ kyc: 1, applications: 1, vendorTaxIds: 0 })
       const after = await details(tx, app.id)
       if (!after?.idNumberCiphertext || !after.idNumberKeyId) throw new Error('not sealed')
       expect(after.idNumberKeyId).not.toBe(before?.idNumberKeyId)
@@ -606,7 +606,11 @@ describe('key rotation (decision 0047)', () => {
       const app = await submitted(w)
       await declineApplication(await ctxOf(w, w.grace.user), { ...app, reason: 'not_a_fit' })
       const before = await details(tx, app.id)
-      expect(await rotateDataKey(tx, w.org.id, keyring())).toEqual({ kyc: 0, applications: 1 })
+      expect(await rotateDataKey(tx, w.org.id, keyring())).toEqual({
+        kyc: 0,
+        applications: 1,
+        vendorTaxIds: 0,
+      })
       expect((await details(tx, app.id))?.idNumberKeyId).not.toBe(before?.idNumberKeyId)
     }))
 })

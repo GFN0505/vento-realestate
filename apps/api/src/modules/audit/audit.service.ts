@@ -46,6 +46,8 @@ const ID_FRAGMENTS = [
   'licence',
   'license',
   'ciphertext',
+  // A vendor's tax ID (decision 0081): taxId, tax_id, taxIdLast4 and anything under them.
+  'taxid',
 ]
 const ID_WORDS = new Set(['nin', 'nins', 'bvn'])
 const MARKERS = new Set(['Added', 'Changed', 'Removed'])

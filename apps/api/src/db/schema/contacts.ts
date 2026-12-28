@@ -1,4 +1,11 @@
-import { CONTACT_KINDS, CONTACT_ROLES, REGISTRATION_BODIES, VENDOR_TRADES } from '@vento/shared'
+import {
+  CONTACT_KINDS,
+  CONTACT_ROLES,
+  NIGERIAN_STATES,
+  REGISTRATION_BODIES,
+  VENDOR_TAX_ID_FORMS,
+  VENDOR_TRADES,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -21,6 +28,7 @@ import { users } from './auth'
 import { files } from './files'
 import { importJobs } from './imports'
 import { organizations } from './organization'
+import { bytea, organizationDataKeys } from './pii'
 
 // Contacts (decision 0036, Projects & site slice 4 PR 2): one organization-wide table for every
 // outside person or company, with roles; each role's details in its own table keyed by
@@ -32,6 +40,11 @@ export const contactKind = pgEnum('contact_kind', CONTACT_KINDS)
 export const contactRole = pgEnum('contact_role', CONTACT_ROLES)
 export const vendorTrade = pgEnum('vendor_trade', VENDOR_TRADES)
 export const registrationBody = pgEnum('registration_body', REGISTRATION_BODIES)
+/** An individual vendor's sealed tax ID: a NIN or the 13-digit Tax ID (decision 0081). */
+export const vendorTaxIdForm = pgEnum('vendor_tax_id_form', VENDOR_TAX_ID_FORMS)
+
+const quote = (v: string) => `'${v.replace(/'/g, "''")}'`
+const STATES = sql.raw(NIGERIAN_STATES.map(quote).join(', '))
 
 const org = () =>
   uuid()
@@ -151,6 +164,17 @@ export const vendorProfiles = pgTable(
     contactId: uuid().notNull(),
     trades: vendorTrade().array().notNull(),
     paymentTerms: text(),
+    // Vendor tax details (Finance slice 8 plan §3, decision 0081). A company's TIN stays on its
+    // contact; a person's NIN or Tax ID is sealed here under the organization's data key, with
+    // its keyed hash and last 4. Never returned by a procedure.
+    taxResident: boolean().notNull().default(true),
+    taxState: text(),
+    smallBusiness: boolean().notNull().default(false),
+    taxIdCiphertext: bytea(),
+    taxIdKeyId: uuid(),
+    taxIdHash: bytea(),
+    taxIdLast4: text(),
+    taxIdForm: vendorTaxIdForm(),
     version: integer().notNull().default(1),
     archivedAt: timestamptz(),
     archivedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
@@ -158,6 +182,27 @@ export const vendorProfiles = pgTable(
   },
   (t) => [
     unique('vendor_profiles_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'vendor_profiles_tax_id_key_fk',
+      columns: [t.organizationId, t.taxIdKeyId],
+      foreignColumns: [organizationDataKeys.organizationId, organizationDataKeys.id],
+    }),
+    index('vendor_profiles_tax_id_key_idx')
+      .on(t.organizationId, t.taxIdKeyId)
+      .where(sql`${t.taxIdKeyId} is not null`),
+    check('vendor_profiles_tax_state', sql`${t.taxState} is null or ${t.taxState} in (${STATES})`),
+    check(
+      'vendor_profiles_tax_id_together',
+      sql`(${t.taxIdCiphertext} is null) = (${t.taxIdKeyId} is null)
+        and (${t.taxIdCiphertext} is null) = (${t.taxIdHash} is null)
+        and (${t.taxIdCiphertext} is null) = (${t.taxIdLast4} is null)
+        and (${t.taxIdCiphertext} is null) = (${t.taxIdForm} is null)`,
+    ),
+    check(
+      'vendor_profiles_tax_id_shape',
+      sql`(${t.taxIdLast4} is null or ${t.taxIdLast4} ~ '^[0-9]{4}$')
+        and (${t.taxIdHash} is null or octet_length(${t.taxIdHash}) = 32)`,
+    ),
     // The vendor's id everywhere (rates, POs) is its contact's.
     unique('vendor_profiles_org_contact_unique').on(t.organizationId, t.contactId),
     foreignKey({

@@ -202,6 +202,25 @@ describe('files procedures: feature, then permission', () => {
       }
     }))
 
+  it('answers vendor invoices by Vendor bills, for those who can record bills', () =>
+    withRollback(async (tx) => {
+      const w = await setup(tx)
+      const finance = await createMember(tx, w.org, { role: 'finance' })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      const start = { ...START, name: 'BUA-INV-55821.pdf', purpose: 'vendor_invoice' } as const
+      const asViewer = clientAs(tx, viewer.user, { storage: w.storage }).client
+      await expect(asViewer.files.startUpload(start)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        data: { reason: 'permission' },
+      })
+      const asFinance = clientAs(tx, finance.user, { storage: w.storage }).client
+      await expect(asFinance.files.startUpload(start)).resolves.toMatchObject({})
+      await setStage(tx, 'finance.vendor_bills', 'off')
+      await expect(asFinance.files.startUpload(start)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+    }))
+
   it('answers delivery note photos by procurement, for those who can receive goods', () =>
     withRollback(async (tx) => {
       const w = await setup(tx)
@@ -273,6 +292,7 @@ describe('files procedures: feature, then permission', () => {
       'application_document',
       'allocation_letter_pdf',
       'sales_contract',
+      'vendor_invoice',
     ])
   })
 })

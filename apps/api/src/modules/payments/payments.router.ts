@@ -3,6 +3,7 @@ import { requireAllEntities, requirePermission, userRateLimit } from '@/access/m
 import { serviceContext } from '@/access/service-context'
 import { sendAll } from '@/email/mailer'
 import { notFound } from '@/lib/errors'
+import { billsRouter, vendorTaxRouter } from '@/modules/finance/bills/bills.router'
 import { financeHome } from '@/modules/finance/home.service'
 import { financeOverview } from '@/modules/finance/overview.service'
 import { listOwed } from '@/modules/finance/owed-read'
@@ -149,6 +150,8 @@ const remindSendLimit = userRateLimit('finance.reminders.send', 30)
 const today = () => lagosTodayIso()
 
 export const financeRouter = {
+  bills: billsRouter,
+  vendorTax: vendorTaxRouter,
   home: member.finance.home
     .use(seeFinanceHome)
     .use(homeLimit)

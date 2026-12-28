@@ -376,7 +376,9 @@ describe('planted ID numbers on applications (decision 0047)', () => {
           },
         )
         expect(code).toBe(0)
-        expect(io.output.at(-1)).toMatch(/re-encrypted: 1 on KYC, 1 on applications\.$/)
+        expect(io.output.at(-1)).toMatch(
+          /re-encrypted: 1 on KYC, 1 on applications, 0 vendor tax IDs\.$/,
+        )
         texts.push(...io.output)
         expect(
           await eraseDueApplications(tx, new Date(Date.now() + 91 * 86_400_000)),

@@ -3258,6 +3258,71 @@ describe('organization isolation: revaluation (Finance slice 7)', { timeout: 120
     }))
 })
 
+describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 120_000 }, () => {
+  it("answers not found for another organization's or an out-of-scope company's bills, POs and vendors", () =>
+    withRollback(async (tx) => {
+      const { billsWorld } = await import('@/modules/finance/bills/bills.test-world')
+      const w = await billsWorld(tx)
+      const made = await w
+        .client()
+        .finance.bills.create(w.poBill({ invoiceTotal: '10535000.00' }, { quantity: '1000' }))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const halima = await createMember(tx, w.org, {
+        role: 'finance',
+        projectIds: [w.project.id],
+      })
+      const { entityId: _company, ...fields } = w.poBill()
+      const outsiders = [
+        clientAs(tx, mine.owner).client,
+        clientAs(tx, kemi.user).client,
+        clientAs(tx, halima.user).client,
+      ]
+      for (const c of outsiders) {
+        const bills = c.finance.bills
+        const calls: [string, () => Promise<unknown>][] = [
+          ['bills.get', () => bills.get({ id: made.id })],
+          ['bills.update', () => bills.update({ ...fields, id: made.id, version: 1 })],
+          ['bills.unbilled', () => bills.unbilled({ purchaseOrderId: w.po.id })],
+          ['bills.draft', () => bills.draft({ purchaseOrderId: w.po.id })],
+          ['bills.create', () => bills.create({ ...w.poBill(), invoiceNumber: 'THEIRS-1' })],
+        ]
+        for (const [name, call] of calls) {
+          // Halima (limited to a project) meets Accounting's company-level refusal on a write
+          // that names the company; everything else is simply not there.
+          const refusal = await call().then(
+            () => 'allowed',
+            (e: { code?: string; data?: { reason?: string } }) =>
+              e.code === 'FORBIDDEN' ? (e.data?.reason ?? 'forbidden') : e.code,
+          )
+          expect({ name, refusal }).toEqual({
+            name,
+            refusal:
+              c === outsiders[2] && refusal === 'company_level_required'
+                ? 'company_level_required'
+                : 'NOT_FOUND',
+          })
+        }
+        expect((await bills.list({ chip: 'all' })).total).toBe(0)
+      }
+      // Another organization's vendor: its tax details aren't there.
+      const tax = clientAs(tx, mine.owner).client.finance.vendorTax
+      await expect(tax.get({ vendorId: w.bua.id })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Their PO on my company's bill is no PO at all.
+      await expect(
+        clientAs(tx, mine.owner).client.finance.bills.create({
+          ...w.poBill(),
+          entityId: myCompany,
+        }),
+      ).rejects.toMatchObject({ code: expect.stringMatching(/NOT_FOUND|CONFLICT|BAD_REQUEST/) })
+      const rows = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from vendor_bills where organization_id in (${w.org.id}, ${mine.id})`)
+      expect(rows.rows[0]?.n).toBe(1)
+      expect((await w.billRow(made.id)).version).toBe(1)
+    }))
+})
+
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {

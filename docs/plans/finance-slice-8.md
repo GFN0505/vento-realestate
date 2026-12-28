@@ -369,7 +369,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 
 **Create and update a draft (`bills/draft.ts`).** One transaction:
 1. `companyInScope` (Finance create, the bill's company); books started (Q1); `assertOpen(bill_date)` with the spec's words; dates (rule 2).
-2. The vendor live; the PO the vendor's and the company's, not cancelled; **PO `for update`**, then its live deliveries' lines `for share`, in id order. This is goods received's own order (PO, then receipt), so a reversal and a bill queue on the PO row.
+2. **Every project the bill names `for key share`, in id order** (the PO's project, read unlocked, and each free line's), then the vendor live; the PO the vendor's and the company's, not cancelled; **PO `for update`**, then its live deliveries' lines `for share`, in id order. This is goods received's own order (books → project `for update` → PO → receipt), so a reversal and a bill queue on the project, then the PO row. The project share must come before the PO: the line insert's foreign key takes it anyway, and taken after the PO it deadlocks against a delivery holding the project and waiting for the PO (found by the PR 1 race test). `approveBill` follows the same order.
 3. Invoice key unique (the partial index is the backstop).
 4. Each `po` line: take its quantity from deliveries oldest first (`takeFromDeliveries`); more than available → `over_unbilled` with the unit words.
 5. VAT: `ruleOn('vat.standard_rate', bill_date)` when the vendor is VAT registered; line VAT standard or none.
@@ -384,10 +384,10 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 - `excluded`: `created_by_user_id` and every user who wrote a `finance.bill.updated` event: "You made this bill, so someone else approves it." / "You changed this bill, so someone else approves it."
 - `execute` → `approveBill(tx, ctx, payload, meta)`:
   1. bill `for update`; version and `waiting` (else `StaleError` "This bill changed after it was sent. Check it and send again.");
-  2. PO `for update` and its deliveries' lines `for share` (same order as draft);
+  2. the bill's projects `for key share` in id order, then the PO `for update` and its deliveries' lines `for share` (same order as draft, §5 step 2);
   3. re-check: books started and catch-up not stopped; `assertOpen(bill_date)` (a lock since sending expires the request with the locked words); vendor live; each allocation's delivery still live; accounts still usable;
   4. work out each allocation's `cleared_ngn` with `clearedValue` against approved bills only, and each `po` line's `cleared_ngn` as their sum;
-  5. copy `books_settings.vat_on_costs`; status `approved`, approver, `approved_at`;
+  5. copy `books_settings.vat_on_costs`; status `approved`, approver, `approved_at = now()` (sql`now()`, never a JavaScript date: 0108's `vendor_bill_lines_draft_only` lets the cleared values be written only when `approved_at` is the transaction's start), then the cleared values;
   6. `post(tx, ctx, { source: 'vendor_bill', id, event: 'recorded' })`;
   7. audit `finance.bill.approved` with `approvalMetadata(meta)`, the entry number, the VAT treatment.
 - `released`: a `waiting` bill whose request was rejected, expired or cancelled goes back to `draft` (audit `finance.bill.sent_back` with the reason when rejected). The PO page's pattern shows "Rejected by Aisha Bello on 28 Dec 2026 · “Wrong invoice date”" and **Send again**.
@@ -644,7 +644,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 ## 12. Risks
 
 - **Bills hold the PO row.** Drafts, approvals and goods reversals on one PO queue on it. Pilot POs see a few writes a day; perf checks a 100-line approval at ≤ 300 ms.
-- **Lock order.** Bill → PO → delivery lines → books (inside `post`). Goods received takes PO → receipt → books, and an ending project → sale → books. A bill never takes a project or a sale row for update; its lines name the project (KEY SHARE via foreign keys) after the PO. The race test runs the slice 7 harness to prove no deadlock; if one appears, the bill takes the project FOR KEY SHARE before the PO, as revaluation did (slice 7 §12).
+- **Lock order.** Books (shared) → bill → projects (KEY SHARE, id order) → PO → delivery lines → books (inside `post`). Goods received takes books → project (for update) → PO → receipt, and an ending project → sale → books. A bill never takes a project or a sale row for update. PR 1's race test found the deadlock this section foresaw (the line insert's KEY SHARE after the PO), so the bill now takes the projects FOR KEY SHARE before the PO, as revaluation did (slice 7 §12).
 - **Price differences and free project lines are in 1420 but not in Projects' actual cost** (Q12). Budget against actual on the project page stays at the PO rate until a follow-up. The ledger's 1420 per project is right; the `construction_cost` check counts GRN entries only and stays done.
 - **WHT rules are unverified.** The preview says so. Slice 9 refuses to deduct with a missing rule, and the flag stays `internal` until the accountant confirms §3's marked rows.
 - **Copied VAT treatment** (Q7). A company that switches to *Claim back* mid-month sees bills approved after the switch claim VAT, whatever their bill date. Approvers see the treatment on the request.
@@ -652,6 +652,15 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 - **The invoice total tolerance (₦1.00)** is a product rule in a database check. Changing it is a migration; it is named once in shared and in 0108.
 - **Sealed tax IDs widen 0041's reach.** Same crypto, a new field name, the planted-number test extended. Key rotation (`pnpm pii rotate-data-key`) must re-seal `vendor_profiles.tax_id_*`; PR 1 adds it to `pii/rotation.ts` with a test.
 - **Statutory seeds in a migration.** Changing a seeded value means a new dated row (the fixed-value guard). If the accountant corrects a rate before any payment exists, the correction is a migration that ends the old row the day before and adds the right one, as 0062 describes.
+
+- **Tester notes for PR 2** (from PR 1's test pass; not built in PR 1):
+  - the invoice file's download link on the bill page (`vendor_invoice` is attachment-only: always a download, never inline);
+  - `approved → part_paid → paid` is in the flow guard for slice 9; `approved → paid` in one payment is not, so slice 9 either adds it or always passes through `part_paid`;
+  - the match wording on a void bill (what it took is released, so its match lines must not read as "matches");
+  - `vatOnPo` when the PO had no VAT (null, not "VAT on the PO was ₦0.00");
+  - `released` (waiting → draft) with its audit and the PO page's *Rejected by …* words;
+  - a waiting bill now keeps its PO, invoice, dates and file (0108's flow guard), so `bills.update` on a waiting bill stays refused before it reaches the table.
+- **A replaced invoice file stays attached.** The files guards (0019, decision 0025) never let an attached file go, so `bills.update` records the file it superseded in the `finance.bill.updated` audit row instead of detaching it.
 
 ### For the accountant to confirm
 - **WHT (slice 9 deducts with these):** that the 2024 Regulations' rates continue under the NTAA 2025 from 1 Jan 2026 (secondary sources say yes; no gazetted savings text was found); rent and interest at 10%; supply of goods to a non-resident (5% per Aluko & Oyebode, "N/A" per PwC); whether the no-TIN doubling is capped at 20% and excludes rent, interest and dividends (PwC says so; the spec doubles everything); the *Other services* category at 2% / 5% (Q10); the small-business turnover test (₦25m under the Regulations' CITA reference, ₦50m in EY's reading of the NTA as signed, ₦100m and ₦250m fixed assets in later commentary, professional services excluded).

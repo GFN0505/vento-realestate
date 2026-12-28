@@ -118,7 +118,8 @@ export const OVERVIEW_TILES = {
   owed: { available: (ctx) => ctx.features.has('finance'), read: readOwed },
   cash: { available: cashAvailable, read: readCash },
 } as const satisfies {
-  [K in Exclude<keyof FinanceOverview, 'asOf'>]: Tile<NonNullable<FinanceOverview[K]>>
+  // TODO(slice 8 PR 2): the You owe tile reads approved bills; until then it is left out.
+  [K in Exclude<keyof FinanceOverview, 'asOf' | 'youOwe'>]: Tile<NonNullable<FinanceOverview[K]>>
 }
 
 /** A tile's figure, or undefined (and no query) when its source isn't available. */

@@ -153,6 +153,10 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
         ),
         target: null,
       }
+    case 'vendor_bill':
+      // TODO(slice 8 PR 2): the vendor-bill source's reader, label and link. Nothing posts as a
+      // bill before PR 2's approval, so no entry reaches this yet.
+      return r ? { label: String(r.number), target: null } : removed
   }
 }
 

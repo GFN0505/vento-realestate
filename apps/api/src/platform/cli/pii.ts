@@ -65,7 +65,11 @@ async function runRotate(deps: PiiDeps, parsed: Parsed): Promise<void> {
       targetKey: org.id,
       organizationId: org.id,
       reason,
-      metadata: { kyc: done.kyc, applications: done.applications },
+      metadata: {
+        kyc: done.kyc,
+        applications: done.applications,
+        vendorTaxIds: done.vendorTaxIds,
+      },
     }),
   )
   if (!result) {
@@ -73,7 +77,7 @@ async function runRotate(deps: PiiDeps, parsed: Parsed): Promise<void> {
     return
   }
   deps.io.print(
-    `${org.name}'s data key rotated. ID numbers re-encrypted: ${result.kyc} on KYC, ${result.applications} on applications.`,
+    `${org.name}'s data key rotated. ID numbers re-encrypted: ${result.kyc} on KYC, ${result.applications} on applications, ${result.vendorTaxIds} vendor tax IDs.`,
   )
 }
 
