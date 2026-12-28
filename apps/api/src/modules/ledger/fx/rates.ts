@@ -170,8 +170,11 @@ export async function latestFxRates(ctx: Ctx, today: string): Promise<LatestRate
   }
 }
 
-/** The live rate for the currency before (or on) `date`, other than `exceptId`: the jump's base. */
-async function previousLive(
+/**
+ * The live rate for the currency nearest `date` on either side (a rate added for a past day sits
+ * between two), other than `exceptId`: the jump's base. Ties go to the earlier day, then CBN.
+ */
+async function nearestLive(
   tx: DbOrTx,
   organizationId: string,
   currency: string,
@@ -181,15 +184,15 @@ async function previousLive(
   const result = await tx.execute<{ rate: string; date: string }>(sql`
     select f.rate::text as rate, f.rate_date::text as date from fx_rates f
     where f.organization_id = ${organizationId} and f.currency = ${currency}
-      and f.withdrawn_at is null and f.rate_date <= ${date}
+      and f.withdrawn_at is null
       ${exceptId ? sql`and f.id <> ${exceptId}` : sql``}
-    order by f.rate_date desc, ${SOURCE_ORDER}, f.created_at desc
+    order by abs(f.rate_date - ${date}::date), f.rate_date, ${SOURCE_ORDER}, f.created_at desc
     limit 1
   `)
   return result.rows[0] ?? null
 }
 
-/** CONFLICT `rate_jump` past 10% from the last live rate, until the person confirms it. */
+/** CONFLICT `rate_jump` past 10% from the nearest live rate, until the person confirms it. */
 async function assertNoJump(
   tx: DbOrTx,
   organizationId: string,
@@ -197,13 +200,19 @@ async function assertNoJump(
   exceptId: string | null,
 ) {
   if (r.confirmJump) return
-  const previous = await previousLive(tx, organizationId, r.currency, r.date, exceptId)
+  const previous = await nearestLive(tx, organizationId, r.currency, r.date, exceptId)
   if (!previous) return
   const jump = rateJump(r.rate, previous.rate)
   if (!jump) return
   throw conflict(
     'rate_jump',
-    rateJumpMessage({ rate: r.rate, currency: r.currency, ...jump, previous }),
+    rateJumpMessage({
+      rate: r.rate,
+      currency: r.currency,
+      ...jump,
+      previous,
+      later: previous.date > r.date,
+    }),
     { previous, percent: jump.percent },
   )
 }

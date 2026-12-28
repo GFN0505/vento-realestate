@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   accountingItems,
   accountingLanding,
+  canAddFxRates,
   canChangeChart,
+  canChangeFxRates,
   canDraftJournals,
   canEditBooks,
   canOpenAccounting,
@@ -24,18 +26,19 @@ const access = (
 })
 
 describe('Accounting access', () => {
-  it('opens for Finance with the flag, and lists Journals, Trial balance, Account ledger, the chart and Books settings', () => {
+  it('opens for Finance with the flag, and lists Journals, Trial balance, FX rates, Account ledger, the chart and Books settings', () => {
     expect(canOpenAccounting(access('finance'))).toBe(true)
     expect(accountingItems(access('finance')).map((i) => i.label)).toEqual([
       'Journals',
       'Trial balance',
+      'FX rates',
       'Account ledger',
       'Chart of accounts',
       'Books settings',
     ])
   })
 
-  it('adds Month locking after Trial balance with finance.close', () => {
+  it('adds Month locking after Trial balance with finance.close, before FX rates', () => {
     const withClose = {
       ...access('finance'),
       features: features('finance', 'finance.ledger', 'finance.close'),
@@ -44,6 +47,7 @@ describe('Accounting access', () => {
       'journals',
       'trial-balance',
       'month-locking',
+      'fx-rates',
       'ledger',
       'chart',
       'books',
@@ -79,7 +83,16 @@ describe('Accounting access', () => {
     const items = accountingItems(access('finance'))
     expect(accountingLanding(items, true)).toBe('list')
     expect(accountingLanding(items, false)).toBe('/finance/accounting/journals/{-$entryId}')
-    expect(accountingLanding(items.slice(3, 4), true)).toBe('/finance/accounting/chart')
+    expect(accountingLanding(items.slice(4, 5), true)).toBe('/finance/accounting/chart')
     expect(accountingLanding([], false)).toBeNull()
+  })
+
+  it('adds FX rates with Accounting create in any company; changes them only with every company', () => {
+    expect(canAddFxRates(access('finance', { allEntities: false }))).toBe(true)
+    expect(canAddFxRates(access('viewer'))).toBe(false)
+    expect(canChangeFxRates(access('finance'))).toBe(true)
+    expect(canChangeFxRates(access('finance', { allEntities: false }))).toBe(false)
+    expect(canChangeFxRates(access('finance', { projectLimited: true }))).toBe(false)
+    expect(canChangeFxRates(access('finance', { ledger: false }))).toBe(false)
   })
 })

@@ -1,4 +1,4 @@
-import { addDays } from '@vento/shared'
+import { addDays, FX_DATE_AFTER_RECEIVED_MESSAGE } from '@vento/shared'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { auditEvents } from '@/db/schema'
@@ -152,5 +152,24 @@ describe('the receipt’s audit event', T, () => {
       const metadata = await recordedAudit(tx, w.org.id)
       expect(metadata.fxRate).toBe('1960.000000')
       expect(metadata).not.toHaveProperty('cbnRate')
+    }))
+})
+
+describe('the receipt’s rate date', T, () => {
+  it('is refused, in words, when it is after the day the money came in', () =>
+    withRollback(async (tx) => {
+      const { w, sub } = await gbpSale(tx)
+      await addRateRow(tx, w.org, { date: TODAY, rate: '1960' })
+      const out = await w
+        .record(w.tunde.user, sub, '100.00', {
+          currency: 'GBP',
+          receivedOn: addDays(TODAY, -1),
+          fx: { rate: '1960', source: 'cbn_official', date: TODAY },
+          method: 'foreign_transfer',
+          account: w.vgGbp,
+        })
+        .catch((e: unknown) => e)
+      expect(out).toMatchObject({ code: 'BAD_REQUEST' })
+      expect(JSON.stringify(out)).toContain(FX_DATE_AFTER_RECEIVED_MESSAGE)
     }))
 })

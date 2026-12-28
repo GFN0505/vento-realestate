@@ -1883,6 +1883,64 @@ async function createReceiptsFixture() {
 }
 
 /**
+ * FX rates (Finance slice 7 PR 3): the receipts fixture (Chidi's pound sale on Parkview B-02 still
+ * offered, the companies' bank accounts) with no FX rates, plus Kemi Ade (Accounting view only)
+ * and Ifeanyi Okafor (Finance, Victoria Gardens only: adds rates, can't change them). `many`
+ * adds 55 old manual euro rates at ₦1,690.00 (a day each, from 300 days ago), for the pages; none
+ * is in a 7-day window, so today's strip is unchanged. All figures fictional.
+ */
+async function createFxRatesFixture(option?: string) {
+  if (option !== undefined && option !== 'many') throw new Error('Use: fx-rates [many]')
+  const fixture = await createReceiptsFixture()
+  // Aisha is in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const { db } = await import('@/db/client')
+  const { users } = await import('@/db/schema')
+  const { eq, sql } = await import('drizzle-orm')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const { accountingOnlyMember } = await import('./e2e-ledger-views')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  } as Parameters<typeof f.createMember>[1]
+  const kemi = await passwordUser(db, 'Kemi Ade', 'e2e.fx.reader')
+  await accountingOnlyMember(db, fixture.organizationId, kemi.id)
+  const ifeanyi = await passwordUser(db, 'Ifeanyi Okafor', 'e2e.fx.limited')
+  await f.createMember(db, org, {
+    role: 'finance',
+    user: ifeanyi,
+    entityIds: [fixture.entities.victoria.id],
+  })
+  if (option === 'many') {
+    const [aisha] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, people.finance?.email ?? ''))
+    if (!aisha) throw new Error('The fx-rates fixture has no Aisha')
+    await db.execute(sql`
+      insert into fx_rates (organization_id, currency, rate_date, rate, source, entered_by_user_id)
+      select ${fixture.organizationId}, 'EUR', (now() at time zone 'Africa/Lagos')::date - (300 - n),
+        1690, 'manual', ${aisha.id}
+      from generate_series(0, 54) as n
+    `)
+  }
+  return {
+    ...fixture,
+    members: {
+      ...fixture.members,
+      reader: { email: kemi.email, name: kemi.name },
+      oneCompany: {
+        email: ifeanyi.email,
+        name: ifeanyi.name,
+        totpSecret: await turnOnTwoStep(ifeanyi.email),
+      },
+    },
+  }
+}
+
+/**
  * Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt, Adaeze's
  * included, then the golden thread's allocations through the real services: Adaeze at 52% and
  * ready, Chidi allocated with AL-0001 and his signed contract, Kelechi's held cash and Tunde
@@ -2643,6 +2701,7 @@ async function main() {
     receipts: createReceiptsFixture,
     allocations: () => createAllocationsFixture(arg),
     'period-lock': () => createPeriodLockFixture(arg),
+    'fx-rates': () => createFxRatesFixture(arg),
     ask: createAskFixture,
     costs: () => costsFixture(arg, arg2),
   }

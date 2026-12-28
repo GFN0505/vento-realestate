@@ -284,21 +284,48 @@ describe('correcting', T, () => {
 })
 
 describe('the jump guard’s base', T, () => {
-  it('is the CBN rate of the last day, skipping withdrawn and later-dated rates', () =>
+  it('is the nearest live rate by day, CBN first on that day, skipping withdrawn ones', () =>
     withRollback(async (tx) => {
       const w = await world(tx)
       const day = addDays(TODAY, -2)
       await addRateRow(tx, w.org, { date: day, rate: '1000' })
       await addRateRow(tx, w.org, { date: day, rate: '2000', source: 'bank' })
-      const gone = await addRateRow(tx, w.org, { date: addDays(TODAY, -1), rate: '3000' })
+      const gone = await addRateRow(tx, w.org, { date: addDays(TODAY, -3), rate: '3000' })
       await tx.execute(sql`update fx_rates set withdrawn_at = now(),
         withdrawn_by_user_id = ${w.org.owner.id}, withdraw_reason = 'Wrong' where id = ${gone}`)
       await addRateRow(tx, w.org, { date: TODAY, rate: '4000' })
-      const out = await w.rates.add(gbp('1200', addDays(TODAY, -1))).catch((e) => e)
+      const out = await w.rates.add(gbp('1200', addDays(TODAY, -3))).catch((e) => e)
       expect(out.data).toMatchObject({
         previous: { rate: '1000.000000', date: day },
         percent: '20',
       })
+    }))
+
+  it('compares a rate added for a past day with the later rate when that is nearer', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await addRateRow(tx, w.org, { date: addDays(TODAY, -30), rate: '1000' })
+      await addRateRow(tx, w.org, { date: TODAY, rate: '2000' })
+      const out = await w.rates.add(gbp('1050', addDays(TODAY, -1))).catch((e) => e)
+      expect(out.data).toMatchObject({
+        reason: 'rate_jump',
+        previous: { rate: '2000.000000', date: TODAY },
+      })
+      expect(out.message).toContain('below the next GBP rate')
+      // Nearer the earlier one, it is that one's to compare with: no jump.
+      expect(await w.rates.add(gbp('1050', addDays(TODAY, -29)))).toMatchObject({
+        rate: '1050.000000',
+      })
+    }))
+
+  it('corrects against the nearest other rate, later ones included', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const id = await addRateRow(tx, w.org, { date: addDays(TODAY, -1), rate: '2000' })
+      await addRateRow(tx, w.org, { date: TODAY, rate: '2000' })
+      await addRateRow(tx, w.org, { date: addDays(TODAY, -20), rate: '1000' })
+      const out = await w.rates.correct({ id, version: 1, rate: '1050' }).catch((e) => e)
+      expect(out.data).toMatchObject({ reason: 'rate_jump', previous: { date: TODAY } })
     }))
 })
 

@@ -15,6 +15,7 @@ import {
   ScaleIcon,
 } from 'lucide-react'
 import {
+  canAddFxRates,
   canChangeChart,
   canDraftJournals,
   canEditBooks,
@@ -27,6 +28,7 @@ import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { AccountingReportCommands } from './accounting-report-commands'
+import { FxCommands } from './fx-commands'
 import { JournalCommands } from './journal-commands'
 import { canViewModule } from './nav'
 
@@ -41,6 +43,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/accounting/journals',
   '/finance/accounting/trial-balance',
   '/finance/accounting/month-locking',
+  '/finance/accounting/fx-rates',
   '/finance/accounting/ledger',
   '/finance/accounting/chart',
   '/finance/accounting/books',
@@ -60,7 +63,8 @@ function useSubscriptionPageId(): string | undefined {
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
- * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
+ * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates** and **Add FX
+ * rate** (Finance slice 7, `fx-commands.tsx`), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
@@ -233,6 +237,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             }
           />
         )}
+        {accounting && <FxCommands close={close} canAdd={canAddFxRates(access)} />}
         {accounting && (
           <CommandItem
             value="finance:chart"

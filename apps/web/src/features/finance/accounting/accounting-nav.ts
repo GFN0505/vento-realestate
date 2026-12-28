@@ -13,6 +13,7 @@ export type AccountingPath =
   | '/finance/accounting/journals/{-$entryId}'
   | '/finance/accounting/trial-balance'
   | '/finance/accounting/month-locking'
+  | '/finance/accounting/fx-rates'
   | '/finance/accounting/between-companies'
   | '/finance/accounting/ledger'
   | '/finance/accounting/chart'
@@ -23,6 +24,7 @@ export type AccountingItem = {
     | 'journals'
     | 'trial-balance'
     | 'month-locking'
+    | 'fx-rates'
     | 'between-companies'
     | 'ledger'
     | 'chart'
@@ -57,6 +59,14 @@ export const ACCOUNTING_ITEMS: readonly AccountingItem[] = [
     summary: 'Lock finished months; reopen by approval',
     to: '/finance/accounting/month-locking',
     feature: 'finance.close',
+  },
+  // Finance slice 7 (plan §7): the organization's rates, for receipts and month-end revaluation.
+  {
+    key: 'fx-rates',
+    label: 'FX rates',
+    summary: 'Rates for receipts and month-end revaluation',
+    to: '/finance/accounting/fx-rates',
+    feature: 'finance.ledger',
   },
   // Finance slice 5 (plan §7): money owed inside the group, pair by pair.
   {
@@ -137,6 +147,23 @@ export function canEditBooks(access: Access): boolean {
 /** Drafting manual journals (Finance slice 5): Accounting create; the server checks the company. */
 export function canDraftJournals(access: Access): boolean {
   return canOpenAccounting(access) && can(access.permissions, 'accounting', 'create')
+}
+
+/** Adding an FX rate (Finance slice 7, owner Q7): Accounting create in any company. */
+export function canAddFxRates(access: Access): boolean {
+  return canOpenAccounting(access) && can(access.permissions, 'accounting', 'create')
+}
+
+/**
+ * Correcting, removing or withdrawing one changes what every company is offered: Accounting edit
+ * with every company (owner Q7). The server checks again.
+ */
+export function canChangeFxRates(access: Access & Pick<NavAccess, 'allEntities'>): boolean {
+  return (
+    canOpenAccounting(access) &&
+    can(access.permissions, 'accounting', 'edit') &&
+    access.allEntities === true
+  )
 }
 
 /** Where `/finance/accounting` lands: the only section, or the first on a computer; null = 404. */

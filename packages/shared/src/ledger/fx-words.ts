@@ -36,7 +36,7 @@ export const FX_RATES_EDIT_ACTION = 'change FX rates'
 
 /** Under *Source* on the Add rate sheet (plan Q1; the accountant confirms the figure). */
 export const CBN_SOURCE_HELP =
-  'CBN official: for US dollars the NFEM rate the CBN publishes for the day; for pounds and euros its central rate.'
+  'CBN: for US dollars the NFEM rate the CBN publishes for the day; for pounds and euros its central rate.'
 
 export const RATE_IN_FUTURE_MESSAGE = "Rates can't be dated after today."
 
@@ -60,8 +60,10 @@ export const rateJumpMessage = (o: {
   percent: string
   above: boolean
   previous: { rate: string; date: string }
+  /** The rate compared with is for a later day (a rate added for a past day). */
+  later?: boolean
 }): string =>
-  `${nairaRateText(o.rate)} is ${o.percent}% ${o.above ? 'above' : 'below'} the last ${o.currency} rate, ${nairaRateText(o.previous.rate)} on ${fxDayText(o.previous.date)}. Add it anyway?`
+  `${nairaRateText(o.rate)} is ${o.percent}% ${o.above ? 'above' : 'below'} the ${o.later ? 'next' : 'last'} ${o.currency} rate, ${nairaRateText(o.previous.rate)} on ${fxDayText(o.previous.date)}. Add it anyway?`
 
 /** "RCT-0031 used this rate, so it can't be changed. Withdraw it and add the right one." */
 export const rateUsedMessage = (usedBy: string): string =>
@@ -103,7 +105,9 @@ export const noRecentRateText = (currency: string, days: number): string =>
   `${currency} · No rate in the last ${days} days`
 
 /** Record receipt, once the rate differs from the CBN rate offered: "differs from CBN by 2.1%". */
-export const differsFromCbnText = (percent: string): string => `differs from CBN by ${percent}%`
+export const differsFromCbnText = (percent: string): string =>
+  // A rate a hair off reads "under 0.1%", never "0.0%" beside an Edited badge.
+  `differs from CBN by ${percent === '0.0' ? 'under 0.1' : percent}%`
 
 export const RATE_EDITED_BADGE = 'Edited'
 

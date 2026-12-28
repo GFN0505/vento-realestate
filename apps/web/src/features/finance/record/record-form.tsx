@@ -23,6 +23,7 @@ import {
   startValues,
   touched,
 } from './record-values'
+import { useOfferedFx } from './use-offered-fx'
 import { useRecord } from './use-record'
 
 type Props = {
@@ -41,6 +42,7 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
   const [start] = useState(() => startValues(d, today, rememberedAccount(d.accounts)))
   const [values, setValues] = useState<RecordValues>(start)
   const [problems, setProblems] = useState<Record<string, string>>({})
+  const offered = useOfferedFx(d, today, values, setValues)
   const dirty = touched(values, start)
   const discard = useDiscard(dirty, guard, onClose)
   const rec = useRecord(d, today, (out, outcome) => {
@@ -54,6 +56,8 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
   const depositRowId = deposit ? (d.rows.find((r) => r.kind === 'deposit')?.id ?? null) : null
 
   async function submit(anyway: string | null = null) {
+    // The day's CBN rate is a moment away: the receipt waits for the right figure.
+    if (offered.checking) return
     const refused = await rec.record(values, anyway)
     if (!refused) return
     setProblems(refused.problems)
@@ -87,6 +91,7 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
           today={today}
           values={values}
           problems={problems}
+          offered={offered}
           onRefuse={(problem) =>
             setProblems((p) => {
               const { amount: _was, ...rest } = p
@@ -153,7 +158,13 @@ export function RecordForm({ d, today, guard, onChange, onClose, onHeld }: Props
           </Button>
           <Button
             type="submit"
-            disabled={rec.pending || !online || d.accounts.length === 0 || rec.duplicate !== null}
+            disabled={
+              rec.pending ||
+              !online ||
+              d.accounts.length === 0 ||
+              rec.duplicate !== null ||
+              offered.checking !== null
+            }
             aria-busy={rec.pending || undefined}
             title={
               online ? undefined : "You're offline. Receipts are recorded when you're back online."
