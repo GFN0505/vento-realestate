@@ -103,13 +103,12 @@ function checklistFor(ctx: LockCtx, company: Company, through: string) {
 }
 
 /**
- * Open items need a reason. The person must have seen what's open now: more open than they saw,
- * an open item they didn't see, or an open amount that moved since sends them back to the list.
+ * The person must have seen what's open now: more open than they saw, an open item they didn't
+ * see, or an open amount that moved since sends them back to the list. That comes before the
+ * reason, so a company that gained an open item says the list changed, not "Say why…" (Lock
+ * many sends no reason for a company it saw with nothing open). Then open items need a reason.
  */
 function assertSeen(run: ChecklistRun, input: LockInput) {
-  if (run.open > 0 && !input.reason?.trim()) {
-    throw badRequest('reason_required', lockReasonRequiredMessage(run.open))
-  }
   if (run.open > input.seenOpen) {
     throw conflict('checklist_changed', checklistChangedMessage(run.open, input.seenOpen))
   }
@@ -118,6 +117,9 @@ function assertSeen(run: ChecklistRun, input: LockInput) {
     (i) => i.state !== 'done' && (!seen.has(i.key) || seen.get(i.key) !== i.amount),
   )
   if (moved) throw conflict('checklist_changed', checklistItemsChangedMessage)
+  if (run.open > 0 && !input.reason?.trim()) {
+    throw badRequest('reason_required', lockReasonRequiredMessage(run.open))
+  }
 }
 
 /** Step 5's checks, in the plan's order, under the books row's lock. */

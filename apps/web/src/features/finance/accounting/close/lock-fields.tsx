@@ -35,10 +35,12 @@ type ReasonProps = {
   error: string | null
   inputRef: RefObject<HTMLTextAreaElement | null>
   onChange: (value: string) => void
+  /** Under the box; the single lock's "The approver and the history see this." by default. */
+  hint?: string
 }
 
 /** **Reason to lock with 2 open items**: required, kept through a refusal. */
-export function ReasonField({ id, open, value, error, inputRef, onChange }: ReasonProps) {
+export function ReasonField({ id, open, value, error, inputRef, onChange, hint }: ReasonProps) {
   // The error sits under the box: on a short phone the keyboard can hide it, so it's brought
   // into view whenever it changes.
   const errorRef = useRef<HTMLParagraphElement>(null)
@@ -75,7 +77,7 @@ export function ReasonField({ id, open, value, error, inputRef, onChange }: Reas
         </FieldError>
       ) : (
         <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-          {CLOSE_COPY.reasonHint}
+          {hint ?? CLOSE_COPY.reasonHint}
         </p>
       )}
     </div>

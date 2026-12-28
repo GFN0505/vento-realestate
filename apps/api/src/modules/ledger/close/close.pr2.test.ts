@@ -163,8 +163,10 @@ describe('a checklist that changed since it was read', T, () => {
       })
       const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.victoria.id] })
       const ctx = await contextFor(tx, kemi.user, w.org)
-      await expect(lockAs(ctx, w, DEC, { seenOpen: 1 })).rejects.toMatchObject({
-        data: { reason: 'reason_required' },
+      // Seen as nothing open, the unchecked pair counts: the list changed by one item.
+      await expect(lockAs(ctx, w, DEC, { seenOpen: 0 })).rejects.toMatchObject({
+        data: { reason: 'checklist_changed' },
+        message: '1 item is open now, not 0. Check the list and lock again.',
       })
     }))
 })

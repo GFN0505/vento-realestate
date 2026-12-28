@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-23
 - **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 4 and 18, as recommended). Builds on 0024, 0031, 0051 and 0056.
+- **Amended by** [0075](0075-month-locks-move-only-through-recorded-locks-and-approved-reopens.md) (27 Dec 2026): `period_reopens` became `period_locks`, one history of locks and reopens, and the database refuses moving the lock date without one.
 
 ## Context
 The trial balance handed to the outside accountant must not move after it has been signed off. Postings come from many paths: receipts, reversals, endings run inside an approval's `execute`, refund payments, bills, payments, remittances, journals, bank items, imports, Paystack webhooks, the catch-up and GRNs that site staff saved offline days earlier (0031). A check in one service is easy to miss. Moving a posting silently into the next month would also change the books without anyone deciding it.

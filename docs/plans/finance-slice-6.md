@@ -494,6 +494,7 @@ reopenInput = z.strictObject({ entityId: id, from: isoDate, seenLockedThrough: i
   - Lock many turns an unexpected (non-oRPC) error for one company into that company's *skipped* row ("Something went wrong locking this company. Try locking it on its own."), logged, so the companies already locked still report. Up to 50 companies a call.
   - Merged 2200/2210 differences for one sale total |held| + |charges|, so money on the wrong one of the two accounts never nets to nothing.
   - Check feature keys: buyer money and refunds ride `sales`; goods received not billed and construction cost ride `projects.procurement`; Between companies rides `finance.intercompany`; the rest need none beyond the ledger.
+- **PR 4: All companies reads one checklist per company**, in parallel, against the 120-a-minute close read limit (with the overview itself and each card's prefetch on hover). Fine for a group of 3–10 companies; a group near 50 would meet the limit on a few reloads, and the remedy then is an overview that carries each company's open count, not a higher limit. Lock many sends up to 50 companies a call and sends more in turn, one call after another.
 - **Golden thread can't show a lock until January.** The e2e uses its own world; demos before 1 Jan 2027 use it too.
 
 ### For the accountant to confirm

@@ -8,6 +8,7 @@ export const CLOSE_IDS = {
   title: 'close-title',
   month: 'close-month',
   lock: 'close-lock',
+  lockMany: 'close-lock-many',
   reopen: 'close-reopen',
   history: 'close-history',
   waiting: 'close-reopen-waiting',

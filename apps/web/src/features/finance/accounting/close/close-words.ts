@@ -26,7 +26,6 @@ import {
 
 export const CLOSE_COPY = {
   title: 'Month locking',
-  pickCompany: 'Pick a company to lock its finished months.',
   loadError: "Month locking couldn't load.",
   checklistError: "The checklist couldn't load.",
   checklist: 'Checklist',
