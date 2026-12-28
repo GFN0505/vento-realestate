@@ -47,6 +47,7 @@ import {
   subscriptionInScope,
   subscriptionNow,
 } from './receipt-access'
+import { cbnComparison } from './receipt-rate'
 import { keyReused, repeatOf } from './receipt-repeat'
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot } from './receipt-snapshot'
 import type { SeamCtx } from './schedules'
@@ -400,6 +401,8 @@ async function record(
       )
     }
     const ngn = input.fx ? ngnOrRefuse(input.amount, input.fx.rate) : input.amount
+    // Finance slice 7: the rates it cites held FOR SHARE, and the CBN comparison for the trail.
+    const cbn = await cbnComparison(tx, ctx, s, input)
     const facts = await factsOf(tx, ctx, s)
     const hold = await cashHold(tx, {
       organizationId: ctx.organizationId,
@@ -493,6 +496,7 @@ async function record(
         currency: s.currency,
         amountNgn: ngn,
         fxRate: input.fx?.rate ?? null,
+        ...cbn,
         rows: allocation.lines.length,
         credit: allocation.credit,
       },

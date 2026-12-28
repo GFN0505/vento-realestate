@@ -303,6 +303,11 @@ export const subscriptions = pgTable(
     index('subscriptions_plan_template_idx').on(t.planTemplateId),
     index('subscriptions_discount_request_idx').on(t.discountApprovalRequestId),
     index('subscriptions_extended_by_idx').on(t.offerExtendedByUserId),
+    // Finance slice 7 (decision 0077): whether a listed rate was used (same currency, date, source
+    // and value).
+    index('subscriptions_fx_rate_use_idx')
+      .on(t.organizationId, t.currency, t.fxRateDate)
+      .where(sql`${t.fxRate} is not null`),
     check('subscriptions_number_positive', sql`${t.number} >= 1`),
     check('subscriptions_list_price_positive', sql`${t.listPrice} > 0`),
     check(

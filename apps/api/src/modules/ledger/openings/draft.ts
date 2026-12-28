@@ -20,6 +20,7 @@ import { openingBalanceLines, openingBalances } from '@/db/schema'
 import { conflict, notFound } from '@/lib/errors'
 import { type AuditInput, recordAudit } from '@/modules/audit/audit.service'
 import { ensureLedgerReady } from '../chart-setup'
+import { citeOf, holdCitedRate } from '../fx/hold'
 import {
   booksFacts,
   type Company,
@@ -239,6 +240,8 @@ export async function setOpeningLine(ctx: OpeningsCtx, input: SetLineInput): Pro
     if (isRefusal(checked)) throw checked.error
     const before = line.id ? await lineBefore(tx, round, line.id) : null
     if (line.id && !before) throw notFound()
+    // The listed rate the line copies stays put until this commits (decision 0077).
+    await holdCitedRate(tx, ctx.organizationId, citeOf(checked))
     if (line.id) {
       const changed = await tx
         .update(openingBalanceLines)

@@ -116,6 +116,10 @@ describe('discarding unfinished staff accounts', () => {
           'feature_releases.changed_by_user_id',
           // Uploads come only through `member` procedures, which staff accounts never reach.
           'files.uploaded_by_user_id',
+          // FX rates and revaluation runs (Finance slice 7) come only through `member` procedures.
+          'fx_rates.entered_by_user_id',
+          'fx_rates.withdrawn_by_user_id',
+          'fx_revaluations.posted_by_user_id',
           'goods_receipts.recorded_by_user_id',
           'goods_receipts.reversed_by_user_id',
           // Imports (BoQ, slice 3) are started, imported and undone only through `member` procedures.

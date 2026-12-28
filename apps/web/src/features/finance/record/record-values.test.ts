@@ -66,6 +66,7 @@ const draft = {
   defaultMethod: 'bank_transfer',
   buyerEmail: 'a••••@gmail.com',
   lastRate: null,
+  cbnRate: null,
   cashRule: { limitNgn: '5000000.00', verified: false },
   aml: {
     cashLimits: [{ from: '2026-01-01', to: null, limitNgn: '5000000.00' }],

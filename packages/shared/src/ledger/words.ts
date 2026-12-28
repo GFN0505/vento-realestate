@@ -418,6 +418,16 @@ export const NO_CURRENCY_AMOUNT = 'No currency amount (adjustment)'
 
 export const AT_BOOKED_RATES = 'at booked rates'
 
+/**
+ * A foreign bank balance once revalued (Finance slice 7, decision 0078): "at the 31 Dec 2026
+ * rate", or "revalued 31 Dec 2026, later money at booked rates" when money moved after the run.
+ * `AT_BOOKED_RATES` stays for accounts never revalued.
+ */
+export const revaluedWords = (on: string, laterBooked: boolean): string =>
+  laterBooked
+    ? `revalued ${dueDateText(on)}, later money at booked rates`
+    : `at the ${dueDateText(on)} rate`
+
 /** "Narrow the dates to export. This period has 64,210 lines." */
 export const tooManyLinesToExportMessage = (countText: string): string =>
   `Narrow the dates to export. This period has ${countText} lines.`

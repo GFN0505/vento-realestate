@@ -19,6 +19,7 @@ import type { DbOrTx } from '@/db/client'
 import { openingBalanceLines } from '@/db/schema'
 import { badRequest } from '@/lib/errors'
 import { ensureLedgerReady } from '../chart-setup'
+import { citeOf, holdCitedRates } from '../fx/hold'
 import { auditDraft, bumpVersion, lockDraft } from './draft'
 import { booksFacts, companyInScope, type OpeningsCtx, readRound, typedRows } from './round'
 import {
@@ -187,6 +188,12 @@ export async function importOpeningLines(ctx: OpeningsCtx, input: Input): Promis
       fileRow: p.row,
       ...p.line,
     }))
+    // The listed rates the lines copy stay put until this commits (decision 0077).
+    await holdCitedRates(
+      tx,
+      ctx.organizationId,
+      planned.map((p) => citeOf(p.line)),
+    )
     await eachChunk(values, (chunk) => tx.insert(openingBalanceLines).values(chunk))
     const totals = planned.reduce(
       (t, p) => ({ debits: t.debits.plus(p.line.debit), credits: t.credits.plus(p.line.credit) }),

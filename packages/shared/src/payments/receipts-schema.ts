@@ -3,6 +3,7 @@ import { Decimal } from '../common/decimal'
 import { money } from '../common/money'
 import { currency, id, isoDate, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '../common/text'
+import { rateRef } from '../ledger/fx-ref'
 import { FX_RATE_SOURCES } from '../sales/catalog'
 import { scheduleLine, subscriptionMoney } from './money-schema'
 import {
@@ -100,6 +101,12 @@ export const receiptDraft = z.object({
   buyerEmail: z.string().nullable(),
   /** The last rate the organization used for this currency, to pre-fill. */
   lastRate: receiptFx.nullable(),
+  /**
+   * Finance slice 7 (decision 0077): the CBN rate offered for today in the sale's currency (the
+   * latest within 7 days), pre-filled before `lastRate`. Null for a naira sale, with no CBN rate in
+   * the window, or with Accounting (`finance.ledger`) not available.
+   */
+  cbnRate: rateRef.nullable(),
   /** The cash limit for this buyer's kind on today; null when no rule (every cash receipt is held). */
   cashRule: z.object({ limitNgn: amount, verified: z.boolean() }).nullable(),
   /**
@@ -116,6 +123,13 @@ export const receiptDraft = z.object({
   }),
 })
 export type ReceiptDraft = z.infer<typeof receiptDraft>
+
+/** The CBN rate offered for a received-on day (Record receipt asks again when the date changes). */
+export const receiptRateInput = z.strictObject({ subscriptionId: id, on: isoDate })
+export type ReceiptRateInput = z.input<typeof receiptRateInput>
+
+export const receiptRate = z.object({ cbn: rateRef.nullable() })
+export type ReceiptRate = z.infer<typeof receiptRate>
 
 export const allocationLineView = z.object({
   scheduleRowId: id,

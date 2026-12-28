@@ -41,6 +41,8 @@ import {
   receiptLinkInput,
   receiptLinkOutput,
   receiptList,
+  receiptRate,
+  receiptRateInput,
   receiptSubscriptions,
   receiptSubscriptionsInput,
   recordReceiptInput,
@@ -131,6 +133,12 @@ export const receiptsContract = {
   subscriptions: finance.input(receiptSubscriptionsInput).output(receiptSubscriptions),
   /** finance.create. One read for the sheet. CONFLICT `subscription_closed`. */
   draft: finance.input(subscriptionReceiptsInput).output(receiptDraft),
+  /**
+   * finance.create (Finance slice 7). The CBN rate offered for `on` in the sale's currency, or
+   * null (a naira sale, none in the window, or `finance.ledger` unavailable). NOT_FOUND for a sale
+   * outside scope or organization. 120 a minute.
+   */
+  rate: finance.input(receiptRateInput).output(receiptRate),
   /**
    * finance.create. One transaction: the subscription locked first, receipt, allocations, audit,
    * ledger seam, Sales told. CONFLICT `subscription_closed`, `allocation_changed`,

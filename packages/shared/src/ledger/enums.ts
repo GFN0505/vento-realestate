@@ -78,6 +78,10 @@ export const LEDGER_SOURCES = [
   'opening_position',
   'opening_balance',
   'manual_journal',
+  /** A month-end revaluation run (Finance slice 7, decision 0078). */
+  'fx_revaluation',
+  /** A revaluation of the opening balances at the start (an opening source, 0057 and 0078). */
+  'opening_revaluation',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -105,6 +109,8 @@ export const LEDGER_SOURCE_EVENTS = {
   opening_position: ['imported', 'undone', 'undone_covered'],
   opening_balance: ['posted'],
   manual_journal: ['posted', 'reversed'],
+  fx_revaluation: ['posted'],
+  opening_revaluation: ['posted'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */
@@ -114,6 +120,7 @@ export const MIRROR_EVENTS = ['reversed', 'undone'] as const satisfies readonly 
 export const OPENING_SOURCES = [
   'opening_balance',
   'opening_position',
+  'opening_revaluation',
 ] as const satisfies readonly LedgerSource[]
 
 /** How VAT paid on costs is treated per company (Books settings; slice 8 posts it). */

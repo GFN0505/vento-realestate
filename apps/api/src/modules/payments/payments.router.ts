@@ -26,6 +26,7 @@ import {
 } from './plans.service'
 import { listPlanTemplates, offeredOnProject } from './plans-read'
 import { deliverReceipt, emailReceiptAgain, receiptPdfLink } from './receipt-delivery'
+import { receiptRate } from './receipt-rate'
 import { recordReceipt } from './receipts.service'
 import {
   listReceipts,
@@ -109,6 +110,8 @@ const pickerLimit = userRateLimit('receipt-subscriptions', 60)
 const seeBalances = requirePermission('finance', 'view', 'see bank balances')
 const balancesLimit = userRateLimit('finance.collection-accounts.balances', 120)
 const pdfLimit = userRateLimit('receipt-pdf', 30)
+// Record receipt asks for the CBN rate again each time the received-on date changes.
+const rateLimit = userRateLimit('receipt-rate', 120)
 // Each statement is drawn on request (a full render); an email also reaches a buyer, so fewer.
 const statementLimit = userRateLimit('finance.statements', 30)
 const statementEmailLimit = userRateLimit('finance.statements.email', 5)
@@ -234,6 +237,11 @@ export const financeRouter = {
       .handler(({ context, input }) =>
         receiptDraft(serviceContext(context), input.subscriptionId, today()),
       ),
+    // Finance slice 7: asked again when the received-on date changes.
+    rate: member.finance.receipts.rate
+      .use(recordMoney)
+      .use(rateLimit)
+      .handler(({ context, input }) => receiptRate(serviceContext(context), input)),
     record: member.finance.receipts.record.use(recordMoney).handler(async ({ context, input }) => {
       const ctx = serviceContext(context)
       const at = today()

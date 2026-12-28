@@ -31,6 +31,7 @@ import { type Mailer, sendAll } from '@/email/mailer'
 import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { holdCitedRate } from '@/modules/ledger/seam'
 import {
   checkedSchedule,
   createSchedule,
@@ -263,6 +264,8 @@ export async function createSubscriptionCore(
   const totals = sale.schedule.totals
   if (!totals) throw new Error('createSubscriptionCore: a built schedule has totals')
   const number = await nextNumber(tx, ctx.organizationId, 'subscription')
+  // The listed rate it copies stays put until this commits (decision 0077).
+  await holdCitedRate(tx, ctx.organizationId, input.fx && { currency: input.currency, ...input.fx })
   const [sub] = await tx
     .insert(subscriptions)
     .values({

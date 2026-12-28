@@ -273,6 +273,10 @@ export const receipts = pgTable(
     index('receipts_cleared_by_idx').on(t.clearedByUserId),
     index('receipts_held_rule_idx').on(t.heldRuleId),
     index('receipts_duplicate_of_idx').on(t.duplicateOfReceiptId),
+    // Finance slice 7 (decision 0077): whether a listed rate was used.
+    index('receipts_fx_rate_use_idx')
+      .on(t.organizationId, t.currency, t.fxRateDate)
+      .where(sql`${t.fxRate} is not null`),
     check('receipts_amount_positive', sql`${t.amount} > 0`),
     check('receipts_currency_known', sql`${t.currency} in ('NGN', 'USD', 'GBP', 'EUR')`),
     check('receipts_ngn_has_no_rate', sql`(${t.currency} = 'NGN') = (${t.fxRate} is null)`),

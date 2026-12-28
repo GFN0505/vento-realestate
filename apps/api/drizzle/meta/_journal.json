@@ -729,6 +729,20 @@
       "when": 1798334355880,
       "tag": "0103_month_locking_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798459930853,
+      "tag": "0104_fx_rates_and_revaluation",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798459965465,
+      "tag": "0105_fx_revaluation_guards",
+      "breakpoints": true
     }
   ]
 }

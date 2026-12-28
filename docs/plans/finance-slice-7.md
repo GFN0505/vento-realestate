@@ -1,6 +1,6 @@
 # Plan: Finance, slice 7 (FX rates and month-end revaluation)
 
-- **Status:** accepted, 28 Dec 2026. The owner accepted every recommendation in [§13](#13-questions-for-the-owner-all-answered-28-dec-2026-every-recommendation-accepted) and decisions 0077 and 0078. Q1 (which CBN figure is official) still wants the accountant to confirm before PR 1 seeds anything.
+- **Status:** accepted, 28 Dec 2026. The owner accepted every recommendation in [§13](#13-questions-for-the-owner-all-answered-28-dec-2026-every-recommendation-accepted) and decisions 0077 and 0078. The seed adds one fictional demo GBP rate copied from the seeded sale; Q1 (which CBN figure is official) needs the accountant's confirmation before real rates are entered, not for demo data.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 7 (`finance.ledger`; SCREENS "FX rates · Revaluation run · Record receipt")
   - *FX rates and revaluation (slice 7, Q9)*
@@ -170,11 +170,11 @@ Run:       preview (worked out, nothing stored) ──Post revaluation──▶ 
     - `position between 1 and 5000`;
     - a sale unit has `subscription_id` and no `collection_account_id`, or the other way round.
   - **Indexes:** `(org, revaluation_id)`; `(org, fx_rate_id)` (the used check and the guard); `(org, account_id)`.
-- **Usage lookups** (0077's "used"): partial indexes `(organization_id, currency, fx_rate_date) where fx_rate is not null` on `receipts`, `refund_payments` and `subscriptions`. Pilot tables are small, so a plain index; the PR description gives devops the row counts query and the `CONCURRENTLY` fallback if any is over 1M rows. `opening_balance_lines` and `journal_draft_lines` are read by `(org, currency, fx_rate_date)` with no new index (hundreds of rows).
+- **Usage lookups** (0077's "used"): partial indexes `(organization_id, currency, fx_rate_date) where fx_rate is not null` on `receipts`, `refund_payments` and `subscriptions`. Pilot tables are small, so a plain index, written `CREATE INDEX IF NOT EXISTS`; each build holds SHARE on its table (writes wait, reads don't) until the migrator commits. The PR description gives devops the row counts query and the `CONCURRENTLY` fallback (same names, built by hand first) if any is over 1M rows. `opening_balance_lines` and `journal_draft_lines` are read by `(org, currency, fx_rate_date)` with no new index (hundreds of rows).
 - **Schema checks moved by hand:** if drizzle-kit writes the rewritten `journal_entries_source_event` into 0104, move it to 0105. A new enum value can't be used in the transaction that adds it, which is why 0092 and 0093 split.
 
 **`0105_fx_revaluation_guards`** (custom SQL, as 0093, 0100 and 0103):
-1. **`journal_entries_source_event`** dropped and re-added NOT VALID with `('fx_revaluation','posted')` and `('opening_revaluation','posted')`, then validated (one scan of `journal_entries`, under a SHARE UPDATE EXCLUSIVE lock that doesn't block postings). `LEDGER_SOURCE_EVENTS` gains both pairs; `OPENING_SOURCES` gains `opening_revaluation`.
+1. **`journal_entries_source_event`** dropped and re-added NOT VALID with `('fx_revaluation','posted')` and `('opening_revaluation','posted')`, then validated (one scan of `journal_entries`). The DROP and ADD take ACCESS EXCLUSIVE, and the migrator runs every pending migration in one transaction, so `journal_entries` can't be read or written until it commits, the scan included; the NOT VALID split only helps if 0105 ever runs on its own. `LEDGER_SOURCE_EVENTS` gains both pairs; `OPENING_SOURCES` gains `opening_revaluation`.
 2. **`journal_entries_open`**, `CREATE OR REPLACE`: `opening_revaluation` joins `opening_balance` and `opening_position` as dated exactly the start date. The lock check stays first, so a start run is refused once any month after the start is locked.
 3. **`fx_rates_guard`** (before update, delete; truncate refused):
    - `organization_id`, `currency`, `rate_date`, `source`, `entered_by_user_id` and `created_at` never change;
@@ -200,9 +200,10 @@ Run:       preview (worked out, nothing stored) ──Post revaluation──▶ 
 
 **Migration safety:**
 - 0104 adds enum values, three empty tables and three small partial indexes.
-- 0105 adds triggers to the new tables, replaces one function atomically, and revalidates one check with a non-blocking scan.
+- 0105 adds triggers to the new tables, replaces one function atomically, and re-adds one check on `journal_entries`, holding ACCESS EXCLUSIVE on it (no reads or writes) until the migration commits.
+- 0104's three index builds hold SHARE on `receipts`, `subscriptions` and `refund_payments` (writes wait) until the migrator commits.
 - No existing row changes and no backfill.
-- Pre-deploy query for the PR description: `select count(*) from journal_entries` (scan time for the validate).
+- Pre-deploy queries for the PR description: `select count(*)` from `journal_entries` (the validate's scan), `receipts`, `subscriptions` and `refund_payments` (the index builds; over 1M rows, build that index `CONCURRENTLY` by hand first under the same name).
 
 ## 4. Contract (`packages/shared/src/ledger/fx.ts` and `fx-words.ts`, zod)
 
@@ -694,6 +695,8 @@ One extra grouped query over the same index, still inside slice 4's 200 ms budge
 - **The deferred entry-equals-inputs trigger** is new SQL on the posting path for revaluations only. Its tests try each way an entry could differ.
 - **Seed can't show a revaluation before 31 Dec 2026.** The e2e and demos use the `e2e-fx` world until then.
 - **Usage indexes on receipts.** Small at pilot. The PR description gives devops the counts and the `CONCURRENTLY` fallback.
+- **`revalueUnit` past numeric(14,2)** (PR 2). The shared helper throws `RangeError` when balance × rate (or the difference) is past ₦999,999,999,999.99. PR 2's preview must catch it per unit and refuse with words (or block the run), never a server error.
+- **Sale inputs' currency, buyer and project** (PR 2). 0105's input check doesn't yet tie a sale input to the sale's currency, contact and project; PR 2 adds it with the post service's tests (TODO in 0105).
 
 ### For the accountant to confirm
 - Which CBN figure is "CBN official": for USD, the NFEM rate the CBN calls the official rate for the day (volume-weighted average) or the NFEM closing rate it publishes beside it; for GBP and EUR, the central rate in its rates by currency (Q1). IAS 21.26 asks for the rate the balance could be settled at. The CBN official rate is the usual choice in Nigeria, and the accountant may prefer the bank's rate for a domiciliary account.

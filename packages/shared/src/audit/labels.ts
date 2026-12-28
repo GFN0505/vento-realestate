@@ -792,6 +792,31 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     const what = span ? `Reopened ${span}` : 'Reopened a month'
     return e.targetLabel ? `${what} · ${e.targetLabel}` : what
   }),
+  'finance.fx_rate.added': s(
+    'accounting',
+    'Added an FX rate',
+    named('Added FX rate', 'Added an FX rate'),
+  ),
+  'finance.fx_rate.corrected': s(
+    'accounting',
+    'Corrected an FX rate',
+    named('Corrected FX rate', 'Corrected an FX rate'),
+  ),
+  'finance.fx_rate.removed': s(
+    'accounting',
+    'Removed an FX rate',
+    named('Removed FX rate', 'Removed an FX rate'),
+  ),
+  'finance.fx_rate.withdrawn': s(
+    'accounting',
+    'Withdrew an FX rate',
+    named('Withdrew FX rate', 'Withdrew an FX rate'),
+  ),
+  'finance.revaluation.posted': s('accounting', 'Posted a revaluation', (e) => {
+    const on = text(e.metadata, 'onText')
+    const what = on ? `Posted the revaluation at ${on}` : 'Posted a revaluation'
+    return e.targetLabel ? `${what} · ${e.targetLabel}` : what
+  }),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

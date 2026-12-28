@@ -43,6 +43,7 @@ import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { moneyScope, RECEIPT_TARGET, type ScopeCtx, subscriptionInScope } from './receipt-access'
 import { neverIssued } from './receipt-delivery'
+import { cbnRateRef } from './receipt-rate'
 import { allocatable, assertTakesMoney } from './receipts.service'
 
 // Reading receipts (payments plan §5): the Receipts list and detail (finance.view), the Record
@@ -433,7 +434,7 @@ export function approverNames(value: unknown): string[] {
 
 /** The Record receipt sheet's one read (finance.create). CONFLICT `subscription_closed`. */
 export async function receiptDraft(
-  ctx: Ctx,
+  ctx: Ctx & Pick<ServiceContext, 'features'>,
   subscriptionId: string,
   today: string,
 ): Promise<ReceiptDraft> {
@@ -463,7 +464,7 @@ export async function receiptDraft(
     )
     .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, s.contactId)))
   if (!facts) throw notFound()
-  const [money, rows, accounts, lastRate, rule, aml] = await Promise.all([
+  const [money, rows, accounts, lastRate, rule, aml, cbnRate] = await Promise.all([
     subscriptionMoney(ctx.db, ctx.organizationId, [s], today),
     scheduleOf(ctx.db, ctx.organizationId, s.id, today),
     ctx.db
@@ -507,6 +508,7 @@ export async function receiptDraft(
       saleRate: s.currency === 'NGN' ? null : s.fxRate,
       tolerancePercent: () => fxTolerancePercent(ctx.db, ctx),
     }),
+    cbnRateRef(ctx, s, today),
   ])
   const m = money.get(s.id)
   if (!m) throw notFound()
@@ -536,6 +538,7 @@ export async function receiptDraft(
           s.fxRate && s.fxRateSource && s.fxRateDate
           ? { rate: s.fxRate, source: s.fxRateSource, date: s.fxRateDate }
           : null,
+    cbnRate,
     cashRule: rule
       ? { limitNgn: toMoneyString(rule.value), verified: rule.verifiedAt !== null }
       : null,

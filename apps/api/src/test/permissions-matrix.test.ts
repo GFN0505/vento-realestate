@@ -3869,6 +3869,118 @@ describe('permissions matrix: month locking', MATRIX, () => {
 })
 
 /**
+ * Accounting: FX rates and revaluation (Finance slice 7 plan §6, §9). Rates and revaluation read
+ * with Accounting view; adding a rate (and posting a revaluation) needs Accounting create;
+ * correcting, removing and withdrawing a rate need Accounting edit with every company (owner Q7:
+ * rates are the whole organization's), so a member limited to companies gets FORBIDDEN
+ * `all_entities_required`. All at company level; `finance.ledger` off answers NOT_FOUND before
+ * any permission. Past the gate a refusal, or PR 2's not-yet-built revaluation (NOT_FOUND),
+ * counts as passing it.
+ */
+describe('permissions matrix: FX rates and revaluation', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (['CONFLICT', 'BAD_REQUEST', 'NOT_FOUND'].includes(e.code ?? '')) return 'allowed'
+      throw error
+    }
+  }
+  const world = async (tx: DbOrTx) => {
+    const { ledgerWorld } = await import('@/modules/ledger/ledger.test-world')
+    const { addRateRow } = await import('@/modules/ledger/fx/fx.test-world')
+    const w = await ledgerWorld(tx)
+    const rateId = await addRateRow(tx, w.org, { date: '2026-12-01', rate: '1960' })
+    return { w, rateId }
+  }
+  type Action = 'view' | 'create' | 'edit'
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { entityId: string; rateId: string },
+  ): [string, Action, () => Promise<unknown>][] => {
+    const rates = c.accounting.fx.rates
+    const reval = c.accounting.fx.revaluation
+    const on = { entityId: ids.entityId, on: '2026-12-31' }
+    const id = ids.rateId
+    return [
+      ['rates.list', 'view', () => rates.list({ page: 1, pageSize: 25 })],
+      ['rates.latest', 'view', () => rates.latest({})],
+      [
+        'rates.add',
+        'create',
+        // Dated before the seeded rate's day: a jump refusal past the gate, never written.
+        () => rates.add({ currency: 'GBP', date: '2026-11-30', rate: '5000', source: 'bank' }),
+      ],
+      ['rates.correct', 'edit', () => rates.correct({ id, version: 9, rate: '1961' })],
+      ['rates.remove', 'edit', () => rates.remove({ id, version: 9 })],
+      ['rates.withdraw', 'edit', () => rates.withdraw({ id, version: 9, reason: 'Wrong day' })],
+      ['revaluation.company', 'view', () => reval.company({ entityId: ids.entityId })],
+      ['revaluation.preview', 'view', () => reval.preview(on)],
+      ['revaluation.post', 'create', () => reval.post({ ...on, digest: '1:abc' })],
+      ['revaluation.run', 'view', () => reval.run({ id })],
+    ]
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, rateId } = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      const ids = { entityId: w.victoria.id, rateId }
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, ids)) {
+        const allowed = defaultRoleAllows(role, 'accounting', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+    }),
+  )
+
+  it('refuses a project-limited finance member at company level', () =>
+    withRollback(async (tx) => {
+      const { w, rateId } = await world(tx)
+      const halima = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      const ids = { entityId: w.victoria.id, rateId }
+      for (const [name, , call] of calls(clientAs(tx, halima.user).client, ids)) {
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: 'company_level_required',
+        })
+      }
+    }))
+
+  it('lets a member limited to companies read and add rates, never change one', () =>
+    withRollback(async (tx) => {
+      const { w, rateId } = await world(tx)
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.victoria.id] })
+      const ids = { entityId: w.victoria.id, rateId }
+      for (const [name, action, call] of calls(clientAs(tx, kemi.user).client, ids)) {
+        const changesRate = action === 'edit'
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: changesRate ? 'all_entities_required' : 'allowed',
+        })
+      }
+    }))
+
+  it('answers not found before any permission when Accounting is off', () =>
+    withRollback(async (tx) => {
+      const { w, rateId } = await world(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.ledger', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      const ids = { entityId: w.victoria.id, rateId }
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, ids)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
  * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
  * need Accounting view at company level: a member limited to projects gets FORBIDDEN
  * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.

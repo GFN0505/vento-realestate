@@ -20,7 +20,9 @@ import { importJobs, projects, receiptAllocations, receipts, subscriptions } fro
 import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import {
+  citeOf,
   holdBooks,
+  holdCitedRates,
   isBooksClosed,
   openingsWaiting,
   postOpenings,
@@ -245,6 +247,8 @@ export async function importOpeningPositions(
     snapshot: { kind: 'opening', asAt: row.asAt },
     importJobId: jobId,
   }))
+  // The sale's rate they copy is already a use; held anyway, as every rate copy is (decision 0077).
+  await holdCitedRates(tx, ctx.organizationId, openingRows.map(citeOf))
   // In chunks: a 2,000-sale import binds more than Postgres' 65,535 parameters in one statement.
   const made = await inChunks(
     openingRows,

@@ -252,6 +252,12 @@ export const badRequestReason = z.enum([
   'not_month_end',
   /** A reopen from a day that isn't the first of a month. */
   'not_month_start',
+  // Finance slice 7: FX rates and revaluation (plan §4). `date_in_future` (above) also answers a
+  // rate dated after today in Lagos.
+  /** A revaluation date that is neither a month-end after the start nor the start itself. */
+  'not_revaluable_date',
+  /** A picked rate outside the date's window, withdrawn, or in another currency. */
+  'rate_not_offered',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -829,6 +835,29 @@ export const conflictReason = z.enum([
   'checklist_changed',
   /** Reopening a month that isn't locked. */
   'not_locked',
+  // Finance slice 7: FX rates and revaluation (plan §4).
+  /** A live rate for the currency, day and source exists already (`rateId` names it). */
+  'rate_exists',
+  /** More than 10% from the last live rate for the currency (`previous`, `percent`), unconfirmed. */
+  'rate_jump',
+  /** Correcting or removing a rate a record used (withdraw it instead). */
+  'rate_used',
+  /** Changing a rate that was withdrawn. */
+  'rate_withdrawn',
+  /** Withdrawing a rate nobody used (correct or remove it instead). */
+  'rate_not_used',
+  /** Revaluing a month-end that hasn't come in Lagos. */
+  'not_reached',
+  /** Revaluing the start once a month after it is locked. */
+  'start_locked',
+  /** A currency with a foreign balance has no rate in the date's window. */
+  'rate_missing',
+  /** An archived or switched-off account still holds a difference to move. */
+  'account_unusable',
+  /** The units, rates or differences changed since the preview. */
+  'revaluation_changed',
+  /** Every foreign balance is already at the date's rate. */
+  'nothing_to_revalue',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -959,6 +988,11 @@ export const errorMap = {
       newListPrice: z.string().nullable().optional(),
       /** `possible_duplicate_receipt`: the receipt with the same reference and amount. */
       receipt: z.object({ id, number: z.string(), receivedOn: z.string() }).optional(),
+      /** `rate_exists`: the live rate to correct instead. */
+      rateId: id.optional(),
+      /** `rate_jump`: the last live rate for the currency, and how far the new one is from it. */
+      previous: z.object({ rate: z.string(), date: z.string() }).optional(),
+      percent: z.string().optional(),
       ...lineRefusal,
     }),
   },
