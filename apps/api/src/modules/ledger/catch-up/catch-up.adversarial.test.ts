@@ -254,7 +254,7 @@ describe('a stop and what comes after it', () => {
     const bad1 = await w.record(w.tunde.user, first, '1000000.00', { receivedOn: AFTER(2) })
     const fx = await w.offerOn('A-03', w.chidi.id, START, { fx: { rate: '1960.000000' } })
     const bad2 = await w.record(w.tunde.user, fx, '1000.00', {
-      ...w.gbp('1960.000000'),
+      ...w.gbp('1960.000000', AFTER(4)),
       receivedOn: AFTER(4),
     })
     await w.record(w.tunde.user, first, '500000.00', { receivedOn: AFTER(6), reference: 'GOOD' })

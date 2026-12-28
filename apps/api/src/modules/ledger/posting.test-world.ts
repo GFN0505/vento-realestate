@@ -58,11 +58,12 @@ export async function postingWorld(tx: DbOrTx, o: { started?: boolean } = {}) {
     if (out.status !== 'created') throw new Error('expected created')
     return out.subscription.id
   }
-  const gbp = (rate: string) => ({
+  // The rate's date can't be after the day the money came in, so a back-dated receipt passes its day.
+  const gbp = (rate: string, date: string = TODAY) => ({
     currency: 'GBP' as const,
     account: w.vgGbp,
     method: 'foreign_transfer' as const,
-    fx: { rate, source: 'cbn_official' as const, date: TODAY },
+    fx: { rate, source: 'cbn_official' as const, date },
   })
   return { ...w, tx, parkviewSaleWithFee, gbp }
 }
