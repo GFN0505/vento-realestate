@@ -37,16 +37,15 @@ export function fxLatestQuery() {
   })
 }
 
-/** Every rate read: a write refreshes the strip and the list together. */
-export const fxRatesKey = () => orpc.accounting.fx.rates.key()
-
 /**
- * After any change to a rate: the list, the strip, and what Record receipt offers for a day
- * (asked once per sheet, so an open one asks again).
+ * After any change to a rate: the list, the strip, what Record receipt offers for a day (asked
+ * once per sheet, so an open one asks again), and what revaluation and the close checklist's
+ * revaluation item would move at it.
  */
 export const refreshFx = (queryClient: QueryClient) =>
   Promise.all([
-    queryClient.invalidateQueries({ queryKey: fxRatesKey() }),
+    queryClient.invalidateQueries({ queryKey: orpc.accounting.fx.key() }),
+    queryClient.invalidateQueries({ queryKey: orpc.accounting.close.key() }),
     queryClient.invalidateQueries({ queryKey: orpc.finance.receipts.rate.key() }),
     queryClient.invalidateQueries({ queryKey: orpc.finance.receipts.draft.key() }),
   ])

@@ -11,6 +11,7 @@ import { useEffectiveAccess } from '@/features/preview/use-effective-permissions
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { canAddFxRates, canChangeFxRates } from '../accounting-nav'
+import { useAccountingCompany } from '../company-pick'
 import { ADD_ATTR, addRateButton } from './fx-focus'
 import {
   FX_PAGE_SIZE,
@@ -29,6 +30,7 @@ import { LatestStrip } from './latest-strip'
 import type { RowActions } from './rate-row-menu'
 import { RatesCards } from './rates-cards'
 import { RatesTable } from './rates-table'
+import { RevalueCard } from './revalue-card'
 import { useFxAddress } from './use-fx-address'
 import { useRemoveRate } from './use-remove-rate'
 
@@ -47,7 +49,10 @@ const warm = {
  */
 export function FxPage() {
   usePageTitle(FX_COPY.title, { module: 'finance' })
-  const search = validateFxSearch(fxRoute.useSearch() as Record<string, unknown>)
+  const raw = fxRoute.useSearch() as Record<string, unknown> & { entity?: string }
+  const search = validateFxSearch(raw)
+  // The top bar's company, for the Revalue card (rates themselves are the organization's).
+  const company = useAccountingCompany(raw.entity)
   const access = useEffectiveAccess()
   const canAdd = canAddFxRates(access)
   const canChange = canChangeFxRates(access)
@@ -139,6 +144,7 @@ export function FxPage() {
           />
         )}
       </div>
+      {canAdd && !none && data !== undefined && <RevalueCard entityId={company} />}
       <FxSheetsDoor
         search={search}
         rows={shown?.items}

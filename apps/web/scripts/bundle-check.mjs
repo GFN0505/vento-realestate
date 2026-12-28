@@ -646,6 +646,21 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/fx/fx-sheets.tsx'],
     kb: 15,
   },
+  // Finance slice 7 PR 4: Revaluation (plan §7, route ≤ 25 KB; Post, Add rate and a run's inputs
+  // lazy, in their own chunk).
+  {
+    name: 'Revaluation',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/revaluation.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/revaluation/revaluation-main.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Revaluation sheets',
+    roots: ['src/features/finance/accounting/revaluation/revaluation-sheets.tsx'],
+    kb: 15,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

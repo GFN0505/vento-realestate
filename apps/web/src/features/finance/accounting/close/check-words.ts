@@ -2,8 +2,11 @@ import { type CheckLink, type CloseCheck, revalueAtText } from '@vento/shared'
 
 // The checklist items' own words (split from close-words).
 
-/** The words on each item's link to where it's fixed. */
-export function checkLinkText(link: CheckLink): string {
+/** Done revaluation: the run is there to read, not to do. */
+export const OPEN_REVALUATION = 'Open revaluation'
+
+/** The words on each item's link to where it's fixed (a done revaluation opens its page). */
+export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): string {
   switch (link.kind) {
     case 'held_receipts':
       return 'Open held receipts'
@@ -14,7 +17,7 @@ export function checkLinkText(link: CheckLink): string {
     case 'opening_balances':
       return 'Open opening balances'
     case 'revaluation':
-      return revalueAtText(link.on)
+      return state === 'done' ? OPEN_REVALUATION : revalueAtText(link.on)
   }
 }
 

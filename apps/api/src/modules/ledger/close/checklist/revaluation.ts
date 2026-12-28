@@ -35,13 +35,14 @@ async function revaluation(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> 
       through: on,
       units: w.units.length,
       changed: moved.length,
-      total: w.size,
+      net: w.net,
       missing: w.missing,
       tooLarge: w.tooLarge ? { account: nameOf(w.tooLarge), currency: w.tooLarge.currency } : null,
     }),
     count: missing ? w.missing.length : moved.length,
-    // A figure too large to work out leaves the total unknown, so no amount is shown.
-    amount: missing || w.tooLarge ? null : w.size,
+    // The net, as the run page totals it (its sign is in the words). A figure too large to work
+    // out leaves it unknown, so no amount is shown.
+    amount: missing || w.tooLarge ? null : new Decimal(w.net).abs().toFixed(2),
     rows: moved.slice(0, MAX_ROWS).map((u) => ({
       label: u.label,
       amount: new Decimal(u.difference ?? 0).toFixed(2),

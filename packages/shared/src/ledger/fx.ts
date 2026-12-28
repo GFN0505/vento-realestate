@@ -288,7 +288,8 @@ export const runSummary = z.object({
   by: z.string(),
   changed: count,
   net: signedTotal,
-  rates: z.array(rateRef),
+  /** Each currency's rate the run used, with its currency ("GBP ₦1,975.00 · CBN · …"). */
+  rates: z.array(rateRef.extend({ currency: fxCurrency })),
 })
 export type RunSummary = z.infer<typeof runSummary>
 

@@ -1,3 +1,4 @@
+import { Decimal } from '../common/decimal'
 import type { Currency } from '../common/schemas'
 import { dueDateText, moneyText } from '../payments/words'
 import { FX_RATE_SOURCE_LABELS, type FxRateSource } from '../sales/catalog'
@@ -5,7 +6,7 @@ import { monthLabel, monthName } from './month-lock'
 
 // FX rates and revaluation in words (Finance slice 7 plan §4, §7; spec UI copy "FX rates";
 // decisions 0077 and 0078). The server's refusals and notices and the screens share them, so
-// both say the same thing. Calendar parts only: no money arithmetic here.
+// both say the same thing. Calendar parts and signs only: amounts are worked out elsewhere.
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -258,13 +259,14 @@ export const REVALUATION_ACCOUNT_OFF_FALLBACK =
 /**
  * The close checklist's revaluation item (decision 0078): a rate missing wins, then a balance too
  * large to work out at the rate, then what would move.
- * "1 foreign balance isn't at the 31 Dec 2026 rate · ₦189,000.00".
+ * "1 foreign balance isn't at the 31 Dec 2026 rate · net gain ₦189,000.00".
  */
 export function revaluationCheckText(o: {
   through: string
   units: number
   changed: number
-  total: string
+  /** The differences' net, signed (debit-positive: positive is a gain). */
+  net: string
   missing: readonly string[]
   tooLarge?: { account: string; currency: string } | null
 }): string {
@@ -274,7 +276,10 @@ export function revaluationCheckText(o: {
   const day = fxDayText(o.through)
   if (o.changed === 0) return `Foreign balances are at the ${day} rate.`
   const what = o.changed === 1 ? "foreign balance isn't" : "foreign balances aren't"
-  return `${o.changed} ${what} at the ${day} rate · ${moneyText(o.total, 'NGN')}`
+  // The net, as the run page totals it: a gain credits FX gains, a loss debits them.
+  const net = new Decimal(o.net)
+  const sign = net.isZero() ? 'net' : net.isNegative() ? 'net loss' : 'net gain'
+  return `${o.changed} ${what} at the ${day} rate · ${sign} ${moneyText(net.abs().toFixed(2), 'NGN')}`
 }
 
 /** The checklist link's words: "Revalue at 31 Dec 2026". */

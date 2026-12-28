@@ -84,6 +84,7 @@ docs/help/
 | [Start your books](finance/start-your-books.md) | J-FIN-10 | written |
 | [Check your books: journals, account ledgers and the trial balance](finance/journals-and-trial-balance.md) | J-FIN-13 | written |
 | [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written |
+| [Keep FX rates and revalue foreign balances](finance/fx-rates-and-revaluation.md) | J-FIN-04, J-FIN-08 (step 2) | written |
 | [Post a manual journal](finance/manual-journals.md) | J-FIN-11 | written (journals; bank items with slice 14) |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
 | [Record a refund payment](finance/record-a-refund-payment.md) | J-SAL-06 (step 3) | written |
