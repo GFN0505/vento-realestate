@@ -86,6 +86,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.opening_balances.post',
   'finance.journal.post',
   'finance.period.reopen',
+  'finance.bill.approve',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -347,6 +348,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     rulesFrom: null,
     approveLabel: (s) => (s.actionLabel ? `Approve: ${s.actionLabel}` : 'Approve reopening'),
     defaults: [{ minAmount: null, steps: [['owner']] }],
+  },
+  // Finance slice 8 (plan §2 rule 11, §6): a bill posts to trade payables only on someone else's
+  // approval, never on one person's word. Whoever made or changed it can't approve it. Void
+  // exists (it posts the mirror), so approving is one click on a button that names the amount.
+  'finance.bill.approve': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance.vendor_bills',
+    label: 'Approve a bill',
+    doing: 'Approving a bill',
+    chip: 'Bills',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever made or changed it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} bill` : 'Approve bill'),
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
   },
 }
 

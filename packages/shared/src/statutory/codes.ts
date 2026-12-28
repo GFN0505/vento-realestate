@@ -9,11 +9,34 @@ export const STATUTORY_CODES = [
   // Payments slice 2: cash at or above these (by the payer's kind) is held for AML review.
   'aml.cash_limit_individual',
   'aml.cash_limit_company',
+  // Finance slice 8 (plan §3, Q10, Q11): WHT by payment category and the payee's residency, the
+  // no-TIN multiplier and the small-business monthly limit. Read for the bill's preview; slice 9
+  // deducts with them.
+  'wht.building_construction.resident',
+  'wht.building_construction.non_resident',
+  'wht.other_construction.resident',
+  'wht.other_construction.non_resident',
+  'wht.supply_goods.resident',
+  'wht.supply_goods.non_resident',
+  'wht.professional_services.resident',
+  'wht.professional_services.non_resident',
+  'wht.rent.resident',
+  'wht.rent.non_resident',
+  'wht.interest.resident',
+  'wht.interest.non_resident',
+  'wht.brokerage.resident',
+  'wht.brokerage.non_resident',
+  'wht.directors_fees.resident',
+  'wht.directors_fees.non_resident',
+  'wht.other_services.resident',
+  'wht.other_services.non_resident',
+  'wht.no_tin_multiplier',
+  'wht.small_business_monthly_limit',
 ] as const
 export type StatutoryCode = (typeof STATUTORY_CODES)[number]
 
-/** Each is a value of the `statutory_unit` enum. */
-export const STATUTORY_UNITS = ['percent', 'naira'] as const
+/** Each is a value of the `statutory_unit` enum. Append only (`multiplier`: Finance slice 8). */
+export const STATUTORY_UNITS = ['percent', 'naira', 'multiplier'] as const
 export type StatutoryUnit = (typeof STATUTORY_UNITS)[number]
 
 /** ISO 3166-1 alpha-2: every rule so far is Nigeria's. */

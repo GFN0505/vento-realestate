@@ -1,0 +1,69 @@
+import { forFeature } from '../common/errors'
+import {
+  bill,
+  billById,
+  billDraft,
+  billDraftInput,
+  billInput,
+  billList,
+  listBillsInput,
+  sendBillInput,
+  sendBillResult,
+  unbilled,
+  unbilledInput,
+  updateBillInput,
+  updateVendorTaxInput,
+  vendorTaxDetails,
+  vendorTaxInput,
+  voidBillInput,
+} from './schema'
+
+// Finance slice 8 (plan §4, §6): bills and vendor tax details, on `finance.vendor_bills`. Bills
+// are company-level (Q13): a member limited to projects sees none and can't record one; another
+// organization's bill, vendor or PO, or a company out of scope, is NOT_FOUND. Two-step for every
+// write. Reads 120 a minute, writes 30.
+const bills = forFeature('finance.vendor_bills')
+
+export const billsContract = {
+  /** finance.view. To pay by due date, the other chips newest first. */
+  list: bills.input(listBillsInput).output(billList),
+  /** finance.view. NOT_FOUND. */
+  get: bills.input(billById).output(bill),
+  /** finance.view. New bill's one read. NOT_FOUND (company, vendor or PO elsewhere). */
+  draft: bills.input(billDraftInput).output(billDraft),
+  /** finance.view. Per PO line: received, billed, held and available, deliveries oldest first. */
+  unbilled: bills.input(unbilledInput).output(unbilled),
+  /**
+   * finance.create in the company. One transaction: the bill's projects FOR KEY SHARE in id
+   * order, PO FOR UPDATE, deliveries FOR SHARE, bill, lines, takes, audit. CONFLICT `books_not_started`, `books_locked`, `books_before_start`,
+   * `invoice_exists` (`bill`), `over_unbilled` (`poLineId`, `left`), `invoice_total_differs`,
+   * `vat_rule_missing`, `vendor_archived`, `po_not_billable`, `account_not_allowed`,
+   * `ledger_not_set_up`. BAD_REQUEST `date_in_future`, `bill_before_invoice`,
+   * `due_before_invoice`, `project_other_company`, `po_other_vendor`, `no_vat_reason`,
+   * `project_needed` (property under development always needs one), `line_amount_zero`,
+   * `amount_too_large`, `file_unavailable`.
+   */
+  create: bills.input(billInput).output(bill),
+  /** finance.create. As create, plus NOT_FOUND and CONFLICT `stale`, `bill_not_draft`. */
+  update: bills.input(updateBillInput).output(bill),
+  /**
+   * finance.create. Through approval (`finance.bill.approve`, never without a rule). CONFLICT
+   * `stale`, `bill_not_draft`, `invoice_missing`, `no_rule`, `books_locked`. Built in PR 2.
+   */
+  send: bills.input(sendBillInput).output(sendBillResult),
+  /**
+   * finance.edit. A waiting bill's request is cancelled first; an approved one posts the mirror.
+   * CONFLICT `stale`, `bill_void`, `bill_paid`, `books_locked`. Built in PR 2.
+   */
+  void: bills.input(voidBillInput).output(bill),
+}
+
+export const vendorTaxContract = {
+  /** finance.view. NOT_FOUND for a contact that isn't a vendor of the organization. */
+  get: bills.input(vendorTaxInput).output(vendorTaxDetails),
+  /**
+   * finance.edit, two-step. CONFLICT `stale`, `vendor_archived`. BAD_REQUEST `tax_id_format`,
+   * `tax_id_not_for_company`, `state_required`. The number is sealed (0081) and never returned.
+   */
+  update: bills.input(updateVendorTaxInput).output(vendorTaxDetails),
+}

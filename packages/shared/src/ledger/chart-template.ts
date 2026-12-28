@@ -7,8 +7,11 @@ import type { AccountSubtype, LedgerDimension, PostingRole } from './enums'
 // own child accounts under 1100 and 1150 when the ledger is set up (chart-setup.ts).
 // Version 2 (Finance slice 5, decision 0074): due from and due to related companies need the
 // other company on every line; 0100 brought charts copied from version 1 to the same.
+// Version 3 (Finance slice 8, decision 0080): 2110 Accrued expenses carries `accrued_expenses`,
+// which bills clear for invoices from the old books, and 1690 Accumulated depreciation carries
+// `accumulated_depreciation`, which keeps bills off it; 0108 mapped both on charts already copied.
 
-export const CHART_TEMPLATE_VERSION = 2
+export const CHART_TEMPLATE_VERSION = 3
 
 export type TemplateAccount = {
   code: string
@@ -70,14 +73,14 @@ export const CHART_TEMPLATE: readonly TemplateAccount[] = [
   a('1630', 'Motor vehicles', 'fixed_asset'),
   a('1640', 'Furniture and fittings', 'fixed_asset'),
   a('1650', 'Computer equipment', 'fixed_asset'),
-  a('1690', 'Accumulated depreciation', 'fixed_asset'),
+  a('1690', 'Accumulated depreciation', 'fixed_asset', { roles: ['accumulated_depreciation'] }),
   a('1710', 'Due from related companies', 'intercompany_receivable', {
     requiredDimensions: INTERCOMPANY_DIMENSIONS,
     roles: ['due_from_related'],
   }),
   // Liabilities
   a('2100', 'Trade payables', 'payable', { isControl: true, roles: ['trade_payables'] }),
-  a('2110', 'Accrued expenses', 'accrual'),
+  a('2110', 'Accrued expenses', 'accrual', { roles: ['accrued_expenses'] }),
   a('2120', 'Goods received not billed', 'goods_not_billed', {
     isControl: true,
     requiredDimensions: ['contact', 'project'],

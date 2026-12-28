@@ -11,7 +11,7 @@ import {
 const byCode = new Map(CHART_TEMPLATE.map((t) => [t.code, t]))
 const holderOf = (role: string) => CHART_TEMPLATE.filter((t) => t.roles?.includes(role as never))
 
-describe('chart template v2', () => {
+describe('chart template v3', () => {
   it('has about 60 accounts, each code unique and four digits', () => {
     expect(CHART_TEMPLATE.length).toBeGreaterThanOrEqual(55)
     expect(CHART_TEMPLATE.length).toBeLessThanOrEqual(70)
@@ -49,7 +49,16 @@ describe('chart template v2', () => {
     }
     const intercompany = CHART_TEMPLATE.filter((t) => INTERCOMPANY_SUBTYPES.includes(t.subtype))
     expect(intercompany.map((t) => t.code)).toEqual(['1710', '2510'])
-    expect(CHART_TEMPLATE_VERSION).toBe(2)
+    expect(CHART_TEMPLATE_VERSION).toBeGreaterThanOrEqual(2)
+  })
+
+  it('maps accrued expenses to 2110 for invoices from the old books (version 3)', () => {
+    expect(holderOf('accrued_expenses').map((t) => t.code)).toEqual(['2110'])
+    expect(CHART_TEMPLATE_VERSION).toBe(3)
+  })
+
+  it('marks 1690 Accumulated depreciation so no bill posts to it (version 3)', () => {
+    expect(holderOf('accumulated_depreciation').map((t) => t.code)).toEqual(['1690'])
   })
 
   it('revalues only refunds payable, never buyer money held (IAS 21: non-monetary)', () => {

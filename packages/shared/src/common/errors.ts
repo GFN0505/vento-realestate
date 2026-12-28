@@ -258,6 +258,24 @@ export const badRequestReason = z.enum([
   'not_revaluable_date',
   /** A picked rate outside the date's window, withdrawn, or in another currency. */
   'rate_not_offered',
+  // Finance slice 8: bills and vendor tax details (plan §4). `date_in_future` and
+  // `project_other_company` (above) also answer a bill.
+  /** A bill date before its invoice date ("Book the bill on or after its invoice date."). */
+  'bill_before_invoice',
+  /** A due date before the invoice date. */
+  'due_before_invoice',
+  /** A PO that isn't the bill's vendor's, or a PO line that isn't on the bill's PO. */
+  'po_other_vendor',
+  /** A VAT-registered vendor's line with No VAT and no reason, or VAT for one that isn't. */
+  'no_vat_reason',
+  /** A PO line whose quantity × rate rounds to ₦0.00 (under half a kobo). */
+  'line_amount_zero',
+  /** A NIN or Tax ID that isn't 11 or 13 digits (words that never repeat it). */
+  'tax_id_format',
+  /** A NIN or Tax ID for a company: its TIN is on its contact details. */
+  'tax_id_not_for_company',
+  /** A resident person with a tax ID and no state of residence. */
+  'state_required',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -858,12 +876,36 @@ export const conflictReason = z.enum([
   'revaluation_changed',
   /** Every foreign balance is already at the date's rate. */
   'nothing_to_revalue',
+  // Finance slice 8: bills (plan §4).
+  /** The same invoice from the vendor in the company on a bill that isn't void (`bill`). */
+  'invoice_exists',
+  /** A PO line billed beyond what is received and not billed (`poLineId`, `left`). */
+  'over_unbilled',
+  /** The lines and the typed invoice total differ by ₦1.00 or more. */
+  'invoice_total_differs',
+  /** A PO that is draft or cancelled. */
+  'po_not_billable',
+  /** A line on an account bills can't post to (bank, tax, control, equity, income). */
+  'account_not_allowed',
+  /** Changing a bill that isn't a draft (waiting, approved, paid or void). */
+  'bill_not_draft',
+  /** Send for approval without the invoice attached. */
+  'invoice_missing',
+  /** Voiding a void bill. */
+  'bill_void',
+  /** Voiding a bill with a payment (slice 9). */
+  'bill_paid',
+  /** No WHT rule for a category and residency on the day (platform data missing). */
+  'wht_rule_missing',
+  /** Making a person with a sealed NIN or Tax ID a company (decision 0081). */
+  'tax_id_held',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
 /**
  * A manual journal's line refusal (Finance slice 5 plan §4): the line (1-based, as the sheet
- * numbers them; absent for the journal as a whole) and the field the words sit under.
+ * numbers them; absent for the journal as a whole) and the field the words sit under. Bills
+ * (Finance slice 8) and vendor tax details use the same pair, with their own fields appended.
  */
 export const JOURNAL_FIELDS = [
   'account',
@@ -873,6 +915,20 @@ export const JOURNAL_FIELDS = [
   'rate',
   'reason',
   'date',
+  'quantity',
+  'phase',
+  'vat',
+  'line',
+  'vendor',
+  'purchaseOrder',
+  'invoiceNumber',
+  'invoiceDate',
+  'billDate',
+  'dueDate',
+  'invoiceTotal',
+  'invoiceFile',
+  'taxId',
+  'state',
 ] as const
 export type JournalField = (typeof JOURNAL_FIELDS)[number]
 const lineRefusal = {
@@ -993,6 +1049,8 @@ export const errorMap = {
       /** `rate_jump`: the last live rate for the currency, and how far the new one is from it. */
       previous: z.object({ rate: z.string(), date: z.string() }).optional(),
       percent: z.string().optional(),
+      /** `invoice_exists`: the bill already holding the invoice, to open instead. */
+      bill: z.object({ id, number: z.string() }).optional(),
       ...lineRefusal,
     }),
   },
