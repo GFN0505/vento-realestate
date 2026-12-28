@@ -3874,8 +3874,8 @@ describe('permissions matrix: month locking', MATRIX, () => {
  * correcting, removing and withdrawing a rate need Accounting edit with every company (owner Q7:
  * rates are the whole organization's), so a member limited to companies gets FORBIDDEN
  * `all_entities_required`. All at company level; `finance.ledger` off answers NOT_FOUND before
- * any permission. Past the gate a refusal, or PR 2's not-yet-built revaluation (NOT_FOUND),
- * counts as passing it.
+ * any permission. Past the gate a refusal (a revaluation with no foreign balances, an unknown
+ * run) counts as passing it.
  */
 describe('permissions matrix: FX rates and revaluation', MATRIX, () => {
   async function gate(call: () => Promise<unknown>): Promise<string> {

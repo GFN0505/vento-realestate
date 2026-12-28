@@ -49,13 +49,14 @@ const item = (list: Awaited<ReturnType<typeof checklistAs>>, key: string) =>
   list.items.find((i) => i.key === key)
 
 describe('the close checklist on empty books', T, () => {
-  it('lists the eight items in the spec’s order, each done, with nothing to note', () =>
+  it('lists the nine items in the spec’s order, each done, with nothing to note', () =>
     withRollback(async (tx) => {
       const w = await ledgerWorld(tx)
       const list = await checklistAs(tx, w.org, w.victoria.id, DEC)
       expect(list.items.map((i) => [i.key, i.state])).toEqual([
         ['aml_holds', 'done'],
         ['suspense', 'done'],
+        ['revaluation', 'done'],
         ['buyer_money', 'done'],
         ['refunds_payable', 'done'],
         ['goods_not_billed', 'done'],
@@ -65,8 +66,8 @@ describe('the close checklist on empty books', T, () => {
       ])
       expect(list).toMatchObject({
         span: { from: '2026-12-01', through: DEC, label: 'December 2026' },
-        done: 8,
-        total: 8,
+        done: 9,
+        total: 9,
         open: 0,
         late: { count: 0, amount: '0.00', rows: [] },
         waiting: [],
@@ -96,7 +97,7 @@ describe('the close checklist on empty books', T, () => {
       const w = await ledgerWorld(tx)
       await setOverride(tx, w.org, { kind: 'release', key: 'finance.intercompany', enabled: false })
       const list = await checklistAs(tx, w.org, w.victoria.id, DEC)
-      expect(list.total).toBe(7)
+      expect(list.total).toBe(8)
       expect(item(list, 'between_companies')).toBeUndefined()
     }))
 })
@@ -131,7 +132,7 @@ describe('balances that should be nil', T, () => {
         detail: '₦1,000,000.00 still on opening balance equity',
         link: { kind: 'account_ledger', accountId: equity },
       })
-      expect(list).toMatchObject({ done: 6, open: 2, total: 8 })
+      expect(list).toMatchObject({ done: 7, open: 2, total: 9 })
     }))
 })
 

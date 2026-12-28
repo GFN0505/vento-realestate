@@ -98,6 +98,7 @@ describe('the checklist’s links', T, () => {
         construction_cost: '1420',
         opening_equity: '3200',
         between_companies: 'between_companies',
+        revaluation: 'revaluation',
       })
       const suspense = list.items.find((i) => i.key === 'suspense')?.link
       expect(suspense?.kind === 'account_ledger' && suspense.accountName).toEqual(

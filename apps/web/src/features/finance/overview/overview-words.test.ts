@@ -149,7 +149,9 @@ describe('Cash', () => {
   const cash = {
     amountNgn: '612480150.00',
     accounts: 1,
-    byCurrency: [{ currency: 'NGN' as const, amount: '612480150.00' }],
+    byCurrency: [
+      { currency: 'NGN' as const, amount: '612480150.00', revaluedOn: null, laterBooked: false },
+    ],
     byEntity: [],
     notStarted: [
       { entityId: 'p', name: 'Parkview Residences SPV Ltd' },

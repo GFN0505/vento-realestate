@@ -53,6 +53,8 @@ const balances = (patch: Partial<Balances> = {}): Balances => {
         collectionAccountId: WEMA.id,
         balance: { ngn: '612480150.00', currency: null },
         lastEntryOn: '2026-12-24',
+        revaluedOn: null,
+        laterBooked: false,
       },
     ],
     [
@@ -61,6 +63,8 @@ const balances = (patch: Partial<Balances> = {}): Balances => {
         collectionAccountId: GBP.id,
         balance: { ngn: '330162000.00', currency: { code: 'GBP' as const, amount: '168450.00' } },
         lastEntryOn: '2026-12-20',
+        revaluedOn: null,
+        laterBooked: false,
       },
     ],
   ])
@@ -72,8 +76,13 @@ const balances = (patch: Partial<Balances> = {}): Balances => {
         amountNgn: '942642150.00',
         accounts: 2,
         byCurrency: [
-          { currency: 'GBP' as const, amount: '168450.00' },
-          { currency: 'NGN' as const, amount: '612480150.00' },
+          { currency: 'GBP' as const, amount: '168450.00', revaluedOn: null, laterBooked: false },
+          {
+            currency: 'NGN' as const,
+            amount: '612480150.00',
+            revaluedOn: null,
+            laterBooked: false,
+          },
         ],
       },
     ],

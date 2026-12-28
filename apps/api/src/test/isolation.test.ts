@@ -4,7 +4,7 @@ import {
   emptyPermissionSet,
   lagosTodayIso,
 } from '@vento/shared'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   applicationFormOptions,
@@ -3223,6 +3223,38 @@ describe('organization isolation: FX rates (Finance slice 7)', { timeout: 90_000
       const receipts = w.client(w.tunde.user).client.finance.receipts
       expect((await receipts.draft({ subscriptionId: sub })).cbnRate).toBeNull()
       expect((await receipts.rate({ subscriptionId: sub, on: TODAY })).cbn).toBeNull()
+    }))
+})
+
+describe('organization isolation: revaluation (Finance slice 7)', { timeout: 120_000 }, () => {
+  it("answers not found for another organization's or an out-of-scope company's revaluations, and posts nothing", () =>
+    withRollback(async (tx) => {
+      const { revaluationWorld, ON } = await import('@/modules/ledger/fx/revaluation.test-world')
+      const w = await revaluationWorld(tx)
+      const sale = await w.offer('A-03', w.chidi.id, { fx: { rate: '1960' } })
+      await w.record(w.tunde.user, sale, '12600.00', w.gbp('1960'))
+      await w.rate('1975')
+      const posted = await w.revalue()
+      await w.rate('1990', { source: 'bank' })
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const outsiders = [clientAs(tx, mine.owner).client, clientAs(tx, kemi.user).client]
+      const on = { entityId: w.victoria.id, on: ON, rates: [] }
+      for (const c of outsiders) {
+        const reval = c.accounting.fx.revaluation
+        const calls: [string, () => Promise<unknown>][] = [
+          ['revaluation.company', () => reval.company({ entityId: w.victoria.id })],
+          ['revaluation.preview', () => reval.preview(on)],
+          ['revaluation.post', () => reval.post({ ...on, digest: '1:abc' })],
+          ['revaluation.run', () => reval.run({ id: posted.run.id })],
+        ]
+        for (const [name, call] of calls) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+      const runs = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from fx_revaluations where organization_id = ${w.org.id}`)
+      expect(runs.rows[0]?.n).toBe(1)
     }))
 })
 

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  AT_BOOKED_RATES,
   type BankBalances,
   type CollectionAccountRow,
+  foreignNairaWords,
   moneyText,
   type UnfinishedCompany,
 } from '@vento/shared'
@@ -49,13 +49,16 @@ export function useBalances(rows: readonly CollectionAccountRow[]): Balances {
   }
 }
 
-/** "₦612,480,150.00"; foreign "£168,450.00" over "₦330,162,000.00 at booked rates". */
+/**
+ * "₦612,480,150.00"; foreign "£168,450.00" over "₦330,162,000.00 at booked rates", or "… at the
+ * 31 Dec 2026 rate" once revalued ("… revalued 31 Dec 2026, later money at booked rates").
+ */
 export function balanceParts(b: BankBalance): { own: string; naira: string | null } {
   const ngn = moneyText(b.balance.ngn, 'NGN')
   if (!b.balance.currency) return { own: ngn, naira: null }
   return {
     own: moneyText(b.balance.currency.amount, b.balance.currency.code),
-    naira: `${ngn} ${AT_BOOKED_RATES}`,
+    naira: `${ngn} ${foreignNairaWords(b)}`,
   }
 }
 

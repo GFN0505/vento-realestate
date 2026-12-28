@@ -400,7 +400,9 @@ describe('opening balances draft', T, () => {
             sql`${auditEvents.action} like 'finance.opening_balances.%'`,
           ),
         )
-        .orderBy(auditEvents.createdAt)
+        // In one test transaction every createdAt is the same now(); ids are uuidv7, which
+        // Postgres 18 keeps increasing within a backend, so they give the writing order.
+        .orderBy(auditEvents.id)
       expect(events.map((e) => e.action)).toEqual([
         'finance.opening_balances.line_set',
         'finance.opening_balances.line_set',

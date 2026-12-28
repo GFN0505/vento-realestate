@@ -98,7 +98,7 @@ test('open items link to where each is fixed, and locking them needs a reason', 
   await openLocking(page, victoria)
   await lockMonth(page, 'October')
   await expect(monthHeading(page, 'November 2026')).toBeVisible()
-  await expect(page.getByText('4 of 8 done')).toBeVisible()
+  await expect(page.getByText('5 of 9 done')).toBeVisible()
   const list = checklist(page)
   await expect(list).toContainText('₦14,000,000.00')
   await expect(list).toContainText('₦250,000.00')

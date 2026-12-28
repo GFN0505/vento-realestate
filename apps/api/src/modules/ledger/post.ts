@@ -7,6 +7,7 @@ import type { LedgerActor } from './chart-setup'
 import type { DraftLine } from './lines'
 import { readLink } from './links'
 import { resolveAccounts } from './roles'
+import { fxRevaluationSource } from './sources/fx-revaluation'
 import { grnSource } from './sources/grn'
 import { openingPositionSource } from './sources/opening-position'
 import { receiptSource } from './sources/receipt'
@@ -42,6 +43,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   refund_payment: refundPaymentSource,
   grn: grnSource,
   opening_position: openingPositionSource,
+  fx_revaluation: fxRevaluationSource,
+  opening_revaluation: fxRevaluationSource,
 }
 
 /**

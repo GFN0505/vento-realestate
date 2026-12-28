@@ -269,6 +269,8 @@ export const REVALUATION_BLOCKS = [
   'not_reached',
   'start_locked',
   'rate_missing',
+  /** A revalued balance past numeric(14,2): almost always a rate typed wrong (PR 2, plan §12). */
+  'too_large',
   'account_unusable',
   'nothing',
 ] as const
@@ -313,6 +315,8 @@ export const revaluationPreview = z.object({
   /** "7110 FX gains and losses: unrealised", or 3200 for the start. */
   offsetAccount: z.string(),
   blocked: revaluationBlock.nullable(),
+  /** `blocked` in words, as the post would refuse it (the footer's reason); null when none. */
+  message: z.string().nullable(),
   digest: z.string(),
   runs: z.array(runSummary).max(20),
   /** "Buyer money held", … */

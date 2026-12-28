@@ -18,6 +18,7 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   construction_cost: 'Construction cost',
   opening_equity: 'Opening balance equity',
   between_companies: 'Between companies',
+  revaluation: 'Revaluation',
 }
 
 /** "2 receipts held for AML review · ₦14,000,000.00", or that nothing in the months is held. */

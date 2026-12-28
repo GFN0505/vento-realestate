@@ -31,6 +31,8 @@ describe('bank balances', TIMEOUT, () => {
         collectionAccountId: w.wema,
         balance: { ngn: '149000000.00', currency: null },
         lastEntryOn: TODAY,
+        revaluedOn: null,
+        laterBooked: false,
       })
       expect(by.get(w.vgGbp)?.balance).toEqual({
         ngn: '24696000.00',
@@ -141,7 +143,9 @@ describe('bank balances', TIMEOUT, () => {
       const fromCash = cash?.byEntity.find((e) => e.entityId === w.victoria.id)
       expect(victoria?.amountNgn).toBe(fromCash?.amountNgn)
       expect(victoria?.accounts).toBe(fromCash?.accounts)
-      expect(victoria?.byCurrency).toEqual([{ currency: 'GBP', amount: '12600.00' }])
+      expect(victoria?.byCurrency).toEqual([
+        { currency: 'GBP', amount: '12600.00', revaluedOn: null, laterBooked: false },
+      ])
       expect(out.unfinished).toEqual([])
     }))
 })
@@ -154,7 +158,7 @@ describe('the Cash tile', TIMEOUT, () => {
       expect(overview.cash).toEqual({
         amountNgn: VICTORIA_NGN,
         accounts: 3,
-        byCurrency: [{ currency: 'GBP', amount: '12600.00' }],
+        byCurrency: [{ currency: 'GBP', amount: '12600.00', revaluedOn: null, laterBooked: false }],
         byEntity: [
           {
             entityId: w.victoria.id,

@@ -15,8 +15,8 @@ import { booksStatuses, type Company } from './status'
 
 // Bank balances and the overview's Cash (Finance slice 4 plan §5, decision 0073): each bank
 // account's balance is the ledger balance of its own ledger account (0059) as at a day, naira at
-// the rates the lines were booked at (until slice 7 revalues), and the account's own money for a
-// foreign one. Finance figures: Finance view, for the member's companies, never for a member
+// the rates the lines were booked at, adjusted at each revaluation (slice 7: `revaluedOn` says
+// when), and the account's own money for a foreign one. Finance figures: Finance view, for the member's companies, never for a member
 // limited to projects. Companies whose books haven't started are left out and named, never ₦0.
 
 export type BankBalance = {
@@ -27,6 +27,10 @@ export type BankBalance = {
   ngn: Decimal
   amount: Decimal
   lastEntryOn: string | null
+  /** A foreign account's latest revaluation on or before the day (slice 7); else null. */
+  revaluedOn: string | null
+  /** Money moved on it after that revaluation. */
+  laterBooked: boolean
 }
 
 type Raw = {
@@ -37,6 +41,8 @@ type Raw = {
   ngn: string
   amount: string
   last_on: string | null
+  revalued_on: string | null
+  later_booked: boolean
 }
 
 /**
@@ -60,7 +66,8 @@ export async function bankBalances(
   // than a join over every line in the organization.
   const result = await tx.execute<Raw>(sql`
     select a.collection_account_id, a.entity_id, (ca.archived_at is not null) as archived,
-      a.currency, s.ngn, s.amount, s.last_on
+      a.currency, s.ngn, s.amount, s.last_on, r.revalued_on,
+      coalesce(r.later_booked, false) as later_booked
     from ledger_accounts a
     join books_settings b on b.organization_id = a.organization_id and b.entity_id = a.entity_id
       and b.started_at is not null
@@ -73,6 +80,42 @@ export async function bankBalances(
       where l.organization_id = a.organization_id and l.entity_id = a.entity_id
         and l.account_id = a.id and l.entry_date <= ${q.on}
     ) s
+    -- Slice 7: the latest run on or before the day that stored this account as a unit (its
+    -- inputs; a run that found the account already at the rate counts too), and whether money
+    -- moved on it since: a line with a currency amount dated after the run's day, or posted after
+    -- the run's entry (a later entry number in the company), so a receipt dated on the run's day
+    -- but recorded after it counts.
+    left join lateral (
+      select v.revalued_on::text as revalued_on, (
+          exists (
+            select 1 from journal_lines m
+            where m.organization_id = a.organization_id and m.entity_id = a.entity_id
+              and m.account_id = a.id and m.entry_date > v.revalued_on
+              and m.entry_date <= ${q.on} and m.currency_amount <> 0
+          ) or exists (
+            select 1 from journal_entries e2
+            join journal_lines m on m.organization_id = e2.organization_id and m.entry_id = e2.id
+            where e2.organization_id = a.organization_id and e2.entity_id = a.entity_id
+              and e2.number > v.entry_number and m.account_id = a.id
+              and m.entry_date <= ${q.on} and m.currency_amount <> 0
+          )
+        ) as later_booked
+      from (
+        select run.revalued_on, je.number as entry_number
+        from fx_revaluation_lines li
+        join fx_revaluations run on run.organization_id = li.organization_id
+          and run.id = li.revaluation_id
+        join journal_entries je on je.organization_id = run.organization_id
+          and je.entity_id = run.entity_id and je.source_id = run.id
+          and je.source_type in ('fx_revaluation', 'opening_revaluation') and je.event = 'posted'
+        where a.currency is not null
+          and li.organization_id = a.organization_id
+          and li.collection_account_id = a.collection_account_id
+          and run.entity_id = a.entity_id and run.revalued_on <= ${q.on}
+        order by run.revalued_on desc, je.number desc
+        limit 1
+      ) v
+    ) r on true
     where a.organization_id = ${q.organizationId} and a.collection_account_id is not null
       ${companies} ${asked}
   `)
@@ -84,6 +127,8 @@ export async function bankBalances(
     ngn: new Decimal(r.ngn),
     amount: new Decimal(r.amount),
     lastEntryOn: r.last_on,
+    revaluedOn: r.revalued_on,
+    laterBooked: r.later_booked,
   }))
 }
 
@@ -187,6 +232,8 @@ export async function collectionAccountBalances(
           collectionAccountId: b.collectionAccountId,
           balance: asBalance(b),
           lastEntryOn: b.lastEntryOn,
+          revaluedOn: b.revaluedOn,
+          laterBooked: b.laterBooked,
         })),
       notStarted: companies
         .filter((c) => !isStarted(statuses.get(c.id)?.state))
@@ -205,15 +252,44 @@ export async function collectionAccountBalances(
   })
 }
 
-type Totals = { ngn: Decimal; accounts: number; perCurrency: Map<Currency, Decimal> }
+/** A currency's own money across accounts, and how its naira reads (ForeignCash). */
+type CurrencyTotal = {
+  amount: Decimal
+  /** Every account in it was revalued: the earliest of their latest revaluations. */
+  revaluedOn: string | null
+  /** Some account was never revalued (then the naira is at booked rates). */
+  unrevalued: boolean
+  laterBooked: boolean
+}
+
+type Totals = { ngn: Decimal; accounts: number; perCurrency: Map<Currency, CurrencyTotal> }
 
 const emptyTotals = (): Totals => ({ ngn: new Decimal(0), accounts: 0, perCurrency: new Map() })
 
+function addCurrency(t: CurrencyTotal | undefined, b: BankBalance): CurrencyTotal {
+  // An account holding nothing (in its money or in naira) says nothing about the rate the
+  // currency's balance is at, so it never puts the total back to booked rates.
+  if (b.amount.isZero() && b.ngn.isZero()) {
+    return t ?? { amount: new Decimal(0), revaluedOn: null, unrevalued: false, laterBooked: false }
+  }
+  const amount = (t?.amount ?? new Decimal(0)).plus(b.amount)
+  const unrevalued = (t?.unrevalued ?? false) || b.revaluedOn === null
+  const days = [t?.revaluedOn, b.revaluedOn].filter((d): d is string => !!d)
+  // ISO dates sort as text: the earliest first.
+  const revaluedOn = days.sort()[0] ?? null
+  // Accounts revalued on different days read as "later money at booked rates" from the earliest.
+  const differs = t?.revaluedOn != null && b.revaluedOn !== null && t.revaluedOn !== b.revaluedOn
+  return {
+    amount,
+    revaluedOn,
+    unrevalued,
+    laterBooked: (t?.laterBooked ?? false) || b.laterBooked || differs,
+  }
+}
+
 function add(t: Totals, b: BankBalance): Totals {
   const perCurrency = new Map(t.perCurrency)
-  if (b.currency) {
-    perCurrency.set(b.currency, (perCurrency.get(b.currency) ?? new Decimal(0)).plus(b.amount))
-  }
+  if (b.currency) perCurrency.set(b.currency, addCurrency(perCurrency.get(b.currency), b))
   return { ngn: t.ngn.plus(b.ngn), accounts: t.accounts + 1, perCurrency }
 }
 
@@ -233,11 +309,16 @@ function cashTotals(rows: readonly BankBalance[]) {
 }
 
 /** A foreign account holding nothing in its own money adds no line ("$0.00 at booked rates"). */
-const currencyLines = (perCurrency: ReadonlyMap<Currency, Decimal>) =>
+const currencyLines = (perCurrency: ReadonlyMap<Currency, CurrencyTotal>) =>
   [...perCurrency]
-    .filter(([, amount]) => !amount.isZero())
+    .filter(([, t]) => !t.amount.isZero())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([currency, amount]) => ({ currency, amount: signedText(amount) }))
+    .map(([currency, t]) => ({
+      currency,
+      amount: signedText(t.amount),
+      revaluedOn: t.unrevalued ? null : t.revaluedOn,
+      laterBooked: !t.unrevalued && t.laterBooked,
+    }))
 
 function unfinishedOf(
   started: readonly Company[],

@@ -80,7 +80,9 @@ describe('Cash, all companies', () => {
         {
           amountNgn: '1270000000.00',
           accounts: 4,
-          byCurrency: [{ currency: 'GBP', amount: '168450.00' }],
+          byCurrency: [
+            { currency: 'GBP', amount: '168450.00', revaluedOn: null, laterBooked: false },
+          ],
           byEntity: [],
           notStarted: [],
           unfinished: [],

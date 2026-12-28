@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { auditEvents } from '@/db/schema'
@@ -161,7 +161,13 @@ describe('sales.settings', () => {
       const [audit] = await tx
         .select({ before: auditEvents.before, after: auditEvents.after })
         .from(auditEvents)
-        .where(eq(auditEvents.action, 'sales.settings.updated'))
+        // This organization's only: committed tests in other files write their own.
+        .where(
+          and(
+            eq(auditEvents.organizationId, w.org.id),
+            eq(auditEvents.action, 'sales.settings.updated'),
+          ),
+        )
         .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
         .limit(1)
       expect(audit).toEqual({

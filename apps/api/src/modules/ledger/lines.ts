@@ -77,6 +77,29 @@ export function ngnLine(
   return { target, side, ngn, currency: 'NGN', amount: ngn, fx: null, dims, memo }
 }
 
+/**
+ * A revaluation line (decision 0078): a foreign line with currency amount 0, carrying only the
+ * naira the closing rate moves and the rate it was moved at. Null for a zero figure.
+ */
+export function revaluationLine(
+  target: LineTarget,
+  side: Side,
+  currency: string,
+  ngn: string,
+  fx: LineFx,
+  dims: LineDims,
+): DraftLine | null {
+  if (currency === 'NGN') throw new LedgerBuildError('A revaluation line is in a foreign currency')
+  if (new Decimal(ngn).lte(0)) return null
+  return { target, side, ngn, currency, amount: '0', fx, dims }
+}
+
+/** Throws unless debits equal credits exactly (no rounding line: revaluation, 0078). */
+export function assertBalanced(lines: readonly DraftLine[]): void {
+  const gap = imbalance(lines)
+  if (!gap.isZero()) throw new LedgerBuildError(`Entry is ${gap.toFixed(2)} out of balance`)
+}
+
 /** Drops the lines a zero figure left out. */
 export function present(lines: readonly (DraftLine | null)[]): DraftLine[] {
   return lines.filter((l): l is DraftLine => l !== null)

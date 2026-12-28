@@ -350,7 +350,7 @@ describe.skipIf(process.env.PERF !== '1')('the close checklist at 1,000,000 line
     const ctx = await contextFor(db, w.org.owner, w.org)
     const run = () => closeChecklistOf(ctx, { entityId: w.victoria.id, through: THROUGH })
     const list = await run()
-    expect(list.total).toBe(8)
+    expect(list.total).toBe(9)
     const ms = await timed(run)
     const scope = {
       organizationId: w.org.id,

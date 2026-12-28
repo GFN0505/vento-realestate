@@ -193,3 +193,89 @@ export const NEVER_REVALUED_NOTE =
 
 export const BUYER_MONEY_NOT_REVALUED =
   "Buyer money held is never revalued. It's money received in advance, kept at the rate on the day it came in."
+
+// --- Revaluation refusals, units and the close check (Finance slice 7 PR 2) ----------------------
+
+/** "Add the GBP closing rate …", or "Add the GBP and USD closing rates for 31 Dec 2026 first." */
+export function ratesMissingMessage(currencies: readonly string[], on: string): string {
+  if (currencies.length <= 1) return rateMissingMessage(currencies[0] ?? '', on)
+  const names = `${currencies.slice(0, -1).join(', ')} and ${currencies.at(-1)}`
+  return `Add the ${names} closing rates for ${fxDayText(on)} first.`
+}
+
+/** The books haven't started (or the opening balances wait for approval). */
+export const revaluationNotStartedMessage = (company: string): string =>
+  `The books for ${company} haven't started yet, so there's nothing to revalue.`
+
+/** Slice 6's catch-up words, for a run: "… Revalue once it's done." */
+export const revaluationCatchingUpMessage = (company: string, firstDay: string): string =>
+  `Vento Real Estate is still posting records since ${fxDayText(firstDay)} for ${company}. Revalue once it's done.`
+
+export const revaluationCatchUpStoppedMessage = (company: string, firstDay: string): string =>
+  `Posting records since ${fxDayText(firstDay)} stopped for ${company}. Fix it in Books settings, then revalue.`
+
+/** A month-end on or before the books' start: "… so 31 Dec 2026 is the first month-end to revalue." */
+export const revaluationBeforeBooksMessage = (
+  company: string,
+  startOn: string,
+  firstMonthEnd: string,
+): string =>
+  `${company}'s books start on ${fxDayText(startOn)}, so ${fxDayText(firstMonthEnd)} is the first month-end to revalue.`
+
+/** "Revalue a month-end, or the books' start (30 Nov 2026)." */
+export const notRevaluableDateMessage = (startOn: string | null): string =>
+  startOn
+    ? `Revalue a month-end, or the books' start (${fxDayText(startOn)}).`
+    : 'Revalue a month-end.'
+
+/** A picked rate that isn't one of the date's: withdrawn, too old, too new or another currency. */
+export const rateNotOfferedMessage = (currency: string, on: string): string =>
+  `That ${currency} rate can't revalue ${fxDayText(on)}. Pick one dated ${fxDayText(on)} or the 7 days before.`
+
+/**
+ * A balance whose revalued naira would be past what can be stored (₦999,999,999,999.99): almost
+ * always a rate typed wrong.
+ */
+export const revaluationTooLargeMessage = (account: string, currency: string): string =>
+  `${account} at that ${currency} rate is more than Vento Real Estate can store. Check the rate.`
+
+/** A refunds payable unit's label: "SUB-0098 · Refunds payable". */
+export const saleUnitLabel = (sale: string, accountName: string): string =>
+  `${sale} · ${accountName}`
+
+/** When the unit that overflowed isn't known: still a whole sentence. */
+export const REVALUATION_TOO_LARGE_FALLBACK =
+  'A foreign balance is too large to revalue at that rate. Check the rate.'
+
+/** When the account that's off isn't known: what to do about it. */
+export const REVALUATION_ACCOUNT_OFF_FALLBACK =
+  'An account that holds foreign money is archived or switched off for this company. Turn it back on in the chart of accounts, or move its balance first.'
+
+/**
+ * The close checklist's revaluation item (decision 0078): a rate missing wins, then a balance too
+ * large to work out at the rate, then what would move.
+ * "1 foreign balance isn't at the 31 Dec 2026 rate · ₦189,000.00".
+ */
+export function revaluationCheckText(o: {
+  through: string
+  units: number
+  changed: number
+  total: string
+  missing: readonly string[]
+  tooLarge?: { account: string; currency: string } | null
+}): string {
+  if (o.missing.length > 0) return ratesMissingMessage(o.missing, o.through)
+  if (o.tooLarge) return revaluationTooLargeMessage(o.tooLarge.account, o.tooLarge.currency)
+  if (o.units === 0) return `No foreign balances at ${fxDayText(o.through)}.`
+  const day = fxDayText(o.through)
+  if (o.changed === 0) return `Foreign balances are at the ${day} rate.`
+  const what = o.changed === 1 ? "foreign balance isn't" : "foreign balances aren't"
+  return `${o.changed} ${what} at the ${day} rate · ${moneyText(o.total, 'NGN')}`
+}
+
+/** The checklist link's words: "Revalue at 31 Dec 2026". */
+export const revalueAtText = (on: string): string => `Revalue at ${fxDayText(on)}`
+
+/** An archived company: its books stay readable, nothing moves. */
+export const revaluationArchivedMessage = (company: string): string =>
+  `${company} is archived, so its balances can't be revalued.`
