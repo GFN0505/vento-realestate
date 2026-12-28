@@ -82,5 +82,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0074](0074-manual-journals-post-only-on-approval-and-are-keyed-to-their-draft.md) | Manual journals post only on approval and are keyed to their draft | accepted 26 Dec 2026 (Finance slice 5 plan) |
 | [0075](0075-month-locks-move-only-through-recorded-locks-and-approved-reopens.md) | Month locks move only through recorded locks and approved reopens (amends 0063) | accepted 27 Dec 2026 (Finance slice 6 plan) |
 | [0076](0076-the-close-checklist-is-computed-from-registered-checks.md) | The close checklist is computed on read from registered checks | accepted 27 Dec 2026 (Finance slice 6 plan) |
+| [0077](0077-exchange-rates-are-organization-data-and-a-used-rate-is-withdrawn-never-changed.md) | Exchange rates are organization data, and a used rate is withdrawn, never changed | proposed 28 Dec 2026 (Finance slice 7 plan) |
+| [0078](0078-revaluation-is-worked-out-from-the-ledger-per-foreign-balance-and-corrected-by-running-again.md) | Revaluation is worked out from the ledger per foreign balance, and corrected by running again (refines 0056) | proposed 28 Dec 2026 (Finance slice 7 plan) |
 
 Template: [0000-template.md](0000-template.md)
