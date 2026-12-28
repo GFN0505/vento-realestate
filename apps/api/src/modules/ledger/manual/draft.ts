@@ -23,6 +23,7 @@ import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { booksClosedError, closedFor, holdBooks, readBooks } from '../books'
 import { ensureLedgerReady } from '../chart-setup'
+import { citeOf, holdCitedRates } from '../fx/hold'
 import { type Company, companyInScope } from '../openings/round'
 import { atLine, checkJournalLines, type JournalLine, journalScope, linesAccounts } from './lines'
 import { readDraft } from './read'
@@ -151,6 +152,8 @@ async function writeLines(
       ),
     )
   if (lines.length === 0) return
+  // The listed rates the lines copy stay put until this commits (decision 0077).
+  await holdCitedRates(tx, ctx.organizationId, lines.map(citeOf))
   await tx.insert(journalDraftLines).values(
     lines.map((l) => ({
       organizationId: ctx.organizationId,

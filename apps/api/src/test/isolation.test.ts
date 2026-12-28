@@ -3184,6 +3184,48 @@ describe('organization isolation: month locking (Finance slice 6)', { timeout: 9
     }))
 })
 
+describe('organization isolation: FX rates (Finance slice 7)', { timeout: 90_000 }, () => {
+  it("answers not found for another organization's rates, lists none of them, and changes nothing", () =>
+    withRollback(async (tx) => {
+      const { addRateRow, rateRow, rateAudits } = await import('@/modules/ledger/fx/fx.test-world')
+      const { lagosTodayIso } = await import('@vento/shared')
+      const today = lagosTodayIso()
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const id = await addRateRow(tx, theirs, { date: today, rate: '1960' })
+      const mine = await createOrganization(tx, { name: `My Developer ${uniqueSuffix()}` })
+      const rates = clientAs(tx, mine.owner).client.accounting.fx.rates
+      const calls: [string, () => Promise<unknown>][] = [
+        ['rates.correct', () => rates.correct({ id, version: 1, rate: '1' })],
+        ['rates.remove', () => rates.remove({ id, version: 1 })],
+        ['rates.withdraw', () => rates.withdraw({ id, version: 1, reason: 'Not ours' })],
+      ]
+      for (const [name, call] of calls) {
+        await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      expect((await rates.list({ page: 1, pageSize: 25, withdrawn: true })).total).toBe(0)
+      const latest = await rates.latest({})
+      expect(latest.currencies.every((c) => c.offered === null)).toBe(true)
+      // Adding the same day's rate in mine is its own row, and doesn't collide with theirs.
+      await rates.add({ currency: 'GBP', date: today, rate: '1500', source: 'cbn_official' })
+      expect(await rateRow(tx, theirs.id, id)).toMatchObject({ rate: '1960.000000', version: 1 })
+      expect(await rateAudits(tx, theirs.id, id)).toEqual([])
+    }))
+
+  it('offers Record receipt no rate from another organization', () =>
+    withRollback(async (tx) => {
+      const { addRateRow } = await import('@/modules/ledger/fx/fx.test-world')
+      const { receiptsWorld } = await import('@/modules/payments/receipts.test-world')
+      const { TODAY } = await import('@/modules/sales/sales.test-world')
+      const w = await receiptsWorld(tx)
+      const sub = await w.offer('A-03', w.chidi.id, { fx: { rate: '1960' } })
+      const theirs = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await addRateRow(tx, theirs, { date: TODAY, rate: '1960' })
+      const receipts = w.client(w.tunde.user).client.finance.receipts
+      expect((await receipts.draft({ subscriptionId: sub })).cbnRate).toBeNull()
+      expect((await receipts.rate({ subscriptionId: sub, on: TODAY })).cbn).toBeNull()
+    }))
+})
+
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {

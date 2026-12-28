@@ -19,6 +19,9 @@ export {
   startCatchUp,
 } from './catch-up/run'
 export { ensureLedgerReady, type LedgerActor } from './chart-setup'
+// Finance slice 7 (decision 0077): the rate offered for a currency and day, for Record receipt.
+export { citeOf, holdCitedRate, holdCitedRates, type RateCite } from './fx/hold'
+export { type LiveRate, offeredRate, toRateRef } from './fx/offered'
 export { postedNaming } from './links'
 export { type PostCtx, type PostResult, post } from './post'
 export { type OpeningsPosted, postOpenings } from './post-openings'

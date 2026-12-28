@@ -1,7 +1,25 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
+import { paginated } from '../common/schemas'
 import { between, betweenInput } from './between'
 import { booksEntityInput, booksList, booksRow, listBooksInput, updateBooksInput } from './books'
+import {
+  addFxRateInput,
+  correctFxRateInput,
+  fxRateRow,
+  latestRates,
+  listFxRatesInput,
+  postRevaluationInput,
+  postRevaluationResult,
+  removeFxRateInput,
+  revaluationCompany,
+  revaluationCompanyInput,
+  revaluationInput,
+  revaluationPreview,
+  revaluationRun,
+  revaluationRunInput,
+  withdrawFxRateInput,
+} from './fx'
 import {
   discardDraftInput,
   draftIdInput,
@@ -263,6 +281,52 @@ export const closeContract = {
   reopen: close.input(reopenInput).output(lockResult),
 }
 
+// Finance slice 7 (plan §4, §6; decisions 0077 and 0078): FX rates and revaluation, on
+// `finance.ledger`. Rates are the organization's: Accounting view to read; create in any company
+// to add; edit with every company (FORBIDDEN `all_entities_required`) to correct, remove or
+// withdraw. Revaluation is per company, company level: view to read, create in that company to
+// post. A company outside scope or organization is NOT_FOUND. Two-step for everything above view.
+
+export const fxRatesContract = {
+  /** accounting.view. Newest rate date first; live only unless `withdrawn`. 120 a minute. */
+  list: ledger.input(listFxRatesInput).output(paginated(fxRateRow)),
+  /** accounting.view. What Vento Real Estate offers today per currency, with the week's change. */
+  latest: ledger.input(z.strictObject({})).output(latestRates),
+  /**
+   * accounting.create. CONFLICT `rate_exists` (`rateId`), `rate_jump` (`previous`, `percent`)
+   * until `confirmJump`; BAD_REQUEST `date_in_future`. 30 a minute.
+   */
+  add: ledger.input(addFxRateInput).output(fxRateRow),
+  /** accounting.edit, every company. CONFLICT `stale`, `rate_used`, `rate_withdrawn`, `rate_jump`. */
+  correct: ledger.input(correctFxRateInput).output(fxRateRow),
+  /** accounting.edit, every company. CONFLICT `stale`, `rate_used`, `rate_withdrawn`. */
+  remove: ledger.input(removeFxRateInput).output(z.void()),
+  /** accounting.edit, every company. CONFLICT `stale`, `rate_withdrawn`, `rate_not_used`. */
+  withdraw: ledger.input(withdrawFxRateInput).output(fxRateRow),
+}
+
+export const revaluationContract = {
+  /** accounting.view, company level. The revaluable dates, their last runs and the history. */
+  company: ledger.input(revaluationCompanyInput).output(revaluationCompany),
+  /**
+   * accounting.view, company level. Worked out on read, never stored; blocked states come back
+   * inside. BAD_REQUEST `not_revaluable_date`, `rate_not_offered`.
+   */
+  preview: ledger.input(revaluationInput).output(revaluationPreview),
+  /**
+   * accounting.create in the company, two-step. One transaction: run, inputs, entry, audit.
+   * BAD_REQUEST `not_revaluable_date`, `rate_not_offered`; CONFLICT `books_not_started`,
+   * `catching_up`, `catch_up_stopped`, `books_locked`, `before_books`, `not_reached`,
+   * `start_locked`, `rate_missing`, `account_unusable`, `revaluation_changed`,
+   * `nothing_to_revalue`. 10 a minute.
+   */
+  post: ledger.input(postRevaluationInput).output(postRevaluationResult),
+  /** accounting.view, company level. A posted run with its stored inputs. */
+  run: ledger.input(revaluationRunInput).output(revaluationRun),
+}
+
+export const fxContract = { rates: fxRatesContract, revaluation: revaluationContract }
+
 export const accountingContract = {
   chart: chartContract,
   books: booksContract,
@@ -272,4 +336,5 @@ export const accountingContract = {
   trialBalance: trialBalanceContract,
   betweenCompanies: betweenCompaniesContract,
   close: closeContract,
+  fx: fxContract,
 }

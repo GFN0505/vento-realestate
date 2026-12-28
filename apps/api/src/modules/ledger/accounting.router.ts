@@ -1,6 +1,14 @@
-import { requirePermission, userRateLimit } from '@/access/middleware'
+import {
+  FX_RATES_CREATE_ACTION,
+  FX_RATES_EDIT_ACTION,
+  FX_RATES_VIEW_ACTION,
+  fxAllCompaniesMessage,
+  lagosTodayIso,
+} from '@vento/shared'
+import { requireAllEntities, requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
+import { notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { member } from '@/orpc'
 import { requireCompanyLevel, requireWholeChart } from './access'
@@ -20,6 +28,14 @@ import { lockMany } from './close/lock-many'
 import { closeOverview } from './close/overview'
 import { requestReopen } from './close/reopen'
 import { closeCompany } from './close/status'
+import {
+  addFxRate,
+  correctFxRate,
+  latestFxRates,
+  listFxRates,
+  removeFxRate,
+  withdrawFxRate,
+} from './fx/rates'
 import { discardDraft, saveDraft } from './manual/draft'
 import { getDraft, listDrafts } from './manual/read'
 import { reverseEntry } from './manual/reverse'
@@ -85,6 +101,17 @@ const closeWrite = userRateLimit('ledger-close-write', 30)
 const closeMany = userRateLimit('ledger-close-many', 10)
 const companyLevel = requireCompanyLevel()
 const wholeChart = requireWholeChart()
+// Slice 7's FX rates and revaluation (plan §5 "Router", §6): Accounting view to read; create to
+// add a rate or post a revaluation; edit with every company to correct, remove or withdraw a rate
+// (owner Q7: rates are the whole organization's). Company level; two-step above view (the role
+// rule). 120 reads, 30 rate changes and 10 posts a minute.
+const fxView = requirePermission('accounting', 'view', FX_RATES_VIEW_ACTION)
+const fxCreate = requirePermission('accounting', 'create', FX_RATES_CREATE_ACTION)
+const fxEdit = requirePermission('accounting', 'edit', FX_RATES_EDIT_ACTION)
+const everyCompany = requireAllEntities(fxAllCompaniesMessage)
+const fxRead = userRateLimit('ledger-fx-read', 120)
+const fxWrite = userRateLimit('ledger-fx-write', 30)
+const fxPost = userRateLimit('ledger-fx-post', 10)
 
 export const accountingRouter = {
   chart: {
@@ -325,6 +352,78 @@ export const accountingRouter = {
         const notice = await runAfterCommit(context, context.organizationId, asked)
         return { company: asked.company, notice: notice ?? asked.notice }
       }),
+  },
+  // FX rates and revaluation ride `finance.ledger` (Finance slice 7 plan §5 "Router").
+  fx: {
+    rates: {
+      list: member.accounting.fx.rates.list
+        .use(fxView)
+        .use(companyLevel)
+        .use(fxRead)
+        .handler(({ context, input }) => listFxRates(serviceContext(context), input)),
+      latest: member.accounting.fx.rates.latest
+        .use(fxView)
+        .use(companyLevel)
+        .use(fxRead)
+        .handler(({ context }) => latestFxRates(serviceContext(context), lagosTodayIso())),
+      add: member.accounting.fx.rates.add
+        .use(fxCreate)
+        .use(companyLevel)
+        .use(fxWrite)
+        .handler(({ context, input }) =>
+          addFxRate(serviceContext(context), input, lagosTodayIso()),
+        ),
+      correct: member.accounting.fx.rates.correct
+        .use(fxEdit)
+        .use(companyLevel)
+        .use(everyCompany)
+        .use(fxWrite)
+        .handler(({ context, input }) => correctFxRate(serviceContext(context), input)),
+      remove: member.accounting.fx.rates.remove
+        .use(fxEdit)
+        .use(companyLevel)
+        .use(everyCompany)
+        .use(fxWrite)
+        .handler(({ context, input }) => removeFxRate(serviceContext(context), input)),
+      withdraw: member.accounting.fx.rates.withdraw
+        .use(fxEdit)
+        .use(companyLevel)
+        .use(everyCompany)
+        .use(fxWrite)
+        .handler(({ context, input }) => withdrawFxRate(serviceContext(context), input)),
+    },
+    // Revaluation is built in slice 7 PR 2 (plan §10); until then it has its guards and finds
+    // nothing.
+    revaluation: {
+      company: member.accounting.fx.revaluation.company
+        .use(fxView)
+        .use(companyLevel)
+        .use(fxRead)
+        .handler(() => {
+          throw notFound()
+        }),
+      preview: member.accounting.fx.revaluation.preview
+        .use(fxView)
+        .use(companyLevel)
+        .use(fxRead)
+        .handler(() => {
+          throw notFound()
+        }),
+      post: member.accounting.fx.revaluation.post
+        .use(fxCreate)
+        .use(companyLevel)
+        .use(fxPost)
+        .handler(() => {
+          throw notFound()
+        }),
+      run: member.accounting.fx.revaluation.run
+        .use(fxView)
+        .use(companyLevel)
+        .use(fxRead)
+        .handler(() => {
+          throw notFound()
+        }),
+    },
   },
   // Between companies rides `finance.intercompany` (the contract's forFeature answers NOT_FOUND
   // first when it is off).

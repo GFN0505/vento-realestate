@@ -34,6 +34,7 @@ import { type AuditInput, recordAudit, recordAudits } from '@/modules/audit/audi
 import { createdFields } from '@/modules/contacts/contact-audit'
 import { lockContactKeys } from '@/modules/contacts/contact-match'
 import { assertImportAvailable, assertOwnStaged, receivedRows } from '@/modules/imports/import-jobs'
+import { holdCitedRates } from '@/modules/ledger/seam'
 import { createImportedSchedule, importOpeningPositions } from '@/modules/payments/seam'
 import {
   assertWritable,
@@ -382,6 +383,12 @@ async function writeSales(
     activatedAt: sql`now()`,
     importJobId: jobId,
   }))
+  // The listed rates the sales copy stay put until this commits (decision 0077).
+  await holdCitedRates(
+    tx,
+    ctx.organizationId,
+    planned.map(({ sale }) => sale.fx && { currency: sale.currency, ...sale.fx }),
+  )
   const made = await inChunks(
     rows,
     (batch) =>

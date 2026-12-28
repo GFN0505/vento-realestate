@@ -290,6 +290,12 @@ export type GuardName =
   // Finance slice 6 (0103): month locks move only with their record.
   | 'books_settings_lock_moves'
   | 'period_locks_append_only'
+  // Finance slice 7 (0105): FX rates and revaluation.
+  | 'fx_rates_guard'
+  | 'fx_revaluations_append_only'
+  | 'fx_revaluation_start'
+  | 'fx_revaluation_lines_check'
+  | 'fx_revaluations_posted'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

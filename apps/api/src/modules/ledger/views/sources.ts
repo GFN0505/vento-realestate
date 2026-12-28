@@ -10,6 +10,7 @@ import {
   receiptSourceLabel,
   refundDueSourceLabel,
   refundPaidSourceLabel,
+  revaluationDescription,
   type SourceRef,
   type SourceTarget,
   subscriptionRef,
@@ -80,6 +81,17 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
       sql`select id, round, entity_id from opening_balances
         where organization_id = ${org} and id in (${ids})`,
     ),
+  // Finance slice 7: revaluation runs (append-only, so always there once posted).
+  fx_revaluation: (tx, org, ids) => revaluationRows(tx, org, ids),
+  opening_revaluation: (tx, org, ids) => revaluationRows(tx, org, ids),
+}
+
+function revaluationRows(tx: DbOrTx, org: string, ids: SQL) {
+  return rows(
+    tx,
+    sql`select id, kind::text as kind, revalued_on::text as revalued_on from fx_revaluations
+      where organization_id = ${org} and id in (${ids})`,
+  )
 }
 
 const sub = (r: Row): SourceTarget => ({
@@ -131,6 +143,16 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
       }
     case 'manual_journal':
       return { label: MANUAL_JOURNAL_SOURCE_LABEL, target: null }
+    case 'fx_revaluation':
+    case 'opening_revaluation':
+      if (!r) return removed
+      return {
+        label: revaluationDescription(
+          key.sourceType === 'opening_revaluation' ? 'start' : 'month_end',
+          String(r.revalued_on),
+        ),
+        target: null,
+      }
   }
 }
 

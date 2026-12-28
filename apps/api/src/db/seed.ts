@@ -61,6 +61,7 @@ import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
 import { seedCosts } from './seed-costs'
 import { seedEndings } from './seed-endings'
+import { seedFx } from './seed-fx'
 import { seedJournals } from './seed-journals'
 import { assertStorageUp, START_STORAGE, seedLand } from './seed-land'
 import { seedLedger } from './seed-ledger'
@@ -593,6 +594,7 @@ async function seed() {
   const chart = await seedVentoLedger()
   const books = await seedVentoBooks()
   const journals = await seedVentoJournals()
+  const fxRates = await seedVentoFx()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -637,6 +639,7 @@ async function seed() {
     recordsPostedByCatchUp: books.posted,
     catchUpsStopped: books.stopped,
     journalsWaiting: journals.waiting,
+    fxRates: fxRates.rates,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1221,6 +1224,21 @@ async function seedVentoJournals() {
     .where(eq(users.email, 'aisha@ventohomes.ng'))
   if (!aisha) throw new Error('Seed person missing: aisha@ventohomes.ng')
   return seedJournals(db, { organizationId: org.id, aisha, storage: seedStorage })
+}
+
+/** The CBN GBP rate Chidi's sale was priced at, added by Aisha (seed-fx.ts). After the journals. */
+async function seedVentoFx() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const [aisha] = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.email, 'aisha@ventohomes.ng'))
+  if (!aisha) throw new Error('Seed person missing: aisha@ventohomes.ng')
+  return seedFx(db, { organizationId: org.id, aisha, storage: seedStorage })
 }
 
 async function seedVentoBranding() {

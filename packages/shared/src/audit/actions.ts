@@ -504,6 +504,16 @@ export const AUDIT_ACTIONS = [
   'finance.period.locked',
   'finance.period.reopen_requested',
   'finance.period.reopened',
+  // Finance slice 7: FX rates (decision 0077). Target the rate (`fx_rate`, labelled "CBN GBP 31 Dec
+  // 2026"); metadata carries currency, date, source and rate, before and after for a correction,
+  // the reason and the first record that used it for a withdrawal.
+  'finance.fx_rate.added',
+  'finance.fx_rate.corrected',
+  'finance.fx_rate.removed',
+  'finance.fx_rate.withdrawn',
+  // Finance slice 7: a revaluation run (decision 0078). Target the company (`entity`); metadata
+  // carries the date, kind, entry number, per-currency rate and net, and the changed count.
+  'finance.revaluation.posted',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

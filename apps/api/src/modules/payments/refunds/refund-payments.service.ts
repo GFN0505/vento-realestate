@@ -22,7 +22,7 @@ import {
 import { badRequest, conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { lagosIsoDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { assertOpen, holdBooks } from '@/modules/ledger/seam'
+import { assertOpen, holdBooks, holdCitedRate } from '@/modules/ledger/seam'
 import { fxTolerancePercent } from '@/modules/sales/seam'
 import { ngnOrRefuse, rateOff } from '../aml-cash'
 import { closedOr, ledgerPost } from '../ledger-seam'
@@ -237,6 +237,8 @@ async function record(
             tolerancePercent: await fxTolerancePercent(tx, ctx),
           })
         : false
+    // The listed rate it copies stays put until this commits (decision 0077).
+    await holdCitedRate(tx, ctx.organizationId, input.fx && { currency, ...input.fx })
     const [made] = await tx
       .insert(refundPayments)
       .values({

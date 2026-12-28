@@ -188,6 +188,10 @@ export const refundPayments = pgTable(
       .where(sql`${t.requestKey} is not null`),
     index('refund_payments_account_idx').on(t.organizationId, t.collectionAccountId),
     index('refund_payments_recorded_by_idx').on(t.recordedByUserId),
+    // Finance slice 7 (decision 0077): whether a listed rate was used.
+    index('refund_payments_fx_rate_use_idx')
+      .on(t.organizationId, t.currency, t.fxRateDate)
+      .where(sql`${t.fxRate} is not null`),
     check('refund_payments_amount_positive', sql`${t.amount} > 0`),
     check('refund_payments_currency_known', sql`${t.currency} in ('NGN', 'USD', 'GBP', 'EUR')`),
     check('refund_payments_ngn_has_no_rate', sql`(${t.currency} = 'NGN') = (${t.fxRate} is null)`),
