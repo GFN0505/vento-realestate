@@ -84,3 +84,49 @@ export async function lockMonth(page: Page, month: string, reason?: string) {
   await sheet.getByRole('button', { name: `Lock ${month}`, exact: true }).click()
   await expect(sheet).toBeHidden()
 }
+
+/** The Lock many sheet over All companies ("Lock November 2026?"). */
+export const lockManySheet = (page: Page) =>
+  page.getByRole('dialog', { name: /^(Lock [A-Z]\w+ \d{4}\?|What happened)$/ })
+
+/** The company cards on All companies. */
+export const companyCards = (page: Page) => page.getByRole('list', { name: 'Companies' })
+
+/** One company's card on All companies, found by its name link. */
+export const companyCard = (page: Page, company: Company) =>
+  companyCards(page)
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('link', { name: company.name, exact: true }),
+    })
+
+/** All companies, with every card in. */
+export async function openAllCompanies(page: Page, query = '') {
+  await page.goto(`${LOCKING}${query ? `?${query}` : ''}`)
+  if (query.includes('sheet=')) return
+  await expect(page.getByRole('heading', { level: 1, name: 'Month locking' })).toBeVisible()
+  await expect(companyCards(page)).toBeVisible()
+}
+
+/**
+ * The latest month that has ended in Lagos, as All companies' Lock names it: on 28 Dec 2026,
+ * `{ through: '2026-11-30', month: 'November', label: 'November 2026' }`.
+ */
+export function latestEnded() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
+  const first = new Date(`${today.slice(0, 7)}-01T12:00:00Z`)
+  const end = new Date(first.getTime() - 24 * 60 * 60 * 1000)
+  const month = end.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })
+  return {
+    through: end.toISOString().slice(0, 10),
+    month,
+    label: `${month} ${end.getUTCFullYear()}`,
+    /** "30 Nov 2026". */
+    day: end.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  }
+}

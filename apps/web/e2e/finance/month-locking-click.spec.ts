@@ -8,6 +8,7 @@ import {
   expect,
   LOCKING,
   lockButton,
+  lockManySheet,
   lockMonth,
   lockSheet,
   monthHeading,
@@ -471,18 +472,16 @@ test('⌘K and the trial balance lead to Month locking', async ({ signIn, fixtur
   await expect(page).not.toHaveURL(/sheet=/)
   await expect(lockButton(page, 'October')).toBeFocused()
 
-  // With All companies: pick one, then the sheet.
+  // With All companies: Lock many, for every company at once (PR 4).
   await page.goto(LOCKING)
   await expect(page.getByRole('list', { name: 'Companies' })).toBeVisible()
   await checked(page)
   await command(page, 'Lock a month')
-  await page
-    .getByRole('list', { name: 'Companies' })
-    .getByRole('link', { name: new RegExp(parkview.name) })
-    .click()
-  await expect(sheet).toContainText(`Lock October 2026 for ${parkview.name}?`)
+  const many = lockManySheet(page)
+  await expect(many.getByRole('list', { name: 'Companies to lock' })).toContainText(parkview.name)
   await page.goBack()
-  await expect(sheet).toBeHidden()
+  await expect(many).toBeHidden()
+  await expect(page).not.toHaveURL(/sheet=/)
 })
 
 test('the nav link opens the page', async ({ signIn, fixture }, testInfo) => {

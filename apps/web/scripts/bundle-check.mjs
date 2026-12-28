@@ -626,6 +626,12 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/close/close-sheets.tsx'],
     kb: 15,
   },
+  // Finance slice 6 PR 4: Lock many, lazy from All companies' header.
+  {
+    name: 'Lock many sheet',
+    roots: ['src/features/finance/accounting/close/lock-many-sheet.tsx'],
+    kb: 10,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

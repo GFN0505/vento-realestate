@@ -37,13 +37,35 @@ describe('locking with open items', T, () => {
   it('needs a reason, counting an unchecked item as open, and writes nothing without', () =>
     withRollback(async (tx) => {
       const w = await closeWorld(tx)
-      await expect(lockAs(w.ctx.aisha, w, DEC, { seenOpen: 2 })).rejects.toMatchObject({
+      const seenItems = [
+        { key: 'aml_holds' as const, amount: '14000000.00' },
+        { key: 'between_companies' as const, amount: null },
+      ]
+      await expect(lockAs(w.ctx.aisha, w, DEC, { seenOpen: 2, seenItems })).rejects.toMatchObject({
         code: 'BAD_REQUEST',
         data: { reason: 'reason_required' },
         message: "Say why you're locking with 2 open items.",
       })
       expect(await lockEvents(tx, w)).toEqual([])
       expect(await lockedThrough(tx, w)).toMatchObject({ locked: null })
+    }))
+
+  it('says the list changed, not "say why", when items opened that the person never saw', () =>
+    withRollback(async (tx) => {
+      const w = await closeWorld(tx)
+      // Lock many sends no reason for a company it saw with nothing open.
+      await expect(lockAs(w.ctx.aisha, w, DEC, { seenOpen: 0 })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'checklist_changed' },
+        message: '2 items are open now, not 0. Check the list and lock again.',
+      })
+      await expect(
+        lockAs(w.ctx.aisha, w, DEC, {
+          seenOpen: 2,
+          seenItems: [{ key: 'aml_holds', amount: '1.00' }],
+        }),
+      ).rejects.toMatchObject({ data: { reason: 'checklist_changed' } })
+      expect(await lockEvents(tx, w)).toEqual([])
     }))
 
   it('refuses when more is open than the person saw', () =>
