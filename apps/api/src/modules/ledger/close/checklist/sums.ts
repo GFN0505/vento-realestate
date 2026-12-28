@@ -46,7 +46,7 @@ export async function heldOn(
 }
 
 /** The line dimensions a control account is reconciled by. */
-export type KeyColumns = 'subscription_id' | 'project_id' | 'contact_id, project_id'
+export type KeyColumns = 'subscription_id' | 'project_id' | 'contact_id' | 'contact_id, project_id'
 
 /**
  * Credit less debit per dimension as at `through`, keyed by the dimensions' ids joined with ':'

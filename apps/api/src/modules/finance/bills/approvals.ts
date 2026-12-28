@@ -1,45 +1,46 @@
 import {
   type ApprovalChange,
+  approvalTaxIdText,
   BILL_CHANGER_EXCLUDED,
   BILL_MAKER_EXCLUDED,
+  type Bill,
+  type BillLine,
   billApprovalTitle,
   dueDateText,
   moneyText,
+  moreLinesText,
+  PHASE_LABELS,
+  PROJECT_COST_ROLE_LABELS,
+  percentText,
+  quantityWithUnit,
+  vatOnPoText,
+  vatTreatmentText,
+  WHT_UNVERIFIED_NOTE,
+  whtAboutText,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
-import { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { ApprovalPlugin } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import type { ApprovalExclusion } from '@/db/schema'
 import { notFound } from '@/lib/errors'
+import { BILL_ACTION, BILL_TARGET, type BillPayload, billPayload } from './approvals-keys'
+import { approveBill, releaseBill } from './approve'
+import { readBill } from './read'
 import { inCompanies } from './scope'
 
-// `finance.bill.approve` (Finance slice 8 plan §5 "Approval plug-in", rule 11). PR 1 registers
-// the action so its default rule, the rules page and the preview know it; nothing sends a bill
-// for approval until PR 2's `bills.send`, which also brings the full describe (each line, the
-// match, VAT treatment, the WHT preview) and `approveBill` as execute.
+// `finance.bill.approve` (Finance slice 8 plan §5 "Approval plug-in", rule 11): any amount, one
+// step, Finance or Owner by default; refused with no rule and with nobody else to approve (money,
+// decision 0026). The approver reads the company, the vendor and its tax standing, the invoice and
+// its dates, each line (a PO line against what was received and the deliveries it takes; a free
+// line by what it is), a rate other than the PO's, the VAT and how it posts, any line without VAT
+// and why, the PO's own VAT when it differs, the rounding, and WHT at today's rules. Whoever made
+// the bill or changed the draft can't approve it. The last approval posts it (approve.ts); a
+// request that ends otherwise hands it back as a draft.
 
-export const BILL_ACTION = 'finance.bill.approve' as const
-export const BILL_TARGET = 'vendor_bill'
+export { BILL_ACTION, BILL_TARGET, type BillPayload, billPayload } from './approvals-keys'
 
-export const billPayload = z.strictObject({
-  billId: z.uuid(),
-  version: z.number().int().min(1),
-})
-export type BillPayload = z.infer<typeof billPayload>
-
-type BillForApproval = {
-  id: string
-  number: string
-  entity_id: string
-  company_name: string
-  vendor_name: string
-  invoice_number: string
-  bill_date: string
-  total: string
-  created_by_user_id: string
-}
+type BillForApproval = { id: string; entity_id: string }
 
 /** The bill in the caller's companies; null outside them or the organization. */
 async function billForApproval(
@@ -48,11 +49,7 @@ async function billForApproval(
   billId: string,
 ): Promise<BillForApproval | null> {
   const result = await tx.execute<BillForApproval>(sql`
-    select b.id, b.number, b.entity_id, e.name as company_name, c.name as vendor_name,
-      b.invoice_number, b.bill_date::text, b.total::text, b.created_by_user_id
-    from vendor_bills b
-    join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
-    join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
+    select b.id, b.entity_id from vendor_bills b
     where b.organization_id = ${ctx.organizationId} and b.id = ${billId}
       and ${inCompanies(ctx.member, sql`b.entity_id`)}
   `)
@@ -90,40 +87,110 @@ async function excludedFromBill(
   return out
 }
 
+const naira = (v: string) => moneyText(v, 'NGN')
+
+/** Lines spelled out on the request; the bill page shows them all. */
+const LINES_SHOWN = 20
+
+/** "BUA Distributors Ltd · TIN ••••0001 · VAT registered"; a person's tax ID only as on file. */
+function vendorWords(b: Bill): string {
+  const t = b.vendorTax
+  const tax = approvalTaxIdText(t.kind, t.taxId)
+  const vat = t.vatRegistered ? 'VAT registered' : 'Not VAT registered'
+  const resident = t.resident ? null : 'Not resident in Nigeria'
+  return [b.vendor.name, tax, vat, resident].filter(Boolean).join(' · ')
+}
+
+/** One line in plain words, with what the approver must see beside it. */
+function lineWords(l: BillLine, b: Bill): string {
+  const vat = l.vat === 'none' ? ` · No VAT${l.noVatReason ? `: ${l.noVatReason}` : ''}` : ''
+  if (l.kind === 'po') {
+    const unit = l.unit ?? ''
+    const m = b.match?.lines.find((x) => x.purchaseOrderLineId === l.purchaseOrderLineId)
+    const received = m
+      ? ` · ${quantityWithUnit(m.received, unit)} received of ${quantityWithUnit(m.ordered, unit)}`
+      : ''
+    const grns = [...new Set(l.takes.map((t) => t.reference))].join(', ')
+    const rate = l.rateDiffers ? ` · ${l.rateDiffers}` : ''
+    return `${quantityWithUnit(l.quantity ?? '0', unit)} · ${l.description} × ${naira(l.rate ?? '0')} = ${naira(l.amount)}${received}${grns ? ` · ${grns}` : ''}${rate}${vat}`
+  }
+  if (l.kind === 'project') {
+    const where = [l.project?.name, l.phase ? PHASE_LABELS[l.phase.phase] : null]
+      .filter(Boolean)
+      .join(' · ')
+    const role = l.costRole ? PROJECT_COST_ROLE_LABELS[l.costRole] : 'Project cost'
+    return `Project cost (${role.toLowerCase()}) · ${where} · ${l.description} · ${naira(l.amount)}${vat}`
+  }
+  if (l.kind === 'account') {
+    const account = l.account ? `${l.account.code} ${l.account.name}` : 'Account'
+    const project = l.project ? ` · ${l.project.name}` : ''
+    return `${account}${project} · ${l.description} · ${naira(l.amount)}${vat}`
+  }
+  return `Invoice from the old books · ${l.description} · ${naira(l.amount)}`
+}
+
+/** What the approver reads, field by field; the VAT treatment is the one the request stores. */
+function changesOf(b: Bill, p: BillPayload): ApprovalChange[] {
+  const row = (field: string, after: string): ApprovalChange => ({ field, before: null, after })
+  const out: ApprovalChange[] = [
+    row('Company', b.companyName),
+    row('Vendor', vendorWords(b)),
+    row(
+      'Invoice',
+      `${b.invoiceNumber} · dated ${dueDateText(b.invoiceDate)}${b.purchaseOrder ? ` · ${b.purchaseOrder}` : ''}`,
+    ),
+    row('Bill date', dueDateText(b.billDate)),
+    row('Due', dueDateText(b.dueDate)),
+    ...b.lines.slice(0, LINES_SHOWN).map((l) => row(`Line ${l.position}`, lineWords(l, b))),
+  ]
+  if (b.lines.length > LINES_SHOWN) {
+    out.push(row('Lines', moreLinesText(b.lines.length - LINES_SHOWN)))
+  }
+  out.push(row('Amount', naira(b.totals.subtotal)))
+  if (b.vatRule) {
+    const how = vatTreatmentText(p.vatOnCosts)
+    out.push(row(`VAT ${percentText(b.vatRule.rate)}`, `${naira(b.totals.vat)} · ${how}`))
+  }
+  if (b.vatOnPo) out.push(row('VAT on the PO', vatOnPoText(b.vatOnPo)))
+  if (b.totals.rounding !== '0.00') out.push(row('Rounding', naira(b.totals.rounding)))
+  out.push(row('Total', naira(b.total)))
+  for (const w of (b.whtPreview?.lines ?? []).slice(0, LINES_SHOWN)) {
+    out.push(row(`WHT line ${w.position}`, whtAboutText(w.category, w.rate, w.amount, w.doubled)))
+  }
+  if (b.whtPreview && b.whtPreview.lines.length > 0) {
+    const unverified = b.whtPreview.verified ? '' : ` ${WHT_UNVERIFIED_NOTE}`
+    out.push(row('WHT', `${b.whtPreview.note}${unverified}`))
+  }
+  if (b.whtPreview?.smallBusinessNote)
+    out.push(row('Small business', b.whtPreview.smallBusinessNote))
+  if (b.note) out.push(row('Note', b.note))
+  return out
+}
+
 export const billApprovalPlugin: ApprovalPlugin<BillPayload> = {
   key: BILL_ACTION,
+  ownStaleNote: true,
   permission: { module: 'finance', action: 'create' },
   payload: billPayload,
   subject: (p) => ({ type: BILL_TARGET, id: p.billId }),
   async describe(tx, ctx, p) {
-    const b = await billForApproval(tx, ctx, p.billId)
-    if (!b) throw notFound()
-    // TODO(slice 8 PR 2): each line, the PO match, VAT treatment and the WHT preview.
-    const changes: ApprovalChange[] = [
-      { field: 'Company', before: null, after: b.company_name },
-      { field: 'Vendor', before: null, after: b.vendor_name },
-      { field: 'Invoice', before: null, after: b.invoice_number },
-      { field: 'Bill date', before: null, after: dueDateText(b.bill_date) },
-      { field: 'Total', before: null, after: moneyText(b.total, 'NGN') },
-    ]
+    if (!(await billForApproval(tx, ctx, p.billId))) throw notFound()
+    const b = await readBill(tx, ctx, p.billId)
     return {
-      entityId: b.entity_id,
+      entityId: b.entityId,
       summary: {
-        title: billApprovalTitle(b.number, b.vendor_name),
+        title: billApprovalTitle(b.number, b.vendor.name),
         recordLabel: b.number,
         recordLink: `/finance/bills/${b.id}`,
         amount: { value: b.total, currency: 'NGN' as const, ngnValue: b.total },
-        changes,
-        actionLabel: `Approve ${moneyText(b.total, 'NGN')} bill`,
+        changes: changesOf(b, p),
+        actionLabel: `Approve ${naira(b.total)} bill`,
       },
     }
   },
   excluded: excludedFromBill,
-  execute() {
-    // TODO(slice 8 PR 2): approveBill. Nothing can request this action before bills.send ships,
-    // so an execute here means a request made by hand: refuse it as if the bill were gone.
-    throw notFound()
-  },
+  execute: (tx, ctx, p, meta) => approveBill(tx, ctx, p, meta),
+  released: (tx, organizationId, p, ended) => releaseBill(tx, organizationId, p, ended),
   async appliesTo(tx, ctx, subject) {
     if (subject.type !== BILL_TARGET) return { applies: false, entityId: null }
     const b = await billForApproval(tx, ctx, subject.id)

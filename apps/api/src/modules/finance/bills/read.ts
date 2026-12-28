@@ -18,14 +18,17 @@ import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
+import { cameBackOf, waitingSteps } from './requests'
 import { inCompanies } from './scope'
 import { type Delivery, poDeliveries, poHead } from './unbilled'
 import { vendorTaxSummaryOf } from './vendor-tax'
+import { whtPreviewOf } from './wht-preview'
 
 // A bill as its page shows it (Finance slice 8 plan §4 `bill`, §7). One read of the bill, its
 // lines and what they take, its PO's other bills (the match), its file, its entries and its
-// history. Due words with Lagos today. The WHT preview, the request's step and what came back
-// are filled by PR 2's approval; this read leaves them empty.
+// history. Due words with Lagos today; the WHT preview at today's rules (shown, never stored);
+// the waiting request's step, or on a draft the request that came back. A void bill took nothing
+// (its takes are released), so it has no match and no WHT preview.
 
 type Ctx = Pick<ServiceContext, 'organizationId' | 'member'>
 
@@ -331,8 +334,14 @@ export async function readBill(
   if (!vendorTax) throw notFound()
   const read = await lines(tx, org, h.id)
   const billLines = read.lines.map((l) => toLine(l, read.takes))
-  const match = await matchOf(tx, ctx, h, billLines)
+  const voided = h.status === 'void'
+  const match = voided ? null : await matchOf(tx, ctx, h, billLines)
   const { entry, voidEntry } = await entries(tx, org, h.id)
+  const whtPreview = voided ? null : await whtPreviewOf(tx, vendorTax, billLines, today)
+  const waitingFor =
+    h.status === 'waiting' && h.approval_request_id
+      ? ((await waitingSteps(tx, org, [h.approval_request_id])).get(h.approval_request_id) ?? null)
+      : null
   const perms = ctx.member.permissions
   const draft = h.status === 'draft'
   return {
@@ -351,7 +360,7 @@ export async function readBill(
     total: h.total,
     status: h.status,
     purchaseOrder: h.po_reference,
-    waitingFor: null,
+    waitingFor,
     version: h.version,
     note: h.note,
     lines: billLines,
@@ -369,7 +378,7 @@ export async function readBill(
     vatOnCosts: h.vat_on_costs,
     match,
     vatOnPo: vatOnPoOf(h, billLines),
-    whtPreview: null,
+    whtPreview,
     vendorTax,
     invoiceFile:
       h.file_id && h.file_name && h.file_type
@@ -394,7 +403,7 @@ export async function readBill(
     history: await history(tx, org, h.id),
     waiting:
       h.status === 'waiting' && h.approval_request_id ? { requestId: h.approval_request_id } : null,
-    cameBack: null,
+    cameBack: draft && h.approval_request_id ? await cameBackOf(tx, org, h.id) : null,
     can: {
       edit: draft && hasPermission(perms, 'finance', 'create'),
       send: draft && h.file_id !== null && hasPermission(perms, 'finance', 'create'),

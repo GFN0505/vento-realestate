@@ -19,6 +19,8 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   opening_equity: 'Opening balance equity',
   between_companies: 'Between companies',
   revaluation: 'Revaluation',
+  trade_payables: 'Trade payables',
+  goods_unbilled: 'Goods received over 60 days ago',
 }
 
 /** "2 receipts held for AML review · ₦14,000,000.00", or that nothing in the months is held. */
@@ -160,3 +162,36 @@ export const LOCK_MANY_HIDDEN_NAME = 'A company'
 export const LOCK_MANY_FAILED_MESSAGE =
   'Something went wrong locking this company. Try locking it on its own.'
 export const LOCK_MANY_HIDDEN_MESSAGE = "You can't lock this company."
+
+/**
+ * (Finance slice 8) 2100 per vendor against its open bills: "Trade payables agree with open
+ * bills", or "2 vendors differ · ₦80,000.00".
+ */
+export function tradePayablesText(differing: number, total: string): string {
+  if (differing === 0) return 'Trade payables agree with open bills.'
+  const verb = differing === 1 ? 'differs' : 'differ'
+  return `${plural(differing, 'vendor', 'vendors')} ${verb} from open bills · ${naira(total)}`
+}
+
+/**
+ * (Finance slice 8) Deliveries received `days` days or more before the span's end with value no
+ * approved bill clears: "3 deliveries over 60 days without a bill · ₦19,600,000.00".
+ */
+export function goodsUnbilledText(count: number, amount: string, days: number): string {
+  if (count === 0) return `No goods received over ${days} days without a bill.`
+  return `${plural(count, 'delivery', 'deliveries')} over ${days} days without a bill · ${naira(amount)}`
+}
+
+/**
+ * A row: "GRN-0003 · BUA Distributors Ltd · 62 days", with "on BILL-0004, waiting for approval"
+ * when a bill waiting for approval takes it.
+ */
+export function goodsUnbilledRow(
+  grn: string,
+  vendor: string,
+  days: number,
+  waitingOn: string | null,
+): string {
+  const head = `${grn} · ${vendor} · ${plural(days, 'day', 'days')}`
+  return waitingOn ? `${head} · on ${waitingOn}, waiting for approval` : head
+}

@@ -1,3 +1,4 @@
+import { Decimal, toMoneyString } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 
@@ -22,4 +23,35 @@ export async function receiptBilledOn(
     limit 1
   `)
   return result.rows[0]?.number ?? null
+}
+
+export type PoBilled = {
+  amount: string
+  lines: { purchaseOrderLineId: string; quantity: string }[]
+}
+
+/**
+ * The PO page's *Billed* (Finance slice 8 plan §5): what approved bills (approved, part paid or
+ * paid; never draft, waiting or void) took from each PO line, and their PO lines' amount before
+ * VAT. Totals only, so Projects view is enough. Lines no approved bill took are left out.
+ */
+export async function billedOnPo(
+  tx: DbOrTx,
+  organizationId: string,
+  purchaseOrderId: string,
+): Promise<PoBilled> {
+  const result = await tx.execute<{ po_line_id: string; quantity: string; amount: string }>(sql`
+    select l.purchase_order_line_id as po_line_id, sum(l.quantity)::text as quantity,
+      sum(l.amount)::text as amount
+    from vendor_bill_lines l
+    join vendor_bills b on b.organization_id = l.organization_id and b.id = l.bill_id
+    where l.organization_id = ${organizationId} and b.purchase_order_id = ${purchaseOrderId}
+      and l.kind = 'po' and b.status::text in ('approved', 'part_paid', 'paid')
+    group by l.purchase_order_line_id
+    order by l.purchase_order_line_id
+  `)
+  return {
+    amount: toMoneyString(result.rows.reduce((t, r) => t.plus(r.amount), new Decimal(0))),
+    lines: result.rows.map((r) => ({ purchaseOrderLineId: r.po_line_id, quantity: r.quantity })),
+  }
 }

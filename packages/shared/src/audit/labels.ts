@@ -842,6 +842,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     named('Came back: bill', 'A bill came back'),
   ),
   'finance.bill.voided': s('finance', 'Voided a bill', named('Voided bill', 'Voided a bill')),
+  'finance.bill.invoice_link_issued': s(
+    'finance',
+    "Opened a bill's invoice",
+    named('Opened the invoice of bill', "Opened a bill's invoice"),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

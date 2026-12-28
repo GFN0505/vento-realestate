@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { gate, pidOf } from '@/modules/ledger/catch-up/catch-up.committed.test-world'
 import { clientAs } from '@/test/router-client'
+import { settleCommittedFiles } from './bills.approve.test-world'
 import { type BillsWorld, billsWorld } from './bills.test-world'
 
 // Two writers at once on real connections (Finance slice 8 plan §9 "Races": the draft half; the
@@ -11,7 +12,14 @@ import { type BillsWorld, billsWorld } from './bills.test-world'
 const T = { timeout: 120_000 }
 const ROUNDS = 4
 
-const committed = () => db.transaction((tx) => billsWorld(tx)) as Promise<BillsWorld>
+// The world's delivery-note photos are attached files; settle them in the same commit so the files
+// sweep tests never see them (bills.approve.test-world.ts).
+const committed = () =>
+  db.transaction(async (tx) => {
+    const w = await billsWorld(tx)
+    await settleCommittedFiles(tx, w.org.id)
+    return w
+  }) as Promise<BillsWorld>
 
 const bills = (w: BillsWorld) =>
   clientAs(db, w.tunde.user, { storage: w.storage }).client.finance.bills

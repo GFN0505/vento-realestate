@@ -1,4 +1,5 @@
 import {
+  billSourceLabel,
   grnSourceLabel,
   type LedgerEvent,
   type LedgerSource,
@@ -84,6 +85,12 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
   // Finance slice 7: revaluation runs (append-only, so always there once posted).
   fx_revaluation: (tx, org, ids) => revaluationRows(tx, org, ids),
   opening_revaluation: (tx, org, ids) => revaluationRows(tx, org, ids),
+  // Finance slice 8: bills are never deleted (void keeps the number), so always there once posted.
+  vendor_bill: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, number from vendor_bills where organization_id = ${org} and id in (${ids})`,
+    ),
 }
 
 function revaluationRows(tx: DbOrTx, org: string, ids: SQL) {
@@ -154,9 +161,9 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
         target: null,
       }
     case 'vendor_bill':
-      // TODO(slice 8 PR 2): the vendor-bill source's reader, label and link. Nothing posts as a
-      // bill before PR 2's approval, so no entry reaches this yet.
-      return r ? { label: String(r.number), target: null } : removed
+      // "Bill BILL-0001" for the entry and its void's mirror. No link target yet: the bill page
+      // and its target kind arrive with the bills web (slice 8 PR 3), which adds both.
+      return r ? { label: billSourceLabel(String(r.number)), target: null } : removed
   }
 }
 

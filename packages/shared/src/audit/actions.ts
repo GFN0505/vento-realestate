@@ -527,6 +527,9 @@ export const AUDIT_ACTIONS = [
   'finance.bill.approved',
   'finance.bill.sent_back',
   'finance.bill.voided',
+  // Finance slice 8 PR 2: a 5-minute download link to a bill's invoice file was issued (the
+  // vendor's PDF or photo). Target the bill; metadata the company, never the link.
+  'finance.bill.invoice_link_issued',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

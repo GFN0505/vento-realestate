@@ -454,6 +454,12 @@ export const whtPreview = z.object({
   verified: z.boolean(),
   /** "Worked out again on the payment date." */
   note: z.string(),
+  /**
+   * For a vendor ticked small business: it may be exempt below the monthly limit read from the
+   * rule on the day. Null otherwise, or when no limit rule is in force (the preview doesn't apply
+   * the exemption: it needs the payment month's total, slice 9).
+   */
+  smallBusinessNote: z.string().nullable(),
 })
 export type WhtPreview = z.infer<typeof whtPreview>
 
@@ -484,7 +490,7 @@ export const bill = billRow.extend({
   match: poMatch.nullable(),
   /** The PO's VAT on this bill's PO quantities at the PO rate, when the bill's differs. */
   vatOnPo: moneyText.nullable(),
-  /** Today's WHT per line; null until it is worked out (Finance slice 8 PR 2). */
+  /** Today's WHT per line (shown, never stored); null on a void bill. */
   whtPreview: whtPreview.nullable(),
   vendorTax: vendorTaxSummary,
   invoiceFile: z
@@ -517,6 +523,14 @@ export const sendBillInput = z.strictObject({
 export type SendBillInput = z.input<typeof sendBillInput>
 
 export const sendBillResult = z.object({ bill, notice: z.string() })
+
+/** A 5-minute download of the bill's invoice (always an attachment: a file from outside). */
+export const billInvoiceLink = z.object({
+  url: z.string(),
+  expiresAt: z.iso.datetime(),
+  fileName: z.string(),
+})
+export type BillInvoiceLink = z.infer<typeof billInvoiceLink>
 
 export const voidBillInput = z.strictObject({
   id,

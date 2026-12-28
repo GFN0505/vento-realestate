@@ -166,3 +166,12 @@ export function whtRuleCode(category: WhtCategory, resident: boolean): Statutory
   if (category === 'none') return null
   return `wht.${category}.${resident ? 'resident' : 'non_resident'}`
 }
+
+/**
+ * A line's WHT at a rule's rate (plan §2 *WHT preview*): `round(amount × rate × multiplier ÷ 100,
+ * 2)`, half up once. The amount is before VAT; `multiplier` is the no-TIN rule's value (1 with a
+ * TIN). The rate and the multiplier are only ever read from `statutory_rules` on the day.
+ */
+export function billLineWht(amount: string, ratePercent: string, multiplier = '1'): string {
+  return toMoneyString(new Decimal(amount).times(ratePercent).times(multiplier).div(100))
+}

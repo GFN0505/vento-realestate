@@ -3287,6 +3287,9 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
           ['bills.unbilled', () => bills.unbilled({ purchaseOrderId: w.po.id })],
           ['bills.draft', () => bills.draft({ purchaseOrderId: w.po.id })],
           ['bills.create', () => bills.create({ ...w.poBill(), invoiceNumber: 'THEIRS-1' })],
+          ['bills.send', () => bills.send({ id: made.id, version: 1, reason: 'Probe' })],
+          ['bills.void', () => bills.void({ id: made.id, version: 1, reason: 'Probe' })],
+          ['bills.invoiceLink', () => bills.invoiceLink({ id: made.id })],
         ]
         for (const [name, call] of calls) {
           // Halima (limited to a project) meets Accounting's company-level refusal on a write

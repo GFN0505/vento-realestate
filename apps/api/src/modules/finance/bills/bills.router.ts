@@ -1,14 +1,17 @@
 import { lagosTodayIso } from '@vento/shared'
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
-import { notFound } from '@/lib/errors'
+import { sendAll } from '@/email/mailer'
 import { member } from '@/orpc'
 import { createBill, updateBill } from './draft'
 import { readBillDraft } from './draft-read'
+import { billInvoiceLink } from './invoice-link'
 import { listBills } from './list'
 import { readBill } from './read'
+import { sendBill } from './send'
 import { readUnbilled } from './unbilled'
 import { readVendorTax, updateVendorTax } from './vendor-tax'
+import { voidBill } from './void'
 
 // Vendor bills and vendor tax details (Finance slice 8 plan §5 "Router", §6), on the
 // `finance.vendor_bills` feature (the contract's gate answers NOT_FOUND without it). Finance view
@@ -50,19 +53,23 @@ export const billsRouter = {
     .use(record)
     .use(writeLimit)
     .handler(({ context, input }) => updateBill(serviceContext(context), input)),
-  // TODO(slice 8 PR 2): send for approval and void. Guarded as they will be; nothing yet.
+  // The approvers' emails after the transaction commits: a mail failure never undoes the send.
   send: member.finance.bills.send
     .use(record)
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
+    .handler(async ({ context, input }) => {
+      const sent = await sendBill(serviceContext(context), input)
+      await sendAll(context.mailer, sent.emails)
+      return { bill: sent.bill, notice: sent.notice }
     }),
   void: member.finance.bills.void
     .use(change)
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) => voidBill(serviceContext(context), input)),
+  invoiceLink: member.finance.bills.invoiceLink
+    .use(view)
+    .use(readLimit)
+    .handler(({ context, input }) => billInvoiceLink(serviceContext(context), input.id)),
 }
 
 export const vendorTaxRouter = {

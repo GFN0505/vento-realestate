@@ -323,7 +323,7 @@ export const poDetail = poRow.extend({
   /**
    * Finance slice 8: what approved bills took from this PO, per line, with their amount (Projects
    * view is enough: totals only). Null when the organization doesn't have vendor bills ("With
-   * Finance"); absent until the bills read ships (slice 8 PR 2).
+   * Finance").
    */
   billed: z
     .object({

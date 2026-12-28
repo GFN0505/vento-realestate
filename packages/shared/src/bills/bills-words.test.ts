@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  approvalTaxIdText,
+  billApprovedNotice,
   billBooksNotStartedMessage,
   billDateMovedText,
   billDueWords,
+  billEntryDescription,
   invoiceExistsMessage,
   invoiceTotalDiffersMessage,
   overUnbilledMessage,
   quantityWords,
   rateDiffersText,
+  whtAboutText,
   whtRuleMissingMessage,
 } from './bills-words'
 
@@ -68,5 +72,36 @@ describe('bill words', () => {
   it('writes quantities without trailing zeros, with thousands', () => {
     expect(quantityWords('2000.000')).toBe('2,000')
     expect(quantityWords('12.500')).toBe('12.5')
+  })
+})
+
+describe('approval and posting words', () => {
+  it('names the bill, the entry and the WHT at today’s rule', () => {
+    expect(billApprovedNotice('BILL-0001', 'JE-0215')).toBe('BILL-0001 approved · JE-0215 posted')
+    expect(billEntryDescription('BILL-0001', 'BUA Distributors Ltd', 'BUA-INV-55821')).toBe(
+      'Bill BILL-0001 · BUA Distributors Ltd · BUA-INV-55821',
+    )
+    expect(whtAboutText('supply_goods', '2.0000', '392000.00', false)).toBe(
+      "WHT about ₦392,000.00 · 2% supply of goods at today's rule",
+    )
+    expect(whtAboutText('supply_goods', '4.0000', '784000.00', true)).toBe(
+      "WHT about ₦784,000.00 · 4%, doubled without a TIN at today's rule",
+    )
+    // Missing is said, never shown as 0%.
+    expect(whtAboutText('rent', null, null, false)).toBe('No WHT rate for rent or hire today')
+  })
+})
+
+describe('approvalTaxIdText', () => {
+  it('shows a company TIN’s last 4, and a person’s tax ID only as on file', () => {
+    expect(approvalTaxIdText('company', { form: 'company_tin', last4: '0001' })).toBe(
+      'TIN ••••0001',
+    )
+    expect(approvalTaxIdText('company', null)).toBe('No TIN')
+    expect(approvalTaxIdText('individual', { form: 'nin', last4: '4567' })).toBe('NIN on file')
+    expect(approvalTaxIdText('individual', { form: 'tax_id', last4: '0417' })).toBe(
+      'Tax ID on file',
+    )
+    expect(approvalTaxIdText('individual', null)).toBe('No tax ID')
   })
 })

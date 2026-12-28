@@ -113,7 +113,7 @@ describe('balances that should be nil', T, () => {
         ],
       })
       const list = await checklist(tx, w.org, w.victoria.id, DEC)
-      expect(list).toMatchObject({ open: 0, done: 9 })
+      expect(list).toMatchObject({ open: 0, done: 11 })
     }))
 })
 
@@ -224,13 +224,15 @@ describe('control accounts that are out both ways', T, () => {
       expect(list.items.map((i) => i.key)).toEqual([
         'aml_holds',
         'suspense',
+        'goods_unbilled',
         'revaluation',
+        'trade_payables',
         'goods_not_billed',
         'construction_cost',
         'opening_equity',
         'between_companies',
       ])
-      expect(list).toMatchObject({ total: 7, done: 7 })
+      expect(list).toMatchObject({ total: 9, done: 9 })
     }))
 
   it('leaves the goods checks out with Procurement off', () =>
@@ -242,7 +244,8 @@ describe('control accounts that are out both ways', T, () => {
         enabled: false,
       })
       const list = await checklist(tx, w.org, w.victoria.id, DEC)
-      expect(list.total).toBe(7)
+      // Vendor bills needs only the ledger: its two checks stay (no deliveries, so done).
+      expect(list.total).toBe(9)
       expect(item(list, 'goods_not_billed')).toBeUndefined()
       expect(item(list, 'construction_cost')).toBeUndefined()
     }))

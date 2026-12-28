@@ -5,6 +5,7 @@ import {
   billDraft,
   billDraftInput,
   billInput,
+  billInvoiceLink,
   billList,
   listBillsInput,
   sendBillInput,
@@ -48,14 +49,20 @@ export const billsContract = {
   update: bills.input(updateBillInput).output(bill),
   /**
    * finance.create. Through approval (`finance.bill.approve`, never without a rule). CONFLICT
-   * `stale`, `bill_not_draft`, `invoice_missing`, `no_rule`, `books_locked`. Built in PR 2.
+   * `stale`, `bill_not_draft`, `invoice_missing`, `no_rule`, `no_approver`, `approval_pending`,
+   * `books_locked`, `books_before_start`, `vendor_archived`; BAD_REQUEST `reason_required`.
    */
   send: bills.input(sendBillInput).output(sendBillResult),
   /**
    * finance.edit. A waiting bill's request is cancelled first; an approved one posts the mirror.
-   * CONFLICT `stale`, `bill_void`, `bill_paid`, `books_locked`. Built in PR 2.
+   * CONFLICT `stale`, `bill_void`, `bill_paid`, `books_locked`.
    */
   void: bills.input(voidBillInput).output(bill),
+  /**
+   * finance.view. A 5-minute link to the bill's invoice, always a download (decision 0025),
+   * audited. NOT_FOUND without an attached invoice.
+   */
+  invoiceLink: bills.input(billById).output(billInvoiceLink),
 }
 
 export const vendorTaxContract = {

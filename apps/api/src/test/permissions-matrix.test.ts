@@ -3981,10 +3981,11 @@ describe('permissions matrix: FX rates and revaluation', MATRIX, () => {
 })
 
 /**
- * Vendor bills and vendor tax details (Finance slice 8 plan §6). Reads need Finance view; create
- * and update need Finance create; void and the vendor tax update need Finance edit. `send` and
- * `void` are PR 2's (guarded, answering NOT_FOUND past the gate until then). `finance.vendor_bills`
- * off answers NOT_FOUND before any permission. Past the gate a refusal counts as passing it.
+ * Vendor bills and vendor tax details (Finance slice 8 plan §6). Reads, and the invoice download
+ * link, need Finance view; create, update and send need Finance create; void and the vendor tax
+ * update need Finance edit. The probes name an unknown bill, so past the gate they answer
+ * NOT_FOUND and write nothing. `finance.vendor_bills` off answers NOT_FOUND before any permission.
+ * Past the gate a refusal counts as passing it.
  */
 describe('permissions matrix: vendor bills', MATRIX, () => {
   async function gate(call: () => Promise<unknown>): Promise<string> {
@@ -4030,6 +4031,7 @@ describe('permissions matrix: vendor bills', MATRIX, () => {
       ['bills.get', 'view', () => bills.get({ id })],
       ['bills.draft', 'view', () => bills.draft({ entityId: w.entityId })],
       ['bills.unbilled', 'view', () => bills.unbilled({ purchaseOrderId: w.poId })],
+      ['bills.invoiceLink', 'view', () => bills.invoiceLink({ id })],
       // The invoice total differs from the line: CONFLICT past the gate, nothing written.
       ['bills.create', 'create', () => bills.create({ ...head, entityId: w.entityId })],
       ['bills.update', 'create', () => bills.update({ ...head, id, version: 1 })],

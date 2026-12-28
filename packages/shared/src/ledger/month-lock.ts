@@ -150,6 +150,10 @@ export const CLOSE_CHECK_KEYS = [
   // Finance slice 7 (decision 0078): appended, so the keys stored in lock snapshots keep their
   // meaning; the registry lists it in the spec's order (after suspense).
   'revaluation',
+  // Finance slice 8 (plan §5): 2100 against open bills, and goods received 60 days or more ago
+  // with no bill. Appended for the same reason; the registry places them in the spec's order.
+  'trade_payables',
+  'goods_unbilled',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -203,12 +207,15 @@ export const lateDelivery = z.object({
 export type LateDelivery = z.infer<typeof lateDelivery>
 
 export const waitingJournal = z.object({
-  kind: z.enum(['post', 'reverse']),
+  /** `bill`: a vendor bill waiting for approval with its bill date in the span (slice 8). */
+  kind: z.enum(['post', 'reverse', 'bill']),
   on: isoDate,
   description: z.string(),
   requestId: id,
   draftId: id.nullable(),
   entryId: id.nullable(),
+  /** The bill, for `bill` (Finance slice 8); absent otherwise. */
+  billId: id.nullable().optional(),
 })
 export type WaitingJournal = z.infer<typeof waitingJournal>
 

@@ -96,6 +96,9 @@ describe('the checklist’s links', T, () => {
         refunds_payable: '2220',
         goods_not_billed: '2120',
         construction_cost: '1420',
+        // Slice 8's two link to 2100's and 2120's ledgers until the bills web (PR 4).
+        trade_payables: '2100',
+        goods_unbilled: '2120',
         opening_equity: '3200',
         between_companies: 'between_companies',
         revaluation: 'revaluation',

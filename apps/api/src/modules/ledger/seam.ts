@@ -2,6 +2,8 @@
 // `modules/ledger` (src/test/module-boundaries.test.ts). `post` runs inside the caller's
 // transaction and returns before writing anything while the company's books haven't started.
 
+// Finance slice 8 PR 2: a bill's approval re-checks its accounts as a journal's does.
+export { unusableAccount } from './accounts-usable'
 export {
   assertOpen,
   type Books,

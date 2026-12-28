@@ -3,7 +3,8 @@ import { MONTHS } from '../common/nigeria'
 import { dueDateText, moneyText } from '../payments/words'
 import { daysBetween } from '../projects/days'
 import { unitFor } from '../projects/units'
-import { WHT_CATEGORY_LABELS, type WhtCategory } from './catalog'
+import { percentText } from '../sales/prices'
+import { type VendorTaxIdForm, WHT_CATEGORY_LABELS, type WhtCategory } from './catalog'
 
 // A bill's words (Finance slice 8 plan §2, §4, §7; ux-writing): the refusals the API throws and
 // the lines the web shows, in one place so both say the same thing.
@@ -128,6 +129,10 @@ export const whtRuleMissingMessage = (category: WhtCategory, dayText: string): s
 export const smallBusinessRuleText = (limit: string): string =>
   `${moneyText(limit, 'NGN')} a month, with a TIN`
 
+/** The WHT preview for a small business: the exemption is decided with the month's payments. */
+export const smallBusinessWhtNote = (limit: string): string =>
+  `Small business: may be exempt while this month's payments to them stay under ${moneyText(limit, 'NGN')}.`
+
 /** Vendor tax details: a company's TIN is on its contact (0081). */
 export const TAX_ID_NOT_FOR_COMPANY_MESSAGE = "A company's TIN is on its contact details."
 
@@ -174,3 +179,81 @@ export const LINE_AMOUNT_ZERO_MESSAGE =
 /** Vendor tax details of an archived vendor, as Edit vendor says it. */
 export const vendorTaxArchivedMessage = (vendor: string): string =>
   `${vendor} is archived. Restore it to make changes.`
+
+// Finance slice 8 PR 2: sending, approving, voiding and the WHT preview -------------------------
+
+/** The approval found the bill moved on since it was sent (StaleError's note). */
+/** The company's VAT on costs moved after the approver read how the VAT would post. */
+export const VAT_ON_COSTS_CHANGED_MESSAGE =
+  'VAT on costs changed since this was sent. Send it again.'
+
+export const BILL_CHANGED_MESSAGE = 'This bill changed after it was sent. Check it and send again.'
+
+/** A delivery the bill takes was reversed, or its vendor archived, while it waited. */
+export const billDeliveryGoneMessage = (grn: string): string =>
+  `${grn} was reversed after this bill was sent. Check the bill and send it again.`
+
+export const billAlreadyVoidMessage = (bill: string): string => `${bill} is already void.`
+
+/** Slice 9: a bill with a payment is never voided. */
+export const billPaidMessage = (bill: string): string =>
+  `${bill} has payments recorded, so it can't be voided.`
+
+export const billVoidedNotice = (bill: string): string => `${bill} voided`
+
+/** The approver's toast: "BILL-0001 approved · JE-0215 posted". */
+export const billApprovedNotice = (bill: string, entry: string): string =>
+  `${bill} approved · ${entry} posted`
+
+/** The bill's entry: "Bill BILL-0001 · BUA Distributors Ltd · BUA-INV-55821". */
+export const billEntryDescription = (bill: string, vendor: string, invoice: string): string =>
+  `Bill ${bill} · ${vendor} · ${invoice}`
+
+/** The void's mirror: "Void of bill BILL-0001 · BUA Distributors Ltd · BUA-INV-55821". */
+export const billVoidEntryDescription = (bill: string, vendor: string, invoice: string): string =>
+  `Void of bill ${bill} · ${vendor} · ${invoice}`
+
+/** How the bill's VAT posts (Q7): copied from Books settings when it is approved. */
+export const vatTreatmentText = (v: 'add_to_cost' | 'claim_back'): string =>
+  v === 'claim_back' ? 'claimed back' : "added to the project's cost"
+
+/** Under the WHT preview while it stands (plan §2). */
+export const WHT_PREVIEW_NOTE = 'Worked out again on the payment date.'
+
+/** Beside the note while any rule it used isn't confirmed by an accountant. */
+export const WHT_UNVERIFIED_NOTE = "Rules aren't confirmed by an accountant yet."
+
+/**
+ * One line of the approval's WHT: "WHT about ₦392,000.00 · 2% supply of goods at today's rule", or
+ * "… · 4%, doubled without a TIN"; a category with no rule says so, never 0%.
+ */
+export function whtAboutText(
+  category: WhtCategory,
+  rate: string | null,
+  amount: string | null,
+  doubled: boolean,
+): string {
+  const what = WHT_CATEGORY_LABELS[category].toLowerCase()
+  if (rate === null || amount === null) return `No WHT rate for ${what} today`
+  const how = doubled
+    ? `${percentText(rate)}, doubled without a TIN`
+    : `${percentText(rate)} ${what}`
+  return `WHT about ${moneyText(amount, 'NGN')} · ${how} at today's rule`
+}
+
+/** "Rejected by Aisha Bello · “Wrong invoice date”": what came back on the bill's history. */
+export const billSentBackNote = (comment: string | null): string | null =>
+  comment ? `“${comment}”` : null
+
+/**
+ * The vendor's tax ID as an approval request and its email show it: a company's TIN with its last
+ * 4 ("TIN ••••0001"); a person's sealed NIN or Tax ID only as being on file, never any digits.
+ */
+export function approvalTaxIdText(
+  kind: 'company' | 'individual',
+  taxId: { form: VendorTaxIdForm | 'company_tin'; last4: string } | null,
+): string {
+  if (kind === 'company') return taxId ? `TIN ••••${taxId.last4}` : 'No TIN'
+  if (!taxId) return 'No tax ID'
+  return taxId.form === 'nin' ? 'NIN on file' : 'Tax ID on file'
+}

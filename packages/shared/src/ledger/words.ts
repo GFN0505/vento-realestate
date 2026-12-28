@@ -312,6 +312,9 @@ export const refundPaidSourceLabel = (saleRef: string): string => `Refund paid Â
 
 export const grnSourceLabel = (ref: string): string => `Goods received ${ref}`
 
+/** Finance slice 8: "Bill BILL-0001" (the void's mirror names the same bill). */
+export const billSourceLabel = (bill: string): string => `Bill ${bill}`
+
 /** A register import's opening; `null` once its Undo removed the sale (decision 0066). */
 export const openingPositionSourceLabel = (saleRef: string | null, undone: boolean): string => {
   if (saleRef === null) return 'Sales register import Â· removed by import undo'

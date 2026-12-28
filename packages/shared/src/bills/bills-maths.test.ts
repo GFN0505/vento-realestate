@@ -4,6 +4,7 @@ import {
   availableOf,
   billLineAmount,
   billLineVat,
+  billLineWht,
   billTotals,
   clearedValue,
   type DeliveryLine,
@@ -217,5 +218,15 @@ describe('invoiceKey', () => {
     expect(invoiceKey('inv-ä1')).toBe('INVä1')
     // Other spaces aren't in the set: they stay, in both places.
     expect(invoiceKey('A\u2003B')).toBe('A\u2003B')
+  })
+})
+
+describe('billLineWht', () => {
+  it('rounds amount × rate × multiplier ÷ 100 half up once', () => {
+    expect(billLineWht('19600000.00', '2')).toBe('392000.00')
+    expect(billLineWht('19600000.00', '2', '2')).toBe('784000.00')
+    // ₦10.10 at 5% is ₦0.505: half up to ₦0.51, never banker's ₦0.50.
+    expect(billLineWht('10.10', '5')).toBe('0.51')
+    expect(billLineWht('0.00', '10')).toBe('0.00')
   })
 })

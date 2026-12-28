@@ -10,6 +10,7 @@ import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { waitingSteps } from './requests'
 import { inCompanies } from './scope'
 
 // `bills.list` (plan §5 "Lists"): the caller's companies, narrowed by the location switcher
@@ -40,6 +41,7 @@ type Row = {
   total: string
   status: BillRow['status']
   po_reference: string | null
+  approval_request_id: string | null
 }
 
 function filters(ctx: Pick<ServiceContext, 'organizationId' | 'member'>, input: Input): SQL {
@@ -84,7 +86,8 @@ export async function listBills(
   const rows = await ctx.db.execute<Row>(sql`
     select b.id, b.number, b.entity_id, e.name as company_name, b.vendor_id,
       c.name as vendor_name, b.invoice_number, b.invoice_date::text, b.bill_date::text,
-      b.due_date::text, b.total::text, b.status::text as status, o.reference as po_reference
+      b.due_date::text, b.total::text, b.status::text as status, o.reference as po_reference,
+      b.approval_request_id
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
     join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
@@ -97,6 +100,10 @@ export async function listBills(
   const counted = await ctx.db.execute<{ n: number }>(sql`
     select count(*)::int as n from vendor_bills b where ${where}
   `)
+  const waiting = rows.rows.flatMap((r) =>
+    r.status === 'waiting' && r.approval_request_id ? [r.approval_request_id] : [],
+  )
+  const steps = await waitingSteps(ctx.db, ctx.organizationId, waiting)
   const items = rows.rows.map(
     (r): BillRow => ({
       id: r.id,
@@ -114,8 +121,10 @@ export async function listBills(
       total: r.total,
       status: r.status,
       purchaseOrder: r.po_reference,
-      // TODO(slice 8 PR 2): the waiting request's current step ("Finance or Owner").
-      waitingFor: null,
+      waitingFor:
+        r.status === 'waiting' && r.approval_request_id
+          ? (steps.get(r.approval_request_id) ?? null)
+          : null,
     }),
   )
   return toPage(items, input, counted.rows[0]?.n ?? 0)

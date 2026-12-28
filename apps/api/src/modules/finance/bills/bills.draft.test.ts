@@ -33,7 +33,8 @@ describe('bills.create from a PO', () => {
         },
         vatRule: { rate: '7.5000' },
         dueWords: expect.any(String),
-        whtPreview: null,
+        // Today's rule: BUA has no TIN in the world, so 2% is doubled to 4% (bills.wht-preview).
+        whtPreview: { total: '784000.00', verified: false },
         entry: null,
         can: { edit: true, send: false, void: true },
       })

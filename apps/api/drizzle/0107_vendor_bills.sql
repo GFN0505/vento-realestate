@@ -206,6 +206,7 @@ CREATE INDEX "vendor_bill_receipt_lines_receipt_line_idx" ON "vendor_bill_receip
 CREATE INDEX "vendor_bill_receipt_lines_receipt_idx" ON "vendor_bill_receipt_lines" USING btree ("organization_id","goods_receipt_id");--> statement-breakpoint
 CREATE INDEX "vendor_bill_receipt_lines_bill_idx" ON "vendor_bill_receipt_lines" USING btree ("organization_id","bill_id");--> statement-breakpoint
 CREATE INDEX "vendor_bill_receipt_lines_po_line_idx" ON "vendor_bill_receipt_lines" USING btree ("organization_id","purchase_order_line_id");--> statement-breakpoint
+CREATE INDEX "vendor_bill_receipt_lines_entity_idx" ON "vendor_bill_receipt_lines" USING btree ("organization_id","entity_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "vendor_bills_invoice_unique" ON "vendor_bills" USING btree ("organization_id","entity_id","vendor_id","invoice_key") WHERE "vendor_bills"."status" <> 'void';--> statement-breakpoint
 CREATE INDEX "vendor_bills_entity_status_due_idx" ON "vendor_bills" USING btree ("organization_id","entity_id","status","due_date");--> statement-breakpoint
 CREATE INDEX "vendor_bills_open_due_idx" ON "vendor_bills" USING btree ("organization_id","status","due_date") WHERE "vendor_bills"."status" in ('approved', 'part_paid');--> statement-breakpoint
