@@ -1,7 +1,7 @@
 # 0081 · An individual vendor's tax ID is sealed whichever form it takes
 
 - **Date:** 2026-12-28
-- **Status:** proposed (Finance slice 8 plan, owner question 14). Refines 0062; follows 0041.
+- **Status:** accepted 28 Dec 2026 (Finance slice 8 plan, owner question 14). Refines 0062; follows 0041.
 
 ## Context
 0062 stores an individual's TIN sealed through `apps/api/src/pii/` because "an individual's TIN is their NIN" (NTAA 2025). Checked on 28 Dec 2026, the sources disagree about what that number is. In December 2025 the FIRS said a person's NIN "automatically serves as" their Tax ID and a company's CAC RC number is used. Reporting from November 2026 says the NRS and the Joint Revenue Board issue a separate 13-digit Tax ID, which a person retrieves with their NIN and a company with its CAC number, and that the NIN doesn't appear in the Act's registration sections (ss.4, 7, 8). Vendors will give Grace one or the other.

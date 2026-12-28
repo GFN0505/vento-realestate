@@ -1,6 +1,6 @@
 # Plan: Finance, slice 8 (bills and their approval)
 
-- **Status:** proposed, 28 Dec 2026. Waiting for the owner's answers in [§13](#13-questions-for-the-owner) and decisions 0079–0081. The WHT rows marked *needs confirmation* in §3 wait for the owner's accountant, as the spec's Q15 already says. `finance.vendor_bills` stays at `internal` until then.
+- **Status:** accepted, 28 Dec 2026. The owner accepted every recommendation in [§13](#13-questions-for-the-owner-all-answered-28-dec-2026-every-recommendation-accepted) and decisions 0079–0081. The WHT rows marked *needs confirmation* in §3 wait for the owner's accountant, as the spec's Q15 already says. `finance.vendor_bills` stays at `internal` until then.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 8 (`finance.vendor_bills`; SCREENS "Vendor bills · Bills to pay · Vendor tax details")
   - *Bills (slice 8, Q6–Q8)*
@@ -15,7 +15,7 @@
   - [Finance slice 6](finance-slice-6.md) §1 *Not in this slice*: "goods received over 60 days with no bill" and "2100 against open bills" land with this slice as registered checks (0076).
   - Projects: `modules/projects/goods-billing.ts` `isBilled` ("Always false until vendor bills exist"); `reverseGoods` already refuses with `goods_billed`. The PO page's *Billed* tile reads "With Finance" until now.
 - **Decisions relied on:** 0005 and 0015 (statutory rules are platform data), 0012 (composite keys), 0024/0026 (approvals; refuse with no rule), 0036 (contacts; no TIN for a person in plain text), 0037 (frozen documents), 0041 (encrypted personal IDs), 0043 (guards), 0045 (goods received), 0055 (Finance overview), 0056 (posts once per source and event), 0057 (start freeze and catch-up), 0059 (posting roles), **0062** (tax on bills), 0063 and 0075 (locks refused at the source), **0065** (BILL numbered per company), 0072 (reports from lines), 0076 (registered checks).
-- **New decisions (proposed):**
+- **New decisions (accepted 28 Dec 2026):**
   - [0079](../decisions/0079-a-bill-clears-goods-received-line-by-line-at-their-received-value.md) A bill clears goods received line by line at their received value; any price difference goes to the project's cost.
   - [0080](../decisions/0080-a-bill-is-booked-on-an-open-day-after-the-books-start-and-keeps-the-vendors-invoice-date.md) A bill is booked on an open day after the books start, keeps the vendor's invoice date, and old invoices clear accrued expenses.
   - [0081](../decisions/0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) An individual vendor's tax ID is sealed whichever form it takes. Refines 0062.
@@ -662,7 +662,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 - **Old invoices through 2110** (0080): that clearing the accrued expense into trade payables when the bill is recorded, with no VAT line, matches how the opening balances were typed.
 - **VAT added to cost** (*Add to the cost*): IAS 2.11 includes non-recoverable taxes in cost. Unchanged from slice 3.
 
-## 13. Questions for the owner
+## 13. Questions for the owner (all answered 28 Dec 2026: every recommendation accepted)
 
 Each question says whether it is a **real decision** (something not settled before) or **applies an earlier choice** (the spec, a decision record or an earlier slice already points the way, and the plan only fills in how).
 

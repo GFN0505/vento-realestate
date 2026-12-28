@@ -1,7 +1,7 @@
 # 0079 · A bill clears goods received line by line at their received value
 
 - **Date:** 2026-12-28
-- **Status:** proposed (Finance slice 8 plan, owner questions 4 and 5). Builds on 0045, 0056, 0059 and 0062.
+- **Status:** accepted 28 Dec 2026 (Finance slice 8 plan, owner questions 4 and 5). Builds on 0045, 0056, 0059 and 0062.
 
 ## Context
 Each goods-received line posts Dr 1420 / Cr 2120 *Goods received not billed* at `round(accepted × PO rate, 2)`, rounded per delivery line. A vendor's invoice bills quantities, often across several deliveries, sometimes in parts, and sometimes at a price other than the PO's. If a bill cleared 2120 at `round(billed quantity × PO rate, 2)`, part billing would leave kobo on 2120 that never clears, and the close checklist's 2120 check would stay open. Projects already refuses to reverse a billed delivery (`goods_billed`), so it needs to know which deliveries a bill used. The spec also says more than the unbilled quantity is refused.

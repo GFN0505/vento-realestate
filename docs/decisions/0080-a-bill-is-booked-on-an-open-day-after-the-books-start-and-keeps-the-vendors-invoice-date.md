@@ -1,7 +1,7 @@
 # 0080 · A bill is booked on an open day after the books start, and keeps the vendor's invoice date
 
 - **Date:** 2026-12-28
-- **Status:** proposed (Finance slice 8 plan, owner questions 1, 2 and 3). Builds on 0057, 0063, 0075 and slice 3's Q5; refines the spec's single *bill date*.
+- **Status:** accepted 28 Dec 2026 (Finance slice 8 plan, owner questions 1, 2 and 3). Builds on 0057, 0063, 0075 and slice 3's Q5; refines the spec's single *bill date*.
 
 ## Context
 The spec gives a bill one date, refused in a locked month or on or before the books' start. Paper invoices arrive late: an October invoice that reaches Grace in November after October is locked could only be refused or force a reopen. A bill dated on or before the start would count as *covered by the opening balances*, but trade payables (2100) can't be typed into the openings (slice 3 Q5), so its debt would be nowhere in the books. Slice 3 put suppliers' invoices unpaid at the start on 2110 *Accrued expenses* per vendor and left it to this slice to say how they become bills.
