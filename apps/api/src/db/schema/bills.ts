@@ -374,6 +374,8 @@ export const vendorBillReceiptLines = pgTable(
     index('vendor_bill_receipt_lines_receipt_idx').on(t.organizationId, t.goodsReceiptId),
     index('vendor_bill_receipt_lines_bill_idx').on(t.organizationId, t.billId),
     index('vendor_bill_receipt_lines_po_line_idx').on(t.organizationId, t.purchaseOrderLineId),
+    // The close checklist's billed goods read a company's takes (billedGoods, held.ts).
+    index('vendor_bill_receipt_lines_entity_idx').on(t.organizationId, t.entityId),
     check('vendor_bill_receipt_lines_quantity', sql`${t.quantity} > 0`),
     check(
       'vendor_bill_receipt_lines_cleared',

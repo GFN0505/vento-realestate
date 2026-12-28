@@ -5332,6 +5332,27 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "vendor_bill_receipt_lines_entity_idx": {
+          "name": "vendor_bill_receipt_lines_entity_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
