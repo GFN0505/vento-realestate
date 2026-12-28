@@ -313,8 +313,9 @@ describe('record_lookup: project_history', T, () => {
       expect(out.turn.reply).toMatchObject({
         kind: 'answered',
         answer: expect.stringContaining('Victoria Gardens Phase 2'),
+        // On a Monday "this week" starts today, so the period reads "today".
         basis: expect.stringMatching(
-          /^Based on \d+ events? on Victoria Gardens Phase 2 this week\.$/,
+          /^Based on \d+ events? on Victoria Gardens Phase 2 (?:this week|today)\.$/,
         ),
         links: [expect.objectContaining({ href: `/projects/${w.vg.id}?tab=activity&activity=1` })],
       })
