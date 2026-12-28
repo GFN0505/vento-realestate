@@ -148,7 +148,7 @@ describe('seedBooks', { timeout: 120_000 }, () => {
       ])
     }))
 
-  it('leaves every close checklist item done as at 31 Dec 2026 but Kelechi’s held cash, nothing locked', () =>
+  it('leaves every close checklist item done as at 31 Dec 2026 but Kelechi’s held cash and Parkview’s unrevalued GBP, nothing locked', () =>
     withRollback(async (tx) => {
       const w = await threadWorld(tx)
       await seedLedger(tx, { organizationId: w.org.id, owner: w.org.owner })
@@ -166,13 +166,17 @@ describe('seedBooks', { timeout: 120_000 }, () => {
       for (const b of books) {
         expect(b.locked).toBeNull()
         const list = await closeChecklistOf(ctx, { entityId: b.entityId, through: '2026-12-31' })
-        // The seed holds Kelechi's ₦6m cash for AML review (seed-receipts.ts): the one open item.
+        // The seed holds Kelechi's ₦6m cash for AML review (seed-receipts.ts). Parkview holds GBP
+        // with no 31 Dec 2026 closing rate: the seed's one rate is older than the 7-day window, so
+        // its revaluation stays open until someone adds that rate (slice 7 plan §11).
         const open = list.items.filter((i) => i.state !== 'done').map((i) => [i.key, i.detail])
-        expect(open, list.companyName).toEqual(
-          list.companyName === 'Lekki Pearl Estates Ltd'
-            ? [['aml_holds', '1 receipt held for AML review · ₦6,000,000.00']]
-            : [],
-        )
+        const expected: Record<string, unknown[]> = {
+          'Lekki Pearl Estates Ltd': [
+            ['aml_holds', '1 receipt held for AML review · ₦6,000,000.00'],
+          ],
+          'Parkview Residences SPV Ltd': [['revaluation', expect.stringContaining('GBP')]],
+        }
+        expect(open, list.companyName).toEqual(expected[list.companyName] ?? [])
       }
     }))
 })
