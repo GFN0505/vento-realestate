@@ -103,7 +103,7 @@ Bill:  draft ──Send for approval──▶ waiting ──last approval──�
 6. **Free lines:**
    - *Project cost*: project, phase and what it is (construction, the default; professional fees; infrastructure), amount.
    - *Account*: an active, non-control account switched on in the company: expense accounts, prepayments, land held (1410), fixed assets, and the property-under-development accounts with a project. Banks, clearing, tax, control and equity accounts are refused.
-   - *Invoice from the old books* (0080): only 2110 *Accrued expenses*, VAT none (it was in the old figure), memo "Unpaid at the start".
+   - *Invoice from the old books* (0080): only 2110 *Accrued expenses*, VAT none (it was in the old figure), memo "Unpaid at the start". Offered while the company's 2110 balance, over every contact (the openings and manual journals carry none), less what draft and waiting old-books lines hold, is above zero. Lines above that remainder are refused: "Only ₦1,500,000.00 from the old books is left to bill on Accrued expenses." (or "Nothing from the old books is left…"), CONFLICT `old_books_over` with `left`. Approved lines have already debited 2110, so they are inside the balance and never subtracted again.
 7. **VAT (Q7):** per line, `round(amount × rate / 100, 2)` with the `vat.standard_rate` rule on the bill date when the vendor is VAT registered, or none. Nothing else can be typed. A VAT-registered vendor's line set to none needs a reason shown on the approval ("Exempt supply"). On a bill from a PO, when the bill's VAT on the PO lines differs from the PO's VAT on the same quantities at the PO rate, it shows: "VAT on the PO was ₦1,470,000.00".
 8. **Invoice total (Q6):** typed from the paper. The lines' total (amounts + VAT) must agree within ₦1.00; any difference under that is the bill's *rounding* and posts to the `rounding` role (7900) on its own line. ₦1.00 or more is refused: "The lines come to ₦21,070,000.00 and the invoice says ₦21,070,500.00. Check the lines or the invoice total."
 9. **The invoice is attached** before **Send for approval**: "Attach the invoice before sending this bill for approval." A draft can save without it.
@@ -314,7 +314,8 @@ unbilled = z.object({ purchaseOrder, lines: z.array(z.object({ purchaseOrderLine
   description: z.string(), unit: z.string(), phase: z.string(), rate: money, ordered: quantity3,
   received: quantity3, billed: quantity3, held: quantity3, available: quantity3 })), vatOnPoRate: z.string().nullable() })
 billDraft = z.object({ entityId: id, companyName: z.string(), books: booksViewState, vendor: vendorTaxSummary.nullable(),
-  purchaseOrder: unbilled.nullable(), vatRule: ..., billDate: isoDate, dueDate: isoDate, firstOpenDay: isoDate })
+  purchaseOrder: unbilled.nullable(), vatRule: ..., billDate: isoDate, dueDate: isoDate, firstOpenDay: isoDate,
+  oldBooksBalance: money /* the company's 2110 left to bill from the old books (0080), not the vendor's */ })
 sendBillInput = z.strictObject({ id, version: z.number().int().min(1), reason: z.string().trim().max(300).optional() })
 voidBillInput = z.strictObject({ id, version: z.number().int().min(1), reason: z.string().trim().min(3).max(300) })
 
@@ -337,7 +338,7 @@ The tax ID number travels only in the POST body of `vendorTax.update` (0041), is
 |---|---|---|
 | `bills.list` | `listBillsInput` → `paginated(billRow)`; To pay by due date, others newest first | – |
 | `bills.get` | `{ id }` → `bill` | NOT_FOUND |
-| `bills.draft` | `{ entityId?, vendorId?, purchaseOrderId? }` → `billDraft` | NOT_FOUND (PO or vendor elsewhere) |
+| `bills.draft` | `{ entityId?, vendorId?, purchaseOrderId?, billDate? }` → `billDraft` (its `vatRule` is the rule on `billDate`, today without one) | NOT_FOUND (PO or vendor elsewhere) |
 | `bills.unbilled` | `unbilledInput` → `unbilled` | NOT_FOUND |
 | `bills.create` | `billInput` → `bill` | CONFLICT `books_not_started`, `books_locked`, `before_books`, `invoice_exists` (data `{ billId, number }`), `over_unbilled`, `invoice_total_differs`, `vat_rule_missing`, `vendor_archived`, `po_not_billable` ("PO-0007 is cancelled, so it can't be billed."), `account_not_allowed`. BAD_REQUEST `date_in_future`, `bill_before_invoice`, `due_before_invoice`, `project_other_company`, `po_other_vendor`. |
 | `bills.update` | `updateBillInput` → `bill` | as create, plus NOT_FOUND, CONFLICT `stale`, `bill_not_draft` |
@@ -364,6 +365,8 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 - Read: the profile and contact by `organization_id` from context; `taxId.form = 'company_tin'` with the last 4 of `contacts.tin` for a company, the sealed last 4 for an individual. `smallBusinessRule` from `wht.small_business_monthly_limit` today.
 - Update in one transaction: `vendor_profiles … for update`; version check; a set tax ID is normalised (digits only), validated by form (NIN 11 digits, Tax ID 13 digits), sealed under the active data key with the AAD 0062 names, `vento:pii:v1|<org>|<contact>|tin` (`pii/id-numbers.ts` gains a field parameter; `id_number` stays the default), hashed with the id-number keyed hash (`idHashWith`, input `nin:NG:<number>` or `tax_id:NG:<number>`), last 4 kept; remove nulls all five; audit `finance.vendor_tax.updated` with which fields changed (`taxId: 'added' | 'removed' | 'replaced'`), never a value or the last 4.
 - `redact()` already drops `ciphertext`; add `taxId`, `tax_id` and `number` under `taxId` to its key list, and the planted-number test (0041) covers `vendorTax.update`.
+
+**Old books left (`bills/old-books.ts`).** The company's 2110 balance (credit less debit, every contact) less Σ old-books line amounts on draft and waiting bills, `excludeBillId` left out. Drafts hold their old-books amounts as PO lines hold goods (Q5): create and update check the lines against it after the PO lock, under a transaction-scoped advisory lock per company, so two drafts can't both claim the same balance; approval checks again under the same lock (a journal may have moved 2110 since sending) and refuses with `StaleError` and the same words.
 
 **Unbilled goods (`bills/unbilled.ts`).** One query per PO: per PO line, accepted on live deliveries; Σ quantity of allocations on bills not `void` (split into approved and held by draft or waiting); available = accepted − all of it. `excludeBillId` leaves the draft being edited out. Deliveries listed oldest first with what each still has.
 
@@ -411,7 +414,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 
 **Lists and the overview.**
 - `bills.list`: filtered by `organization_id`, `entityScope(member, entity_id)` and the location filter (decision 0014: `entityId` intersected with the member's limits); chips map to statuses (`to_pay` = approved, part paid; `paid`; `waiting`; `drafts`; `all`). Due words with Lagos today. `pageOffset` / `toPage`.
-- **You owe** (`finance/overview.service.ts`): approved and part-paid bills due within 7 days of Lagos today or overdue, per company, NGN; left out when `finance.vendor_bills` isn't available. The tile reads bill records, as the spec says, and the `trade_payables` check proves the ledger agrees.
+- **You owe** (`finance/overview.service.ts`): approved and part-paid bills due within 7 days of Lagos today or overdue, per company, NGN, with `dueLater` (`{ amountNgn, count }`, null when none) for the same bills due after the week, shown as "₦3.7m more due later" (same scope); left out when `finance.vendor_bills` isn't available. The tile reads bill records, as the spec says, and the `trade_payables` check proves the ledger agrees.
 - PO page (`projects/po-read.ts`): *Billed* = Σ approved bills' `po` line quantity and amount for the PO, through the bills seam; Projects view is enough (no bill detail). "With Finance" stays when the organization doesn't have `finance.vendor_bills`.
 
 **Close checklist** (two registered checks, 0076):
@@ -465,7 +468,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 
 **New bill.**
 - Steps strip as the PO form: *Vendor* (picker; a vendor without a TIN shows amber "No TIN"; an individual shows "Person · NIN ••••3921" or "No tax ID") → *From a purchase order* (the vendor's approved POs with something unbilled, "PO-0007 · 800 of 2,000 bags not billed") or **Add lines without a PO**.
-- *Lines*: one block per line. A PO line shows description, phase, "Received 2,000 · billed 1,200 · available 800", quantity (max available, refused above with the spec's words), rate (PO rate; amber "₦9,900 a bag · PO says ₦9,800" when changed), amount, VAT ("VAT 7.5%" or "No VAT" with a reason), WHT category. **Add line** offers *Project cost*, *Account*, and when the company's books hold a 2110 balance for this vendor *Invoice from the old books*.
+- *Lines*: one block per line. A PO line shows description, phase, "Received 2,000 · billed 1,200 · available 800", quantity (max available, refused above with the spec's words), rate (PO rate; amber "₦9,900 a bag · PO says ₦9,800" when changed), amount, VAT ("VAT 7.5%" or "No VAT" with a reason), WHT category. **Add line** offers *Project cost*, *Account*, and, while the company has 2110 left to bill from the old books (`oldBooksBalance` > 0, over every contact), *Invoice from the old books*. A draft being edited holds its own old-books lines inside that figure, so the form adds them back.
 - *Invoice*: number, invoice date, bill date (follows the invoice date; when it is closed the bill date moves to the first open day with the line under it), due date (+30 days), invoice total, **Attach invoice** (PDF or photo).
 - Footer: "Lines ₦21,070,000.00 · Invoice ₦21,070,000.00 · Matches" (or "Differs by ₦0.40 · posted as rounding", or "Differs by ₦500.00" in danger with the refusal under the field). **Save draft** · **Send for approval** (off with the reason when the invoice isn't attached).
 - `BooksNotice` and no form when the company's books haven't started (Q1).
@@ -649,7 +652,7 @@ The request's **Cancel request** uses the engine's own procedure, as every plug-
 - **Price differences and free project lines are in 1420 but not in Projects' actual cost** (Q12). Budget against actual on the project page stays at the PO rate until a follow-up. The ledger's 1420 per project is right; the `construction_cost` check counts GRN entries only and stays done.
 - **WHT rules are unverified.** The preview says so. Slice 9 refuses to deduct with a missing rule, and the flag stays `internal` until the accountant confirms §3's marked rows.
 - **Copied VAT treatment** (Q7). A company that switches to *Claim back* mid-month sees bills approved after the switch claim VAT, whatever their bill date. Approvers see the treatment on the request, and the request records it: a bill waiting at the switch is refused at approval ("VAT on costs changed since this was sent. Send it again.") and goes back to draft, so a bill never posts a treatment its approver didn't read.
-- **Old-books lines rely on 2110 holding the vendor's opening balance.** Nothing checks that 2110 per vendor goes to nil; it isn't a control account. The help article tells the accountant to put each unpaid invoice on 2110 with the vendor, and the bill line offers the vendor's 2110 balance as a hint.
+- **Old-books lines draw on the company's 2110, not a vendor's.** The openings and manual journals put 2110 on no contact, so bills can't tell which vendor an old invoice belongs to; they can only stop the company's bills clearing more than 2110 holds. Nothing checks that 2110 goes to nil (it isn't a control account), and a 2110 balance from other accrued expenses can be billed too. The help article tells the accountant to keep 2110 to suppliers' unpaid invoices at the start, and the line shows what is left.
 - **The invoice total tolerance (₦1.00)** is a product rule in a database check. Changing it is a migration; it is named once in shared and in 0108.
 - **Sealed tax IDs widen 0041's reach.** Same crypto, a new field name, the planted-number test extended. Key rotation (`pnpm pii rotate-data-key`) must re-seal `vendor_profiles.tax_id_*`; PR 1 adds it to `pii/rotation.ts` with a test.
 - **Statutory seeds in a migration.** Changing a seeded value means a new dated row (the fixed-value guard). If the accountant corrects a rate before any payment exists, the correction is a migration that ends the old row the day before and adds the right one, as 0062 describes.

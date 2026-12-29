@@ -208,6 +208,28 @@ describe('VAT comes from the rule on the bill date (rule 7)', () => {
       expect(on.vatOnPo).toBe('735000.00')
     }),
   )
+
+  it('bills.draft reads the rule on the bill date the form has typed, else today', T, () =>
+    withRollback(async (tx) => {
+      const w = await billsWorld(tx)
+      await tx.execute(sql`update statutory_rules set effective_to = '2026-12-10'
+        where code = 'vat.standard_rate' and jurisdiction = 'NG' and effective_to is null`)
+      await tx.execute(sql`insert into statutory_rules
+        (code, jurisdiction, value, unit, effective_from, source)
+        values ('vat.standard_rate', 'NG', 10, 'percent', '2026-12-10', 'Test rule')`)
+      const draft = (billDate?: string) =>
+        w.client().finance.bills.draft({ purchaseOrderId: w.po.id, billDate })
+      expect((await draft('2026-12-09')).vatRule).toMatchObject({ rate: '7.5000' })
+      expect((await draft('2026-12-10')).vatRule).toMatchObject({
+        rate: '10.0000',
+        source: 'Test rule',
+      })
+      // Without a date it is today's, which is after the change.
+      expect((await draft()).vatRule).toMatchObject({ rate: '10.0000' })
+      // A date before any rule: none, so the form says so (saving is refused in the same words).
+      expect((await draft('1990-01-01')).vatRule).toBeNull()
+    }),
+  )
 })
 
 describe('taking from deliveries (rule 5, decision 0079)', () => {

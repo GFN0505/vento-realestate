@@ -328,6 +328,7 @@ describe('bills.create refusals', () => {
             ],
           }),
         ).rejects.toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'project_needed' } })
+        await w.oldBooksOpening('3500000.00')
         const old = await bills.create({
           ...base,
           invoiceNumber: 'AO-OLD',

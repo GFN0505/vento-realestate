@@ -12,12 +12,13 @@ import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
 import { booksStatus, companyInScope, firstOpenDay, readBooks } from '@/modules/ledger/seam'
 import { findRuleOn } from '@/platform/statutory'
+import { oldBooksLeft } from './old-books'
 import { poDeliveries, poHead, unbilledOf } from './unbilled'
 import { vendorTaxSummaryOf } from './vendor-tax'
 
 // New bill's one read (plan §4 `billDraft`): the company's books, the vendor's tax summary, the
 // vendor's billable POs in the company, the picked PO's unbilled goods, the VAT rule today, the
-// starting dates and the vendor's balance on Accrued expenses (Invoice from the old books).
+// starting dates and what is left to bill from the old books (the company's 2110, 0080).
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -77,24 +78,6 @@ async function billablePos(
   }))
 }
 
-/** The vendor's credit balance on the `accrued_expenses` account in the company, or null. */
-async function oldBooksBalance(
-  tx: DbOrTx,
-  org: string,
-  entityId: string,
-  vendorId: string,
-): Promise<string | null> {
-  const result = await tx.execute<{ balance: string | null }>(sql`
-    select coalesce(sum(l.credit - l.debit), 0)::text as balance
-    from ledger_posting_roles r
-    join journal_lines l on l.organization_id = r.organization_id and l.account_id = r.account_id
-    where r.organization_id = ${org} and r.role::text = 'accrued_expenses'
-      and l.entity_id = ${entityId} and l.contact_id = ${vendorId}
-  `)
-  const balance = result.rows[0]?.balance
-  return balance ? new Decimal(balance).toFixed(2) : null
-}
-
 /** `bills.draft`: NOT_FOUND for a PO or vendor outside the organization or the caller's companies. */
 export async function readBillDraft(
   ctx: Ctx,
@@ -114,7 +97,10 @@ export async function readBillDraft(
   if (vendorId && !vendor) throw notFound()
   const books = await readBooks(tx, org, company.id, { lock: false })
   const status = await booksStatus(tx, org, company)
-  const rule = vendor?.vatRegistered ? await findRuleOn(tx, 'vat.standard_rate', today) : null
+  // The rule on the bill date the form has typed, so its live VAT is what saving would work out.
+  const rule = vendor?.vatRegistered
+    ? await findRuleOn(tx, 'vat.standard_rate', input.billDate ?? today)
+    : null
   return {
     entityId: company.id,
     companyName: company.name,
@@ -130,6 +116,6 @@ export async function readBillDraft(
       : null,
     billDate: today,
     dueDate: addDays(today, BILL_DUE_DAYS),
-    oldBooksBalance: vendor ? await oldBooksBalance(tx, org, company.id, vendor.id) : null,
+    oldBooksBalance: Decimal.max(await oldBooksLeft(tx, org, company.id, null), 0).toFixed(2),
   }
 }

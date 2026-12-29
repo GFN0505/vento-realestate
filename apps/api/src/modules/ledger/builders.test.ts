@@ -295,6 +295,15 @@ describe('books and Lagos days', () => {
     expect(closedFor(null, '2020-01-01')).toBeNull()
   })
 
+  it('says a day before the start is before the start, even inside a lock', () => {
+    const b = books({ lockedThrough: '2026-12-31' })
+    expect(closedFor(b, '2026-10-15')).toBe('books_before_start')
+    expect(closedFor(b, '2026-11-30')).toBe('books_before_start')
+    // An opening source on the start inside a lock is still the lock's refusal.
+    expect(closedFor(b, '2026-11-30', true)).toBe('books_locked')
+    expect(closedFor(b, '2026-12-01')).toBe('books_locked')
+  })
+
   it('names the company and its first day when a record is dated before the start', () => {
     const error = booksClosedError(books(), 'books_before_start', '2026-11-15')
     expect(error.message).toBe(
