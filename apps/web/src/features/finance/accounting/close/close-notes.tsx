@@ -6,8 +6,9 @@ import {
   moneyText,
   waitingBillTail,
   waitingJournalsText,
+  waitingReversalTail,
 } from '@vento/shared'
-import { CLOSE_COPY, waitingHeading } from './close-words'
+import { CLOSE_COPY, isBillRow, waitingHeading } from './close-words'
 
 const LINK =
   'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
@@ -82,7 +83,7 @@ export function WaitingJournalsNote({
   className?: string
 }) {
   const journals =
-    checklist.waiting.filter((w) => w.kind !== 'bill').length +
+    checklist.waiting.filter((w) => !isBillRow(w)).length +
     checklist.waitingMore -
     checklist.waitingMoreBills
   if (journals === 0) return null
@@ -102,8 +103,12 @@ export function WaitingList({ checklist }: { checklist: CloseChecklist }) {
     <ul className="flex flex-col gap-1 text-[13px]">
       {checklist.waiting.map((w) => (
         <li key={w.requestId} className="flex flex-wrap items-baseline gap-x-2">
-          {w.kind === 'bill' && w.billId && w.billNumber ? (
-            <WaitingBill on={w.on} billId={w.billId} number={w.billNumber} />
+          {isBillRow(w) && w.billId && w.billNumber ? (
+            <WaitingBill
+              billId={w.billId}
+              number={w.billNumber}
+              tail={w.kind === 'bill' ? waitingBillTail(w.on) : waitingReversalTail(w.on)}
+            />
           ) : (
             <>
               <Link to="/approvals" search={{ id: w.requestId }} className={LINK}>
@@ -121,14 +126,17 @@ export function WaitingList({ checklist }: { checklist: CloseChecklist }) {
   )
 }
 
-/** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." */
-function WaitingBill({ on, billId, number }: { on: string; billId: string; number: string }) {
+/**
+ * "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request
+ * expires and the bill goes back to draft.", or a payment reversal's words (Finance slice 9).
+ */
+function WaitingBill({ billId, number, tail }: { billId: string; number: string; tail: string }) {
   return (
     <span>
       <Link to="/finance/bills/{-$billId}" params={{ billId }} preload="intent" className={LINK}>
         {number}
       </Link>{' '}
-      <span className="text-muted-foreground">{waitingBillTail(on)}</span>
+      <span className="text-muted-foreground">{tail}</span>
     </span>
   )
 }

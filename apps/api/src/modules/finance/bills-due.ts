@@ -2,13 +2,13 @@ import { addDays, type BillDueRow, billDueWords, isBillOverdue, toMoneyString } 
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { BILL_TARGET, BILL_VOID_ACTION } from './bills/approvals-keys'
-import { inCompanies } from './bills/scope'
+import { inCompanies, isLive } from './bills/scope'
 
 // Finance Home's *Bills to pay* (Finance slice 9 plan §5): approved and part-paid bills in the
 // member's companies due within 7 days of the Lagos today or overdue, by due date and then what is
 // left (largest first), up to `limit`, with how many there are. A bill whose void waits for
 // approval can't be paid (decision 0082), so it is left out. What is left is the bill's total less
-// what its payments settled, as You owe reads it.
+// what its live payments settled (a reversed one is left out, 0084), as You owe reads it.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -41,7 +41,7 @@ export async function billsDue(
     join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
     cross join lateral (
       select coalesce(sum(p.settled), 0) as settled from bill_payments p
-      where p.organization_id = b.organization_id and p.bill_id = b.id
+      where p.organization_id = b.organization_id and p.bill_id = b.id and ${isLive('p.id')}
     ) o
     where b.organization_id = ${ctx.organizationId}
       and b.status in ('approved', 'part_paid')

@@ -1,5 +1,6 @@
 import {
   billPaymentEntryDescription,
+  billPaymentReversalEntryDescription,
   Decimal,
   type NigerianState,
   type WhtCategory,
@@ -7,7 +8,8 @@ import {
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { assertBalanced, type DraftLine, line, present } from '../lines'
+import { assertBalanced, type DraftLine, line, mirror, present } from '../lines'
+import { entryLines, readLink } from '../links'
 import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types'
 
 // A bill payment (Finance slice 9 plan §5 "The source"; spec *Postings*), NGN only, dated its
@@ -19,6 +21,8 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 //     liability to the authority until remitted, IAS 37.11), memo "WHT 2% · building
 //     construction", "· Ogun" for a state's, "· no TIN, doubled" when the multiplier isn't 1.
 // settled = bank + Σ WHT by construction, so it balances exactly with no rounding line.
+// `reversed` (PR 3, decision 0084) mirrors the `paid` entry line for line, dated the reversal's
+// day (the Lagos day of its approval), with its reason and request.
 
 type Head = {
   number: string
@@ -85,8 +89,43 @@ export function billPaymentLines(h: Head, wht: readonly WhtRow[]): DraftLine[] {
   return lines
 }
 
+async function reversed(tx: DbOrTx, organizationId: string, id: string): Promise<Built> {
+  const result = await tx.execute<{
+    reversed_on: string
+    reason: string
+    approval_request_id: string
+    number: string
+    vendor_name: string
+    bank_reference: string | null
+  }>(sql`
+    select r.reversed_on::text, r.reason, r.approval_request_id, b.number,
+      c.name as vendor_name, p.bank_reference
+    from bill_payment_reversals r
+    join bill_payments p on p.organization_id = r.organization_id and p.id = r.payment_id
+    join vendor_bills b on b.organization_id = r.organization_id and b.id = r.bill_id
+    join contacts c on c.organization_id = p.organization_id and c.id = p.vendor_id
+    where r.organization_id = ${organizationId} and r.payment_id = ${id}`)
+  const r = result.rows[0]
+  if (!r) throw new Error('ledger: the bill payment is not reversed')
+  const original = await readLink(tx, organizationId, 'bill_payment', id, ['paid'])
+  if (original?.outcome !== 'posted' || !original.entryId) {
+    throw new Error('ledger: a bill payment reverses only its posted entry')
+  }
+  return {
+    kind: 'entry',
+    event: 'reversed',
+    entryDate: r.reversed_on,
+    description: billPaymentReversalEntryDescription(r.number, r.vendor_name, r.bank_reference),
+    reversesEntryId: original.entryId,
+    reason: r.reason,
+    approvalRequestId: r.approval_request_id,
+    lines: mirror(await entryLines(tx, organizationId, original.entryId)),
+  }
+}
+
 async function build(tx: DbOrTx, organizationId: string, key: LedgerKey): Promise<Built> {
-  if (key.event !== 'paid') throw new Error(`ledger: a bill payment doesn't post ${key.event} yet`)
+  if (key.event === 'reversed') return reversed(tx, organizationId, key.id)
+  if (key.event !== 'paid') throw new Error(`ledger: a bill payment doesn't post ${key.event}`)
   const { head, wht } = await facts(tx, organizationId, key.id)
   return {
     kind: 'entry',

@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { cr, dr, START, writeEntry } from '@/modules/ledger/ledger.test-world'
+import { cr, dr, START, settle, writeEntry } from '@/modules/ledger/ledger.test-world'
 import { withRollback } from '@/test/db'
 import {
   contextFor,
@@ -20,8 +20,9 @@ import type { BillsWorld } from './bills.test-world'
 
 // The overview's Spent tile (Finance slice 9 plan §5, decision 0072): cash out on bills read from
 // the ledger, per company. BILL-0001 paid in full on 20 Dec sends ₦20,678,000.00 from Wema and
-// keeps back ₦392,000.00 WHT. A reversal's mirror (PR 3) is written straight to the ledger here
-// to prove it comes off in its own month; a manual journal on the bank never counts.
+// keeps back ₦392,000.00 WHT. A reversal (PR 3) is written by hand here, dated in a later month
+// than the approval's own Lagos day could be, to prove it comes off in its own month; a manual
+// journal on the bank never counts.
 
 const T = { timeout: 120_000 }
 const DEC = '2026-12-28'
@@ -35,7 +36,11 @@ type Line = {
   collection_account_id: string | null
 }
 
-/** Writes the payment's `reversed` mirror of its `paid` entry on `on` (what PR 3 posts). */
+/**
+ * Reverses the payment on `on` as PR 3's approval would, by hand: the mirror of its `paid` entry
+ * (written with the guards off, as the approval's own date can't be set), then its link, the
+ * reversal row and the bill's status with the guards on, so 0113 checks them all at commit.
+ */
 async function reverseInLedger(tx: DbOrTx, org: TestOrg, paymentId: string, on: string) {
   const entry = await tx.execute<{ id: string; entity_id: string }>(sql`
     select id, entity_id from journal_entries where organization_id = ${org.id}
@@ -46,7 +51,8 @@ async function reverseInLedger(tx: DbOrTx, org: TestOrg, paymentId: string, on: 
     select account_id, debit::text, credit::text, contact_id, collection_account_id
     from journal_lines where organization_id = ${org.id} and entry_id = ${paid.id}
     order by position`)
-  await writeEntry(tx, org, {
+  await tx.execute(sql`set local session_replication_role = replica`)
+  const mirror = await writeEntry(tx, org, {
     entityId: paid.entity_id,
     entryDate: on,
     sourceType: 'bill_payment',
@@ -60,6 +66,26 @@ async function reverseInLedger(tx: DbOrTx, org: TestOrg, paymentId: string, on: 
         : dr(l.account_id, l.credit, more)
     }),
   })
+  await tx.execute(sql`set local session_replication_role = origin`)
+  await tx.execute(sql`
+    insert into posting_links (organization_id, entity_id, source_type, source_id, event, outcome,
+      entry_id)
+    values (${org.id}, ${paid.entity_id}, 'bill_payment', ${paymentId}, 'reversed', 'posted',
+      ${mirror.id})`)
+  await tx.execute(sql`
+    insert into bill_payment_reversals (organization_id, entity_id, payment_id, bill_id, reason,
+      reversed_on, approval_request_id, asked_by_user_id, reversed_by_user_id)
+    select p.organization_id, p.entity_id, p.id, p.bill_id, 'Paid against the wrong bill.', ${on},
+      (select q.id from approval_requests q where q.organization_id = p.organization_id limit 1),
+      p.recorded_by_user_id, ${org.owner.id}
+    from bill_payments p where p.organization_id = ${org.id} and p.id = ${paymentId}`)
+  await tx.execute(sql`
+    update vendor_bills b set version = b.version + 1, status = case
+      when exists (select 1 from bill_payments x where x.bill_id = b.id
+        and not exists (select 1 from bill_payment_reversals r where r.payment_id = x.id))
+      then 'part_paid'::text else 'approved' end::vendor_bill_status
+    where b.id = (select bill_id from bill_payments where id = ${paymentId})`)
+  await settle(tx)
 }
 
 async function bankChild(tx: DbOrTx, collectionAccountId: string) {

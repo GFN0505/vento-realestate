@@ -104,13 +104,17 @@ const move = async (tx: DbOrTx, w: BillsWorld, id: string, status: BillStatus) =
   return (sp: DbOrTx) => sp.update(vendorBills).set(set).where(eq(vendorBills.id, id))
 }
 
-/** 0108's allowed moves, with 0111's approved → paid (a bill paid in one payment). */
+/**
+ * 0108's allowed moves, with 0111's approved → paid (a bill paid in one payment) and 0113's way
+ * back from part paid and paid (a reversal, decision 0084). The flow allows those; the status
+ * check at commit holds them to a reversal (bills-payment-reversal.guards.test.ts).
+ */
 const MOVES: Record<BillStatus, BillStatus[]> = {
   draft: ['waiting', 'void'],
   waiting: ['draft', 'approved', 'void'],
   approved: ['part_paid', 'paid', 'void'],
-  part_paid: ['paid'],
-  paid: [],
+  part_paid: ['approved', 'paid'],
+  paid: ['approved', 'part_paid'],
   void: [],
 }
 

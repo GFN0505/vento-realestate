@@ -1,5 +1,6 @@
 import type { ApprovalActionKey } from '@vento/shared'
 import { billApprovalPlugin } from '@/modules/finance/bills/approvals'
+import { paymentReversalPlugin } from '@/modules/finance/bills/payment-reversal-approval'
 import { billVoidPlugin } from '@/modules/finance/bills/void-approval'
 import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
@@ -39,5 +40,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'finance.period.reopen': registerPlugin(reopenPlugin),
     'finance.bill.approve': registerPlugin(billApprovalPlugin),
     'finance.bill.void': registerPlugin(billVoidPlugin),
+    'finance.bill_payment.reverse': registerPlugin(paymentReversalPlugin),
   }
 }

@@ -31,3 +31,18 @@ export const billVoidPayload = z.strictObject({
   reason: z.string().min(BILL_VOID_REASON_MIN).max(BILL_VOID_REASON_MAX),
 })
 export type BillVoidPayload = z.infer<typeof billVoidPayload>
+
+/** Reversing a bill payment (decision 0084): its own action, rules and request per payment. */
+export const PAYMENT_REVERSE_ACTION = 'finance.bill_payment.reverse' as const
+export const PAYMENT_TARGET = 'bill_payment'
+
+/**
+ * What a reversal request stores: the payment, the bill's version it was asked at (any payment
+ * or reversal since moves it), and the reason, which becomes the reversal's. Never amounts.
+ */
+export const paymentReversePayload = z.strictObject({
+  paymentId: z.uuid(),
+  billVersion: z.number().int().min(1),
+  reason: z.string().min(BILL_VOID_REASON_MIN).max(BILL_VOID_REASON_MAX),
+})
+export type PaymentReversePayload = z.infer<typeof paymentReversePayload>

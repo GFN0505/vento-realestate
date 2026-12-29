@@ -13,6 +13,10 @@ const WORDS: Readonly<Record<BillEvent['kind'], { title: string; mark: TimelineM
   voided: { title: 'Voided by', mark: 'rejected' },
   // Slice 9 PR 2: the API's payment row; PR 4 shows its amount.
   payment_recorded: { title: 'Payment recorded by', mark: 'done' },
+  // Slice 9 PR 3 (decision 0084): the reversal's rows, titles only until PR 4.
+  payment_reversal_asked: { title: 'Payment reversal requested by', mark: 'event' },
+  payment_reversed: { title: 'Payment reversed by', mark: 'rejected' },
+  payment_reversal_ended: { title: 'Payment reversal request closed by', mark: 'rejected' },
 }
 
 /** The system (an asker who left, a timeout) is no one to name. */

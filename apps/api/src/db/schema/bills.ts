@@ -590,3 +590,52 @@ export const billPaymentWht = pgTable(
     check('bill_payment_wht_rate_pair', sql`(${t.ruleId} is null) = (${t.rate} is null)`),
   ],
 )
+
+/**
+ * A payment's reversal (Finance slice 9 PR 3, decision 0084): written by the last approval of
+ * its request, never changed. One per payment; "live" means a payment with no row here. Dated
+ * the Lagos day of the approval, the day its mirror entry posts (0113 checks both at commit).
+ */
+export const billPaymentReversals = pgTable(
+  'bill_payment_reversals',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    paymentId: uuid().notNull(),
+    billId: uuid().notNull(),
+    reason: text().notNull(),
+    reversedOn: date({ mode: 'string' }).notNull(),
+    approvalRequestId: uuid().notNull(),
+    askedByUserId: byUser().notNull(),
+    /** The last approver. */
+    reversedByUserId: byUser().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('bill_payment_reversals_org_id_unique').on(t.organizationId, t.id),
+    unique('bill_payment_reversals_payment_unique').on(t.paymentId),
+    // With the company, so a reversal's entity_id can't differ from its payment's.
+    foreignKey({
+      name: 'bill_payment_reversals_payment_fk',
+      columns: [t.organizationId, t.entityId, t.billId, t.paymentId],
+      foreignColumns: [
+        billPayments.organizationId,
+        billPayments.entityId,
+        billPayments.billId,
+        billPayments.id,
+      ],
+    }),
+    foreignKey({
+      name: 'bill_payment_reversals_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('bill_payment_reversals_entity_day_idx').on(t.organizationId, t.entityId, t.reversedOn),
+    index('bill_payment_reversals_bill_idx').on(t.organizationId, t.billId),
+    index('bill_payment_reversals_request_idx').on(t.organizationId, t.approvalRequestId),
+    index('bill_payment_reversals_asked_by_idx').on(t.askedByUserId),
+    index('bill_payment_reversals_reversed_by_idx').on(t.reversedByUserId),
+    check('bill_payment_reversals_reason', sql`char_length(${t.reason}) between 3 and 300`),
+  ],
+)

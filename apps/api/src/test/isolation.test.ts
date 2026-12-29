@@ -3358,7 +3358,7 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
         '@/modules/finance/bills/bills.pay.test-world'
       )
       const w = await payWorld(tx)
-      await payAs(tx, w, await payInput(w, w.billId, '10535000.00'))
+      const paid = await payAs(tx, w, await payInput(w, w.billId, '10535000.00'))
       const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
       const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
       const { startBooks } = await import('@/test/factories')
@@ -3384,6 +3384,16 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
         for (const entityId of [undefined, w.victoria.id]) {
           expect((await financeHome(ctx, { entityId }, jan)).billsDue).toEqual([])
         }
+      }
+      // Decision 0084: neither reaches the payment to reverse it.
+      for (const user of [mine.owner, kemi.user]) {
+        await expect(
+          clientAs(tx, user).client.finance.bills.reversePayment({
+            paymentId: paid.paymentId,
+            billVersion: 1,
+            reason: 'Probe',
+          }),
+        ).rejects.toMatchObject({ code: 'NOT_FOUND' })
       }
       // Ours sees both.
       const ours = await w.ctx()

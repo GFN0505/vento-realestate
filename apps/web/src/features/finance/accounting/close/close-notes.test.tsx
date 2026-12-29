@@ -53,6 +53,22 @@ describe('waiting for approval on the checklist', () => {
     expect(screen.queryByText(/journal/)).toBeNull()
   })
 
+  it('a payment reversal waiting reads as a bills row, opens the bill and says it expires', () => {
+    const reversal: WaitingJournal = {
+      ...bill,
+      kind: 'payment_reversal',
+      on: '2026-11-12',
+      description: 'Reversal of payment on BILL-0004',
+    }
+    render(<CloseNotes checklist={checklist({ waiting: [reversal] })} />)
+    expect(screen.getByRole('heading', { name: 'Bills waiting for approval' })).toBeDefined()
+    expect(screen.getByRole('listitem').textContent).toBe(
+      "BILL-0004 · a reversal of its 12 Nov payment is waiting for approval. It posts on the day it's approved, so if that's after the lock, its request expires; ask again next month.",
+    )
+    expect(screen.getByRole('link', { name: 'BILL-0004' })).toBeDefined()
+    expect(screen.queryByText(/journal/)).toBeNull()
+  })
+
   it('with journals too, the journals sentence counts journals only', () => {
     render(<CloseNotes checklist={checklist({ waiting: [journal, bill] })} />)
     expect(screen.getByRole('heading', { name: 'Waiting for approval' })).toBeDefined()

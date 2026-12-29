@@ -13,7 +13,7 @@ import type { ServiceContext } from '@/access/context'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { BILL_TARGET, BILL_VOID_ACTION } from './approvals-keys'
 import { waitingSteps } from './requests'
-import { inCompanies } from './scope'
+import { inCompanies, isLive } from './scope'
 
 // `bills.list` (plan §5 "Lists"): the caller's companies, narrowed by the location switcher
 // (decision 0014), a chip, a vendor, a project and a bill or invoice number. To pay runs by due
@@ -97,7 +97,8 @@ export async function listBills(
           and q.subject_type = ${BILL_TARGET} and q.subject_id = b.id
           and q.status = 'pending')) as void_waiting,
       (b.total - coalesce((select sum(p.settled) from bill_payments p
-        where p.organization_id = b.organization_id and p.bill_id = b.id), 0))::text
+        where p.organization_id = b.organization_id and p.bill_id = b.id
+          and ${isLive('p.id')}), 0))::text
         as outstanding
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id

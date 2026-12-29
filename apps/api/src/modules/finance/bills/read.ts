@@ -308,7 +308,14 @@ const HISTORY: Readonly<Record<string, BillEvent['kind']>> = {
   'finance.bill.void_ended': 'void_ended',
   'finance.bill.voided': 'voided',
   'finance.bill_payment.recorded': 'payment_recorded',
+  // Decision 0084: recorded against the bill, the payment in the metadata.
+  'finance.bill_payment.reversal_requested': 'payment_reversal_asked',
+  'finance.bill_payment.reversed': 'payment_reversed',
+  'finance.bill_payment.reversal_ended': 'payment_reversal_ended',
 }
+
+/** The kinds whose line carries how the request ended. */
+const ENDED_KINDS = new Set<BillEvent['kind']>(['void_ended', 'payment_reversal_ended'])
 
 const MONEY = /^\d{1,12}\.\d{2}$/
 
@@ -338,17 +345,18 @@ async function history(tx: DbOrTx, org: string, billId: string): Promise<BillEve
     const kind = HISTORY[r.action]
     if (!kind) return []
     const at = new Date(r.at).toISOString()
-    // Slice 9: the amount the payment settled, as its audit event recorded it.
-    if (kind === 'payment_recorded') {
-      const amount = r.settled && MONEY.test(r.settled) ? r.settled : null
+    // Slice 9: the amount the payment settled, as its audit event recorded it (and its reversal's).
+    const amount = r.settled && MONEY.test(r.settled) ? r.settled : null
+    if (kind.startsWith('payment_') && !ENDED_KINDS.has(kind)) {
       return [{ kind, by: r.by, at, note: null, amount }]
     }
-    if (kind !== 'void_ended') return [{ kind, by: r.by, at, note: null }]
-    // How the void request ended, and the rejection's comment (decision 0082).
+    if (!ENDED_KINDS.has(kind)) return [{ kind, by: r.by, at, note: null }]
+    // How the request ended, and the rejection's comment (decisions 0082, 0084).
     const ended = (BILL_VOID_ENDINGS as readonly string[]).includes(r.ended ?? '')
       ? (r.ended as BillEvent['ended'])
       : null
-    return [{ kind, by: r.by, at, note: r.comment, ended }]
+    const more = kind === 'payment_reversal_ended' ? { amount } : {}
+    return [{ kind, by: r.by, at, note: r.comment, ended, ...more }]
   })
 }
 
@@ -464,8 +472,11 @@ export async function readBill(
     payments: await billPaymentsOf(tx, org, h.id),
     can: {
       pay: payable && voidRequest.waiting === null && hasPermission(perms, 'finance', 'create'),
-      // Decision 0084: PR 3 turns this on with the reversal.
-      reversePayment: false,
+      // Decision 0084: each live payment with no reversal waiting offers it (the payment's own
+      // `reversal` says which); approval decides.
+      reversePayment:
+        (h.status === 'part_paid' || h.status === 'paid') &&
+        hasPermission(perms, 'finance', 'edit'),
       edit: draft && hasPermission(perms, 'finance', 'create'),
       send: draft && h.file_id !== null && hasPermission(perms, 'finance', 'create'),
       void:

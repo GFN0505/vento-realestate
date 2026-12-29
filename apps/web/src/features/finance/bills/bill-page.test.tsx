@@ -331,6 +331,30 @@ describe('the bill page', () => {
     expect(history).toHaveTextContent('Payment recorded by Tunde Bakare')
   })
 
+  it('titles a payment reversal asked, closed and made in the history', async () => {
+    const event = <K extends string>(kind: K, by: string, day: string) =>
+      ({ kind, by, at: `2026-12-${day}T09:00:00.000Z`, note: null, amount: '2000000.00' }) as const
+    renderBill(
+      billFixture({
+        status: 'approved',
+        history: [
+          event('payment_reversal_asked', 'Tunde Bakare', '21'),
+          {
+            ...event('payment_reversal_ended', 'Aisha Bello', '22'),
+            note: 'The bank confirmed it.',
+            ended: 'rejected',
+          },
+          event('payment_reversed', 'Olumide Bankole', '23'),
+        ],
+      }),
+    )
+    const history = await screen.findByRole('region', { name: 'History' })
+    expect(history).toHaveTextContent('Payment reversal requested by Tunde Bakare')
+    expect(history).toHaveTextContent('Payment reversal request closed by Aisha Bello')
+    expect(history).toHaveTextContent('The bank confirmed it.')
+    expect(history).toHaveTextContent('Payment reversed by Olumide Bankole')
+  })
+
   it('says a bill that is gone is gone, and offers a retry for anything else', async () => {
     renderBill(new ORPCError('NOT_FOUND', { message: 'No' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('This bill isn’t here.')

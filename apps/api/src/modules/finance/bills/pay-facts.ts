@@ -7,7 +7,7 @@ import {
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import { inCompanies } from './scope'
+import { inCompanies, isLive } from './scope'
 
 // What a payment reads (Finance slice 9 plan §5 "Payee and payer facts"): the bill in the caller's
 // companies, its lines with what earlier live payments based on each, the vendor's tax facts and
@@ -79,11 +79,11 @@ export async function readPayBill(
   }
 }
 
-/** Σ settled on the bill's live payments (PR 3 leaves reversed ones out). */
+/** Σ settled on the bill's live payments (reversed ones left out, decision 0084). */
 export async function paidOn(tx: DbOrTx, organizationId: string, billId: string) {
   const result = await tx.execute<{ paid: string }>(sql`
-    select coalesce(sum(settled), 0)::text as paid from bill_payments
-    where organization_id = ${organizationId} and bill_id = ${billId}`)
+    select coalesce(sum(p.settled), 0)::text as paid from bill_payments p
+    where p.organization_id = ${organizationId} and p.bill_id = ${billId} and ${isLive('p.id')}`)
   return result.rows[0]?.paid ?? '0'
 }
 
@@ -112,7 +112,8 @@ export async function whtBillLines(
   }>(sql`
     select l.id, l.position, l.description, l.wht_category::text as category, l.amount::text,
       coalesce((select sum(w.base) from bill_payment_wht w
-        where w.organization_id = l.organization_id and w.bill_line_id = l.id), 0)::text
+        where w.organization_id = l.organization_id and w.bill_line_id = l.id
+          and ${isLive('w.payment_id')}), 0)::text
         as bases_before
     from vendor_bill_lines l
     where l.organization_id = ${organizationId} and l.bill_id = ${billId}
@@ -202,7 +203,7 @@ export async function monthBefore(
     from bill_payments p
     join bill_payment_wht w on w.organization_id = p.organization_id and w.payment_id = p.id
     where p.organization_id = ${organizationId} and p.entity_id = ${p.entityId}
-      and p.vendor_id = ${p.vendorId}
+      and p.vendor_id = ${p.vendorId} and ${isLive('p.id')}
       and p.paid_on >= date_trunc('month', ${p.paidOn}::date)::date
       and p.paid_on < (date_trunc('month', ${p.paidOn}::date) + interval '1 month')::date`)
   return result.rows[0]?.sum ?? '0'

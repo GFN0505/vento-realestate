@@ -12,6 +12,7 @@ import {
   type PayRefusal,
   payAccountUnavailableMessage,
   type payBillInput,
+  replayedReversedNotice,
   whtAuthorityLabel,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
@@ -27,6 +28,7 @@ import { BILL_TARGET } from './approvals-keys'
 import { type PayBill, readPayBill, readPayee } from './pay-facts'
 import { BAD_REQUEST_REASONS, blockedOf, dayAndAmountProblem } from './pay-read'
 import { readBill } from './read'
+import { isLive } from './scope'
 import { voidWaitingFor } from './seam'
 import { type Worked, whtForBill } from './wht'
 
@@ -93,13 +95,16 @@ async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string) 
     settles_rest: boolean
     wht: string
     left: string
+    reversed_on: string | null
     authority: 'nrs' | 'state' | null
     state: NigerianState | null
   }>(sql`
     select b.number, p.settles_rest, p.wht_amount::text as wht,
-      (b.total - (select sum(x.settled) from bill_payments x
+      (b.total - coalesce((select sum(x.settled) from bill_payments x
         where x.organization_id = p.organization_id and x.bill_id = p.bill_id
-          and x.id <= p.id))::text as left,
+          and x.id <= p.id and ${isLive('x.id')}), 0))::text as left,
+      (select r.reversed_on::text from bill_payment_reversals r
+        where r.organization_id = p.organization_id and r.payment_id = p.id) as reversed_on,
       w.authority::text as authority, w.authority_state as state
     from bill_payments p
     join vendor_bills b on b.organization_id = p.organization_id and b.id = p.bill_id
@@ -109,6 +114,8 @@ async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string) 
     order by w.position`)
   const first = result.rows[0]
   if (!first) throw notFound()
+  // The key sent again after the payment's reversal (decision 0084): say so, never "paid".
+  if (first.reversed_on) return replayedReversedNotice(first.number, first.reversed_on)
   if (!first.settles_rest) return billPartPaidNotice(first.number, first.left)
   const by = [
     ...new Set(

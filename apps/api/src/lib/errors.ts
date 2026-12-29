@@ -315,6 +315,10 @@ export type GuardName =
   | 'bill_payments_balanced'
   | 'vendor_bills_paid_status'
   | 'bill_payments_posted'
+  // Finance slice 9 PR 3 (0113): a payment's reversal and its mirror entry.
+  | 'bill_payment_reversals_append_only'
+  | 'bill_payment_reversals_open'
+  | 'bill_payment_reversals_posted'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

@@ -17,7 +17,7 @@ import { runQueries } from '@/db/run-queries'
 import { receipts } from '@/db/schema'
 import { readCashTile } from '@/modules/ledger/seam'
 import { nairaFirst, toOverdueTotals } from '@/modules/payments/seam'
-import { inCompanies } from './bills/scope'
+import { inCompanies, isLive } from './bills/scope'
 import { collectedRows, monthFigureOf } from './collected'
 import { owedSummary } from './owed-read'
 import { readSpent } from './spent'
@@ -143,7 +143,7 @@ async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOwe
     -- What is left of each bill: its total less what live payments settled (slice 9).
     cross join lateral (
       select b.total - coalesce(sum(p.settled), 0) as left_ngn from bill_payments p
-      where p.organization_id = b.organization_id and p.bill_id = b.id
+      where p.organization_id = b.organization_id and p.bill_id = b.id and ${isLive('p.id')}
     ) o
     where b.organization_id = ${ctx.organizationId}
       and b.status in ('approved', 'part_paid')

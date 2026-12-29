@@ -4057,6 +4057,12 @@ describe('permissions matrix: vendor bills', MATRIX, () => {
             collectionAccountId: id,
           }),
       ],
+      // Decision 0084: reversing a payment is edit, through approval; an unknown one is NOT_FOUND.
+      [
+        'bills.reversePayment',
+        'edit',
+        () => bills.reversePayment({ paymentId: id, billVersion: 1, reason: 'Entered twice' }),
+      ],
       ['vendorTax.get', 'view', () => tax.get({ vendorId: w.vendorId })],
       [
         'vendorTax.update',
