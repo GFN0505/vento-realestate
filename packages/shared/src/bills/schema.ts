@@ -337,6 +337,11 @@ export const billDraftInput = z
     purchaseOrderId: id.optional(),
     /** The bill date as typed: `vatRule` is the rule on it (today when left out). */
     billDate: isoDate.optional(),
+    /**
+     * The draft being edited: its own old-books lines are left out of what `oldBooksBalance`
+     * takes off, so the form can offer them again (ignored unless a draft of this company).
+     */
+    billId: id.optional(),
   })
   .refine((v) => v.entityId !== undefined || v.purchaseOrderId !== undefined, {
     path: ['entityId'],
@@ -365,7 +370,8 @@ export const billDraft = z.object({
   /**
    * What is left to bill from the old books in the company (0080): 2110's balance over every
    * contact, less what draft and waiting old-books lines hold. Invoice from the old books is
-   * offered when > 0. A draft being edited holds its own lines inside this figure.
+   * offered when > 0. With `billId`, that draft's own lines are left out first, then the floor
+   * at 0 applies.
    */
   oldBooksBalance: moneyText.nullable(),
 })

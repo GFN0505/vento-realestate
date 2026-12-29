@@ -26,6 +26,8 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'compliance/record-and-verify-kyc.md': area(['sales'], 'sales', 'subscriptions'),
 
   'finance/add-bank-accounts.md': area(['finance'], 'finance', 'finance_overview'),
+  // Bills have no page Ask links to yet; the overview's You owe opens them.
+  'finance/bills.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),
   'finance/chart-of-accounts.md': area(['finance.ledger'], 'accounting'),
   'finance/clear-held-cash.md': area(['finance'], 'finance', 'receipts'),
   'finance/fx-rates-and-revaluation.md': area(['finance.ledger'], 'accounting'),

@@ -47,6 +47,8 @@ export function billDraftQuery(input: {
   vendorId?: string
   po?: string
   billDate?: string
+  /** Editing a draft: the server leaves its own old-books lines out of what's left. */
+  billId?: string
 }) {
   return orpc.finance.bills.draft.queryOptions({
     input: {
@@ -54,6 +56,7 @@ export function billDraftQuery(input: {
       vendorId: input.vendorId,
       purchaseOrderId: input.po,
       billDate: input.billDate,
+      billId: input.billId,
     },
     staleTime: 0,
     retry: 1,

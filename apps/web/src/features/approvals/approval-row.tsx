@@ -4,7 +4,12 @@ import { StatusBadge } from '@vento/ui/components/status-badge'
 import { Badge } from '@vento/ui/ui/badge'
 import { ageText, amountText, requestState } from './approval-words'
 
-/** The row's look, shared by the list's links (desktop: `?id=`, phones: `/approvals/$id`). */
+/**
+ * The row's look, shared by the list's links (desktop: `?id=`, phones: `/approvals/$id`). The
+ * open row's muted words turn violet on its tint via `aria-current`, whatever its value: the
+ * router writes "page" over our "true" when the address matches exactly (muted grey on the tint
+ * was 4.28:1, under AA).
+ */
 export const approvalRowClass =
   'group flex w-full gap-3 border-b border-l-[3px] border-l-transparent px-4 py-3.5 text-left outline-hidden transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
 
@@ -28,7 +33,7 @@ export function ApprovalRowContent({ row, tab }: { row: ApprovalRequestRow; tab:
             <span className="shrink-0 font-semibold text-[13px] tabular-nums">{amount.main}</span>
           )}
         </span>
-        <span className="truncate text-muted-foreground text-xs group-aria-[current=true]:text-selected-foreground">
+        <span className="truncate text-muted-foreground text-xs group-aria-[current]:text-selected-foreground">
           {tab === 'mine' ? '' : `${row.makerName} · `}“{row.reason}”
         </span>
         <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -39,11 +44,11 @@ export function ApprovalRowContent({ row, tab }: { row: ApprovalRequestRow; tab:
             </StatusBadge>
           )}
           {row.entity && (
-            <span className="truncate text-muted-foreground text-xs group-aria-[current=true]:text-selected-foreground">
+            <span className="truncate text-muted-foreground text-xs group-aria-[current]:text-selected-foreground">
               {row.entity.name}
             </span>
           )}
-          <span className="ml-auto text-muted-foreground text-[11px] tabular-nums group-aria-[current=true]:text-selected-foreground">
+          <span className="ml-auto text-muted-foreground text-[11px] tabular-nums group-aria-[current]:text-selected-foreground">
             {ageText(when)}
           </span>
         </span>

@@ -1,12 +1,13 @@
 import { checked, expect, newBill, openBill, openVoid, test, voidSheet } from '../support/bills'
 
-// Product defects found testing Finance slice 8 PR 3 against real data. Each test states what a
-// person should see and fails until the product does it. Move each into its spec once fixed.
+// Focus and records on bills (Finance slice 8), first found as defects testing PR 3 against real
+// data and fixed in it: the history names the approver, closing Void bill and Tax details returns
+// focus where it started, a voided bill keeps its PO, and an old invoice on 2110 can be billed.
 
 test.setTimeout(240_000)
 test.use({ actionTimeout: 15_000 })
 
-test('BUG: the bill’s history names who approved it, not who recorded it', async ({
+test('the bill’s history names who approved it, not who recorded it', async ({
   signIn,
   fixture,
 }) => {
@@ -18,7 +19,7 @@ test('BUG: the bill’s history names who approved it, not who recorded it', asy
   await expect(history).not.toContainText('Approved by Chidinma Eze')
 })
 
-test('BUG: Void bill returns focus to ⋯ the first time it closes', async ({ signIn, fixture }) => {
+test('Void bill returns focus to ⋯ the first time it closes', async ({ signIn, fixture }) => {
   const page = await signIn('officer')
   const bill = fixture.bills.approved
   await openBill(page, bill.id, bill.number)
@@ -31,7 +32,7 @@ test('BUG: Void bill returns focus to ⋯ the first time it closes', async ({ si
   await expect(more).toBeFocused()
 })
 
-test('BUG: Keep on Void bill returns focus to ⋯', async ({ signIn, fixture }) => {
+test('Keep on Void bill returns focus to ⋯', async ({ signIn, fixture }) => {
   const page = await signIn('officer')
   const bill = fixture.bills.approved
   await openBill(page, bill.id, bill.number)
@@ -46,7 +47,7 @@ test('BUG: Keep on Void bill returns focus to ⋯', async ({ signIn, fixture }) 
   await expect(more).toBeFocused()
 })
 
-test('BUG: a voided bill still names its purchase order', async ({ signIn, fixture }) => {
+test('a voided bill still names its purchase order', async ({ signIn, fixture }) => {
   const page = await signIn('officer')
   const bill = fixture.bills.approved
   await openBill(page, bill.id, bill.number)
@@ -62,7 +63,7 @@ test('BUG: a voided bill still names its purchase order', async ({ signIn, fixtu
   await expect(header).toContainText(fixture.pos.received?.reference ?? '')
 })
 
-test('BUG: an old invoice held on accrued expenses by the opening balances can be billed', async ({
+test('an old invoice held on accrued expenses by the opening balances can be billed', async ({
   signIn,
   fixture,
 }) => {
@@ -76,7 +77,7 @@ test('BUG: an old invoice held on accrued expenses by the opening balances can b
   await expect(page.getByRole('menuitem', { name: 'Invoice from the old books' })).toBeVisible()
 })
 
-test('BUG: closing Tax details returns focus to Edit tax details', async ({ signIn, fixture }) => {
+test('closing Tax details returns focus to Edit tax details', async ({ signIn, fixture }) => {
   const page = await signIn('officer')
   await page.goto(`/vendors/${fixture.vendors.ade}`)
   const edit = page.getByRole('button', { name: 'Edit tax details' })

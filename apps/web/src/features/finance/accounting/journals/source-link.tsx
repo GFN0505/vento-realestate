@@ -7,7 +7,7 @@ import { canView, canViewModule, type NavAccess, navItem } from '@/features/shel
 
 /*
  * An entry's source as a link (Finance slice 4 plan §5 "Sources", §7): a receipt, a sale, a
- * purchase order's delivery or the opening balances. Shown only to someone who can open that
+ * purchase order's delivery, the opening balances or a vendor bill (Finance slice 8). Shown only to someone who can open that
  * module; the page there checks again (cosmetic, plan §5). A removed source has no target.
  */
 
@@ -16,13 +16,19 @@ const MODULE: Readonly<Record<Exclude<SourceTarget['kind'], 'purchase_order'>, P
     receipt: 'finance',
     subscription: 'sales',
     opening_balances: 'accounting',
+    vendor_bill: 'finance',
   }
 
-/** Purchase orders are Projects' sub-page with their own flag (procurement), so their nav item. */
-const canOpen = (access: NavAccess, kind: SourceTarget['kind']): boolean =>
-  kind === 'purchase_order'
-    ? canView(access, navItem('purchase-orders'))
-    : canViewModule(access, MODULE[kind])
+/**
+ * Purchase orders are Projects' sub-page with their own flag (procurement), so their nav item.
+ * Bills are Finance's with their own flag (`finance.vendor_bills`). Also gates the close
+ * checklist's PO and Bills links (cosmetic: the page checks again).
+ */
+export function canOpen(access: NavAccess, kind: SourceTarget['kind']): boolean {
+  if (kind === 'purchase_order') return canView(access, navItem('purchase-orders'))
+  if (kind === 'vendor_bill' && !access.features.has('finance.vendor_bills')) return false
+  return canViewModule(access, MODULE[kind])
+}
 
 export const SOURCE_LINK =
   'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
@@ -88,6 +94,17 @@ export function SourceLink({ target, children, className, fallback = children }:
         <Link
           to="/finance/accounting/books/opening"
           search={{ entity: target.entityId }}
+          preload="intent"
+          className={cls}
+        >
+          {children}
+        </Link>
+      )
+    case 'vendor_bill':
+      return (
+        <Link
+          to="/finance/bills/{-$billId}"
+          params={{ billId: target.billId }}
           preload="intent"
           className={cls}
         >

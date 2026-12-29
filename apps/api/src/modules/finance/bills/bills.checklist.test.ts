@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
+import { waitingJournals } from '@/modules/ledger/close/waiting'
 import { cr, dr, writeEntry } from '@/modules/ledger/ledger.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor, setOverride } from '@/test/factories'
@@ -48,10 +49,10 @@ describe('bills in the close checklist', () => {
       expect(item(l, 'trade_payables')).toMatchObject({
         state: 'done',
         detail: 'Trade payables agree with open bills.',
-        link: { kind: 'account_ledger', accountCode: '2100' },
+        link: { kind: 'bills', entityId: w.victoria.id },
       })
       expect(item(l, 'goods_not_billed')).toMatchObject({ state: 'done' })
-      expect(item(l, 'goods_unbilled')).toMatchObject({ state: 'done', count: 0 })
+      expect(item(l, 'goods_unbilled')).toMatchObject({ state: 'done', count: 0, link: null })
       // February: nothing on 2120 is older than 60 days and unbilled.
       expect(item(await list(tx, w, FEB), 'goods_unbilled')).toMatchObject({ state: 'done' })
     }),
@@ -92,6 +93,7 @@ describe('bills in the close checklist', () => {
           kind: 'bill',
           billId: made.id,
           description: 'Bill BILL-0001 · BUA Distributors Ltd',
+          billNumber: 'BILL-0001',
           on: '2026-12-10',
         }),
       )
@@ -106,6 +108,36 @@ describe('bills in the close checklist', () => {
       expect(feb?.rows[0]?.label).toBe(
         `${w.grn1.reference} · BUA Distributors Ltd · 87 days · on BILL-0001, waiting for approval`,
       )
+      // Both deliveries are on one PO: the item opens it, and each row names it too.
+      expect(feb?.link).toEqual({
+        kind: 'purchase_order',
+        purchaseOrderId: w.po.id,
+        reference: w.po.reference,
+      })
+      expect(feb?.rows.map((r) => r.purchaseOrderId)).toEqual([w.po.id, w.po.id])
+    }),
+  )
+
+  it('counts waiting bills beyond the shown rows apart from journals', T, () =>
+    withRollback(async (tx) => {
+      const w = await rulesWorld(tx)
+      for (const invoiceNumber of ['BUA-INV-1', 'BUA-INV-2']) {
+        const file = await w.invoiceFile()
+        const made = await w
+          .client()
+          .finance.bills.create(
+            w.poBill(
+              { invoiceNumber, invoiceTotal: '10535000.00', invoiceFileId: file.id },
+              { quantity: '1000' },
+            ),
+          )
+        await w.client().finance.bills.send({ id: made.id, version: made.version, reason: REASON })
+      }
+      const span = { from: '2026-12-01', through: DEC }
+      const out = await waitingJournals(tx, w.org.id, w.victoria.id, span, 1)
+      expect(out.rows).toHaveLength(1)
+      expect(out).toMatchObject({ more: 1, moreBills: 1 })
+      expect((await list(tx, w)).waitingMoreBills).toBe(0)
     }),
   )
 

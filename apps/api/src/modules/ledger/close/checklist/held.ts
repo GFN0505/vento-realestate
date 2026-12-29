@@ -20,6 +20,7 @@ export type Delivery = {
   reference: string
   vendorId: string
   projectId: string
+  purchaseOrderId: string
   receivedOn: string
   /** What the builders post: each phase's accepted value, phases worth nothing left out. */
   value: string
@@ -45,6 +46,7 @@ export async function deliveries(
     reference: string
     vendor_id: string
     project_id: string
+    purchase_order_id: string
     received_on: string
     value: string
     covered: boolean
@@ -62,7 +64,7 @@ export async function deliveries(
       group by gl.receipt_id, pl.phase_id
       having sum(gl.value) > 0
     )
-    select g.id, g.reference, g.vendor_id, g.project_id, g.received_on::text,
+    select g.id, g.reference, g.vendor_id, g.project_id, g.purchase_order_id, g.received_on::text,
       coalesce((select sum(p.value) from phases p where p.receipt_id = g.id), 0)::text as value,
       rl.outcome = 'covered' as covered, re.entry_date::text as posted_on, rl.entry_id,
       case when vl.outcome = 'covered' then ${lagosDay('g.reversed_at')}
@@ -83,6 +85,7 @@ export async function deliveries(
     reference: r.reference,
     vendorId: r.vendor_id,
     projectId: r.project_id,
+    purchaseOrderId: r.purchase_order_id,
     receivedOn: r.received_on,
     value: r.value,
     covered: r.covered,

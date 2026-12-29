@@ -161,9 +161,13 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
         target: null,
       }
     case 'vendor_bill':
-      // "Bill BILL-0001" for the entry and its void's mirror. No link target yet: the bill page
-      // and its target kind arrive with the bills web (slice 8 PR 3), which adds both.
-      return r ? { label: billSourceLabel(String(r.number)), target: null } : removed
+      // "Bill BILL-0001" for the entry and its void's mirror; both open the bill.
+      return r
+        ? {
+            label: billSourceLabel(String(r.number)),
+            target: { kind: 'vendor_bill', billId: r.id },
+          }
+        : removed
   }
 }
 

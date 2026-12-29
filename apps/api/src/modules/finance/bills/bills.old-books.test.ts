@@ -65,6 +65,26 @@ describe('invoices from the old books', () => {
     }),
   )
 
+  it('a draft being edited gets its own hold back from the server, and only a draft', T, () =>
+    withRollback(async (tx) => {
+      const w = await rulesWorld(tx)
+      await w.oldBooksOpening('3000000.00')
+      const a = await w.client().finance.bills.create(oldBill(w, 'OLD-1', '3000000.00'))
+      const draft = (billId: string) =>
+        w.client().finance.bills.draft({ entityId: w.victoria.id, billId })
+      expect(await left(w)).toBe('0.00')
+      expect((await draft(a.id)).oldBooksBalance).toBe('3000000.00')
+      // Sent, it's no longer the form's to change: its hold stays taken off.
+      const file = await w.invoiceFile()
+      const { entityId: _e, ...fields } = oldBill(w, 'OLD-1', '3000000.00')
+      const withFile = await w
+        .client()
+        .finance.bills.update({ ...fields, invoiceFileId: file.id, id: a.id, version: a.version })
+      await w.client().finance.bills.send({ id: a.id, version: withFile.version, reason: REASON })
+      expect((await draft(a.id)).oldBooksBalance).toBe('0.00')
+    }),
+  )
+
   it('an approved bill is inside the 2110 balance, never counted twice', T, () =>
     withRollback(async (tx) => {
       const w = await rulesWorld(tx)

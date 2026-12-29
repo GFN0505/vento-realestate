@@ -116,6 +116,23 @@ export async function readBillDraft(
       : null,
     billDate: today,
     dueDate: addDays(today, BILL_DUE_DAYS),
-    oldBooksBalance: Decimal.max(await oldBooksLeft(tx, org, company.id, null), 0).toFixed(2),
+    oldBooksBalance: Decimal.max(
+      await oldBooksLeft(tx, org, company.id, await ownDraft(tx, org, company.id, input.billId)),
+      0,
+    ).toFixed(2),
   }
+}
+
+/** The edited bill, when it's a draft of this company: only then are its own lines left out. */
+async function ownDraft(
+  tx: DbOrTx,
+  organizationId: string,
+  entityId: string,
+  billId: string | undefined,
+): Promise<string | null> {
+  if (!billId) return null
+  const result = await tx.execute<{ id: string }>(sql`
+    select id from vendor_bills where organization_id = ${organizationId}
+      and entity_id = ${entityId} and id = ${billId} and status = 'draft'`)
+  return result.rows[0]?.id ?? null
 }

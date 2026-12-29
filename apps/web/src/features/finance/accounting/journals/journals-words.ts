@@ -100,6 +100,7 @@ export const SOURCE_ACTIONS: Readonly<Record<SourceTarget['kind'], string>> = {
   subscription: 'Open subscription',
   purchase_order: 'Open purchase order',
   opening_balances: 'Open opening balances',
+  vendor_bill: 'Open bill',
 }
 
 /** An instant as Lagos reads it: "12 Dec 2026, 10:41". */

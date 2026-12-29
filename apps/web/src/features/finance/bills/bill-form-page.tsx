@@ -52,7 +52,12 @@ export function BillFormPage({ search = {}, bill, onReload }: Props) {
   const editPo = bill?.match?.purchaseOrder.id
   const ready = entityId !== undefined || poId !== undefined
   const draft = useQuery({
-    ...billDraftQuery({ entityId: poId ? undefined : entityId, vendorId, po: poId }),
+    ...billDraftQuery({
+      entityId: poId ? undefined : entityId,
+      vendorId,
+      po: poId,
+      billId: bill?.id,
+    }),
     enabled: ready,
   })
   const goods = useQuery({ ...unbilledQuery(editPo ?? '', bill?.id), enabled: Boolean(editPo) })

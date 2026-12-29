@@ -35,6 +35,8 @@ export const CLOSE_COPY = {
   lockThrough: 'Lock through',
   late: 'Deliveries posted after their month',
   waiting: 'Journals waiting for approval',
+  waitingBills: 'Bills waiting for approval',
+  waitingBoth: 'Waiting for approval',
   seeRequest: 'See the request',
   stops: 'Stops',
   stillAllowed: 'Still allowed',
@@ -186,4 +188,16 @@ export function eventText(e: LockEvent): { months: string; line: string } {
       ? `approved by ${e.approvedBy}`
       : e.by
   return { months: e.span.label, line: `Reopened ${dueDateText(day)}, ${by}` }
+}
+
+/** The waiting section's heading: journals, bills (Finance slice 8) or both, rows beyond too. */
+export function waitingHeading(list: {
+  waiting: readonly { kind: 'post' | 'reverse' | 'bill' }[]
+  waitingMore: number
+  waitingMoreBills: number
+}): string {
+  const bills = list.waiting.filter((w) => w.kind === 'bill').length + list.waitingMoreBills
+  const all = list.waiting.length + list.waitingMore
+  if (bills === 0) return CLOSE_COPY.waiting
+  return bills === all ? CLOSE_COPY.waitingBills : CLOSE_COPY.waitingBoth
 }

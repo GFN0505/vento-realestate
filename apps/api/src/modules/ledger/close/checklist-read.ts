@@ -97,6 +97,7 @@ export async function closeChecklistOf(ctx: ChecklistCtx, input: Input): Promise
       late,
       waiting: waiting.rows,
       waitingMore: waiting.more,
+      waitingMoreBills: waiting.moreBills,
     }
   })
 }

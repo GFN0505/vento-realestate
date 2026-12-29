@@ -63,18 +63,8 @@ async function tradePayables(tx: DbOrTx, scope: CheckScope): Promise<CheckResult
       subscriptionId: null,
     })),
     more: Math.max(0, ds.length - MAX_ROWS),
-    // The bills list link arrives with the bills web (PR 4); until then, 2100's ledger.
-    link: account
-      ? {
-          kind: 'account_ledger',
-          entityId: scope.entityId,
-          accountId: account.id,
-          accountCode: account.code,
-          accountName: account.name,
-          from: scope.span.from,
-          to: scope.span.through,
-        }
-      : null,
+    // Bills for the company, on To pay: the open bills this check holds 2100 against.
+    link: { kind: 'bills', entityId: scope.entityId },
   }
 }
 

@@ -1,4 +1,5 @@
 import {
+  type CheckLink,
   CLOSE_CHECK_TITLES,
   Decimal,
   daysBetween,
@@ -9,9 +10,8 @@ import {
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { uuidArray } from '../../openings/sql'
-import { goodsOnce, onGrniAt } from './held'
+import { type Delivery, goodsOnce, onGrniAt } from './held'
 import type { CheckResult, CheckScope, CloseCheckDef } from './registry'
-import { roleAccounts } from './sums'
 
 // Goods received over 60 days ago with no bill (Finance slice 8 plan §5 "Close checklist", spec
 // item 5): each delivery still on 2120 as at the span's last day, received 60 days or more before
@@ -40,6 +40,21 @@ async function vendorNames(tx: DbOrTx, organizationId: string, ids: readonly str
     select id, name from contacts
     where organization_id = ${organizationId} and id = any(${uuidArray([...new Set(ids)])})`)
   return new Map(result.rows.map((r) => [r.id, r.name]))
+}
+
+/** The purchase order behind every open delivery, when there's only one. */
+async function onePoLink(
+  tx: DbOrTx,
+  organizationId: string,
+  open: readonly { d: Delivery }[],
+): Promise<CheckLink | null> {
+  const ids = new Set(open.map((x) => x.d.purchaseOrderId))
+  const [only] = ids
+  if (ids.size !== 1 || !only) return null
+  const result = await tx.execute<{ reference: string }>(sql`
+    select reference from purchase_orders where organization_id = ${organizationId} and id = ${only}`)
+  const reference = result.rows[0]?.reference
+  return reference ? { kind: 'purchase_order', purchaseOrderId: only, reference } : null
 }
 
 async function goodsUnbilled(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {
@@ -74,7 +89,6 @@ async function goodsUnbilled(tx: DbOrTx, scope: CheckScope): Promise<CheckResult
     shown.map((x) => x.d.vendorId),
   )
   const total = old.reduce((t, x) => t.plus(x.left), new Decimal(0))
-  const grni = (await roleAccounts(tx, scope.organizationId, ['grni'])).get('grni') ?? null
   return {
     state: old.length === 0 ? 'done' : 'open',
     title: CLOSE_CHECK_TITLES.goods_unbilled,
@@ -90,20 +104,12 @@ async function goodsUnbilled(tx: DbOrTx, scope: CheckScope): Promise<CheckResult
       ),
       amount: x.left.toFixed(2),
       subscriptionId: null,
+      purchaseOrderId: x.d.purchaseOrderId,
     })),
     more: Math.max(0, old.length - MAX_ROWS),
-    // The bills list link arrives with the bills web (PR 4); until then, 2120's ledger.
-    link: grni
-      ? {
-          kind: 'account_ledger',
-          entityId: scope.entityId,
-          accountId: grni.id,
-          accountCode: grni.code,
-          accountName: grni.name,
-          from: scope.span.from,
-          to: scope.span.through,
-        }
-      : null,
+    // Every open delivery on one purchase order: that PO, where Record bill starts the bill.
+    // Spread over several, each row opens its own PO instead.
+    link: await onePoLink(tx, scope.organizationId, old),
   }
 }
 

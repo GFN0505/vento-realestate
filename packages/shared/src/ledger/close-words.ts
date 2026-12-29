@@ -141,6 +141,22 @@ export function waitingJournalsText(span: MonthSpan, count: number): string {
   return `${plural(count, 'journal', 'journals')} dated in ${monthsText(span)} ${is} waiting for approval. If ${it} approved after the lock, ${expires}.`
 }
 
+/** "28 Nov" (a waiting bill's day; the month's heading names the year). */
+const dayMonthText = (day: string): string => dueDateText(day).replace(/ \d{4}$/, '')
+
+/**
+ * (Finance slice 8) A bill waiting for approval, dated in the months a lock covers, after its
+ * number. Locking touches no request: only an approval after the lock expires it (the bill goes
+ * back to draft); a month reopened first lets it post as normal.
+ */
+export function waitingBillTail(on: string): string {
+  return `is waiting for approval and dated ${dayMonthText(on)}. If it's approved after the lock, its request expires and the bill goes back to draft.`
+}
+
+/** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, …" */
+export const waitingBillText = (number: string, on: string): string =>
+  `${number} ${waitingBillTail(on)}`
+
 /** Lock many's notice: "November 2026 locked for 2 companies", with any skipped after. */
 export function lockManyNotice(
   span: string,

@@ -229,4 +229,41 @@ describe('New bill', () => {
     expect(call.search({ entity: 'x' })).toEqual({ entity: 'x', sheet: 'send' })
     expect(api.send).not.toHaveBeenCalled()
   })
+
+  it('editing a draft offers its own old-books line again from the server’s figure', async () => {
+    const po = billFixture().lines[0]
+    if (!po) throw new Error('The fixture has a line')
+    const old = {
+      ...po,
+      id: '0193a000-0000-7000-8000-000000000a12',
+      position: 2,
+      kind: 'old_books' as const,
+      description: 'Old invoice LRC-090',
+      unit: null,
+      quantity: null,
+      rate: null,
+      poRate: null,
+      purchaseOrderLineId: null,
+      project: null,
+      phase: null,
+      amount: '1000000.00',
+    }
+    // The server left this draft's own ₦1,000,000.00 out of what's held (`billId`).
+    const draft = { ...draftFixture(), oldBooksBalance: '1000000.00' }
+    renderWithMe(
+      <BillForm
+        draft={draft}
+        vendor={vendorTaxFixture()}
+        goods={unbilledFixture()}
+        bill={billFixture({ lines: [po, old] })}
+        onChangeStart={null}
+      />,
+      FINANCE,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Old invoice LRC-090' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(
+      await screen.findByRole('menuitem', { name: 'Invoice from the old books' }),
+    ).toBeVisible()
+  })
 })
