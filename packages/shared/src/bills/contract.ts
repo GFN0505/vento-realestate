@@ -17,6 +17,7 @@ import {
   vendorTaxDetails,
   vendorTaxInput,
   voidBillInput,
+  voidBillResult,
 } from './schema'
 
 // Finance slice 8 (plan §4, §6): bills and vendor tax details, on `finance.vendor_bills`. Bills
@@ -54,10 +55,12 @@ export const billsContract = {
    */
   send: bills.input(sendBillInput).output(sendBillResult),
   /**
-   * finance.edit. A waiting bill's request is cancelled first; an approved one posts the mirror.
-   * CONFLICT `stale`, `bill_void`, `bill_paid`, `books_locked`.
+   * finance.edit. A draft or waiting bill is voided at once (a waiting bill's request cancelled
+   * first). An approved one's void goes for approval (`finance.bill.void`, decision 0082, never
+   * without a rule); the last approval posts the mirror. CONFLICT `stale`, `bill_void`,
+   * `bill_paid`, `void_pending`, `books_locked`, and the engine's `no_rule`, `no_approver`.
    */
-  void: bills.input(voidBillInput).output(bill),
+  void: bills.input(voidBillInput).output(voidBillResult),
   /**
    * finance.view. A 5-minute link to the bill's invoice, always a download (decision 0025),
    * audited. NOT_FOUND without an attached invoice.

@@ -527,6 +527,11 @@ export const AUDIT_ACTIONS = [
   'finance.bill.approved',
   'finance.bill.sent_back',
   'finance.bill.voided',
+  // Finance slice 8 PR 5 (decision 0082): a void of an approved bill was asked for (metadata the
+  // request and the reason), and a void request ended without voiding it (rejected, expired or
+  // cancelled: `ended`, `endedReason`, the rejection's comment). Target the bill.
+  'finance.bill.void_requested',
+  'finance.bill.void_ended',
   // Finance slice 8 PR 2: a 5-minute download link to a bill's invoice file was issued (the
   // vendor's PDF or photo). Target the bill; metadata the company, never the link.
   'finance.bill.invoice_link_issued',

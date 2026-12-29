@@ -1,9 +1,10 @@
 import { Decimal, toMoneyString } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { BILL_TARGET, BILL_VOID_ACTION } from './approvals-keys'
 
 // The bills seam (Finance slice 8 plan §5 "isBilled"): the only file other modules may import from
-// `modules/finance/bills` (src/test/module-boundaries.test.ts). Reads only.
+// `modules/finance/bills` (src/test/module-boundaries.test.ts). Reads only; `voidWaitingFor` also locks.
 
 /**
  * Whether a bill that isn't void takes any line of the delivery: Projects refuses to reverse it
@@ -54,4 +55,23 @@ export async function billedOnPo(
     amount: toMoneyString(result.rows.reduce((t, r) => t.plus(r.amount), new Decimal(0))),
     lines: result.rows.map((r) => ({ purchaseOrderLineId: r.po_line_id, quantity: r.quantity })),
   }
+}
+
+/**
+ * Slice 9's payment seam (decision 0082): the pending void request of an approved bill, if any.
+ * A payment must refuse while one waits (`billVoidPendingMessage`), taking the organization lock
+ * and this request FOR UPDATE before the bill, as bills.void does.
+ */
+export async function voidWaitingFor(
+  tx: DbOrTx,
+  organizationId: string,
+  billId: string,
+): Promise<string | null> {
+  const result = await tx.execute<{ id: string }>(sql`
+    select q.id from approval_requests q
+    where q.organization_id = ${organizationId} and q.action_key = ${BILL_VOID_ACTION}
+      and q.subject_type = ${BILL_TARGET} and q.subject_id = ${billId} and q.status = 'pending'
+    for update
+  `)
+  return result.rows[0]?.id ?? null
 }

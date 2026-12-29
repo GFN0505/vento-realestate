@@ -842,6 +842,16 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     named('Came back: bill', 'A bill came back'),
   ),
   'finance.bill.voided': s('finance', 'Voided a bill', named('Voided bill', 'Voided a bill')),
+  'finance.bill.void_requested': s(
+    'finance',
+    'Asked to void a bill',
+    named('Asked to void bill', 'Asked to void a bill'),
+  ),
+  'finance.bill.void_ended': s(
+    'finance',
+    "A bill's void wasn't approved",
+    named('Void not approved: bill', "A bill's void wasn't approved"),
+  ),
   'finance.bill.invoice_link_issued': s(
     'finance',
     "Opened a bill's invoice",

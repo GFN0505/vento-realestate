@@ -17,14 +17,14 @@ import { BillFacts } from './bill-facts'
 import { BillHeader, type BillHeaderActions } from './bill-header'
 import { BillHistory } from './bill-history'
 import { BillLines, BillMatch } from './bill-match'
-import { BillCameBack, BillVoided, BillWaiting } from './bill-notes'
+import { BillCameBack, BillVoidEnded, BillVoided, BillVoidWaiting, BillWaiting } from './bill-notes'
 import { BillVendor } from './bill-vendor'
 import { billQuery } from './bills-queries'
 import type { BillsSearch } from './bills-search'
 import { BILLS_COPY } from './bills-words'
 import { useBillSend } from './use-bill-send'
 import { useBillsAddress } from './use-bills-address'
-import { backToHeader, useSendFromAddress } from './use-send-from-address'
+import { backToHeader, useSendFromAddress, useVoidFromAddress } from './use-send-from-address'
 import { LazyVoidBill } from './void-bill-lazy'
 
 const back =
@@ -100,6 +100,7 @@ function LoadedBill({ bill, sheet }: { bill: Bill; sheet?: BillsSearch['sheet'] 
   const sender = useBillSend(() => address.closeSheet())
   const draft = bill.status === 'draft'
   useSendFromAddress(sheet === 'send', bill, sender, address.closeSheet)
+  useVoidFromAddress(sheet === 'void', bill, address.closeSheet)
   const came = bill.cameBack && bill.cameBack.kind !== 'cancelled'
   const unattached = draft && bill.can.edit && !bill.can.send
   const step = billStep(bill.status)
@@ -121,7 +122,9 @@ function LoadedBill({ bill, sheet }: { bill: Bill; sheet?: BillsSearch['sheet'] 
     <>
       <BillHeader bill={bill} actions={actions} />
       <BillWaiting bill={bill} />
+      <BillVoidWaiting bill={bill} />
       <BillCameBack bill={bill} />
+      <BillVoidEnded bill={bill} />
       <BillVoided bill={bill} />
       {step && <ProcurementSteps steps={STEPS} {...step} />}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

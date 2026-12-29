@@ -1,5 +1,6 @@
-import type { Bill } from '@vento/shared'
+import { type Bill, billVoidPendingMessage } from '@vento/shared'
 import { useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import type { useBillSend } from './use-bill-send'
 
 /**
@@ -36,4 +37,27 @@ export function backToHeader(event: Event) {
   if (!back) return
   event.preventDefault()
   back.focus()
+}
+
+/**
+ * `?sheet=void` on a bill that can't be voided now (already void, paid, or its void waiting for
+ * approval): drops it from the address once, on arrival, saying why when a void already waits.
+ * Only on arrival: after sending, the bill's void waits while the address still says void.
+ */
+export function useVoidFromAddress(asked: boolean, bill: Bill, close: () => void) {
+  const latest = useRef({ bill, close })
+  latest.current = { bill, close }
+  const checked = useRef(false)
+  useEffect(() => {
+    if (!asked) {
+      checked.current = false
+      return
+    }
+    if (checked.current) return
+    checked.current = true
+    const { bill: b, close: c } = latest.current
+    if (b.can.void) return
+    c()
+    if (b.voidWaiting) toast.info(billVoidPendingMessage(b.number))
+  }, [asked])
 }

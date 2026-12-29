@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import { lockBooksForTest } from '@/test/lock-books'
-import { grniFor, rulesWorld, sentAndApproved } from './bills.approve.test-world'
+import { grniFor, rulesWorld, sentAndApproved, voidAsTunde } from './bills.approve.test-world'
 import { companyBalances, posting, rows, waiting } from './bills.edges.test-world'
 
 // Void at its edges (slice 8 plan §2 rule 13): the void's day in a locked month, a locked bill
@@ -19,18 +19,25 @@ function monthEnd() {
 }
 
 describe('bills.void edges', () => {
-  it('an approved bill: refused when today is in a locked month; nothing changes', T, () =>
-    withRollback(async (tx) => {
-      const w = await rulesWorld(tx)
-      const { id } = await sentAndApproved(w, tx)
-      const row = await w.billRow(id)
-      await lockBooksForTest(tx, w.org, w.victoria.id, monthEnd())
-      await expect(
-        w.client().finance.bills.void({ id, version: row.version, reason: WHY }),
-      ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'books_locked' } })
-      expect(await w.billRow(id)).toMatchObject({ status: 'approved', version: row.version })
-      expect(await posting(tx, w.org.id, id, 'voided')).toEqual([])
-    }),
+  it(
+    'an approved bill: asking is refused when today is in a locked month; nothing changes',
+    T,
+    () =>
+      withRollback(async (tx) => {
+        const w = await rulesWorld(tx)
+        const { id } = await sentAndApproved(w, tx)
+        const row = await w.billRow(id)
+        await lockBooksForTest(tx, w.org, w.victoria.id, monthEnd())
+        await expect(
+          w.client().finance.bills.void({ id, version: row.version, reason: WHY }),
+        ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'books_locked' } })
+        expect(await w.billRow(id)).toMatchObject({ status: 'approved', version: row.version })
+        expect(await posting(tx, w.org.id, id, 'voided')).toEqual([])
+        const asked = await tx.execute(sql`select 1 from approval_requests
+        where organization_id = ${w.org.id} and subject_id = ${id}
+          and action_key = 'finance.bill.void'`)
+        expect(asked.rows).toEqual([])
+      }),
   )
 
   it('a draft and a waiting bill in a locked month can still be voided', T, () =>
@@ -45,7 +52,7 @@ describe('bills.void edges', () => {
       await lockBooksForTest(tx, w.org, w.victoria.id, monthEnd())
       for (const b of [draft, sent]) {
         const v = await w.client().finance.bills.void({ id: b.id, version: b.version, reason: WHY })
-        expect(v.status).toBe('void')
+        expect(v.bill.status).toBe('void')
       }
     }),
   )
@@ -58,14 +65,20 @@ describe('bills.void edges', () => {
         tx,
         w.poBill({ invoiceTotal: '21285000.40' }, { rate: '9900' }),
       )
-      const row = await w.billRow(id)
-      await w.client().finance.bills.void({ id, version: row.version, reason: WHY })
+      await voidAsTunde(w, tx, id, WHY)
       const r = await tx.execute<Record<string, unknown>>(sql`
         select v.entry_date::text as day, v.reason, v.reverses_entry_id = o.id as reverses
         from journal_entries v join journal_entries o
           on o.source_id = v.source_id and o.event = 'recorded'
         where v.organization_id = ${w.org.id} and v.source_id = ${id} and v.event = 'voided'`)
       expect(r.rows).toEqual([{ day: lagosTodayIso(), reason: WHY, reverses: true }])
+      // The mirror names the void's approval request (decision 0082).
+      const named = await tx.execute<{ action_key: string }>(sql`
+        select q.action_key from journal_entries v
+        join approval_requests q on q.organization_id = v.organization_id
+          and q.id = v.approval_request_id
+        where v.organization_id = ${w.org.id} and v.source_id = ${id} and v.event = 'voided'`)
+      expect(named.rows).toEqual([{ action_key: 'finance.bill.void' }])
       const recorded = rows(await posting(tx, w.org.id, id))
       expect(rows(await posting(tx, w.org.id, id, 'voided'))).toEqual(
         recorded.map((l) => [l[0], l[2], l[1]]),

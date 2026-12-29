@@ -8,13 +8,26 @@ const WORDS: Readonly<Record<BillEvent['kind'], { title: string; mark: TimelineM
   sent: { title: 'Sent for approval by', mark: 'event' },
   sent_back: { title: 'Sent back by', mark: 'rejected' },
   approved: { title: 'Approved by', mark: 'done' },
+  void_asked: { title: 'Void requested by', mark: 'event' },
+  void_ended: { title: 'Void request closed by', mark: 'rejected' },
   voided: { title: 'Voided by', mark: 'rejected' },
+}
+
+/** The system (an asker who left, a timeout) is no one to name. */
+const SYSTEM = 'System'
+
+/** A void request's ending (decision 0082) reads as how it ended; older rows lack `ended`. */
+function titleOf(e: BillEvent): string {
+  if (e.kind !== 'void_ended' || !e.ended) return `${WORDS[e.kind].title} ${e.by}`
+  if (e.ended === 'rejected') return `Void rejected by ${e.by}`
+  if (e.ended === 'expired') return 'Void request expired'
+  return e.by === SYSTEM ? 'Void request cancelled' : `Void request cancelled by ${e.by}`
 }
 
 /**
  * What happened to the bill, newest first (board VendorBill's detail archetype): recorded,
- * changed, sent, sent back, approved, voided, with each one's words. While it waits, who it waits
- * for leads.
+ * changed, sent, sent back, approved, a void requested and how it ended, voided, with each one's
+ * words. While it or its void waits, who it waits for leads.
  */
 export function BillHistory({ bill }: { bill: Bill }) {
   const events = [...bill.history].sort((a, b) => b.at.localeCompare(a.at))
@@ -27,6 +40,14 @@ export function BillHistory({ bill }: { bill: Bill }) {
         History
       </h2>
       <ol className="flex flex-col px-4 py-4 sm:px-5">
+        {bill.voidWaiting && (
+          <TimelineItem
+            mark="now"
+            title={`Void waiting for ${bill.voidWaiting.waitingFor ?? 'approval'}`}
+            spoken={`Void waiting for ${bill.voidWaiting.waitingFor ?? 'approval'}`}
+            last={events.length === 0}
+          />
+        )}
         {bill.waiting && (
           <TimelineItem
             mark="now"
@@ -37,12 +58,12 @@ export function BillHistory({ bill }: { bill: Bill }) {
         )}
         {events.map((e, i) => {
           const w = WORDS[e.kind]
-          const title = `${w.title} ${e.by}`
+          const title = titleOf(e)
           const detail = e.note ? (e.note.startsWith('“') ? e.note : `“${e.note}”`) : undefined
           const meta = formatDate(e.at)
           return (
             <TimelineItem
-              key={`${e.kind}-${e.at}`}
+              key={`${e.kind}-${e.at}-${e.by}-${e.ended ?? ''}`}
               mark={w.mark}
               title={title}
               meta={meta}

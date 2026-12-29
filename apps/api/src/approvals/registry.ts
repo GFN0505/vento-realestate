@@ -1,5 +1,6 @@
 import type { ApprovalActionKey } from '@vento/shared'
 import { billApprovalPlugin } from '@/modules/finance/bills/approvals'
+import { billVoidPlugin } from '@/modules/finance/bills/void-approval'
 import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
 import { reopenPlugin } from '@/modules/ledger/close/approvals'
@@ -37,5 +38,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'finance.journal.post': registerPlugin(journalPlugin),
     'finance.period.reopen': registerPlugin(reopenPlugin),
     'finance.bill.approve': registerPlugin(billApprovalPlugin),
+    'finance.bill.void': registerPlugin(billVoidPlugin),
   }
 }

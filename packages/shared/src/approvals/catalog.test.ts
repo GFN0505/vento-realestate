@@ -132,6 +132,7 @@ describe('approvals catalog', () => {
       'finance.journal.post',
       'finance.period.reopen',
       'finance.bill.approve',
+      'finance.bill.void',
     ])
   })
 
@@ -323,8 +324,9 @@ describe('approvals catalog', () => {
       'finance.journal.post',
       'finance.period.reopen',
       'finance.bill.approve',
+      'finance.bill.void',
     ])
-    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => k !== 'finance.bill.approve'))
+    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => !k.startsWith('finance.bill.')))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
   })
 
@@ -341,5 +343,22 @@ describe('approvals catalog', () => {
     })
     const label = { title: 'Bill', recordLabel: 'BILL-0001', amountText: '₦21,070,000.00' }
     expect(meta.approveLabel(label)).toBe('Approve ₦21,070,000.00 bill')
+  })
+
+  it('voids an approved bill on Finance or an Owner, refused with no rule (decision 0082)', () => {
+    const meta = APPROVAL_ACTIONS['finance.bill.void']
+    expect(meta).toMatchObject({
+      module: 'finance',
+      companyLevel: true,
+      feature: 'finance.vendor_bills',
+      hasAmount: true,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+    })
+    const label = { title: 'Void', recordLabel: 'BILL-0001', amountText: '₦2,107,000.00' }
+    expect(meta.approveLabel(label)).toBe('Void ₦2,107,000.00 bill')
+    expect(meta.approveLabel({ ...label, amountText: null })).toBe('Approve void')
   })
 })

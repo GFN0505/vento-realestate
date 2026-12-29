@@ -15,6 +15,9 @@ import type { StatusTone } from '@vento/ui/components/status-badge'
  * "entity" (decision 0018); money always with its currency, never a float.
  */
 
+/** Voiding an approved bill (decision 0082): its own approval action. */
+export const BILL_VOID = 'finance.bill.void'
+
 export const BILLS_COPY = {
   title: 'Bills',
   newBill: 'New bill',
@@ -33,6 +36,14 @@ export const BILLS_COPY = {
   offline: 'You’re offline. Save when you’re back online; what you typed stays.',
   tooLarge: 'Amount is too large',
   makerNote: 'Whoever made or changed it can’t approve it.',
+  askerNote: 'Whoever asked can’t approve it.',
+  sendVoid: 'Send for approval',
+  sendVoidOffline: 'You’re offline. Send it when you’re back online.',
+  voidOffline: 'You’re offline. Void it when you’re back online.',
+  addRule: 'Add a rule in Approval rules.',
+  voidWaiting: 'Void waiting',
+  voidStaysApproved: 'The bill stays approved and in the books.',
+  addApprover: 'Add another approver to the rule.',
   attachFirst: 'Attach the invoice to send this bill for approval.',
 } as const
 

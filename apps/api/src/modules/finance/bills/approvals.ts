@@ -43,7 +43,7 @@ export { BILL_ACTION, BILL_TARGET, type BillPayload, billPayload } from './appro
 type BillForApproval = { id: string; entity_id: string }
 
 /** The bill in the caller's companies; null outside them or the organization. */
-async function billForApproval(
+export async function billForApproval(
   tx: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
   billId: string,

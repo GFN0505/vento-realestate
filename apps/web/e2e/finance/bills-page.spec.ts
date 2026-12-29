@@ -12,13 +12,14 @@ import {
   voidSheet,
 } from '../support/bills'
 
-// A bill's page (Finance slice 8 PR 3): Void before and after approval, a stale edit, a came-back
+// A bill's page (Finance slice 8 PRs 3 and 5): Void before approval, asking to void after it
+// (decision 0082; approving it is bills-void.spec.ts), a stale edit, a came-back
 // bill, Cancel request, the WHT preview for a small business and the invoice download.
 
 test.setTimeout(240_000)
 test.use({ actionTimeout: 15_000 })
 
-test('voiding an approved bill reverses its entry and frees what it billed', async ({
+test('voiding an approved bill asks for approval, and its asker can cancel it', async ({
   signIn,
   fixture,
 }) => {
@@ -28,9 +29,11 @@ test('voiding an approved bill reverses its entry and frees what it billed', asy
   await checked(page)
   await openVoid(page, bill.number)
   const sheet = voidSheet(page, bill.number)
-  await expect(sheet).toContainText(/JE-\d{4} is reversed in the books today/)
-  await expect(sheet).toContainText('₦2,107,000.00')
-  await expect(sheet).toContainText('What it billed on the PO is free to bill again.')
+  await expect(sheet).toContainText('Nothing changes until someone else approves.')
+  await expect(sheet).toContainText(
+    /Then ₦2,107,000\.00 comes off what you owe .+, JE-\d{4} is reversed on that date, and what it billed on the PO can be billed again\./,
+  )
+  await expect(sheet.getByText(/^Needs approval by /)).toBeVisible()
   await expect(page).toHaveURL(/sheet=void/)
   await checked(page)
 
@@ -46,19 +49,46 @@ test('voiding an approved bill reverses its entry and frees what it billed', asy
   await expect(page).not.toHaveURL(/sheet=void/)
 
   await openVoid(page, bill.number)
-  await sheet.getByRole('button', { name: `Void ${bill.number}` }).click()
+  const send = sheet.getByRole('button', { name: 'Send for approval' })
+  await send.click()
   await expect(sheet.getByText('Say why in at least 3 characters')).toBeVisible()
   await expect(sheet.getByLabel('Reason')).toBeFocused()
   await sheet.getByLabel('Reason').fill('Recorded against the wrong PO')
-  await sheet.getByRole('button', { name: `Void ${bill.number}` }).click()
-  await expect(toastOf(page, `${bill.number} voided`)).toBeVisible()
+  await send.click()
+  await expect(toastOf(page, /for approval/)).toBeVisible()
   await expect(sheet).toBeHidden()
 
-  await expect(page.getByText(/Voided .* by Chidinma Eze/).first()).toBeVisible()
-  await expect(page.getByText('“Recorded against the wrong PO”').first()).toBeVisible()
-  await expect(page.getByText(/JE-\d{4} reverses its entry/)).toBeVisible()
+  // Waiting: still approved and in the books, with who asked and why; no second void.
+  const banner = page.getByRole('region', { name: 'Void' })
+  await expect(banner).toContainText('Void waiting for approval')
+  await expect(banner).toContainText('Requested by Chidinma Eze · “Recorded against the wrong PO”')
+  await expect(banner).toContainText('Whoever asked can’t approve it.')
+  await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Lines' })).toContainText('200 bags × ₦9,800.00')
+  await checked(page)
+
+  // An old ?sheet=void link while the void waits: dropped, saying why.
+  await page.goto(`/finance/bills/${bill.id}?sheet=void`)
+  await expect(toastOf(page, /already waiting for approval/)).toBeVisible()
+  await expect(page).not.toHaveURL(/sheet=void/)
+  await expect(sheet).toBeHidden()
+
+  // Bills shows it under Approved, on every tab it's on.
+  for (const tab of ['/finance/bills', '/finance/bills?chip=all']) {
+    await page.goto(tab)
+    await expect(page.getByText('Void waiting').first()).toBeVisible()
+  }
+  await openBill(page, bill.id, bill.number)
+
+  // The asker cancels it: the bill is as it was, and can be voided again.
+  await banner.getByRole('button', { name: 'Cancel request' }).click()
+  await expect(banner).toBeHidden()
+  // The button is gone: focus is on the bill's title, not lost to the page.
+  await expect(page.locator('main h1')).toBeFocused()
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeVisible()
+  await expect(
+    page.getByText('Void request cancelled by Chidinma Eze', { exact: true }),
+  ).toBeVisible()
   await checked(page)
 })
 

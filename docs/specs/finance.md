@@ -283,6 +283,7 @@ A new **Accounting** permission module (Q10): `accounting` is added to the `perm
 | Create a bill, record a bill payment or remittance, import a statement, resolve unmatched money | `finance.create` | Owner, Admin, Finance |
 | Edit vendor tax details; void a bill; ask to connect Paystack | `finance.edit` | Owner, Admin, Finance |
 | Approve a bill | `finance.approve`, in the rule, not the maker | Owner, Admin, Finance |
+| Approve voiding an approved bill (decision 0082) | `finance.approve`, in the rule, not whoever asked | Owner, Admin, Finance |
 | See Accounting (journals, chart, trial balance, balance sheet, FX rates, between companies, books settings) | `accounting.view`, company-level | Owner, Admin, Finance |
 | Draft a journal, record a bank item, run revaluation, add FX rates | `accounting.create` | Owner, Admin, Finance |
 | Edit the chart, books settings and opening draft; lock months | `accounting.edit` | Owner, Admin, Finance |
@@ -297,6 +298,7 @@ Registered with the engine (0024, 0026). All refuse with no rule (money or the b
 | `finance.journal.post` | Post a manual journal (and its reversal) | `accounting` · `finance.ledger` | Total debits, ₦ | `refuse` | Finance or Owner | 5 |
 | `finance.period.reopen` | Reopen a month | `accounting` · `finance.close` | – | `sole_owner` | Owner | 6 |
 | `finance.bill.approve` | Approve a bill | `finance` · `finance.vendor_bills` | Bill total, ₦ | `refuse` | Finance or Owner (owners may add an Owner step above ₦10,000,000) | 8 |
+| `finance.bill.void` | Void an approved bill (decision 0082) | `finance` · `finance.vendor_bills` | Bill total, ₦ | `refuse` | Finance or Owner; not whoever asked | 8 (PR 5) |
 | `finance.paystack.connect` | Connect or change Paystack | `finance` · `finance.paystack` | – | `sole_owner` | Owner | 11 |
 - `describe`: the company, lines with accounts and "Balanced"; for a bill, vendor, invoice, lines with PO and GRN quantities, any price or VAT difference, VAT treatment and the WHT that will apply; for a reopen, the months and what posted since the lock; for Paystack, the company, mode and settlement account (never a key). `excluded`: the maker ("You drafted this journal, so someone else approves it."). `execute` re-checks: month open, accounts active, opening lines unchanged (else StaleError), Paystack row still pending.
 - Recording a bill payment, a remittance, a bank item and a revaluation are **not** approvals (Q8, Q11).

@@ -10,6 +10,7 @@ import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { BILL_TARGET, BILL_VOID_ACTION } from './approvals-keys'
 import { waitingSteps } from './requests'
 import { inCompanies } from './scope'
 
@@ -42,6 +43,7 @@ type Row = {
   status: BillRow['status']
   po_reference: string | null
   approval_request_id: string | null
+  void_waiting: boolean
 }
 
 function filters(ctx: Pick<ServiceContext, 'organizationId' | 'member'>, input: Input): SQL {
@@ -87,7 +89,11 @@ export async function listBills(
     select b.id, b.number, b.entity_id, e.name as company_name, b.vendor_id,
       c.name as vendor_name, b.invoice_number, b.invoice_date::text, b.bill_date::text,
       b.due_date::text, b.total::text, b.status::text as status, o.reference as po_reference,
-      b.approval_request_id
+      b.approval_request_id,
+      (b.status::text = 'approved' and exists (select 1 from approval_requests q
+        where q.organization_id = b.organization_id and q.action_key = ${BILL_VOID_ACTION}
+          and q.subject_type = ${BILL_TARGET} and q.subject_id = b.id
+          and q.status = 'pending')) as void_waiting
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
     join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
@@ -125,6 +131,7 @@ export async function listBills(
         r.status === 'waiting' && r.approval_request_id
           ? (steps.get(r.approval_request_id) ?? null)
           : null,
+      voidWaiting: r.void_waiting === true,
     }),
   )
   return toPage(items, input, counted.rows[0]?.n ?? 0)

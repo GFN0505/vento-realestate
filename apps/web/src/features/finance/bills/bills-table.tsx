@@ -4,7 +4,7 @@ import { StatusBadge } from '@vento/ui/components/status-badge'
 import { formatDate, todayInLagos } from '@vento/ui/lib/format'
 import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
-import { billBadge } from './bills-words'
+import { BILLS_COPY, billBadge } from './bills-words'
 
 const th =
   'h-10 px-3 text-left align-middle font-semibold text-xs text-muted-foreground uppercase tracking-[0.04em] first:pl-5 last:pr-5'
@@ -132,6 +132,7 @@ export function BillsTable({ rows, companies }: { rows: readonly BillRow[]; comp
                       {r.waitingFor}
                     </span>
                   )}
+                  {r.voidWaiting && <VoidWaiting />}
                 </td>
               </tr>
             )
@@ -139,6 +140,15 @@ export function BillsTable({ rows, companies }: { rows: readonly BillRow[]; comp
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** Under Approved: the bill's void waits for approval (decision 0082). */
+function VoidWaiting() {
+  return (
+    <span className="mt-1 block truncate font-medium text-status-amber-fg text-xs">
+      {BILLS_COPY.voidWaiting}
+    </span>
   )
 }
 
@@ -160,7 +170,10 @@ export function BillsCards({ rows }: { rows: readonly BillRow[] }) {
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start justify-between gap-2">
                   <span className="min-w-0 truncate font-semibold text-sm">{r.vendor.name}</span>
-                  <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+                  <span className="flex shrink-0 flex-col items-end">
+                    <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+                    {r.voidWaiting && <VoidWaiting />}
+                  </span>
                 </span>
                 <span className={cn('text-base', totalClass(r))}>{moneyText(r.total, 'NGN')}</span>
                 <span className="text-xs">
