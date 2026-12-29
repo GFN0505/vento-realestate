@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from '@vento/shared'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import type { DbOrTx } from '@/db/client'
 import { approvalRequests, receipts } from '@/db/schema'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
@@ -28,6 +29,30 @@ async function appliedTo(w: RescheduleWorld, receiptId: string) {
 async function instalment2On(w: RescheduleWorld, sub: string, offset: number) {
   const row = (await w.rows(sub)).find((r) => r.label === 'Instalment 2')
   await w.shift(sub, daysBetween(row?.dueOn ?? TODAY, addDays(TODAY, offset)))
+}
+
+/**
+ * Puts every row of the sale on the 1st of its own month, with instalment 2 in this month, so it
+ * is the only row due this month on any day. Shifting the schedule by a number of days can't: at a
+ * month end instalment 1 or 3 lands in the same month.
+ */
+async function instalment2ThisMonth(tx: DbOrTx, w: RescheduleWorld, sub: string) {
+  const row = (await w.rows(sub)).find((r) => r.label === 'Instalment 2')
+  const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
+  const months = monthOf(TODAY) - monthOf(row?.dueOn ?? TODAY)
+  await tx.execute(sql`set local session_replication_role = replica`)
+  await tx.execute(sql`update schedule_rows
+    set due_on = (date_trunc('month', due_on) + make_interval(months => ${months}::int))::date
+    where organization_id = ${w.org.id} and subscription_id = ${sub}`)
+  await tx.execute(sql`set local session_replication_role = origin`)
+}
+
+/** The labels of the sale's live rows due this month. */
+async function dueThisMonth(w: RescheduleWorld, sub: string) {
+  const rows = await w.rows(sub)
+  return rows
+    .filter((r) => !r.voidedAt && r.dueOn.startsWith(TODAY.slice(0, 7)))
+    .map((r) => r.label)
 }
 
 describe('per-receipt reads after a split', T, () => {
@@ -96,7 +121,8 @@ describe('per-row reads after a split', T, () => {
     withRollback(async (tx) => {
       const w = await rescheduleWorld(tx)
       const { sub } = await w.partPaid('A-02', [INSTALMENT, '1000000.00'])
-      await instalment2On(w, sub, 0)
+      await instalment2ThisMonth(tx, w, sub)
+      expect(await dueThisMonth(w, sub)).toEqual(['Instalment 2'])
       const home = () => w.client(w.aisha.user).client.finance.home({})
       // Instalment 2 (₦2,479,167.00) fell due this month, ₦1,000,000.00 of it paid.
       expect((await home()).collected).toMatchObject({
@@ -104,6 +130,7 @@ describe('per-row reads after a split', T, () => {
         paidOfDuePercent: 40,
       })
       await w.reschedule(sub, { months: 12, nextDueOn: NEXT })
+      expect(await dueThisMonth(w, sub)).toEqual(['Instalment 2'])
       expect((await home()).collected).toMatchObject({
         dueThisMonthNgn: '1000000.00',
         paidOfDuePercent: 100,
