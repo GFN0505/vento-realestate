@@ -22,10 +22,21 @@ describe('audit trail', () => {
       for (const statement of [
         sql`update audit_events set actor_name = 'x' where organization_id = ${org.id}`,
         sql`delete from audit_events where organization_id = ${org.id}`,
-        sql`truncate audit_events`,
       ]) {
-        await expect(tx.transaction((inner) => inner.execute(statement))).rejects.toThrow()
+        await expect(tx.transaction((inner) => inner.execute(statement))).rejects.toMatchObject({
+          cause: { message: 'audit events are append-only' },
+        })
       }
+      // TRUNCATE is checked in the catalogue, not run: it takes an ACCESS EXCLUSIVE lock before
+      // its trigger fires, so it waits for every parallel test that has written an audit event.
+      // The trigger calls the function the two statements above have just shown to refuse.
+      const truncate = await tx.execute(sql`
+        select p.proname as function
+        from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+        where t.tgrelid = 'audit_events'::regclass and t.tgname = 'audit_events_no_truncate'
+          and t.tgenabled <> 'D' and (t.tgtype & 2) <> 0 and (t.tgtype & 32) <> 0
+      `)
+      expect(truncate.rows).toEqual([{ function: 'audit_events_append_only' }])
     }))
 
   it('drops keys that could hold a personal ID number, as a backstop (decision 0041)', () => {
