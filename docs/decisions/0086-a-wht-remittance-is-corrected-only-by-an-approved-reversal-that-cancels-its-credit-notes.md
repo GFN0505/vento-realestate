@@ -1,7 +1,7 @@
 # 0086 · A WHT remittance is corrected only by an approved reversal, which cancels its credit notes
 
 - **Date:** 2026-12-29
-- **Status:** proposed ([Finance slice 10 plan](../plans/finance-slice-10.md) §13 Q3). Follows 0024, 0026, 0056, 0084 and [0085](0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md).
+- **Status:** accepted 29 Dec 2026 by the owner ([Finance slice 10 plan](../plans/finance-slice-10.md) §13 Q3). Follows 0024, 0026, 0056, 0084 and [0085](0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md).
 
 ## Context
 A remittance records what the company paid the NRS or a state IRS and issues a credit note for each payment it covers. People will still record one with the wrong reference, day, account or company. Entries are never edited, a manual journal on 2310 would leave the credit notes and the Taxes page saying the tax was remitted, and a payment on a live remittance can't be reversed (0085). Recording a remittance needs no approval (spec Q8: it records what the bank already paid), but undoing one moves a tax liability and cancels documents vendors may already hold.

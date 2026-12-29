@@ -1,6 +1,6 @@
 # Plan: Finance, slice 10 (Taxes, WHT remittance and credit notes)
 
-- **Status:** proposed 29 Dec 2026, for the owner's answers to [§13](#13-questions-for-the-owner) and decisions 0085–0086. The statutory rows in §3 marked *needs confirmation* wait for the owner's accountant (spec Q15). `finance.tax` stays at `internal` until then.
+- **Status:** accepted 29 Dec 2026: the owner accepted all four [§13](#13-questions-for-the-owner) recommendations and decisions 0085–0086. The statutory rows in §3 marked *needs confirmation* wait for the owner's accountant (spec Q15). `finance.tax` stays at `internal` until then.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 10 (`finance.tax`, relabelled "Taxes"; SCREENS "Taxes · WHT credit note")
   - *Taxes, remittance and credit notes (slice 10)*
@@ -17,7 +17,7 @@
   - Decision [0084](../decisions/0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md), Consequences: "Slice 10 must refuse to reverse a payment whose WHT is remitted or on an issued credit note, or define a credit note's cancellation first."
   - `payment-reversal-approval.ts` header: "From slice 10, also that its WHT isn't remitted."
 - **Decisions relied on:** 0005 and 0015 (statutory rules are platform data), 0012 (composite keys), 0024/0026 (approvals; refuse with no rule), 0037 (documents from a frozen snapshot, stored once), 0041 and 0081 (an individual's tax ID sealed; last 4 only), 0045 (documents and emails in the developer's branding, no Vento mark), 0056 (posts once per source and event), 0057 (start freeze), 0059 (posting roles), 0062 and 0083 (WHT per line at payment; who receives it), 0063 and 0075 (locks refused at the source), **0064** (the record is the queue; in-process follow-ups and a cron sweep), **0065** (`WHT-CN` numbered per company), 0072 (reports from lines), 0076 (registered checks), **0084** (a payment is corrected only by an approved reversal).
-- **New decisions (proposed):**
+- **New decisions (accepted 29 Dec 2026):**
   - [0085](../decisions/0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md) WHT is remitted per company, authority and month over the payments recorded by then; credit notes are issued at remittance; a remitted payment is never reversed. Amends 0084's consequence.
   - [0086](../decisions/0086-a-wht-remittance-is-corrected-only-by-an-approved-reversal-that-cancels-its-credit-notes.md) A WHT remittance is corrected only by an approved reversal, which cancels its credit notes.
 - **Built on:** this branch, which carries the whole of slice 9 (PRs #152–#157; migrations 0110–0113). PR 1 rebases on `main` once #157 merges.

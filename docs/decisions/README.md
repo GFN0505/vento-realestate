@@ -90,5 +90,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0082](0082-voiding-a-posted-bill-is-maker-checker.md) | Voiding a posted bill is maker-checker | accepted 29 Dec 2026 (owner); built in Finance slice 8 PR 5 (29 Dec 2026) |
 | [0083](0083-the-small-company-wht-exemption-belongs-to-the-paying-company-and-a-declared-small-supplier-is-a-dated-rule.md) | The small-company WHT exemption belongs to the paying company, and a declared small supplier is a dated rule (amends 0062) | accepted 29 Dec 2026 (Finance slice 9 plan, Q1, Q2, Q4); built in Finance slice 9 (values unverified until the accountant confirms) |
 | [0084](0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md) | A bill payment is corrected only by an approved reversal | accepted 29 Dec 2026 (Finance slice 9 plan, Q3); built in Finance slice 9 |
+| [0085](0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md) | WHT is remitted per company, authority and month, and a remitted payment is never reversed | accepted 29 Dec 2026 (Finance slice 10 plan, Q1–Q2) |
+| [0086](0086-a-wht-remittance-is-corrected-only-by-an-approved-reversal-that-cancels-its-credit-notes.md) | A WHT remittance is corrected only by an approved reversal that cancels its credit notes | accepted 29 Dec 2026 (Finance slice 10 plan, Q3) |
 
 Template: [0000-template.md](0000-template.md)
