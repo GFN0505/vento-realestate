@@ -47,25 +47,34 @@ export const receiptFx = z.strictObject({
   date: isoDate,
 })
 
-export const recordReceiptInput = z.strictObject({
-  subscriptionId: id,
-  amount: money.refine((v) => new Decimal(v).gt(0), { message: 'Enter an amount above zero' }),
-  /** The currency the person typed in: the plan's (Release 1), refused otherwise. */
-  currency,
-  receivedOn: isoDate,
-  method: z.enum(RECEIPT_METHODS),
-  collectionAccountId: id,
-  bankReference: text(BANK_REFERENCE_MAX, 'reference').nullish(),
-  note: text(RECEIPT_NOTE_MAX, 'note').nullish(),
-  fx: receiptFx.nullish(),
-  /** `allocationDigest` of the preview the person confirmed. */
-  expectedAllocation: z.string().min(1).max(20_000),
-  /** **Record anyway** on a possible duplicate: the receipt it matched. */
-  duplicateOf: id.nullish(),
-  emailReceipt: z.boolean(),
-  /** The sheet's own key: sending the same one again returns the first receipt. */
-  requestKey: z.uuid().nullish(),
-})
+/** A receipt's rate can't be from a day after the money came in (Finance slice 7 PR 3). */
+export const FX_DATE_AFTER_RECEIVED_MESSAGE =
+  "The rate's date can't be after the day the money came in. Pick that day or an earlier one."
+
+export const recordReceiptInput = z
+  .strictObject({
+    subscriptionId: id,
+    amount: money.refine((v) => new Decimal(v).gt(0), { message: 'Enter an amount above zero' }),
+    /** The currency the person typed in: the plan's (Release 1), refused otherwise. */
+    currency,
+    receivedOn: isoDate,
+    method: z.enum(RECEIPT_METHODS),
+    collectionAccountId: id,
+    bankReference: text(BANK_REFERENCE_MAX, 'reference').nullish(),
+    note: text(RECEIPT_NOTE_MAX, 'note').nullish(),
+    fx: receiptFx.nullish(),
+    /** `allocationDigest` of the preview the person confirmed. */
+    expectedAllocation: z.string().min(1).max(20_000),
+    /** **Record anyway** on a possible duplicate: the receipt it matched. */
+    duplicateOf: id.nullish(),
+    emailReceipt: z.boolean(),
+    /** The sheet's own key: sending the same one again returns the first receipt. */
+    requestKey: z.uuid().nullish(),
+  })
+  .refine((v) => !v.fx || v.fx.date <= v.receivedOn, {
+    path: ['fx', 'date'],
+    message: FX_DATE_AFTER_RECEIVED_MESSAGE,
+  })
 export type RecordReceiptInput = z.input<typeof recordReceiptInput>
 export type RecordReceiptParsed = z.output<typeof recordReceiptInput>
 

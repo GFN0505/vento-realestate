@@ -61,7 +61,9 @@ export function CheckRow({ check }: { check: CloseCheck }) {
             {check.more > 0 && <li className="text-muted-foreground">and {check.more} more</li>}
           </ul>
         )}
-        {check.link && <CheckLinkTo link={check.link}>{checkLinkText(check.link)}</CheckLinkTo>}
+        {check.link && (
+          <CheckLinkTo link={check.link}>{checkLinkText(check.link, check.state)}</CheckLinkTo>
+        )}
       </div>
     </li>
   )
@@ -116,8 +118,17 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
         </Link>
       )
     case 'revaluation':
-      // The revaluation page ships with Finance slice 7 PR 4; until then the item says what to do
-      // in its detail and offers no link to a page that isn't there.
-      return null
+      // The run page for the company and month-end (Finance slice 7); a run there refreshes the
+      // checklist, so coming back shows the item done.
+      return (
+        <Link
+          to="/finance/accounting/revaluation"
+          search={{ entity: link.entityId, on: link.on }}
+          preload="intent"
+          className={LINK}
+        >
+          {children}
+        </Link>
+      )
   }
 }

@@ -1,3 +1,4 @@
+import { Decimal } from '../common/decimal'
 import type { Currency } from '../common/schemas'
 import { dueDateText, moneyText } from '../payments/words'
 import { FX_RATE_SOURCE_LABELS, type FxRateSource } from '../sales/catalog'
@@ -5,7 +6,7 @@ import { monthLabel, monthName } from './month-lock'
 
 // FX rates and revaluation in words (Finance slice 7 plan §4, §7; spec UI copy "FX rates";
 // decisions 0077 and 0078). The server's refusals and notices and the screens share them, so
-// both say the same thing. Calendar parts only: no money arithmetic here.
+// both say the same thing. Calendar parts and signs only: amounts are worked out elsewhere.
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -36,7 +37,7 @@ export const FX_RATES_EDIT_ACTION = 'change FX rates'
 
 /** Under *Source* on the Add rate sheet (plan Q1; the accountant confirms the figure). */
 export const CBN_SOURCE_HELP =
-  'CBN official: for US dollars the NFEM rate the CBN publishes for the day; for pounds and euros its central rate.'
+  'CBN: for US dollars the NFEM rate the CBN publishes for the day; for pounds and euros its central rate.'
 
 export const RATE_IN_FUTURE_MESSAGE = "Rates can't be dated after today."
 
@@ -60,8 +61,10 @@ export const rateJumpMessage = (o: {
   percent: string
   above: boolean
   previous: { rate: string; date: string }
+  /** The rate compared with is for a later day (a rate added for a past day). */
+  later?: boolean
 }): string =>
-  `${nairaRateText(o.rate)} is ${o.percent}% ${o.above ? 'above' : 'below'} the last ${o.currency} rate, ${nairaRateText(o.previous.rate)} on ${fxDayText(o.previous.date)}. Add it anyway?`
+  `${nairaRateText(o.rate)} is ${o.percent}% ${o.above ? 'above' : 'below'} the ${o.later ? 'next' : 'last'} ${o.currency} rate, ${nairaRateText(o.previous.rate)} on ${fxDayText(o.previous.date)}. Add it anyway?`
 
 /** "RCT-0031 used this rate, so it can't be changed. Withdraw it and add the right one." */
 export const rateUsedMessage = (usedBy: string): string =>
@@ -103,7 +106,9 @@ export const noRecentRateText = (currency: string, days: number): string =>
   `${currency} · No rate in the last ${days} days`
 
 /** Record receipt, once the rate differs from the CBN rate offered: "differs from CBN by 2.1%". */
-export const differsFromCbnText = (percent: string): string => `differs from CBN by ${percent}%`
+export const differsFromCbnText = (percent: string): string =>
+  // A rate a hair off reads "under 0.1%", never "0.0%" beside an Edited badge.
+  `differs from CBN by ${percent === '0.0' ? 'under 0.1' : percent}%`
 
 export const RATE_EDITED_BADGE = 'Edited'
 
@@ -254,13 +259,14 @@ export const REVALUATION_ACCOUNT_OFF_FALLBACK =
 /**
  * The close checklist's revaluation item (decision 0078): a rate missing wins, then a balance too
  * large to work out at the rate, then what would move.
- * "1 foreign balance isn't at the 31 Dec 2026 rate · ₦189,000.00".
+ * "1 foreign balance isn't at the 31 Dec 2026 rate · net gain ₦189,000.00".
  */
 export function revaluationCheckText(o: {
   through: string
   units: number
   changed: number
-  total: string
+  /** The differences' net, signed (debit-positive: positive is a gain). */
+  net: string
   missing: readonly string[]
   tooLarge?: { account: string; currency: string } | null
 }): string {
@@ -270,7 +276,10 @@ export function revaluationCheckText(o: {
   const day = fxDayText(o.through)
   if (o.changed === 0) return `Foreign balances are at the ${day} rate.`
   const what = o.changed === 1 ? "foreign balance isn't" : "foreign balances aren't"
-  return `${o.changed} ${what} at the ${day} rate · ${moneyText(o.total, 'NGN')}`
+  // The net, as the run page totals it: a gain credits FX gains, a loss debits them.
+  const net = new Decimal(o.net)
+  const sign = net.isZero() ? 'net' : net.isNegative() ? 'net loss' : 'net gain'
+  return `${o.changed} ${what} at the ${day} rate · ${sign} ${moneyText(net.abs().toFixed(2), 'NGN')}`
 }
 
 /** The checklist link's words: "Revalue at 31 Dec 2026". */

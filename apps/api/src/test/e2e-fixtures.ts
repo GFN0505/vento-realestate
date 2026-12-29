@@ -1853,9 +1853,11 @@ async function createPeriodLockFixture(option?: string) {
  * Receipts (payments slice 2 PR 7): the subscriptions fixture plus the companies' bank accounts,
  * Tunde Bakare's sale behind on its instalments and Kelechi's ₦6m in cash held for AML review,
  * all recorded by Aisha (Finance). Adaeze's A-14 and Chidi's B-02 stay offered: the specs record
- * their deposits.
+ * their deposits. `fx` adds the golden thread's CBN GBP rate (seed-fx.ts: Chidi's sale rate, dated
+ * today), so Record receipt offers it (Finance slice 7).
  */
-async function createReceiptsFixture() {
+async function createReceiptsFixture(option?: string) {
+  if (option !== undefined && option !== 'fx') throw new Error('Use: receipts [fx]')
   const fixture = await createSubscriptionsFixture()
   const { db } = await import('@/db/client')
   const { env } = await import('@/env')
@@ -1879,7 +1881,133 @@ async function createReceiptsFixture() {
     storage: createStorage(env),
     skipUnits: ['A-14', 'B-02'],
   })
+  if (option === 'fx') {
+    const { seedFx } = await import('@/db/seed-fx')
+    await seedFx(db, {
+      organizationId: fixture.organizationId,
+      aisha: await person(people.finance?.email),
+      storage: createStorage(env),
+    })
+  }
   return fixture
+}
+
+/**
+ * FX rates (Finance slice 7 PR 3): the receipts fixture (Chidi's pound sale on Parkview B-02 still
+ * offered, the companies' bank accounts) with no FX rates, plus Kemi Ade (Accounting view only)
+ * and Ifeanyi Okafor (Finance, Victoria Gardens only: adds rates, can't change them). `many`
+ * adds 55 old manual euro rates at ₦1,690.00 (a day each, from 300 days ago), for the pages; none
+ * is in a 7-day window, so today's strip is unchanged. All figures fictional.
+ */
+async function createFxRatesFixture(option?: string) {
+  if (option !== undefined && option !== 'many') throw new Error('Use: fx-rates [many]')
+  const fixture = await createReceiptsFixture()
+  // Aisha is in `members` from the land fixture; the narrowed type doesn't say so.
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const { db } = await import('@/db/client')
+  const { users } = await import('@/db/schema')
+  const { eq, sql } = await import('drizzle-orm')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const { accountingOnlyMember } = await import('./e2e-ledger-views')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  } as Parameters<typeof f.createMember>[1]
+  const kemi = await passwordUser(db, 'Kemi Ade', 'e2e.fx.reader')
+  await accountingOnlyMember(db, fixture.organizationId, kemi.id)
+  const ifeanyi = await passwordUser(db, 'Ifeanyi Okafor', 'e2e.fx.limited')
+  await f.createMember(db, org, {
+    role: 'finance',
+    user: ifeanyi,
+    entityIds: [fixture.entities.victoria.id],
+  })
+  if (option === 'many') {
+    const [aisha] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, people.finance?.email ?? ''))
+    if (!aisha) throw new Error('The fx-rates fixture has no Aisha')
+    await db.execute(sql`
+      insert into fx_rates (organization_id, currency, rate_date, rate, source, entered_by_user_id)
+      select ${fixture.organizationId}, 'EUR', (now() at time zone 'Africa/Lagos')::date - (300 - n),
+        1690, 'manual', ${aisha.id}
+      from generate_series(0, 54) as n
+    `)
+  }
+  return {
+    ...fixture,
+    members: {
+      ...fixture.members,
+      reader: { email: kemi.email, name: kemi.name },
+      oneCompany: {
+        email: ifeanyi.email,
+        name: ifeanyi.name,
+        totpSecret: await turnOnTwoStep(ifeanyi.email),
+      },
+    },
+  }
+}
+
+/**
+ * Revaluation (Finance slice 7 PR 4, J-FIN-08 step 2): the receipts fixture with Parkview's books
+ * started 30 Sep 2026, Temitope Ogunleye's pound sale paid and cancelled in October (refunds payable
+ * £11,340.00), Chidi Eze's £12,600.00 deposit on 12 Oct, and the CBN GBP rate of 30 Oct 2026
+ * (e2e-fx-revaluation.ts says what the books hold), plus Kemi Ade (Accounting view only) and
+ * Ifeanyi Okafor (Finance, Victoria Gardens only). All figures fictional.
+ */
+async function createFxRevaluationFixture() {
+  const fixture = await createReceiptsFixture()
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const { db } = await import('@/db/client')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const { fxRevaluationExtras } = await import('./e2e-fx-revaluation')
+  const { accountingOnlyMember } = await import('./e2e-ledger-views')
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The revaluation fixture is missing ${email}`)
+    return u
+  }
+  const companies = await fxRevaluationExtras(db, {
+    organizationId: fixture.organizationId,
+    aisha: await person(people.finance?.email),
+    grace: await person(people.sales?.email),
+    owner: await person(people.owner?.email),
+  })
+  const kemi = await passwordUser(db, 'Kemi Ade', 'e2e.reval.reader')
+  await accountingOnlyMember(db, fixture.organizationId, kemi.id)
+  // Ifeanyi Okafor: Finance, Victoria Gardens only (Parkview is out of his scope).
+  const f = await import('./factories')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  } as Parameters<typeof f.createMember>[1]
+  const ifeanyi = await passwordUser(db, 'Ifeanyi Okafor', 'e2e.reval.limited')
+  await f.createMember(db, org, {
+    role: 'finance',
+    user: ifeanyi,
+    entityIds: [fixture.entities.victoria.id],
+  })
+  return {
+    ...fixture,
+    companies,
+    members: {
+      ...fixture.members,
+      reader: { email: kemi.email, name: kemi.name },
+      oneCompany: {
+        email: ifeanyi.email,
+        name: ifeanyi.name,
+        totpSecret: await turnOnTwoStep(ifeanyi.email),
+      },
+    },
+  }
 }
 
 /**
@@ -2640,9 +2768,11 @@ async function main() {
     sales: createSalesFixture,
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,
-    receipts: createReceiptsFixture,
+    receipts: () => createReceiptsFixture(arg),
     allocations: () => createAllocationsFixture(arg),
     'period-lock': () => createPeriodLockFixture(arg),
+    'fx-rates': () => createFxRatesFixture(arg),
+    'fx-revaluation': createFxRevaluationFixture,
     ask: createAskFixture,
     costs: () => costsFixture(arg, arg2),
   }

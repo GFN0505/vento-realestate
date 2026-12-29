@@ -24,7 +24,7 @@ describe('revaluation words', () => {
   })
 
   it('says the checklist item four ways, a missing rate first', () => {
-    const at = { through: '2026-12-31', units: 2, changed: 1, total: '189000.00' }
+    const at = { through: '2026-12-31', units: 2, changed: 1, net: '189000.00' }
     expect(revaluationCheckText({ ...at, missing: ['GBP'] })).toBe(
       'Add the GBP closing rate for 31 Dec 2026 first.',
     )
@@ -35,10 +35,13 @@ describe('revaluation words', () => {
       'Foreign balances are at the 31 Dec 2026 rate.',
     )
     expect(revaluationCheckText({ ...at, missing: [] })).toBe(
-      "1 foreign balance isn't at the 31 Dec 2026 rate · ₦189,000.00",
+      "1 foreign balance isn't at the 31 Dec 2026 rate · net gain ₦189,000.00",
     )
-    expect(revaluationCheckText({ ...at, changed: 2, missing: [] })).toBe(
-      "2 foreign balances aren't at the 31 Dec 2026 rate · ₦189,000.00",
+    expect(revaluationCheckText({ ...at, changed: 2, net: '-54000.5', missing: [] })).toBe(
+      "2 foreign balances aren't at the 31 Dec 2026 rate · net loss ₦54,000.50",
+    )
+    expect(revaluationCheckText({ ...at, changed: 2, net: '0.00', missing: [] })).toBe(
+      "2 foreign balances aren't at the 31 Dec 2026 rate · net ₦0.00",
     )
   })
 
@@ -61,7 +64,7 @@ describe('revaluation words', () => {
   })
 
   it('says a figure too large before saying balances are at the rate', () => {
-    const at = { through: '2026-12-31', units: 1, changed: 0, total: '0.00', missing: [] }
+    const at = { through: '2026-12-31', units: 1, changed: 0, net: '0.00', missing: [] }
     expect(
       revaluationCheckText({
         ...at,

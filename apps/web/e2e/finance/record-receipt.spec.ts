@@ -1,8 +1,10 @@
+import { dayText, lagosToday } from '../support/fx-rates'
 import { expect, openSubscription, recordSheetOf, test, toastOf } from '../support/receipts'
 import { runCommand } from '../support/sign-in'
 
 // J-FIN-01 (payments slice 2): Aisha (Finance) records the money that comes in. The preview shows
-// where it goes, the deposit makes the sale active, a pound plan takes its rate, a repeat is
+// where it goes, the deposit makes the sale active, a pound plan is offered the CBN rate (Finance
+// slice 7), a repeat is
 // caught, and cash at the limit is held until someone else (Ngozi, Compliance) clears it.
 
 test.setTimeout(120_000)
@@ -48,24 +50,34 @@ test("Adaeze's deposit and legal fee: the preview, then the sale goes active and
   await expect(sheet).toBeHidden()
 })
 
-test("Chidi's pound deposit takes the rate, its source and date, and shows the naira", async ({
-  signIn,
-}) => {
-  const page = await signIn('finance')
-  await openSubscription(page, 'Chidi Eze')
-  await page.getByRole('button', { name: 'Record receipt' }).click()
-  const sheet = recordSheetOf(page)
-  await sheet.getByLabel('Amount').fill('12600')
-  // The sale's rate is carried over in one line; Edit opens the fields.
-  await expect(sheet.getByText(/^₦[\d,]+(\.\d+)?\/£$/)).toBeVisible()
-  await sheet.getByRole('button', { name: 'Edit the exchange rate' }).click()
-  await sheet.getByLabel(/^FX rate/).fill('1960')
-  await sheet.getByLabel('Source').selectOption({ index: 1 })
-  await sheet.getByRole('radio', { name: 'Foreign transfer' }).click()
-  await sheet.getByLabel('Reference').fill('SWIFT-CE-12600')
-  await sheet.getByRole('button', { name: 'Record £12,600.00 (≈ ₦24,696,000) receipt' }).click()
-  await expect(toastOf(page, /RCT-\d{4} · .+ recorded/)).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Payments' }).getByText('£12,600.00')).toBeVisible()
+test.describe('with the seeded CBN rate', () => {
+  test.use({ fx: true })
+
+  test("Chidi's pound deposit is offered the CBN rate, and an edited rate is marked", async ({
+    signIn,
+  }) => {
+    const page = await signIn('finance')
+    await openSubscription(page, 'Chidi Eze')
+    await page.getByRole('button', { name: 'Record receipt' }).click()
+    const sheet = recordSheetOf(page)
+    await sheet.getByLabel('Amount').fill('12600')
+    // The CBN rate the seed adds (his sale's rate, dated today) is offered in one line.
+    await expect(sheet.getByText('₦1,960/£')).toBeVisible()
+    await expect(sheet.getByText(`CBN · ${dayText(lagosToday())}`, { exact: true })).toBeVisible()
+    await sheet.getByRole('button', { name: 'Edit the exchange rate' }).click()
+    await sheet.getByLabel(/^FX rate/).fill('1999.20')
+    await expect(sheet.getByText('Edited')).toBeVisible()
+    await expect(sheet.getByText('differs from CBN by 2.0%')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Use CBN rate' }).click()
+    await expect(sheet.getByText('Edited')).toHaveCount(0)
+    await sheet.getByRole('radio', { name: 'Foreign transfer' }).click()
+    await sheet.getByLabel('Reference').fill('SWIFT-CE-12600')
+    await sheet.getByRole('button', { name: 'Record £12,600.00 (≈ ₦24,696,000) receipt' }).click()
+    await expect(toastOf(page, /RCT-\d{4} · .+ recorded/)).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'Payments' }).getByText('£12,600.00'),
+    ).toBeVisible()
+  })
 })
 
 test('Record receipt from ⌘K picks the subscription first', async ({ signIn }) => {

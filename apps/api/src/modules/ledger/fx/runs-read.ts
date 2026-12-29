@@ -38,6 +38,7 @@ type SummaryRow = {
 
 type RateRow = {
   revaluation_id: string
+  currency: FxCurrency
   fx_rate_id: string
   fx_rate: string
   fx_rate_source: FxRateSource
@@ -48,7 +49,7 @@ const iso = (v: string | Date) => new Date(v).toISOString()
 
 /** The rates each run used, labelled as at its date, A–Z by currency. */
 async function ratesOf(tx: DbOrTx, organizationId: string, runs: readonly SummaryRow[]) {
-  const out = new Map<string, RateRef[]>()
+  const out = new Map<string, (RateRef & { currency: FxCurrency })[]>()
   if (runs.length === 0) return out
   const ids = sql.join(
     runs.map((r) => sql`${r.id}::uuid`),
@@ -66,6 +67,7 @@ async function ratesOf(tx: DbOrTx, organizationId: string, runs: readonly Summar
     const refs = out.get(r.revaluation_id) ?? []
     const rate = { source: r.fx_rate_source, date: r.fx_rate_date }
     refs.push({
+      currency: r.currency,
       id: r.fx_rate_id,
       rate: r.fx_rate,
       source: r.fx_rate_source,

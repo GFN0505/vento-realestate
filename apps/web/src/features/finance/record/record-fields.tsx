@@ -15,6 +15,7 @@ import { RadioChips } from '@/features/vendors/pick-chips'
 import { common, Field, fid, RECORD_FORM_ID } from './field-bits'
 import { FxFields } from './fx-fields'
 import { amountNgnOf, type RecordValues } from './record-values'
+import type { OfferedFx } from './use-offered-fx'
 
 export { RECORD_FORM_ID }
 
@@ -26,10 +27,20 @@ type Props = {
   onChange: (patch: Partial<RecordValues>) => void
   /** The amount box refused an edit (two points, a comma after the point…), or took one. */
   onRefuse: (problem: string | null) => void
+  /** The rate offered for the received-on day (Finance slice 7). */
+  offered: OfferedFx
 }
 
 /** Amount, Received on, Method, Into account, Reference, the FX block and More options. */
-export function RecordFields({ d, today, values: v, problems, onChange, onRefuse }: Props) {
+export function RecordFields({
+  d,
+  today,
+  values: v,
+  problems,
+  onChange,
+  onRefuse,
+  offered,
+}: Props) {
   const currency = d.currency
   const [more, setMore] = useState(v.note !== '')
   const ngn = currency === 'NGN' ? null : amountNgnOf(d, v)
@@ -71,6 +82,7 @@ export function RecordFields({ d, today, values: v, problems, onChange, onRefuse
           fx={v.fx}
           problems={problems}
           onChange={(fx) => onChange({ fx })}
+          offered={offered}
         />
       )}
       <div className="flex flex-col gap-1.5">

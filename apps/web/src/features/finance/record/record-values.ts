@@ -4,6 +4,7 @@ import {
   allocationDigest,
   Decimal,
   displayAmountNgn,
+  FX_DATE_AFTER_RECEIVED_MESSAGE,
   type FxRateSource,
   moneyText,
   type RECORDABLE_METHODS,
@@ -12,6 +13,7 @@ import {
 } from '@vento/shared'
 import { type Issues, problemsOf } from '@/features/sales/form-parts'
 import { holdReasonOf } from './aml-preview'
+import { baseOf, fxOf } from './fx-base'
 
 /*
  * The Record receipt sheet's values and what they mean (payments plan §8). The allocation preview
@@ -61,14 +63,8 @@ export function startValues(d: ReceiptDraft, today: string, accountId: string): 
     collectionAccountId: accountId,
     bankReference: '',
     note: '',
-    fx: foreign
-      ? {
-          rate: d.lastRate ? new Decimal(d.lastRate.rate).toString() : '',
-          source: d.lastRate?.source ?? '',
-          date: d.lastRate?.date ?? today,
-          why: '',
-        }
-      : null,
+    // Finance's CBN rate for today first (Finance slice 7), else the last rate used.
+    fx: foreign ? fxOf(baseOf(d.cbnRate, d.lastRate), today) : null,
     emailReceipt: d.buyerEmail !== null,
   }
 }
@@ -163,7 +159,8 @@ export function parseRecord(
   if (found.collectionAccountId) found.collectionAccountId = 'Pick the account it came into'
   if (found.receivedOn) found.receivedOn = 'Pick the day it was received'
   if (found['fx.source']) found['fx.source'] = 'Pick where the rate came from'
-  if (found['fx.date']) found['fx.date'] = 'Pick the rate date'
+  if (found['fx.date'] && found['fx.date'] !== FX_DATE_AFTER_RECEIVED_MESSAGE)
+    found['fx.date'] = 'Pick the rate date'
   if (v.receivedOn > extra.today) found.receivedOn = 'Pick today or an earlier date.'
   return { ok: false, problems: found }
 }

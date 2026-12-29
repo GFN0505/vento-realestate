@@ -4,7 +4,7 @@ Once a month's books are right, lock it so nothing dated in it can change. Each 
 
 **Check the month**
 1. Open **Finance → Accounting → Month locking** (or **Go to Month locking** in Ctrl K) and choose the company at the top.
-2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 8 done".
+2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done".
 3. The checklist is worked out from your records; nobody ticks it. Open items come first, each with what was found and a link to where it's fixed. Done items fold under "6 done".
 
 What each item checks, as at the month's last day:
@@ -14,8 +14,9 @@ What each item checks, as at the month's last day:
 - **Refunds payable**: 2220 against the refunds still due.
 - **Goods received not billed**: 2120 against the deliveries received.
 - **Construction cost**: what deliveries put on 1420 since your books started against the deliveries behind them. Other costs on 1420, such as the opening balance or bills in later releases, aren't part of it.
-- **Opening balance equity**: should be nil once the opening balances are settled.
+- **Opening balance equity**: should be nil once the opening balances are settled. A revaluation of the start leaves it open until 3200 is journalled out to retained earnings.
 - **Between companies**: each pair of your companies agrees.
+- **Revaluation**: every foreign bank balance and foreign refund owed is at the month-end's closing rate ("2 foreign balances aren't at the 31 Oct 2026 rate · net gain ₦207,900.00"). **Revalue at 31 Oct 2026** opens the revaluation for the company and date (once done, **Open revaluation**); it's open too when a currency has no rate for the month-end. See [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md).
 
 A difference on a control account usually means a manual line on it, or a record changed after it posted. Each item's link opens the ledger for the month.
 
@@ -57,4 +58,5 @@ Locking needs Accounting edit; reading the page needs Accounting view.
 - [Check your books: journals, account ledgers and the trial balance](journals-and-trial-balance.md)
 - [Post a manual journal](manual-journals.md)
 - [Start your books](start-your-books.md)
+- [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)

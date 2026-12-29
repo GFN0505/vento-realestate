@@ -52,7 +52,7 @@ describe('the checklist’s revaluation item', T, () => {
           through: ON,
           units: 0,
           changed: 0,
-          total: '0.00',
+          net: '0.00',
           missing: [],
         }),
         link: { kind: 'revaluation', entityId: w.victoria.id, on: ON },
@@ -81,7 +81,7 @@ describe('the checklist’s revaluation item', T, () => {
         state: 'open',
         count: 1,
         amount: '189000.00',
-        detail: `1 foreign balance isn't at the ${fxDayText(ON)} rate · ₦189,000.00`,
+        detail: `1 foreign balance isn't at the ${fxDayText(ON)} rate · net gain ₦189,000.00`,
         rows: [{ amount: '189000.00', subscriptionId: null }],
         more: 0,
       })

@@ -19,12 +19,14 @@ export type ReceiptsFixture = BuyersFixture
 type Role = keyof ReceiptsFixture['members']
 
 export const test = base.extend<{
+  /** Adds the golden thread's CBN GBP rate (Chidi's sale rate, dated today), as `pnpm db:seed` does. */
+  fx: boolean
   fixture: ReceiptsFixture
   signIn: (role: Role) => Promise<Page>
 }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright needs the destructured first argument.
-  fixture: async ({}, use) => {
-    await use(runFixture<ReceiptsFixture>('receipts'))
+  fx: [false, { option: true }],
+  fixture: async ({ fx }, use) => {
+    await use(runFixture<ReceiptsFixture>('receipts', ...(fx ? ['fx'] : [])))
   },
   signIn: async ({ browser, fixture }, use, testInfo) => {
     const contexts: BrowserContext[] = []

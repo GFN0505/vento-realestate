@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accountUnusableMessage,
+  differsFromCbnText,
   fxAllCompaniesMessage,
   nothingToRevalueMessage,
   notReachedMessage,
@@ -49,6 +50,16 @@ describe('rate words', () => {
         previous: { rate: '1975.000000', date: '2026-12-31' },
       }),
     ).toBe('₦19,750.00 is 900% above the last GBP rate, ₦1,975.00 on 31 Dec 2026. Add it anyway?')
+    expect(
+      rateJumpMessage({
+        rate: '1000.000000',
+        currency: 'GBP',
+        percent: '50',
+        above: false,
+        previous: { rate: '2000.000000', date: '2026-12-31' },
+        later: true,
+      }),
+    ).toBe('₦1,000.00 is 50% below the next GBP rate, ₦2,000.00 on 31 Dec 2026. Add it anyway?')
     expect(rateUsedMessage('RCT-0031')).toBe(
       "RCT-0031 used this rate, so it can't be changed. Withdraw it and add the right one.",
     )
@@ -117,5 +128,14 @@ describe('revaluation words', () => {
     expect(revaluedWords('2026-12-31', true)).toBe(
       'revalued 31 Dec 2026, later money at booked rates',
     )
+  })
+})
+
+describe('how far a typed rate is from CBN', () => {
+  it.each([
+    ['2.1', 'differs from CBN by 2.1%'],
+    ['0.0', 'differs from CBN by under 0.1%'],
+  ])('%s reads “%s”', (percent, words) => {
+    expect(differsFromCbnText(percent)).toBe(words)
   })
 })

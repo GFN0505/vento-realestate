@@ -632,6 +632,35 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/accounting/close/lock-many-sheet.tsx'],
     kb: 10,
   },
+  // Finance slice 7 PR 3: FX rates (plan §10, route ≤ 25 KB; Add, Correct and Withdraw lazy).
+  {
+    name: 'FX rates',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/fx-rates.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/fx/fx-page.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'FX rate sheets',
+    roots: ['src/features/finance/accounting/fx/fx-sheets.tsx'],
+    kb: 15,
+  },
+  // Finance slice 7 PR 4: Revaluation (plan §7, route ≤ 25 KB; Post, Add rate and a run's inputs
+  // lazy, in their own chunk).
+  {
+    name: 'Revaluation',
+    roots: [
+      'src/routes/_app/_shell/finance/accounting/revaluation.tsx?tsr-split=component---loader',
+      'src/features/finance/accounting/revaluation/revaluation-main.tsx',
+    ],
+    kb: 25,
+  },
+  {
+    name: 'Revaluation sheets',
+    roots: ['src/features/finance/accounting/revaluation/revaluation-sheets.tsx'],
+    kb: 15,
+  },
   {
     name: 'Accounting layout',
     roots: ['src/routes/_app/_shell/finance/accounting.tsx?tsr-split=component'],

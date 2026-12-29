@@ -66,7 +66,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | built |
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-07 | Draw down construction finance | Finance manager | [05-finance](05-finance.md) | draft |
-| J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | draft |
+| J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | built (changed; statements in slice 15) |
 | J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built |
 | J-FIN-10 | Start a company's books | Accountant + MD | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-11 | Post a manual journal and record a bank item | Accountant + approver | [05-finance](05-finance.md) | built (journals; bank item with slice 14) |

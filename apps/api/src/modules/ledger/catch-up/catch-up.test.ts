@@ -265,7 +265,10 @@ describe('a record the catch-up can’t post', () => {
   /** An earlier GBP receipt that posts, then a naira one on Wema, whose account is switched off. */
   async function blocked(w: CatchUpWorld) {
     const gbp = await w.offerOn('A-03', w.chidi.id, START, { fx: { rate: '1960.000000' } })
-    await w.record(w.tunde.user, gbp, '1000.00', { ...w.gbp('1960.000000'), receivedOn: AFTER(1) })
+    await w.record(w.tunde.user, gbp, '1000.00', {
+      ...w.gbp('1960.000000', AFTER(1)),
+      receivedOn: AFTER(1),
+    })
     const sub = await w.offerOn('A-02', w.adaeze.id, START)
     const naira = await w.record(w.tunde.user, sub, '1000000.00', { receivedOn: AFTER(2) })
     await w.record(w.tunde.user, sub, '2000000.00', { receivedOn: AFTER(3), reference: 'R3' })

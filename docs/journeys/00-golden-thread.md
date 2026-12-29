@@ -48,12 +48,12 @@ The names, companies and figures match the approved designs (`docs/design/DESIGN
 11. Grace uploads Adaeze's signed contract of sale (R1); generating and e-signing it is R3. → J-SAL-07, J-DOC-01
 
 ### 4. Money (Tunde Ola, Aisha)
-12. Chidi sends his deposit in GBP. Tunde records it at the CBN rate of the day; the NGN equivalent posts to the Parkview SPV's ledger. → J-FIN-04
+12. Chidi sends his deposit in GBP. Tunde records it at the CBN rate of the day, offered from *FX rates* (the seed adds the CBN GBP rate his sale was priced at); the NGN equivalent posts to the Parkview SPV's ledger. → J-FIN-04
 13. Adaeze's later instalments arrive through her Paystack virtual account and post themselves. → J-FIN-02
 14. Adaeze's deposit is in the bank statement import and gets matched. A separate large cash deposit from another buyer is held for AML review; Ngozi clears it with notes. → J-FIN-03, J-CMP-02
 15. Lekki Realty's commission on its sale is earned on cleared receipts and paid after approval, with WHT shown. → J-SAL-08
 16. Aisha draws down ₦500,000,000 from the construction facility and pays the roofing contractor's bill net of WHT. → J-FIN-07, J-FIN-06
-17. Month end: Aisha posts the prepaid site insurance for Victoria Gardens Dev. Ltd as a manual journal (Dr 1240 Prepayments ₦1,250,000.00, Cr Wema ··6789); she drafted it, so it waits for Olumide or another Finance member, and the seed leaves it waiting. Month end (from 1 Jan 2027 on the seed, whose books start on 30 Nov 2026): Aisha opens *Month locking*, works through December's checklist and locks December for Victoria Gardens Dev. Ltd, or for every company from All companies; nothing is locked in the seed itself. Then she prints the SPV's trial balance (P&L with slice 15). → J-FIN-11, J-FIN-08
+17. Month end: Aisha posts the prepaid site insurance for Victoria Gardens Dev. Ltd as a manual journal (Dr 1240 Prepayments ₦1,250,000.00, Cr Wema ··6789); she drafted it, so it waits for Olumide or another Finance member, and the seed leaves it waiting. Month end (from 1 Jan 2027 on the seed, whose books start on 30 Nov 2026): Aisha opens *Month locking*, works through December's checklist (for Parkview Residences SPV Ltd, revaluing its GBP account at 31 Dec 2026 before locking: **Revalue at 31 Dec 2026**, needing that day's GBP closing rate on *FX rates*) and locks December for Victoria Gardens Dev. Ltd, or for every company from All companies; nothing is locked in the seed itself. Then she prints the SPV's trial balance (P&L with slice 15). → J-FIN-11, J-FIN-08
 
 ### 5. Trouble (Grace, Aisha)
 18. Tunde Bakare, on Lekki Pearl C-09, misses three instalments. *Overdue buyers* ages him to 61–90 days; reminders go out by email (WhatsApp with `platform.whatsapp`), and Grace logs his promise to pay. → J-SAL-04 (built, slice 7)

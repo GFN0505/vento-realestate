@@ -86,8 +86,10 @@ import { Route as AppShellVendorsChar123VendorIdChar125RouteImport } from './rou
 import { Route as AppShellFinanceAccountingIndexRouteImport } from './routes/_app/_shell/finance/accounting/index'
 import { Route as AppShellFinanceAccountingBetweenCompaniesRouteImport } from './routes/_app/_shell/finance/accounting/between-companies'
 import { Route as AppShellFinanceAccountingChartRouteImport } from './routes/_app/_shell/finance/accounting/chart'
+import { Route as AppShellFinanceAccountingFxRatesRouteImport } from './routes/_app/_shell/finance/accounting/fx-rates'
 import { Route as AppShellFinanceAccountingLedgerRouteImport } from './routes/_app/_shell/finance/accounting/ledger'
 import { Route as AppShellFinanceAccountingMonthLockingRouteImport } from './routes/_app/_shell/finance/accounting/month-locking'
+import { Route as AppShellFinanceAccountingRevaluationRouteImport } from './routes/_app/_shell/finance/accounting/revaluation'
 import { Route as AppShellFinanceAccountingTrialBalanceRouteImport } from './routes/_app/_shell/finance/accounting/trial-balance'
 import { Route as AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport } from './routes/_app/_shell/finance/receipts.{-$receiptId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
@@ -505,6 +507,12 @@ const AppShellFinanceAccountingChartRoute =
     path: '/chart',
     getParentRoute: () => AppShellFinanceAccountingRoute,
   } as any)
+const AppShellFinanceAccountingFxRatesRoute =
+  AppShellFinanceAccountingFxRatesRouteImport.update({
+    id: '/fx-rates',
+    path: '/fx-rates',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
 const AppShellFinanceAccountingLedgerRoute =
   AppShellFinanceAccountingLedgerRouteImport.update({
     id: '/ledger',
@@ -515,6 +523,12 @@ const AppShellFinanceAccountingMonthLockingRoute =
   AppShellFinanceAccountingMonthLockingRouteImport.update({
     id: '/month-locking',
     path: '/month-locking',
+    getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
+const AppShellFinanceAccountingRevaluationRoute =
+  AppShellFinanceAccountingRevaluationRouteImport.update({
+    id: '/revaluation',
+    path: '/revaluation',
     getParentRoute: () => AppShellFinanceAccountingRoute,
   } as any)
 const AppShellFinanceAccountingTrialBalanceRoute =
@@ -658,8 +672,10 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppShellSettingsIndexRoute
   '/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
+  '/finance/accounting/fx-rates': typeof AppShellFinanceAccountingFxRatesRoute
   '/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
+  '/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -739,8 +755,10 @@ export interface FileRoutesByTo {
   '/settings': typeof AppShellSettingsIndexRoute
   '/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
+  '/finance/accounting/fx-rates': typeof AppShellFinanceAccountingFxRatesRoute
   '/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
+  '/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -832,8 +850,10 @@ export interface FileRoutesById {
   '/_app/_shell/settings/': typeof AppShellSettingsIndexRoute
   '/_app/_shell/finance/accounting/between-companies': typeof AppShellFinanceAccountingBetweenCompaniesRoute
   '/_app/_shell/finance/accounting/chart': typeof AppShellFinanceAccountingChartRoute
+  '/_app/_shell/finance/accounting/fx-rates': typeof AppShellFinanceAccountingFxRatesRoute
   '/_app/_shell/finance/accounting/ledger': typeof AppShellFinanceAccountingLedgerRoute
   '/_app/_shell/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
+  '/_app/_shell/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/_app/_shell/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
   '/_app/_shell/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -923,8 +943,10 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/finance/accounting/between-companies'
     | '/finance/accounting/chart'
+    | '/finance/accounting/fx-rates'
     | '/finance/accounting/ledger'
     | '/finance/accounting/month-locking'
+    | '/finance/accounting/revaluation'
     | '/finance/accounting/trial-balance'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
@@ -1004,8 +1026,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/finance/accounting/between-companies'
     | '/finance/accounting/chart'
+    | '/finance/accounting/fx-rates'
     | '/finance/accounting/ledger'
     | '/finance/accounting/month-locking'
+    | '/finance/accounting/revaluation'
     | '/finance/accounting/trial-balance'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
@@ -1096,8 +1120,10 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/'
     | '/_app/_shell/finance/accounting/between-companies'
     | '/_app/_shell/finance/accounting/chart'
+    | '/_app/_shell/finance/accounting/fx-rates'
     | '/_app/_shell/finance/accounting/ledger'
     | '/_app/_shell/finance/accounting/month-locking'
+    | '/_app/_shell/finance/accounting/revaluation'
     | '/_app/_shell/finance/accounting/trial-balance'
     | '/_app/_shell/finance/receipts/{-$receiptId}'
     | '/_app/_shell/projects/$projectId_/import-boq'
@@ -1660,6 +1686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceAccountingChartRouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
+    '/_app/_shell/finance/accounting/fx-rates': {
+      id: '/_app/_shell/finance/accounting/fx-rates'
+      path: '/fx-rates'
+      fullPath: '/finance/accounting/fx-rates'
+      preLoaderRoute: typeof AppShellFinanceAccountingFxRatesRouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
     '/_app/_shell/finance/accounting/ledger': {
       id: '/_app/_shell/finance/accounting/ledger'
       path: '/ledger'
@@ -1672,6 +1705,13 @@ declare module '@tanstack/react-router' {
       path: '/month-locking'
       fullPath: '/finance/accounting/month-locking'
       preLoaderRoute: typeof AppShellFinanceAccountingMonthLockingRouteImport
+      parentRoute: typeof AppShellFinanceAccountingRoute
+    }
+    '/_app/_shell/finance/accounting/revaluation': {
+      id: '/_app/_shell/finance/accounting/revaluation'
+      path: '/revaluation'
+      fullPath: '/finance/accounting/revaluation'
+      preLoaderRoute: typeof AppShellFinanceAccountingRevaluationRouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
     '/_app/_shell/finance/accounting/trial-balance': {
@@ -1771,8 +1811,10 @@ const AppShellDiaryRouteWithChildren = AppShellDiaryRoute._addFileChildren(
 interface AppShellFinanceAccountingRouteChildren {
   AppShellFinanceAccountingBetweenCompaniesRoute: typeof AppShellFinanceAccountingBetweenCompaniesRoute
   AppShellFinanceAccountingChartRoute: typeof AppShellFinanceAccountingChartRoute
+  AppShellFinanceAccountingFxRatesRoute: typeof AppShellFinanceAccountingFxRatesRoute
   AppShellFinanceAccountingLedgerRoute: typeof AppShellFinanceAccountingLedgerRoute
   AppShellFinanceAccountingMonthLockingRoute: typeof AppShellFinanceAccountingMonthLockingRoute
+  AppShellFinanceAccountingRevaluationRoute: typeof AppShellFinanceAccountingRevaluationRoute
   AppShellFinanceAccountingTrialBalanceRoute: typeof AppShellFinanceAccountingTrialBalanceRoute
   AppShellFinanceAccountingIndexRoute: typeof AppShellFinanceAccountingIndexRoute
   AppShellFinanceAccountingBooksOpeningRoute: typeof AppShellFinanceAccountingBooksOpeningRoute
@@ -1785,9 +1827,13 @@ const AppShellFinanceAccountingRouteChildren: AppShellFinanceAccountingRouteChil
     AppShellFinanceAccountingBetweenCompaniesRoute:
       AppShellFinanceAccountingBetweenCompaniesRoute,
     AppShellFinanceAccountingChartRoute: AppShellFinanceAccountingChartRoute,
+    AppShellFinanceAccountingFxRatesRoute:
+      AppShellFinanceAccountingFxRatesRoute,
     AppShellFinanceAccountingLedgerRoute: AppShellFinanceAccountingLedgerRoute,
     AppShellFinanceAccountingMonthLockingRoute:
       AppShellFinanceAccountingMonthLockingRoute,
+    AppShellFinanceAccountingRevaluationRoute:
+      AppShellFinanceAccountingRevaluationRoute,
     AppShellFinanceAccountingTrialBalanceRoute:
       AppShellFinanceAccountingTrialBalanceRoute,
     AppShellFinanceAccountingIndexRoute: AppShellFinanceAccountingIndexRoute,

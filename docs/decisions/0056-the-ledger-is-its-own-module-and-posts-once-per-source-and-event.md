@@ -1,7 +1,7 @@
 # 0056 · The ledger is its own module and posts once per source and event
 
 - **Date:** 2026-12-23
-- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md) with all twenty questions as recommended). Builds on 0004, 0011, 0012 and 0043.
+- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md) with all twenty questions as recommended). Builds on 0004, 0011, 0012 and 0043. Refined by [0078](0078-revaluation-is-worked-out-from-the-ledger-per-foreign-balance-and-corrected-by-running-again.md) (revaluation units, settled balances, the start).
 
 ## Context
 Decision 0004 promised a double-entry ledger per company that is append-only and always balances. Decision 0043 added a no-op `ledgerPost(tx, { source, id })` in `modules/payments/ledger-seam.ts`, which runs in every receipt and reversal transaction. Projects' goods received, Sales' endings, bills, Paystack and manual journals all need to post as well. If each module wrote journal rows itself, the guards would be duplicated and would drift, and Projects would end up importing from Payments.
