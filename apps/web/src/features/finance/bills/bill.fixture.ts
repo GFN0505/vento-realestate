@@ -163,7 +163,10 @@ export function billFixture(patch: Partial<Bill> = {}): Bill {
     voidWaiting: null,
     voidEnded: null,
     cameBack: null,
-    can: { edit: true, send: true, void: false },
+    paid: '0.00',
+    outstanding: '4214000.00',
+    payments: [],
+    can: { edit: true, send: true, void: false, pay: false, reversePayment: false },
     ...patch,
   }
 }

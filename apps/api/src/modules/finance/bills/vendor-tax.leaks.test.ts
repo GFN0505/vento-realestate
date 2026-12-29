@@ -177,9 +177,19 @@ describe('a planted NIN and Tax ID', () => {
       expect(JSON.stringify(got)).not.toContain('20417765')
       // A company's other details save with its TIN untouched.
       const saved = await w.tax.update(
-        update(company.id, 1, { state: null, smallBusiness: true, resident: false }),
+        update(company.id, 1, {
+          state: null,
+          smallBusiness: true,
+          smallCompanyDeclaredOn: '2026-12-01',
+          resident: false,
+        }),
       )
-      expect(saved).toMatchObject({ smallBusiness: true, resident: false, version: 2 })
+      expect(saved).toMatchObject({
+        smallBusiness: true,
+        smallCompanyDeclaredOn: '2026-12-01',
+        resident: false,
+        version: 2,
+      })
       const bare = await createVendor(tx, w.org, { name: 'No TIN Ltd' })
       expect((await w.tax.get({ vendorId: bare.id })).taxId).toBeNull()
     }),
@@ -270,6 +280,7 @@ describe('the sealed value', () => {
   )
 })
 
+// 0111's rows (the 2027 limit and the small-supplier rule) are in bills.pay-rules.test.ts.
 describe('the WHT rules 0108 seeds', () => {
   it('each carry an effective date, a source and the right unit, and none is confirmed', T, () =>
     withRollback(async (tx) => {
@@ -282,7 +293,9 @@ describe('the WHT rules 0108 seeds', () => {
         verified: boolean
       }>(sql`select code, unit::text as unit, value::text, effective_from::text as "from",
           source, verified_at is not null as verified
-        from statutory_rules where code like 'wht.%' order by code`)
+        from statutory_rules where code like 'wht.%' and effective_from = '2025-01-01'
+          and code <> 'wht.small_supplier_multiplier'
+        order by code`)
       expect(rules.rows).toHaveLength(20)
       for (const r of rules.rows) {
         expect(r.from, r.code).toBe('2025-01-01')

@@ -104,11 +104,11 @@ const move = async (tx: DbOrTx, w: BillsWorld, id: string, status: BillStatus) =
   return (sp: DbOrTx) => sp.update(vendorBills).set(set).where(eq(vendorBills.id, id))
 }
 
-/** 0108's allowed moves. */
+/** 0108's allowed moves, with 0111's approved → paid (a bill paid in one payment). */
 const MOVES: Record<BillStatus, BillStatus[]> = {
   draft: ['waiting', 'void'],
   waiting: ['draft', 'approved', 'void'],
-  approved: ['part_paid', 'void'],
+  approved: ['part_paid', 'paid', 'void'],
   part_paid: ['paid'],
   paid: [],
   void: [],

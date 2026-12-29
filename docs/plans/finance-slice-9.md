@@ -214,6 +214,15 @@ Payment: recorded ──Reverse payment (reason)──▶ reversal waiting ─�
 - 0112–0113: one empty table, function replacements, one approval rule row per organization.
 - Pre-deploy queries for the PR descriptions: `select count(*) from journal_entries`; `select count(*) from vendor_profiles where small_business`; `select count(*) from organizations`.
 
+**As built in PR 1 (departures from this section, recorded 29 Dec 2026):**
+- **No `kind` on `collection_accounts` yet.** Gateway accounts arrive with slice 11, so today every collection account is a bank account. `bill_payments_payable` checks only that the account is the company's, NGN and not archived, and `accountsOf` (`bills/pay-read.ts`) lists the same. The slice that adds gateways must put `kind = 'bank'` into both `bill_payments_payable` and `accountsOf`, and add the gateway refusal test above.
+- **None-category bases count towards the monthly limit.** The month's small-payer sum (`monthBefore`, `bills/pay-facts.ts`) adds every live WHT base to the vendor from the company in the month, including lines whose category is None, and the payment's own bases include its None lines. For the accountant (§12).
+- **The `COMMIT; BEGIN;` header.** No statement in 0110 or 0111 needed it: every guard and the source-event check compare `source_type::text`, so nothing casts `'bill_payment'` in the transaction that adds it. It stays, as 0107's, so a later statement that does is safe.
+- **One balance check per payment.** `bill_payment_wht_balanced` fires per WHT line; the trigger function skips a payment already checked in the transaction with the same number of WHT lines (append-only, so the same count is the same lines). Without it a 100-line payment checked itself 100 times at commit (1.3 s; 96 ms with it, p95).
+- **`bill_payment_wht` points at its payment with the company** (`organization_id, entity_id, bill_id, payment_id` → `bill_payments`' `unique (organization_id, entity_id, bill_id, id)`), so a WHT line's `entity_id` can't differ from its payment's.
+- **`bill_payments_posted` checks each authority:** 2310 against the NRS lines' total and 2315 against the state lines' total, each for the vendor, and refuses a WHT line that names another contact.
+- **A person is never a declared small company.** Vendor tax details refuse the tick for an individual (BAD_REQUEST `small_company_only`), and the engine ignores a person's declaration; a declaration also counts only for payments dated on or after its day (0083).
+
 ## 4. Contract (`packages/shared/src/bills/`, zod)
 
 Pure helpers beside the schemas, in `bill-payment-maths.ts`, used by the API (and the web's tests only; the web never works WHT out itself):
@@ -580,6 +589,7 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 - **Authority:** non-resident individuals' WHT to the NRS; FCT residents to the FCT IRS (treated as a state); and that directors' fees to a resident director go to the director's state.
 - **Timing for related parties:** the 2024 Regulations deduct at the earlier of payment or recognition for related parties; Vento deducts at payment only. Confirm no pilot pays related-party vendors through bills (intercompany costs go through journals today).
 - **VAT withholding:** that no pilot company is appointed a VAT withholding agent (the NRS's withheld-VAT guidance); R2 otherwise.
+- **None lines and the limit:** whether a payment's before-VAT amount on lines with no WHT category (None) counts towards the ₦2,000,000 / ₦8,000,000 a month (Vento counts it: the limit reads "transactions", not WHT-able ones), or only the WHT-able part.
 - The rows still marked in slice 8 §12 (rent and interest 10%, supply of goods to a non-resident, *Other services*) stand.
 
 ## 13. Questions for the owner

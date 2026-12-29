@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import { billApprovalPlugin } from './approvals'
 import { billsWorld } from './bills.test-world'
-import { whtPreviewOf } from './wht-preview'
+import { previewOn } from './wht.test-world'
 
 // The WHT preview (Finance slice 8 plan §2, §11 "WHT preview"): today's seeded rule per line,
 // doubled by the no-TIN rule when the vendor has no TIN; a category with no rule on the day is
@@ -58,13 +58,13 @@ describe('WHT preview', () => {
 
   it('no rule on the day is missing, never 0%; None has no line', T, () =>
     withRollback(async (tx) => {
-      const vendor = { resident: true, taxId: { last4: '0001' } }
+      const vendor = { resident: true, taxId: true }
       const lines = [
         { position: 1, whtCategory: 'supply_goods' as const, amount: '1000.00' },
         { position: 2, whtCategory: 'none' as const, amount: '50.00' },
       ]
       // Before the 2024 regulations took effect (1 Jan 2025) nothing is seeded.
-      const before = await whtPreviewOf(tx, vendor, lines, '2024-06-30')
+      const before = await previewOn(tx, vendor, lines, '2024-06-30')
       expect(before.lines).toEqual([
         {
           position: 1,
@@ -76,7 +76,7 @@ describe('WHT preview', () => {
         },
       ])
       expect(before.total).toBe('0.00')
-      const today = await whtPreviewOf(tx, vendor, lines, '2026-12-28')
+      const today = await previewOn(tx, vendor, lines, '2026-12-28')
       expect(today.lines).toHaveLength(1)
       expect(today.lines[0]).toMatchObject({ rate: '2.0000', amount: '20.00', missing: false })
     }),
@@ -84,8 +84,8 @@ describe('WHT preview', () => {
 
   it('a non-resident vendor reads the non-resident rule; kobo round half up once', T, () =>
     withRollback(async (tx) => {
-      const vendor = { resident: false, taxId: { last4: '0001' } }
-      const p = await whtPreviewOf(
+      const vendor = { resident: false, taxId: true }
+      const p = await previewOn(
         tx,
         vendor,
         [{ position: 1, whtCategory: 'supply_goods', amount: '10.10' }],
@@ -96,20 +96,22 @@ describe('WHT preview', () => {
     }),
   )
 
-  it('notes a small business may be exempt below the limit read from its rule', T, () =>
+  it('a declared small supplier shows its note only from 2027; before, the rate as usual', T, () =>
     withRollback(async (tx) => {
       const lines = [{ position: 1, whtCategory: 'supply_goods' as const, amount: '1000.00' }]
-      const vendor = { resident: true, taxId: { last4: '0001' } }
-      const small = await whtPreviewOf(tx, { ...vendor, smallBusiness: true }, lines, '2026-12-28')
-      expect(small.smallBusinessNote).toBe(
-        "Small business: may be exempt while this month's payments to them stay under ₦2,000,000.00.",
-      )
-      // Still the amount at the rule, "about": the exemption is decided on payment (slice 9).
-      expect(small.lines[0]).toMatchObject({ rate: '2.0000', amount: '20.00' })
-      expect((await whtPreviewOf(tx, vendor, lines, '2026-12-28')).smallBusinessNote).toBeNull()
-      // No limit rule in force on the day: no note, never a made-up figure.
-      const before = await whtPreviewOf(tx, { ...vendor, smallBusiness: true }, lines, '2024-06-30')
-      expect(before.smallBusinessNote).toBeNull()
+      const vendor = { resident: true, taxId: true, smallDeclared: true }
+      // Decision 0083: the 2026 Regulations exempt a declared small supplier from 1 Jan 2027.
+      const dec = await previewOn(tx, vendor, lines, '2026-12-31')
+      expect(dec.smallBusinessNote).toBeNull()
+      expect(dec.lines[0]).toMatchObject({ rate: '2.0000', amount: '20.00' })
+      const jan = await previewOn(tx, vendor, lines, '2027-01-02')
+      expect(jan.smallBusinessNote).toBe('BUA Cement declared itself a small company: no WHT.')
+      expect(jan.lines[0]).toMatchObject({ amount: '0.00' })
+      expect(jan.total).toBe('0.00')
+      // Without a tax ID the declaration doesn't count: the no-TIN rule applies.
+      const noTin = await previewOn(tx, { ...vendor, taxId: false }, lines, '2027-01-02')
+      expect(noTin.smallBusinessNote).toBeNull()
+      expect(noTin.lines[0]).toMatchObject({ rate: '4.0000', doubled: true, amount: '40.00' })
     }),
   )
 })

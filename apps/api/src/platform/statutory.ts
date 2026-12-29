@@ -41,12 +41,15 @@ const MISSING: Partial<Record<StatutoryCode, (day: string) => string>> = {
     `Vento Real Estate has no cash limit for ${auditDateText(day)} yet, so every cash receipt is held for review.`,
   'wht.no_tin_multiplier': (day) =>
     `Vento Real Estate has no WHT rule for payees without a TIN on ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+  // The paying small company's monthly limit per vendor (decision 0083).
   'wht.small_business_monthly_limit': (day) =>
-    `Vento Real Estate has no small-business WHT limit for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+    `Vento Real Estate has no small-company WHT limit for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+  'wht.small_supplier_multiplier': (day) =>
+    `Vento Real Estate has no small-supplier WHT rule for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
 }
 
 /** The words for a missing rule: a WHT rate names its category ("No WHT rate for rent on …"). */
-function missingText(code: StatutoryCode, day: string): string {
+export function missingText(code: StatutoryCode, day: string): string {
   const own = MISSING[code]
   if (own) return own(day)
   const category = code.split('.')[1]

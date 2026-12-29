@@ -3290,6 +3290,30 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
           ['bills.send', () => bills.send({ id: made.id, version: 1, reason: 'Probe' })],
           ['bills.void', () => bills.void({ id: made.id, version: 1, reason: 'Probe' })],
           ['bills.invoiceLink', () => bills.invoiceLink({ id: made.id })],
+          // Finance slice 9: paying a bill.
+          ['bills.payStart', () => bills.payStart({ billId: made.id })],
+          [
+            'bills.payPreview',
+            () =>
+              bills.payPreview({
+                billId: made.id,
+                version: 1,
+                settle: '100.00',
+                paidOn: '2026-12-20',
+              }),
+          ],
+          [
+            'bills.pay',
+            () =>
+              bills.pay({
+                billId: made.id,
+                version: 1,
+                requestKey: '0190a000-0000-7000-8000-0000000b1110',
+                settle: '100.00',
+                paidOn: '2026-12-20',
+                collectionAccountId: w.wema,
+              }),
+          ],
         ]
         for (const [name, call] of calls) {
           // Halima (limited to a project) meets Accounting's company-level refusal on a write
@@ -3323,6 +3347,9 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
         from vendor_bills where organization_id in (${w.org.id}, ${mine.id})`)
       expect(rows.rows[0]?.n).toBe(1)
       expect((await w.billRow(made.id)).version).toBe(1)
+      const paid = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from bill_payments where organization_id in (${w.org.id}, ${mine.id})`)
+      expect(paid.rows[0]?.n).toBe(0)
     }))
 })
 

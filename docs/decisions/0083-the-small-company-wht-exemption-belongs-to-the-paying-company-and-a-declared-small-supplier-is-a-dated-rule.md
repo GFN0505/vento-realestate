@@ -19,6 +19,7 @@
 - The accountant must tick each company's status and keep each vendor's declaration (with the vendor's certificates). A wrong tick is corrected for later payments by changing it; payments already recorded keep what they used and are reversed (0084) if they must change.
 - The paying company's monthly sum must be serialised per company and vendor (an advisory lock in `pay`).
 - The spec's statutory table and *Bill payments with WHT* text, J-FIN-06's *Watch for* line and the vendor tax card's words change.
+- Only a company can be declared a small company (it is a small *company* exemption): vendor tax details refuse the tick for an individual (`small_company_only`), and the engine ignores a person's declaration should one exist (added 29 Dec 2026, PR 1 review). A declaration counts only for payments dated on or after its day.
 - A 0-or-1 multiplier stands in for a yes/no rule, so the exemption is dated, sourced and verified like every rate. A flag unit can replace it with a migration.
 
 ## Alternatives considered

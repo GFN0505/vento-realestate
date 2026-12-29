@@ -130,15 +130,20 @@ async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOwe
     later_count: number
   }>(sql`
     select b.entity_id, e.name,
-      coalesce(sum(b.total) filter (where b.due_date between ${today} and ${until}), 0)::text
+      coalesce(sum(o.left_ngn) filter (where b.due_date between ${today} and ${until}), 0)::text
         as week_amount,
       (count(*) filter (where b.due_date between ${today} and ${until}))::int as week_count,
-      coalesce(sum(b.total) filter (where b.due_date < ${today}), 0)::text as late_amount,
+      coalesce(sum(o.left_ngn) filter (where b.due_date < ${today}), 0)::text as late_amount,
       (count(*) filter (where b.due_date < ${today}))::int as late_count,
-      coalesce(sum(b.total) filter (where b.due_date > ${until}), 0)::text as later_amount,
+      coalesce(sum(o.left_ngn) filter (where b.due_date > ${until}), 0)::text as later_amount,
       (count(*) filter (where b.due_date > ${until}))::int as later_count
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
+    -- What is left of each bill: its total less what live payments settled (slice 9).
+    cross join lateral (
+      select b.total - coalesce(sum(p.settled), 0) as left_ngn from bill_payments p
+      where p.organization_id = b.organization_id and p.bill_id = b.id
+    ) o
     where b.organization_id = ${ctx.organizationId}
       and b.status in ('approved', 'part_paid')
       and ${inCompanies(ctx.member, sql`b.entity_id`)}

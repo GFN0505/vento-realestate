@@ -4037,6 +4037,26 @@ describe('permissions matrix: vendor bills', MATRIX, () => {
       ['bills.update', 'create', () => bills.update({ ...head, id, version: 1 })],
       ['bills.send', 'create', () => bills.send({ id, version: 1 })],
       ['bills.void', 'edit', () => bills.void({ id, version: 1, reason: 'Entered twice' })],
+      // Finance slice 9: paying is create, like recording the bill; an unknown bill is NOT_FOUND.
+      ['bills.payStart', 'create', () => bills.payStart({ billId: id })],
+      [
+        'bills.payPreview',
+        'create',
+        () => bills.payPreview({ billId: id, version: 1, settle: '1.00', paidOn: '2026-12-20' }),
+      ],
+      [
+        'bills.pay',
+        'create',
+        () =>
+          bills.pay({
+            billId: id,
+            version: 1,
+            requestKey: '0190a000-0000-7000-8000-0000000b1111',
+            settle: '1.00',
+            paidOn: '2026-12-20',
+            collectionAccountId: id,
+          }),
+      ],
       ['vendorTax.get', 'view', () => tax.get({ vendorId: w.vendorId })],
       [
         'vendorTax.update',

@@ -12,7 +12,7 @@ import { contextFor, createMember, createOrganization, setOverride } from '@/tes
 import { financeOverview } from '../overview.service'
 import { rulesWorld, sentAndApproved, voidAsTunde } from './bills.approve.test-world'
 import { auditActions, type RulesWorld, waiting } from './bills.edges.test-world'
-import { whtPreviewOf } from './wht-preview'
+import { previewOn } from './wht.test-world'
 
 // What reads bills (slice 8 plan §5): the close checks, the invoice link, the PO's Billed,
 // You owe and the WHT preview.
@@ -223,14 +223,14 @@ describe('WHT preview edges', () => {
 
   it('a non-resident without a TIN pays the non-resident rate doubled', T, () =>
     withRollback(async (tx) => {
-      const p = await whtPreviewOf(tx, { resident: false, taxId: null }, lines, '2026-12-28')
+      const p = await previewOn(tx, { resident: false, taxId: false }, lines, '2026-12-28')
       expect(p.lines[0]).toMatchObject({ rate: '10.0000', amount: '100.00', doubled: true })
     }),
   )
 
   it('without a TIN before the doubling rule exists it is missing, never 0%', T, () =>
     withRollback(async (tx) => {
-      const p = await whtPreviewOf(tx, { resident: true, taxId: null }, lines, '2024-12-31')
+      const p = await previewOn(tx, { resident: true, taxId: false }, lines, '2024-12-31')
       expect(p.lines[0]).toMatchObject({ rate: null, amount: null, missing: true })
       expect(whtAboutText('supply_goods', null, null, true)).not.toMatch(/\b0(\.0+)?%|₦0/)
     }),
@@ -239,7 +239,7 @@ describe('WHT preview edges', () => {
   it('only None lines give no lines and a nil total', T, () =>
     withRollback(async (tx) => {
       const none = [{ position: 1, whtCategory: 'none' as const, amount: '1000.00' }]
-      const p = await whtPreviewOf(tx, { resident: true, taxId: null }, none, '2026-12-28')
+      const p = await previewOn(tx, { resident: true, taxId: false }, none, '2026-12-28')
       expect(p).toMatchObject({ lines: [], total: '0.00' })
     }),
   )

@@ -15,6 +15,7 @@ export const books = (patch: Partial<BooksRow> = {}): BooksRow => ({
   suggestedStartOn: '2026-11-30',
   firstReceiptOn: '2026-12-03',
   firstReceiptNumber: 'RCT-0001',
+  whtSmallCompany: false,
   vatOnCosts: 'add_to_cost',
   startedAt: null,
   lockedThrough: null,

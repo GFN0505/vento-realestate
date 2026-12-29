@@ -19,6 +19,8 @@ import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
+import { paidOn } from './pay-facts'
+import { billPaymentsOf } from './payments-read'
 import { cameBackOf, voidRequestOf, waitingSteps } from './requests'
 import { inCompanies } from './scope'
 import { type Delivery, poDeliveries, poHead } from './unbilled'
@@ -356,7 +358,22 @@ export async function readBill(
   const voided = h.status === 'void'
   const match = voided ? null : await matchOf(tx, ctx, h, billLines)
   const { entry, voidEntry } = await entries(tx, org, h.id)
-  const whtPreview = voided ? null : await whtPreviewOf(tx, vendorTax, billLines, today)
+  const paid = await paidOn(tx, org, h.id)
+  const outstanding = toMoneyString(Decimal.max(new Decimal(h.total).minus(paid), 0))
+  const payBill = {
+    id: h.id,
+    number: h.number,
+    entityId: h.entity_id,
+    companyName: h.company_name,
+    vendorId: h.vendor_id,
+    vendorName: h.vendor_name,
+    status: h.status,
+    version: h.version,
+    total: h.total,
+    billDate: h.bill_date,
+    paid,
+  }
+  const whtPreview = voided ? null : await whtPreviewOf(tx, org, payBill, today)
   const waitingFor =
     h.status === 'waiting' && h.approval_request_id
       ? ((await waitingSteps(tx, org, [h.approval_request_id])).get(h.approval_request_id) ?? null)
@@ -364,6 +381,7 @@ export async function readBill(
   const voidRequest = await voidRequestOf(tx, org, h.id, h.status)
   const perms = ctx.member.permissions
   const draft = h.status === 'draft'
+  const payable = h.status === 'approved' || h.status === 'part_paid'
   return {
     id: h.id,
     number: h.number,
@@ -427,7 +445,13 @@ export async function readBill(
     voidWaiting: voidRequest.waiting,
     voidEnded: voidRequest.ended,
     cameBack: draft && h.approval_request_id ? await cameBackOf(tx, org, h.id) : null,
+    paid: toMoneyString(paid),
+    outstanding,
+    payments: await billPaymentsOf(tx, org, h.id),
     can: {
+      pay: payable && voidRequest.waiting === null && hasPermission(perms, 'finance', 'create'),
+      // Decision 0084: PR 3 turns this on with the reversal.
+      reversePayment: false,
       edit: draft && hasPermission(perms, 'finance', 'create'),
       send: draft && h.file_id !== null && hasPermission(perms, 'finance', 'create'),
       void:

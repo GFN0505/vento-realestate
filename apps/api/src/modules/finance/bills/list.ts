@@ -5,6 +5,7 @@ import {
   billDueWords,
   isBillOverdue,
   type listBillsInput,
+  toMoneyString,
 } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -44,6 +45,7 @@ type Row = {
   po_reference: string | null
   approval_request_id: string | null
   void_waiting: boolean
+  outstanding: string
 }
 
 function filters(ctx: Pick<ServiceContext, 'organizationId' | 'member'>, input: Input): SQL {
@@ -93,7 +95,10 @@ export async function listBills(
       (b.status::text = 'approved' and exists (select 1 from approval_requests q
         where q.organization_id = b.organization_id and q.action_key = ${BILL_VOID_ACTION}
           and q.subject_type = ${BILL_TARGET} and q.subject_id = b.id
-          and q.status = 'pending')) as void_waiting
+          and q.status = 'pending')) as void_waiting,
+      (b.total - coalesce((select sum(p.settled) from bill_payments p
+        where p.organization_id = b.organization_id and p.bill_id = b.id), 0))::text
+        as outstanding
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
     join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
@@ -132,6 +137,7 @@ export async function listBills(
           ? (steps.get(r.approval_request_id) ?? null)
           : null,
       voidWaiting: r.void_waiting === true,
+      outstanding: toMoneyString(r.outstanding),
     }),
   )
   return toPage(items, input, counted.rows[0]?.n ?? 0)

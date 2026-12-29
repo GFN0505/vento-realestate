@@ -67,7 +67,7 @@ const waitingBill = () =>
     status: 'waiting',
     waitingFor: 'Finance or Owner',
     waiting: { requestId: REQUEST },
-    can: { edit: false, send: false, void: true },
+    can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
   })
 /** The request as approvals.get reads it: only what the bill page uses. */
 const request = (canCancel: boolean) => (queryClient: QueryClient) =>
@@ -87,7 +87,12 @@ describe('the bill page', () => {
   })
 
   it('holds Send for approval until the invoice is attached, and says so', async () => {
-    renderBill(billFixture({ invoiceFile: null, can: { edit: true, send: false, void: false } }))
+    renderBill(
+      billFixture({
+        invoiceFile: null,
+        can: { edit: true, send: false, void: false, pay: false, reversePayment: false },
+      }),
+    )
     const send = (await screen.findAllByRole('button', { name: 'Send for approval' }))[0]
     expect(send).toBeDisabled()
     expect(screen.getByText(/Attach the invoice/i)).toBeVisible()
@@ -99,7 +104,7 @@ describe('the bill page', () => {
         status: 'waiting',
         waitingFor: 'Finance or Owner',
         waiting: { requestId: '0193a000-0000-7000-8000-000000000c01' },
-        can: { edit: false, send: false, void: true },
+        can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
       }),
     )
     expect(await screen.findByText('Waiting for approval')).toBeVisible()
@@ -128,7 +133,7 @@ describe('the bill page', () => {
         reason: 'Wrong PO',
         waitingFor: 'Finance or Owner',
       },
-      can: { edit: false, send: false, void: false },
+      can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
     })
     const voidRequest = (canCancel: boolean) => (queryClient: QueryClient) =>
       queryClient.setQueryData(
@@ -160,7 +165,7 @@ describe('the bill page', () => {
           askedBy: 'Tunde Bakare',
         },
         voidEntry: { id: '0193a000-0000-7000-8000-000000000e02', number: 'JE-0221' },
-        can: { edit: false, send: false, void: false },
+        can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
       }),
     )
     expect(await screen.findByText(/Voided .* by Aisha Bello, asked by Tunde Bakare/)).toBeVisible()
@@ -168,7 +173,12 @@ describe('the bill page', () => {
   })
 
   it('puts the total under the title with how it matches, and keeps a void bill’s PO', async () => {
-    renderBill(billFixture({ status: 'void', can: { edit: false, send: false, void: false } }))
+    renderBill(
+      billFixture({
+        status: 'void',
+        can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
+      }),
+    )
     const header = (await screen.findByRole('heading', { name: /BILL-0001/, level: 1 })).closest(
       'header',
     )
@@ -207,7 +217,7 @@ describe('the bill page', () => {
     renderBill(
       billFixture({
         status: 'approved',
-        can: { edit: false, send: false, void: true },
+        can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
         match: {
           purchaseOrder: { id: PO, reference: 'PO-0007' },
           lines: [
@@ -249,7 +259,7 @@ describe('the bill page', () => {
     renderBill(
       billFixture({
         status: 'approved',
-        can: { edit: false, send: false, void: true },
+        can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
         whtPreview: {
           asOf: '2026-12-29',
           lines: [
@@ -276,7 +286,10 @@ describe('the bill page', () => {
 
   it('opens Void bill from the address, only for Finance edit', async () => {
     renderBill(
-      billFixture({ status: 'approved', can: { edit: false, send: false, void: true } }),
+      billFixture({
+        status: 'approved',
+        can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
+      }),
       FINANCE,
       'void',
     )
@@ -285,7 +298,9 @@ describe('the bill page', () => {
 
   it('hides Edit and Send from a viewer', async () => {
     renderBill(
-      billFixture({ can: { edit: false, send: false, void: false } }),
+      billFixture({
+        can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
+      }),
       testMe('viewer', {
         features: [
           { key: 'finance', earlyAccess: false },

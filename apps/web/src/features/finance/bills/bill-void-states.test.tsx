@@ -64,7 +64,7 @@ const asked = billFixture({
     { kind: 'void_ended', by: 'Aisha Bello', at: AT, note: null },
     { kind: 'void_asked', by: 'Tunde Bakare', at: AT, note: null },
   ],
-  can: { edit: false, send: false, void: false },
+  can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
 })
 
 const request = (isOwn: boolean) => (queryClient: QueryClient) =>
@@ -111,7 +111,7 @@ describe('an approved bill whose void waits', () => {
 
 const approved = billFixture({
   status: 'approved',
-  can: { edit: false, send: false, void: true },
+  can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
 })
 
 const preview = (blocked: string) => (queryClient: QueryClient) =>
