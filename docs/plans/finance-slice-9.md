@@ -1,6 +1,6 @@
 # Plan: Finance, slice 9 (bill payments with WHT)
 
-- **Status:** proposed, 29 Dec 2026. Waits for the owner on [§13](#13-questions-for-the-owner) and decisions 0083–0084. The WHT rows marked *needs confirmation* in §3 wait for the owner's accountant (spec Q15). `finance.vendor_bills` stays at `internal` until then.
+- **Status:** accepted 29 Dec 2026: the owner accepted all four [§13](#13-questions-for-the-owner) recommendations and decisions 0083–0084. The WHT rows marked *needs confirmation* in §3 wait for the owner's accountant (spec Q15). `finance.vendor_bills` stays at `internal` until then.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 9 (`finance.vendor_bills`; SCREENS "Vendor bills (payment sheet)")
   - *Bill payments with WHT (slice 9, Q7)*
@@ -15,7 +15,7 @@
   - Decision [0082](../decisions/0082-voiding-a-posted-bill-is-maker-checker.md) (PR #150, open): "Slice 9 must check `voidWaitingFor` before recording a payment, under the organization lock and the request lock, before the bill"; 0109's `vendor_bills_void_pending` trigger backs it.
   - 0108's comment on `vendor_bills_open`: "an approved bill in a month locked since is still paid".
 - **Decisions relied on:** 0005 and 0015 (statutory rules are platform data), 0012 (composite keys), 0024/0026 (approvals; refuse with no rule), 0037 (frozen documents, for slice 10's credit note), 0041 and 0081 (sealed tax IDs; last 4 only), 0043 (guards), 0056 (posts once per source and event), 0057 (start freeze), 0059 (posting roles), **0062** (tax on bills: WHT per line at the payment date), 0063 and 0075 (locks refused at the source), 0072 (reports from lines), 0076 (registered checks), 0079 and 0080 (how a bill posts), **0082** (a void waiting blocks payment).
-- **New decisions (proposed 29 Dec 2026):**
+- **New decisions (accepted 29 Dec 2026):**
   - [0083](../decisions/0083-the-small-company-wht-exemption-belongs-to-the-paying-company-and-a-declared-small-supplier-is-a-dated-rule.md) The small-company WHT exemption belongs to the paying company, and a declared small supplier is a dated rule. Amends 0062.
   - [0084](../decisions/0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md) A bill payment is corrected only by an approved reversal.
 - **Built on:** `main` at 1660ed34 (slice 8 PRs 1–4) plus PR #150 at fa9a9675 (migration 0109, decision 0082). PR 1 rebases on `main` once #150 merges; nothing here needs #150's web.
@@ -583,6 +583,8 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 - The rows still marked in slice 8 §12 (rent and interest 10%, supply of goods to a non-resident, *Other services*) stand.
 
 ## 13. Questions for the owner
+
+**Answered 29 Dec 2026:** the owner accepted all four recommendations below, and decisions 0083 and 0084. The WHT values stay unverified for the accountant (§3).
 
 Each question says whether it is a **real decision** or **applies an earlier choice**. Only real ones are listed.
 
