@@ -34,7 +34,7 @@ function person(patch: Partial<VendorTaxDetails> = {}): VendorTaxDetails {
     state: 'Lagos',
     smallBusiness: false,
     smallCompanyDeclaredOn: null,
-    smallBusinessRule: '₦2,000,000.00 a month, with a TIN',
+    smallBusinessRule: 'From 1 Jan 2027, no WHT on payments to them while they have a TIN',
     taxId: { form: 'nin', last4: '3921' },
     vatRegistered: false,
     version: 3,
