@@ -1,7 +1,12 @@
 import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
 
-const STEPS = ['Material request', 'Purchase order', 'Goods received', 'Bill and pay'] as const
+const ORDER_STEPS = [
+  'Material request',
+  'Purchase order',
+  'Goods received',
+  'Bill and pay',
+] as const
 
 /**
  * Where an order stands (boards POCreate, PODetail; ImportSteps' styling): Material request ✓ ·
@@ -9,7 +14,17 @@ const STEPS = ['Material request', 'Purchase order', 'Goods received', 'Bill and
  * brand step, the rest muted. Bill and pay is Finance's (later), so it never lights up here.
  * Phones show the circles, with "Step 2 of 4 · Purchase order" under them.
  */
-export function ProcurementSteps({ current, done }: { current: number; done: number }) {
+export function ProcurementSteps({
+  current,
+  done,
+  steps = ORDER_STEPS,
+}: {
+  current: number
+  done: number
+  /** Another flow's steps in the same look (a bill: Bill received · Matched · Approved). */
+  steps?: readonly string[]
+}) {
+  const STEPS = steps
   const label = current < done ? null : STEPS[current]
   return (
     <div className="flex flex-col gap-2">

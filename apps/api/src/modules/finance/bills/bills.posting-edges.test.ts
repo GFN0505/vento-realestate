@@ -19,7 +19,9 @@ import {
 const T = { timeout: 120_000 }
 
 /** A bill without a PO: an expense line, a project-cost line with odd kobo and an old invoice. */
+/** A bill with free lines, one of them ₦3,500,000.00 from the old books (2110 holds it). */
 async function freeBill(w: RulesWorld, invoiceTotal: string): Promise<BillInput> {
+  await w.oldBooksOpening('3500000.00')
   return w.poBill(
     {
       purchaseOrderId: null,

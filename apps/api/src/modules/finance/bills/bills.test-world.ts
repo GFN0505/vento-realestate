@@ -2,7 +2,7 @@ import type { BillInput, BillLineInput } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { vendorBills } from '@/db/schema'
-import { ledgerWorld } from '@/modules/ledger/ledger.test-world'
+import { cr, dr, ledgerWorld, START, writeEntry } from '@/modules/ledger/ledger.test-world'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import {
   contextFor,
@@ -108,9 +108,23 @@ export async function billsWorld(tx: DbOrTx) {
     return result.rows
   }
 
+  /**
+   * Suppliers' invoices unpaid at the start, as the openings type them (slice 3 Q5): one credit
+   * on 2110 Accrued expenses with no contact, against opening balance equity.
+   */
+  const oldBooksOpening = async (amount: string) =>
+    writeEntry(tx, w.org, {
+      entityId: w.victoria.id,
+      entryDate: START,
+      sourceType: 'opening_balance',
+      event: 'posted',
+      lines: [dr(await w.accountId('3200'), amount), cr(await w.accountId('2110'), amount)],
+    })
+
   return {
     ...w,
     storage,
+    oldBooksOpening,
     bua,
     roofer,
     po,

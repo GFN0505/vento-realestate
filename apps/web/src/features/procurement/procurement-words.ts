@@ -31,6 +31,11 @@ export const PROCUREMENT_COPY = {
   poGone: "This purchase order isn't available. It may be on a project you can't see.",
   notInBoq: 'Not in the BoQ',
   withFinance: 'With Finance',
+  recordBill: 'Record bill',
+  nothingBilled: 'No approved bills yet',
+  allBilled: (po: string) => `Everything received on ${po} is billed`,
+  seeBills: 'See bills',
+  approvedBills: 'On approved bills',
   makerNote: "Whoever drafted or changed this PO can't approve it.",
 } as const
 

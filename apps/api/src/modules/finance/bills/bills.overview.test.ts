@@ -20,6 +20,7 @@ describe('You owe', () => {
       expect((await financeOverview(ctx, {}, '2027-01-01')).youOwe).toMatchObject({
         amountNgn: '0.00',
         count: 0,
+        dueLater: { amountNgn: '21070000.00', count: 1 },
         byEntity: [],
       })
       expect((await financeOverview(ctx, {}, '2027-01-05')).youOwe).toEqual({
@@ -27,6 +28,7 @@ describe('You owe', () => {
         count: 1,
         dueThisWeek: { amountNgn: '21070000.00', count: 1 },
         overdue: { amountNgn: '0.00', count: 0 },
+        dueLater: null,
         byEntity: [
           {
             entityId: w.victoria.id,
@@ -43,6 +45,32 @@ describe('You owe', () => {
       expect(
         (await financeOverview(ctx, { entityId: w.parkview.id }, '2027-01-10')).youOwe,
       ).toMatchObject({ amountNgn: '0.00', count: 0 })
+    }),
+  )
+
+  it('due later follows You owe’s scope: the company filter and the member’s companies', T, () =>
+    withRollback(async (tx) => {
+      const w = await rulesWorld(tx)
+      await sentAndApproved(w, tx)
+      const day = '2027-01-01'
+      const owner = await w.ctx(w.org.owner)
+      expect((await financeOverview(owner, { entityId: w.victoria.id }, day)).youOwe).toMatchObject(
+        {
+          dueLater: { amountNgn: '21070000.00', count: 1 },
+        },
+      )
+      expect(
+        (await financeOverview(owner, { entityId: w.parkview.id }, day)).youOwe?.dueLater,
+      ).toBeNull()
+      const elsewhere = await createMember(tx, w.org, {
+        role: 'finance',
+        entityIds: [w.parkview.id],
+      })
+      expect((await financeOverview(await w.ctx(elsewhere.user), {}, day)).youOwe).toMatchObject({
+        amountNgn: '0.00',
+        dueLater: null,
+        byEntity: [],
+      })
     }),
   )
 

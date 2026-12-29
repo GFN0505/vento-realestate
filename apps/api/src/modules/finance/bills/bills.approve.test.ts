@@ -69,6 +69,18 @@ describe('bills.send and approval', () => {
       expect(audit.rows.map((r) => r.action)).toEqual(
         expect.arrayContaining(['finance.bill.requested', 'finance.bill.approved']),
       )
+      // History reads "Approved by" the approver; the maker stays in the details.
+      const approved = await tx.execute<{ id: string; name: string; maker: unknown }>(sql`
+        select actor_user_id as id, actor_name as name, metadata->'maker' as maker
+        from audit_events where organization_id = ${w.org.id} and target_id = ${made.id}
+          and action = 'finance.bill.approved'`)
+      expect(approved.rows).toEqual([
+        {
+          id: w.org.owner.id,
+          name: w.org.owner.name,
+          maker: { userId: w.tunde.user.id, name: w.tunde.user.name },
+        },
+      ])
     }),
   )
 

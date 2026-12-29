@@ -8,6 +8,8 @@ const tab =
   'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-1.5 sm:px-2.5 font-semibold text-[13px] outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
 
 const RECEIPT = '/finance/receipts/$receiptId' as '/finance/receipts/{-$receiptId}'
+// A bill's page and New bill (`/finance/bills/new`) both sit behind Bills.
+const BILL = '/finance/bills/$billId' as '/finance/bills/{-$billId}'
 
 const states = {
   activeProps: { 'aria-current': 'page', className: 'border-brand text-foreground' },
@@ -20,15 +22,21 @@ const states = {
 const company = (prev: { entity?: string }) => ({ entity: prev.entity })
 
 /**
- * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts, Bank accounts and,
- * with `finance.ledger` and Accounting view, Accounting (slice 2). A receipt's own page and Buyers
- * who owe (behind the Overview's *Owed to you*) have a back link instead.
+ * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts, Bills (slice 8, with
+ * `finance.vendor_bills`), Bank accounts and, with `finance.ledger` and Accounting view,
+ * Accounting (slice 2). A receipt's or bill's own page, New bill and Buyers who owe (behind the
+ * Overview's *Owed to you*) have a back link instead.
  */
 export function FinanceLayout() {
   const matchRoute = useMatchRoute()
-  const accounting = canOpenAccounting(useEffectiveAccess())
+  const access = useEffectiveAccess()
+  const accounting = canOpenAccounting(access)
+  // Bills are company-level (slice 8 Q13): a member limited to projects has none to see.
+  const bills = access.features.has('finance.vendor_bills') && access.projectLimited !== true
   const behind =
-    Boolean(matchRoute({ to: RECEIPT })) || Boolean(matchRoute({ to: '/finance/buyers-who-owe' }))
+    Boolean(matchRoute({ to: RECEIPT })) ||
+    Boolean(matchRoute({ to: BILL })) ||
+    Boolean(matchRoute({ to: '/finance/buyers-who-owe' }))
   const tabs = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   // On a narrow phone the last tab may sit past the edge: bring the open one into view.
@@ -67,6 +75,17 @@ export function FinanceLayout() {
           >
             Receipts
           </Link>
+          {bills && (
+            <Link
+              to="/finance/bills/{-$billId}"
+              params={{ billId: undefined }}
+              search={company}
+              activeOptions={{ includeSearch: false }}
+              {...states}
+            >
+              Bills
+            </Link>
+          )}
           <Link
             to="/finance/bank-accounts"
             search={company}

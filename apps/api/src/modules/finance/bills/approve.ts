@@ -6,6 +6,7 @@ import {
   Decimal,
   journalAccountOffMessage,
   journalRef,
+  oldBooksOverMessage,
   toMoneyString,
   VAT_ON_COSTS_CHANGED_MESSAGE,
 } from '@vento/shared'
@@ -31,6 +32,7 @@ import {
 } from '@/modules/ledger/seam'
 import type { BillPayload } from './approvals-keys'
 import { BILL_TARGET } from './approvals-keys'
+import { oldBooksShortfall } from './old-books'
 import { inCompanies } from './scope'
 import { vendorTaxSummaryOf } from './vendor-tax'
 
@@ -186,17 +188,28 @@ async function namedAccounts(tx: DbOrTx, organizationId: string, billId: string)
   return result.rows.map((r) => r.account_id)
 }
 
+/** Re-checks the bill's old-books lines against 2110 left in the company; stale if over. */
+async function checkOldBooks(tx: DbOrTx, org: string, entityId: string, billId: string) {
+  const result = await tx.execute<{ position: number; amount: string }>(sql`
+    select position, amount::text from vendor_bill_lines
+    where organization_id = ${org} and bill_id = ${billId} and kind::text = 'old_books'
+    order by position`)
+  const left = await oldBooksShortfall(tx, org, entityId, result.rows, billId)
+  if (left !== null) throw stale(oldBooksOverMessage(left))
+}
+
 /** The request's last approver: the decision recorded just before execute runs. */
 async function lastApprover(tx: DbOrTx, organizationId: string, requestId: string | null) {
   if (!requestId) return null
-  const result = await tx.execute<{ user_id: string }>(sql`
-    select user_id from approval_decisions
+  const result = await tx.execute<{ user_id: string; member_name: string }>(sql`
+    select user_id, member_name from approval_decisions
     where organization_id = ${organizationId} and request_id = ${requestId}
       and decision = 'approve'
     order by position desc, created_at desc
     limit 1
   `)
-  return result.rows[0]?.user_id ?? null
+  const r = result.rows[0]
+  return r ? { userId: r.user_id, name: r.member_name } : null
 }
 
 /** The company's VAT on costs (Books settings); null before its books exist. */
@@ -262,17 +275,21 @@ export async function approveBill(
   const off = await unusableAccount(tx, org, entityId, await namedAccounts(tx, org, bill.id))
   if (off) throw stale(journalAccountOffMessage(`${off.code} ${off.name}`, books.companyName))
   const cleared = clearTakes(takes)
+  // 2110 can move after sending (a journal, another approval): the old-books lines must still fit.
+  await checkOldBooks(tx, org, entityId, bill.id)
   // The approver read how the VAT posts; a setting changed since would post it otherwise.
   const vatOnCosts = await vatOnCostsOf(tx, org, entityId)
   if (!vatOnCosts) throw stale(BILL_CHANGED_MESSAGE)
   if (vatOnCosts !== p.vatOnCosts) throw stale(VAT_ON_COSTS_CHANGED_MESSAGE)
-  const approverId = (await lastApprover(tx, org, meta.approvalRequestId)) ?? ctx.user.id
+  // execute runs as the maker; the approval itself is the last approver's act (History, audit).
+  const maker = actorOf(ctx)
+  const approver = (await lastApprover(tx, org, meta.approvalRequestId)) ?? maker
   await tx
     .update(vendorBills)
     .set({
       status: 'approved',
       approvedAt: sql`now()`,
-      approvedByUserId: approverId,
+      approvedByUserId: approver.userId,
       vatOnCosts,
       version: sql`${vendorBills.version} + 1`,
       updatedAt: sql`now()`,
@@ -293,7 +310,7 @@ export async function approveBill(
   await recordAudit(tx, {
     organizationId: org,
     action: 'finance.bill.approved',
-    actor: actorOf(ctx),
+    actor: approver,
     target: { type: BILL_TARGET, id: bill.id, label: bill.number },
     metadata: {
       entityId,
@@ -306,6 +323,7 @@ export async function approveBill(
         [...cleared.byLine.values()].reduce((t, v) => t.plus(v), new Decimal(0)),
       ),
       vatOnCosts,
+      maker,
       ...approvalMetadata(meta),
     },
   })

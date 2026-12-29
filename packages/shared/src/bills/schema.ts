@@ -335,6 +335,8 @@ export const billDraftInput = z
     entityId: id.optional(),
     vendorId: id.optional(),
     purchaseOrderId: id.optional(),
+    /** The bill date as typed: `vatRule` is the rule on it (today when left out). */
+    billDate: isoDate.optional(),
   })
   .refine((v) => v.entityId !== undefined || v.purchaseOrderId !== undefined, {
     path: ['entityId'],
@@ -355,12 +357,16 @@ export const billDraft = z.object({
   /** The vendor's approved POs in the company with something unbilled (empty without a vendor). */
   purchaseOrders: z.array(billablePo).max(50),
   purchaseOrder: unbilled.nullable(),
-  /** The VAT rule on `billDate`, when the vendor is VAT registered. */
+  /** The VAT rule on the input's bill date (today without one), when the vendor is VAT registered. */
   vatRule: vatRuleRef.nullable(),
   /** Today (Lagos) and today + 30 days: the form's starting dates. */
   billDate: isoDate,
   dueDate: isoDate,
-  /** The vendor's balance on 2110 in the company: Invoice from the old books is offered when > 0. */
+  /**
+   * What is left to bill from the old books in the company (0080): 2110's balance over every
+   * contact, less what draft and waiting old-books lines hold. Invoice from the old books is
+   * offered when > 0. A draft being edited holds its own lines inside this figure.
+   */
   oldBooksBalance: moneyText.nullable(),
 })
 export type BillDraft = z.infer<typeof billDraft>

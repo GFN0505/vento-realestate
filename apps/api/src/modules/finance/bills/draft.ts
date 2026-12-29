@@ -40,6 +40,7 @@ import {
 } from '@/modules/ledger/seam'
 import { ruleOn } from '@/platform/statutory'
 import { type ResolvedLine, resolveLines } from './lines'
+import { assertOldBooksLeft } from './old-books'
 import { readBill } from './read'
 import { type Delivery, type PoHead, poDeliveries, poHead } from './unbilled'
 import { vendorTaxSummaryOf } from './vendor-tax'
@@ -273,6 +274,9 @@ async function work(
     }
     throw error
   }
+  // Drafts hold their old-books amounts, as PO lines hold goods (plan Q5).
+  const oldBooks = lines.filter((l) => l.kind === 'old_books')
+  await assertOldBooksLeft(tx, org, company.id, oldBooks, excludeBillId)
   const totals = totalsOf(lines, f.invoiceTotal)
   return { company, vendor, po, lines, totals, vatRule: rule }
 }

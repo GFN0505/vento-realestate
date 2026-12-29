@@ -64,7 +64,7 @@ test('lists vendors with their registrations, by chip and by search', async ({
 
   await vendorLink(page, VENDORS.bua).click()
   await expect(page.getByRole('heading', { name: VENDORS.bua, level: 1 })).toBeVisible()
-  await expect(page.getByText(/RC 1029384 · TIN 20417765-0001 · VAT registered/)).toBeVisible()
+  await expect(page.getByText(/RC 1029384 · TIN ••••0001 · VAT registered/)).toBeVisible()
 })
 
 test('adds a vendor, refuses a name already taken with Open it, and takes no TIN for a person', async ({

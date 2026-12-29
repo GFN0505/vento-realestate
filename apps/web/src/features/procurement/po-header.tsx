@@ -17,6 +17,7 @@ import {
   LockIcon,
   PackageCheckIcon,
   PencilIcon,
+  ReceiptTextIcon,
   SendIcon,
   Share2Icon,
 } from 'lucide-react'
@@ -33,6 +34,8 @@ export type PoHeaderActions = {
   cancel: (() => void) | null
   /** Receive goods: the PO is approved or partly received and the viewer may receive. */
   receive: boolean
+  /** Record bill (Finance slice 8): an issued PO, vendor bills on, Finance create. */
+  recordBill: (() => void) | null
 }
 
 const BAR =
@@ -52,7 +55,7 @@ export function PoHeader({ po, actions }: { po: PoDetail; actions: PoHeaderActio
   const online = useOnline()
   const status = poHeaderStatus(po)
   const offline = online ? undefined : PROCUREMENT_COPY.offlinePo
-  const { edit, send, pdf, share, close, cancel, receive } = actions
+  const { edit, send, pdf, share, close, cancel, receive, recordBill } = actions
   const pdfButton = pdf && (
     <Button
       variant={receive ? 'outline' : 'default'}
@@ -160,12 +163,18 @@ export function PoHeader({ po, actions }: { po: PoDetail; actions: PoHeaderActio
             {!receive && pdfButton}
           </div>
         )}
-        {(close || cancel) && (
+        {(close || cancel || recordBill) && (
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="More actions" className={menuTrigger}>
               <EllipsisIcon aria-hidden className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
+              {recordBill && (
+                <DropdownMenuItem onSelect={recordBill} className="max-md:min-h-11">
+                  <ReceiptTextIcon aria-hidden />
+                  {PROCUREMENT_COPY.recordBill}
+                </DropdownMenuItem>
+              )}
               {close && (
                 <DropdownMenuItem onSelect={close} className="max-md:min-h-11">
                   <LockIcon aria-hidden />

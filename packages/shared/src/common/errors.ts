@@ -881,6 +881,8 @@ export const conflictReason = z.enum([
   'invoice_exists',
   /** A PO line billed beyond what is received and not billed (`poLineId`, `left`). */
   'over_unbilled',
+  /** Old-books lines above the company's 2110 balance less what other bills hold (`left`). */
+  'old_books_over',
   /** The lines and the typed invoice total differ by ₦1.00 or more. */
   'invoice_total_differs',
   /** A PO that is draft or cancelled. */

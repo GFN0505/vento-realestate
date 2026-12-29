@@ -1,5 +1,5 @@
 import { Decimal } from '../common/decimal'
-import { MONTHS } from '../common/nigeria'
+import { MONTHS, type NigerianState, stateLabel } from '../common/nigeria'
 import { dueDateText, moneyText } from '../payments/words'
 import { daysBetween } from '../projects/days'
 import { unitFor } from '../projects/units'
@@ -97,6 +97,15 @@ export const billNotDraftMessage = (bill: string, status: 'waiting' | 'approved'
 /** An old-books line when the organization hasn't mapped Accrued expenses (2110) yet. */
 export const ACCRUED_NOT_MAPPED_MESSAGE =
   'Your chart has no account for accrued expenses yet. Ask your accountant to set one on the chart page.'
+
+/**
+ * Old-books lines above what is left on 2110 in the company (0080): its balance from the
+ * openings and journals, less what draft and waiting bills already hold.
+ */
+export const oldBooksOverMessage = (left: string): string =>
+  new Decimal(left).gt(0)
+    ? `Only ${moneyText(left, 'NGN')} from the old books is left to bill on Accrued expenses.`
+    : 'Nothing from the old books is left to bill on Accrued expenses.'
 
 /** Rule 2: the invoice date is closed, so the bill is booked on the first open day. */
 export function billDateMovedText(
@@ -233,13 +242,47 @@ export function whtAboutText(
   amount: string | null,
   doubled: boolean,
 ): string {
+  if (rate === null || amount === null) return whtMissingText(category)
+  return `WHT about ${moneyText(amount, 'NGN')} · ${whtHowText(category, rate, doubled)}`
+}
+
+/** "2% supply of goods at today's rule", "4%, doubled without a TIN at today's rule". */
+export function whtHowText(category: WhtCategory, rate: string, doubled: boolean): string {
   const what = WHT_CATEGORY_LABELS[category].toLowerCase()
-  if (rate === null || amount === null) return `No WHT rate for ${what} today`
   const how = doubled
     ? `${percentText(rate)}, doubled without a TIN`
     : `${percentText(rate)} ${what}`
-  return `WHT about ${moneyText(amount, 'NGN')} · ${how} at today's rule`
+  return `${how} at today's rule`
 }
+
+/** A category with no rule today: never 0%. */
+export const whtMissingText = (category: WhtCategory): string =>
+  `No WHT rate for ${WHT_CATEGORY_LABELS[category].toLowerCase()} today`
+
+/** "To pay after WHT about" can't be worked out while a line's rule is missing. */
+export const WHT_INCOMPLETE_TEXT = 'A line has no WHT rate today.'
+
+/**
+ * Where a vendor is for tax: a person is "Resident in Nigeria · Lagos", a company "Based in
+ * Nigeria · Lagos"; outside, "Not resident in Nigeria" / "Based outside Nigeria".
+ */
+export function residencyText(
+  kind: 'company' | 'individual',
+  resident: boolean,
+  state: NigerianState | null,
+): string {
+  const person = kind === 'individual'
+  if (!resident) return person ? 'Not resident in Nigeria' : 'Based outside Nigeria'
+  const where = person ? 'Resident in Nigeria' : 'Based in Nigeria'
+  return state ? `${where} · ${stateLabel(state)}` : where
+}
+
+/** Beside a vendor with no TIN (company) or tax ID (person): what it costs them. */
+export const NO_TAX_ID_WHT_TEXT = 'Without a tax ID, WHT on their bills is doubled.'
+
+/** New bill, a VAT-registered vendor and no VAT rule on the bill date: the save is refused. */
+export const vatRuleMissingOnText = (dayText: string): string =>
+  `Vento Real Estate has no VAT rate for ${dayText} yet, so this bill can't be saved. Contact Vento Real Estate support.`
 
 /** "Rejected by Aisha Bello · “Wrong invoice date”": what came back on the bill's history. */
 export const billSentBackNote = (comment: string | null): string | null =>

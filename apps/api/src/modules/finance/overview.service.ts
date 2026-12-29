@@ -114,7 +114,7 @@ const YOU_OWE_DAYS = 7
 
 /**
  * You owe (Finance slice 8 plan §5): approved and part-paid bills due within 7 days of the Lagos
- * today or overdue, per company, from the bill records (bills are NGN). The close checklist's
+ * today or overdue, per company, and beside them what the same bills owe later, from the bill records (bills are NGN). The close checklist's
  * trade payables check proves the ledger agrees. Slice 9 takes payments off.
  */
 async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOweTile> {
@@ -126,16 +126,21 @@ async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOwe
     week_count: number
     late_amount: string
     late_count: number
+    later_amount: string
+    later_count: number
   }>(sql`
     select b.entity_id, e.name,
-      coalesce(sum(b.total) filter (where b.due_date >= ${today}), 0)::text as week_amount,
-      (count(*) filter (where b.due_date >= ${today}))::int as week_count,
+      coalesce(sum(b.total) filter (where b.due_date between ${today} and ${until}), 0)::text
+        as week_amount,
+      (count(*) filter (where b.due_date between ${today} and ${until}))::int as week_count,
       coalesce(sum(b.total) filter (where b.due_date < ${today}), 0)::text as late_amount,
-      (count(*) filter (where b.due_date < ${today}))::int as late_count
+      (count(*) filter (where b.due_date < ${today}))::int as late_count,
+      coalesce(sum(b.total) filter (where b.due_date > ${until}), 0)::text as later_amount,
+      (count(*) filter (where b.due_date > ${until}))::int as later_count
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
     where b.organization_id = ${ctx.organizationId}
-      and b.status in ('approved', 'part_paid') and b.due_date <= ${until}
+      and b.status in ('approved', 'part_paid')
       and ${inCompanies(ctx.member, sql`b.entity_id`)}
       ${input.entityId ? sql`and b.entity_id = ${input.entityId}` : sql``}
     group by b.entity_id, e.name`)
@@ -143,18 +148,23 @@ async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOwe
     result.rows.reduce((t, r) => t.plus(pick(r)), new Decimal(0))
   const week = { amountNgn: toMoneyString(sum((r) => r.week_amount)), count: 0 }
   const overdue = { amountNgn: toMoneyString(sum((r) => r.late_amount)), count: 0 }
+  const later = { amountNgn: toMoneyString(sum((r) => r.later_amount)), count: 0 }
   for (const r of result.rows) {
     week.count += r.week_count
     overdue.count += r.late_count
+    later.count += r.later_count
   }
   return {
     amountNgn: toMoneyString(new Decimal(week.amountNgn).plus(overdue.amountNgn)),
     count: week.count + overdue.count,
     dueThisWeek: week,
     overdue,
+    dueLater: later.count > 0 ? later : null,
+    // The breakdown is of the headline (this week and overdue): a company owing only later isn't in it.
     byEntity: input.entityId
       ? []
       : result.rows
+          .filter((r) => r.week_count + r.late_count > 0)
           .map((r) => ({
             entityId: r.entity_id,
             name: r.name,

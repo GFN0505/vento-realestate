@@ -78,6 +78,8 @@ export const youOweTile = z.object({
   count,
   dueThisWeek: z.object({ amountNgn: totalText, count }),
   overdue: z.object({ amountNgn: totalText, count }),
+  /** The same bills due after the next 7 days ("₦3.7m more due later"); null when none are. */
+  dueLater: z.object({ amountNgn: totalText, count }).nullable(),
   /** Per company, largest first; empty with ?entity=. */
   byEntity: z.array(z.object({ entityId: id, name: z.string(), amountNgn: totalText, count })),
 })

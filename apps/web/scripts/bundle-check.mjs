@@ -296,6 +296,8 @@ const CHUNK_BUDGETS = [
   },
   { name: 'Vendor sheet', roots: ['src/features/vendors/vendor-sheet.tsx'], kb: 15 },
   { name: 'Registration sheet', roots: ['src/features/vendors/registration-sheet.tsx'], kb: 15 },
+  // Finance slice 8: Edit tax details, in its own chunk off the vendor page.
+  { name: 'Vendor tax sheet', roots: ['src/features/vendors/vendor-tax-sheet.tsx'], kb: 12 },
   // Slice 4 PR 5: `/purchase-orders/new` ≤ 45 KB and `/purchase-orders/$id` ≤ 35 KB (one route
   // and one pages chunk serve both, so the tighter applies); the Purchases tab ≤ 25 KB with its
   // request sheets (≤ 18 KB on their own), which ride in its chunk.
@@ -429,6 +431,17 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/record/record-receipt-sheet.tsx'],
     kb: 25,
   },
+  // Finance slice 8 plan §7: Bills ≤ 25 KB, New bill ≤ 35 KB, the bill page ≤ 25 KB. One route and
+  // one pages chunk serve all three (Home's route tree stays one entry), so the tightest applies.
+  {
+    name: 'Bills, New bill and bill page',
+    roots: [
+      'src/routes/_app/_shell/finance/bills.{-$billId}.tsx?tsr-split=component---loader',
+      'src/features/finance/bills/bills-pages.tsx',
+    ],
+    kb: 25,
+  },
+  { name: 'Void bill sheet', roots: ['src/features/finance/bills/void-bill-sheet.tsx'], kb: 10 },
   {
     name: 'Bank accounts',
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],

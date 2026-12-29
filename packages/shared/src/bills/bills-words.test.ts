@@ -11,7 +11,11 @@ import {
   overUnbilledMessage,
   quantityWords,
   rateDiffersText,
+  residencyText,
+  vatRuleMissingOnText,
   whtAboutText,
+  whtHowText,
+  whtMissingText,
   whtRuleMissingMessage,
 } from './bills-words'
 
@@ -89,6 +93,22 @@ describe('approval and posting words', () => {
     )
     // Missing is said, never shown as 0%.
     expect(whtAboutText('rent', null, null, false)).toBe('No WHT rate for rent or hire today')
+    // The parts the bill page shows on their own, without cutting the sentence up.
+    expect(whtHowText('supply_goods', '2.0000', false)).toBe("2% supply of goods at today's rule")
+    expect(whtMissingText('rent')).toBe('No WHT rate for rent or hire today')
+  })
+
+  it('says where a vendor is for tax, a person resident and a company based', () => {
+    expect(residencyText('individual', true, 'Lagos')).toBe('Resident in Nigeria · Lagos')
+    expect(residencyText('company', true, null)).toBe('Based in Nigeria')
+    expect(residencyText('company', false, null)).toBe('Based outside Nigeria')
+    expect(residencyText('individual', false, null)).toBe('Not resident in Nigeria')
+  })
+
+  it('says a bill with no VAT rate on its date cannot be saved', () => {
+    expect(vatRuleMissingOnText('3 Dec 2026')).toBe(
+      "Vento Real Estate has no VAT rate for 3 Dec 2026 yet, so this bill can't be saved. Contact Vento Real Estate support.",
+    )
   })
 })
 

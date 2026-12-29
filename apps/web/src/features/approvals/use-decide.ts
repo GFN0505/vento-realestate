@@ -19,6 +19,7 @@ const SCHEDULE_RESCHEDULE: ApprovalActionKey = 'sales.schedule.reschedule'
 const OPENINGS_POST: ApprovalActionKey = 'finance.opening_balances.post'
 const JOURNAL_POST: ApprovalActionKey = 'finance.journal.post'
 const PERIOD_REOPEN: ApprovalActionKey = 'finance.period.reopen'
+const BILL_APPROVE: ApprovalActionKey = 'finance.bill.approve'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -89,6 +90,11 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // Reopening a month (Finance slice 6), approved or cancelled: the lock, its history and every
   // ledger view that says what's locked.
   if (actionKey === PERIOD_REOPEN) keys.push(orpc.accounting.key())
+  // A vendor bill (Finance slice 8), approved, rejected, expired or cancelled: the bill, Bills,
+  // You owe, its journal entry and the PO's Billed.
+  if (actionKey === BILL_APPROVE) {
+    keys.push(orpc.finance.key(), orpc.accounting.key(), orpc.projects.po.key())
+  }
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -121,6 +127,7 @@ const NOTICE_WHEN_RAN = new Set<string>([
   OPENINGS_POST,
   JOURNAL_POST,
   PERIOD_REOPEN,
+  BILL_APPROVE,
 ])
 
 export function approvedToast(

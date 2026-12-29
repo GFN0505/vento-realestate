@@ -54,7 +54,9 @@ holdNetwork()
 
 /** Partly received: 1,600 of 2,000 bags in, approved by Finance. */
 function issued(): PoDetail {
+  const base = poFixture()
   return poFixture({
+    lines: base.lines.map((l) => ({ ...l, acceptedQuantity: '1600.000', leftQuantity: '400.000' })),
     status: 'partially_received',
     received: { accepted: '1600.000', of: '2000.000', unit: 'bag' },
     approvedBy: [{ name: 'Aisha Bello', at: '2026-11-25T16:40:00.000Z' }],
@@ -72,10 +74,10 @@ function issued(): PoDetail {
   })
 }
 
-function renderPo(po: PoDetail, search: PoSearch = {}) {
+function renderPo(po: PoDetail, search: PoSearch = {}, me = testMe('project_manager')) {
   t.get.mockResolvedValue(po)
   t.search = search
-  return renderWithMe(<PoPage poId={po.id} />, testMe('project_manager'))
+  return renderWithMe(<PoPage poId={po.id} />, me)
 }
 
 beforeEach(() => {
@@ -181,6 +183,74 @@ describe('the purchase order page', () => {
     renderPo({ ...po, can: { ...po.can, receive: false } })
     expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Receive goods' })).not.toBeInTheDocument()
+  })
+
+  it('shows what approved bills took as Billed, or With Finance without vendor bills', async () => {
+    const po = issued()
+    renderPo({
+      ...po,
+      billed: {
+        amount: '5880000.00',
+        lines: [{ purchaseOrderLineId: pid(1), quantity: '1200.000' }],
+      },
+    })
+    expect(await screen.findByText('1,200 of 2,000 bags')).toBeVisible()
+    expect(screen.getByText('₦5,880,000 before VAT')).toBeVisible()
+  })
+
+  it('says when everything received is billed, and offers no Record bill then', async () => {
+    const po = issued()
+    renderPo(
+      {
+        ...po,
+        billed: {
+          amount: '15680000.00',
+          lines: [{ purchaseOrderLineId: pid(701), quantity: '1600.000' }],
+        },
+      },
+      {},
+      testMe('finance', {
+        features: [
+          { key: 'finance', earlyAccess: false },
+          { key: 'finance.vendor_bills', earlyAccess: false },
+        ],
+      }),
+    )
+    expect(
+      await screen.findByText(`Everything received on ${po.reference} is billed`),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'See bills' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Close PO' })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: 'Record bill' })).toBeNull()
+  })
+
+  it('offers ⋯ Record bill to Finance create with vendor bills on, opening New bill from the PO', async () => {
+    const po = { ...issued(), billed: { amount: '0.00', lines: [] } }
+    renderPo(
+      po,
+      {},
+      testMe('finance', {
+        features: [
+          { key: 'finance', earlyAccess: false },
+          { key: 'finance.vendor_bills', earlyAccess: false },
+        ],
+      }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Record bill' }))
+    expect(t.navigate).toHaveBeenCalledWith({
+      to: '/finance/bills/{-$billId}',
+      params: { billId: 'new' },
+      search: { entity: po.entity.id, po: po.id },
+    })
+  })
+
+  it('leaves Record bill out without Finance create', async () => {
+    renderPo({ ...issued(), billed: { amount: '0.00', lines: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Close PO' })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: 'Record bill' })).toBeNull()
   })
 
   it('lists deliveries, and opens one with its lines, how it arrived and Reverse', async () => {
