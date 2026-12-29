@@ -1,6 +1,6 @@
 # Record and approve a bill
 
-A bill is a supplier's or contractor's invoice to one of your companies. Record it from the purchase order the goods came in on, or with lines of your own. Once someone in Finance approves it, it goes into the books and shows in what you owe. Bills are in early access. Paying a bill, keeping back WHT and credit notes come in a later release.
+A bill is a supplier's or contractor's invoice to one of your companies. Record it from the purchase order the goods came in on, or with lines of your own. Once someone in Finance approves it, it goes into the books and shows in what you owe. Then record what the bank paid the vendor, with WHT kept back. Bills are in early access. Paying WHT to the tax office and the vendor's credit note come in a later release.
 
 **Before you start**
 - The company's books must have started. Bills post to the ledger, so until the opening balances are approved, New bill says "Start Victoria Gardens Dev. Ltd's books first." with **Open Books settings**. See [Start your books](start-your-books.md).
@@ -64,27 +64,33 @@ On the bill, choose ⋯ **Void bill** and say why.
 - Whoever can approve it sees **Void waiting for your approval** on the bill, with **Review void**. When they click **Void ₦2,107,000 bill**, the bill is void and the opposite entry posts that day. The goods it cleared are open to bill again. If the bill changed, was paid, the month was locked, an account on its entry was switched off, or you lost access to its company meanwhile, the request expires and says why; ask again once it's sorted.
 - A rejected or expired void stays on the bill as a note (who rejected it and their comment, or why it expired) until it's asked again. The bill stays approved and in the books. A void you cancel leaves no note, only a line in **History**.
 
-A void bill keeps its number and shows struck through under **All**. A bill that has been paid can't be voided. Who approves a void follows **Approval rules** (*Void an approved bill*: anyone with the Finance or Owner role by default).
+A void bill keeps its number and shows struck through under **All**. A bill with a payment on it can't be voided; once every payment is reversed it's approved again, and can be. Who approves a void follows **Approval rules** (*Void an approved bill*: anyone with the Finance or Owner role by default).
 
 **WHT on a bill**
 Each line has a **WHT category**, filled in from the vendor: building construction for a contractor, supply of goods for a supplier. Change it if the work is something else; pick **None** for goods the vendor makes itself.
 
-The bill page shows a preview, such as "WHT about ₦392,000.00 · 2% supply of goods" and "To pay after WHT about ₦20,678,000.00". It's only a preview: WHT is worked out on the amount before VAT when you pay the bill, at the rule in force on the payment date, so it can change if the rules or the vendor's tax details change. Paying bills and keeping back WHT come in a later release. Until your accountant has confirmed the WHT rules, the bill says "Rules aren't confirmed by an accountant yet."
+The bill page shows a preview, such as "WHT about ₦392,000.00 · 2% supply of goods" and "To pay after WHT about ₦20,678,000.00". It's only a preview: WHT is worked out on the amount before VAT when you pay the bill, at the rule in force on the payment date, so it can change if the rules, the vendor's tax details or the company's *Small company for WHT* setting change. On a part-paid bill the preview is for what's left. Until your accountant has confirmed the WHT rules, the bill says "Rules aren't confirmed by an accountant yet."
 
 **Vendor tax details**
-On the vendor's page, **Tax details** shows whether they're in Nigeria, their state, whether they're a small business, and their tax ID. Click **Edit tax details** to change them (needs Finance edit).
+On the vendor's page, **Tax details** shows whether they're in Nigeria, their state, whether they declared themselves a small company, and their tax ID. Click **Edit tax details** to change them (needs Finance edit).
 - **Resident in Nigeria** (for a company, **Based in Nigeria**) and **State**: a person's WHT goes to the state they live in.
-- **Small business**: no WHT on their bills while their payments stay under the monthly limit shown. Your accountant decides who counts.
+- **Declared a small company** (companies only) and **Declared on**, the day they declared it: from 1 Jan 2027, payments to them have no WHT while they have a TIN. These limits and dates follow the 2026 WHT Regulations as announced; until your accountant confirms the rules, the sheet says “Rules aren’t confirmed by an accountant yet.” Keep the declaration with their certificates. Your accountant decides who counts. Whether *your* company is a small company is a separate setting, **Small company for WHT** in Books settings.
 - **Tax ID** for a person: their NIN (11 digits) or their 13-digit Tax ID. Click **Add**, **Replace** or **Remove**. The number is sealed when it's saved and shows at most its last 4 ("NIN ••••3921" on the vendor's page; "NIN on file" on approvals); nobody can read it back. Without a tax ID, WHT on their bills is doubled.
 - A company's TIN is on its contact details: anyone who can edit vendors changes it in **Edit vendor**.
 
+**Paying a bill**
+Once the bank has paid the vendor, open the bill and click **Record payment** (or click **Pay** beside the bill in *Your queue* on Finance's Home: bills due this week or overdue). Pay all that's left or part of it; the sheet works out the WHT to keep back on each line at the payment date, doubled without a TIN, and shows what leaves the bank before you click **Pay**. The bill reads **Part paid** or **Paid**. A wrong payment is reversed with someone else's approval, never edited. See [Pay a bill and keep back WHT](pay-a-bill.md), [WHT on bill payments](wht-on-bill-payments.md) for the small-company exemptions and dates, and [Reverse a bill payment](reverse-a-bill-payment.md).
+
 **Find bills**
-**Finance → Bills** opens on **To pay**: approved bills not yet paid, with when each is due ("Due 9 Jan 2027" or "12 days overdue"). The other chips are **Waiting for approval**, **Drafts**, **Paid** and **All**. Search by bill or invoice number. The **You owe** tile on the Finance overview shows what's due this week and overdue, with what's due later under it, and opens **To pay**. A purchase order's **Billed** tile shows what approved bills took from it, before VAT.
+**Finance → Bills** opens on **To pay**: approved bills not yet paid in full, with when each is due ("Due 9 Jan 2027" or "12 days overdue") and, for a part-paid bill, what's left ("₦13.4m left"). The other chips are **Waiting for approval**, **Drafts**, **Paid** and **All**. Search by bill or invoice number. The **You owe** tile on the Finance overview shows what's due this week and overdue, with what's due later under it, and opens **To pay**. A purchase order's **Billed** tile shows what approved bills took from it, before VAT.
 
 **Month locking**
 Two checklist items come from bills: **Trade payables** (what the books say you owe each vendor against their approved bills) and **Goods received over 60 days ago** with no bill. A bill waiting for approval and dated in the month is listed too, as "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." See [Lock a finished month](month-locking.md).
 
 **Related**
+- [Pay a bill and keep back WHT](pay-a-bill.md)
+- [WHT on bill payments](wht-on-bill-payments.md)
+- [Reverse a bill payment](reverse-a-bill-payment.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)
 - [Lock a finished month](month-locking.md)
 - [Start your books](start-your-books.md)

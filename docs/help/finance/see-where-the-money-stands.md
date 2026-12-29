@@ -25,6 +25,10 @@
 - Companies whose books haven't started are named ("Parkview Residences SPV Ltd’s books haven’t started") and left out. While the books are still catching up it says "Still posting for …"; if posting stopped, an amber line says Cash is missing records.
 - Click **Cash** to open **Bank accounts**, where each account shows its balance. See [Check your books](journals-and-trial-balance.md).
 
+**Spent this month** (with bills)
+- What left your bank accounts on bill payments this month, from the books, with how many payments and last month beside it, and the WHT kept back underneath ("₦1.2m WHT kept back"). A payment reversed this month comes off; a month with more reversed than paid reads below zero and says so.
+- It shows once a company's books have started. Click it to open **Bills**. See [Pay a bill and keep back WHT](pay-a-bill.md).
+
 **Buyers who owe**
 The top line shows the same split as the overview, then the total, for example "₦12,600,000 overdue · ₦654,169 due this week · ₦13,254,169 owed in all · 1 buyer late".
 - **All** (where it opens) shows everyone who owes. **Overdue** shows only buyers who are behind, oldest first. **Due this week** shows buyers with an instalment due in the next 7 days.

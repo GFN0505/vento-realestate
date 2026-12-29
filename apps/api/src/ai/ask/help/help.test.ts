@@ -81,6 +81,35 @@ describe('searchHelp', () => {
     expect(found.map((a) => a.title)).not.toContain('Reschedule a payment plan')
   })
 
+  const bills = [...ALL_FEATURES, 'finance.vendor_bills'] as FeatureKey[]
+
+  it.each([
+    [
+      'how do I pay a bill and keep back WHT',
+      'finance/pay-a-bill.md',
+      'Click **Pay ₦20,678,000.00**',
+    ],
+    [
+      'small company WHT exemption limit',
+      'finance/wht-on-bill-payments.md',
+      'counted before VAT, stay within the limit',
+    ],
+    [
+      'reverse a bill payment',
+      'finance/reverse-a-bill-payment.md',
+      'Neither the person who asked nor the person who recorded the payment can approve it',
+    ],
+  ])('answers “%s” from %s, with the key sentence in its excerpt', (query, path, sentence) => {
+    const [best] = searchHelp(reader(bills), articles, query)
+    expect(best).toMatchObject({ path, link: 'finance_overview' })
+    expect(best?.excerpt).toContain(sentence)
+  })
+
+  it('never uses the bill payment articles without bills', () => {
+    const found = searchHelp(reader(), articles, 'pay a bill and keep back WHT')
+    expect(found.map((a) => a.path)).not.toContain('finance/pay-a-bill.md')
+  })
+
   it('never uses an article whose page the person can’t open', () => {
     const found = searchHelp(reader(ALL_FEATURES, false), articles, 'record a receipt')
     expect(found.map((a) => a.path)).not.toContain('finance/record-a-receipt.md')

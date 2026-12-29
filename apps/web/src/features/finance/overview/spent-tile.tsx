@@ -6,7 +6,7 @@ import { SPENT_COPY, spentByCompany, spentWords } from './spent-words'
 
 const spentIcon = <BanknoteIcon className="size-4" strokeWidth={1.9} />
 
-/** Spent this month (Finance slice 9): cash out on bills; it opens Bills on Paid. */
+/** Spent this month (Finance slice 9): cash out on bills; it opens Bills on All, since part-paid bills aren't under Paid. */
 export function SpentTileCard({ tile, companyRows }: { tile: SpentTile; companyRows: number }) {
   const words = spentWords(tile)
   return (

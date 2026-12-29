@@ -8,6 +8,7 @@ Open **Finance → Accounting → Books settings** (or choose **Go to Books sett
 **1. Pick the start**
 - **Books in Vento Real Estate start after** is the last day in your old books, always a month-end before today. It's filled in for you: the month-end before the company's first receipt in Vento Real Estate ("Pre-filled: the month before the first receipt (RCT-0001 on 3 Dec 2026)"). Receipts on or before this day are already in your old books.
 - **VAT on costs**: **Add to the cost** if the company sells only land or buildings, so VAT you pay can't be claimed back; **Claim back** if it has taxable sales.
+- **Small company for WHT** (with bills): turn it on when your accountant confirms the company is a small company under the Nigeria Tax Act. It decides whether the company deducts WHT from vendors; see [WHT on bill payments](wht-on-bill-payments.md).
 - Click **Save**. If you go straight to **Start opening balances**, anything unsaved (the start, VAT on costs) is saved for you.
 
 The start can change until the opening balances are sent. After that it says "Fixed because the books have started." Until a start is saved, the opening balances page can't take lines and links back to Books settings.
@@ -47,6 +48,7 @@ Found something missing? On Books settings or Opening balances click **Adjust op
 Owners, admins and Finance have Accounting by default. Changing Books settings and opening balances needs Accounting edit in that company; others with Accounting see them read-only. The owner approves unless your approval rules say otherwise.
 
 **Related**
+- [WHT on bill payments](wht-on-bill-payments.md)
 - [Keep your chart of accounts](chart-of-accounts.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)
 - [Record a receipt](record-a-receipt.md)

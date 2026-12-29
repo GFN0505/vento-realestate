@@ -556,6 +556,12 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 
 `bill-payments-click.spec.ts` clicks every control: **Pay all**, each field, the account select, **Show lines** at 375 px, the preview's link to the vendor's tax details, **Pay**, the toast's link, each payment's entry link, ⋯ **Reverse payment**, **Cancel request**, **See the request**, Home's **Pay**, ⌘K "Record bill payment", the Books settings switch, the vendor's *Declared on*; **Try again** with `payPreview` failing once.
 
+**As built in PR 4–5 (recorded 29 Dec 2026):**
+- **No `e2e-bill-payments` world.** Both specs run on slice 8's `bills` fixture (`apps/api/src/test/e2e-bills.ts`): Victoria Gardens Dev. Ltd with BUA's approved ₦2,107,000.00 bill, Ikeja Piling's overdue one, Lagos Roofing Co.'s waiting roofing bill and two NGN accounts. PR 4's `bill-payments.spec.ts` is renamed `vendor-bill-wht.spec.ts` (the journey's name); `bill-payments-click.spec.ts` keeps its name.
+- **Golden step 16** is the first test in `vendor-bill-wht.spec.ts`: Aisha approves the roofing bill from the inbox; the fixture's roofer has no TIN, so the sheet first reads "No TIN: WHT doubled" at ₦1,000,000.00; Olumide adds TIN 31298845-0001 in Edit vendor (as the seed does); then WHT 2% · building construction ₦500,000.00 to the NRS, **Pay ₦26,375,000.00**, *Paid*, and the entry's 2100, 2310 and bank lines.
+- **Not in e2e:** the individual vendor resident in Oyo (state IRS, last 4); a paid-on day in a locked month (every fixture bill is booked today, so an earlier day is refused as before the bill date first); the gateway (none exists before slice 11, PR 1's note). The service, guard and web tests cover them. `payPreview` failing once with **Try again** is in `bill-payments-click.spec.ts`.
+- **Help:** three articles, not a section of `bills.md` (§11): Ask reads an article's first 2,400 characters.
+
 **Seed.** No payment is seeded: the spec's seed keeps BILL-0001 approved and unpaid, and golden step 16 pays BILL-0002 live (2%, ₦500,000.00). `seed-bills.test.ts` gains: the seed sets no small-company flags; both bills are payable after BILL-0002's approval.
 
 ## 10. PRs and build order
@@ -578,7 +584,7 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 ## 11. Docs at ship (PR 5)
 
 - **SCREENS:** row 186 "Vendor bills and payments": payment with WHT built (sheet, *Payments*, reversal); row 163 Spent; row 165 part paid with what's left; row 46 Finance Home *Bills to pay*; row 175 *Small company for WHT*; row 178 *Declared a small company*.
-- **CHANGES:** the board departures in §7.
+- **CHANGES:** the board departures in §7 (PR 4), and the Spent tile row (PR 5: the WHT line beneath, the below-zero words, opening Bills on **All**).
 - **DOMAIN.md:**
   - *Bill payment*: amount settled, WHT kept back, paid from the bank; one bill per payment; append-only; reversed by approval (0084);
   - *WHT line*: base pro rata on the before-VAT part, the last payment takes the rest; the rule, rate and multiplier named; the authority;
@@ -589,9 +595,9 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
   - *Approvable action*: *Reverse a bill payment*.
 - **Spec:** *Bill payments with WHT* and the statutory table's small-business rows amended per 0083 (and Q2's 2027 rows); the toast copy without the due date until slice 10.
 - **Decisions:** 0083 and 0084 accepted with README rows; 0062 gains "Amended by 0083 (the small-company exemption and a non-resident's authority)".
-- **Journeys:** J-FIN-06 step 3 built with `e2e/finance/vendor-bill-wht.spec.ts`; its *Watch for* line reads "a small paying company under the month's limit, or a vendor that declared itself a small company (from 1 Jan 2027)"; status "partly built: remittance and credit notes in slice 10". J-ALL-00 step 16: "Aisha pays BILL-0002: WHT 2% ₦500,000.00, ₦26,375,000.00 from the bank."
-- **Help:** `docs/help/finance/bills.md` gains *Paying a bill*: part payments and how WHT follows them; what *kept back* means; no TIN; the two small-company exemptions and who decides; a missing rule; dates and locked months; reversing a payment. `start-your-books.md` (or Books settings' article) gains *Small company for WHT*. Both in `docs/help/README.md` and the Ask help catalog.
-- **CHANGELOG:** "Bill payments (early access): record what the bank paid a vendor, in full or in part. WHT is worked out per line at the payment date, doubled without a TIN, and kept back for the NRS or the vendor's state. Spent this month is on the Finance overview."
+- **Journeys:** J-FIN-06 step 3 built with `e2e/finance/vendor-bill-wht.spec.ts` (and `bill-payments-click.spec.ts`); its *Watch for* line reads "a small paying company under the month's limit, or a vendor that declared itself a small company (from 1 Jan 2027)"; status "partly built: remittance and credit notes in slice 10"; the journeys README row follows. J-ALL-00 step 16: "Aisha pays BILL-0002: WHT 2% ₦500,000.00, ₦26,375,000.00 from the bank." (as shipped)
+- **Help (as shipped):** split so Ask's 2,400-character excerpt carries each answer, as `reverse-a-receipt.md` is: `finance/pay-a-bill.md` (before you start, recording a payment, what kept back means, paying in parts), `finance/wht-on-bill-payments.md` (no TIN, the two small-company exemptions and who decides, *Small company for WHT* on Books settings, who receives it, when the sheet won't pay, dates and locked months) and `finance/reverse-a-bill-payment.md`; `bills.md` gains a short *Paying a bill* linking to them; `start-your-books.md` a one-line *Small company for WHT* in its first section; `see-where-the-money-stands.md` *Spent this month*; `month-locking.md` the trade payables check net of payments. Each new article has a `docs/help/README.md` row and a `HELP_CATALOG` entry (`finance.vendor_bills`, Finance overview), with `help.test.ts` cases that the key sentence is in the best match's excerpt for paying, the exemptions and reversing.
+- **CHANGELOG (as shipped):** "Bill payments (early access): record what the bank paid a vendor, in full or in part. WHT is worked out per line at the payment date, doubled without a TIN, and kept back for the NRS or the vendor's state. Spent this month is on the Finance overview." followed by where to find **Record payment**, *Small company for WHT*, *Declared a small company* and reversal by approval.
 
 ## 12. Risks
 
