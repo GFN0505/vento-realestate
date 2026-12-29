@@ -27,6 +27,12 @@ const pay = {
 }
 
 describe('payBillInput', () => {
+  it('takes the browser’s request key, a v4 UUID, and refuses one that isn’t a UUID', () => {
+    const v4 = '3f2b8c1e-9d4a-4f6b-8e2c-1a5d7b9c0e3f'
+    expect(payBillInput.parse({ ...pay, requestKey: v4 }).requestKey).toBe(v4)
+    expect(payBillInput.safeParse({ ...pay, requestKey: 'key-1' }).success).toBe(false)
+  })
+
   it('takes money as text with kobo, and refuses zero, a float shape and extra keys', () => {
     expect(payBillInput.parse(pay).settle).toBe('21070000.00')
     expect(payBillInput.safeParse({ ...pay, settle: '0' }).success).toBe(false)

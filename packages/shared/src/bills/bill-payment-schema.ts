@@ -97,7 +97,8 @@ export type BillPayPreview = z.infer<typeof billPayPreview>
 export const payBillInput = z.strictObject({
   billId: id,
   version,
-  requestKey: id,
+  // Any UUID: the browser makes it with crypto.randomUUID() (v4), as refunds and receipts do.
+  requestKey: z.uuid(),
   settle,
   paidOn: isoDate,
   collectionAccountId: id,
