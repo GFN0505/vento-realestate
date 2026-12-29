@@ -228,7 +228,7 @@ test('the one who made a bill is not asked to approve it, and Aisha sees no Canc
   await expect(aisha.getByRole('button', { name: 'Cancel request' })).toHaveCount(0)
 })
 
-test('the WHT preview says about, names the small-business note, and the invoice downloads', async ({
+test('the WHT preview says about, shows no small-supplier note before 2027, and the invoice downloads', async ({
   signIn,
   fixture,
 }) => {
@@ -236,11 +236,8 @@ test('the WHT preview says about, names the small-business note, and the invoice
   const small = fixture.bills.smallBusiness
   await openBill(page, small.id, small.number)
   await expect(page.getByText('WHT about', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText(
-      "Small business: may be exempt while this month's payments to them stay under ₦2,000,000.00.",
-    ),
-  ).toBeVisible()
+  // A declared small supplier pays no WHT only from 1 Jan 2027 (decision 0083), so no note yet.
+  await expect(page.getByText(/declared itself a small company/)).toHaveCount(0)
   await expect(page.getByText('WHT is on the amount before VAT.', { exact: false })).toBeVisible()
   await expect(page.getByText('Small business', { exact: true })).toBeVisible()
   await expect(page.getByText('Yes: your accountant decides')).toBeVisible()

@@ -105,7 +105,9 @@ test('a company’s TIN is read-only here, and small business shows its rule', a
   await expect(sheet).toBeVisible()
   await expect(sheet).toContainText("A company's TIN is on its contact details")
   await expect(sheet.getByRole('textbox', { name: 'NIN' })).toHaveCount(0)
-  await expect(sheet).toContainText('₦2,000,000.00 a month')
+  await expect(sheet).toContainText(
+    'From 1 Jan 2027, no WHT on payments to them while they have a TIN.',
+  )
   const small = sheet.getByRole('switch', { name: /Small business/ })
   await expect(small).toBeChecked()
   await checked(page)
