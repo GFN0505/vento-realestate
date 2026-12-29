@@ -4,9 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 
 // Migration 0098 after a migrate from scratch (the global setup), with the planner left alone:
-// committed, vacuumed rows, so an index-only scan is chosen on cost, not forced. The rows go in
-// a copy of journal_lines with the same indexes, in its own schema: rows in the real table would
-// change its statistics under the other test files. Dropped afterwards.
+// committed, analyzed rows marked all-visible, so an index-only scan is chosen on cost, not
+// forced. The rows go in a copy of journal_lines with the same indexes, in its own schema: rows
+// in the real table would change its statistics under the other test files. Dropped afterwards.
 
 const schema = `probe_${randomUUID().replaceAll('-', '')}`
 const table = sql.raw(`${schema}.journal_lines`)
@@ -22,17 +22,17 @@ async function plan(query: ReturnType<typeof sql>) {
   return out.rows.map((r) => r['QUERY PLAN']).join('\n')
 }
 
-/** Other files' open transactions hold back the visibility map, so vacuum until it is set. */
-async function vacuumUntilVisible() {
-  for (let attempt = 0; attempt < 60; attempt++) {
-    await db.execute(sql`vacuum analyze ${table}`)
-    const out = await db.execute<{ done: boolean }>(sql`
-      select relallvisible >= relpages * 0.9 as done from pg_class
-      where oid = ${`${schema}.journal_lines`}::regclass`)
-    if (out.rows[0]?.done) return
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-  }
-  throw new Error('the copy never became all-visible')
+/**
+ * Analyzes the copy and records it as all-visible, as a vacuum of a quiet ledger would. A real
+ * vacuum can't promise that here: any other file's open transaction holds back the visibility map.
+ */
+async function analyzeAsVacuumed() {
+  await db.execute(sql`vacuum analyze ${table}`)
+  const out = await db.execute<{ done: boolean }>(sql`
+    select pg_restore_relation_stats('schemaname', ${schema}::text, 'relname', 'journal_lines',
+      'relallvisible', relpages) as done
+    from pg_class where oid = ${`${schema}.journal_lines`}::regclass`)
+  if (!out.rows[0]?.done) throw new Error('the copy’s visibility statistics were not set')
 }
 
 describe('0098 on a vacuumed ledger', { timeout: 120_000 }, () => {
@@ -41,6 +41,8 @@ describe('0098 on a vacuumed ledger', { timeout: 120_000 }, () => {
     await db.execute(
       sql`create table ${table} (like public.journal_lines including defaults including indexes)`,
     )
+    // Autovacuum would overwrite the statistics set below.
+    await db.execute(sql`alter table ${table} set (autovacuum_enabled = false)`)
     // 40,000 lines over 100 accounts; one of them is the account asked for.
     await db.execute(sql`
       with accounts as materialized (
@@ -53,7 +55,7 @@ describe('0098 on a vacuumed ledger', { timeout: 120_000 }, () => {
         10, 0, 'NGN', 10
       from generate_series(1, 40000) g join accounts a on a.n = g % 100
     `)
-    await vacuumUntilVisible()
+    await analyzeAsVacuumed()
     const found = await db.execute<{ indexname: string }>(sql`
       select indexname from pg_indexes where schemaname = ${schema}
       and indexdef like '%INCLUDE (debit, credit, currency_amount)%'`)
