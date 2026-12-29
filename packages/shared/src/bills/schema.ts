@@ -492,6 +492,10 @@ export const BILL_EVENT_KINDS = [
   'voided',
   // Slice 9: a payment recorded on the bill (`finance.bill_payment.recorded`).
   'payment_recorded',
+  // Slice 9 PR 3 (decision 0084): a payment's reversal asked, approved (posted) or ended unapproved.
+  'payment_reversal_asked',
+  'payment_reversed',
+  'payment_reversal_ended',
 ] as const
 /** How a void request ended without a void (decision 0082), for its History line. */
 export const BILL_VOID_ENDINGS = ['rejected', 'cancelled', 'expired'] as const
@@ -500,9 +504,12 @@ export const billEvent = z.object({
   by: z.string(),
   at,
   note: z.string().nullable(),
-  /** On `void_ended` only: rejected, cancelled (by its asker, or as they left) or expired. */
+  /**
+   * On `void_ended` and `payment_reversal_ended` only: rejected, cancelled (by its asker, or as
+   * they left) or expired.
+   */
   ended: z.enum(BILL_VOID_ENDINGS).nullish(),
-  /** On `payment_recorded` only: the amount the payment settled. */
+  /** On `payment_recorded` and the three reversal kinds: the amount the payment settled. */
   amount: moneyText.nullish(),
 })
 export type BillEvent = z.infer<typeof billEvent>
@@ -579,6 +586,10 @@ export type Bill = z.infer<typeof bill>
 /** `bills.pay`: "BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS". */
 export const payBillOutput = z.object({ bill, paymentId: id, notice: z.string() })
 export type PayBillOutput = z.infer<typeof payBillOutput>
+
+/** A reversal asked for (decision 0084): the bill as it now reads and "Sent to … for approval". */
+export const reverseBillPaymentResult = z.object({ bill, notice: z.string() })
+export type ReverseBillPaymentResult = z.infer<typeof reverseBillPaymentResult>
 
 export const sendBillInput = z.strictObject({
   id,

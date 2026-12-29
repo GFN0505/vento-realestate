@@ -5,6 +5,7 @@ import {
   billPayStart,
   billPayStartInput,
   payBillInput,
+  reverseBillPaymentInput,
 } from './bill-payment-schema'
 import {
   bill,
@@ -16,6 +17,7 @@ import {
   billList,
   listBillsInput,
   payBillOutput,
+  reverseBillPaymentResult,
   sendBillInput,
   sendBillResult,
   unbilled,
@@ -87,6 +89,14 @@ export const billsContract = {
    * `bank_not_positive`. BAD_REQUEST `date_in_future`, `paid_before_bill`.
    */
   pay: bills.input(payBillInput).output(payBillOutput),
+  /**
+   * finance.edit, two-step (decision 0084). Asks to reverse a live payment, through approval
+   * (`finance.bill_payment.reverse`, never without a rule; not the asker nor whoever recorded
+   * it). Nothing changes while it waits; the last approval posts the mirror on its Lagos day and
+   * moves the bill back. NOT_FOUND. CONFLICT `stale`, `payment_reversed`, `reversal_pending`
+   * (`requestId`), `books_locked` (today), `account_off`, and the engine's `no_rule`, `no_approver`.
+   */
+  reversePayment: bills.input(reverseBillPaymentInput).output(reverseBillPaymentResult),
 }
 
 export const vendorTaxContract = {

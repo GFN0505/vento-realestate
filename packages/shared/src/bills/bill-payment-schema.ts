@@ -5,7 +5,12 @@ import { money } from '../common/money'
 import { nigerianState } from '../common/nigeria'
 import { id, isoDate } from '../common/schemas'
 import { SETTLE_ZERO_MESSAGE } from './bill-payment-words'
-import { MAX_BILL_LINES, WHT_CATEGORIES } from './catalog'
+import {
+  BILL_VOID_REASON_MAX,
+  BILL_VOID_REASON_MIN,
+  MAX_BILL_LINES,
+  WHT_CATEGORIES,
+} from './catalog'
 
 // Bill payments' schemas (Finance slice 9 plan §4). Inputs are strict; money in outputs is 2-dp
 // text. The sheet never works WHT out itself: `payPreview` does, with the same engine as `pay`.
@@ -129,3 +134,21 @@ export const billPayment = z.object({
     .nullable(),
 })
 export type BillPayment = z.infer<typeof billPayment>
+
+/**
+ * Reverse a payment (Finance slice 9 PR 3, decision 0084): the payment, the bill's version the
+ * page read, and why. Goes for approval (`finance.bill_payment.reverse`); nothing changes while
+ * it waits.
+ */
+export const reverseBillPaymentInput = z.strictObject({
+  paymentId: id,
+  billVersion: version,
+  reason: z
+    .string()
+    .trim()
+    .min(BILL_VOID_REASON_MIN, {
+      message: `Say why in at least ${BILL_VOID_REASON_MIN} characters`,
+    })
+    .max(BILL_VOID_REASON_MAX, { message: `Use ${BILL_VOID_REASON_MAX} characters or fewer` }),
+})
+export type ReverseBillPaymentInput = z.input<typeof reverseBillPaymentInput>

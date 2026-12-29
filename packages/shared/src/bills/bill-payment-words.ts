@@ -141,3 +141,48 @@ export const billPayVoidPendingMessage = (bill: string): string =>
 
 /** Rule 1. */
 export const billPayVoidMessage = (bill: string): string => `${bill} is void.`
+
+// Reversing a payment (Finance slice 9 PR 3, decision 0084) -----------------------------------
+
+/** The request's title: "Reverse the 20 Dec 2026 payment on BILL-0001 · BUA Distributors Ltd". */
+export const paymentReversalTitle = (bill: string, vendor: string, paidOn: string): string =>
+  `Reverse the ${dueDateText(paidOn)} payment on ${bill} · ${vendor}`
+
+export const paymentReversedMessage = (bill: string, paidOn: string): string =>
+  `The ${dueDateText(paidOn)} payment on ${bill} is already reversed.`
+
+export const reversalPendingMessage = (bill: string, paidOn: string): string =>
+  `A reversal of the ${dueDateText(paidOn)} payment on ${bill} is already waiting for approval. See the request on the bill.`
+
+/** The approval found the bill or payment moved on since it was asked (StaleError's note). */
+export const reversalChangedMessage = (bill: string): string =>
+  `${bill} changed after this reversal was asked. Check the bill and ask again.`
+
+/** The approval found the asker no longer has the payment's company. */
+export const reversalScopeMessage = (company: string): string =>
+  `You no longer have ${company}, so this reversal can't run. Ask someone who does.`
+
+/** An account on the payment's entry was archived or switched off: the mirror can't post to it. */
+export const reversalAccountOffMessage = (bill: string, account: string, company: string): string =>
+  `${account} is archived or switched off for ${company}, so the payment on ${bill} can't be reversed. Switch it back on, then ask again.`
+
+/** Whoever recorded the payment sees this instead of Approve. */
+export const REVERSAL_RECORDER_EXCLUDED =
+  'You recorded this payment, so someone else approves its reversal.'
+
+/** The approver's toast: "Payment on BILL-0001 reversed · JE-0231 reverses JE-0224". */
+/** A payment's request key sent again after its reversal: nothing is paid twice. */
+export const replayedReversedNotice = (bill: string, reversedOn: string): string =>
+  `This payment on ${bill} was reversed on ${dueDateText(reversedOn)}. Nothing was paid again.`
+
+export const paymentReversedNotice = (bill: string, mirror: string, entry: string): string =>
+  `Payment on ${bill} reversed · ${mirror} reverses ${entry}`
+
+/** The mirror's description: "Reversal of payment on BILL-0001 · BUA Distributors Ltd · ref 0045219877". */
+export function billPaymentReversalEntryDescription(
+  bill: string,
+  vendor: string,
+  ref: string | null,
+): string {
+  return [`Reversal of payment on ${bill}`, vendor, ...(ref ? [`ref ${ref}`] : [])].join(' · ')
+}

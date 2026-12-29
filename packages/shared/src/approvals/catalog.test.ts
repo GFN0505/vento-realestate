@@ -133,6 +133,7 @@ describe('approvals catalog', () => {
       'finance.period.reopen',
       'finance.bill.approve',
       'finance.bill.void',
+      'finance.bill_payment.reverse',
     ])
   })
 
@@ -325,8 +326,10 @@ describe('approvals catalog', () => {
       'finance.period.reopen',
       'finance.bill.approve',
       'finance.bill.void',
+      'finance.bill_payment.reverse',
     ])
-    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => !k.startsWith('finance.bill.')))
+    // Bills and their payments are Finance's, at company level all the same.
+    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => !k.startsWith('finance.bill')))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
   })
 

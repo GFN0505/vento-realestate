@@ -88,6 +88,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.period.reopen',
   'finance.bill.approve',
   'finance.bill.void',
+  'finance.bill_payment.reverse',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -386,6 +387,27 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     extraCondition: 'Not whoever asked for it',
     rulesFrom: null,
     approveLabel: (s) => (s.amountText ? `Void ${s.amountText} bill` : 'Approve void'),
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Finance slice 9 PR 3 (decision 0084, owner 29 Dec): reversing a bill payment puts a paid debt
+  // back on the books and takes WHT off what is owed to the tax office, so it never runs on one
+  // person's word (refused with no rule) and never with nobody else to approve. Neither the asker
+  // nor whoever recorded the payment approves it. The amount is what the payment settled.
+  'finance.bill_payment.reverse': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance.vendor_bills',
+    label: 'Reverse a bill payment',
+    doing: 'Reversing a bill payment',
+    chip: 'Bills',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked or recorded it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
     defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
   },
 }

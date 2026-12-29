@@ -921,6 +921,12 @@ export const conflictReason = z.enum([
   'wht_state_missing',
   /** WHT would take the whole payment: nothing leaves the bank. */
   'bank_not_positive',
+  // Finance slice 9 PR 3 (decision 0084): reversing a bill payment. `stale`, `books_locked`,
+  // `account_off` and the engine's `no_rule` and `no_approver` (above) also answer it.
+  /** Reversing a payment that is already reversed. */
+  'payment_reversed',
+  /** Reversing a payment whose reversal already waits for approval (`requestId`). */
+  'reversal_pending',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

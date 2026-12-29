@@ -862,6 +862,21 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Paid a bill',
     named('Recorded a payment on', 'Recorded a bill payment'),
   ),
+  'finance.bill_payment.reversal_requested': s(
+    'finance',
+    'Asked to reverse a bill payment',
+    named('Asked to reverse a payment on', 'Asked to reverse a bill payment'),
+  ),
+  'finance.bill_payment.reversed': s(
+    'finance',
+    'Reversed a bill payment',
+    named('Reversed a payment on', 'Reversed a bill payment'),
+  ),
+  'finance.bill_payment.reversal_ended': s(
+    'finance',
+    "A bill payment's reversal wasn't approved",
+    named('Reversal not approved: payment on', "A bill payment's reversal wasn't approved"),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),
