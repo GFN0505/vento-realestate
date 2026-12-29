@@ -82,6 +82,8 @@ export const LEDGER_SOURCES = [
   'fx_revaluation',
   /** A revaluation of the opening balances at the start (an opening source, 0057 and 0078). */
   'opening_revaluation',
+  /** A vendor bill on its last approval, and its void (Finance slice 8, decisions 0079–0080). */
+  'vendor_bill',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -97,6 +99,8 @@ export const LEDGER_EVENTS = [
   'posted',
   /** Undo of a register import whose paid to date is inside the opening balances (slice 3 Q2). */
   'undone_covered',
+  /** A bill voided after it posted: the mirror of its recorded entry (Finance slice 8). */
+  'voided',
 ] as const
 export type LedgerEvent = (typeof LEDGER_EVENTS)[number]
 
@@ -111,10 +115,15 @@ export const LEDGER_SOURCE_EVENTS = {
   manual_journal: ['posted', 'reversed'],
   fx_revaluation: ['posted'],
   opening_revaluation: ['posted'],
+  vendor_bill: ['recorded', 'voided'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */
-export const MIRROR_EVENTS = ['reversed', 'undone'] as const satisfies readonly LedgerEvent[]
+export const MIRROR_EVENTS = [
+  'reversed',
+  'undone',
+  'voided',
+] as const satisfies readonly LedgerEvent[]
 
 /** Sources dated exactly on the books' start date (decision 0057). */
 export const OPENING_SOURCES = [
@@ -214,6 +223,13 @@ export const POSTING_ROLE_LABELS = {
   rounding: 'kobo rounding',
   cit_expense: 'company income tax',
   levy_expense: 'development levy',
+  /** Finance slice 8 (decision 0080): 2110, cleared by bills for invoices from the old books. */
+  accrued_expenses: 'supplier invoices still unpaid at the start',
+  /**
+   * Finance slice 8: 1690, built up by depreciation (a later slice). A contra account, so no bill
+   * line posts to it although it is a fixed asset account.
+   */
+  accumulated_depreciation: 'depreciation built up on fixed assets',
 } as const
 export type PostingRole = keyof typeof POSTING_ROLE_LABELS
 export const POSTING_ROLES = Object.keys(POSTING_ROLE_LABELS) as [PostingRole, ...PostingRole[]]

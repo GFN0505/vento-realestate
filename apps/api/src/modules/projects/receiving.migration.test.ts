@@ -60,6 +60,8 @@ describe('migration 0045 is additive', () => {
         'goods_receipt_photos_purpose',
         'goods_receipt_within_order',
         'goods_receipts_append_only',
+        // Finance slice 8 (0108): a delivery a bill takes isn't reversed.
+        'goods_receipts_not_billed',
         'goods_receipts_po_open',
       ])
       for (const r of rows) {

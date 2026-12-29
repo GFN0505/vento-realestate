@@ -1,10 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { buyerKyc, organizationDataKeys, salesApplicationDetails } from '@/db/schema'
+import {
+  buyerKyc,
+  organizationDataKeys,
+  salesApplicationDetails,
+  vendorProfiles,
+} from '@/db/schema'
 import { applicationIdRef } from './application-ids'
 import { open } from './crypto'
-import { idHashWith, sealWith } from './id-numbers'
+import { idHashWith, openWith, sealWith } from './id-numbers'
 import type { Keyring } from './kek-format'
 import { type DataKey, unwrapDataKey, wrapDataKey } from './keyring'
 import { openValueWith, sealValueWith } from './sealed-values'
@@ -13,8 +18,8 @@ import { openValueWith, sealValueWith } from './sealed-values'
 // - KEK: add the new key first in PII_KEKS, rewrap every data key, then remove the old KEK. No
 //   row of personal data changes.
 // - Data key (suspected exposure): a new active key for the organization, every ID number
-//   re-encrypted and re-hashed under it (buyers' KYC and applications still holding one, decision
-//   0047), the old key retired. One transaction under the same lock as KYC saves, application
+//   re-encrypted and re-hashed under it (buyers' KYC, applications still holding one, decision
+//   0047, and vendors' tax IDs, decision 0081), the old key retired. One transaction under the same lock as KYC saves, application
 //   submits and Accept, so the duplicate check never compares hashes from two keys.
 
 const BATCH = 500
@@ -57,8 +62,8 @@ export async function lockKycIds(tx: DbOrTx, organizationId: string): Promise<vo
   )
 }
 
-/** ID numbers re-encrypted: on buyers' KYC, and on applications still holding one (0047). */
-export type RotationResult = { kyc: number; applications: number }
+/** ID numbers re-encrypted: buyers' KYC, applications still holding one (0047), vendor tax IDs (0081). */
+export type RotationResult = { kyc: number; applications: number; vendorTaxIds: number }
 
 /**
  * A new data key for the organization; every ID number re-encrypted and re-hashed under it; the
@@ -151,7 +156,13 @@ export async function rotateDataKey(
       { id: old.id, key: oldKey },
       next,
     )
-    const result = { kyc, applications }
+    const vendorTaxIds = await resealVendorTaxIds(
+      tx,
+      organizationId,
+      { id: old.id, key: oldKey },
+      next,
+    )
+    const result = { kyc, applications, vendorTaxIds }
     await onDone?.(tx, result)
     return result
   })
@@ -210,6 +221,54 @@ async function resealApplications(
             eq(salesApplicationDetails.id, r.id),
           ),
         )
+    }
+    count += rows.length
+  }
+}
+
+/**
+ * Vendors' sealed tax IDs under the retiring key (decision 0081): re-sealed for the same vendor
+ * and field (`tin`) and re-hashed under the new key, the last four and form unchanged. The
+ * vendor's version doesn't move: nothing the person typed changed. Returns how many.
+ */
+async function resealVendorTaxIds(
+  tx: DbOrTx,
+  organizationId: string,
+  oldKey: DataKey,
+  next: DataKey,
+): Promise<number> {
+  let count = 0
+  for (;;) {
+    const rows = await tx
+      .select({
+        id: vendorProfiles.id,
+        contactId: vendorProfiles.contactId,
+        form: vendorProfiles.taxIdForm,
+        ciphertext: vendorProfiles.taxIdCiphertext,
+      })
+      .from(vendorProfiles)
+      .where(
+        and(
+          eq(vendorProfiles.organizationId, organizationId),
+          eq(vendorProfiles.taxIdKeyId, oldKey.id),
+        ),
+      )
+      .orderBy(asc(vendorProfiles.id))
+      .limit(BATCH)
+    if (rows.length === 0) return count
+    for (const r of rows) {
+      if (!r.ciphertext || !r.form) throw new Error('A vendor row has a tax ID key but no number')
+      const ref = { organizationId, contactId: r.contactId }
+      const number = openWith(oldKey, ref, r.ciphertext, 'tin')
+      const sealed = sealWith(next, ref, { type: r.form, country: null, number }, 'tin')
+      await tx
+        .update(vendorProfiles)
+        .set({
+          taxIdCiphertext: sealed.ciphertext,
+          taxIdKeyId: sealed.keyId,
+          taxIdHash: sealed.hash,
+        })
+        .where(and(eq(vendorProfiles.organizationId, organizationId), eq(vendorProfiles.id, r.id)))
     }
     count += rows.length
   }

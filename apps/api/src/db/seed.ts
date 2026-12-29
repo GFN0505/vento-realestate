@@ -56,6 +56,7 @@ import {
 } from './schema'
 import { seedAllocations } from './seed-allocations'
 import { seedApplications } from './seed-applications'
+import { seedBills } from './seed-bills'
 import { seedBooks } from './seed-books'
 import { seedBranding } from './seed-branding'
 import { seedBuyers } from './seed-buyers'
@@ -595,6 +596,7 @@ async function seed() {
   const books = await seedVentoBooks()
   const journals = await seedVentoJournals()
   const fxRates = await seedVentoFx()
+  const bills = await seedVentoBills()
   const adminSecrets: [string, string][] = []
   for (const admin of SUPER_ADMINS) {
     const secret = await seedSuperAdmin(admin, passwordHash, password)
@@ -640,6 +642,8 @@ async function seed() {
     catchUpsStopped: books.stopped,
     journalsWaiting: journals.waiting,
     fxRates: fxRates.rates,
+    billsApproved: bills.approved,
+    billsWaiting: bills.waiting,
   })
   const everyone = [...PEOPLE, ...LEKKI_PEOPLE, ...SUPER_ADMINS].map((p) => p.email)
   process.stdout.write(
@@ -1224,6 +1228,32 @@ async function seedVentoJournals() {
     .where(eq(users.email, 'aisha@ventohomes.ng'))
   if (!aisha) throw new Error('Seed person missing: aisha@ventohomes.ng')
   return seedJournals(db, { organizationId: org.id, aisha, storage: seedStorage })
+}
+
+/**
+ * The golden thread's two bills (seed-bills.ts): BILL-0001 approved by Aisha, BILL-0002 waiting
+ * for her; Olumide records both. After the books (catch-up has put PO-0007's goods on 2120).
+ */
+async function seedVentoBills() {
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.name, ORGANIZATION))
+  if (!org) throw new Error(`${ORGANIZATION} is missing`)
+  const person = async (email: string) => {
+    const [p] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email))
+    if (!p) throw new Error(`Seed person missing: ${email}`)
+    return p
+  }
+  return seedBills(db, {
+    organizationId: org.id,
+    olumide: await person('olumide@ventohomes.ng'),
+    aisha: await person('aisha@ventohomes.ng'),
+    storage: seedStorage,
+  })
 }
 
 /** The CBN GBP rate Chidi's sale was priced at, added by Aisha (seed-fx.ts). After the journals. */

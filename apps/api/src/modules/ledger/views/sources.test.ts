@@ -44,6 +44,10 @@ describe('source words', () => {
     expect(
       describeSource(key('opening_balance', 'posted'), { id: ID, round: 2, entity_id: ID }).label,
     ).toBe('Opening balances adjustment 2')
+    expect(describeSource(key('vendor_bill', 'voided'), { id: ID, number: 'BILL-0004' })).toEqual({
+      label: 'Bill BILL-0004',
+      target: { kind: 'vendor_bill', billId: ID },
+    })
     expect(describeSource(key('manual_journal', 'posted'), undefined)).toEqual({
       label: 'Manual journal',
       target: null,

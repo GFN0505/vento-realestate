@@ -14,8 +14,8 @@ export type VendorsSearch = {
   /** The Archived chip. */
   archived?: true
   page?: number
-  /** The list's Add vendor; a vendor's Edit vendor or Add registration. */
-  sheet?: 'new' | 'edit' | 'registration'
+  /** The list's Add vendor; a vendor's Edit vendor, Add registration or Tax details. */
+  sheet?: 'new' | 'edit' | 'registration' | 'tax'
   /** With `sheet=registration`: the registration being renewed (its body comes pre-picked). */
   renew?: string
   /** Remove registration: the one the reason dialog is open for. */
@@ -30,7 +30,7 @@ export function validateVendorsSearch(search: Record<string, unknown>): VendorsS
     registration: oneOf(search.registration, ['expiring', 'expired'] as const),
     archived: search.archived === true || search.archived === 'true' || undefined,
     page: pageParam(search.page),
-    sheet: oneOf(search.sheet, ['new', 'edit', 'registration'] as const),
+    sheet: oneOf(search.sheet, ['new', 'edit', 'registration', 'tax'] as const),
     renew: uuidParam(search.renew),
     remove: uuidParam(search.remove),
   }

@@ -7,6 +7,7 @@ import {
   openingEquityText,
   sinceThenText,
   suspenseText,
+  waitingBillText,
   waitingJournalsText,
 } from './close-words'
 
@@ -62,6 +63,9 @@ describe('close checklist words', () => {
     ).toBe('2 deliveries received in October posted on 1 Nov 2026; they stay where they posted')
     expect(waitingJournalsText(NOV, 1)).toBe(
       "1 journal dated in November 2026 is waiting for approval. If it's approved after the lock, it expires.",
+    )
+    expect(waitingBillText('BILL-0004', '2026-11-28')).toBe(
+      "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft.",
     )
     expect(lockManyNotice('November 2026', { count: 2, name: null }, 1)).toBe(
       'November 2026 locked for 2 companies. 1 company skipped',

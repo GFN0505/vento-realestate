@@ -817,6 +817,36 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     const what = on ? `Posted the revaluation at ${on}` : 'Posted a revaluation'
     return e.targetLabel ? `${what} · ${e.targetLabel}` : what
   }),
+  'finance.vendor_tax.updated': s('finance', "Changed a vendor's tax details", (e) =>
+    e.targetLabel ? `Changed tax details · ${e.targetLabel}` : "Changed a vendor's tax details",
+  ),
+  'finance.bill.created': s(
+    'finance',
+    'Recorded a bill',
+    named('Recorded bill', 'Recorded a bill'),
+  ),
+  'finance.bill.updated': s('finance', 'Changed a bill', named('Changed bill', 'Changed a bill')),
+  'finance.bill.requested': s(
+    'finance',
+    'Sent a bill for approval',
+    named('Sent for approval: bill', 'Sent a bill for approval'),
+  ),
+  'finance.bill.approved': s(
+    'finance',
+    'Approved a bill',
+    named('Approved bill', 'Approved a bill'),
+  ),
+  'finance.bill.sent_back': s(
+    'finance',
+    'A bill came back',
+    named('Came back: bill', 'A bill came back'),
+  ),
+  'finance.bill.voided': s('finance', 'Voided a bill', named('Voided bill', 'Voided a bill')),
+  'finance.bill.invoice_link_issued': s(
+    'finance',
+    "Opened a bill's invoice",
+    named('Opened the invoice of bill', "Opened a bill's invoice"),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

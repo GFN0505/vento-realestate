@@ -208,6 +208,11 @@ describe('discarding unfinished staff accounts', () => {
           'units.archived_by_user_id',
           'units.created_by_user_id',
           'vendor_profiles.archived_by_user_id',
+          // Vendor bills (Finance slice 8), only through `member` procedures.
+          'vendor_bills.approved_by_user_id',
+          'vendor_bills.created_by_user_id',
+          'vendor_bills.updated_by_user_id',
+          'vendor_bills.voided_by_user_id',
           'vendor_registrations.added_by_user_id',
           'vendor_registrations.removed_by_user_id',
           // Reserve and subscribe (Sales slice 3), only through `member` procedures.

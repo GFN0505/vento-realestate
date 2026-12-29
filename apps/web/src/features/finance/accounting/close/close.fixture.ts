@@ -94,6 +94,7 @@ export const checklist = (over: Partial<CloseChecklist> = {}): CloseChecklist =>
     late: { count: 0, amount: '0.00', rows: [] },
     waiting: [],
     waitingMore: 0,
+    waitingMoreBills: 0,
     ...over,
   }
 }

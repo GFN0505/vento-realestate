@@ -212,6 +212,8 @@ const ATTACHMENT_ONLY: ReadonlySet<FilePurpose> = new Set([
   'application_document',
   'sales_contract',
   'kyc_document',
+  // A vendor's invoice (Finance slice 8): their PDF or photo, so a download, never inline.
+  'vendor_invoice',
 ])
 
 /**

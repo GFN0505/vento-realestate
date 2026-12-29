@@ -17,8 +17,11 @@ import {
  * Anything without a field the sheet shows goes above the buttons instead.
  */
 
-/** A line field's key in the sheet, for each field the server names. */
-const LINE_FIELD: Readonly<Record<JournalField, string | null>> = {
+/**
+ * A line field's key in the sheet, for each field the server names. The bill fields (Finance
+ * slice 8) never come back from a journal, so they have no place here.
+ */
+const LINE_FIELD: Readonly<Partial<Record<JournalField, string | null>>> = {
   account: 'accountId',
   amount: 'amount',
   project: 'projectId',

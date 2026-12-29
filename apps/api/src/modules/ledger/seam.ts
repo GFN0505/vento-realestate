@@ -2,9 +2,15 @@
 // `modules/ledger` (src/test/module-boundaries.test.ts). `post` runs inside the caller's
 // transaction and returns before writing anything while the company's books haven't started.
 
+// Finance slice 8 PR 2: a bill's approval re-checks its accounts as a journal's does.
+export { unusableAccount } from './accounts-usable'
 export {
   assertOpen,
+  type Books,
+  booksClosedError,
   booksStartOn,
+  closedFor,
+  firstOpenDay,
   holdBooks,
   isBooksClosed,
   openingsWaiting,
@@ -23,6 +29,9 @@ export { ensureLedgerReady, type LedgerActor } from './chart-setup'
 export { citeOf, holdCitedRate, holdCitedRates, type RateCite } from './fx/hold'
 export { type LiveRate, offeredRate, toRateRef } from './fx/offered'
 export { postedNaming } from './links'
+// Finance slice 8 (plan §5): bills are kept per company, read the books' state and the company in
+// the maker's scope the way the ledger's own records do.
+export { type Company, companyInScope, companyInScopeForRead } from './openings/round'
 export { type PostCtx, type PostResult, post } from './post'
 export { type OpeningsPosted, postOpenings } from './post-openings'
 export type { LedgerKey } from './sources/types'
@@ -36,3 +45,4 @@ export {
   ledgerBalanceOn,
   readCashTile,
 } from './views/balances'
+export { booksStatus } from './views/status'

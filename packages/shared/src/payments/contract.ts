@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { billsContract, vendorTaxContract } from '../bills/contract'
 import { forFeature } from '../common/errors'
 import { financeHome, financeHomeInput } from '../finance/home-schema'
 import { financeOverview, financeOverviewInput } from '../finance/overview-schema'
@@ -257,6 +258,9 @@ export const financeContract = {
   heldCash: heldCashContract,
   statements: statementsContract,
   settings: paymentSettingsContract,
+  /** Finance slice 8: vendor bills and vendor tax details, on `finance.vendor_bills`. */
+  bills: billsContract,
+  vendorTax: vendorTaxContract,
 }
 
 /** Sales' view of a subscription's receipts (sales.view, subscription scope). */

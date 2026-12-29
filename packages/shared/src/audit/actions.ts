@@ -514,6 +514,22 @@ export const AUDIT_ACTIONS = [
   // Finance slice 7: a revaluation run (decision 0078). Target the company (`entity`); metadata
   // carries the date, kind, entry number, per-currency rate and net, and the changed count.
   'finance.revaluation.posted',
+  // Finance slice 8: vendor tax details (decision 0081). Target the vendor (`vendor`, labelled with
+  // its name); before and after per field, and the tax ID only as `added`, `removed` or `replaced`
+  // with its form, never a number or its last 4.
+  'finance.vendor_tax.updated',
+  // Finance slice 8: bills (plan §5). Target the bill (`vendor_bill`, labelled "BILL-0001");
+  // metadata carries the company, vendor, invoice number, dates, totals and line count, never a
+  // tax ID. `updated` keeps before and after; `approved` the entry number and VAT treatment.
+  'finance.bill.created',
+  'finance.bill.updated',
+  'finance.bill.requested',
+  'finance.bill.approved',
+  'finance.bill.sent_back',
+  'finance.bill.voided',
+  // Finance slice 8 PR 2: a 5-minute download link to a bill's invoice file was issued (the
+  // vendor's PDF or photo). Target the bill; metadata the company, never the link.
+  'finance.bill.invoice_link_issued',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

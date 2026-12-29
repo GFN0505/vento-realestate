@@ -5,6 +5,7 @@ import {
   GOODS_BACK_DAYS,
   GOODS_MESSAGES,
   GOODS_QUEUED_BACK_DAYS,
+  goodsBilledMessage,
   grnReference,
   lagosTodayIso,
   leftOnLine,
@@ -30,7 +31,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { holdBooks, post } from '@/modules/ledger/seam'
 import { lockWritable } from './boq-change-apply'
 import { attachPhotos, isFileUnavailable, keepPhotos } from './diary-photos'
-import { isBilled } from './goods-billing'
+import { billedOn } from './goods-billing'
 import { approvedDay, grnRowOf, poLinesWithAccepted, receiptScope } from './goods-read'
 import { lockPo, type PoRecord, poProjectId } from './po-access'
 import { poRowOf } from './po-read'
@@ -421,12 +422,8 @@ export async function reverseGoods(
         `${po.reference} is ${po.status}, so its deliveries stay as they are.`,
       )
     }
-    if (await isBilled(tx, ctx, receipt.id)) {
-      throw conflict(
-        'goods_billed',
-        'Finance has billed this delivery. Ask finance to reverse the bill first.',
-      )
-    }
+    const bill = await billedOn(tx, ctx, receipt.id)
+    if (bill) throw conflict('goods_billed', goodsBilledMessage(receipt.reference, bill))
     const before = await grnRowOf(tx, ctx, receipt.id)
     await tx
       .update(goodsReceipts)

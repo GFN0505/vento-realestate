@@ -1,4 +1,4 @@
-import type { VendorDetail } from '@vento/shared'
+import type { VendorDetail, VendorTaxDetails } from '@vento/shared'
 import { lazy, Suspense } from 'react'
 
 /*
@@ -26,14 +26,18 @@ function door<T>(load: () => Promise<T>) {
 const vendor = door(() => import('./vendor-sheet'))
 const registration = door(() => import('./registration-sheet'))
 const remove = door(() => import('./remove-registration-dialog'))
+const tax = door(() => import('./vendor-tax-sheet'))
 
 export const preloadVendorSheet = () => void vendor.load().catch(() => {})
 export const preloadRegistrationSheet = () => void registration.load().catch(() => {})
+export const preloadVendorTaxSheet = () => void tax.load().catch(() => {})
 
 const VendorSheet = lazy(() => vendor.load().then((m) => ({ default: m.VendorSheet })))
 const RegistrationSheet = lazy(() =>
   registration.load().then((m) => ({ default: m.RegistrationSheet })),
 )
+
+const TaxSheet = lazy(() => tax.load().then((m) => ({ default: m.VendorTaxSheet })))
 
 const RemoveDialog = lazy(() =>
   remove.load().then((m) => ({ default: m.RemoveRegistrationDialog })),
@@ -86,6 +90,23 @@ export function LazyRegistrationSheet(props: RegistrationSheetProps) {
   return (
     <Suspense fallback={null}>
       <RegistrationSheet {...props} />
+    </Suspense>
+  )
+}
+
+export type VendorTaxSheetProps = {
+  open: boolean
+  /** Null while the card's read is still on its way. */
+  details: VendorTaxDetails | null
+  onClose: () => void
+}
+
+/** Edit tax details (Finance slice 8): its own chunk, fetched on the way to the button. */
+export function LazyVendorTaxSheet(props: VendorTaxSheetProps) {
+  if (!props.open && !tax.loaded) return null
+  return (
+    <Suspense fallback={null}>
+      <TaxSheet {...props} />
     </Suspense>
   )
 }

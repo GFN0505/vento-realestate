@@ -17,8 +17,9 @@ jobs:
   check:
     name: Lint, types, unit tests, build
     runs-on: ubuntu-latest
-    # 20 until Ask brick 1: the suite runs 13–20 minutes, and Ask's tests tipped it over.
-    timeout-minutes: 30
+    # 20 until Ask brick 1, 30 until Finance slice 8: the suite runs 20–30 minutes now, and the
+    # bills tests tipped it over. Sharding the API tests is the next step if it grows again.
+    timeout-minutes: 45
 
     services:
       postgres:

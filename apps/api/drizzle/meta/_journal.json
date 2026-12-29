@@ -750,6 +750,20 @@
       "when": 1798464130790,
       "tag": "0106_fx_revaluation_sale_inputs",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798487393462,
+      "tag": "0107_vendor_bills",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798487679823,
+      "tag": "0108_vendor_bills_guards",
+      "breakpoints": true
     }
   ]
 }

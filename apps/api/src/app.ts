@@ -85,8 +85,8 @@ function trustedHeaders(c: Context): Headers {
   return headers
 }
 
-/** The same error handling for both surfaces' procedure handlers. */
-function rpcHandler(
+/** The same error handling for both surfaces' procedure handlers (exported for the log tests). */
+export function rpcHandler(
   router: ConstructorParameters<typeof RPCHandler<BaseContext>>[0],
 ): RPCHandler<BaseContext> {
   return new RPCHandler(router, {

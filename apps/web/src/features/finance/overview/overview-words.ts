@@ -7,6 +7,7 @@ import {
   moneyText,
   type OverdueBucket,
   type OwedTile,
+  type YouOweTile,
 } from '@vento/shared'
 import { compactNaira } from '@/features/projects/costs/money-words'
 
@@ -26,6 +27,8 @@ export const OVERVIEW_COPY = {
   loadError: 'Couldn’t load the overview.',
   record: 'Record receipt',
   cash: 'Cash',
+  youOwe: 'You owe',
+  nothingToPay: 'No bills due this week or overdue.',
 } as const
 
 const n = (count: number) => count.toLocaleString('en-NG')
@@ -162,5 +165,28 @@ export function cashWords(tile: CashTile): TileWords & { warnings: string[] } {
 }
 
 export function cashByCompany(tile: CashTile): CompanyLine[] {
+  return tile.byEntity.map((e) => ({ key: e.entityId, name: e.name, value: naira(e.amountNgn) }))
+}
+
+/**
+ * You owe (Finance slice 8): approved bills due within the week or overdue. "₦47.9m" · "3 bills
+ * due this week", the overdue ones beneath ("1 bill overdue · ₦8.1m"), then what the same bills
+ * owe after the week ("₦3.7m more due later"). None: "No bills due this week or overdue."
+ */
+export function youOweWords(tile: YouOweTile): TileWords {
+  const later = tile.dueLater ? [`${compactNaira(tile.dueLater.amountNgn)} more due later`] : []
+  if (tile.count === 0) {
+    return { value: naira('0.00'), lines: [OVERVIEW_COPY.nothingToPay, ...later], empty: true }
+  }
+  const week =
+    tile.dueThisWeek.count > 0 ? [`${plural(tile.dueThisWeek.count, 'bill')} due this week`] : []
+  const overdue =
+    tile.overdue.count > 0
+      ? [`${plural(tile.overdue.count, 'bill')} overdue · ${compactNaira(tile.overdue.amountNgn)}`]
+      : []
+  return { value: naira(tile.amountNgn), lines: [...week, ...overdue, ...later], empty: false }
+}
+
+export function youOweByCompany(tile: YouOweTile): CompanyLine[] {
   return tile.byEntity.map((e) => ({ key: e.entityId, name: e.name, value: naira(e.amountNgn) }))
 }

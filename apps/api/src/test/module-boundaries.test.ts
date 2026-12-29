@@ -62,6 +62,12 @@ describe('module boundaries', () => {
     expect(found).toEqual([])
   })
 
+  // Finance slice 8 (plan §8): Projects asks whether a delivery is billed only through the bills
+  // seam, and reaches nothing else in Finance.
+  it('Projects imports only the bills seam from Finance', () => {
+    expect(crossImports('projects', 'finance', ['bills/seam'])).toEqual([])
+  })
+
   // Sales slice 4 (plan §12): files held for review are reached only through the records API.
   it('Sales reaches files only through files.records', () => {
     expect(crossImports('sales', 'files', ['files.records'])).toEqual([])
@@ -72,7 +78,7 @@ describe('module boundaries', () => {
   it('opens sealed ID numbers only inside pii/', () => {
     const src = join(import.meta.dirname, '..')
     const openers =
-      /\b(openIdNumber|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
+      /\b(openIdNumber|openWith|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
     const allowed: Readonly<Record<string, readonly string[]>> = {
       'modules/sales/price-sheet-links.ts': ['openValue'],
     }

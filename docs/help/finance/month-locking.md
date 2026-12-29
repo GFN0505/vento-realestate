@@ -4,23 +4,25 @@ Once a month's books are right, lock it so nothing dated in it can change. Each 
 
 **Check the month**
 1. Open **Finance → Accounting → Month locking** (or **Go to Month locking** in Ctrl K) and choose the company at the top.
-2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done".
+2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done" (11 items when your organization records bills).
 3. The checklist is worked out from your records; nobody ticks it. Open items come first, each with what was found and a link to where it's fixed. Done items fold under "6 done".
 
 What each item checks, as at the month's last day:
 - **Money held for AML review**: receipts in the month still held for review. **Open held receipts** to clear or reverse them.
 - **Suspense**: anything left on suspense (2290). Move it to the right account with a manual journal.
+- **Goods received over 60 days ago** (with bills): deliveries received 60 days or more before the month-end that no approved bill has cleared, largest first ("GRN-0003 · BUA Distributors Ltd · 72 days"), and "on BILL-0004, waiting for approval" when a bill waiting for approval takes one. Each delivery opens its purchase order, where ⋯ **Record bill** starts the bill; when they're all on one purchase order, **Open PO-0007** opens it.
 - **Buyer money held**: buyer deposits and charges (2200, 2210) against each sale's payments, up to 5 sales named ("SUB-0142 · differs by ₦250,000.00").
 - **Refunds payable**: 2220 against the refunds still due.
-- **Goods received not billed**: 2120 against the deliveries received.
+- **Trade payables** (with bills): what trade payables (2100) say you owe each vendor against their approved bills not yet paid, up to 5 vendors named. A difference usually means a manual journal on 2100. **Open bills to pay** opens Bills for the company. See [Record and approve a bill](bills.md).
+- **Goods received not billed**: 2120 against the deliveries received, less what approved bills cleared.
 - **Construction cost**: what deliveries put on 1420 since your books started against the deliveries behind them. Other costs on 1420, such as the opening balance or bills in later releases, aren't part of it.
 - **Opening balance equity**: should be nil once the opening balances are settled. A revaluation of the start leaves it open until 3200 is journalled out to retained earnings.
 - **Between companies**: each pair of your companies agrees.
 - **Revaluation**: every foreign bank balance and foreign refund owed is at the month-end's closing rate ("2 foreign balances aren't at the 31 Oct 2026 rate · net gain ₦207,900.00"). **Revalue at 31 Oct 2026** opens the revaluation for the company and date (once done, **Open revaluation**); it's open too when a currency has no rate for the month-end. See [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md).
 
-A difference on a control account usually means a manual line on it, or a record changed after it posted. Each item's link opens the ledger for the month.
+A difference on a control account usually means a manual line on it, or a record changed after it posted. A control account's link opens its ledger for the month.
 
-Below the checklist, **Deliveries posted after their month** lists goods received for a locked month that posted on the first open day, and **Journals waiting for approval** lists journals dated in the month that haven't been approved yet.
+Below the checklist, **Deliveries posted after their month** lists goods received for a locked month that posted on the first open day, and **Journals waiting for approval** lists journals dated in the month that haven't been approved yet. Bills waiting for approval with a bill date in the month are listed there too, each opening the bill: "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." (the heading reads *Bills waiting for approval*, or *Waiting for approval* when there are both).
 
 If you can see only some of your companies, a pair with a company you can't see can't be checked: **Between companies** shows a question-mark icon and says "1 pair includes a company you can't see", so your checklist can differ from a colleague's who sees every company. An item that can't be checked counts as open.
 
@@ -48,9 +50,9 @@ If the list or the lock changes while the sheet is open, the sheet says so and k
 Once approved, the reopened months take records again until they're locked again. Reports already sent to your accountant may change.
 
 **What happens to records dated in a locked month**
-- Receipts, refund payments, endings of a sale with money received, manual journals and opening positions dated in a locked month are refused where they're recorded, with what you typed kept: "November 2026 is locked for Victoria Gardens Dev. Ltd. Date it in December or ask for November to be reopened."
+- Receipts, refund payments, endings of a sale with money received, manual journals, opening positions and bills booked in a locked month are refused where they're recorded, with what you typed kept: "November 2026 is locked for Victoria Gardens Dev. Ltd. Date it in December or ask for November to be reopened."
 - Goods received for a locked month still record, and post on the first open day with a note ("Received 30 Nov 2026 · posted 1 Dec 2026 because November 2026 is locked"). They stay where they posted if the month is reopened later.
-- Requests waiting for approval aren't cancelled by a lock. If one dated in a locked month is approved, it doesn't post: it expires with the lock words, and a journal comes back to **Drafts** marked *Out of date*. If the month was reopened first, it posts as normal.
+- Requests waiting for approval aren't cancelled by a lock. If one dated in a locked month is approved, it doesn't post: it expires with the lock words, a journal comes back to **Drafts** marked *Out of date*, and a bill goes back to draft to be booked on an open day and sent again. If the month was reopened first, it posts as normal.
 
 Locking needs Accounting edit; reading the page needs Accounting view.
 
@@ -59,4 +61,5 @@ Locking needs Accounting edit; reading the page needs Accounting view.
 - [Post a manual journal](manual-journals.md)
 - [Start your books](start-your-books.md)
 - [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md)
+- [Record and approve a bill](bills.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)

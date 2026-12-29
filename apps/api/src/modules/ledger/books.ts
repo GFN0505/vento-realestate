@@ -73,16 +73,17 @@ export async function readBooks(
 export type BooksClosed = 'books_locked' | 'books_before_start'
 
 /**
- * Why `on` can't take an entry or a source dated then, or null. The lock refuses on or before
- * `locked_through`; the start refuses on or before `ledger_start_on` once the opening balances
- * are sent (0057's freeze), except opening sources, which are dated exactly the start.
+ * Why `on` can't take an entry or a source dated then, or null. The start refuses on or before
+ * `ledger_start_on` once the opening balances are sent (0057's freeze), except opening sources,
+ * which are dated exactly the start; then the lock refuses on or before `locked_through`.
  */
 export function closedFor(books: Books | null, on: string, opening = false): BooksClosed | null {
   if (!books) return null
-  if (books.lockedThrough && on <= books.lockedThrough) return 'books_locked'
+  // The start first: a day before the books begin is never "locked", it isn't in the books at all.
   if (books.openingSentAt && books.ledgerStartOn && !opening && on <= books.ledgerStartOn) {
     return 'books_before_start'
   }
+  if (books.lockedThrough && on <= books.lockedThrough) return 'books_locked'
   return null
 }
 

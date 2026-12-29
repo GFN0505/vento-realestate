@@ -18,6 +18,10 @@ export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): str
       return 'Open opening balances'
     case 'revaluation':
       return state === 'done' ? OPEN_REVALUATION : revalueAtText(link.on)
+    case 'bills':
+      return 'Open bills to pay'
+    case 'purchase_order':
+      return `Open ${link.reference}`
   }
 }
 

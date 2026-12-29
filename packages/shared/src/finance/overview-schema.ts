@@ -69,6 +69,22 @@ export const owedTile = z.object({
 })
 export type OwedTile = z.infer<typeof owedTile>
 
+/**
+ * Finance slice 8 (plan §5): approved and part-paid bills due within 7 days of the Lagos today or
+ * overdue, in naira (bills are NGN). Needs `finance.vendor_bills`; absent without it.
+ */
+export const youOweTile = z.object({
+  amountNgn: totalText,
+  count,
+  dueThisWeek: z.object({ amountNgn: totalText, count }),
+  overdue: z.object({ amountNgn: totalText, count }),
+  /** The same bills due after the next 7 days ("₦3.7m more due later"); null when none are. */
+  dueLater: z.object({ amountNgn: totalText, count }).nullable(),
+  /** Per company, largest first; empty with ?entity=. */
+  byEntity: z.array(z.object({ entityId: id, name: z.string(), amountNgn: totalText, count })),
+})
+export type YouOweTile = z.infer<typeof youOweTile>
+
 export const financeOverview = z.object({
   /** The Lagos day the figures were read for. */
   asOf: isoDate,
@@ -79,5 +95,7 @@ export const financeOverview = z.object({
    * `finance.ledger`; absent for members limited to projects and when no company has started.
    */
   cash: cashTile.optional(),
+  /** Finance slice 8: what the group owes vendors on approved bills (PR 2 fills it). */
+  youOwe: youOweTile.optional(),
 })
 export type FinanceOverview = z.infer<typeof financeOverview>

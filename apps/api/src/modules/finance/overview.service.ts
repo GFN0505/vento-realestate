@@ -1,4 +1,5 @@
 import {
+  addDays,
   type CollectedTile,
   Decimal,
   type FinanceOverview,
@@ -7,14 +8,16 @@ import {
   type OwedTile,
   overdueBucket,
   toMoneyString,
+  type YouOweTile,
 } from '@vento/shared'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { runQueries } from '@/db/run-queries'
 import { receipts } from '@/db/schema'
 import { readCashTile } from '@/modules/ledger/seam'
 import { nairaFirst, toOverdueTotals } from '@/modules/payments/seam'
+import { inCompanies } from './bills/scope'
 import { collectedRows, monthFigureOf } from './collected'
 import { owedSummary } from './owed-read'
 
@@ -106,6 +109,84 @@ function readCash(ctx: Ctx, input: Input, today: string) {
   return readCashTile(ctx, { entityId: input.entityId, on: today })
 }
 
+/** How far ahead You owe looks: bills due within this many days of the Lagos today (spec copy). */
+const YOU_OWE_DAYS = 7
+
+/**
+ * You owe (Finance slice 8 plan §5): approved and part-paid bills due within 7 days of the Lagos
+ * today or overdue, per company, and beside them what the same bills owe later, from the bill records (bills are NGN). The close checklist's
+ * trade payables check proves the ledger agrees. Slice 9 takes payments off.
+ */
+async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOweTile> {
+  const until = addDays(today, YOU_OWE_DAYS)
+  const result = await ctx.db.execute<{
+    entity_id: string
+    name: string
+    week_amount: string
+    week_count: number
+    late_amount: string
+    late_count: number
+    later_amount: string
+    later_count: number
+  }>(sql`
+    select b.entity_id, e.name,
+      coalesce(sum(b.total) filter (where b.due_date between ${today} and ${until}), 0)::text
+        as week_amount,
+      (count(*) filter (where b.due_date between ${today} and ${until}))::int as week_count,
+      coalesce(sum(b.total) filter (where b.due_date < ${today}), 0)::text as late_amount,
+      (count(*) filter (where b.due_date < ${today}))::int as late_count,
+      coalesce(sum(b.total) filter (where b.due_date > ${until}), 0)::text as later_amount,
+      (count(*) filter (where b.due_date > ${until}))::int as later_count
+    from vendor_bills b
+    join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
+    where b.organization_id = ${ctx.organizationId}
+      and b.status in ('approved', 'part_paid')
+      and ${inCompanies(ctx.member, sql`b.entity_id`)}
+      ${input.entityId ? sql`and b.entity_id = ${input.entityId}` : sql``}
+    group by b.entity_id, e.name`)
+  const sum = (pick: (r: (typeof result.rows)[number]) => string) =>
+    result.rows.reduce((t, r) => t.plus(pick(r)), new Decimal(0))
+  const week = { amountNgn: toMoneyString(sum((r) => r.week_amount)), count: 0 }
+  const overdue = { amountNgn: toMoneyString(sum((r) => r.late_amount)), count: 0 }
+  const later = { amountNgn: toMoneyString(sum((r) => r.later_amount)), count: 0 }
+  for (const r of result.rows) {
+    week.count += r.week_count
+    overdue.count += r.late_count
+    later.count += r.later_count
+  }
+  return {
+    amountNgn: toMoneyString(new Decimal(week.amountNgn).plus(overdue.amountNgn)),
+    count: week.count + overdue.count,
+    dueThisWeek: week,
+    overdue,
+    dueLater: later.count > 0 ? later : null,
+    // The breakdown is of the headline (this week and overdue): a company owing only later isn't in it.
+    byEntity: input.entityId
+      ? []
+      : result.rows
+          .filter((r) => r.week_count + r.late_count > 0)
+          .map((r) => ({
+            entityId: r.entity_id,
+            name: r.name,
+            amount: new Decimal(r.week_amount).plus(r.late_amount),
+            count: r.week_count + r.late_count,
+          }))
+          .sort((a, b) => b.amount.comparedTo(a.amount) || a.name.localeCompare(b.name))
+          .map((r) => ({
+            entityId: r.entityId,
+            name: r.name,
+            amountNgn: toMoneyString(r.amount),
+            count: r.count,
+          })),
+  }
+}
+
+/** You owe reads bills, kept per company: a member limited to projects sees none (Q13). */
+export const youOweAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
+  ctx.features.has('finance') &&
+  ctx.features.has('finance.vendor_bills') &&
+  ctx.member.projectIds === null
+
 /** Cash is a Finance figure on the ledger, never project data (decision 0073). */
 export const cashAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
   ctx.features.has('finance') &&
@@ -117,6 +198,7 @@ export const OVERVIEW_TILES = {
   collected: { available: (ctx) => ctx.features.has('finance'), read: readCollected },
   owed: { available: (ctx) => ctx.features.has('finance'), read: readOwed },
   cash: { available: cashAvailable, read: readCash },
+  youOwe: { available: youOweAvailable, read: readYouOwe },
 } as const satisfies {
   [K in Exclude<keyof FinanceOverview, 'asOf'>]: Tile<NonNullable<FinanceOverview[K]>>
 }
@@ -132,15 +214,17 @@ export async function financeOverview(
   input: Input,
   today: string,
 ): Promise<FinanceOverview> {
-  const [collected, owed, cash] = await runQueries(ctx.db, [
+  const [collected, owed, cash, youOwe] = await runQueries(ctx.db, [
     readIf(OVERVIEW_TILES.collected, ctx, input, today),
     readIf(OVERVIEW_TILES.owed, ctx, input, today),
     readIf(OVERVIEW_TILES.cash, ctx, input, today),
+    readIf(OVERVIEW_TILES.youOwe, ctx, input, today),
   ])
   return {
     asOf: today,
     ...(collected && { collected }),
     ...(owed && { owed }),
     ...(cash && { cash }),
+    ...(youOwe && { youOwe }),
   }
 }

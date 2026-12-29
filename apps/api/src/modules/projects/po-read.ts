@@ -36,6 +36,7 @@ import {
 import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
+import { billedOnPo } from '@/modules/finance/bills/seam'
 import { hasLiveReceipt, receiptsOfPo } from './goods-read'
 import { PO_SUBJECT, poProjectId } from './po-access'
 import { projectScope, readOnlyReason } from './project-access'
@@ -462,7 +463,7 @@ async function sourceRequest(db: DbOrTx, org: string, poId: string) {
 /** The PO page: its row, lines, money, delivery, approvers, warnings and what the viewer may do. */
 export async function poDetail(
   db: DbOrTx,
-  ctx: ReadCtx,
+  ctx: ReadCtx & Pick<ServiceContext, 'features'>,
   id: string,
   today: string = lagosTodayIso(),
 ): Promise<PoDetail> {
@@ -530,15 +531,19 @@ export async function poDetail(
     .leftJoin(cancelledBy, eq(cancelledBy.id, purchaseOrders.cancelledByUserId))
     .where(and(eq(purchaseOrders.organizationId, ctx.organizationId), eq(purchaseOrders.id, id)))
   if (!extra) throw new Error('PO detail missing')
-  const [[row], lines, approvedBy, request, registrations, receipts, live] = await runQueries(db, [
-    () => poRows(db, ctx, [base]),
-    () => detailLines(db, ctx.organizationId, id),
-    () => approversOf(db, ctx.organizationId, extra.approvalRequestId),
-    () => sourceRequest(db, ctx.organizationId, id),
-    () => currentRegistrations(db, ctx.organizationId, [base.vendorId], today),
-    () => receiptsOfPo(db, ctx, id),
-    () => hasLiveReceipt(db, ctx.organizationId, id),
-  ])
+  // Finance slice 8: what approved bills took; null ("With Finance") without vendor bills.
+  const bills = ctx.features.has('finance.vendor_bills')
+  const [[row], lines, approvedBy, request, registrations, receipts, live, billed] =
+    await runQueries(db, [
+      () => poRows(db, ctx, [base]),
+      () => detailLines(db, ctx.organizationId, id),
+      () => approversOf(db, ctx.organizationId, extra.approvalRequestId),
+      () => sourceRequest(db, ctx.organizationId, id),
+      () => currentRegistrations(db, ctx.organizationId, [base.vendorId], today),
+      () => receiptsOfPo(db, ctx, id),
+      () => hasLiveReceipt(db, ctx.organizationId, id),
+      () => (bills ? billedOnPo(db, ctx.organizationId, id) : Promise.resolve(null)),
+    ])
   if (!row) throw new Error('PO row missing')
   let senderIsViewer = false
   if (row.waiting) {
@@ -600,6 +605,7 @@ export async function poDetail(
           }
         : null,
     warnings,
+    billed,
     createdBy: { name: extra.createdByName },
     can: {
       edit: draftFree && hasPermission(perms, 'projects', 'create'),

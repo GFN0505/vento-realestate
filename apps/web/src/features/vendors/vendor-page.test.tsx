@@ -38,6 +38,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 vi.mock('./vendor-sheets-lazy', () => ({
   preloadVendorSheet: () => {},
   preloadRegistrationSheet: () => {},
+  preloadVendorTaxSheet: () => {},
+  LazyVendorTaxSheet: ({ open }: { open: boolean }) => (open ? <p>Tax sheet open</p> : null),
   LazyVendorSheet: ({ open }: { open: boolean }) => (open ? <p>Edit sheet open</p> : null),
   LazyRegistrationSheet: ({ open, renewId }: { open: boolean; renewId?: string }) =>
     open ? <p>Registration sheet open {renewId ?? 'new'}</p> : null,

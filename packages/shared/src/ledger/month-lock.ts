@@ -150,6 +150,10 @@ export const CLOSE_CHECK_KEYS = [
   // Finance slice 7 (decision 0078): appended, so the keys stored in lock snapshots keep their
   // meaning; the registry lists it in the spec's order (after suspense).
   'revaluation',
+  // Finance slice 8 (plan §5): 2100 against open bills, and goods received 60 days or more ago
+  // with no bill. Appended for the same reason; the registry places them in the spec's order.
+  'trade_payables',
+  'goods_unbilled',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -174,6 +178,10 @@ export const checkLink = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('opening_balances'), entityId: id }),
   /** The revaluation run page for the company and month-end (Finance slice 7). */
   z.object({ kind: z.literal('revaluation'), entityId: id, on: isoDate }),
+  /** Finance → Bills for the company, on To pay (Finance slice 8: trade payables). */
+  z.object({ kind: z.literal('bills'), entityId: id }),
+  /** One purchase order (Finance slice 8: goods over 60 days with no bill, all on one PO). */
+  z.object({ kind: z.literal('purchase_order'), purchaseOrderId: id, reference: z.string() }),
 ])
 export type CheckLink = z.infer<typeof checkLink>
 
@@ -184,9 +192,19 @@ export const closeCheck = z.object({
   detail: z.string(),
   count: z.number().int().nullable(),
   amount: signedTotal.nullable(),
-  /** Up to five rows; a row naming a sale (SUB-0001) carries the sale's id, otherwise null. */
+  /**
+   * Up to five rows; a row naming a sale (SUB-0001) carries the sale's id, otherwise null. A
+   * delivery's row (goods over 60 days with no bill) carries its purchase order's id.
+   */
   rows: z
-    .array(z.object({ label: z.string(), amount: signedTotal, subscriptionId: id.nullable() }))
+    .array(
+      z.object({
+        label: z.string(),
+        amount: signedTotal,
+        subscriptionId: id.nullable(),
+        purchaseOrderId: id.nullable().optional(),
+      }),
+    )
     .max(5),
   more: count,
   link: checkLink.nullable(),
@@ -203,12 +221,17 @@ export const lateDelivery = z.object({
 export type LateDelivery = z.infer<typeof lateDelivery>
 
 export const waitingJournal = z.object({
-  kind: z.enum(['post', 'reverse']),
+  /** `bill`: a vendor bill waiting for approval with its bill date in the span (slice 8). */
+  kind: z.enum(['post', 'reverse', 'bill']),
   on: isoDate,
   description: z.string(),
   requestId: id,
   draftId: id.nullable(),
   entryId: id.nullable(),
+  /** The bill, for `bill` (Finance slice 8); absent otherwise. */
+  billId: id.nullable().optional(),
+  /** The bill's number ("BILL-0004"), for `bill`; absent otherwise. */
+  billNumber: z.string().nullable().optional(),
 })
 export type WaitingJournal = z.infer<typeof waitingJournal>
 
@@ -223,6 +246,8 @@ export const closeChecklist = z.object({
   late: z.object({ count, amount: signedTotal, rows: z.array(lateDelivery).max(20) }),
   waiting: z.array(waitingJournal).max(20),
   waitingMore: count,
+  /** Of `waitingMore`, how many are bills (Finance slice 8): the journals sentence counts the rest. */
+  waitingMoreBills: count,
 })
 export type CloseChecklist = z.infer<typeof closeChecklist>
 

@@ -14,6 +14,7 @@ import { receiptSource } from './sources/receipt'
 import { refundDueSource } from './sources/refund-due'
 import { refundPaymentSource } from './sources/refund-payment'
 import type { LedgerKey, LedgerSourceDef } from './sources/types'
+import { vendorBillSource } from './sources/vendor-bill'
 import { SYSTEM_ACTOR } from './system-actor'
 import { writeEntries } from './write'
 
@@ -45,6 +46,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   opening_position: openingPositionSource,
   fx_revaluation: fxRevaluationSource,
   opening_revaluation: fxRevaluationSource,
+  // Finance slice 8: posted on a bill's last approval; its void mirrors it.
+  vendor_bill: vendorBillSource,
 }
 
 /**
@@ -63,6 +66,7 @@ const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
 const ORIGINAL: Partial<Record<LedgerSource, LedgerEvent>> = {
   receipt: 'recorded',
   grn: 'received',
+  vendor_bill: 'recorded',
 }
 
 /**

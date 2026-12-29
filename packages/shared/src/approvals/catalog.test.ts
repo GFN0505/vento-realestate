@@ -131,6 +131,7 @@ describe('approvals catalog', () => {
       'finance.opening_balances.post',
       'finance.journal.post',
       'finance.period.reopen',
+      'finance.bill.approve',
     ])
   })
 
@@ -316,13 +317,29 @@ describe('approvals catalog', () => {
     expect(isApprovalActionKey('finance.receipt.refund')).toBe(false)
   })
 
-  it('marks the Accounting actions company-level only (decision 0060), and nothing else', () => {
+  it('marks the Accounting actions and bills company-level only (0060, slice 8 Q13), and nothing else', () => {
     expect(COMPANY_LEVEL_ACTION_KEYS).toEqual([
       'finance.opening_balances.post',
       'finance.journal.post',
       'finance.period.reopen',
+      'finance.bill.approve',
     ])
-    for (const key of COMPANY_LEVEL_ACTION_KEYS)
+    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => k !== 'finance.bill.approve'))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
+  })
+
+  it('approves a bill on Finance or an Owner, refused with no rule (Finance slice 8)', () => {
+    const meta = APPROVAL_ACTIONS['finance.bill.approve']
+    expect(meta).toMatchObject({
+      module: 'finance',
+      feature: 'finance.vendor_bills',
+      hasAmount: true,
+      irreversible: false,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+    })
+    const label = { title: 'Bill', recordLabel: 'BILL-0001', amountText: '₦21,070,000.00' }
+    expect(meta.approveLabel(label)).toBe('Approve ₦21,070,000.00 bill')
   })
 })

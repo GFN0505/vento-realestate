@@ -3,6 +3,8 @@ import type { CheckLink, CloseCheck } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
 import { CircleCheckIcon, CircleDotIcon, CircleHelpIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
+import { canOpen } from '../journals/source-link'
 import { CHECK_STATE_TEXT, checkLinkText } from './check-words'
 import { rowAmountText } from './lock-words'
 
@@ -42,7 +44,18 @@ export function CheckRow({ check }: { check: CloseCheck }) {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
               >
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {r.subscriptionId ? (
+                  {r.purchaseOrderId ? (
+                    <Gated kind="purchase_order" fallback={r.label}>
+                      <Link
+                        to="/purchase-orders/$poId"
+                        params={{ poId: r.purchaseOrderId }}
+                        preload="intent"
+                        className={ROW_LINK}
+                      >
+                        {r.label}
+                      </Link>
+                    </Gated>
+                  ) : r.subscriptionId ? (
                     <Link
                       to="/sales/subscriptions/{-$subscriptionId}"
                       params={{ subscriptionId: r.subscriptionId }}
@@ -130,5 +143,49 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
           {children}
         </Link>
       )
+    case 'bills':
+      // To pay is the Bills page's bare address: the open bills 2100 is checked against.
+      return (
+        <Gated kind="vendor_bill" fallback={null}>
+          <Link
+            to="/finance/bills/{-$billId}"
+            params={{ billId: undefined }}
+            search={{ entity: link.entityId }}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </Gated>
+      )
+    case 'purchase_order':
+      // The PO page, where Record bill starts a bill for what's received. An action label
+      // someone can't follow is left out rather than shown as words that read like a button.
+      return (
+        <Gated kind="purchase_order" fallback={null}>
+          <Link
+            to="/purchase-orders/$poId"
+            params={{ poId: link.purchaseOrderId }}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </Gated>
+      )
   }
+}
+
+/** A link only for someone who can open its page (as an entry's source link); else the words. */
+function Gated({
+  kind,
+  fallback,
+  children,
+}: {
+  kind: 'purchase_order' | 'vendor_bill'
+  fallback: ReactNode
+  children: ReactNode
+}) {
+  const access = useEffectiveAccess()
+  return <>{canOpen(access, kind) ? children : fallback}</>
 }

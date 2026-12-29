@@ -4,9 +4,10 @@ import {
   dueDateText,
   lateDeliveriesText,
   moneyText,
+  waitingBillTail,
   waitingJournalsText,
 } from '@vento/shared'
-import { CLOSE_COPY } from './close-words'
+import { CLOSE_COPY, waitingHeading } from './close-words'
 
 const LINK =
   'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
@@ -17,7 +18,7 @@ const LINK =
  * (they expire if approved after the lock). Neither counts as open.
  */
 export function CloseNotes({ checklist }: { checklist: CloseChecklist }) {
-  const { late, waiting, waitingMore, span } = checklist
+  const { late, waiting, span } = checklist
   if (late.count === 0 && waiting.length === 0) return null
   return (
     <div className="flex flex-col gap-4">
@@ -59,11 +60,9 @@ export function CloseNotes({ checklist }: { checklist: CloseChecklist }) {
       {waiting.length > 0 && (
         <section aria-labelledby="close-waiting-journals" className="flex flex-col gap-1.5">
           <h2 id="close-waiting-journals" className="font-heading font-semibold text-[15px]">
-            {CLOSE_COPY.waiting}
+            {waitingHeading(checklist)}
           </h2>
-          <p className="text-[13px] text-muted-foreground">
-            {waitingJournalsText(span, waiting.length + waitingMore)}
-          </p>
+          <WaitingJournalsNote checklist={checklist} className="text-[13px]" />
           <WaitingList checklist={checklist} />
         </section>
       )}
@@ -71,21 +70,65 @@ export function CloseNotes({ checklist }: { checklist: CloseChecklist }) {
   )
 }
 
-/** Each waiting journal with its day, opening its request. Also listed in the lock sheet. */
+/**
+ * "2 journals dated in November 2026 are waiting for approval…", counting journals only: each
+ * waiting bill says what locking does to it on its own row. Nothing when only bills wait.
+ */
+export function WaitingJournalsNote({
+  checklist,
+  className,
+}: {
+  checklist: CloseChecklist
+  className?: string
+}) {
+  const journals =
+    checklist.waiting.filter((w) => w.kind !== 'bill').length +
+    checklist.waitingMore -
+    checklist.waitingMoreBills
+  if (journals === 0) return null
+  return (
+    <p className={`text-muted-foreground ${className ?? ''}`}>
+      {waitingJournalsText(checklist.span, journals)}
+    </p>
+  )
+}
+
+/**
+ * Each waiting journal with its day, opening its request; a waiting bill opens the bill and says
+ * locking expires its request. Also listed in the lock sheets.
+ */
 export function WaitingList({ checklist }: { checklist: CloseChecklist }) {
   return (
     <ul className="flex flex-col gap-1 text-[13px]">
       {checklist.waiting.map((w) => (
         <li key={w.requestId} className="flex flex-wrap items-baseline gap-x-2">
-          <Link to="/approvals" search={{ id: w.requestId }} className={LINK}>
-            {w.kind === 'reverse' ? `Reversal: ${w.description}` : w.description}
-          </Link>
-          <span className="text-muted-foreground tabular-nums">{dueDateText(w.on)}</span>
+          {w.kind === 'bill' && w.billId && w.billNumber ? (
+            <WaitingBill on={w.on} billId={w.billId} number={w.billNumber} />
+          ) : (
+            <>
+              <Link to="/approvals" search={{ id: w.requestId }} className={LINK}>
+                {w.kind === 'reverse' ? `Reversal: ${w.description}` : w.description}
+              </Link>
+              <span className="text-muted-foreground tabular-nums">{dueDateText(w.on)}</span>
+            </>
+          )}
         </li>
       ))}
       {checklist.waitingMore > 0 && (
         <li className="text-muted-foreground">and {checklist.waitingMore} more</li>
       )}
     </ul>
+  )
+}
+
+/** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." */
+function WaitingBill({ on, billId, number }: { on: string; billId: string; number: string }) {
+  return (
+    <span>
+      <Link to="/finance/bills/{-$billId}" params={{ billId }} preload="intent" className={LINK}>
+        {number}
+      </Link>{' '}
+      <span className="text-muted-foreground">{waitingBillTail(on)}</span>
+    </span>
   )
 }

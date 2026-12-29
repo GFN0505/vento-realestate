@@ -13,7 +13,7 @@ import {
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { uuidArray } from '../../openings/sql'
-import { constructionSinceStart, controlRecords, deliveries } from './held'
+import { constructionSinceStart, controlRecords, goodsOnce } from './held'
 import type { CheckResult, CheckScope, CloseCheckDef } from './registry'
 import {
   bySize,
@@ -178,11 +178,12 @@ async function controls(tx: DbOrTx, scope: CheckScope): Promise<Controls> {
     'grni',
     'wip_construction',
   ])
-  const ds = await deliveries(tx, org, scope.entityId)
+  const { deliveries: ds, billed } = await goodsOnce(tx, scope)
   const records = await controlRecords(
     tx,
     { organizationId: org, entityId: scope.entityId, asAt: through },
     ds,
+    billed,
   )
   const account = (role: PostingRole) => accounts.get(role) ?? null
   const on = (role: PostingRole) => account(role)?.id ?? null
@@ -212,7 +213,8 @@ async function controls(tx: DbOrTx, scope: CheckScope): Promise<Controls> {
   )
   const goods = differences(await sums('grni', 'contact_id, project_id'), records.goods)
   // 1420 is debit positive, and only goods received since the start count (the opening 1420 was
-  // typed from the old books; bills and other costs post there in later slices).
+  // typed from the old books; bills post their price differences and free project lines there,
+  // and are left out here: Projects' actual cost stays at goods received, slice 8 Q12).
   const wip = await sums(
     'wip_construction',
     'project_id',
@@ -281,7 +283,7 @@ const control = (key: ControlCheckKey) => async (tx: DbOrTx, scope: CheckScope) 
   (await controlsOnce(tx, scope))[key]
 
 export const LEDGER_CHECKS: Record<
-  Exclude<CloseCheckKey, 'between_companies' | 'revaluation'>,
+  Exclude<CloseCheckKey, 'between_companies' | 'revaluation' | 'trade_payables' | 'goods_unbilled'>,
   CloseCheckDef
 > = {
   aml_holds: { key: 'aml_holds', feature: null, run: amlHolds },

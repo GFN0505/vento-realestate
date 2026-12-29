@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { VendorDetail } from '@vento/shared'
 import { ArrowLeftIcon } from 'lucide-react'
+import { vendorTaxQuery } from '@/features/finance/bills/bills-queries'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { useOverlayHistory } from '@/lib/overlay-history'
@@ -16,10 +17,12 @@ import {
   LazyRegistrationSheet,
   LazyRemoveRegistration,
   LazyVendorSheet,
+  LazyVendorTaxSheet,
   preloadRegistrationSheet,
   preloadVendorSheet,
 } from './vendor-sheets-lazy'
 import { VendorLoadError, VendorSkeleton } from './vendor-states'
+import { VendorTaxCard } from './vendor-tax-card'
 import { VENDORS_COPY } from './vendor-words'
 import { vendorQuery } from './vendors-queries'
 import { vendorsRoute } from './vendors-route'
@@ -82,8 +85,14 @@ type LoadedProps = {
  */
 function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
   const actions = useVendorActions(vendor)
-  const canDraft = can(useEffectiveAccess().permissions, 'projects', 'create')
+  const access = useEffectiveAccess()
+  const canDraft = can(access.permissions, 'projects', 'create')
   const live = !vendor.archivedAt
+  // Tax details are Finance's (slice 8): only with bills on and Finance view; edits need Finance edit.
+  const taxShown =
+    access.features.has('finance.vendor_bills') && can(access.permissions, 'finance', 'view')
+  const taxEdit = taxShown && live && can(access.permissions, 'finance', 'edit')
+  const tax = useQuery({ ...vendorTaxQuery(vendor.id), enabled: taxShown })
   const canEdit = vendor.can.edit && live
   const canArchive = vendor.can.archive
   const addRegistration = canEdit ? () => open({ sheet: 'registration' }) : null
@@ -107,7 +116,7 @@ function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
       />
       {/* Phones and tablets read Registration, Details, Scorecard, Purchase orders (the
           columns' wrappers step aside below lg so the cards can take that order). */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="contents min-w-0 flex-col gap-4 lg:flex">
           <div className="max-lg:order-1">
             <RegistrationCard
@@ -129,6 +138,14 @@ function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
           <div className="max-lg:order-2">
             <VendorDetails vendor={vendor} onAdd={canEdit ? () => open({ sheet: 'edit' }) : null} />
           </div>
+          {taxShown && (
+            <div className="max-lg:order-2">
+              <VendorTaxCard
+                vendorId={vendor.id}
+                onEdit={taxEdit ? () => open({ sheet: 'tax' }) : null}
+              />
+            </div>
+          )}
           <div className="max-lg:order-4">
             <VendorPurchaseOrders vendor={vendor} />
           </div>
@@ -139,6 +156,11 @@ function LoadedVendor({ vendor, search, open, close }: LoadedProps) {
         open={canEdit && search.sheet === 'registration'}
         vendor={vendor}
         renewId={search.renew}
+        onClose={close}
+      />
+      <LazyVendorTaxSheet
+        open={taxEdit && search.sheet === 'tax'}
+        details={tax.data ?? null}
         onClose={close}
       />
       <LazyRemoveRegistration

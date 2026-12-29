@@ -213,11 +213,12 @@ describe('finance.overview: scope', { timeout: 60_000 }, () => {
 })
 
 describe('finance.overview: tiles left out', { timeout: 60_000 }, () => {
-  it('has exactly Collected and Owed to you with only finance on', () =>
+  it('has exactly Collected, Owed to you and You owe with finance and vendor bills on', () =>
     withRollback(async (tx) => {
       const w = await owedScenario(tx)
       const out = await w.client(w.aisha.user).client.finance.overview({})
-      expect(Object.keys(out).sort()).toEqual(['asOf', 'collected', 'owed'])
+      // You owe arrives with vendor bills (Finance slice 8); Cash needs the ledger's books.
+      expect(Object.keys(out).sort()).toEqual(['asOf', 'collected', 'owed', 'youOwe'])
     }))
 
   it('leaves out a tile whose source isn’t available and never runs its query', () =>

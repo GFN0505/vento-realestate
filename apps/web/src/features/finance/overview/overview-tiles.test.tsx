@@ -153,6 +153,31 @@ describe('Finance overview', () => {
     ).toBeVisible()
   })
 
+  it('shows You owe, opening Bills to pay, with the overdue ones beneath', async () => {
+    read.fn.mockResolvedValue(
+      overview({
+        youOwe: {
+          amountNgn: '47900000.00',
+          count: 4,
+          dueThisWeek: { amountNgn: '39800000.00', count: 3 },
+          overdue: { amountNgn: '8100000.00', count: 1 },
+          dueLater: { amountNgn: '3700000.00', count: 2 },
+          byEntity: [],
+        },
+      }),
+    )
+    renderWithMe(<OverviewPage />, testMe('finance'))
+    expect(await screen.findByRole('link', { name: 'You owe' })).toHaveAttribute(
+      'href',
+      '/finance/bills',
+    )
+    const tile = screen.getByRole('group', { name: 'You owe' })
+    expect(within(tile).getByText('₦47,900,000.00')).toBeInTheDocument()
+    expect(within(tile).getByText('3 bills due this week')).toBeVisible()
+    expect(within(tile).getByText('1 bill overdue · ₦8.1m')).toBeVisible()
+    expect(within(tile).getByText('₦3.7m more due later')).toBeVisible()
+  })
+
   it('draws only the tiles that arrive', async () => {
     read.fn.mockResolvedValue(overview({ owed: undefined }))
     renderWithMe(<OverviewPage />, testMe('finance'))

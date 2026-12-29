@@ -3981,6 +3981,115 @@ describe('permissions matrix: FX rates and revaluation', MATRIX, () => {
 })
 
 /**
+ * Vendor bills and vendor tax details (Finance slice 8 plan §6). Reads, and the invoice download
+ * link, need Finance view; create, update and send need Finance create; void and the vendor tax
+ * update need Finance edit. The probes name an unknown bill, so past the gate they answer
+ * NOT_FOUND and write nothing. `finance.vendor_bills` off answers NOT_FOUND before any permission.
+ * Past the gate a refusal counts as passing it.
+ */
+describe('permissions matrix: vendor bills', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (['CONFLICT', 'BAD_REQUEST', 'NOT_FOUND'].includes(e.code ?? '')) return 'allowed'
+      throw error
+    }
+  }
+  type Action = 'view' | 'create' | 'edit'
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    w: { entityId: string; vendorId: string; poId: string },
+  ): [string, Action, () => Promise<unknown>][] => {
+    const bills = c.finance.bills
+    const tax = c.finance.vendorTax
+    // An unknown bill: refused past the gate (NOT_FOUND), never written.
+    const id = '01936f1e-8b2a-7c3d-9e4f-000000000001'
+    const head = {
+      vendorId: w.vendorId,
+      purchaseOrderId: null,
+      invoiceNumber: 'M-1',
+      invoiceDate: '2026-12-10',
+      billDate: '2026-12-10',
+      dueDate: '2027-01-09',
+      invoiceTotal: '1.00',
+      invoiceFileId: null,
+      lines: [
+        {
+          kind: 'old_books' as const,
+          description: 'Matrix probe',
+          amount: '2.00',
+          whtCategory: 'other_services' as const,
+        },
+      ],
+    }
+    return [
+      ['bills.list', 'view', () => bills.list({})],
+      ['bills.get', 'view', () => bills.get({ id })],
+      ['bills.draft', 'view', () => bills.draft({ entityId: w.entityId })],
+      ['bills.unbilled', 'view', () => bills.unbilled({ purchaseOrderId: w.poId })],
+      ['bills.invoiceLink', 'view', () => bills.invoiceLink({ id })],
+      // The invoice total differs from the line: CONFLICT past the gate, nothing written.
+      ['bills.create', 'create', () => bills.create({ ...head, entityId: w.entityId })],
+      ['bills.update', 'create', () => bills.update({ ...head, id, version: 1 })],
+      ['bills.send', 'create', () => bills.send({ id, version: 1 })],
+      ['bills.void', 'edit', () => bills.void({ id, version: 1, reason: 'Entered twice' })],
+      ['vendorTax.get', 'view', () => tax.get({ vendorId: w.vendorId })],
+      [
+        'vendorTax.update',
+        'edit',
+        () =>
+          tax.update({
+            vendorId: w.vendorId,
+            version: 99,
+            resident: true,
+            state: null,
+            smallBusiness: false,
+            taxId: { action: 'keep' },
+          }),
+      ],
+    ]
+  }
+  const world = async (tx: DbOrTx) => {
+    const { billsWorld } = await import('@/modules/finance/bills/bills.test-world')
+    const w = await billsWorld(tx)
+    return { w, ids: { entityId: w.victoria.id, vendorId: w.bua.id, poId: w.po.id } }
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, ids)) {
+        const allowed = defaultRoleAllows(role, 'finance', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+      const written = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from vendor_bills where organization_id = ${w.org.id}`)
+      expect(written.rows[0]?.n).toBe(0)
+    }),
+  )
+
+  it('answers not found before any permission when Vendor bills is off', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.vendor_bills', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, ids)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
  * Accounting: the ledger views (Finance slice 4 plan §6, §9). Journals, an entry and its lines
  * need Accounting view at company level: a member limited to projects gets FORBIDDEN
  * `company_level_required`; `finance.ledger` off answers NOT_FOUND before any permission.

@@ -111,6 +111,7 @@ export const FILE_PURPOSE_KEYS = [
   'application_document',
   'allocation_letter_pdf',
   'sales_contract',
+  'vendor_invoice',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -285,6 +286,16 @@ export const FILE_PURPOSES = {
     maxBytes: 25 * MIB,
     kinds: ['pdf'],
     kindMessage: 'Upload the signed contract as one PDF, up to 25 MB.',
+  },
+  /** The vendor's invoice behind a bill (Finance slice 8, Q8): a PDF or a phone photo. */
+  vendor_invoice: {
+    feature: 'finance.vendor_bills',
+    module: 'finance',
+    action: 'create',
+    doing: 'attach invoices to bills',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf', 'jpeg', 'png', 'heic'],
+    kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

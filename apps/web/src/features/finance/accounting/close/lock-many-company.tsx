@@ -1,7 +1,6 @@
-import { waitingJournalsText } from '@vento/shared'
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { ChevronDownIcon } from 'lucide-react'
-import { WaitingList } from './close-notes'
+import { WaitingJournalsNote, WaitingList } from './close-notes'
 import { lockDeliveriesText, locksSpanText } from './close-words'
 import { OpenItems } from './lock-fields'
 import { openItemsText } from './overview-words'
@@ -45,7 +44,7 @@ export function LockManyCompany({ item }: { item: ToLock }) {
           {open.length > 0 && <OpenItems items={open} changed={null} />}
           {waiting > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-muted-foreground">{waitingJournalsText(list.span, waiting)}</p>
+              <WaitingJournalsNote checklist={list} />
               <WaitingList checklist={list} />
             </div>
           )}

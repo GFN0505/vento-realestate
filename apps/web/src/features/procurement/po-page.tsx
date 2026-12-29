@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/client'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import type { PoDetail } from '@vento/shared'
+import { ISSUED_PO_STATUSES, type PoDetail } from '@vento/shared'
+import { useMe } from '@vento/ui/account/use-me'
 import { apiErrorMessage } from '@vento/ui/lib/api-errors'
 import { cn } from '@vento/ui/lib/utils'
 import { Button } from '@vento/ui/ui/button'
@@ -10,10 +11,12 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SendForApprovalSheet } from '@/features/approvals/send/send-for-approval-sheet'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { client } from '@/lib/orpc'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { canShareFiles, followLink, shareLinkedPdf } from '@/lib/pdf-share'
+import { can } from '@/lib/permissions'
 import { PoDeliveries } from './po-deliveries'
 import { PoDialogs } from './po-dialogs'
 import { PoHeader, type PoHeaderActions } from './po-header'
@@ -23,7 +26,7 @@ import { PoSentBack, PoWaiting, PoWarnings } from './po-notes'
 import { poRoute } from './po-route'
 import type { PoSearch } from './po-search'
 import { PoSteps } from './po-steps'
-import { PoTerms, PoTiles } from './po-tiles'
+import { billLeft, PoTerms, PoTiles } from './po-tiles'
 import { PosListBackLink } from './pos-list-back-link'
 import { poQuery } from './procurement-queries'
 import { PROCUREMENT_COPY, poLinesSummary } from './procurement-words'
@@ -92,7 +95,20 @@ export function PoPage({ poId }: { poId: string }) {
   )
 }
 
+const billable: readonly string[] = ISSUED_PO_STATUSES
+
 function LoadedPo({ po }: { po: PoDetail }) {
+  const access = useEffectiveAccess()
+  // Bills are company-level (slice 8 Q13): a member limited to projects records none.
+  const me = useMe()
+  // And only in a company they can use (the server refuses the rest).
+  const inCompany = me.member?.entityIds == null || me.member.entityIds.includes(po.entity.id)
+  const billsOpen =
+    access.features.has('finance.vendor_bills') &&
+    access.projectLimited !== true &&
+    inCompany &&
+    can(access.permissions, 'finance', 'view')
+  const canBill = billsOpen && can(access.permissions, 'finance', 'create')
   const search = poRoute.useSearch()
   const navigate = poRoute.useNavigate()
   const overlay = useOverlayHistory()
@@ -142,6 +158,15 @@ function LoadedPo({ po }: { po: PoDetail }) {
     close: po.can.close ? () => open({ dialog: 'close' }) : null,
     cancel: po.can.cancel ? () => open({ dialog: 'cancel' }) : null,
     receive: po.can.receive && (po.status === 'approved' || po.status === 'partially_received'),
+    recordBill:
+      po.billed != null && billable.includes(po.status) && canBill && billLeft(po) === 'some'
+        ? () =>
+            void navigate({
+              to: '/finance/bills/{-$billId}',
+              params: { billId: 'new' },
+              search: { entity: po.entity.id, po: po.id },
+            })
+        : null,
   }
 
   return (
@@ -160,7 +185,7 @@ function LoadedPo({ po }: { po: PoDetail }) {
         </p>
       )}
       <PoSteps po={po} />
-      <PoTiles po={po} />
+      <PoTiles po={po} billsOpen={billsOpen} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <PoLinesTable po={po} />

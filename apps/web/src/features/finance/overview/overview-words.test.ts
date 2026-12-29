@@ -1,6 +1,13 @@
 import type { CollectedTile, MonthFigure, OverdueTotals, OwedTile } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { cashWords, collectedWords, owedByCompany, owedWords } from './overview-words'
+import {
+  cashWords,
+  collectedWords,
+  owedByCompany,
+  owedWords,
+  youOweByCompany,
+  youOweWords,
+} from './overview-words'
 
 const month = (patch: Partial<MonthFigure> = {}): MonthFigure => ({
   amountNgn: '184000000.00',
@@ -177,5 +184,66 @@ describe('Cash', () => {
       'Still posting for Victoria Gardens Dev. Ltd',
     ])
     expect(words.warnings).toEqual([])
+  })
+})
+
+describe('You owe', () => {
+  const tile = {
+    amountNgn: '47900000.00',
+    count: 3,
+    dueThisWeek: { amountNgn: '47900000.00', count: 3 },
+    overdue: { amountNgn: '0.00', count: 0 },
+    dueLater: null,
+    byEntity: [
+      { entityId: 'a', name: 'Victoria Gardens Dev. Ltd', amountNgn: '47900000.00', count: 3 },
+    ],
+  }
+
+  it('says what falls due this week, and the overdue only when some is', () => {
+    const words = youOweWords(tile)
+    expect(words.value.short).toBe('₦47.9m')
+    expect(words.lines).toEqual(['3 bills due this week'])
+    expect(youOweByCompany(tile)[0]?.value.short).toBe('₦47.9m')
+  })
+
+  it('names one overdue bill in the singular', () => {
+    const words = youOweWords({
+      ...tile,
+      count: 1,
+      dueThisWeek: { amountNgn: '0.00', count: 0 },
+      overdue: { amountNgn: '8100000.00', count: 1 },
+    })
+    expect(words.lines).toEqual(['1 bill overdue · ₦8.1m'])
+  })
+
+  it('says so when nothing is due', () => {
+    const words = youOweWords({
+      ...tile,
+      amountNgn: '0.00',
+      count: 0,
+      dueThisWeek: { amountNgn: '0.00', count: 0 },
+      byEntity: [],
+    })
+    expect(words).toMatchObject({ empty: true, lines: ['No bills due this week or overdue.'] })
+  })
+
+  it('adds what the same bills owe after the week, in compact money', () => {
+    const later = { amountNgn: '3700000.00', count: 2 }
+    expect(youOweWords({ ...tile, dueLater: later }).lines).toEqual([
+      '3 bills due this week',
+      '₦3.7m more due later',
+    ])
+    const onlyLater = youOweWords({
+      ...tile,
+      amountNgn: '0.00',
+      count: 0,
+      dueThisWeek: { amountNgn: '0.00', count: 0 },
+      dueLater: later,
+      byEntity: [],
+    })
+    expect(onlyLater).toMatchObject({
+      empty: true,
+      lines: ['No bills due this week or overdue.', '₦3.7m more due later'],
+    })
   })
 })

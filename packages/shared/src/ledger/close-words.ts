@@ -19,6 +19,8 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   opening_equity: 'Opening balance equity',
   between_companies: 'Between companies',
   revaluation: 'Revaluation',
+  trade_payables: 'Trade payables',
+  goods_unbilled: 'Goods received over 60 days ago',
 }
 
 /** "2 receipts held for AML review · ₦14,000,000.00", or that nothing in the months is held. */
@@ -139,6 +141,22 @@ export function waitingJournalsText(span: MonthSpan, count: number): string {
   return `${plural(count, 'journal', 'journals')} dated in ${monthsText(span)} ${is} waiting for approval. If ${it} approved after the lock, ${expires}.`
 }
 
+/** "28 Nov" (a waiting bill's day; the month's heading names the year). */
+const dayMonthText = (day: string): string => dueDateText(day).replace(/ \d{4}$/, '')
+
+/**
+ * (Finance slice 8) A bill waiting for approval, dated in the months a lock covers, after its
+ * number. Locking touches no request: only an approval after the lock expires it (the bill goes
+ * back to draft); a month reopened first lets it post as normal.
+ */
+export function waitingBillTail(on: string): string {
+  return `is waiting for approval and dated ${dayMonthText(on)}. If it's approved after the lock, its request expires and the bill goes back to draft.`
+}
+
+/** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, …" */
+export const waitingBillText = (number: string, on: string): string =>
+  `${number} ${waitingBillTail(on)}`
+
 /** Lock many's notice: "November 2026 locked for 2 companies", with any skipped after. */
 export function lockManyNotice(
   span: string,
@@ -160,3 +178,36 @@ export const LOCK_MANY_HIDDEN_NAME = 'A company'
 export const LOCK_MANY_FAILED_MESSAGE =
   'Something went wrong locking this company. Try locking it on its own.'
 export const LOCK_MANY_HIDDEN_MESSAGE = "You can't lock this company."
+
+/**
+ * (Finance slice 8) 2100 per vendor against its open bills: "Trade payables agree with open
+ * bills", or "2 vendors differ · ₦80,000.00".
+ */
+export function tradePayablesText(differing: number, total: string): string {
+  if (differing === 0) return 'Trade payables agree with open bills.'
+  const verb = differing === 1 ? 'differs' : 'differ'
+  return `${plural(differing, 'vendor', 'vendors')} ${verb} from open bills · ${naira(total)}`
+}
+
+/**
+ * (Finance slice 8) Deliveries received `days` days or more before the span's end with value no
+ * approved bill clears: "3 deliveries over 60 days without a bill · ₦19,600,000.00".
+ */
+export function goodsUnbilledText(count: number, amount: string, days: number): string {
+  if (count === 0) return `No goods received over ${days} days without a bill.`
+  return `${plural(count, 'delivery', 'deliveries')} over ${days} days without a bill · ${naira(amount)}`
+}
+
+/**
+ * A row: "GRN-0003 · BUA Distributors Ltd · 62 days", with "on BILL-0004, waiting for approval"
+ * when a bill waiting for approval takes it.
+ */
+export function goodsUnbilledRow(
+  grn: string,
+  vendor: string,
+  days: number,
+  waitingOn: string | null,
+): string {
+  const head = `${grn} · ${vendor} · ${plural(days, 'day', 'days')}`
+  return waitingOn ? `${head} · on ${waitingOn}, waiting for approval` : head
+}

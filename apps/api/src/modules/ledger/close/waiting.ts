@@ -5,8 +5,10 @@ import { DRAFT_TARGET, ENTRY_TARGET, JOURNAL_ACTION } from '../manual/keys'
 
 // Journals waiting for approval, dated in the span (Finance slice 6 plan §5 "Notes, not items",
 // owner Q4): manual journals sent and pending, and pending reversals whose date is in the span.
-// A lock doesn't cancel them; one approved after the lock expires with the lock words. Endings
-// aren't listed yet (a follow-up). Only requests still in time count (an unswept one past its
+// A lock doesn't cancel them; one approved after the lock expires with the lock words. Finance
+// slice 8: bills waiting for approval with a bill date in the span join them ("Bill BILL-0004 ·
+// BUA Distributors Ltd"); approved after the lock, theirs expires too. Endings aren't listed yet
+// (a follow-up). Only requests still in time count (an unswept one past its
 // expiry can't be approved).
 
 const MAX_ROWS = 20
@@ -16,19 +18,26 @@ export async function waitingJournals(
   organizationId: string,
   entityId: string,
   span: { from: string; through: string },
-): Promise<{ rows: WaitingJournal[]; more: number }> {
+  /** At most this many rows (tests pass fewer to see the overflow). */
+  max = MAX_ROWS,
+): Promise<{ rows: WaitingJournal[]; more: number; moreBills: number }> {
   const result = await tx.execute<{
-    kind: 'post' | 'reverse'
+    kind: 'post' | 'reverse' | 'bill'
     on_day: string
     description: string
     request_id: string
     draft_id: string | null
     entry_id: string | null
+    bill_id: string | null
+    bill_number: string | null
     total: number
+    total_bills: number
   }>(sql`
-    select w.*, (count(*) over ())::int as total from (
+    select w.*, (count(*) over ())::int as total,
+      (count(*) filter (where w.kind = 'bill') over ())::int as total_bills from (
       select 'post' as kind, d.entry_on::text as on_day, d.description, r.id as request_id,
-        d.id as draft_id, null::uuid as entry_id, r.created_at
+        d.id as draft_id, null::uuid as entry_id, null::uuid as bill_id, null::text as bill_number,
+        r.created_at
       from approval_requests r
       join journal_drafts d on d.organization_id = r.organization_id and d.id = r.subject_id
       where r.organization_id = ${organizationId} and r.action_key = ${JOURNAL_ACTION}
@@ -36,16 +45,25 @@ export async function waitingJournals(
         and d.entity_id = ${entityId} and d.entry_on between ${span.from} and ${span.through}
       union all
       select 'reverse', (r.payload->>'on'), 'Reversal of ' || e.description, r.id, null, e.id,
-        r.created_at
+        null, null, r.created_at
       from approval_requests r
       join journal_entries e on e.organization_id = r.organization_id and e.id = r.subject_id
       where r.organization_id = ${organizationId} and r.action_key = ${JOURNAL_ACTION}
         and r.subject_type = ${ENTRY_TARGET} and r.status = 'pending' and r.expires_at > now()
         and e.entity_id = ${entityId}
         and (r.payload->>'on') between ${span.from} and ${span.through}
+      union all
+      select 'bill', b.bill_date::text, 'Bill ' || b.number || ' · ' || c.name, r.id, null, null,
+        b.id, b.number, r.created_at
+      from approval_requests r
+      join vendor_bills b on b.organization_id = r.organization_id and b.id = r.subject_id
+      join contacts c on c.organization_id = b.organization_id and c.id = b.vendor_id
+      where r.organization_id = ${organizationId} and r.action_key = 'finance.bill.approve'
+        and r.subject_type = 'vendor_bill' and r.status = 'pending' and r.expires_at > now()
+        and b.entity_id = ${entityId} and b.bill_date between ${span.from} and ${span.through}
     ) w
     order by w.on_day, w.created_at, w.request_id
-    limit ${MAX_ROWS}`)
+    limit ${max}`)
   const rows = result.rows
   return {
     rows: rows.map((r) => ({
@@ -55,7 +73,13 @@ export async function waitingJournals(
       requestId: r.request_id,
       draftId: r.draft_id,
       entryId: r.entry_id,
+      ...(r.kind === 'bill' && { billId: r.bill_id, billNumber: r.bill_number }),
     })),
     more: Math.max(0, (rows[0]?.total ?? 0) - rows.length),
+    // The overflow split by kind, so the journals sentence never counts a bill as a journal.
+    moreBills: Math.max(
+      0,
+      (rows[0]?.total_bills ?? 0) - rows.filter((r) => r.kind === 'bill').length,
+    ),
   }
 }

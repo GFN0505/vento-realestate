@@ -1,6 +1,6 @@
-import { type CloseChecklist, waitingJournalsText } from '@vento/shared'
+import type { CloseChecklist } from '@vento/shared'
 import type { RefObject } from 'react'
-import { WaitingList } from './close-notes'
+import { WaitingJournalsNote, WaitingList } from './close-notes'
 import { LockFacts, OpenItems, ReasonField } from './lock-fields'
 
 type Props = {
@@ -38,9 +38,7 @@ export function LockBody({ id, list, openText, changed, needsReason, ...field }:
       )}
       {list.waiting.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-muted-foreground">
-            {waitingJournalsText(list.span, list.waiting.length + list.waitingMore)}
-          </p>
+          <WaitingJournalsNote checklist={list} />
           <WaitingList checklist={list} />
         </div>
       )}

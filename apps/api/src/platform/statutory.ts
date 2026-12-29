@@ -1,4 +1,11 @@
-import { auditDateText, NIGERIA, type StatutoryCode, type StatutoryUnit } from '@vento/shared'
+import {
+  auditDateText,
+  isWhtCategory,
+  NIGERIA,
+  type StatutoryCode,
+  type StatutoryUnit,
+  whtRuleMissingMessage,
+} from '@vento/shared'
 import { and, asc, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { statutoryRules } from '@/db/schema'
@@ -23,7 +30,7 @@ export type StatutoryRule = {
 }
 
 /** What the person sees when Vento Real Estate has no rule for the day: platform data is missing. */
-const MISSING: Record<StatutoryCode, (day: string) => string> = {
+const MISSING: Partial<Record<StatutoryCode, (day: string) => string>> = {
   'vat.standard_rate': (day) =>
     `Vento Real Estate has no VAT rate for ${auditDateText(day)} yet, so this can't be worked out. Contact Vento Real Estate support.`,
   'aml.source_of_funds_threshold': (day) =>
@@ -32,6 +39,21 @@ const MISSING: Record<StatutoryCode, (day: string) => string> = {
     `Vento Real Estate has no cash limit for ${auditDateText(day)} yet, so every cash receipt is held for review.`,
   'aml.cash_limit_company': (day) =>
     `Vento Real Estate has no cash limit for ${auditDateText(day)} yet, so every cash receipt is held for review.`,
+  'wht.no_tin_multiplier': (day) =>
+    `Vento Real Estate has no WHT rule for payees without a TIN on ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+  'wht.small_business_monthly_limit': (day) =>
+    `Vento Real Estate has no small-business WHT limit for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+}
+
+/** The words for a missing rule: a WHT rate names its category ("No WHT rate for rent on …"). */
+function missingText(code: StatutoryCode, day: string): string {
+  const own = MISSING[code]
+  if (own) return own(day)
+  const category = code.split('.')[1]
+  if (code.startsWith('wht.') && isWhtCategory(category)) {
+    return whtRuleMissingMessage(category, auditDateText(day))
+  }
+  return `Vento Real Estate has no rule for ${auditDateText(day)} yet. Contact Vento Real Estate support.`
 }
 
 const MISSING_REASON = {
@@ -39,7 +61,11 @@ const MISSING_REASON = {
   'aml.source_of_funds_threshold': 'aml_rule_missing',
   'aml.cash_limit_individual': 'aml_rule_missing',
   'aml.cash_limit_company': 'aml_rule_missing',
-} as const satisfies Record<StatutoryCode, string>
+} as const satisfies Partial<Record<StatutoryCode, string>>
+
+/** Every WHT code is CONFLICT `wht_rule_missing` (Finance slice 8). */
+const missingReason = (code: StatutoryCode) =>
+  code in MISSING_REASON ? MISSING_REASON[code as keyof typeof MISSING_REASON] : 'wht_rule_missing'
 
 /**
  * The rule for `code` in force on `onDate` ("YYYY-MM-DD"): effective from on or before it, and
@@ -53,7 +79,7 @@ export async function ruleOn(
   jurisdiction: string = NIGERIA,
 ): Promise<StatutoryRule> {
   const row = await findRuleOn(db, code, onDate, jurisdiction)
-  if (!row) throw conflict(MISSING_REASON[code], MISSING[code](onDate))
+  if (!row) throw conflict(missingReason(code), missingText(code, onDate))
   return row
 }
 

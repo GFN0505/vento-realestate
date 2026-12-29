@@ -39,11 +39,13 @@ const revaluationItem = async (tx: DbOrTx, w: RevaluationWorld, through = ON) =>
 }
 
 describe('the checklist’s revaluation item', T, () => {
-  it('sits after suspense, and is done with no foreign balances', () =>
+  it('sits after suspense and goods unbilled, and is done with no foreign balances', () =>
     withRollback(async (tx) => {
       const w = await revaluationWorld(tx)
       const { item, keys } = await revaluationItem(tx, w)
-      expect(keys.indexOf('revaluation')).toBe(keys.indexOf('suspense') + 1)
+      // Slice 8 puts goods received over 60 days ago between suspense and revaluation (plan §5).
+      expect(keys.indexOf('revaluation')).toBe(keys.indexOf('goods_unbilled') + 1)
+      expect(keys.indexOf('goods_unbilled')).toBe(keys.indexOf('suspense') + 1)
       expect(item).toMatchObject({
         state: 'done',
         title: 'Revaluation',

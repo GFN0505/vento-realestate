@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Input } from '@vento/ui/ui/input'
 import { ClipboardCheckIcon, XIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { vendorOptionsQuery } from './vendors-queries'
 
@@ -16,6 +17,8 @@ type Props = {
   invalid?: boolean
   describedBy?: string
   placeholder?: string
+  /** What no match says, when a typed name can't stay as typed (New bill: add them first). */
+  noMatch?: ReactNode
 }
 
 const row =
@@ -34,6 +37,7 @@ export function VendorPicker({
   invalid,
   describedBy,
   placeholder,
+  noMatch = "No vendor called that. It's saved as typed.",
 }: Props) {
   const settled = useDebouncedValue(text.trim(), 250)
   const results = useQuery({
@@ -101,7 +105,7 @@ export function VendorPicker({
         {!show || !results.isSuccess
           ? ''
           : items.length === 0
-            ? "No vendor called that. It's saved as typed."
+            ? noMatch
             : `${items.length} ${items.length === 1 ? 'vendor' : 'vendors'} found`}
       </p>
     </div>

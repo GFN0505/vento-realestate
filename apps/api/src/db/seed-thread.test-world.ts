@@ -50,5 +50,5 @@ export async function threadWorld(tx: DbOrTx) {
   await seedReceipts(tx, { organizationId: org.id, aisha: aisha.user, grace: grace.user, storage })
   const people = { organizationId: org.id, aisha: aisha.user, grace: grace.user, storage }
   await seedAllocations(tx, people)
-  return { org, grace, aisha, storage }
+  return { org, grace, aisha, kunle, storage }
 }

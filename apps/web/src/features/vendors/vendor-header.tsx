@@ -1,5 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { type RegistrationSummary, registrationBodyName, type VendorDetail } from '@vento/shared'
+import {
+  companyTinLast4,
+  type RegistrationSummary,
+  registrationBodyName,
+  taxIdMaskText,
+  type VendorDetail,
+} from '@vento/shared'
 import { StatusBadge, type StatusTone } from '@vento/ui/components/status-badge'
 import { formatDate } from '@vento/ui/lib/format'
 import { Button } from '@vento/ui/ui/button'
@@ -159,14 +165,17 @@ function NewPoButton({ vendor: v }: { vendor: VendorDetail }) {
   )
 }
 
-/** "Cement and blocks · Vendor · RC 1029384 · TIN 20417765-0001 · VAT registered". */
+/**
+ * "Cement and blocks · Vendor · RC 1029384 · TIN ••••0001 · VAT registered": the TIN masked as
+ * on Tax details and the bill (the full number is in Edit vendor).
+ */
 function Facts({ vendor: v }: { vendor: VendorDetail }) {
   const facts = [tradesLine(v.trades), rolesLine(v.roles), v.rcNumber]
   return (
     <p className="text-pretty text-[13px] text-muted-foreground tabular-nums">
       {facts.filter(Boolean).join(' · ')}
       {v.tin ? (
-        <> · TIN {v.tin}</>
+        <> · {taxIdMaskText('company_tin', companyTinLast4(v.tin))}</>
       ) : (
         v.kind === 'company' && (
           <>

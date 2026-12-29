@@ -67,7 +67,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0059](0059-one-chart-of-accounts-per-organization.md) | One chart of accounts per organization, switched on per company, copied from the Vento template | accepted (23 Dec 2026) |
 | [0060](0060-accounting-is-its-own-permission-module.md) | Accounting is its own permission module, at company level, behind the `finance.ledger` flag | accepted (23 Dec 2026) |
 | [0061](0061-integration-secrets-and-paystack-per-company.md) | Integration secrets are sealed in their own domain; Paystack connects per company with gateway accounts and its own webhook route; amends 0041 for integration secrets only | accepted (23 Dec 2026) |
-| [0062](0062-tax-on-bills-vat-on-costs-and-wht-per-line-at-payment.md) | Tax on bills: VAT on costs per company, WHT per line at the payment date, an individual's TIN sealed and shown as the last 4 | accepted (23 Dec 2026; values unverified until the accountant confirms, Q15) |
+| [0062](0062-tax-on-bills-vat-on-costs-and-wht-per-line-at-payment.md) | Tax on bills: VAT on costs per company, WHT per line at the payment date, an individual's TIN sealed and shown as the last 4 | accepted (23 Dec 2026; values unverified until the accountant confirms, Q15); refined by 0081 (the tax ID's forms) |
 | [0063](0063-books-are-locked-through-a-date-and-refused-at-the-source.md) | Books are locked through a date per company, refused at the source by service and trigger; goods received post on the first open day | accepted (23 Dec 2026); amended by 0075 |
 | [0064](0064-jobs-are-cron-commands-and-in-process-follow-ups-over-postgres-rows.md) | Jobs are cron'd commands and in-process follow-ups over Postgres rows; no queue yet | accepted (23 Dec 2026) |
 | [0065](0065-journals-bills-and-credit-notes-are-numbered-per-company.md) | Journals, bills and WHT credit notes are numbered per company | accepted (23 Dec 2026) |
@@ -84,5 +84,8 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0076](0076-the-close-checklist-is-computed-from-registered-checks.md) | The close checklist is computed on read from registered checks | accepted 27 Dec 2026 (Finance slice 6 plan) |
 | [0077](0077-exchange-rates-are-organization-data-and-a-used-rate-is-withdrawn-never-changed.md) | Exchange rates are organization data, and a used rate is withdrawn, never changed | accepted 28 Dec 2026 (Finance slice 7 plan) |
 | [0078](0078-revaluation-is-worked-out-from-the-ledger-per-foreign-balance-and-corrected-by-running-again.md) | Revaluation is worked out from the ledger per foreign balance, and corrected by running again (refines 0056) | accepted 28 Dec 2026 (Finance slice 7 plan) |
+| [0079](0079-a-bill-clears-goods-received-line-by-line-at-their-received-value.md) | A bill clears goods received line by line at their received value | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
+| [0080](0080-a-bill-is-booked-on-an-open-day-after-the-books-start-and-keeps-the-vendors-invoice-date.md) | A bill is booked on an open day after the books start, and keeps the vendor's invoice date | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
+| [0081](0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) | An individual vendor's tax ID is sealed whichever form it takes (refines 0062) | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)

@@ -30,6 +30,8 @@ export const soFarText = (done: number, total: number): string => `So far: ${don
 const CONTROLS = new Set<CloseCheckKey>([
   'buyer_money',
   'refunds_payable',
+  // Finance slice 8: 2100 per vendor against open bills.
+  'trade_payables',
   'goods_not_billed',
   'construction_cost',
 ])

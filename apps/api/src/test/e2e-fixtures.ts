@@ -47,6 +47,7 @@
  *   tsx src/test/e2e-fixtures.ts site-diary [empty]     Site diary: the projects fixture plus Halima Yusuf (project manager limited to Victoria Gardens Phase 2) and the golden-thread diary (empty: none), made fresh each run (J-PRJ-02)
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
+ *   tsx src/test/e2e-fixtures.ts bills                  Vendor bills (Finance slice 8): the procurement fixture plus Chidinma Eze (Finance, records bills), Finance members limited to Victoria Gardens Phase 2 and to Parkview, Victoria Gardens' books started and last month locked, a 2,000-bag PO delivered and unbilled, and bills approved, overdue, draft, waiting, void and sent back (see e2e-bills.ts)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
@@ -2613,6 +2614,91 @@ async function createProcurementFixture() {
   }
 }
 
+/** Vendor bills (Finance slice 8): the procurement fixture, then e2e-bills.ts. */
+async function createBillsFixture() {
+  const fixture = await createProcurementFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const { boqItems, contacts, users } = await import('@/db/schema')
+  const { and, eq } = await import('drizzle-orm')
+  const f = await import('./factories')
+  const { billsWorld } = await import('./e2e-bills')
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  }
+  const projectId = fixture.projects['Victoria Gardens Phase 2']
+  if (!projectId) throw new Error('Victoria Gardens Phase 2 is missing')
+  const finance = async (
+    name: string,
+    prefix: string,
+    scope: { projectIds?: string[]; entityIds?: string[] } = {},
+  ) => {
+    const user = await passwordUser(db, name, prefix)
+    await f.createMember(db, org as Parameters<typeof f.createMember>[1], {
+      role: 'finance',
+      user,
+      ...scope,
+    })
+    return {
+      user,
+      member: { email: user.email, name, totpSecret: await turnOnTwoStep(user.email) },
+    }
+  }
+  const officer = await finance('Chidinma Eze', 'e2e.bills.officer')
+  const limited = await finance('Yinka Afolabi', 'e2e.bills.project', { projectIds: [projectId] })
+  const parkview = await finance('Femi Ade', 'e2e.bills.parkview', {
+    entityIds: [fixture.entities.parkview.id],
+  })
+  const storage = createStorage(env)
+  const userOf = async (email: string | undefined) => {
+    const [u] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`${email} is missing`)
+    return u
+  }
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const contextOf = async (email: string | undefined) =>
+    f.contextFor(db, await userOf(email), org, storage)
+  const [boq] = await db.select().from(boqItems).where(eq(boqItems.id, fixture.boqItemId))
+  const [bua] = await db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(and(eq(contacts.organizationId, org.id), eq(contacts.name, 'BUA Distributors Ltd')))
+  if (!boq || !bua) throw new Error('The cement item or BUA is missing')
+  const world = await billsWorld(db, {
+    organizationId: org.id,
+    organizationName: org.name,
+    companies: fixture.entities,
+    projectId,
+    officer: officer.user,
+    aisha: await userOf(people.finance?.email),
+    owner: await userOf(people.owner?.email),
+    halima: await contextOf(fixture.members.engineer.email),
+    kunle: await contextOf(fixture.members.pm.email),
+    boq: { id: boq.id, phaseId: boq.phaseId, description: boq.description, unit: boq.unit },
+    buaId: bua.id,
+    receivedPoId: fixture.pos.received.id,
+    partlyPoId: fixture.pos.partlyReceived.id,
+    today: fixture.today,
+  })
+  return {
+    ...fixture,
+    members: {
+      ...fixture.members,
+      officer: officer.member,
+      projectFinance: limited.member,
+      parkviewFinance: parkview.member,
+    },
+    ...world,
+  }
+}
+
 /**
  * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
  * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
@@ -2765,6 +2851,7 @@ async function main() {
     'site-diary': () => createSiteDiaryFixture(arg),
     vendors: createVendorsFixture,
     procurement: createProcurementFixture,
+    bills: createBillsFixture,
     sales: createSalesFixture,
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,

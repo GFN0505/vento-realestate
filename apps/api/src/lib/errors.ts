@@ -296,6 +296,16 @@ export type GuardName =
   | 'fx_revaluation_start'
   | 'fx_revaluation_lines_check'
   | 'fx_revaluations_posted'
+  // Finance slice 8 (0108): vendor bills and vendor tax details.
+  | 'vendor_bills_open'
+  | 'vendor_bills_flow'
+  | 'vendor_bill_lines_draft_only'
+  | 'vendor_bill_lines_check'
+  | 'vendor_bill_receipt_lines_check'
+  | 'goods_receipts_not_billed'
+  | 'vendor_bills_totals'
+  | 'vendor_bills_posted'
+  | 'vendor_profiles_tax_id'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

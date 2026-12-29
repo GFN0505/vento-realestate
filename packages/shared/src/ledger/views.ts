@@ -56,6 +56,8 @@ export const sourceTarget = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('subscription'), subscriptionId: id }),
   z.object({ kind: z.literal('purchase_order'), purchaseOrderId: id, goodsReceiptId: id }),
   z.object({ kind: z.literal('opening_balances'), entityId: id }),
+  /** A vendor bill's entry and its void's mirror open the bill (Finance slice 8). */
+  z.object({ kind: z.literal('vendor_bill'), billId: id }),
 ])
 export type SourceTarget = z.infer<typeof sourceTarget>
 

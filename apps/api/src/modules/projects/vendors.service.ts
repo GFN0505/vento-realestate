@@ -6,6 +6,7 @@ import {
   registrationBodyName,
   type removeRegistrationInput,
   TIN_FOR_PERSON_MESSAGE,
+  taxIdHeldMessage,
   tinAllowed,
   type updateVendorInput,
   type VendorDetail,
@@ -15,7 +16,7 @@ import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { contacts, vendorProfiles, vendorRegistrations } from '@/db/schema'
-import { badRequest, conflict, isGuardViolation, notFound } from '@/lib/errors'
+import { badRequest, conflict, guardDetail, isGuardViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { changedFields, createdFields } from '@/modules/contacts/contact-audit'
 import { contactChangedBy } from '@/modules/contacts/contact-changed-by'
@@ -167,6 +168,37 @@ async function assertBuyerKept(
   }
 }
 
+/** A person's sealed NIN or Tax ID on the vendor (Finance slice 8, decision 0081), or null. */
+async function sealedTaxIdForm(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId'>,
+  contactId: string,
+): Promise<'nin' | 'tax_id' | null> {
+  const [row] = await tx
+    .select({ form: vendorProfiles.taxIdForm })
+    .from(vendorProfiles)
+    .where(
+      and(
+        eq(vendorProfiles.organizationId, ctx.organizationId),
+        eq(vendorProfiles.contactId, contactId),
+      ),
+    )
+  return row?.form ?? null
+}
+
+const taxIdHeld = (name: string, form: 'nin' | 'tax_id') =>
+  conflict('tax_id_held', taxIdHeldMessage(name, form))
+
+/** A person holding a sealed tax ID stays a person until it is removed (0108's guard backs it). */
+async function assertNoSealedTaxId(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId'>,
+  v: { id: string; name: string },
+): Promise<void> {
+  const form = await sealedTaxIdForm(tx, ctx, v.id)
+  if (form) throw taxIdHeld(v.name, form)
+}
+
 /**
  * Edit vendor (projects.edit, every company and project): only the fields sent. CONFLICT
  * `stale` (naming who), `vendor_archived`, `name_taken`, `rc_number_taken`.
@@ -192,6 +224,7 @@ export async function updateVendor(
     const next = applyChanges(v, input)
     if (!tinAllowed(next.kind, next.tin))
       throw badRequest('tin_not_for_people', TIN_FOR_PERSON_MESSAGE)
+    if (next.kind === 'company' && v.kind !== 'company') await assertNoSealedTaxId(tx, ctx, v)
     const diff = changedFields(vendorAuditFields(v), vendorAuditFields(next))
     if (Object.keys(diff.after).length === 0) return vendorDetail(tx, ctx, v.id)
     if (next.name.toLowerCase() !== v.name.toLowerCase()) {
@@ -220,8 +253,14 @@ export async function updateVendor(
         .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, v.id)))
         .catch(rcRace(next.rcNumber))
         .catch((error: unknown) => {
-          // The guard backs up assertBuyerKept: the same answer for a race.
-          throw isGuardViolation(error, 'contacts_buyer_identity') ? buyerNeedsPhone(v.name) : error
+          // The guards back up assertBuyerKept and assertNoSealedTaxId: the same answers for a race.
+          if (isGuardViolation(error, 'contacts_buyer_identity')) throw buyerNeedsPhone(v.name)
+          if (isGuardViolation(error, 'vendor_profiles_tax_id')) {
+            // The failed UPDATE aborted the transaction: no query now. The guard's hint names the
+            // form it found.
+            throw taxIdHeld(v.name, guardDetail(error).hint === 'nin' ? 'nin' : 'tax_id')
+          }
+          throw error
         })
     }
     await tx

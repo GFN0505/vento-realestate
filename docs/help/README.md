@@ -83,7 +83,8 @@ docs/help/
 | [Keep your chart of accounts](finance/chart-of-accounts.md) | Finance slice 2 (Chart of accounts; no journey yet) | written |
 | [Start your books](finance/start-your-books.md) | J-FIN-10 | written |
 | [Check your books: journals, account ledgers and the trial balance](finance/journals-and-trial-balance.md) | J-FIN-13 | written |
-| [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written |
+| [Record and approve a bill](finance/bills.md) | J-FIN-06 (steps 1–2) | written (paying a bill with slice 9) |
+| [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written (updated for bills, Finance slice 8) |
 | [Keep FX rates and revalue foreign balances](finance/fx-rates-and-revaluation.md) | J-FIN-04, J-FIN-08 (step 2) | written |
 | [Post a manual journal](finance/manual-journals.md) | J-FIN-11 | written (journals; bank items with slice 14) |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |

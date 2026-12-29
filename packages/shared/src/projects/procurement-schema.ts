@@ -320,6 +320,18 @@ export const poDetail = poRow.extend({
     .object({ reason: z.string(), by: z.object({ name: z.string() }), at: z.iso.datetime() })
     .nullable(),
   warnings: z.array(poWarning),
+  /**
+   * Finance slice 8: what approved bills took from this PO, per line, with their amount (Projects
+   * view is enough: totals only). Null when the organization doesn't have vendor bills ("With
+   * Finance").
+   */
+  billed: z
+    .object({
+      amount: moneyText,
+      lines: z.array(z.object({ purchaseOrderLineId: id, quantity: quantityText })),
+    })
+    .nullable()
+    .optional(),
   createdBy: z.object({ name: z.string() }),
   can: z.object({
     edit: z.boolean(),
