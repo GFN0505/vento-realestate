@@ -84,6 +84,8 @@ export const LEDGER_SOURCES = [
   'opening_revaluation',
   /** A vendor bill on its last approval, and its void (Finance slice 8, decisions 0079–0080). */
   'vendor_bill',
+  /** A payment on a bill, with its WHT (Finance slice 9); `reversed` with decision 0084. */
+  'bill_payment',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -116,6 +118,7 @@ export const LEDGER_SOURCE_EVENTS = {
   fx_revaluation: ['posted'],
   opening_revaluation: ['posted'],
   vendor_bill: ['recorded', 'voided'],
+  bill_payment: ['paid', 'reversed'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */

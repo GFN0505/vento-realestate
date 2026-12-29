@@ -276,6 +276,13 @@ export const badRequestReason = z.enum([
   'tax_id_not_for_company',
   /** A resident person with a tax ID and no state of residence. */
   'state_required',
+  // Finance slice 9: bill payments (plan §4). `date_in_future` (above) also answers a payment.
+  /** Paid on a day before the bill date. */
+  'paid_before_bill',
+  /** Declared a small company with no day, or a day after today (decision 0083). */
+  'declared_on_required',
+  /** Only a company can be declared a small company for WHT (decision 0083). */
+  'small_company_only',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -903,6 +910,17 @@ export const conflictReason = z.enum([
   'wht_rule_missing',
   /** Making a person with a sealed NIN or Tax ID a company (decision 0081). */
   'tax_id_held',
+  // Finance slice 9: bill payments (plan §4). `bill_void`, `void_pending`, `stale`,
+  // `wht_rule_missing`, `account_unavailable`, `request_key_reused`, `books_not_started`,
+  // `books_locked` and `books_before_start` (above) also answer a payment.
+  /** Paying a draft, waiting or paid bill. */
+  'bill_not_payable',
+  /** Settling more than is left on the bill (`left`). */
+  'over_outstanding',
+  /** WHT to a resident person's state with no state of residence on file. */
+  'wht_state_missing',
+  /** WHT would take the whole payment: nothing leaves the bank. */
+  'bank_not_positive',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

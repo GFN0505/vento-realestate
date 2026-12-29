@@ -53,6 +53,8 @@ export const booksRow = z.object({
   firstReceiptOn: isoDate.nullable(),
   firstReceiptNumber: z.string().nullable(),
   vatOnCosts,
+  /** The accountant confirms the company is small (Finance slice 9, decision 0083). */
+  whtSmallCompany: z.boolean(),
   startedAt: at.nullable(),
   lockedThrough: isoDate.nullable(),
   /** Null until the books start. */
@@ -77,8 +79,15 @@ export const updateBooksInput = z
     version: z.number().int().min(1),
     ledgerStartOn: monthEnd.optional(),
     vatOnCosts: vatOnCosts.optional(),
+    whtSmallCompany: z.boolean().optional(),
   })
-  .refine((v) => v.ledgerStartOn !== undefined || v.vatOnCosts !== undefined, {
-    message: 'Change the start date or VAT on costs',
-  })
+  .refine(
+    (v) =>
+      v.ledgerStartOn !== undefined ||
+      v.vatOnCosts !== undefined ||
+      v.whtSmallCompany !== undefined,
+    {
+      message: 'Change the start date, VAT on costs or the small company setting',
+    },
+  )
 export type UpdateBooksInput = z.input<typeof updateBooksInput>

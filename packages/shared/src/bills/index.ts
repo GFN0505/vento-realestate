@@ -1,3 +1,6 @@
+export * from './bill-payment-maths'
+export * from './bill-payment-schema'
+export * from './bill-payment-words'
 export * from './bills-maths'
 export * from './bills-words'
 export * from './catalog'
