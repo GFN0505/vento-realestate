@@ -29,6 +29,19 @@ describe('Bills address', () => {
     })
   })
 
+  it('reads Record payment, Reverse payment with its payment, and ⌘K’s pick', () => {
+    expect(validateBillsSearch({ sheet: 'pay' }).sheet).toBe('pay')
+    expect(validateBillsSearch({ sheet: 'reverse', payment: PO })).toMatchObject({
+      sheet: 'reverse',
+      payment: PO,
+    })
+    expect(validateBillsSearch({ payment: 'nope', pick: 'pay' })).toMatchObject({
+      payment: undefined,
+      pick: 'pay',
+    })
+    expect(validateBillsSearch({ pick: 'other' }).pick).toBeUndefined()
+  })
+
   it('leaves To pay, the default chip, out of the address', () => {
     expect(validateBillsSearch({ chip: 'to_pay' }).chip).toBeUndefined()
     expect(validateBillsSearch({ sheet: 'tax' }).sheet).toBeUndefined()

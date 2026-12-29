@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { BILL_VOID_REASON_MAX, BILL_VOID_REASON_MIN, type Bill, moneyText } from '@vento/shared'
 import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
 import { connection, useOnline } from '@vento/ui/lib/connection'
@@ -18,6 +17,7 @@ import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { client, orpc } from '@/lib/orpc'
 import { billQuery, invalidateBills } from './bills-queries'
 import { BILL_VOID, BILLS_COPY } from './bills-words'
+import { BlockedNotice } from './blocked-notice'
 
 export type VoidBillProps = { open: boolean; bill: Bill; onClose: () => void }
 
@@ -39,30 +39,6 @@ export function voidConsequence(bill: Bill): string {
     return `Its approval request is cancelled. Nothing was posted.${freed}`
   }
   return `Nothing was posted.${freed}`
-}
-
-/** Approval rules are the owner's (rules-page): nobody else is told to edit them. */
-function BlockedNotice({ id, blocked, owner }: { id: string; blocked: string; owner: boolean }) {
-  if (!owner) {
-    return (
-      <p id={id} className="text-pretty text-[13px] text-muted-foreground">
-        {blocked}
-      </p>
-    )
-  }
-  // The engine's words end "Ask an owner ...": an owner is told what to do instead.
-  const lead = blocked.replace(/\s*Ask an owner.*$/, '')
-  return (
-    <p id={id} className="text-pretty text-[13px] text-muted-foreground">
-      {lead}{' '}
-      <Link
-        to="/settings/approval-rules"
-        className="font-semibold text-link underline-offset-4 hover:underline"
-      >
-        {lead.startsWith('Nobody else') ? BILLS_COPY.addApprover : BILLS_COPY.addRule}
-      </Link>
-    </p>
-  )
 }
 
 /**

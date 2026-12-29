@@ -1,11 +1,29 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useRouter } from '@tanstack/react-router'
+import { useRouter, useRouterState } from '@tanstack/react-router'
+import { isUuid } from '@vento/ui/lib/search-params'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
-import { FilePlusIcon, LoaderCircleIcon, ReceiptTextIcon, WalletIcon } from 'lucide-react'
+import {
+  BanknoteIcon,
+  FilePlusIcon,
+  LoaderCircleIcon,
+  ReceiptTextIcon,
+  WalletIcon,
+} from 'lucide-react'
 import { orpc } from '@/lib/orpc'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 
 const FOUND = 5
+const BILL_ROUTE = '/_app/_shell/finance/bills/{-$billId}'
+
+/** The bill's id when ⌘K was opened on one: Record payment then opens its sheet. */
+function useBillPageId(): string | undefined {
+  return useRouterState({
+    select: (s) => {
+      const id = s.matches.find((m) => m.routeId === BILL_ROUTE)?.params.billId
+      return id && isUuid(id) ? id : undefined
+    },
+  })
+}
 
 /** "BILL-0001", "bill 1", "BUA-INV-55821": what's worth asking the server for (a digit in it). */
 export function billSearchOf(search: string): string | null {
@@ -18,17 +36,24 @@ export function billSearchOf(search: string): string | null {
 type Props = {
   search: string
   close: () => void
-  /** Finance create: New bill. */
+  /** Finance create: New bill, Record bill payment. */
   canCreate: boolean
 }
 
 /**
- * Bills in ⌘K (Finance slice 8): **New bill** (Finance create), **Go to Bills to pay**, and
- * bills the server finds by bill or invoice number ("BILL-0001 · BUA Cement"). The caller shows
- * it only with `finance.vendor_bills` and company-wide access.
+ * Bills in ⌘K (Finance slice 8): **New bill** (Finance create), **Record bill payment** (slice 9:
+ * on a bill that can be paid, its sheet; elsewhere Bills to pay with "Pick a bill to pay"),
+ * **Go to Bills to pay**, and bills the server finds by bill or invoice number ("BILL-0001 · BUA
+ * Cement"). The caller shows it only with `finance.vendor_bills` and company-wide access.
  */
 export function BillCommands({ search, close, canCreate }: Props) {
   const router = useRouter()
+  const billId = useBillPageId()
+  // The page's own read (already cached): only a bill that can be paid offers its sheet.
+  const onBill = useQuery({
+    ...orpc.finance.bills.get.queryOptions({ input: { id: billId ?? '' }, staleTime: 30_000 }),
+    enabled: canCreate && billId !== undefined,
+  }).data
   const typed = billSearchOf(search)
   const q = useDebouncedValue(typed, 200)
   const results = useQuery({
@@ -49,6 +74,19 @@ export function BillCommands({ search, close, canCreate }: Props) {
       params: { billId },
       search: (prev) => ({ entity: prev.entity }),
     })
+  const payHere = onBill?.can.pay === true ? onBill : undefined
+  const recordPayment = () =>
+    payHere
+      ? router.navigate({
+          to: '/finance/bills/{-$billId}',
+          params: { billId: payHere.id },
+          search: (prev) => ({ entity: prev.entity, sheet: 'pay' }),
+        })
+      : router.navigate({
+          to: '/finance/bills/{-$billId}',
+          params: { billId: undefined },
+          search: (prev) => ({ entity: prev.entity, pick: 'pay' }),
+        })
   const items = typed !== null ? (results.data?.items ?? []) : []
   const searching =
     typed !== null && (q !== typed || (results.isFetching && results.isPlaceholderData))
@@ -63,6 +101,20 @@ export function BillCommands({ search, close, canCreate }: Props) {
           >
             <FilePlusIcon aria-hidden />
             New bill
+          </CommandItem>
+        )}
+        {canCreate && (
+          <CommandItem
+            value="finance:record-bill-payment"
+            keywords={[
+              payHere ? `Record payment ${payHere.number}` : 'Record bill payment',
+              'pay bill vendor supplier contractor WHT transfer paid',
+            ]}
+            onSelect={go(recordPayment)}
+          >
+            <BanknoteIcon aria-hidden />
+            {payHere ? 'Record payment' : 'Record bill payment'}
+            {payHere && <CommandHint>{payHere.number}</CommandHint>}
           </CommandItem>
         )}
         <CommandItem

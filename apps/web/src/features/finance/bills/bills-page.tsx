@@ -19,9 +19,10 @@ import { CHIP_ROW } from '@/features/projects/costs/chip-row'
 import { projectOptionsQuery } from '@/features/projects/projects-queries'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { can } from '@/lib/permissions'
+import { BillsCards } from './bills-cards'
 import { BILLS_PAGE_SIZE, billsListInput, billsListQuery } from './bills-queries'
 import type { BillsSearch } from './bills-search'
-import { BillsCards, BillsTable } from './bills-table'
+import { BillsTable } from './bills-table'
 import { BILL_CHIP_EMPTY, BILL_CHIP_OPTIONS, BILLS_COPY } from './bills-words'
 import { useBillsAddress } from './use-bills-address'
 
@@ -73,6 +74,8 @@ export function BillsPage({ search }: { search: BillsSearch & Shell }) {
     if (backToFirst) filterRef.current({})
   }, [backToFirst])
   const vendorName = data?.items.find((r) => r.vendor.id === search.vendor)?.vendor.name
+  // ⌘K's Record bill payment: To pay with "Pick a bill to pay."; a bill opens on its sheet.
+  const picking = search.pick === 'pay' && chip === 'to_pay' && canCreate
 
   return (
     <div className={cn('flex flex-col gap-5', canCreate && 'pb-24 md:pb-0')}>
@@ -119,6 +122,11 @@ export function BillsPage({ search }: { search: BillsSearch & Shell }) {
           onChange={(next) => address.filter({ chip: next === 'to_pay' ? undefined : next })}
           className={CHIP_ROW}
         />
+        {picking && (
+          <p role="status" className="font-medium text-[13px] text-muted-foreground">
+            {BILLS_COPY.pickBill}
+          </p>
+        )}
         {search.vendor && (
           <button
             type="button"
@@ -172,9 +180,9 @@ export function BillsPage({ search }: { search: BillsSearch & Shell }) {
             </EmptyState>
           )
         ) : phone ? (
-          <BillsCards rows={data.items} />
+          <BillsCards rows={data.items} pick={picking} />
         ) : (
-          <BillsTable rows={data.items} companies={!entityId} />
+          <BillsTable rows={data.items} companies={!entityId} pick={picking} />
         )}
         {data && (
           <TeamPagination

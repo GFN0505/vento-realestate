@@ -87,4 +87,16 @@ describe('the Approve toast', () => {
       description: undefined,
     })
   })
+
+  it('says which entry reverses which once a bill payment’s reversal is approved', () => {
+    const notice = 'Payment on BILL-0001 reversed · JE-0231 reverses JE-0224'
+    const reversal = {
+      title: 'Reverse the 20 Dec 2026 payment on BILL-0001 · BUA Distributors Ltd',
+      actionKey: 'finance.bill_payment.reverse',
+    }
+    expect(approvedToast(reversal, { notice, ran: true })).toEqual({
+      title: notice,
+      description: undefined,
+    })
+  })
 })

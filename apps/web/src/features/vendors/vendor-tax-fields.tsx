@@ -12,13 +12,13 @@ import { NativeSelect } from '@vento/ui/components/native-select'
 import { Button } from '@vento/ui/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@vento/ui/ui/field'
 import { Input } from '@vento/ui/ui/input'
-import { Switch } from '@vento/ui/ui/switch'
-import type { ReactNode } from 'react'
 import { RadioChips } from './pick-chips'
+import { DeclaredSmall } from './vendor-declared-small'
 import { taxIdWords } from './vendor-tax-card'
+import { Toggle } from './vendor-tax-toggle'
 import type { TaxFields, TaxProblems } from './vendor-tax-values'
 
-type Props = {
+export type TaxFieldsProps = {
   id: string
   details: VendorTaxDetails
   fields: TaxFields
@@ -26,29 +26,11 @@ type Props = {
   problems: TaxProblems
 }
 
-function Toggle(p: {
-  id: string
-  title: string
-  note: ReactNode
-  checked: boolean
-  onChange: (v: boolean) => void
-}) {
-  return (
-    <label
-      htmlFor={p.id}
-      className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg border px-3.5 py-3"
-    >
-      <span className="flex flex-col">
-        <span className="font-semibold text-sm">{p.title}</span>
-        <span className="text-muted-foreground text-xs">{p.note}</span>
-      </span>
-      <Switch id={p.id} checked={p.checked} onCheckedChange={p.onChange} />
-    </label>
-  )
-}
-
-/** Where they live, the small-business exemption, then the tax ID (a person's, never shown). */
-export function VendorTaxFields({ id, details: v, fields: f, set, problems }: Props) {
+/**
+ * Where they live, a company's declaration that it's a small company (with the day; decision
+ * 0083, never for a person), then the tax ID (a person's, never shown).
+ */
+export function VendorTaxFields({ id, details: v, fields: f, set, problems }: TaxFieldsProps) {
   const person = v.kind === 'individual'
   const held = taxIdWords(v)
   return (
@@ -85,18 +67,7 @@ export function VendorTaxFields({ id, details: v, fields: f, set, problems }: Pr
           <FieldError>{problems.state}</FieldError>
         </Field>
       )}
-      <Toggle
-        id={`${id}-small`}
-        title="Small business"
-        note={
-          // The rule text is the declared small supplier's dated rule (decision 0083), a sentence.
-          v.smallBusinessRule
-            ? `${v.smallBusinessRule}.`
-            : 'They declared themselves a small company. Your accountant decides when it applies.'
-        }
-        checked={f.smallBusiness}
-        onChange={(smallBusiness) => set({ smallBusiness })}
-      />
+      {!person && <DeclaredSmall id={id} details={v} fields={f} set={set} problems={problems} />}
       {person ? (
         <PersonTaxId
           id={id}

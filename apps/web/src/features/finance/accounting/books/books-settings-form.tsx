@@ -12,25 +12,34 @@ import { Button } from '@vento/ui/ui/button'
 import { FieldError } from '@vento/ui/ui/field'
 import { RadioGroup, RadioGroupItem } from '@vento/ui/ui/radio-group'
 import { LoaderCircleIcon, LockIcon } from 'lucide-react'
-import { type ReactNode, useId, useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
+import { Section } from './books-section'
 import { BOOKS_COPY, prefillReason, VAT_ON_COSTS_WORDS } from './books-words'
 import { startOptions } from './start-options'
 import type { BooksForm } from './use-books-form'
+import { WhtSmallSection } from './wht-small-section'
 
 const choice =
   'flex min-h-14 cursor-pointer items-start gap-3 rounded-[10px] border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid'
 const chosen = 'border-selected-border bg-selected text-selected-foreground'
 const notChosen = 'bg-card hover:bg-muted'
 
-type Props = { b: BooksRow; form: BooksForm; canEdit: boolean }
+type Props = {
+  b: BooksRow
+  form: BooksForm
+  canEdit: boolean
+  /** `finance.vendor_bills`: the WHT setting only matters once bills are paid here. */
+  bills?: boolean
+}
 
 /**
  * The settings archetype's sections (label and description left, control right from md): the
- * start date (month-ends before today, pre-filled with its reason) and VAT on costs as two
- * choices. **Save** appears only when something changed.
+ * start date (month-ends before today, pre-filled with its reason), VAT on costs as two choices
+ * and, with bills, Small company for WHT (decision 0083). **Save** appears only when something
+ * changed.
  */
-export function BooksSettingsForm({ b, form, canEdit }: Props) {
+export function BooksSettingsForm({ b, form, canEdit, bills = false }: Props) {
   const id = useId()
   const online = useOnline()
   const options = useMemo(
@@ -128,6 +137,7 @@ export function BooksSettingsForm({ b, form, canEdit }: Props) {
           </RadioGroup>
         </div>
       </Section>
+      {bills && <WhtSmallSection id={`${id}-wht-small`} form={form} canEdit={canEdit} />}
       {canEdit && form.dirty && (
         <div className="flex flex-col gap-3 px-4 py-3 sm:px-5">
           <SaveErrorAlert error={form.error} />
@@ -146,37 +156,5 @@ export function BooksSettingsForm({ b, form, canEdit }: Props) {
         </div>
       )}
     </form>
-  )
-}
-
-function Section({
-  title,
-  description,
-  htmlFor,
-  labelId,
-  children,
-}: {
-  title: string
-  description?: string
-  htmlFor?: string
-  labelId?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-3 px-4 py-4 sm:px-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-6">
-      <div className="flex flex-col gap-1">
-        {htmlFor ? (
-          <label htmlFor={htmlFor} className="font-semibold text-sm">
-            {title}
-          </label>
-        ) : (
-          <span id={labelId} className="font-semibold text-sm">
-            {title}
-          </span>
-        )}
-        {description && <p className="text-muted-foreground text-xs">{description}</p>}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
   )
 }

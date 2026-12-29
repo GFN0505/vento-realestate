@@ -30,7 +30,7 @@ export const RECEIPTS_COPY = {
 
 export const ACCOUNTS_COPY = {
   title: 'Bank accounts',
-  description: 'The accounts buyers pay into. Letters and reminders show them.',
+  description: 'Your companies’ bank accounts. Letters and reminders show the ones you choose.',
   add: 'Add account',
   save: 'Save account',
   empty:

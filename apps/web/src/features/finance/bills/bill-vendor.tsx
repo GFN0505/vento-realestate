@@ -69,7 +69,7 @@ export function BillVendor({ bill, canEdit }: { bill: Bill; canEdit: boolean }) 
         </Row>
         <Row label="VAT">{v.vatRegistered ? 'Registered' : 'Not registered'}</Row>
         <Row label="Residency">{residencyText(v.kind, v.resident, v.state)}</Row>
-        {v.smallBusiness && <Row label="Small business">Yes: your accountant decides</Row>}
+        {v.smallBusiness && v.kind === 'company' && <Row label="Declared a small company">Yes</Row>}
       </dl>
       {canEdit && (
         <div className="border-t px-4 py-2 sm:px-5">

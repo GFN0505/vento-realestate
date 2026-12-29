@@ -178,6 +178,29 @@ describe('Finance overview', () => {
     expect(within(tile).getByText('₦3.7m more due later')).toBeVisible()
   })
 
+  it('shows Spent this month, opening All bills (part payments too)', async () => {
+    read.fn.mockResolvedValue(
+      overview({
+        spent: {
+          amountNgn: '61200000.00',
+          lastMonthNgn: '48000000.00',
+          count: 14,
+          whtNgn: '1200000.00',
+          perCompany: [],
+        },
+      }),
+    )
+    renderWithMe(<OverviewPage />, testMe('finance'))
+    expect(await screen.findByRole('link', { name: 'Spent this month' })).toHaveAttribute(
+      'href',
+      '/finance/bills?chip=all',
+    )
+    const tile = screen.getByRole('group', { name: 'Spent this month' })
+    expect(within(tile).getByText('₦61,200,000.00')).toBeInTheDocument()
+    expect(within(tile).getByText('14 payments · last month ₦48m')).toBeVisible()
+    expect(within(tile).getByText('₦1.2m WHT kept back')).toBeVisible()
+  })
+
   it('draws only the tiles that arrive', async () => {
     read.fn.mockResolvedValue(overview({ owed: undefined }))
     renderWithMe(<OverviewPage />, testMe('finance'))

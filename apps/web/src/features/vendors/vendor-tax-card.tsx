@@ -5,6 +5,7 @@ import {
   taxIdMaskText,
   type VendorTaxDetails,
 } from '@vento/shared'
+import { formatDate } from '@vento/ui/lib/format'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
 import { PencilIcon } from 'lucide-react'
@@ -85,11 +86,18 @@ export function VendorTaxCard({
             )}
           </Row>
           <Row label="Residency">{residencyText(v.kind, v.resident, v.state)}</Row>
-          <Row label="Small business">
-            {v.smallBusiness
-              ? `Yes${v.smallBusinessRule ? ` · ${v.smallBusinessRule}` : ''}`
-              : 'No'}
-          </Row>
+          {v.kind === 'company' && (
+            <Row
+              label="Declared a small company"
+              note={v.smallBusiness && v.smallBusinessRule ? `${v.smallBusinessRule}.` : null}
+            >
+              {v.smallBusiness
+                ? v.smallCompanyDeclaredOn
+                  ? `On ${formatDate(v.smallCompanyDeclaredOn)}`
+                  : 'Yes'
+                : 'No'}
+            </Row>
+          )}
           <Row label="VAT">{v.vatRegistered ? 'Registered' : 'Not registered'}</Row>
         </dl>
       )}
@@ -97,11 +105,21 @@ export function VendorTaxCard({
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({
+  label,
+  children,
+  note = null,
+}: {
+  label: string
+  children: React.ReactNode
+  /** A line under the row, the card's full width (the small-company rule). */
+  note?: string | null
+}) {
   return (
-    <div className="flex justify-between gap-4 py-2.5 text-[13px]">
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 text-[13px]">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right">{children}</dd>
+      {note && <dd className="basis-full text-pretty text-muted-foreground text-xs">{note}</dd>}
     </div>
   )
 }

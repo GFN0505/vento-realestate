@@ -104,6 +104,9 @@ describe('finance.bill_payment.reverse: asking', () => {
         data: { reason: 'reversal_pending', requestId },
       })
       await w.client().approvals.cancel({ id: requestId })
+      // Cancelled by its asker: nothing said under the payment.
+      const after = await w.client().finance.bills.get({ id: w.billId })
+      expect(after.payments[0]?.reversalEnded).toBeNull()
       await expect(again(version - 1)).rejects.toMatchObject({ data: { reason: 'stale' } })
       await approveAs(await w.ctx(w.org.owner), (await askReversal(w, w.paymentId)).requestId)
       await settle(tx)
@@ -290,6 +293,12 @@ describe('finance.bill_payment.reverse: deciding', () => {
       const bill = await w.client().finance.bills.get({ id: w.billId })
       expect(bill.status).toBe('paid')
       expect(bill.payments[0]?.reversal).toBeNull()
+      // Said under the payment too, with who rejected it and why.
+      expect(bill.payments[0]?.reversalEnded).toEqual({
+        how: 'rejected',
+        by: w.org.owner.name,
+        comment: 'The bank confirmed it.',
+      })
       expect(bill.history.at(-1)).toMatchObject({
         kind: 'payment_reversal_ended',
         by: w.org.owner.name,
@@ -315,6 +324,10 @@ describe('finance.bill_payment.reverse: deciding', () => {
         note: 'BILL-0001 changed after this reversal was asked. Check the bill and ask again.',
       })
       expect(await reversalRows(tx, w.org.id, w.paymentId)).toEqual([])
+      const bill = await w.client().finance.bills.get({ id: w.billId })
+      expect(bill.payments.find((p) => p.id === w.paymentId)?.reversalEnded).toMatchObject({
+        how: 'out_of_date',
+      })
     }),
   )
 
@@ -347,7 +360,7 @@ describe('finance.bill_payment.reverse: deciding', () => {
         data: { reason: 'approval_stale' },
       })
       expect((await requestOf(tx, requestId))?.note).toMatch(
-        /^2310 .+ is archived or switched off for .+, so the payment on BILL-0001 can't be reversed/,
+        /^2310 .+ is archived or switched off for .+, so the payment on BILL-0001 can’t be reversed/,
       )
     }),
   )

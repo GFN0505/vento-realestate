@@ -29,9 +29,7 @@ async function bulk(
   const currency = o.gbp ? 'GBP' : 'NGN'
   const bank = o.gbp ? w.gbp : null
   const rate = o.gbp ? '1000.000000' : null
-  // These rows are uncommitted, so Postgres has no statistics for them and can plan the export
-  // badly: on CI one query has passed the pool's 30 s statement timeout. The test's own timeout
-  // still bounds it.
+  // Inserting 50,000 entries can pass the pool's 30 s statement timeout on a busy runner.
   await tx.execute(sql`set local statement_timeout = 0`)
   await tx.execute(sql`set local session_replication_role = replica`)
   await tx.execute(sql`
@@ -59,6 +57,14 @@ async function bulk(
     from e, generate_series(1, 2) p
   `)
   await tx.execute(sql`set local session_replication_role = origin`)
+  // Without statistics for these uncommitted rows Postgres expects one line for this organization,
+  // so any index on organization_id looks as good as the one on (organization_id, id): joining
+  // lines to entries then reads every entry once per line, and the export never seems to end.
+  // Which index wins depends on what other test files left behind, hence only in full runs.
+  await tx.execute(sql`analyze journal_entries`)
+  await tx.execute(sql`analyze journal_lines`)
+  // A badly planned read should fail here, not hold its transaction open while others wait.
+  await tx.execute(sql`set local statement_timeout = '60s'`)
 }
 
 const exportLedger = (tx: DbOrTx, w: RawViewsWorld, accountId: string) =>

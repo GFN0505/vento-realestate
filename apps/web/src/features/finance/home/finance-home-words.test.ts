@@ -1,6 +1,12 @@
 import type { RefundDueRow } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { cashTileWords, collectedTileWords, refundQueueRows } from './finance-home-words'
+import {
+  billQueueRows,
+  cashTileWords,
+  collectedTileWords,
+  financeQueueRows,
+  refundQueueRows,
+} from './finance-home-words'
 
 const femi: RefundDueRow = {
   refundId: '01a29092-0000-7000-8000-000000000001',
@@ -143,5 +149,53 @@ describe('Cash, all companies', () => {
       warning: null,
       showAllProjects: false,
     })
+  })
+})
+
+describe('Bills to pay in the queue', () => {
+  const bill = {
+    billId: '01a29092-0000-7000-8000-000000000011',
+    number: 'BILL-0002',
+    vendorName: 'Lagos Roofing Co.',
+    companyName: 'Victoria Gardens Dev. Ltd',
+    dueDate: '2027-01-09',
+    dueWords: 'Due 9 Jan 2027',
+    overdue: false,
+    outstanding: '26875000.00',
+  }
+
+  it('names the bill, what is left and the company, with Pay', () => {
+    expect(billQueueRows([bill])[0]).toMatchObject({
+      kind: 'bill',
+      title: 'Pay BILL-0002 · Lagos Roofing Co.',
+      meta: '₦26,875,000.00 · Victoria Gardens Dev. Ltd',
+      due: { text: 'Due 9 Jan 2027', tone: 'amber' },
+      action: 'Pay',
+    })
+    expect(
+      billQueueRows([{ ...bill, overdue: true, dueWords: '12 days overdue' }])[0]?.due,
+    ).toEqual({
+      text: '12 days overdue',
+      tone: 'rose',
+    })
+  })
+
+  it('puts refunds and bills in one queue by date', () => {
+    const rows = financeQueueRows(
+      {
+        refundsDue: [femi],
+        billsDue: [bill, { ...bill, billId: 'b2', number: 'BILL-0001', dueDate: '2026-11-01' }],
+      },
+      new Date('2026-12-20T10:00:00Z'),
+    )
+    expect(rows.map((r) => r.title)).toEqual([
+      'Pay BILL-0001 · Lagos Roofing Co.',
+      'Refund due · SUB-0098',
+      'Pay BILL-0002 · Lagos Roofing Co.',
+    ])
+  })
+
+  it('leaves bills out when the organization has none to show', () => {
+    expect(financeQueueRows({ refundsDue: [femi] }).map((r) => r.kind)).toEqual(['refund'])
   })
 })

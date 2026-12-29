@@ -451,6 +451,11 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 
 **Budgets.** The pay sheet chunk ≤ 15 KB gzip, lazy; the bill page stays ≤ 25 KB; no new dependency.
 
+**As built in PR 4 (recorded 29 Dec 2026):**
+- *Reverse payment* opens from the address only for a payment among the bill page's first 100 (`bill.payments`); a link to a later one drops from the address with the same words as a payment that can't be reversed. The request itself reads any payment on its own (PR 3). A bill with more than 100 payments is not expected before slice 10's remittances; if one appears, `bills.get` gains the asked payment.
+- *New bill* is its own lazy chunk (≤ 35 KB), so the Bills and bill page chunk keeps room under 25 KB.
+- A payment's last unapproved reversal (rejected, expired, out of date) shows under it from `billPayment.reversalEnded`, read from the bill's audit trail; one cancelled by its asker says nothing there (History still has it).
+
 ## 8. Files
 
 **packages/shared**

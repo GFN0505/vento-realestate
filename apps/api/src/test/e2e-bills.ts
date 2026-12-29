@@ -16,7 +16,8 @@ import type { Db } from '@/db/client'
  *  - Openings hold ₦3,000,000 on 2110 as anyone can type it (no vendor). African Steel Mills also
  *    has ₦450,000 on 2110 against its name, written directly: the app has no screen that does.
  *  - A person vendor (Ade Okafor, no tax ID) and Bayo marked as a small business.
- * Parkview's books are not started.
+ * Victoria Gardens has two NGN bank accounts (Wema ··6789, Access ··4321), both empty in the
+ * books. Parkview's books are not started.
  */
 
 export type BillsWorldInput = {
@@ -57,6 +58,11 @@ export async function billsWorld(db: Db, input: BillsWorldInput) {
   const victoria = input.companies.victoria
 
   // The books: the chart, then opening balances through the real draft, send and approval.
+  // Two NGN accounts to pay bills from (slice 9), before the chart so each gets its cash account.
+  const { bankAccount } = await import('@/modules/ledger/ledger.test-world')
+  const owned = { id: org, owner: input.owner } as Parameters<typeof bankAccount>[1]
+  await bankAccount(db, owned, victoria.id)
+  await bankAccount(db, owned, victoria.id, { bankName: 'Access Bank', number: '0987654321' })
   const { seedLedger } = await import('@/db/seed-ledger')
   await seedLedger(db, { organizationId: org, owner: input.owner })
   const startOn = monthEndBefore(monthEndBefore(today))

@@ -14,7 +14,13 @@ export function useBillsAddress() {
       void go((prev) => ({ ...prev, ...patch, page: undefined }), true),
     page: (page: number) => void go((prev) => ({ ...prev, page: page > 1 ? page : undefined })),
     openVoid: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'void' }))),
-    closeSheet: () => overlay.close(() => void go((prev) => ({ ...prev, sheet: undefined }), true)),
+    openPay: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'pay' }))),
+    openReverse: (payment: string) =>
+      overlay.opened(go((prev) => ({ ...prev, sheet: 'reverse', payment }))),
+    closeSheet: () =>
+      overlay.close(
+        () => void go((prev) => ({ ...prev, sheet: undefined, payment: undefined }), true),
+      ),
     edit: () => void go((prev) => ({ ...prev, edit: true })),
     stopEditing: () => void go((prev) => ({ ...prev, edit: undefined }), true),
   }

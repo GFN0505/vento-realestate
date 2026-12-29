@@ -239,8 +239,8 @@ test('the WHT preview says about, shows no small-supplier note before 2027, and 
   // A declared small supplier pays no WHT only from 1 Jan 2027 (decision 0083), so no note yet.
   await expect(page.getByText(/declared itself a small company/)).toHaveCount(0)
   await expect(page.getByText('WHT is on the amount before VAT.', { exact: false })).toBeVisible()
-  await expect(page.getByText('Small business', { exact: true })).toBeVisible()
-  await expect(page.getByText('Yes: your accountant decides')).toBeVisible()
+  const vendor = page.getByRole('region', { name: 'Vendor' })
+  await expect(vendor.getByText('Declared a small company', { exact: true })).toBeVisible()
   await checked(page)
 
   const download = page.waitForEvent('download')

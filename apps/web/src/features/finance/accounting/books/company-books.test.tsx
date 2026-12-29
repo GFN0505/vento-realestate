@@ -34,11 +34,15 @@ beforeEach(() => {
 })
 
 /** A start not yet saved (the pre-fill) unless the test says it was. */
-function open(patch: Parameters<typeof books>[0] = { ledgerStartOn: null }) {
+function open(patch: Parameters<typeof books>[0] = { ledgerStartOn: null }, bills = false) {
   const b = books(patch)
+  const features = [
+    { key: 'finance.ledger' as const, earlyAccess: true },
+    ...(bills ? [{ key: 'finance.vendor_bills' as const, earlyAccess: true }] : []),
+  ]
   renderWithMe(
     <CompanyBooks entityId={VICTORIA} />,
-    testMe('finance', { features: [{ key: 'finance.ledger', earlyAccess: true }] }),
+    testMe('finance', { features }),
     undefined,
     (queryClient) => {
       queryClient.setQueryData(booksQuery(VICTORIA).queryKey, b)
@@ -95,5 +99,26 @@ describe('Books settings: Start opening balances', () => {
       version: 2,
       vatOnCosts: 'claim_back',
     })
+  })
+})
+
+describe('Books settings: Small company for WHT', () => {
+  it('shows the switch only with bills, and saves it alone', async () => {
+    const b = open({ ledgerStartOn: '2026-11-30' }, true)
+    api.update.mockResolvedValue({ ...b, whtSmallCompany: true, version: 3 })
+    const small = screen.getByRole('switch', { name: 'Small company for WHT' })
+    expect(screen.getByText(/Your accountant confirms each year/)).toBeVisible()
+    await userEvent.click(small)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.update).toHaveBeenCalledWith({
+      entityId: VICTORIA,
+      version: 2,
+      whtSmallCompany: true,
+    })
+  })
+
+  it('leaves the switch out without bills', () => {
+    open({ ledgerStartOn: '2026-11-30' })
+    expect(screen.queryByRole('switch', { name: 'Small company for WHT' })).toBeNull()
   })
 })

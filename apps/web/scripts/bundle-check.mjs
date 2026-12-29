@@ -432,16 +432,29 @@ const CHUNK_BUDGETS = [
     kb: 25,
   },
   // Finance slice 8 plan §7: Bills ≤ 25 KB, New bill ≤ 35 KB, the bill page ≤ 25 KB. One route and
-  // one pages chunk serve all three (Home's route tree stays one entry), so the tightest applies.
+  // one pages chunk serve the list and the bill (Home's route tree stays one entry); New bill's
+  // form is its own chunk since slice 9 (the bill page needed the room).
   {
-    name: 'Bills, New bill and bill page',
+    name: 'Bills and bill page',
     roots: [
       'src/routes/_app/_shell/finance/bills.{-$billId}.tsx?tsr-split=component---loader',
       'src/features/finance/bills/bills-pages.tsx',
     ],
     kb: 25,
   },
+  { name: 'New bill', roots: ['src/features/finance/bills/bill-form-page.tsx'], kb: 35 },
   { name: 'Void bill sheet', roots: ['src/features/finance/bills/void-bill-sheet.tsx'], kb: 10 },
+  // Finance slice 9 plan §7: the Record payment sheet ≤ 15 KB, lazy; Reverse payment as Void bill.
+  {
+    name: 'Record payment sheet',
+    roots: ['src/features/finance/bills/pay-bill-sheet.tsx'],
+    kb: 15,
+  },
+  {
+    name: 'Reverse payment sheet',
+    roots: ['src/features/finance/bills/reverse-payment-sheet.tsx'],
+    kb: 10,
+  },
   {
     name: 'Bank accounts',
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
