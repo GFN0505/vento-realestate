@@ -1,4 +1,4 @@
-import { PROJECT_PHASES } from '@vento/shared'
+import { addDays, PROJECT_PHASES } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
@@ -60,7 +60,7 @@ describe('purchase order guards', () => {
       await refused(tx, 'purchase_orders_fixed_after_draft', (i) =>
         i
           .update(purchaseOrders)
-          .set({ deliverBy: '2027-01-31' })
+          .set({ deliverBy: addDays(po.deliverBy, 7) })
           .where(eq(purchaseOrders.id, po.id)),
       )
       await refused(tx, 'purchase_order_lines_draft_only', (i) =>
@@ -116,7 +116,7 @@ describe('purchase order guards', () => {
       await refused(tx, 'project_children_writable', (i) =>
         i
           .update(purchaseOrders)
-          .set({ deliverBy: '2027-01-01' })
+          .set({ deliverBy: addDays(issued.deliverBy, 7) })
           .where(eq(purchaseOrders.id, issued.id)),
       )
     }))
