@@ -490,6 +490,8 @@ export const BILL_EVENT_KINDS = [
   'void_asked',
   'void_ended',
   'voided',
+  // Slice 9: a payment recorded on the bill (`finance.bill_payment.recorded`).
+  'payment_recorded',
 ] as const
 /** How a void request ended without a void (decision 0082), for its History line. */
 export const BILL_VOID_ENDINGS = ['rejected', 'cancelled', 'expired'] as const
@@ -500,6 +502,8 @@ export const billEvent = z.object({
   note: z.string().nullable(),
   /** On `void_ended` only: rejected, cancelled (by its asker, or as they left) or expired. */
   ended: z.enum(BILL_VOID_ENDINGS).nullish(),
+  /** On `payment_recorded` only: the amount the payment settled. */
+  amount: moneyText.nullish(),
 })
 export type BillEvent = z.infer<typeof billEvent>
 

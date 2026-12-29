@@ -85,6 +85,29 @@ export const youOweTile = z.object({
 })
 export type YouOweTile = z.infer<typeof youOweTile>
 
+/** A signed sum over many rows: a month with more reversed than paid reads below zero. */
+const signedTotal = z.string().regex(/^-?\d{1,18}\.\d{2}$/)
+
+/**
+ * Finance slice 9 plan §5 (decision 0072): cash out on bills, from the ledger. Bank credits on
+ * bill-payment entries less the bank debits of their reversals, by entry date in the Lagos month,
+ * in naira (bills are NGN). Needs `finance.vendor_bills` and `finance.ledger`; absent without
+ * either and for members limited to projects.
+ */
+export const spentTile = z.object({
+  /** From the first of this month to `asOf`. */
+  amountNgn: signedTotal,
+  /** The whole previous Lagos month. */
+  lastMonthNgn: signedTotal,
+  /** Payments dated this month that aren't reversed. */
+  count,
+  /** WHT kept back on the same entries this month (credits to 2310 and 2315, less reversals). */
+  whtNgn: signedTotal,
+  /** This month per company, largest first; empty with ?entity=. */
+  perCompany: z.array(z.object({ entityId: id, name: z.string(), amountNgn: signedTotal })),
+})
+export type SpentTile = z.infer<typeof spentTile>
+
 export const financeOverview = z.object({
   /** The Lagos day the figures were read for. */
   asOf: isoDate,
@@ -97,5 +120,7 @@ export const financeOverview = z.object({
   cash: cashTile.optional(),
   /** Finance slice 8: what the group owes vendors on approved bills (PR 2 fills it). */
   youOwe: youOweTile.optional(),
+  /** Finance slice 9: paid to contractors and suppliers on bills, this month and last. */
+  spent: spentTile.optional(),
 })
 export type FinanceOverview = z.infer<typeof financeOverview>
