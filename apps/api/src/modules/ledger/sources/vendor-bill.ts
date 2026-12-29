@@ -27,7 +27,8 @@ import type { Built, LedgerKey, LedgerSourceDef } from './types'
 //   * the rounding (the typed invoice total less the lines, under ₦1.00) to the rounding role;
 //   * Cr 2100 trade payables the bill's total.
 // Debits equal credits exactly (the total is the sum), so there is no rounding of its own.
-// `voided` mirrors the recorded entry line for line, dated the Lagos day of the void.
+// `voided` mirrors the recorded entry line for line, dated the Lagos day of the void (since
+// decision 0082 the day its void request is approved), naming that request.
 
 type Head = {
   id: string
@@ -70,6 +71,25 @@ async function head(tx: DbOrTx, organizationId: string, id: string): Promise<Hea
   const h = result.rows[0]
   if (!h) throw new Error('ledger: no such bill')
   return h
+}
+
+/**
+ * The void's approval request (decision 0082): pending while its last approval runs, approved
+ * after. Null for a void before 0082, or one asked for before approval (which posts nothing).
+ */
+// The ledger reads the bill's request by its words, not its constants: the module boundary keeps
+// ledger from importing bills. Keep in step with BILL_VOID_ACTION and BILL_TARGET in
+// modules/finance/bills/approvals-keys.ts.
+async function voidRequestOf(tx: DbOrTx, organizationId: string, id: string) {
+  const result = await tx.execute<{ id: string }>(sql`
+    select id from approval_requests
+    where organization_id = ${organizationId} and action_key = 'finance.bill.void'
+      and subject_type = 'vendor_bill' and subject_id = ${id}
+      and status::text in ('pending', 'approved')
+    order by created_at desc, id desc
+    limit 1
+  `)
+  return result.rows[0]?.id ?? null
 }
 
 async function billLines(tx: DbOrTx, organizationId: string, id: string) {
@@ -200,7 +220,7 @@ async function build(tx: DbOrTx, organizationId: string, key: LedgerKey): Promis
     description: billVoidEntryDescription(h.number, h.vendor_name, h.invoice_number),
     reversesEntryId: original.entryId,
     reason: h.void_reason,
-    approvalRequestId: null,
+    approvalRequestId: await voidRequestOf(tx, organizationId, h.id),
     lines: mirror(await entryLines(tx, organizationId, original.entryId)),
   }
 }

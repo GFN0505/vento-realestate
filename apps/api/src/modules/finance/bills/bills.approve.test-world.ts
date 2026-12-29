@@ -92,3 +92,23 @@ export async function settleCommittedFiles(tx: DbOrTx, organizationId: string) {
     where organization_id = ${organizationId} and attached_at is not null
       and incoming_deleted_at is null`)
 }
+
+/**
+ * Voids a bill as Tunde (decision 0082): a draft or waiting bill at once; an approved one through
+ * its void request, approved by the owner (or `approver`). Returns the bill as it reads after.
+ */
+export async function voidAsTunde(
+  w: BillsWorld,
+  tx: DbOrTx,
+  id: string,
+  reason: string,
+  approver = w.org.owner,
+) {
+  const row = await w.billRow(id)
+  const out = await w.client().finance.bills.void({ id, version: row.version, reason })
+  if (out.bill.voidWaiting) {
+    await approveAs(await w.ctx(approver), out.bill.voidWaiting.requestId)
+    await settle(tx)
+  }
+  return w.client().finance.bills.get({ id })
+}

@@ -1,4 +1,5 @@
 import {
+  BILL_VOID_ENDINGS,
   type Bill,
   type BillEvent,
   type BillLine,
@@ -18,7 +19,7 @@ import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
-import { cameBackOf, waitingSteps } from './requests'
+import { cameBackOf, voidRequestOf, waitingSteps } from './requests'
 import { inCompanies } from './scope'
 import { type Delivery, poDeliveries, poHead } from './unbilled'
 import { vendorTaxSummaryOf } from './vendor-tax'
@@ -27,7 +28,8 @@ import { whtPreviewOf } from './wht-preview'
 // A bill as its page shows it (Finance slice 8 plan §4 `bill`, §7). One read of the bill, its
 // lines and what they take, its PO's other bills (the match), its file, its entries and its
 // history. Due words with Lagos today; the WHT preview at today's rules (shown, never stored);
-// the waiting request's step, or on a draft the request that came back. A void bill took nothing
+// the waiting request's step, or on a draft the request that came back; an approved bill's void
+// waiting for approval, and who asked for a void that was approved. A void bill took nothing
 // (its takes are released), so it has no match and no WHT preview.
 
 type Ctx = Pick<ServiceContext, 'organizationId' | 'member'>
@@ -300,20 +302,37 @@ const HISTORY: Readonly<Record<string, BillEvent['kind']>> = {
   'finance.bill.requested': 'sent',
   'finance.bill.sent_back': 'sent_back',
   'finance.bill.approved': 'approved',
+  'finance.bill.void_requested': 'void_asked',
+  'finance.bill.void_ended': 'void_ended',
   'finance.bill.voided': 'voided',
 }
 
 async function history(tx: DbOrTx, org: string, billId: string): Promise<BillEvent[]> {
-  const result = await tx.execute<{ action: string; by: string; at: string | Date }>(sql`
-    select action, actor_name as by, created_at as at from audit_events
+  const result = await tx.execute<{
+    action: string
+    by: string
+    at: string | Date
+    ended: string | null
+    comment: string | null
+  }>(sql`
+    select action, actor_name as by, created_at as at, metadata->>'ended' as ended,
+      metadata->>'comment' as comment
+    from audit_events
     where organization_id = ${org} and target_type = 'vendor_bill' and target_id = ${billId}
       and action like 'finance.bill.%'
     order by created_at, id
     limit 50
   `)
-  return result.rows.flatMap((r) => {
+  return result.rows.flatMap((r): BillEvent[] => {
     const kind = HISTORY[r.action]
-    return kind ? [{ kind, by: r.by, at: new Date(r.at).toISOString(), note: null }] : []
+    if (!kind) return []
+    const at = new Date(r.at).toISOString()
+    if (kind !== 'void_ended') return [{ kind, by: r.by, at, note: null }]
+    // How the void request ended, and the rejection's comment (decision 0082).
+    const ended = (BILL_VOID_ENDINGS as readonly string[]).includes(r.ended ?? '')
+      ? (r.ended as BillEvent['ended'])
+      : null
+    return [{ kind, by: r.by, at, note: r.comment, ended }]
   })
 }
 
@@ -342,6 +361,7 @@ export async function readBill(
     h.status === 'waiting' && h.approval_request_id
       ? ((await waitingSteps(tx, org, [h.approval_request_id])).get(h.approval_request_id) ?? null)
       : null
+  const voidRequest = await voidRequestOf(tx, org, h.id, h.status)
   const perms = ctx.member.permissions
   const draft = h.status === 'draft'
   return {
@@ -397,18 +417,22 @@ export async function readBill(
             by: h.voided_by ?? 'Someone',
             at: new Date(h.voided_at).toISOString(),
             reason: h.void_reason,
+            askedBy: voidRequest.askedBy,
           }
         : null,
     createdBy: h.created_by,
     history: await history(tx, org, h.id),
     waiting:
       h.status === 'waiting' && h.approval_request_id ? { requestId: h.approval_request_id } : null,
+    voidWaiting: voidRequest.waiting,
+    voidEnded: voidRequest.ended,
     cameBack: draft && h.approval_request_id ? await cameBackOf(tx, org, h.id) : null,
     can: {
       edit: draft && hasPermission(perms, 'finance', 'create'),
       send: draft && h.file_id !== null && hasPermission(perms, 'finance', 'create'),
       void:
         ['draft', 'waiting', 'approved'].includes(h.status) &&
+        voidRequest.waiting === null &&
         hasPermission(perms, 'finance', 'edit'),
     },
   }

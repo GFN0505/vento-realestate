@@ -13,6 +13,7 @@ import {
   REASON,
   rulesWorld,
   sentAndApproved,
+  voidAsTunde,
 } from './bills.approve.test-world'
 
 // The approval's other endings and void (Finance slice 8 plan §5, §11 "approval", "void"): with
@@ -166,10 +167,11 @@ describe('bills.void', () => {
     withRollback(async (tx) => {
       const w = await rulesWorld(tx)
       const made = await w.client().finance.bills.create(w.poBill())
-      const voided = await w
+      const { bill: voided, notice } = await w
         .client()
         .finance.bills.void({ id: made.id, version: made.version, reason: WHY })
       await settle(tx)
+      expect(notice).toBe(`${made.number} voided`)
       expect(voided).toMatchObject({
         status: 'void',
         voided: { reason: WHY },
@@ -188,7 +190,7 @@ describe('bills.void', () => {
     withRollback(async (tx) => {
       const w = await rulesWorld(tx)
       const b = await waitingBill(w)
-      const voided = await w
+      const { bill: voided } = await w
         .client(w.org.owner)
         .finance.bills.void({ id: b.id, version: b.version, reason: WHY })
       await settle(tx)
@@ -207,11 +209,7 @@ describe('bills.void', () => {
     withRollback(async (tx) => {
       const w = await rulesWorld(tx)
       const { id } = await sentAndApproved(w, tx)
-      const row = await w.billRow(id)
-      const voided = await w
-        .client(w.org.owner)
-        .finance.bills.void({ id, version: row.version, reason: WHY })
-      await settle(tx)
+      const voided = await voidAsTunde(w, tx, id, WHY)
       expect(voided.voidEntry).not.toBeNull()
       const recorded = await entryLines(tx, w.org.id, id)
       const mirror = await entryLines(tx, w.org.id, id, 'voided')
@@ -241,7 +239,7 @@ describe('bills.void', () => {
         .client()
         .finance.bills.void({ id: made.id, version: made.version, reason: WHY })
       await expect(
-        w.client().finance.bills.void({ id: made.id, version: v.version, reason: WHY }),
+        w.client().finance.bills.void({ id: made.id, version: v.bill.version, reason: WHY }),
       ).rejects.toMatchObject({ code: 'CONFLICT', data: { reason: 'bill_void' } })
     }),
   )

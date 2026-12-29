@@ -87,5 +87,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0079](0079-a-bill-clears-goods-received-line-by-line-at-their-received-value.md) | A bill clears goods received line by line at their received value | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
 | [0080](0080-a-bill-is-booked-on-an-open-day-after-the-books-start-and-keeps-the-vendors-invoice-date.md) | A bill is booked on an open day after the books start, and keeps the vendor's invoice date | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
 | [0081](0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) | An individual vendor's tax ID is sealed whichever form it takes (refines 0062) | accepted 28 Dec 2026 (Finance slice 8 plan); built in Finance slice 8 (bills, 29 Dec 2026) |
+| [0082](0082-voiding-a-posted-bill-is-maker-checker.md) | Voiding a posted bill is maker-checker | accepted 29 Dec 2026 (owner); built in Finance slice 8 PR 5 (29 Dec 2026) |
 
 Template: [0000-template.md](0000-template.md)

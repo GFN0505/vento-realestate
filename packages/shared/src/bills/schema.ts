@@ -228,6 +228,8 @@ export const billRow = z.object({
   purchaseOrder: z.string().nullable(),
   /** While waiting: the current step's roles ("Finance or Owner"). */
   waitingFor: z.string().nullable(),
+  /** An approved bill whose void waits for approval (decision 0082): "Void waiting" on Bills. */
+  voidWaiting: z.boolean(),
 })
 export type BillRow = z.infer<typeof billRow>
 
@@ -481,13 +483,19 @@ export const BILL_EVENT_KINDS = [
   'sent',
   'sent_back',
   'approved',
+  'void_asked',
+  'void_ended',
   'voided',
 ] as const
+/** How a void request ended without a void (decision 0082), for its History line. */
+export const BILL_VOID_ENDINGS = ['rejected', 'cancelled', 'expired'] as const
 export const billEvent = z.object({
   kind: z.enum(BILL_EVENT_KINDS),
   by: z.string(),
   at,
   note: z.string().nullable(),
+  /** On `void_ended` only: rejected, cancelled (by its asker, or as they left) or expired. */
+  ended: z.enum(BILL_VOID_ENDINGS).nullish(),
 })
 export type BillEvent = z.infer<typeof billEvent>
 
@@ -510,11 +518,34 @@ export const bill = billRow.extend({
     .nullable(),
   entry: z.object({ id, number: z.string() }).nullable(),
   voidEntry: z.object({ id, number: z.string() }).nullable(),
-  voided: z.object({ by: z.string(), at, reason: z.string() }).nullable(),
+  /** `askedBy`: who asked, when an approved bill's void went for approval (decision 0082). */
+  voided: z
+    .object({ by: z.string(), at, reason: z.string(), askedBy: z.string().nullable() })
+    .nullable(),
   createdBy: z.string(),
   history: z.array(billEvent).max(50),
   /** The request it waits on, while waiting. */
   waiting: z.object({ requestId: id }).nullable(),
+  /** An approved bill's void waiting for approval (decision 0082): who asked, why, who decides. */
+  voidWaiting: z
+    .object({
+      requestId: id,
+      by: z.string(),
+      reason: z.string(),
+      waitingFor: z.string().nullable(),
+    })
+    .nullable(),
+  /**
+   * On an approved bill with no void waiting: the last void request, when it was rejected or
+   * expired (a cancelled one says nothing). `stale` carries the reason it couldn't run.
+   */
+  voidEnded: z
+    .object({
+      kind: z.enum(['rejected', 'expired', 'stale']),
+      by: z.string().nullable(),
+      note: z.string().nullable(),
+    })
+    .nullable(),
   /** The last request that ended without approving it, on a draft. */
   cameBack: z
     .object({
@@ -535,6 +566,9 @@ export const sendBillInput = z.strictObject({
 export type SendBillInput = z.input<typeof sendBillInput>
 
 export const sendBillResult = z.object({ bill, notice: z.string() })
+
+/** A void done, or (an approved bill, decision 0082) asked for: "Sent to Aisha Bello for approval". */
+export const voidBillResult = z.object({ bill, notice: z.string() })
 
 /** A 5-minute download of the bill's invoice (always an attachment: a file from outside). */
 export const billInvoiceLink = z.object({

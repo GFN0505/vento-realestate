@@ -56,7 +56,8 @@ const stale = (note: string) => new StaleError(note, { note })
 
 type Locked = typeof vendorBills.$inferSelect
 
-async function companyOf(tx: DbOrTx, organizationId: string, billId: string) {
+/** The bill's company, read before any lock (the company's posting lock comes first). */
+export async function companyOf(tx: DbOrTx, organizationId: string, billId: string) {
   const [row] = await tx
     .select({ entityId: vendorBills.entityId })
     .from(vendorBills)
@@ -64,7 +65,7 @@ async function companyOf(tx: DbOrTx, organizationId: string, billId: string) {
   return row?.entityId ?? null
 }
 
-async function lockBill(tx: DbOrTx, organizationId: string, billId: string) {
+export async function lockBill(tx: DbOrTx, organizationId: string, billId: string) {
   const [row] = await tx
     .select()
     .from(vendorBills)
@@ -199,7 +200,7 @@ async function checkOldBooks(tx: DbOrTx, org: string, entityId: string, billId: 
 }
 
 /** The request's last approver: the decision recorded just before execute runs. */
-async function lastApprover(tx: DbOrTx, organizationId: string, requestId: string | null) {
+export async function lastApprover(tx: DbOrTx, organizationId: string, requestId: string | null) {
   if (!requestId) return null
   const result = await tx.execute<{ user_id: string; member_name: string }>(sql`
     select user_id, member_name from approval_decisions
@@ -245,6 +246,18 @@ async function writeCleared(
   await write('vendor_bill_lines', cleared.byLine)
 }
 
+/** The company is live and still in the maker's companies (execute runs as the maker). */
+export async function companyStillInScope(
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'organizationId' | 'member'>,
+  entityId: string,
+): Promise<boolean> {
+  const inScope = await tx.execute(sql`
+    select 1 from entities e where e.organization_id = ${ctx.organizationId} and e.id = ${entityId}
+      and e.archived_at is null and ${inCompanies(ctx.member, sql`e.id`)}`)
+  return inScope.rows.length > 0
+}
+
 /** Approves and posts the bill. See the steps above. */
 export async function approveBill(
   tx: DbOrTx,
@@ -258,10 +271,7 @@ export async function approveBill(
   await holdBooks(tx, org, entityId)
   const bill = await lockBill(tx, org, p.billId)
   if (bill?.status !== 'waiting' || bill.version !== p.version) throw stale(BILL_CHANGED_MESSAGE)
-  const inScope = await tx.execute(sql`
-    select 1 from entities e where e.organization_id = ${org} and e.id = ${entityId}
-      and e.archived_at is null and ${inCompanies(ctx.member, sql`e.id`)}`)
-  if (inScope.rows.length === 0) throw stale(BILL_CHANGED_MESSAGE)
+  if (!(await companyStillInScope(tx, ctx, entityId))) throw stale(BILL_CHANGED_MESSAGE)
   await holdWhatItNames(tx, org, bill)
   const books = await readBooks(tx, org, entityId)
   if (!books?.startedAt) throw stale(BILL_CHANGED_MESSAGE)
@@ -332,7 +342,7 @@ export async function approveBill(
   return { notice, emails: [], afterCommit: async () => ({ notice }) }
 }
 
-type EndedRow = {
+export type EndedRow = {
   status: string
   ended_reason: string | null
   rejected_by_id: string | null
@@ -342,7 +352,7 @@ type EndedRow = {
   maker_name: string
 }
 
-async function howItEnded(tx: DbOrTx, organizationId: string, requestId: string) {
+export async function howItEnded(tx: DbOrTx, organizationId: string, requestId: string) {
   const result = await tx.execute<EndedRow>(sql`
     select q.status::text as status, q.ended_reason::text as ended_reason,
       d.user_id as rejected_by_id, d.member_name as rejected_by, d.comment,
@@ -360,7 +370,7 @@ async function howItEnded(tx: DbOrTx, organizationId: string, requestId: string)
 }
 
 /** Who handed the bill back: the rejecter, the maker who cancelled, else the system. */
-function endedBy(how: EndedRow): { userId: string | null; name: string } {
+export function endedBy(how: EndedRow): { userId: string | null; name: string } {
   if (how.status === 'rejected' && how.rejected_by) {
     return { userId: how.rejected_by_id, name: how.rejected_by }
   }

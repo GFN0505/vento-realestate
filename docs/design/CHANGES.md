@@ -4,6 +4,7 @@ When a built screen deliberately differs from its approved design, record it her
 
 | Date | Screen | What changed | Why | Needs design update? |
 |---|---|---|---|---|
+| 2026-12-29 | VendorBill (Finance slice 8 PR 5) | An approved bill's Void sheet says it goes for approval, names who approves it and sends with **Send for approval**; the bill page gains an amber *Void waiting for approval* note (who asked, the reason, **See the request**, **Cancel request**; **Review void** for whoever may decide it), a rose note for a rejected or expired void, *Void waiting* under Approved on Bills, and "Voided … by …, asked by …". Not on the board | Decision 0082 (owner 29 Dec): voiding a posted bill is maker-checker; the note reuses the bill's own *Waiting for approval* look | Yes |
 | 2026-12-29 | VendorBill (Finance slice 8) | VAT is added to the goods (₦19,600,000 + ₦1,470,000), not taken out of a VAT-inclusive total | Vendors invoice goods plus VAT; the PO and the received value are before VAT | Yes |
 | 2026-12-29 | VendorBill (Finance slice 8) | The title is the bill number with the invoice number beside it ("BILL-0001 · BUA-INV-55821") | Two companies can each hold the same invoice number from different vendors; the bill number is the company's own | Yes |
 | 2026-12-29 | VendorBill (Finance slice 8) | The steps stop at Approved: no Paid, WHT remitted or Credit note steps, and no *Record payment*, pay sheet or *After payment* | A step whose source isn't built is left out (as the overview's tiles); they come with slices 9–10 | Yes |

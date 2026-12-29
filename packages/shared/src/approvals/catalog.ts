@@ -87,6 +87,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.journal.post',
   'finance.period.reopen',
   'finance.bill.approve',
+  'finance.bill.void',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -366,6 +367,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     extraCondition: 'Not whoever made or changed it',
     rulesFrom: null,
     approveLabel: (s) => (s.amountText ? `Approve ${s.amountText} bill` : 'Approve bill'),
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Finance slice 8 PR 5 (decision 0082, owner 29 Dec): voiding an approved bill takes its entry
+  // out of the books with a mirror, so it needs a second person, as approving it did. Drafts and
+  // waiting bills post nothing and keep the direct void. Refused with no rule; never the asker.
+  'finance.bill.void': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance.vendor_bills',
+    label: 'Void an approved bill',
+    doing: 'Voiding an approved bill',
+    chip: 'Bills',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => (s.amountText ? `Void ${s.amountText} bill` : 'Approve void'),
     defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
   },
 }

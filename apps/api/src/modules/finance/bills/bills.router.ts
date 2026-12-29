@@ -15,7 +15,8 @@ import { voidBill } from './void'
 
 // Vendor bills and vendor tax details (Finance slice 8 plan §5 "Router", §6), on the
 // `finance.vendor_bills` feature (the contract's gate answers NOT_FOUND without it). Finance view
-// reads; create records and changes drafts; edit voids and changes vendor tax details. Reads 120
+// reads; create records and changes drafts; edit voids (an approved bill's through approval) and
+// changes vendor tax details. Reads 120
 // a minute, writes 30.
 
 const view = requirePermission('finance', 'view', 'see bills')
@@ -62,10 +63,15 @@ export const billsRouter = {
       await sendAll(context.mailer, sent.emails)
       return { bill: sent.bill, notice: sent.notice }
     }),
+  // An approved bill's void goes for approval: its approvers' emails after the commit.
   void: member.finance.bills.void
     .use(change)
     .use(writeLimit)
-    .handler(({ context, input }) => voidBill(serviceContext(context), input)),
+    .handler(async ({ context, input }) => {
+      const out = await voidBill(serviceContext(context), input)
+      await sendAll(context.mailer, out.emails)
+      return { bill: out.bill, notice: out.notice }
+    }),
   invoiceLink: member.finance.bills.invoiceLink
     .use(view)
     .use(readLimit)

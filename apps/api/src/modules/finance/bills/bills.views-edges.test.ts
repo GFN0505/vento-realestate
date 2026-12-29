@@ -10,7 +10,7 @@ import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
 import { withRollback } from '@/test/db'
 import { contextFor, createMember, createOrganization, setOverride } from '@/test/factories'
 import { financeOverview } from '../overview.service'
-import { rulesWorld, sentAndApproved } from './bills.approve.test-world'
+import { rulesWorld, sentAndApproved, voidAsTunde } from './bills.approve.test-world'
 import { auditActions, type RulesWorld, waiting } from './bills.edges.test-world'
 import { whtPreviewOf } from './wht-preview'
 
@@ -42,10 +42,7 @@ async function checkAt(tx: DbOrTx, w: RulesWorld, def: CloseCheckDef, through: s
   })
 }
 
-const voidIt = async (w: RulesWorld, id: string) => {
-  const row = await w.billRow(id)
-  await w.client().finance.bills.void({ id, version: row.version, reason: WHY })
-}
+const voidIt = (w: RulesWorld, tx: DbOrTx, id: string) => voidAsTunde(w, tx, id, WHY)
 
 describe('goods received and not billed, 60 days', () => {
   it('a delivery of 3 Dec is not listed at 59 days and is at 60', T, () =>
@@ -75,7 +72,7 @@ describe('goods received and not billed, 60 days', () => {
         count: 2,
         amount: '9800000.00',
       })
-      await voidIt(w, id)
+      await voidIt(w, tx, id)
       expect((await checks(tx, w, '2027-02-28')).by('goods_unbilled')).toMatchObject({
         count: 2,
         amount: '19600000.00',
@@ -92,7 +89,7 @@ describe('2100 and 2120 as at a day around a bill and its void', () => {
       withRollback(async (tx) => {
         const w = await rulesWorld(tx)
         const { id } = await sentAndApproved(w, tx)
-        await voidIt(w, id)
+        await voidIt(w, tx, id)
         for (const def of [TRADE_PAYABLES_CHECK, LEDGER_CHECKS.goods_not_billed]) {
           expect(await checkAt(tx, w, def, through)).toMatchObject({ state: 'done' })
         }
@@ -148,7 +145,7 @@ describe('the invoice link', () => {
     withRollback(async (tx) => {
       const w = await rulesWorld(tx)
       const b = await waiting(w)
-      await voidIt(w, b.id)
+      await voidIt(w, tx, b.id)
       await expect(w.client().finance.bills.invoiceLink({ id: b.id })).resolves.toMatchObject({
         fileName: 'BILL-0001 · BUA-INV-55821',
       })
@@ -170,7 +167,7 @@ describe('the PO’s Billed', () => {
         w.poBill({ invoiceNumber: 'B-2', invoiceTotal: '105350.00' }, { quantity: '10' }),
       )
       expect((await po()).billed?.amount).toBe('98000.00')
-      await voidIt(w, id)
+      await voidIt(w, tx, id)
       expect((await po()).billed).toEqual(none)
       const other = await createOrganization(tx)
       await expect(w.client(other.owner).projects.po.get({ id: w.po.id })).rejects.toMatchObject({
@@ -214,7 +211,7 @@ describe('You owe at its edges', () => {
           byEntity: [],
         })
       }
-      await voidIt(w, id)
+      await voidIt(w, tx, id)
       const owner = await w.ctx(w.org.owner)
       expect((await financeOverview(owner, {}, day)).youOwe).toMatchObject({ count: 0 })
     }),

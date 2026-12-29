@@ -210,6 +210,36 @@ export const billPaidMessage = (bill: string): string =>
 
 export const billVoidedNotice = (bill: string): string => `${bill} voided`
 
+// Finance slice 8 PR 5 (decision 0082): an approved bill's void goes for approval -------------
+
+/** The void's approval title: "Void bill BILL-0001 · BUA Distributors Ltd". */
+export const billVoidApprovalTitle = (bill: string, vendor: string): string =>
+  `Void bill ${bill} · ${vendor}`
+
+/** A second void, or (slice 9) a payment, while a void of the bill waits. */
+export const billVoidPendingMessage = (bill: string): string =>
+  `A void of ${bill} is already waiting for approval. See the request on the bill.`
+
+/** The void's approval found the bill moved on since it was asked (StaleError's note). */
+export const billVoidChangedMessage = (bill: string): string =>
+  `${bill} changed after this void was asked. Check the bill and ask again.`
+
+/** The void's approval found a payment on the bill (slice 9). */
+export const billVoidPaidMessage = (bill: string): string =>
+  `${bill} has payments recorded since this void was asked, so it can't be voided.`
+
+/** The void's approval found the asker no longer has the bill's company (StaleError's note). */
+export const billVoidScopeMessage = (company: string): string =>
+  `You no longer have ${company}, so this void can't run. Ask someone who does.`
+
+/** An account on the bill's entry was archived or switched off: the mirror can't post to it. */
+export const billVoidAccountOffMessage = (bill: string, account: string, company: string): string =>
+  `${account} is archived or switched off for ${company}, so ${bill}'s entry can't be reversed. Switch it back on, then ask again.`
+
+/** The approver's toast: "BILL-0001 voided · JE-0221 reverses JE-0215". */
+export const billVoidApprovedNotice = (bill: string, mirror: string, entry: string): string =>
+  `${bill} voided · ${mirror} reverses ${entry}`
+
 /** The approver's toast: "BILL-0001 approved · JE-0215 posted". */
 export const billApprovedNotice = (bill: string, entry: string): string =>
   `${bill} approved · ${entry} posted`

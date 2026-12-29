@@ -160,6 +160,8 @@ export function billFixture(patch: Partial<Bill> = {}): Bill {
     createdBy: 'Funke Adebayo',
     history: [{ kind: 'created', by: 'Funke Adebayo', at: '2026-12-20T09:00:00.000Z', note: null }],
     waiting: null,
+    voidWaiting: null,
+    voidEnded: null,
     cameBack: null,
     can: { edit: true, send: true, void: false },
     ...patch,

@@ -58,7 +58,13 @@ The invoice date is the vendor's. The day the bill is booked must be after your 
 Whoever recorded or last changed a bill can't approve it. Approval follows your organization's **Approval rules**: by default, anyone with the Finance or Owner role.
 
 **Void a bill**
-On the bill, choose ⋯ **Void bill**, say why, and confirm. A draft or a waiting bill is simply set aside. An approved bill posts the opposite entry on the day you void it, and the goods it cleared are open to bill again. A void bill keeps its number and shows struck through under **All**. A bill that has been paid can't be voided.
+On the bill, choose ⋯ **Void bill** and say why.
+- A draft or a waiting bill is set aside at once: click **Void BILL-0001**. Nothing was posted, so nothing is reversed.
+- An approved bill is already in the books, so its void needs someone else's approval. The sheet says who approves it; click **Send for approval**. The bill shows **Void waiting for approval** with your reason, and stays approved until it's decided; **Bills** shows *Void waiting* under its Approved badge. **See the request** opens it, and **Cancel request** withdraws it. You can't approve your own request. If nobody else can approve it, the sheet says so and nothing is sent; an owner can add another approver to the rule from there.
+- Whoever can approve it sees **Void waiting for your approval** on the bill, with **Review void**. When they click **Void ₦2,107,000 bill**, the bill is void and the opposite entry posts that day. The goods it cleared are open to bill again. If the bill changed, was paid, the month was locked, an account on its entry was switched off, or you lost access to its company meanwhile, the request expires and says why; ask again once it's sorted.
+- A rejected or expired void stays on the bill as a note (who rejected it and their comment, or why it expired) until it's asked again. The bill stays approved and in the books. A void you cancel leaves no note, only a line in **History**.
+
+A void bill keeps its number and shows struck through under **All**. A bill that has been paid can't be voided. Who approves a void follows **Approval rules** (*Void an approved bill*: anyone with the Finance or Owner role by default).
 
 **WHT on a bill**
 Each line has a **WHT category**, filled in from the vendor: building construction for a contractor, supply of goods for a supplier. Change it if the work is something else; pick **None** for goods the vendor makes itself.
