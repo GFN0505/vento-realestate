@@ -3351,6 +3351,45 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
         from bill_payments where organization_id in (${w.org.id}, ${mine.id})`)
       expect(paid.rows[0]?.n).toBe(0)
     }))
+
+  it("counts none of another organization's or an out-of-scope company's bill payments on Spent and Home (slice 9)", () =>
+    withRollback(async (tx) => {
+      const { payAs, payInput, payWorld } = await import(
+        '@/modules/finance/bills/bills.pay.test-world'
+      )
+      const w = await payWorld(tx)
+      await payAs(tx, w, await payInput(w, w.billId, '10535000.00'))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const { startBooks } = await import('@/test/factories')
+      await startBooks(tx, mine, myCompany, { startOn: '2026-11-30' })
+      // Parkview started too, so Kemi's tile is there and must read nothing of Victoria's.
+      await startBooks(tx, w.org, w.parkview.id, { startOn: '2026-11-30' })
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const { financeHome } = await import('@/modules/finance/home.service')
+      const { financeOverview } = await import('@/modules/finance/overview.service')
+      // Fixed days: the payment is 20 Dec; BILL-0001 is due 9 Jan, so on Home from 2 Jan.
+      const [dec, jan] = ['2026-12-28', '2027-01-05']
+      const outsiders = [await contextFor(tx, mine.owner, mine), await w.ctx(kemi.user)]
+      for (const ctx of outsiders) {
+        // Their own companies: the tile is there and reads nothing of ours.
+        expect((await financeOverview(ctx, {}, dec)).spent).toMatchObject({
+          amountNgn: '0.00',
+          count: 0,
+          whtNgn: '0.00',
+          perCompany: [],
+        })
+        // Victoria Gardens by name is outside them: no company started there for them, no tile.
+        expect((await financeOverview(ctx, { entityId: w.victoria.id }, dec)).spent).toBeUndefined()
+        for (const entityId of [undefined, w.victoria.id]) {
+          expect((await financeHome(ctx, { entityId }, jan)).billsDue).toEqual([])
+        }
+      }
+      // Ours sees both.
+      const ours = await w.ctx()
+      expect((await financeHome(ours, {}, jan)).billsDue).toHaveLength(1)
+      expect((await financeOverview(ours, {}, dec)).spent?.amountNgn).toBe('10339000.00')
+    }))
 })
 
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {

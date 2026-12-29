@@ -313,6 +313,24 @@ describe('the bill page', () => {
     expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull()
   })
 
+  it('lists each payment in the history by who recorded it', async () => {
+    const paid = (at: string, amount: string) =>
+      ({ kind: 'payment_recorded', by: 'Tunde Bakare', at, note: null, amount }) as const
+    renderBill(
+      billFixture({
+        status: 'paid',
+        history: [
+          paid('2026-12-20T09:00:00.000Z', '2000000.00'),
+          paid('2026-12-21T09:00:00.000Z', '2214000.00'),
+        ],
+        can: { edit: false, send: false, void: false, pay: false, reversePayment: false },
+      }),
+    )
+    const history = await screen.findByRole('region', { name: 'History' })
+    expect(within(history).getAllByRole('listitem')).toHaveLength(2)
+    expect(history).toHaveTextContent('Payment recorded by Tunde Bakare')
+  })
+
   it('says a bill that is gone is gone, and offers a retry for anything else', async () => {
     renderBill(new ORPCError('NOT_FOUND', { message: 'No' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('This bill isn’t here.')

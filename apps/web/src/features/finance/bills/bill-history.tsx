@@ -11,6 +11,8 @@ const WORDS: Readonly<Record<BillEvent['kind'], { title: string; mark: TimelineM
   void_asked: { title: 'Void requested by', mark: 'event' },
   void_ended: { title: 'Void request closed by', mark: 'rejected' },
   voided: { title: 'Voided by', mark: 'rejected' },
+  // Slice 9 PR 2: the API's payment row; PR 4 shows its amount.
+  payment_recorded: { title: 'Payment recorded by', mark: 'done' },
 }
 
 /** The system (an asker who left, a timeout) is no one to name. */

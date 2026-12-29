@@ -20,11 +20,12 @@ import { nairaFirst, toOverdueTotals } from '@/modules/payments/seam'
 import { inCompanies } from './bills/scope'
 import { collectedRows, monthFigureOf } from './collected'
 import { owedSummary } from './owed-read'
+import { readSpent } from './spent'
 
 // The Finance overview (Finance slice 1, decision 0055 as amended by 0058): an ordered list of
 // tiles, each with its own availability check. A tile whose source isn't available is left out of
 // the output (absent, not null or zero) and its query never runs. Finance slice 4 adds Cash
-// (`finance.ledger`, decision 0073); later slices add You owe and Spent (`finance.vendor_bills`)
+// (`finance.ledger`, decision 0073); slices 8 and 9 add You owe and Spent (`finance.vendor_bills`)
 // and Taxes due next (`finance.tax`) here. Every figure is over the member's companies and projects; ?entity=
 // outside them gives empty figures, never an error.
 
@@ -198,12 +199,20 @@ export const cashAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
   ctx.features.has('finance.ledger') &&
   ctx.member.projectIds === null
 
+/**
+ * Spent (slice 9) is cash out on bills read from the ledger: it needs both flags, and like Cash it
+ * is company data, never a project's (decision 0073).
+ */
+export const spentAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
+  cashAvailable(ctx) && ctx.features.has('finance.vendor_bills')
+
 /** The tiles in the order they're drawn. */
 export const OVERVIEW_TILES = {
   collected: { available: (ctx) => ctx.features.has('finance'), read: readCollected },
   owed: { available: (ctx) => ctx.features.has('finance'), read: readOwed },
   cash: { available: cashAvailable, read: readCash },
   youOwe: { available: youOweAvailable, read: readYouOwe },
+  spent: { available: spentAvailable, read: readSpent },
 } as const satisfies {
   [K in Exclude<keyof FinanceOverview, 'asOf'>]: Tile<NonNullable<FinanceOverview[K]>>
 }
@@ -219,11 +228,12 @@ export async function financeOverview(
   input: Input,
   today: string,
 ): Promise<FinanceOverview> {
-  const [collected, owed, cash, youOwe] = await runQueries(ctx.db, [
+  const [collected, owed, cash, youOwe, spent] = await runQueries(ctx.db, [
     readIf(OVERVIEW_TILES.collected, ctx, input, today),
     readIf(OVERVIEW_TILES.owed, ctx, input, today),
     readIf(OVERVIEW_TILES.cash, ctx, input, today),
     readIf(OVERVIEW_TILES.youOwe, ctx, input, today),
+    readIf(OVERVIEW_TILES.spent, ctx, input, today),
   ])
   return {
     asOf: today,
@@ -231,5 +241,6 @@ export async function financeOverview(
     ...(owed && { owed }),
     ...(cash && { cash }),
     ...(youOwe && { youOwe }),
+    ...(spent && { spent }),
   }
 }

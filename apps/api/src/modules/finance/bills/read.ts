@@ -307,28 +307,42 @@ const HISTORY: Readonly<Record<string, BillEvent['kind']>> = {
   'finance.bill.void_requested': 'void_asked',
   'finance.bill.void_ended': 'void_ended',
   'finance.bill.voided': 'voided',
+  'finance.bill_payment.recorded': 'payment_recorded',
 }
 
+const MONEY = /^\d{1,12}\.\d{2}$/
+
 async function history(tx: DbOrTx, org: string, billId: string): Promise<BillEvent[]> {
+  const actions = sql.join(
+    Object.keys(HISTORY).map((a) => sql`${a}`),
+    sql`, `,
+  )
   const result = await tx.execute<{
     action: string
     by: string
     at: string | Date
     ended: string | null
     comment: string | null
+    settled: string | null
   }>(sql`
     select action, actor_name as by, created_at as at, metadata->>'ended' as ended,
-      metadata->>'comment' as comment
+      metadata->>'comment' as comment, metadata->>'settled' as settled
     from audit_events
     where organization_id = ${org} and target_type = 'vendor_bill' and target_id = ${billId}
-      and action like 'finance.bill.%'
-    order by created_at, id
+      and action in (${actions})
+    order by created_at desc, id desc
     limit 50
   `)
-  return result.rows.flatMap((r): BillEvent[] => {
+  // The newest 50, read newest first and put back in time order.
+  return result.rows.reverse().flatMap((r): BillEvent[] => {
     const kind = HISTORY[r.action]
     if (!kind) return []
     const at = new Date(r.at).toISOString()
+    // Slice 9: the amount the payment settled, as its audit event recorded it.
+    if (kind === 'payment_recorded') {
+      const amount = r.settled && MONEY.test(r.settled) ? r.settled : null
+      return [{ kind, by: r.by, at, note: null, amount }]
+    }
     if (kind !== 'void_ended') return [{ kind, by: r.by, at, note: null }]
     // How the void request ended, and the rejection's comment (decision 0082).
     const ended = (BILL_VOID_ENDINGS as readonly string[]).includes(r.ended ?? '')
