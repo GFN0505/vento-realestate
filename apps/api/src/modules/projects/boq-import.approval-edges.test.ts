@@ -287,6 +287,13 @@ describe('waiting imports and the limits', () => {
         rate: '5000',
         reason: 'Roof added',
       })
+      // Both requests were made in this transaction, so they share an expiry; expireDue takes the
+      // earliest first, so the import's request is made to expire a minute sooner to be the one
+      // whose release fails.
+      await tx
+        .update(approvalRequests)
+        .set({ expiresAt: sql`${approvalRequests.expiresAt} - interval '1 minute'` })
+        .where(eq(approvalRequests.id, first.requestId))
       const released = vi
         .spyOn(boqChangePlugin, 'released')
         .mockRejectedValueOnce(new Error('the job is locked'))

@@ -897,6 +897,8 @@ export const conflictReason = z.enum([
   'bill_void',
   /** Voiding a bill with a payment (slice 9). */
   'bill_paid',
+  /** Voiding (or, slice 9, paying) an approved bill while its void waits for approval (0082). */
+  'void_pending',
   /** No WHT rule for a category and residency on the day (platform data missing). */
   'wht_rule_missing',
   /** Making a person with a sealed NIN or Tax ID a company (decision 0081). */

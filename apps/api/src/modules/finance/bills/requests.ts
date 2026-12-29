@@ -1,7 +1,7 @@
 import { type Bill, stepText } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { BILL_ACTION, BILL_TARGET } from './approvals-keys'
+import { BILL_ACTION, BILL_TARGET, BILL_VOID_ACTION } from './approvals-keys'
 
 // A bill's approval requests as Bills and the bill page show them (plan §5 "released", §7): the
 // waiting request's current step ("Finance or Owner"), and on a draft the last request that ended
@@ -84,4 +84,80 @@ export async function cameBackOf(
       : { kind: 'expired', by: null, note: null }
   }
   return null
+}
+
+type VoidRequestRow = {
+  id: string
+  status: string
+  ended_reason: string | null
+  maker_name: string
+  reason: string
+  rejected_by: string | null
+  comment: string | null
+  note: string | null
+}
+
+type VoidRequest = {
+  waiting: Bill['voidWaiting']
+  ended: Bill['voidEnded']
+  askedBy: string | null
+}
+
+/**
+ * An approved bill's void request (decision 0082), read from its latest: while it waits, who
+ * asked, why and who decides; when it was rejected or expired, who and why (a cancelled one says
+ * nothing); on a void bill, who asked for the void that was approved. Drafts and waiting bills are
+ * voided directly and have none.
+ */
+export async function voidRequestOf(
+  tx: DbOrTx,
+  organizationId: string,
+  billId: string,
+  status: Bill['status'],
+): Promise<VoidRequest> {
+  const none: VoidRequest = { waiting: null, ended: null, askedBy: null }
+  if (status !== 'approved' && status !== 'void') return none
+  const result = await tx.execute<VoidRequestRow>(sql`
+    select q.id, q.status::text as status, q.ended_reason::text as ended_reason, q.maker_name,
+      q.reason, rej.member_name as rejected_by, rej.comment,
+      (select a.metadata->>'note' from audit_events a
+        where a.organization_id = q.organization_id and a.target_type = ${BILL_TARGET}
+          and a.target_id = q.subject_id and a.action = 'approval.expired'
+          and a.metadata->>'approvalRequestId' = q.id::text
+        order by a.created_at desc limit 1) as note
+    from approval_requests q
+    left join lateral (
+      select x.member_name, x.comment from approval_decisions x
+      where x.organization_id = q.organization_id and x.request_id = q.id
+        and x.decision = 'reject'
+      order by x.created_at desc limit 1
+    ) rej on true
+    where q.organization_id = ${organizationId} and q.action_key = ${BILL_VOID_ACTION}
+      and q.subject_type = ${BILL_TARGET} and q.subject_id = ${billId}
+    order by q.created_at desc, q.id desc
+    limit 1
+  `)
+  const r = result.rows[0]
+  if (!r) return none
+  if (status === 'void') {
+    return r.status === 'approved' ? { ...none, askedBy: r.maker_name } : none
+  }
+  if (r.status === 'rejected') {
+    return { ...none, ended: { kind: 'rejected', by: r.rejected_by, note: r.comment } }
+  }
+  if (r.status === 'expired') {
+    const stale = r.ended_reason === 'stale'
+    return { ...none, ended: { kind: stale ? 'stale' : 'expired', by: null, note: r.note } }
+  }
+  if (r.status !== 'pending') return none
+  const steps = await waitingSteps(tx, organizationId, [r.id])
+  return {
+    ...none,
+    waiting: {
+      requestId: r.id,
+      by: r.maker_name,
+      reason: r.reason,
+      waitingFor: steps.get(r.id) ?? null,
+    },
+  }
 }

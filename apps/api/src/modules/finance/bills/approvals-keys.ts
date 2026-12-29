@@ -1,4 +1,4 @@
-import { VAT_ON_COSTS } from '@vento/shared'
+import { BILL_VOID_REASON_MAX, BILL_VOID_REASON_MIN, VAT_ON_COSTS } from '@vento/shared'
 import { z } from 'zod'
 
 // The bill approval's keys and stored payload, apart from the plug-in so the bill's reads and its
@@ -17,3 +17,17 @@ export const billPayload = z.strictObject({
   vatOnCosts: z.enum(VAT_ON_COSTS),
 })
 export type BillPayload = z.infer<typeof billPayload>
+
+/** Voiding an approved bill (decision 0082): its own action, rules and request per bill. */
+export const BILL_VOID_ACTION = 'finance.bill.void' as const
+
+/**
+ * What a void request stores: the bill, the version it was asked at (an approved bill moves only
+ * by being voided or, slice 9, paid), and the reason, which becomes the bill's void reason.
+ */
+export const billVoidPayload = z.strictObject({
+  billId: z.uuid(),
+  version: z.number().int().min(1),
+  reason: z.string().min(BILL_VOID_REASON_MIN).max(BILL_VOID_REASON_MAX),
+})
+export type BillVoidPayload = z.infer<typeof billVoidPayload>

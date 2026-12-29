@@ -117,6 +117,56 @@ describe('the bill page', () => {
     expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull()
   })
 
+  it('shows an approved bill’s void waiting: who asked, why and the request', async () => {
+    const VOID_REQUEST = '0193a000-0000-7000-8000-000000000c02'
+    const asked = billFixture({
+      status: 'approved',
+      entry: { id: '0193a000-0000-7000-8000-000000000e01', number: 'JE-0215' },
+      voidWaiting: {
+        requestId: VOID_REQUEST,
+        by: 'Tunde Bakare',
+        reason: 'Wrong PO',
+        waitingFor: 'Finance or Owner',
+      },
+      can: { edit: false, send: false, void: false },
+    })
+    const voidRequest = (canCancel: boolean) => (queryClient: QueryClient) =>
+      queryClient.setQueryData(
+        orpc.approvals.get.queryOptions({ input: { id: VOID_REQUEST } }).queryKey,
+        { status: 'pending', canCancel, isOwn: canCancel } as unknown as ApprovalRequestDetail,
+      )
+    const { unmount } = renderBill(asked, FINANCE, undefined, voidRequest(true))
+    const banner = await screen.findByRole('region', { name: 'Void' })
+    expect(banner).toHaveTextContent('Void waiting for approval by Finance or Owner')
+    expect(banner).toHaveTextContent('Requested by Tunde Bakare · “Wrong PO”')
+    expect(within(banner).getByRole('link', { name: 'See the request' })).toBeVisible()
+    expect(await within(banner).findByRole('button', { name: 'Cancel request' })).toBeVisible()
+    // Nothing else to void while it waits.
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    unmount()
+    renderBill(asked, FINANCE, undefined, voidRequest(false))
+    expect(await screen.findByRole('region', { name: 'Void' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull()
+  })
+
+  it('says who asked for a void that someone else approved', async () => {
+    renderBill(
+      billFixture({
+        status: 'void',
+        voided: {
+          by: 'Aisha Bello',
+          at: '2026-12-29T10:00:00.000Z',
+          reason: 'Wrong PO',
+          askedBy: 'Tunde Bakare',
+        },
+        voidEntry: { id: '0193a000-0000-7000-8000-000000000e02', number: 'JE-0221' },
+        can: { edit: false, send: false, void: false },
+      }),
+    )
+    expect(await screen.findByText(/Voided .* by Aisha Bello, asked by Tunde Bakare/)).toBeVisible()
+    expect(screen.getByText(/JE-0221 reverses its entry/)).toBeVisible()
+  })
+
   it('puts the total under the title with how it matches, and keeps a void bill’s PO', async () => {
     renderBill(billFixture({ status: 'void', can: { edit: false, send: false, void: false } }))
     const header = (await screen.findByRole('heading', { name: /BILL-0001/, level: 1 })).closest(

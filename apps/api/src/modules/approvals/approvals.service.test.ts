@@ -1,5 +1,5 @@
 import { emptyPermissionSet } from '@vento/shared'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { approvalRequests } from '@/db/schema'
@@ -149,7 +149,8 @@ describe('approvals inbox', () => {
       const id = await askRoleChange(tx, org, ope.user)
       await tx
         .update(approvalRequests)
-        .set({ expiresAt: new Date(Date.now() - 1000) })
+        // Well in the past on any clock: the database's and this process's may differ by seconds.
+        .set({ expiresAt: sql`now() - interval '1 day'` })
         .where(eq(approvalRequests.id, id))
       const owner = clientAs(tx, org.owner).client
       expect((await owner.approvals.list({ tab: 'waiting' })).total).toBe(0)

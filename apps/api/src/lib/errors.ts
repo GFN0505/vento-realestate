@@ -306,6 +306,8 @@ export type GuardName =
   | 'vendor_bills_totals'
   | 'vendor_bills_posted'
   | 'vendor_profiles_tax_id'
+  // Finance slice 8 PR 5 (0109): no payment while a bill's void waits for approval.
+  | 'vendor_bills_void_pending'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services
